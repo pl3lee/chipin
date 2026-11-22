@@ -2,12 +2,16 @@ import { assertMinor, MoneyError } from "./money";
 
 export interface LedgerExpense {
   id?: string;
+  /** When the expense happened; used for month windows. */
+  date?: Date;
   payers: readonly { memberId: string; amount: number }[];
   shares: readonly { memberId: string; amount: number }[];
 }
 
 export interface LedgerSettlement {
   id?: string;
+  /** When the payment happened; used for month windows. */
+  date?: Date;
   fromMemberId: string;
   toMemberId: string;
   amount: number;

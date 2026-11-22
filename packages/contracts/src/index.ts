@@ -4,5 +4,6 @@ export * from "./friends";
 export * from "./groups";
 export * from "./expenses";
 export * from "./settlements";
+export * from "./balances";
 export * from "./insights";
 export * from "./agents";

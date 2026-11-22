@@ -63,6 +63,8 @@ export const expenseQuerySchema = z.object({
   groupId: z.string().uuid().optional(),
   scope: z.enum(["all", "group", "friends"]).optional(),
   categoryId: z.string().uuid().optional(),
+  /** Only expenses this group member paid for or shared in. */
+  memberId: z.string().uuid().optional(),
   from: z.string().optional(),
   to: z.string().optional(),
   q: z.string().max(200).optional(),

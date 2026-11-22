@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import type { CategoryDTO } from "@chipin/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
@@ -29,6 +29,7 @@ export function ExpenseFilters({
   lockedGroupId?: string;
 }) {
   const resetHref = lockedGroupId ? action + "?tab=expenses" : action;
+  const activeCount = [values.categoryId, values.memberId, values.from, values.to].filter(Boolean).length;
   return (
     <form
       method="get"
@@ -37,8 +38,10 @@ export function ExpenseFilters({
       aria-label="Filter expenses"
     >
       {lockedGroupId ? <input type="hidden" name="tab" value="expenses" /> : null}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="lg:col-span-2">
+      {/* CSS-only disclosure: collapsed on phones, always open from sm up. */}
+      <input type="checkbox" id="expense-filters-toggle" className="peer sr-only" />
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
           <Label htmlFor="expense-filter-q">Search</Label>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
@@ -53,6 +56,17 @@ export function ExpenseFilters({
             />
           </div>
         </div>
+        <label
+          htmlFor="expense-filters-toggle"
+          className="inline-flex h-10 cursor-pointer select-none items-center gap-1.5 rounded-xl border border-line-strong bg-card px-3 text-[0.8125rem] font-medium text-ink-soft sm:hidden"
+        >
+          <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+          Filters
+          {activeCount > 0 ? <span className="rounded-full bg-green px-1.5 text-[0.625rem] text-white">{activeCount}</span> : null}
+        </label>
+      </div>
+
+      <div className="mt-2 hidden gap-2 peer-checked:grid sm:mt-3 sm:grid sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <Label htmlFor="expense-filter-category">Category</Label>
           <select id="expense-filter-category" name="categoryId" defaultValue={values.categoryId ?? ""} className={control}>
@@ -85,18 +99,16 @@ export function ExpenseFilters({
           <Label htmlFor="expense-filter-to">To</Label>
           <input id="expense-filter-to" name="to" type="date" defaultValue={values.to ?? ""} className={control} />
         </div>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[0.6875rem] text-muted">Dates are inclusive. Everyone can filter; totals follow the filters.</p>
-        <div className="flex items-center gap-2">
+        <div className="flex items-end gap-2">
           <Button variant="ghost" size="sm" asChild>
             <Link href={resetHref}>Reset</Link>
           </Button>
           <Button type="submit" size="sm">
-            Apply filters
+            Apply
           </Button>
         </div>
       </div>
+      <p className="mt-2 hidden text-[0.6875rem] text-muted sm:block">Dates are inclusive. Totals follow the filters.</p>
     </form>
   );
 }

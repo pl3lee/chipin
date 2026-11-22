@@ -35,9 +35,22 @@ export interface BalanceGroupDTO {
 
 export interface BalancesDTO {
   currency: string;
+  /** What other people owe the signed-in user, in `currency`. */
+  youAreOwedMinor: number;
+  /** What the signed-in user owes other people, in `currency`. */
+  youOweMinor: number;
+  /** youAreOwedMinor - youOweMinor. */
+  netMinor: number;
+  /** Net position from this calendar month's activity, in `currency`. */
+  netThisMonthMinor: number;
   members: BalanceMemberDTO[];
   transfers: TransferDTO[];
   groups: BalanceGroupDTO[];
+}
+
+interface GroupView extends BalanceGroupDTO {
+  debts: DebtEdge[];
+  ledger: LedgerData;
 }
 
 export interface LedgerData {
@@ -77,9 +90,10 @@ export function toTransferDTOs(transfers: readonly DebtEdge[], currency: string)
 export async function loadGroupLedger(executor: Executor, groupId: string): Promise<LedgerData> {
   const db = q(executor);
   const expenseRows = await db
-    .select({ id: expenses.id })
+    .select({ id: expenses.id, spentAt: expenses.spentAt })
     .from(expenses)
     .where(and(eq(expenses.groupId, groupId), isNull(expenses.deletedAt)));
+  const spentAtById = new Map(expenseRows.map((row) => [row.id, row.spentAt]));
   const expenseIds = expenseRows.map((row) => row.id);
   const [payerRows, shareRows, settlementRows] = await Promise.all([
     expenseIds.length > 0
@@ -97,6 +111,7 @@ export async function loadGroupLedger(executor: Executor, groupId: string): Prom
   return {
     expenses: expenseIds.map((id) => ({
       id,
+      date: spentAtById.get(id),
       payers: payerRows
         .filter((payer) => payer.expenseId === id)
         .map((payer) => ({ memberId: payer.memberId, amount: Number(payer.amountMinor) })),
@@ -106,6 +121,7 @@ export async function loadGroupLedger(executor: Executor, groupId: string): Prom
     })),
     settlements: settlementRows.map((row) => ({
       id: row.id,
+      date: row.settledAt,
       fromMemberId: row.fromMemberId,
       toMemberId: row.toMemberId,
       amount: Number(row.amountMinor),
@@ -113,7 +129,7 @@ export async function loadGroupLedger(executor: Executor, groupId: string): Prom
   };
 }
 
-async function buildGroupView(executor: Executor, group: Group): Promise<BalanceGroupDTO> {
+async function buildGroupView(executor: Executor, group: Group): Promise<GroupView> {
   const [ledger, members] = await Promise.all([
     loadGroupLedger(executor, group.id),
     loadGroupMembers(executor, group.id),
@@ -131,7 +147,41 @@ async function buildGroupView(executor: Executor, group: Group): Promise<Balance
     currency: group.currency,
     members: memberDtos,
     transfers: toTransferDTOs(rollUp.transfers, group.currency),
+    debts: rollUp.debts,
+    ledger,
   };
+}
+
+function startOfMonthUtc(now = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+/**
+ * The signed-in user's position in one group, computed from raw pairwise debts so "you are owed"
+ * and "you owe" can both be non-zero (which a single net figure cannot express).
+ */
+function personalTotals(view: GroupView, userId: string, rate: number, fromCurrency: string, toCurrency: string) {
+  const me = view.members.find((member) => member.userId === userId);
+  const empty = { owed: 0, owe: 0, monthNet: 0 };
+  if (!me) return empty;
+  const convert = (amount: number) =>
+    convertMinor(amount, rate, {
+      fromMinorUnits: minorUnitsFor(fromCurrency),
+      toMinorUnits: minorUnitsFor(toCurrency),
+    });
+  let owed = 0;
+  let owe = 0;
+  for (const debt of view.debts) {
+    if (debt.from === me.memberId) owe += debt.amount;
+    else if (debt.to === me.memberId) owed += debt.amount;
+  }
+  const monthStart = startOfMonthUtc();
+  const monthLedger: LedgerData = {
+    expenses: view.ledger.expenses.filter((expense) => expense.date && expense.date >= monthStart),
+    settlements: view.ledger.settlements.filter((settlement) => settlement.date && settlement.date >= monthStart),
+  };
+  const monthNet = computeNetBalances(monthLedger.expenses, monthLedger.settlements).get(me.memberId) ?? 0;
+  return { owed: convert(owed), owe: convert(owe), monthNet: convert(monthNet) };
 }
 
 /**
@@ -151,7 +201,18 @@ export async function getBalances(
     await requireMembership(db, options.groupId, actor.userId);
     const group = await loadGroup(db, options.groupId);
     const view = await buildGroupView(db, group);
-    return { currency: group.currency, members: view.members, transfers: view.transfers, groups: [view] };
+    const currency = group.currency;
+    const totals = personalTotals(view, actor.userId, 1, currency, currency);
+    return {
+      currency,
+      youAreOwedMinor: totals.owed,
+      youOweMinor: totals.owe,
+      netMinor: totals.owed - totals.owe,
+      netThisMonthMinor: totals.monthNet,
+      members: view.members,
+      transfers: view.transfers,
+      groups: [toGroupDTO(view)],
+    };
   }
 
   const groupIds = await groupIdsForUser(db, actor.userId);
@@ -169,10 +230,17 @@ export async function getBalances(
   const rates = new Map<string, number>(rateEntries);
 
   const aggregated = new Map<string, { ref: MemberRef; amountMinor: number; groupId: string | null }>();
+  let youAreOwedMinor = 0;
+  let youOweMinor = 0;
+  let netThisMonthMinor = 0;
   for (const view of views) {
     const group = groupRows.find((row) => row.id === view.groupId);
     if (!group) continue;
     const rate = group.currency.toUpperCase() === currency ? 1 : (rates.get(group.currency.toUpperCase()) ?? 1);
+    const totals = personalTotals(view, actor.userId, rate, group.currency.toUpperCase(), currency);
+    youAreOwedMinor += totals.owed;
+    youOweMinor += totals.owe;
+    netThisMonthMinor += totals.monthNet;
     for (const member of view.members) {
       const key = member.userId ? `user:${member.userId}` : `guest:${view.groupId}:${member.memberId}`;
       const converted = convertMinor(member.amountMinor, rate, {
@@ -211,5 +279,26 @@ export async function getBalances(
   const netMap = new Map<string, number>(members.map((member) => [member.memberId, member.amountMinor]));
   const transfers = toTransferDTOs(simplifyDebts(netMap), currency);
 
-  return { currency, members, transfers, groups: views };
+  return {
+    currency,
+    youAreOwedMinor,
+    youOweMinor,
+    netMinor: youAreOwedMinor - youOweMinor,
+    netThisMonthMinor,
+    members,
+    transfers,
+    groups: views.map(toGroupDTO),
+  };
+}
+
+/** Strip the internal ledger/debt fields before the group view leaves the server. */
+function toGroupDTO(view: GroupView): BalanceGroupDTO {
+  return {
+    groupId: view.groupId,
+    name: view.name,
+    emoji: view.emoji,
+    currency: view.currency,
+    members: view.members,
+    transfers: view.transfers,
+  };
 }

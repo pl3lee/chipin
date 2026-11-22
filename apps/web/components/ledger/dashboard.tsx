@@ -45,7 +45,7 @@ export async function DashboardStats({ defaultCurrency }: { defaultCurrency: str
       />
       <StatCard
         label={netThisMonth === null ? "Net across groups" : "Net this month"}
-        value={<BalanceAmount amountMinor={net} currency={currency} className="font-display text-[2.15rem] leading-none" neutralClassName="text-ink" />}
+        value={<BalanceAmount amountMinor={netThisMonth ?? net} currency={currency} className="font-display text-[2.15rem] leading-none" neutralClassName="text-ink" />}
         hint={netThisMonth === null ? "Sum of every group balance" : "Including all settled payments"}
         icon={<Receipt className="size-4" />}
       />

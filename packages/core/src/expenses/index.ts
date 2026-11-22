@@ -391,6 +391,7 @@ export async function listExpenses(
   const page = await listExpenseRows(db, {
     groupIds,
     categoryId: query.categoryId ?? null,
+    memberId: query.memberId ?? null,
     from: query.from ? parseDate(query.from, new Date(0)) : null,
     to: query.to ? parseDate(query.to, new Date()) : null,
     minAmountMinor: query.minAmountMinor ?? null,

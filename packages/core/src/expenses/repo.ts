@@ -64,6 +64,8 @@ export interface ListExpenseFilters {
   /** Groups the query is restricted to; an empty list yields an empty page. */
   groupIds: readonly string[];
   categoryId?: string | null;
+  /** Only expenses this group member paid for or shared in. */
+  memberId?: string | null;
   from?: Date | null;
   to?: Date | null;
   minAmountMinor?: number | null;
@@ -94,6 +96,9 @@ export async function listExpenseRows(
       and(
         inArray(expenses.groupId, groupIds),
         filters.categoryId ? eq(expenses.categoryId, filters.categoryId) : undefined,
+        filters.memberId
+          ? sql`(exists (select 1 from expense_payers ep where ep.expense_id = ${expenses.id} and ep.member_id = ${filters.memberId}) or exists (select 1 from expense_shares es where es.expense_id = ${expenses.id} and es.member_id = ${filters.memberId}))`
+          : undefined,
         filters.from ? gte(expenses.spentAt, filters.from) : undefined,
         filters.to ? lte(expenses.spentAt, filters.to) : undefined,
         filters.minAmountMinor != null ? gte(expenses.amountMinor, filters.minAmountMinor) : undefined,

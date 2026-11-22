@@ -75,7 +75,7 @@ export function UsernameForm({ intent = "continue" }: { intent?: "continue" | "c
           required
           minLength={3}
           maxLength={30}
-          pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,29}"
+          pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,29}"
           placeholder="maya"
           className="text-base"
         />
