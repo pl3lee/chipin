@@ -11,7 +11,7 @@ Live: **https://chipin.billylee.me** → Cloudflare tunnel `chipin`
 | `migrate` | one-shot drizzle migration; web/mcp wait for it |
 | `web` | Next.js standalone (UI + REST API) |
 | `mcp` | MCP Streamable HTTP + auth.md authorization server |
-| `proxy` | Caddy: `/mcp`, `/.well-known/*`, `/agent/*`, `/oauth2/*`, `/auth.md` → mcp; rest → web |
+| `proxy` | Caddy: `/mcp`, `/.well-known/*`, `/agent/*`, `/oauth2/*`, `/auth.md` → mcp; `/agent/claim` → web (the human claim page); rest → web |
 | `cloudflared` | connector for the named tunnel (profile `public`) |
 | `seed` | demo data (profile `tools`) |
 

@@ -1,6 +1,13 @@
 :80 {
 	encode zstd gzip
 
+	# The human claim page lives in the web app even though the rest of /agent/* is the MCP
+	# authorization server; Caddy prefers the longest matching path.
+	@claim path /agent/claim /agent/claim/*
+	handle @claim {
+		reverse_proxy web:3000
+	}
+
 	# agent surface: MCP + auth.md authorization server
 	@agent path /mcp* /.well-known/* /agent/* /oauth2/* /auth.md
 	handle @agent {
