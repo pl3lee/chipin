@@ -1,0 +1,87 @@
+
+## 1. Discovery (PRM)
+{"resource":"http://localhost:8080/","authorization_servers":["http://localhost:8080/"],"scopes_supported":["chipin.read","chipin.write","chipin.profile"]}
+
+## 2. Authorization server metadata (agent_auth block)
+{"issuer":"http://localhost:8080","token_endpoint":"http://localhost:8080/oauth2/token","revocation_endpoint":"http://localhost:8080/oauth2/revoke","grant_types_supported":["urn:ietf:params:oauth:grant-type:jwt-bearer","urn:workos:agent-auth:grant-type:claim"],"agent_auth":{"identity_endpoint":"http://localhost:8080/agent/identity","identity_types_supported":["anonymous","identity_assertion","service_auth"],"claim":{"interval":5,"user_code_seconds":600,"claim_window_seconds":86400,"user_code_length":6},"scopes":{"pre_claim":["chipin.read"],"post_claim":["chipin.read","chipin.write","chipin.profile"]}}}
+
+## 3. Register an anonymous agent
+{"registration_id":"5f088d94-3fb2-4c4b-9438-d03537ba333a","registration_type":"anonymous","pre_claim_scopes":["chipin.read"],"post_claim_scopes":["chipin.read","chipin.write","chipin.profile"],"claim":{"user_code":"431576","interval":5,"expires_in":600,"verification_uri":"http://localhost:8080/agent/claim?claim_attempt_token=EzwWpiqDVSVEVPF0x1OzMK8tFTV6QeDJf86WadFnm3I"},"claim_token_expires":"2026-11-23T07:56:00.858Z"}
+attempt_token=EzwWpiqDVSVE… assertion=eyJhbGciOiJIUzI1NiIsInR5…
+
+## 3b. Register a service_auth agent (claim block only, no assertion)
+{"registration_type":"service_auth","post_claim_scopes":["chipin.read","chipin.write","chipin.profile"],"claim":{"user_code":"391781","verification_uri":"http://localhost:8080/agent/claim?claim_attempt_token=2Tp12PpoXCpjbs0XnzDyYIMt0OERwU4iPXkYGyNihpI","interval":5},"claim_token_expires":"2026-11-23T07:56:00.920Z"}
+
+## 3c. identity_assertion: unknown delegation → 401 interaction_required + WWW-Authenticate
+WWW-Authenticate: AgentAuth error="interaction_required", error_description="This identity is not linked to a ChipIn account yet. Ask the user to sign in and confirm the code."
+{"error":"interaction_required","error_description":"This identity is not linked to a ChipIn account yet. Ask the user to sign in and confirm the code.","registration_type":"identity_assertion","post_claim_scopes":["chipin.read","chipin.write","chipin.profile"],"claim":{"user_code":"583497","interval":5}}
+
+## 3d. identity_assertion: stale auth_time → 401 login_required
+{"error":"login_required","max_age":3600}
+
+## 4. Pre-claim assertion exchanges for a read-only token (jwt-bearer grant)
+{"token_type":"Bearer","expires_in":3600,"scope":"chipin.read","has_access_token":true}
+
+## 5. Pre-claim token cannot call MCP (no human bound yet) — fail closed
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"
+{"error":{"code":"unauthorized","message":"Connect with an auth.md bearer token. See /auth.md, or /agent/identity to register."}}
+
+## 6. Poll before the human approves → authorization_pending
+{"error":"authorization_pending","error_description":"The user has not approved this agent yet.","interval":5}
+
+## 7. Claim page data (public, no secrets) — mcp view endpoint
+{"registrationId":"5f088d94-3fb2-4c4b-9438-d03537ba333a","status":"pending","clientName":"e2e-agent","requestedScopes":["chipin.read","chipin.write","chipin.profile"],"userCodeRequired":true,"expiresAt":"2026-11-22T08:06:00.864Z","alreadyClaimedBy":null}
+
+## 8. Web claim page data with the user's session cookie
+{"registrationId":"5f088d94-3fb2-4c4b-9438-d03537ba333a","status":"pending","requestedScopes":["chipin.read","chipin.write","chipin.profile"],"userCodeRequired":true}
+
+## 9. Wrong code is rejected
+{"error":{"code":"invalid_grant","message":"That code does not match. Check the code the agent showed you."}}
+
+## 10. Complete the claim as the signed-in human
+{"ok":true,"registrationId":"5f088d94-3fb2-4c4b-9438-d03537ba333a","clientName":"e2e-agent","registrationType":"anonymous"}
+
+## 11. Poll again after the claim (honouring the 5s interval) → token + identity_assertion
+{"token_type":"Bearer","expires_in":3600,"scope":"chipin.read chipin.write chipin.profile","has_access_token":true,"has_identity_assertion":true}
+
+## 12. Agent identity through the web API
+{"registrationId":"5f088d94-3fb2-4c4b-9438-d03537ba333a","registrationType":"anonymous","status":"active","scopes":["chipin.read","chipin.write","chipin.profile"],"claimed":true,"user":{"name":"Agent E2E","email":"agent-e2e@example.com"}}
+
+## 13. MCP initialize
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","serverInfo":{"name":"chipin","version":"1.0.0","title":"ChipIn"},"capabilities":["prompts","resources","tools"]}}
+content-type: application/json
+
+## 14. MCP tools/list (count + names)
+{"count":21,"names":["whoami","list_groups","get_group","create_group","add_group_member","list_expenses","get_expense","create_expense","update_expense","delete_expense","add_comment","get_balances","simplify_debts","list_settlements","create_settlement","get_insights","search_expenses","list_recurring","create_recurring","get_budget_status","list_activity"]}
+
+## 15. MCP tools/call whoami
+{"isError":null,"user":"Agent E2E","scopes":["chipin.read","chipin.write","chipin.profile"],"registrationId":"5f088d94-3fb2-4c4b-9438-d03537ba333a"}
+
+## 16. MCP resource chipin://groups/{id}/summary and prompt split_a_bill are advertised
+[{"name":"group-summary","uriTemplate":"chipin://groups/{id}/summary","title":"Group summary","description":"Compact JSON summary of one group: members, balances, suggested transfers and totals.","mimeType":"application/json"}]
+[{"name":"split_a_bill","title":"Split a bill","description":"Plan an expense split for a group, then create it with the create_expense tool.","arguments":[{"name":"description","description":"What the expense was for.","required":true},{"name":"amount","description":"Total amount, e.g. \"48.50\".","required":true},{"name":"currency","description":"ISO currency code, defaults to the group/user currency.","required":false},{"name":"groupId","description":"Group to add the expense to.","required":false},{"name":"participants","description":"Comma-separated names or emails of the people involved.","required":false}]}]
+
+## 17. A read-only token fails closed on a write tool
+{"isError":true,"message":"This agent token is missing the chipin.write scope. Ask the user to claim the agent to upgrade its access.","code":"forbidden"}
+
+## 18. Unauthenticated MCP request gets 401 + WWW-Authenticate
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"
+
+## 19. Agent connections for the human (scopes, lastUsedAt, totalCalls, recentActions)
+{"id":"5f088d94-3fb2-4c4b-9438-d03537ba333a","type":"anonymous","status":"active","clientName":"e2e-agent","scopes":["chipin.read","chipin.write","chipin.profile"],"lastUsedAt":"2026-11-22T07:56:09.539Z","totalCalls":5,"recentActions":["mcp.tool.write","mcp.tool.read","registration.claimed","token.issued","registration.created"]}
+
+## 20. The same endpoint rejects agent tokens (human session only)
+http 401
+
+## 21. Refresh with the identity assertion (jwt-bearer), then revoke the token
+{"token_type":"Bearer","expires_in":3600,"scope":"chipin.read chipin.write chipin.profile"}
+{}
+mcp after token revoke: http 401
+
+## 22. Revoke the registration from the web API (cascades tokens)
+{"ok":true,"registrationId":"5f088d94-3fb2-4c4b-9438-d03537ba333a"}
+{"error":"invalid_grant","error_description":"This claim token is unknown or the registration was revoked. Register again."}
+connections after revoke: http 200 (cookie)
+claim view after revoke: http 404
