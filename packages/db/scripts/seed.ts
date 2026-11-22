@@ -57,11 +57,20 @@ await db.$client`truncate table users, groups, categories, fx_rates, agent_regis
 const passwordHash = await hashPassword(password);
 const palette = ["#17624a", "#d9553a", "#c98a1f", "#3d6f9e", "#7a4d8f"];
 
-async function addUser(input: { name: string; email: string; plan?: "free" | "pro"; color: number; currency?: string }) {
+async function addUser(input: {
+  name: string;
+  /** Login handle: username-only sign-in (AUTH_MODE=simple) types this instead of an email. */
+  username: string;
+  email: string;
+  plan?: "free" | "pro";
+  color: number;
+  currency?: string;
+}) {
   const [row] = await db
     .insert(users)
     .values({
       name: input.name,
+      username: input.username,
       email: input.email,
       passwordHash,
       emailVerifiedAt: daysAgo(40),
@@ -76,11 +85,11 @@ async function addUser(input: { name: string; email: string; plan?: "free" | "pr
   return row!.id;
 }
 
-const maya = await addUser({ name: "Maya Chen", email: "maya@example.com", plan: "pro", color: 0 });
-const jonas = await addUser({ name: "Jonas Weber", email: "jonas@example.com", color: 1, currency: "EUR" });
-const priya = await addUser({ name: "Priya Raman", email: "priya@example.com", plan: "pro", color: 2 });
-const sam = await addUser({ name: "Sam Okafor", email: "sam@example.com", color: 3 });
-const dev = await addUser({ name: "Dev Tester", email: "dev@example.com", plan: "pro", color: 4 });
+const maya = await addUser({ name: "Maya Chen", username: "maya", email: "maya@example.com", plan: "pro", color: 0 });
+const jonas = await addUser({ name: "Jonas Weber", username: "jonas", email: "jonas@example.com", color: 1, currency: "EUR" });
+const priya = await addUser({ name: "Priya Raman", username: "priya", email: "priya@example.com", plan: "pro", color: 2 });
+const sam = await addUser({ name: "Sam Okafor", username: "sam", email: "sam@example.com", color: 3 });
+const dev = await addUser({ name: "Dev Tester", username: "dev", email: "dev@example.com", plan: "pro", color: 4 });
 
 /** Seed fixtures use friendly keys ("maya"); the database needs uuids. */
 const userKey = new Map<string, string>([
@@ -663,6 +672,7 @@ const [pendingAgent] = await db
 
 console.log(`[seed] done: ${expenseCount} expenses, ${activityCount} events, 3 groups, 5 users`);
 console.log(`[seed] sign in as dev@example.com / ${password} (Pro) or maya@example.com (Pro)`);
+console.log("[seed] username-only sign-in: maya, jonas, priya, sam, dev (AUTH_MODE=simple)");
 console.log(`[seed] pending agent registration: ${pendingAgent!.id}`);
 
 await db.$client.end();

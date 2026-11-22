@@ -34,10 +34,12 @@ describe.skipIf(!enabled)("groups + friends against postgres", () => {
   let ownerMemberId = "";
   let friendMemberId = "";
   let guestEmail = "";
+  let friendEmail = "";
 
   beforeAll(async () => {
     owner = await createUser({ name: "Owner Ola", email: email("owner"), passwordHash: "x" });
-    friend = await createUser({ name: "Friend Finn", email: email("friend"), passwordHash: "x" });
+    friendEmail = email("friend");
+    friend = await createUser({ name: "Friend Finn", email: friendEmail, passwordHash: "x" });
     outsider = await createUser({ name: "Outsider Sam", email: email("outsider"), passwordHash: "x" });
     guestEmail = email("guest");
 
@@ -46,7 +48,7 @@ describe.skipIf(!enabled)("groups + friends against postgres", () => {
       emoji: "🏔️",
       type: "trip",
       currency: "USD",
-      memberEmails: [friend.email],
+      memberEmails: [friendEmail],
     });
     groupId = detail.id;
     ownerMemberId = detail.members.find((member) => member.userId === owner.id)?.memberId ?? "";
@@ -197,7 +199,7 @@ describe.skipIf(!enabled)("groups + friends against postgres", () => {
   });
 
   it("computes the per-friend balance from shared-group expenses", async () => {
-    const requested = await sendFriendRequest(owner, { email: friend.email });
+    const requested = await sendFriendRequest(owner, { email: friendEmail });
     expect(requested.outgoing).toHaveLength(1);
 
     const incoming = await listFriends(friend);

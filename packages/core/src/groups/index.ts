@@ -181,11 +181,13 @@ export async function createGroup(user: User, input: CreateGroupInput): Promise<
       "maxGroups",
     );
   }
+  // Accounts created in simple auth mode have no email, so they simply never match here.
+  const myEmail = user.email ? normalizeEmail(user.email) : null;
   const emails = [
     ...new Set(
       (input.memberEmails ?? [])
         .map((email) => normalizeEmail(email))
-        .filter((email) => email.length > 0 && email !== normalizeEmail(user.email)),
+        .filter((email) => email.length > 0 && email !== myEmail),
     ),
   ];
   if (1 + emails.length > limits.maxMembersPerGroup) {
@@ -308,7 +310,8 @@ async function upsertUserMember(input: {
   const members = await repo.listMembers(input.group.id, { includeLeft: true });
   const plan = planMembershipReconciliation(
     members.map((row) => row.member),
-    { userId: input.user.id, email: input.user.email },
+    // Username-only accounts have no email, so they can only match by userId.
+    { userId: input.user.id, email: input.user.email ?? "" },
   );
 
   if (plan.existingMemberId) {
@@ -594,7 +597,7 @@ export async function joinGroupWithToken(input: { user: User; token: string }): 
     if (invite.expiresAt.getTime() <= Date.now()) throw badRequest("This invite has expired. Ask for a new one.");
     group = await repo.findGroup(invite.groupId);
     if (!group) throw notFound("Group");
-    if (invite.email && normalizeEmail(invite.email) !== normalizeEmail(input.user.email)) {
+    if (invite.email && normalizeEmail(invite.email) !== normalizeEmail(input.user.email ?? "")) {
       throw forbidden(`This invite was sent to ${invite.email}. Sign in to that account to accept it.`);
     }
     role = invite.role === "owner" ? "member" : invite.role;

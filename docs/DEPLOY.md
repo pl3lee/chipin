@@ -48,7 +48,32 @@ curl -s -X PUT -H "Authorization: Bearer $TOK" -H 'content-type: application/jso
 The token lives in `.env` only (gitignored). `infra/cloudflare/setup.sh` and
 `infra/cloudflared/config.yml` are kept for the cert-based (`cloudflared tunnel login`) path.
 
-## Health
+## 3. Auth mode
+
+`AUTH_MODE` picks how people sign in. The web app reads it on every request.
+
+| `AUTH_MODE` | Behaviour |
+| --- | --- |
+| `simple` (default when unset) | Username-only sign-in: `POST /api/auth/simple {username}` finds or creates the account and sets the session cookie. No passwords, no email, no Google. |
+| `password` | Email + password accounts, email verification, password reset and Google sign-in, exactly as before. `POST /api/auth/simple` answers `404`. |
+
+```bash
+AUTH_MODE=password        # .env — set this for anything real
+```
+
+**Set `AUTH_MODE=password` for a real deployment.** Simple mode is an unauthenticated demo
+mode: whoever types an existing username *is* that account, so never expose it on the public
+internet. It is only the default so the testing deployment works without a login form. The
+compose stack must also forward the variable to the `web` service
+(`AUTH_MODE: ${AUTH_MODE:-simple}`).
+
+In simple mode these endpoints answer `400 bad_request` with
+`"Password auth is disabled in simple mode. Use POST /api/auth/simple."`:
+`POST /auth/register`, `/auth/login`, `/auth/forgot-password`, `/auth/reset-password`,
+`/auth/change-password`, `GET /auth/google/start`, `GET /auth/google/callback`.
+Logout, `GET /auth/me`, `PATCH /me` and `POST /me/plan` keep working in both modes.
+
+## 4. Health
 
 ```bash
 curl -s https://chipin.billylee.me/api/health

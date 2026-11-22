@@ -87,6 +87,7 @@ export async function loadAccountExport(user: User): Promise<AccountExport> {
   const profile = {
     id: user.id,
     name: user.name,
+    username: user.username,
     email: user.email,
     emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
     avatarColor: user.avatarColor,

@@ -1,4 +1,11 @@
-import type { LoginInput, RegisterInput, SessionResponse, UpdateProfileInput, UserDTO } from "@chipin/contracts";
+import type {
+  LoginInput,
+  RegisterInput,
+  SessionResponse,
+  SimpleLoginInput,
+  UpdateProfileInput,
+  UserDTO,
+} from "@chipin/contracts";
 import type { User } from "@chipin/db";
 import { toUserDTO } from "../auth/index";
 import { publicBaseUrl } from "../db";
@@ -6,12 +13,14 @@ import { sendMail } from "../email/index";
 import { resetPasswordTemplate, verifyEmailTemplate } from "../email/templates";
 import { buildEntitlements, requirePro } from "../entitlements";
 import { AppError, badRequest, conflict, forbidden, unauthorized } from "../errors";
+import { assertPasswordAuthEnabled, assertSimpleAuthEnabled } from "./auth-mode";
 import { hashPassword, verifyPassword } from "./password";
 import { assertLoginAllowed, assertRegisterAllowed } from "./rate-limit";
 import * as repo from "./repo";
 import { createSession, destroyOtherSessions, destroySession } from "./session";
 import { startOfDayInZone } from "./time";
 import { RESET_TOKEN_TTL_MS, VERIFY_TOKEN_TTL_MS, consumeEmailToken, issueEmailToken } from "./tokens";
+import { displayNameForUsername, validateUsername } from "./username";
 import { countActiveGroups, countExpensesCreatedSince } from "./usage";
 import { loadAccountExport, type AccountExport } from "./export";
 import {
@@ -35,6 +44,8 @@ export * from "./tokens";
 export * from "./time";
 export * from "./google";
 export * from "./export";
+export * from "./auth-mode";
+export * from "./username";
 
 export interface ClientMeta {
   ip: string;
@@ -82,6 +93,7 @@ export async function register(
   meta: ClientMeta,
   options: { now?: Date } = {},
 ): Promise<AuthResult & { joinedGroupId: string | null }> {
+  assertPasswordAuthEnabled();
   assertRegisterAllowed(meta.ip);
   const email = repo.normalizeEmail(input.email);
   if (await repo.findUserByEmail(email)) {
@@ -103,7 +115,7 @@ export async function register(
     now: options.now,
   });
   const template = verifyEmailTemplate(verification.token);
-  await sendMail({ to: user.email, subject: template.subject, body: template.body, html: template.html });
+  await sendMail({ to: user.email ?? email, subject: template.subject, body: template.body, html: template.html });
 
   let joinedGroupId: string | null = null;
   if (input.inviteToken) {
@@ -133,6 +145,7 @@ export async function login(
   meta: ClientMeta,
   options: { now?: Date } = {},
 ): Promise<AuthResult> {
+  assertPasswordAuthEnabled();
   const email = repo.normalizeEmail(input.email);
   assertLoginAllowed(meta.ip, email);
   const user = await repo.findUserByEmail(email);
@@ -149,6 +162,70 @@ export async function login(
   const session = await createSession({ userId: user.id, userAgent: meta.userAgent, ip: meta.ip, now: options.now });
   await repo.touchLastActive(user.id);
   return { token: session.token, sessionId: session.id, session: await buildSessionResponse(user) };
+}
+
+/* -------------------------------------------------------------- simple auth */
+
+export interface SimpleAuthResult extends AuthResult {
+  /** True when this call created the account (201), false when it reused one (200). */
+  created: boolean;
+  joinedGroupId: string | null;
+}
+
+/**
+ * Username-only sign-in for demo/testing deployments (AUTH_MODE=simple).
+ * Find-or-create by lower(username) — no password, no email, plan free. An optional
+ * inviteToken joins the group, reconciling any guest membership for that account.
+ */
+export async function simpleLogin(
+  input: SimpleLoginInput,
+  meta: ClientMeta,
+  options: { now?: Date } = {},
+): Promise<SimpleAuthResult> {
+  assertSimpleAuthEnabled();
+  const username = validateUsername(input.username);
+
+  let user = await repo.findUserByUsername(username);
+  let created = false;
+  if (!user) {
+    try {
+      user = await repo.createUser({
+        name: displayNameForUsername(input.username),
+        username,
+        email: null,
+        passwordHash: null,
+        emailVerifiedAt: null,
+      });
+      created = true;
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      // Two tabs typed the same new handle at once: the winner created it, we reuse it.
+      user = await repo.findUserByUsername(username);
+      if (!user) throw error;
+    }
+  }
+
+  let joinedGroupId: string | null = null;
+  if (input.inviteToken) {
+    try {
+      const joined = await joinGroupWithToken({ user, token: input.inviteToken });
+      joinedGroupId = joined.group.id;
+    } catch (error) {
+      if (process.env.NODE_ENV !== "test") {
+        console.warn("[identity] invite token rejected at simple sign-in:", error instanceof Error ? error.message : error);
+      }
+    }
+  }
+
+  const session = await createSession({ userId: user.id, userAgent: meta.userAgent, ip: meta.ip, now: options.now });
+  await repo.touchLastActive(user.id);
+  return {
+    token: session.token,
+    sessionId: session.id,
+    session: await buildSessionResponse(user),
+    created,
+    joinedGroupId,
+  };
 }
 
 export async function logout(sessionId: string | null): Promise<{ ok: true }> {
@@ -169,9 +246,10 @@ export async function verifyEmail(token: string): Promise<{ ok: true }> {
 /* ------------------------------------------------------------ password reset */
 
 export async function requestPasswordReset(emailInput: string): Promise<{ ok: true }> {
+  assertPasswordAuthEnabled();
   const email = repo.normalizeEmail(emailInput);
   const user = await repo.findUserByEmail(email);
-  if (user) {
+  if (user?.email) {
     const { token } = await issueEmailToken({ userId: user.id, purpose: "reset_password", ttlMs: RESET_TOKEN_TTL_MS });
     const template = resetPasswordTemplate(token);
     await sendMail({ to: user.email, subject: template.subject, body: template.body, html: template.html });
@@ -181,6 +259,7 @@ export async function requestPasswordReset(emailInput: string): Promise<{ ok: tr
 }
 
 export async function resetPassword(input: { token: string; password: string }): Promise<{ ok: true }> {
+  assertPasswordAuthEnabled();
   const { userId } = await consumeEmailToken({ token: input.token, purpose: "reset_password" });
   const user = await repo.findUserById(userId);
   if (!user) throw unauthorized("Your account no longer exists");
@@ -199,6 +278,7 @@ export async function changePassword(input: {
   currentPassword: string;
   newPassword: string;
 }): Promise<{ ok: true; otherSessionsRevoked: number }> {
+  assertPasswordAuthEnabled();
   const user = await loadUser(input.userId);
   if (!user.passwordHash) {
     throw badRequest("This account has no password yet. Use 'Forgot password' to set one.");
@@ -215,6 +295,7 @@ export async function changePassword(input: {
 export async function startGoogle(input: { redirectTo?: string | null; loginHint?: string | null }): Promise<{
   url: string;
 }> {
+  assertPasswordAuthEnabled();
   const config = googleConfig();
   if (!config) throw googleNotConfigured();
   const redirectTo = normalizeRedirectTo(input.redirectTo);
@@ -265,6 +346,7 @@ export async function finishGoogle(
   meta: ClientMeta,
   deps: { config?: GoogleConfig | null; fetchImpl?: typeof fetch; now?: Date } = {},
 ): Promise<{ token: string; sessionId: string; redirectTo: string; user: User }> {
+  assertPasswordAuthEnabled();
   const config = deps.config === undefined ? googleConfig() : deps.config;
   if (!config) throw googleNotConfigured();
   if (!input.state) throw new AppError("invalid_token", "The Google sign-in state is missing.", 400);
