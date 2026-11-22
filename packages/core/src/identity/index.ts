@@ -1,0 +1,319 @@
+import type { LoginInput, RegisterInput, SessionResponse, UpdateProfileInput, UserDTO } from "@chipin/contracts";
+import type { User } from "@chipin/db";
+import { toUserDTO } from "../auth/index";
+import { publicBaseUrl } from "../db";
+import { sendMail } from "../email/index";
+import { resetPasswordTemplate, verifyEmailTemplate } from "../email/templates";
+import { buildEntitlements, requirePro } from "../entitlements";
+import { AppError, badRequest, conflict, forbidden, unauthorized } from "../errors";
+import { hashPassword, verifyPassword } from "./password";
+import { assertLoginAllowed, assertRegisterAllowed } from "./rate-limit";
+import * as repo from "./repo";
+import { createSession, destroyOtherSessions, destroySession } from "./session";
+import { startOfDayInZone } from "./time";
+import { RESET_TOKEN_TTL_MS, VERIFY_TOKEN_TTL_MS, consumeEmailToken, issueEmailToken } from "./tokens";
+import { countActiveGroups, countExpensesCreatedSince } from "./usage";
+import { loadAccountExport, type AccountExport } from "./export";
+import {
+  buildAuthorizeUrl,
+  consumeOauthState,
+  createOauthState,
+  exchangeCode,
+  fetchUserInfo,
+  googleConfig,
+  googleNotConfigured,
+  normalizeRedirectTo,
+  type GoogleProfile,
+  type GoogleConfig,
+} from "./google";
+import { joinGroupWithToken } from "../groups/index";
+
+export * from "./password";
+export * from "./session";
+export * from "./rate-limit";
+export * from "./tokens";
+export * from "./time";
+export * from "./google";
+export * from "./export";
+
+export interface ClientMeta {
+  ip: string;
+  userAgent: string | null;
+}
+
+export interface AuthResult {
+  /** Raw session token for the Set-Cookie header. Never put this in a JSON body. */
+  token: string;
+  sessionId: string;
+  session: SessionResponse;
+}
+
+/** Postgres unique_violation, so concurrent signups cannot create two accounts. */
+export function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
+}
+
+export async function buildSessionResponse(user: User, now: Date = new Date()): Promise<SessionResponse> {
+  const [groupCount, expensesToday] = await Promise.all([
+    countActiveGroups(user.id),
+    countExpensesCreatedSince(user.id, startOfDayInZone(now, user.timezone || "UTC")),
+  ]);
+  return {
+    user: toUserDTO(user),
+    entitlements: buildEntitlements({ plan: user.plan, groups: groupCount, expensesToday }),
+  };
+}
+
+export async function loadUser(userId: string): Promise<User> {
+  const user = await repo.findUserById(userId);
+  if (!user) throw unauthorized("Your account no longer exists");
+  return user;
+}
+
+/** The signed-in identity as the UI sees it (user + entitlements). */
+export async function currentSession(userId: string): Promise<SessionResponse> {
+  return buildSessionResponse(await loadUser(userId));
+}
+
+/* ------------------------------------------------------------------ signup */
+
+export async function register(
+  input: RegisterInput,
+  meta: ClientMeta,
+  options: { now?: Date } = {},
+): Promise<AuthResult & { joinedGroupId: string | null }> {
+  assertRegisterAllowed(meta.ip);
+  const email = repo.normalizeEmail(input.email);
+  if (await repo.findUserByEmail(email)) {
+    throw conflict("An account with that email already exists. Sign in instead.");
+  }
+  const passwordHash = await hashPassword(input.password);
+  let user: User;
+  try {
+    user = await repo.createUser({ name: input.name, email, passwordHash });
+  } catch (error) {
+    if (isUniqueViolation(error)) throw conflict("An account with that email already exists. Sign in instead.");
+    throw error;
+  }
+
+  const verification = await issueEmailToken({
+    userId: user.id,
+    purpose: "verify_email",
+    ttlMs: VERIFY_TOKEN_TTL_MS,
+    now: options.now,
+  });
+  const template = verifyEmailTemplate(verification.token);
+  await sendMail({ to: user.email, subject: template.subject, body: template.body, html: template.html });
+
+  let joinedGroupId: string | null = null;
+  if (input.inviteToken) {
+    try {
+      const joined = await joinGroupWithToken({ user, token: input.inviteToken });
+      joinedGroupId = joined.group.id;
+    } catch (error) {
+      if (process.env.NODE_ENV !== "test") {
+        console.warn("[identity] invite token rejected at signup:", error instanceof Error ? error.message : error);
+      }
+    }
+  }
+
+  const session = await createSession({ userId: user.id, userAgent: meta.userAgent, ip: meta.ip, now: options.now });
+  return {
+    token: session.token,
+    sessionId: session.id,
+    session: await buildSessionResponse(user),
+    joinedGroupId,
+  };
+}
+
+/* ------------------------------------------------------------------- login */
+
+export async function login(
+  input: LoginInput,
+  meta: ClientMeta,
+  options: { now?: Date } = {},
+): Promise<AuthResult> {
+  const email = repo.normalizeEmail(input.email);
+  assertLoginAllowed(meta.ip, email);
+  const user = await repo.findUserByEmail(email);
+  if (!user) throw unauthorized("Email or password is incorrect.");
+  if (!user.passwordHash) {
+    if (user.googleSub) {
+      throw badRequest("This account signs in with Google. Use the Google button instead.");
+    }
+    throw unauthorized("Email or password is incorrect.");
+  }
+  const valid = await verifyPassword(input.password, user.passwordHash);
+  if (!valid) throw unauthorized("Email or password is incorrect.");
+
+  const session = await createSession({ userId: user.id, userAgent: meta.userAgent, ip: meta.ip, now: options.now });
+  await repo.touchLastActive(user.id);
+  return { token: session.token, sessionId: session.id, session: await buildSessionResponse(user) };
+}
+
+export async function logout(sessionId: string | null): Promise<{ ok: true }> {
+  if (sessionId) await destroySession(sessionId);
+  return { ok: true };
+}
+
+/* -------------------------------------------------------- email verification */
+
+export async function verifyEmail(token: string): Promise<{ ok: true }> {
+  const { userId } = await consumeEmailToken({ token, purpose: "verify_email" });
+  const user = await repo.findUserById(userId);
+  if (!user) throw unauthorized("Your account no longer exists");
+  if (!user.emailVerifiedAt) await repo.updateUserRow(userId, { emailVerifiedAt: new Date() });
+  return { ok: true };
+}
+
+/* ------------------------------------------------------------ password reset */
+
+export async function requestPasswordReset(emailInput: string): Promise<{ ok: true }> {
+  const email = repo.normalizeEmail(emailInput);
+  const user = await repo.findUserByEmail(email);
+  if (user) {
+    const { token } = await issueEmailToken({ userId: user.id, purpose: "reset_password", ttlMs: RESET_TOKEN_TTL_MS });
+    const template = resetPasswordTemplate(token);
+    await sendMail({ to: user.email, subject: template.subject, body: template.body, html: template.html });
+  }
+  // Same answer either way: never reveal which emails have accounts.
+  return { ok: true };
+}
+
+export async function resetPassword(input: { token: string; password: string }): Promise<{ ok: true }> {
+  const { userId } = await consumeEmailToken({ token: input.token, purpose: "reset_password" });
+  const user = await repo.findUserById(userId);
+  if (!user) throw unauthorized("Your account no longer exists");
+  await repo.updateUserRow(userId, {
+    passwordHash: await hashPassword(input.password),
+    emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+  });
+  // A reset revokes every device, including whoever else may have had the old password.
+  await repo.deleteSessionRowsForUser(userId);
+  return { ok: true };
+}
+
+export async function changePassword(input: {
+  userId: string;
+  sessionId: string | null;
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ ok: true; otherSessionsRevoked: number }> {
+  const user = await loadUser(input.userId);
+  if (!user.passwordHash) {
+    throw badRequest("This account has no password yet. Use 'Forgot password' to set one.");
+  }
+  const valid = await verifyPassword(input.currentPassword, user.passwordHash);
+  if (!valid) throw forbidden("Your current password is incorrect.");
+  await repo.updateUserRow(user.id, { passwordHash: await hashPassword(input.newPassword) });
+  const otherSessionsRevoked = await destroyOtherSessions(user.id, input.sessionId);
+  return { ok: true, otherSessionsRevoked };
+}
+
+/* -------------------------------------------------------------- google oauth */
+
+export async function startGoogle(input: { redirectTo?: string | null; loginHint?: string | null }): Promise<{
+  url: string;
+}> {
+  const config = googleConfig();
+  if (!config) throw googleNotConfigured();
+  const redirectTo = normalizeRedirectTo(input.redirectTo);
+  const state = await createOauthState({ redirectTo });
+  return { url: buildAuthorizeUrl({ state: state.state, config, loginHint: input.loginHint ?? null }) };
+}
+
+/** Links by googleSub first, then by verified email, then creates a brand-new account. */
+export async function upsertGoogleUser(profile: GoogleProfile): Promise<User> {
+  const bySub = await repo.findUserByGoogleSub(profile.sub);
+  if (bySub) {
+    const patch: Parameters<typeof repo.updateUserRow>[1] = {};
+    if (profile.emailVerified && !bySub.emailVerifiedAt) patch.emailVerifiedAt = new Date();
+    if (profile.picture && !bySub.avatarUrl) patch.avatarUrl = profile.picture;
+    return Object.keys(patch).length > 0 ? repo.updateUserRow(bySub.id, patch) : bySub;
+  }
+
+  const byEmail = await repo.findUserByEmail(profile.email);
+  if (byEmail) {
+    // Google verified this address, so it is safe to attach the Google subject to the account.
+    return repo.updateUserRow(byEmail.id, {
+      googleSub: profile.sub,
+      emailVerifiedAt: byEmail.emailVerifiedAt ?? (profile.emailVerified ? new Date() : null),
+      avatarUrl: byEmail.avatarUrl ?? profile.picture,
+    });
+  }
+
+  try {
+    return await repo.createUser({
+      name: profile.name,
+      email: profile.email,
+      googleSub: profile.sub,
+      avatarUrl: profile.picture,
+      emailVerifiedAt: profile.emailVerified ? new Date() : null,
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    const raced = await repo.findUserByGoogleSub(profile.sub);
+    if (raced) return raced;
+    const racedByEmail = await repo.findUserByEmail(profile.email);
+    if (racedByEmail) return repo.updateUserRow(racedByEmail.id, { googleSub: profile.sub });
+    throw error;
+  }
+}
+
+export async function finishGoogle(
+  input: { code: string | null; state: string | null },
+  meta: ClientMeta,
+  deps: { config?: GoogleConfig | null; fetchImpl?: typeof fetch; now?: Date } = {},
+): Promise<{ token: string; sessionId: string; redirectTo: string; user: User }> {
+  const config = deps.config === undefined ? googleConfig() : deps.config;
+  if (!config) throw googleNotConfigured();
+  if (!input.state) throw new AppError("invalid_token", "The Google sign-in state is missing.", 400);
+  const { redirectTo } = await consumeOauthState({ state: input.state, now: deps.now });
+  if (!input.code) throw badRequest("Google did not return a sign-in code. Start again.");
+  const tokens = await exchangeCode({ code: input.code, config, fetchImpl: deps.fetchImpl });
+  const profile = await fetchUserInfo({ accessToken: tokens.accessToken, fetchImpl: deps.fetchImpl });
+  const user = await upsertGoogleUser(profile);
+  const session = await createSession({ userId: user.id, userAgent: meta.userAgent, ip: meta.ip, now: deps.now });
+  await repo.touchLastActive(user.id);
+  return { token: session.token, sessionId: session.id, redirectTo, user };
+}
+
+export function googleCallbackUrl(): string {
+  return process.env.GOOGLE_REDIRECT_URI?.trim() || `${publicBaseUrl()}/api/auth/google/callback`;
+}
+
+/* ------------------------------------------------------------------ profile */
+
+export async function updateProfile(userId: string, input: UpdateProfileInput): Promise<SessionResponse> {
+  const patch: Parameters<typeof repo.updateUserRow>[1] = {};
+  if (input.name !== undefined) patch.name = input.name.trim();
+  if (input.defaultCurrency !== undefined) patch.defaultCurrency = input.defaultCurrency.toUpperCase();
+  if (input.locale !== undefined) patch.locale = input.locale;
+  if (input.timezone !== undefined) patch.timezone = input.timezone;
+  if (input.simplifyDebts !== undefined) patch.simplifyDebts = input.simplifyDebts;
+  if (input.defaultSplitMethod !== undefined) patch.defaultSplitMethod = input.defaultSplitMethod;
+  if (input.avatarColor !== undefined) patch.avatarColor = input.avatarColor;
+  if (input.notificationPrefs !== undefined) {
+    const current = await loadUser(userId);
+    patch.notificationPrefs = { ...(current.notificationPrefs ?? {}), ...input.notificationPrefs };
+  }
+  const user = Object.keys(patch).length > 0 ? await repo.updateUserRow(userId, patch) : await loadUser(userId);
+  return buildSessionResponse(user);
+}
+
+export async function setPlan(userId: string, plan: "pro" | "free"): Promise<SessionResponse> {
+  const current = await loadUser(userId);
+  const user = await repo.updateUserRow(userId, {
+    plan,
+    proSince: plan === "pro" ? (current.proSince ?? new Date()) : null,
+  });
+  return buildSessionResponse(user);
+}
+
+export async function exportAccount(userId: string): Promise<AccountExport> {
+  const user = await loadUser(userId);
+  requirePro(user, "canExport");
+  return loadAccountExport(user);
+}
+
+export type { UserDTO };
