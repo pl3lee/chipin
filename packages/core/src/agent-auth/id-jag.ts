@@ -22,9 +22,20 @@ function audienceMatches(aud: JWTPayload["aud"]): boolean {
   return values.some((value) => allowed.has(value));
 }
 
-function secretsForHs256(): Uint8Array {
-  const configured = process.env.AGENT_ID_JAG_HS256_SECRET ?? process.env.SESSION_SECRET ?? "dev-only-change-me-please-32-chars-min";
-  return new TextEncoder().encode(configured);
+/**
+ * Shared-secret trust is opt-in only. Falling back to SESSION_SECRET would let anything signed with
+ * our own session secret double as an upstream identity assertion.
+ */
+function hs256Secret(): Uint8Array | null {
+  const configured = process.env.AGENT_ID_JAG_HS256_SECRET;
+  return configured ? new TextEncoder().encode(configured) : null;
+}
+
+function trustedIssuers(): string[] {
+  return (process.env.AGENT_ID_JAG_ISSUERS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -46,6 +57,7 @@ export async function verifyIdJag(assertion: string, _ip?: string | null): Promi
 
   const jwksUrl = process.env.AGENT_ID_JAG_JWKS_URL;
   const allowUnverified = process.env.AGENT_ID_JAG_ALLOW_UNVERIFIED === "true";
+  const hsSecret = hs256Secret();
   let payload: JWTPayload;
 
   if (jwksUrl) {
@@ -56,9 +68,9 @@ export async function verifyIdJag(assertion: string, _ip?: string | null): Promi
     } catch {
       throw new AgentAuthError("invalid_token", "The identity assertion could not be verified.", 401);
     }
-  } else if (header.alg === "HS256") {
+  } else if (hsSecret && header.alg === "HS256") {
     try {
-      const result = await jwtVerify(assertion, secretsForHs256(), { clockTolerance: 30 });
+      const result = await jwtVerify(assertion, hsSecret, { clockTolerance: 30 });
       payload = result.payload;
     } catch (error) {
       // Log the reason only: the assertion itself is a credential.
@@ -87,6 +99,10 @@ export async function verifyIdJag(assertion: string, _ip?: string | null): Promi
   }
   if (typeof payload.iss !== "string" || !payload.iss) {
     throw new AgentAuthError("invalid_token", "The identity assertion is missing its issuer.", 401);
+  }
+  const issuers = trustedIssuers();
+  if (issuers.length > 0 && !issuers.includes(payload.iss)) {
+    throw new AgentAuthError("invalid_token", "The identity assertion issuer is not trusted by this service.", 401);
   }
   if (typeof payload.sub !== "string" || !payload.sub) {
     throw new AgentAuthError("invalid_token", "The identity assertion is missing its subject.", 401);
