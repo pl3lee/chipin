@@ -74,6 +74,30 @@ message } }`. Pagination is `{ items, nextCursor }`.
 
 Money in JSON is always `amountMinor` + `currency` (3-letter code).
 
+### Response envelopes (implemented — do not invent new ones)
+
+| Endpoint | Body |
+| --- | --- |
+| `GET /api/groups` | `GroupSummaryDTO[]` (array, not a page; includes archived with `archivedAt`) |
+| `POST /api/groups` (201), `PATCH /api/groups/[id]`, `DELETE/restore`, member mutations | `GroupDetailDTO` |
+| `POST /api/groups/join` | `{ group: GroupSummaryDTO }` |
+| `GET/POST /api/friends`, accept/decline/remove | `FriendsResponse` |
+| `POST /api/auth/register` (201), `POST /api/auth/login`, `PATCH /api/me`, `POST /api/me/plan` | `SessionResponse` |
+| `POST /api/auth/logout`, verify/forgot/reset, `DELETE /api/categories/[id]` | `{ ok: true }` |
+| `GET /api/categories` | `CategoryDTO[]`; POST 201 and PATCH return `CategoryDTO` |
+| `POST /api/groups/[id]/invite-link` | `GroupInviteDTO` (url = `PUBLIC_BASE_URL/signup?invite=<token>`) |
+| List endpoints for expenses/activity/notifications/settlements | `Page<T>` where the contract says so |
+
+Category input schemas already exist in `@chipin/contracts` (`createCategorySchema` in
+`insights.ts`, re-exported from the package root). The UI should import them from there.
+
+### Guest reconciliation (important for the ledger)
+
+When an invited guest signs up or joins via an invite token, the identity module moves that guest's
+`expense_payers`, `expense_shares`, `expense_item_shares` and `settlements` rows onto the real
+user's member row and deletes the guest row. Member ids on existing expenses therefore **can change**.
+Never cache member ids across requests, and never treat a member id as permanent in the UI.
+
 ## auth.md (agent registration)
 
 Implemented profile: https://github.com/workos/auth.md. Discovery → register → claim → token.
