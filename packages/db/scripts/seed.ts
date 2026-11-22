@@ -548,17 +548,23 @@ await db.insert(activityEvents).values({
 
 /* ---------------------------------------------------------------- recurring + budgets + saved searches */
 
+// Recurring templates are validated with createExpenseSchema, so they carry member ids and shares.
+const aptMaya = apartment.memberIds.get(maya)!;
+const aptJonas = apartment.memberIds.get(jonas)!;
+const aptSam = apartment.memberIds.get(sam)!;
+
 await db.insert(recurringExpenses).values({
   groupId: apartment.id,
   createdBy: maya,
   template: {
+    groupId: apartment.id,
     description: "Rent",
     amountMinor: 240000,
     currency: "USD",
-    categoryName: "Rent",
+    categoryId: cat("Rent"),
     splitMethod: "equal",
-    payers: [{ userId: maya, amountMinor: 240000 }],
-    participants: [maya, jonas, sam],
+    payers: [{ memberId: aptMaya, amountMinor: 240000 }],
+    shares: [{ memberId: aptMaya }, { memberId: aptJonas }, { memberId: aptSam }],
   },
   frequency: "monthly",
   interval: 1,
@@ -572,13 +578,18 @@ await db.insert(recurringExpenses).values({
   groupId: apartment.id,
   createdBy: jonas,
   template: {
+    groupId: apartment.id,
     description: "Internet + water",
     amountMinor: 12640,
     currency: "USD",
-    categoryName: "Utilities",
+    categoryId: cat("Utilities"),
     splitMethod: "percent",
-    payers: [{ userId: jonas, amountMinor: 12640 }],
-    participants: [maya, jonas, sam],
+    payers: [{ memberId: aptJonas, amountMinor: 12640 }],
+    shares: [
+      { memberId: aptMaya, weight: 40 },
+      { memberId: aptJonas, weight: 30 },
+      { memberId: aptSam, weight: 30 },
+    ],
   },
   frequency: "monthly",
   interval: 1,

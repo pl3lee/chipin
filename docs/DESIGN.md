@@ -86,7 +86,14 @@ Money in JSON is always `amountMinor` + `currency` (3-letter code).
 | `POST /api/auth/logout`, verify/forgot/reset, `DELETE /api/categories/[id]` | `{ ok: true }` |
 | `GET /api/categories` | `CategoryDTO[]`; POST 201 and PATCH return `CategoryDTO` |
 | `POST /api/groups/[id]/invite-link` | `GroupInviteDTO` (url = `PUBLIC_BASE_URL/signup?invite=<token>`) |
-| List endpoints for expenses/activity/notifications/settlements | `Page<T>` where the contract says so |
+| `GET /api/expenses`, `/api/search`, `/api/activity`, `/api/groups/[id]/expenses` | `Page<T>` (`{ items, nextCursor }`) |
+| `GET /api/budgets`, `/api/recurring`, `/api/saved-searches` | `{ items: T[] }` (no cursor) |
+| `GET /api/notifications` | `{ items: NotificationDTO[], unreadCount: number }` |
+| `GET /api/agents` | `AgentConnectionDTO[]` (array) |
+| `GET /api/insights` | `InsightsDTO` |
+| `GET /api/balances` | `BalancesDTO` (`youAreOwedMinor`, `youOweMinor`, `netMinor`, `netThisMonthMinor`, `members`, `transfers`, `groups`) |
+| `DELETE /api/me` | `{ ok: true }` — scrubs the identity, keeps ledger rows |
+| `POST /api/auth/revoke-sessions` | `{ ok: true, otherSessionsRevoked: number }` |
 
 Category input schemas already exist in `@chipin/contracts` (`createCategorySchema` in
 `insights.ts`, re-exported from the package root). The UI should import them from there.

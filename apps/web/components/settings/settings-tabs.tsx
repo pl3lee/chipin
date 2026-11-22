@@ -19,7 +19,15 @@ const TABS = [
   { value: "data", label: "Data", icon: Database },
 ];
 
-export function SettingsTabs({ user, entitlements }: { user: UserDTO; entitlements: Entitlements }) {
+export function SettingsTabs({
+  user,
+  entitlements,
+  authMode = "simple",
+}: {
+  user: UserDTO;
+  entitlements: Entitlements;
+  authMode?: "simple" | "password";
+}) {
   return (
     <Tabs defaultValue="profile">
       <TabsList
@@ -47,7 +55,7 @@ export function SettingsTabs({ user, entitlements }: { user: UserDTO; entitlemen
         <PlanPanel user={user} entitlements={entitlements} />
       </TabsContent>
       <TabsContent value="security" className="animate-rise">
-        <SecurityPanel />
+        <SecurityPanel authMode={authMode} />
       </TabsContent>
       <TabsContent value="data" className="animate-rise">
         <DataPanel canExport={entitlements.limits.canExport} />

@@ -16,6 +16,8 @@ export async function GET(request: NextRequest) {
         q: query.q ?? null,
         groupId: query.groupId ?? null,
         categoryId: query.categoryId ?? null,
+        memberId: query.memberId ?? null,
+        includeDeleted: query.includeDeleted ?? false,
         from: query.from ?? null,
         to: query.to ?? null,
         minAmountMinor: query.minAmountMinor ?? null,

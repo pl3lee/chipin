@@ -47,7 +47,7 @@ export default async function AgentSettingsPage() {
         eyebrow="MCP + auth.md"
         title="Agent access"
         subtitle="Agents you have let into your ledger, the scopes they hold, and one-click revocation."
-        actions={<Badge tone="outline">{connections?.length ?? 0} connections</Badge>}
+        actions={<Badge tone="outline">{connections?.length ?? 0} {connections?.length === 1 ? "connection" : "connections"}</Badge>}
       />
 
       <div className="grid gap-4 xl:grid-cols-[1.15fr_1fr] xl:items-start">

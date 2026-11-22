@@ -7,8 +7,11 @@ import type {
   UserDTO,
 } from "@chipin/contracts";
 import type { User } from "@chipin/db";
+import { agentRegistrations, budgets, emailTokens, notifications, savedSearches, users } from "@chipin/db";
+import { eq } from "drizzle-orm";
 import { toUserDTO } from "../auth/index";
-import { publicBaseUrl } from "../db";
+import { getDb, publicBaseUrl } from "../db";
+import { randomToken } from "../crypto";
 import { sendMail } from "../email/index";
 import { resetPasswordTemplate, verifyEmailTemplate } from "../email/templates";
 import { buildEntitlements, requirePro } from "../entitlements";
@@ -390,6 +393,50 @@ export async function setPlan(userId: string, plan: "pro" | "free"): Promise<Ses
     proSince: plan === "pro" ? (current.proSince ?? new Date()) : null,
   });
   return buildSessionResponse(user);
+}
+
+/** Sign out every other browser session for this user, keeping the current one. */
+export async function revokeOtherSessions(
+  userId: string,
+  keepSessionId: string | null,
+): Promise<{ ok: true; otherSessionsRevoked: number }> {
+  const revoked = await destroyOtherSessions(userId, keepSessionId);
+  return { ok: true, otherSessionsRevoked: revoked };
+}
+
+/**
+ * Close an account without corrupting the shared ledger.
+ *
+ * Deleting the users row would cascade through group_members and take expense payer/share rows with
+ * it, unbalancing every group the person touched. Instead the identity is scrubbed, sessions and
+ * agent grants are revoked, and the member rows stay with a neutral display name so historical
+ * expenses still add up.
+ */
+export async function deleteAccount(userId: string): Promise<{ ok: true }> {
+  const db = getDb();
+  const suffix = randomToken(8).replace(/[^a-z0-9]/gi, "").toLowerCase();
+  await db
+    .update(users)
+    .set({
+      name: "Deleted account",
+      email: null,
+      username: `deleted-${suffix}`,
+      passwordHash: null,
+      googleSub: null,
+      avatarUrl: null,
+      avatarColor: "#726c5c",
+      notificationPrefs: {},
+    })
+    .where(eq(users.id, userId));
+  await Promise.all([
+    destroyOtherSessions(userId, null),
+    db.delete(emailTokens).where(eq(emailTokens.userId, userId)),
+    db.delete(notifications).where(eq(notifications.userId, userId)),
+    db.delete(budgets).where(eq(budgets.userId, userId)),
+    db.delete(savedSearches).where(eq(savedSearches.userId, userId)),
+    db.delete(agentRegistrations).where(eq(agentRegistrations.userId, userId)),
+  ]);
+  return { ok: true };
 }
 
 export async function exportAccount(userId: string): Promise<AccountExport> {

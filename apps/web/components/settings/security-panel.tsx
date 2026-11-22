@@ -17,7 +17,8 @@ import { Field, Input, Label } from "@/components/ui/input";
 import { describeError, redirectToLogin } from "@/components/insights/errors";
 import { ApiRequestError, apiClient } from "@/lib/api-client";
 
-export function SecurityPanel() {
+export function SecurityPanel({ authMode = "simple" }: { authMode?: "simple" | "password" }) {
+  const passwordAuth = authMode === "password";
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -56,6 +57,22 @@ export function SecurityPanel() {
     }
   }
 
+  async function revokeOthers() {
+    setOtherSessionsOpen(false);
+    try {
+      const result = await apiClient<{ ok: boolean; otherSessionsRevoked: number }>("/auth/revoke-sessions", { method: "POST" });
+      toast.success(
+        result.otherSessionsRevoked === 0
+          ? "No other sessions were open."
+          : `Signed out ${result.otherSessionsRevoked} other session${result.otherSessionsRevoked === 1 ? "" : "s"}.`,
+      );
+    } catch (caught) {
+      const detail = describeError(caught);
+      if (detail.unauthorized) return redirectToLogin();
+      toast.error(detail.message);
+    }
+  }
+
   async function signOutHere() {
     await apiClient("/auth/logout", { method: "POST" }).catch(() => undefined);
     window.location.assign("/");
@@ -84,13 +101,14 @@ export function SecurityPanel() {
 
   return (
     <div className="space-y-4">
+      {passwordAuth ? (
       <Card className="p-5">
         <div className="flex items-center gap-2">
           <KeyRound className="size-4 text-green" />
           <h2 className="text-[0.95rem] font-semibold">Change password</h2>
         </div>
         <p className="text-[0.75rem] text-muted">
-          At least 8 characters. Changing the password doesn't sign other devices out yet — the API has no revoke-other-sessions endpoint.
+          At least 8 characters. Changing the password signs other devices out.
         </p>
         <form onSubmit={changePassword} className="mt-4 grid max-w-xl gap-3 sm:grid-cols-3">
           <Field>
@@ -136,6 +154,18 @@ export function SecurityPanel() {
           </div>
         </form>
       </Card>
+      ) : (
+      <Card className="p-5">
+        <div className="flex items-center gap-2">
+          <KeyRound className="size-4 text-green" />
+          <h2 className="text-[0.95rem] font-semibold">Sign-in</h2>
+        </div>
+        <p className="mt-1 text-[0.75rem] text-muted">
+          This deployment uses username-only sign-in while we test, so there is no password on this account.
+          Set <span className="font-medium text-ink">AUTH_MODE=password</span> to turn email + password + Google back on.
+        </p>
+      </Card>
+      )}
 
       <Card className="p-5">
         <div className="flex items-center gap-2">
@@ -171,14 +201,13 @@ export function SecurityPanel() {
           <DialogHeader>
             <DialogTitle>Session control</DialogTitle>
             <DialogDescription>
-              There's no “revoke other sessions” endpoint yet — the API only closes the session you're using. Nothing has been
-              signed out.
+              Close every other browser signed in to this account. This device stays signed in.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" size="sm" onClick={() => setOtherSessionsOpen(false)}>Close</Button>
-            <Button variant="secondary" size="sm" onClick={signOutHere}>
-              <LogOut className="size-3.5" /> Sign out here instead
+            <Button variant="ghost" size="sm" onClick={() => setOtherSessionsOpen(false)}>Cancel</Button>
+            <Button variant="secondary" size="sm" onClick={revokeOthers}>
+              Sign out other sessions
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -258,7 +258,7 @@ function InsightsBody({ insights, rangeKey }: { insights: InsightsDTO; rangeKey:
                   <span className="numeric w-4 shrink-0 text-[0.6875rem] text-muted">{index + 1}</span>
                   <div className="min-w-0 flex-1">
                     <Link href={`/expenses/${expense.id}`} className="block truncate text-[0.8125rem] font-medium hover:underline">
-                      {expense.category ? <span aria-hidden="true">{expense.category.icon} </span> : null}
+                      {expense.category ? <span aria-hidden="true">{categoryGlyph(expense.category.icon)} </span> : null}
                       {expense.description}
                     </Link>
                     <p className="truncate text-[0.6875rem] text-muted">

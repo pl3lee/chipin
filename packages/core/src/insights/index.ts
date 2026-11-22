@@ -284,24 +284,33 @@ export async function getInsights(actor: RequestContext, query: InsightsQuery = 
   const previousTotalMinor = normalizedPrevious.reduce((sum, row) => sum + row.baseAmountMinor, 0);
   const aggregates = aggregateInsights(normalizedRows, { from, to, currency: targetCurrency, previousTotalMinor });
 
-  // Resolve member names/avatars for the by-member series.
+  // Resolve member names/avatars for the by-member series, then fold group memberships back into
+  // people: one payer has a different memberId in every group, but the chart is about the human.
   const memberIds = aggregates.byMember.map((entry) => entry.memberId);
   const members = await loadMembers(db, memberIds);
-  const byMember = aggregates.byMember
-    .map((entry) => {
-      const member = members.get(entry.memberId);
-      return {
-        ...entry,
-        name: member ? toMemberRef(member).name : entry.name,
-        avatarColor: member ? toMemberRef(member).avatarColor : entry.avatarColor,
-      };
-    })
-    .sort((a, b) => b.amountMinor - a.amountMinor);
+  const byPersonId = new Map<string, { memberId: string; name: string; avatarColor: string; amountMinor: number }>();
+  for (const entry of aggregates.byMember) {
+    const member = members.get(entry.memberId);
+    const ref = member ? toMemberRef(member) : null;
+    const personId = ref?.userId ?? entry.memberId;
+    const existing = byPersonId.get(personId);
+    if (existing) {
+      existing.amountMinor += entry.amountMinor;
+      continue;
+    }
+    byPersonId.set(personId, {
+      memberId: entry.memberId,
+      name: ref?.name ?? entry.name,
+      avatarColor: ref?.avatarColor ?? entry.avatarColor,
+      amountMinor: entry.amountMinor,
+    });
+  }
+  const byMember = Array.from(byPersonId.values()).sort((a, b) => b.amountMinor - a.amountMinor);
 
   const topRows = normalizedRows
     .slice()
     .sort((a, b) => b.baseAmountMinor - a.baseAmountMinor)
-    .slice(0, 5);
+    .slice(0, 8);
   const topIds = topRows.map((row) => row.id);
   const topExpenseRows = topIds.length > 0 ? await db.select().from(expenses).where(inArray(expenses.id, topIds)) : [];
   const topDtos = await buildExpenseDTOs(db, topExpenseRows, { viewerUserId: actor.userId });

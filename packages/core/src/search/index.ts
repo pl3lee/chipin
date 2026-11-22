@@ -16,6 +16,10 @@ export interface SearchQuery {
   q?: string | null;
   groupId?: string | null;
   categoryId?: string | null;
+  /** Only expenses this group member paid for or shared in. */
+  memberId?: string | null;
+  /** Include soft-deleted expenses (Pro only). */
+  includeDeleted?: boolean;
   from?: string | null;
   to?: string | null;
   minAmountMinor?: number | null;
@@ -34,6 +38,7 @@ export async function searchExpenses(
   query: SearchQuery,
 ): Promise<Page<ExpenseSummaryDTO>> {
   const db = getDb();
+  if (query.includeDeleted) requirePro(actor.user, "canUseSavedSearches");
   let groupIds: string[];
   if (query.groupId) {
     await requireMembership(db, query.groupId, actor.userId);
@@ -54,8 +59,11 @@ export async function searchExpenses(
     .where(
       and(
         inArray(expenses.groupId, groupIds),
-        isNull(expenses.deletedAt),
+        query.includeDeleted ? undefined : isNull(expenses.deletedAt),
         query.categoryId ? eq(expenses.categoryId, query.categoryId) : undefined,
+        query.memberId
+          ? sql`(exists (select 1 from expense_payers ep where ep.expense_id = ${expenses.id} and ep.member_id = ${query.memberId}) or exists (select 1 from expense_shares es where es.expense_id = ${expenses.id} and es.member_id = ${query.memberId}))`
+          : undefined,
         query.from ? gte(expenses.spentAt, parseDate(query.from, new Date(0))) : undefined,
         query.to ? lte(expenses.spentAt, parseDate(query.to, new Date())) : undefined,
         query.minAmountMinor != null ? gte(expenses.amountMinor, query.minAmountMinor) : undefined,

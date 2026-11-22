@@ -74,8 +74,14 @@ export function httpRateTableFetcher(fetchImpl: typeof fetch = fetch): RateTable
   };
 }
 
-/** Process-local guard so a broken provider cannot be hammered once per request. */
-const lastAttemptByBase = new Map<string, number>();
+/**
+ * Process-local guards. Concurrent callers share one in-flight refresh (so a burst of dashboard
+ * queries cannot race each other into "no rate available"), and a failed refresh is remembered for
+ * a minute so a broken provider is not hammered once per request.
+ */
+const inflightByBase = new Map<string, Promise<number | null>>();
+const failedAtByBase = new Map<string, number>();
+const FX_FAILURE_COOLDOWN_MS = 60_000;
 
 export interface GetRateOptions {
   store?: RateStore;
@@ -120,28 +126,40 @@ export async function getRate(from: string, to: string, options: GetRateOptions 
     throw badRequest(`No exchange rate available for ${base}/${quote}`);
   }
 
-  const attemptedAt = lastAttemptByBase.get(base);
-  if (attemptedAt !== undefined && now.getTime() - attemptedAt < FX_RATE_TTL_MS) {
+  const failedAt = failedAtByBase.get(base);
+  if (failedAt !== undefined && now.getTime() - failedAt < FX_FAILURE_COOLDOWN_MS) {
     if (fallback) return fallback;
     throw badRequest(`No exchange rate available for ${base}/${quote} right now`);
   }
-  lastAttemptByBase.set(base, now.getTime());
 
-  const fetcher = options.fetcher ?? httpRateTableFetcher();
-  try {
-    const table = await fetcher(base);
-    const rate = Number(table[quote]);
-    if (!Number.isFinite(rate) || rate <= 0) {
-      if (fallback) return fallback;
-      throw badRequest(`The FX provider has no rate for ${base}/${quote}`);
-    }
-    await store.write(base, quote, rate, now).catch(() => undefined);
-    return rate;
-  } catch (error) {
-    if (fallback) return fallback;
-    const message = error instanceof Error ? error.message : "unknown error";
-    throw badRequest(`Could not fetch an exchange rate for ${base}/${quote}: ${message}`);
+  let pending = inflightByBase.get(base);
+  if (!pending) {
+    const fetcher = options.fetcher ?? httpRateTableFetcher();
+    pending = (async () => {
+      try {
+        const table = await fetcher(base);
+        const value = Number(table[quote]);
+        if (!Number.isFinite(value) || value <= 0) {
+          failedAtByBase.set(base, now.getTime());
+          return null;
+        }
+        failedAtByBase.delete(base);
+        await store.write(base, quote, value, now).catch(() => undefined);
+        return value;
+      } catch {
+        failedAtByBase.set(base, now.getTime());
+        return null;
+      } finally {
+        inflightByBase.delete(base);
+      }
+    })();
+    inflightByBase.set(base, pending);
   }
+
+  const rate = await pending;
+  if (rate !== null) return rate;
+  if (fallback) return fallback;
+  throw badRequest(`Could not fetch an exchange rate for ${base}/${quote}. Try again in a minute.`);
 }
 
 /** Convert an integer minor-unit amount between currencies using the cached/refreshed rate. */
