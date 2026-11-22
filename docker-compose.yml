@@ -18,6 +18,19 @@ services:
     ports:
       - "${POSTGRES_PORT:-55432}:5432"
 
+  migrate:
+    build:
+      context: .
+      target: build
+    profiles: []
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://chipin:${POSTGRES_PASSWORD:-chipin}@db:5432/chipin
+    command: ["pnpm", "--filter", "@chipin/db", "migrate"]
+    restart: "no"
+
   web:
     build:
       context: .
@@ -26,6 +39,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: postgres://chipin:${POSTGRES_PASSWORD:-chipin}@db:5432/chipin
       SESSION_SECRET: ${SESSION_SECRET:-dev-only-change-me-please-32-chars-min}
@@ -46,12 +61,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: postgres://chipin:${POSTGRES_PASSWORD:-chipin}@db:5432/chipin
       SESSION_SECRET: ${SESSION_SECRET:-dev-only-change-me-please-32-chars-min}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
       PORT: 8788
       NODE_ENV: production
+      WEB_BASE_URL: http://web:3000
     expose: ["8788"]
 
   proxy:
@@ -73,6 +91,19 @@ services:
     command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
     volumes:
       - ./infra/cloudflared:/etc/cloudflared:ro
+
+  seed:
+    build:
+      context: .
+      target: build
+    profiles: ["tools"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://chipin:chipin@db:5432/chipin
+      SEED_PASSWORD: password123
+    command: ["pnpm", "--filter", "@chipin/db", "seed"]
 
 volumes:
   pgdata:
