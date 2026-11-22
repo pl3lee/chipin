@@ -7,7 +7,7 @@ product behaves like the real thing; the "Pro" plan unlocks everything and defau
 
 - Email/password accounts, sessions, email verification, password reset. `AUTH_MODE=simple` swaps
   this for username-only find-or-create sign-in (demo/testing only — anyone can become anyone).
-- Friends: add by email, accept/decline requests, per-friend balance.
+- Friends: add by email or username, accept/decline requests, per-friend balance.
 - Groups: trip / household / couple / other, emoji, members (including guests not yet on ChipIn),
   invite links, archive and restore.
 - Expenses: description, amount, currency, date, category, notes, payer(s), participants.

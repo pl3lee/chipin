@@ -2,7 +2,7 @@ import type { AddFriendInput, FriendDTO, FriendRequestDTO, FriendsResponse } fro
 import type { User } from "@chipin/db";
 import { toUserSummary } from "../auth/index";
 import { badRequest, conflict, forbidden, notFound } from "../errors";
-import { findUserByEmail, findUserById, normalizeEmail } from "../identity/repo";
+import { findUserByEmail, findUserById, findUserByUsername, normalizeEmail } from "../identity/repo";
 import { rowsForGroup } from "../groups/balances";
 import { notifyUser, recordActivity } from "../groups/events";
 import * as groupsRepo from "../groups/repo";
@@ -84,6 +84,7 @@ export async function sendFriendRequest(user: User, input: AddFriendInput): Prom
   let target: User | null = null;
   if (input.userId) target = await findUserById(input.userId);
   else if (input.email) target = await findUserByEmail(normalizeEmail(input.email));
+  else if (input.username) target = await findUserByUsername(input.username);
   if (!target) throw notFound("Account");
   if (target.id === user.id) throw badRequest("You can't send yourself a friend request.");
 

@@ -20,7 +20,7 @@ import { ApiRequestError, apiClient } from "@/lib/api-client";
 export function AddFriendDialog({ label = "Add friend" }: { label?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
+  const [handle, setHandle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -29,10 +29,15 @@ export function AddFriendDialog({ label = "Add friend" }: { label?: string }) {
     setPending(true);
     setError(null);
     try {
-      await apiClient("/friends", { method: "POST", body: { email } });
+      // One field, two handles: an address when they have one, a username in simple-auth deployments.
+      const value = handle.trim();
+      await apiClient("/friends", {
+        method: "POST",
+        body: value.includes("@") ? { email: value } : { username: value.toLowerCase() },
+      });
       toast.success("Request sent. They'll see it in their friends list.");
       setOpen(false);
-      setEmail("");
+      setHandle("");
       router.refresh();
     } catch (err) {
       const message = err instanceof ApiRequestError ? err.message : "Could not send the request";
@@ -53,34 +58,33 @@ export function AddFriendDialog({ label = "Add friend" }: { label?: string }) {
         <DialogHeader>
           <DialogTitle>Add a friend</DialogTitle>
           <DialogDescription>
-            Send a request by email. ChipIn never shows your balance to anyone until you both accept.
+            Send a request by email or username. ChipIn never shows your balance to anyone until you both accept.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3">
           <Field>
-            <Label htmlFor="friend-email">Their email</Label>
+            <Label htmlFor="friend-handle">Their email or username</Label>
             <Input
-              id="friend-email"
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
+              id="friend-handle"
+              name="handle"
+              autoComplete="off"
+              autoCapitalize="none"
               autoFocus
               required
-              placeholder="friend@example.com"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              placeholder="friend@example.com or maya"
+              value={handle}
+              onChange={(event) => setHandle(event.target.value)}
             />
           </Field>
           {error ? <p className="rounded-lg bg-coral-soft px-3 py-2 text-[0.75rem] text-coral">{error}</p> : null}
           <p className="text-[0.6875rem] text-muted">
-            If they don't have an account yet, ask them to sign up with this address first.
+            No account yet? Ask them to sign up first — usernames work in this preview build.
           </p>
           <DialogFooter>
             <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" loading={pending} disabled={!email.trim()}>
+            <Button type="submit" size="sm" loading={pending} disabled={!handle.trim()}>
               Send request
             </Button>
           </DialogFooter>

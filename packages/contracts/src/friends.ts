@@ -4,9 +4,11 @@ import type { UserSummary } from "./common";
 export const addFriendSchema = z
   .object({
     email: z.string().trim().toLowerCase().email().optional(),
+    /** Username is the natural handle when the deployment runs AUTH_MODE=simple (no emails). */
+    username: z.string().trim().min(1).max(32).optional(),
     userId: z.string().uuid().optional(),
   })
-  .refine((v) => Boolean(v.email || v.userId), { message: "email or userId is required" });
+  .refine((v) => Boolean(v.email || v.username || v.userId), { message: "email, username or userId is required" });
 export type AddFriendInput = z.infer<typeof addFriendSchema>;
 
 export interface FriendDTO {
