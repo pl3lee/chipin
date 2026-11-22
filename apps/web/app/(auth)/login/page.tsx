@@ -1,22 +1,31 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { LoginForm } from "@/components/auth-forms";
+import { LoginForm, UsernameForm } from "@/components/auth-forms";
 
 export const metadata = { title: "Sign in" };
 
 export default function LoginPage() {
+  const simple = (process.env.AUTH_MODE ?? "simple") !== "password";
   return (
     <div className="animate-rise">
-      <p className="text-[0.6875rem] uppercase tracking-[0.16em] text-muted">Welcome back</p>
-      <h1 className="mt-1 font-display text-4xl">Sign in</h1>
-      <p className="mt-2 text-[0.8125rem] text-muted">Pick up where the group left off.</p>
+      <p className="text-[0.6875rem] uppercase tracking-[0.16em] text-muted">
+        {simple ? "Testing mode" : "Welcome back"}
+      </p>
+      <h1 className="mt-1 font-display text-4xl">{simple ? "Pick a username" : "Sign in"}</h1>
+      <p className="mt-2 text-[0.8125rem] text-muted">
+        {simple
+          ? "No password, no email — type a name and you're in. New names create a new account."
+          : "Pick up where the group left off."}
+      </p>
       <div className="mt-8">
-        <Suspense>
-          <LoginForm />
-        </Suspense>
+        <Suspense>{simple ? <UsernameForm /> : <LoginForm />}</Suspense>
       </div>
       <p className="mt-6 text-center text-[0.8125rem] text-muted">
-        New here? <Link href="/signup" className="font-medium text-green hover:underline">Create an account</Link>
+        {simple ? (
+          <>Same box for new and returning people — it just works.</>
+        ) : (
+          <>New here? <Link href="/signup" className="font-medium text-green hover:underline">Create an account</Link></>
+        )}
       </p>
     </div>
   );
