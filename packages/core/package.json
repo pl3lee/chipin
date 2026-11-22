@@ -17,6 +17,7 @@
     "@chipin/db": "workspace:*",
     "@chipin/domain": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "jose": "^6.2.18",
     "postgres": "^4.1.1",
     "zod": "^4.6.7"
   },
