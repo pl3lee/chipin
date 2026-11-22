@@ -1,0 +1,13 @@
+:80 {
+	encode zstd gzip
+
+	# agent surface: MCP + auth.md authorization server
+	@agent path /mcp* /.well-known/* /agent/* /oauth2/* /auth.md
+	handle @agent {
+		reverse_proxy mcp:8788
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

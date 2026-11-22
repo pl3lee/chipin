@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f6f1e7;
+  --color-paper-deep: #efe8da;
+  --color-card: #fffdf8;
+  --color-ink: #17150f;
+  --color-ink-soft: #3c382e;
+  --color-muted: #726c5c;
+  --color-line: #e3dccb;
+  --color-line-strong: #d3c9b3;
+  --color-green: #17624a;
+  --color-green-deep: #0f4534;
+  --color-green-soft: #dfeee2;
+  --color-coral: #d9553a;
+  --color-coral-soft: #fbe4dc;
+  --color-amber: #c98a1f;
+  --color-amber-soft: #f8ecd2;
+
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-sans: var(--font-inter-tight), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1.25rem;
+  --shadow-lift: 0 1px 0 0 #fff inset, 0 18px 40px -28px rgb(23 21 15 / 0.45);
+  --shadow-pop: 0 24px 60px -24px rgb(23 21 15 / 0.35);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01" 1, "cv11" 1;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--color-green);
+    color: #fff;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+  }
+  input, textarea, select, button {
+    font: inherit;
+  }
+}
+
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 76rem;
+  padding-inline: 1.25rem;
+}
+
+@utility display-xl {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 6vw, 5.25rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+@utility display-lg {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+@utility numeric {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+@utility card-surface {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lift);
+}
+
+@utility grain {
+  background-image: radial-gradient(circle at 1px 1px, rgb(23 21 15 / 0.055) 1px, transparent 0);
+  background-size: 18px 18px;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@utility animate-rise {
+  animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@utility animate-pop {
+  animation: pop 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

@@ -1,0 +1,81 @@
+name: chipin
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chipin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chipin}
+      POSTGRES_DB: chipin
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chipin -d chipin"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    ports:
+      - "${POSTGRES_PORT:-55432}:5432"
+
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://chipin:${POSTGRES_PASSWORD:-chipin}@db:5432/chipin
+      SESSION_SECRET: ${SESSION_SECRET:-dev-only-change-me-please-32-chars-min}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      WEB_BASE_URL: http://web:3000
+      MCP_BASE_URL: http://mcp:8788
+      UPLOAD_DIR: /data/uploads
+      NODE_ENV: production
+    volumes:
+      - uploads:/data/uploads
+    expose: ["3000"]
+
+  mcp:
+    build:
+      context: .
+      target: mcp
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://chipin:${POSTGRES_PASSWORD:-chipin}@db:5432/chipin
+      SESSION_SECRET: ${SESSION_SECRET:-dev-only-change-me-please-32-chars-min}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      PORT: 8788
+      NODE_ENV: production
+    expose: ["8788"]
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [web, mcp]
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    profiles: ["public"]
+    depends_on: [proxy]
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./infra/cloudflared:/etc/cloudflared:ro
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:
