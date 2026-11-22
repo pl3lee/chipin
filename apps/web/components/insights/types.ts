@@ -51,9 +51,9 @@ const CATEGORY_GLYPHS: Record<string, string> = {
   rent: "🏠",
   plane: "✈️",
   travel: "🧳",
-  utensils: "🍽️",
-  dining: "🍽️",
-  restaurant: "🍽️",
+  utensils: "🍴",
+  dining: "🍴",
+  restaurant: "🍴",
   zap: "⚡",
   utilities: "💡",
   "shopping-basket": "🛒",
@@ -112,9 +112,10 @@ const CATEGORY_GLYPHS: Record<string, string> = {
 
 export function categoryGlyph(icon?: string | null): string {
   if (!icon) return "🧾";
-  // Emoji (or any non-ascii glyph) is already displayable.
-  if (!/^[a-z0-9-]+$/i.test(icon)) return icon;
-  return CATEGORY_GLYPHS[icon.toLowerCase()] ?? "🧾";
+  // Emoji (or any non-ascii glyph) is already displayable. Variation selectors are dropped: many
+  // Linux font stacks render the VS16 form as tofu even when the base emoji exists.
+  if (!/^[a-z0-9-]+$/i.test(icon)) return icon.replace(/\uFE0F/g, "");
+  return (CATEGORY_GLYPHS[icon.toLowerCase()] ?? "🧾").replace(/\uFE0F/g, "");
 }
 
 export function chartColor(index: number, preferred?: string | null): string {

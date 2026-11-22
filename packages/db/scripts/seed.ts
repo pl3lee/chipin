@@ -320,13 +320,14 @@ async function addExpense(input: {
     });
   }
 
+  const [actor] = await db.select({ name: users.name }).from(users).where(eq(users.id, input.actorId)).limit(1);
   await db.insert(activityEvents).values({
     groupId: input.group.id,
     expenseId: expense!.id,
     actorId: input.actorId,
     type: "expense.created",
     data: {
-      summary: `${input.description}`,
+      summary: `${actor?.name ?? "Someone"} added "${input.description}"`,
       description: input.description,
       amountMinor: input.amountMinor,
       currency: input.currency,

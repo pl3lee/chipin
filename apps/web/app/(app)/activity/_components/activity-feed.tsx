@@ -219,7 +219,12 @@ function ActivityRow({ event, last }: { event: ActivityEventDTO; last: boolean }
 
       <div className="min-w-0 flex-1">
         <p className="text-[0.8125rem] leading-snug text-ink-soft">
-          {event.actor && !namesActor ? <span className="font-medium text-ink">{event.actor.name} </span> : null}
+          {event.actor && !namesActor ? (
+            <>
+              <span className="font-medium text-ink">{event.actor.name}</span>
+              <span className="text-muted"> · </span>
+            </>
+          ) : null}
           {event.summary}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.6875rem] text-muted">
