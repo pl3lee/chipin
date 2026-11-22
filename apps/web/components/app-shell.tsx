@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   Activity,
   BarChart3,
+  Bell,
   Bot,
   ChevronDown,
   CircleDollarSign,
@@ -32,6 +33,7 @@ const nav = [
   { href: "/groups", label: "Groups", icon: Users },
   { href: "/friends", label: "Friends", icon: CircleDollarSign },
   { href: "/activity", label: "Activity", icon: Activity },
+  { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/insights", label: "Insights", icon: BarChart3, pro: true },
 ];
 
@@ -134,7 +136,8 @@ export function AppShell({
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper/85 px-4 backdrop-blur lg:hidden">
           <button onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
           <Link href="/dashboard"><Logo size={22} /></Link>
-          <Link href="/search" className="ml-auto rounded-lg p-2 text-muted hover:bg-paper-deep"><Search className="size-4" /></Link>
+          <Link href="/notifications" aria-label="Notifications" className="ml-auto rounded-lg p-2 text-muted hover:bg-paper-deep"><Bell className="size-4" /></Link>
+          <Link href="/search" aria-label="Search" className="rounded-lg p-2 text-muted hover:bg-paper-deep"><Search className="size-4" /></Link>
         </header>
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">{children}</main>
       </div>

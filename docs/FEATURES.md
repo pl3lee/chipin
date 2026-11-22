@@ -5,7 +5,8 @@ product behaves like the real thing; the "Pro" plan unlocks everything and defau
 
 ## Core (free)
 
-- Email/password accounts, sessions, email verification, password reset.
+- Email/password accounts, sessions, email verification, password reset. `AUTH_MODE=simple` swaps
+  this for username-only find-or-create sign-in (demo/testing only — anyone can become anyone).
 - Friends: add by email, accept/decline requests, per-friend balance.
 - Groups: trip / household / couple / other, emoji, members (including guests not yet on ChipIn),
   invite links, archive and restore.
@@ -20,6 +21,7 @@ product behaves like the real thing; the "Pro" plan unlocks everything and defau
 - Balances: per group, per friend, global "you are owed / you owe".
 - Simplify debts (per group toggle + global view) using a minimum-cash-flow solver.
 - Activity feed per group and global, with actor + payload.
+- Notification inbox with unread badge, mark-all-read, per-category preferences.
 - Search expenses (description, notes, category, amount range, date range).
 - Daily expense entry limit on free plan (Pro removes it) — configured in entitlements.
 

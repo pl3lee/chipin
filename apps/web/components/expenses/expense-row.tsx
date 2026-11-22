@@ -43,7 +43,7 @@ export function ExpenseRow({
     <Link
       href={"/expenses/" + expense.id}
       className={cn(
-        "flex items-center gap-3 px-3 py-3 transition-colors hover:bg-paper-deep/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green/30 sm:px-4",
+        "flex min-w-0 items-center gap-3 px-3 py-3 transition-colors hover:bg-paper-deep/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green/30 sm:px-4",
         className,
       )}
     >

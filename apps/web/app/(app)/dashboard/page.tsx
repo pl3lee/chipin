@@ -48,7 +48,7 @@ export default async function DashboardPage() {
         <DashboardSettleStrip />
       </Suspense>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_0.9fr] [&>*]:min-w-0">
         <Suspense fallback={<GroupCardsSkeleton count={4} />}>
           <DashboardGroups />
         </Suspense>
