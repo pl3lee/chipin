@@ -30,6 +30,17 @@ export async function findUserByEmail(email: string): Promise<User | null> {
   return row ?? null;
 }
 
+/** Case-insensitive lookup by login handle. */
+export async function findUserByUsername(username: string): Promise<User | null> {
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(users)
+    .where(sql`lower(${users.username}) = ${username.trim().toLowerCase()}`)
+    .limit(1);
+  return row ?? null;
+}
+
 export async function findUserById(id: string): Promise<User | null> {
   const db = getDb();
   const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
@@ -44,7 +55,9 @@ export async function findUserByGoogleSub(googleSub: string): Promise<User | nul
 
 export interface CreateUserInput {
   name: string;
-  email: string;
+  /** Null for username-only (simple auth) accounts. */
+  email?: string | null;
+  username?: string | null;
   passwordHash?: string | null;
   googleSub?: string | null;
   avatarUrl?: string | null;
@@ -53,17 +66,19 @@ export interface CreateUserInput {
 
 export async function createUser(input: CreateUserInput): Promise<User> {
   const db = getDb();
-  const email = normalizeEmail(input.email);
+  const email = input.email ? normalizeEmail(input.email) : null;
+  const username = input.username ? input.username.trim().toLowerCase() : null;
   const [row] = await db
     .insert(users)
     .values({
       name: input.name.trim(),
       email,
+      username,
       passwordHash: input.passwordHash ?? null,
       googleSub: input.googleSub ?? null,
       avatarUrl: input.avatarUrl ?? null,
       emailVerifiedAt: input.emailVerifiedAt ?? null,
-      avatarColor: avatarColorFor(email),
+      avatarColor: avatarColorFor(username ?? email ?? input.name),
     })
     .returning();
   if (!row) throw new Error("failed to create user");

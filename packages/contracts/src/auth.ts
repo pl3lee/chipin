@@ -15,6 +15,30 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+/**
+ * Username-only sign-in, used when the server runs with AUTH_MODE=simple (the default).
+ * Usernames are case-insensitive: the value is normalised to lowercase before validation.
+ */
+export const simpleLoginSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .transform((value) => value.toLowerCase())
+    .pipe(
+      z
+        .string()
+        .min(3, "Usernames need at least 3 characters.")
+        .max(30, "Usernames can be at most 30 characters.")
+        .regex(
+          /^[a-z0-9][a-z0-9_-]*$/,
+          "Usernames start with a letter or number and use only a-z, 0-9, - or _.",
+        ),
+    ),
+  /** Accept a group invite while signing in; the new account joins the group. */
+  inviteToken: z.string().optional(),
+});
+export type SimpleLoginInput = z.infer<typeof simpleLoginSchema>;
+
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   defaultCurrency: z.string().length(3).optional(),
@@ -66,7 +90,10 @@ export interface Entitlements {
 }
 
 export interface UserDTO extends UserSummary {
-  email: string;
+  /** Null for accounts created in simple (username-only) auth mode. */
+  email: string | null;
+  /** Login handle; null for accounts created before usernames existed or via email signup. */
+  username: string | null;
   emailVerified: boolean;
   defaultCurrency: string;
   locale: string;

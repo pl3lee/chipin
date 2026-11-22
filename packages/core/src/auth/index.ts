@@ -18,6 +18,7 @@ export function toUserDTO(user: User): UserDTO {
   return {
     ...toUserSummary(user),
     email: user.email,
+    username: user.username,
     emailVerified: Boolean(user.emailVerifiedAt),
     defaultCurrency: user.defaultCurrency,
     locale: user.locale,

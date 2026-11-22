@@ -55,7 +55,13 @@ export const users = pgTable(
   "users",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    email: text("email").notNull(),
+    /**
+     * Login handle. Lowercase, 3-30 chars of [a-z0-9_-], unique via lower(username).
+     * Nullable only for rows created before usernames existed; the 0001 migration backfills them.
+     */
+    username: text("username"),
+    /** Null for accounts created through simple (username-only) auth. */
+    email: text("email"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     name: text("name").notNull(),
     passwordHash: text("password_hash"),
@@ -88,6 +94,7 @@ export const users = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    uniqueIndex("users_username_key").on(sql`lower(${t.username})`),
     uniqueIndex("users_email_key").on(sql`lower(${t.email})`),
     uniqueIndex("users_google_sub_key").on(t.googleSub),
   ],
