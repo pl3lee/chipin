@@ -5,8 +5,10 @@ product behaves like the real thing; the "Pro" plan unlocks everything and defau
 
 ## Core (free)
 
-- Email/password accounts, sessions, email verification, password reset. `AUTH_MODE=simple` swaps
-  this for username-only find-or-create sign-in (demo/testing only — anyone can become anyone).
+- Email/password accounts, sessions, email verification, password reset.
+- Google sign-in (OAuth 2.0 web client, hand-rolled OIDC) — works in both auth modes; Google
+  accounts get a username derived from the email. `AUTH_MODE=simple` swaps passwords for
+  username-only find-or-create sign-in (demo/testing only — anyone can become anyone).
 - Friends: add by email or username, accept/decline requests, per-friend balance.
 - Groups: trip / household / couple / other, emoji, members (including guests not yet on ChipIn),
   invite links, archive and restore.

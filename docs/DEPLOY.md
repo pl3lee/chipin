@@ -54,7 +54,7 @@ The token lives in `.env` only (gitignored). `infra/cloudflare/setup.sh` and
 
 | `AUTH_MODE` | Behaviour |
 | --- | --- |
-| `simple` (default when unset) | Username-only sign-in: `POST /api/auth/simple {username}` finds or creates the account and sets the session cookie. No passwords, no email, no Google. |
+| `simple` (default when unset) | Username-only sign-in: `POST /api/auth/simple {username}` finds or creates the account and sets the session cookie. No passwords, no email. Google sign-in still works when configured. |
 | `password` | Email + password accounts, email verification, password reset and Google sign-in, exactly as before. `POST /api/auth/simple` answers `404`. |
 
 ```bash
@@ -86,5 +86,34 @@ curl -s -o /dev/null -w "%{http_code}\n" https://chipin.billylee.me/mcp    # 401
 - Cloudflare terminates TLS; Caddy only speaks HTTP inside the compose network.
 - `PUBLIC_BASE_URL` must be `https://chipin.billylee.me` so session cookies are `Secure` and the
   auth.md metadata advertises the right issuer.
-- Google sign-in is wired but disabled until `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are set;
-  `/api/auth/google/start` returns a readable 503 in the meantime.
+- Google sign-in: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` and run
+  `docker compose up -d web`. Until then `/api/auth/google/start` returns a readable 503. See below.
+
+
+## Google sign-in
+
+Live client (project `chipin-515810`, "ChipIn" branding, Google Auth Platform):
+
+| Field | Value |
+| --- | --- |
+| Client name | ChipIn web |
+| Client ID | `675692445922-n7ktsnph54ohm0dapjhmuicv2q01ihd7.apps.googleusercontent.com` |
+| Secret | in `.env` as `GOOGLE_CLIENT_SECRET` (never committed) |
+| Authorized redirect URI | `https://chipin.billylee.me/api/auth/google/callback` |
+| Local redirect URI | `http://localhost:8080/api/auth/google/callback` |
+| Audience | External, publishing status **Testing** |
+
+Console path: Google Auth Platform → Clients. The redirect host must match `PUBLIC_BASE_URL`
+exactly; `/api/auth/google/start` builds the callback from that value.
+
+Publishing status "Testing" means **only the test users listed under Audience can sign in**
+(currently `billy.pl.lee@gmail.com`). Add people with Audience → Add users, or press "Publish app"
+to open it to any Google account (Google then shows an unverified-app warning until the consent
+screen is verified).
+
+Google accounts created this way get a username derived from the email local part
+(`billy.pl.lee@gmail.com` → `billypllee`), so they can be added as friends and found by the
+username box.
+
+Redirects are built from `PUBLIC_BASE_URL`, not from the request host: behind Caddy the Next server
+sees itself as `http://0.0.0.0:3000`, and a redirect on that origin strands the browser.

@@ -122,6 +122,14 @@ export function clearSessionCookie(response: NextResponse): NextResponse {
   return response;
 }
 
+/**
+ * Absolute redirect on the public origin.
+ *
+ * Behind the proxy the Next server sees itself as http://0.0.0.0:3000, so any redirect built from
+ * request.nextUrl.origin sends the browser to the container's bind address. PUBLIC_BASE_URL is the
+ * only host that is true for both the user's browser and the container.
+ */
 export function redirectTo(path: string, request: NextRequest): NextResponse {
-  return NextResponse.redirect(new URL(path, request.nextUrl.origin), { status: 302 });
+  const origin = process.env.PUBLIC_BASE_URL?.trim() || request.nextUrl.origin;
+  return NextResponse.redirect(new URL(path, origin), { status: 302 });
 }

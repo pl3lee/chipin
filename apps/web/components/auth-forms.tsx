@@ -87,6 +87,7 @@ export function UsernameForm({ intent = "continue" }: { intent?: "continue" | "c
       <Button type="submit" className="w-full" loading={pending}>
         {intent === "create" ? "Create and continue" : "Continue"}
       </Button>
+      <GoogleButton />
       {created === null ? null : (
         <p className="text-center text-[0.6875rem] text-muted">Switching accounts? Just type a different username.</p>
       )}

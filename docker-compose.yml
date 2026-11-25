@@ -50,6 +50,10 @@ services:
       UPLOAD_DIR: /data/uploads
       NODE_ENV: production
       AUTH_MODE: ${AUTH_MODE:-simple}
+      # Google sign-in: set both in .env, then `docker compose up -d web`.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
     volumes:
       - uploads:/data/uploads
     expose: ["3000"]

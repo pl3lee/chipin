@@ -298,12 +298,32 @@ export async function changePassword(input: {
 export async function startGoogle(input: { redirectTo?: string | null; loginHint?: string | null }): Promise<{
   url: string;
 }> {
-  assertPasswordAuthEnabled();
   const config = googleConfig();
   if (!config) throw googleNotConfigured();
   const redirectTo = normalizeRedirectTo(input.redirectTo);
   const state = await createOauthState({ redirectTo });
   return { url: buildAuthorizeUrl({ state: state.state, config, loginHint: input.loginHint ?? null }) };
+}
+
+/**
+ * A handle for an account that arrived through Google.
+ *
+ * Usernames are how people add each other and how the simple-auth box finds you, so a Google
+ * account needs one too. The email local part is the obvious candidate; collisions get a suffix.
+ */
+async function uniqueUsernameFromEmail(email: string, name: string): Promise<string> {
+  const local = (email.split("@")[0] ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "")
+    .replace(/^[^a-z0-9]+/, "");
+  const base = (local || name.toLowerCase().replace(/[^a-z0-9]/g, "") || "friend").slice(0, 24);
+  const candidate = base.length >= 3 ? base : `${base}user`.slice(0, 24);
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const username = attempt === 0 ? candidate : `${candidate}-${attempt + 1}`;
+    const existing = await repo.findUserByUsername(username);
+    if (!existing) return username;
+  }
+  return `${candidate}-${Date.now().toString(36)}`;
 }
 
 /** Links by googleSub first, then by verified email, then creates a brand-new account. */
@@ -326,9 +346,11 @@ export async function upsertGoogleUser(profile: GoogleProfile): Promise<User> {
     });
   }
 
+  const username = await uniqueUsernameFromEmail(profile.email, profile.name);
   try {
     return await repo.createUser({
       name: profile.name,
+      username,
       email: profile.email,
       googleSub: profile.sub,
       avatarUrl: profile.picture,
@@ -349,7 +371,8 @@ export async function finishGoogle(
   meta: ClientMeta,
   deps: { config?: GoogleConfig | null; fetchImpl?: typeof fetch; now?: Date } = {},
 ): Promise<{ token: string; sessionId: string; redirectTo: string; user: User }> {
-  assertPasswordAuthEnabled();
+  // Google is a real identity provider, so it works in simple mode too: the ledger still needs a
+  // way in that is not "type any name you like".
   const config = deps.config === undefined ? googleConfig() : deps.config;
   if (!config) throw googleNotConfigured();
   if (!input.state) throw new AppError("invalid_token", "The Google sign-in state is missing.", 400);

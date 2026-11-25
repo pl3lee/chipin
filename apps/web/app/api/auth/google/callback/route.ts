@@ -1,13 +1,12 @@
 import type { NextRequest } from "next/server";
 import { badRequest } from "@chipin/core";
 import { finishGoogle } from "@chipin/core/identity";
-import { clientMeta, fail, redirectTo, setSessionCookie, requirePasswordAuth } from "../../_lib/http";
+import { clientMeta, fail, redirectTo, setSessionCookie } from "../../_lib/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    requirePasswordAuth();
     const params = request.nextUrl.searchParams;
     const googleError = params.get("error");
     if (googleError) {
