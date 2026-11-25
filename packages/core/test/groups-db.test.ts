@@ -37,10 +37,10 @@ describe.skipIf(!enabled)("groups + friends against postgres", () => {
   let friendEmail = "";
 
   beforeAll(async () => {
-    owner = await createUser({ name: "Owner Ola", email: email("owner"), passwordHash: "x" });
+    owner = await createUser({ name: "Owner Ola", email: email("owner") });
     friendEmail = email("friend");
-    friend = await createUser({ name: "Friend Finn", email: friendEmail, passwordHash: "x" });
-    outsider = await createUser({ name: "Outsider Sam", email: email("outsider"), passwordHash: "x" });
+    friend = await createUser({ name: "Friend Finn", email: friendEmail });
+    outsider = await createUser({ name: "Outsider Sam", email: email("outsider") });
     guestEmail = email("guest");
 
     const detail = await createGroup(owner, {
@@ -156,7 +156,7 @@ describe.skipIf(!enabled)("groups + friends against postgres", () => {
       role: "member",
       expiresAt: new Date(Date.now() + 86_400_000),
     });
-    const guestUser = await createUser({ name: "Guest Gia", email: guestEmail, passwordHash: "x" });
+    const guestUser = await createUser({ name: "Guest Gia", email: guestEmail });
 
     const joined = await joinGroupWithToken({ user: guestUser, token });
     expect(joined.joined).toBe(true);

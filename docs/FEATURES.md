@@ -5,12 +5,11 @@ product behaves like the real thing; the "Pro" plan unlocks everything and defau
 
 ## Core (free)
 
-- Google sign-in (OAuth 2.0 web client, hand-rolled OIDC). `AUTH_MODE=google` — the shipped
-  setup — makes it the only way in, so no password form and no username box. Google accounts get
-  a username derived from the email.
-- Email/password accounts (verification, reset, change password) remain available behind
-  `AUTH_MODE=password`; `AUTH_MODE=simple` is the username-only demo mode (anyone can become
-  anyone — do not expose it).
+- Google sign-in (OAuth 2.0 web client, hand-rolled OIDC) — the only way in. No password form,
+  no username box, no recovery emails. The first sign-in creates the account and derives a
+  username from the email local part.
+- Sessions: 30-day httpOnly cookie, revoke-other-sessions, account deletion that keeps the ledger
+  intact.
 - Friends: add by email or username, accept/decline requests, per-friend balance.
 - Groups: trip / household / couple / other, emoji, members (including guests not yet on ChipIn),
   invite links, archive and restore.

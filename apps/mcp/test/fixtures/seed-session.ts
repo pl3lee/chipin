@@ -23,7 +23,7 @@ if (process.argv.includes("--clean")) {
 await db.delete(users).where(sql`lower(${users.email}) = ${email}`);
 const [user] = await db
   .insert(users)
-  .values({ name: "Agent E2E", email, passwordHash: "not-used-for-cookie-auth", emailVerifiedAt: new Date(), plan: "pro" })
+  .values({ name: "Agent E2E", email, emailVerifiedAt: new Date(), plan: "pro" })
   .returning();
 if (!user) throw new Error("failed to create fixture user");
 const token = randomBytes(32).toString("base64url");

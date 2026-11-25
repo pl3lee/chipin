@@ -1,6 +1,4 @@
 import "dotenv/config";
-import { randomBytes, scrypt as scryptCb } from "node:crypto";
-import { promisify } from "node:util";
 import { eq, sql } from "drizzle-orm";
 import {
   activityEvents,
@@ -23,14 +21,6 @@ import {
 } from "../src/index.js";
 import { convertMinor, getCurrency, resolvePayers, resolveSplits, type SplitMethod } from "@chipin/domain";
 
-const scrypt = promisify(scryptCb) as (p: string, s: Buffer, k: number, o: object) => Promise<Buffer>;
-
-async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  const derived = await scrypt(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-  return `scrypt$16384$8$1$${salt.toString("base64url")}$${derived.toString("base64url")}`;
-}
-
 const url = process.env.DATABASE_URL;
 if (!url) {
   console.error("DATABASE_URL is required");
@@ -38,7 +28,6 @@ if (!url) {
 }
 
 const db = createDb(url, { max: 2 });
-const password = process.env.SEED_PASSWORD ?? "password123";
 const now = Date.now();
 const daysAgo = (n: number) => new Date(now - n * 86_400_000);
 const daysAhead = (n: number) => new Date(now + n * 86_400_000);
@@ -54,17 +43,17 @@ await db.$client`truncate table users, groups, categories, fx_rates, agent_regis
 
 /* ---------------------------------------------------------------- users */
 
-const passwordHash = await hashPassword(password);
 const palette = ["#17624a", "#d9553a", "#c98a1f", "#3d6f9e", "#7a4d8f"];
 
 async function addUser(input: {
   name: string;
-  /** Login handle: username-only sign-in (AUTH_MODE=simple) types this instead of an email. */
+  /** Handle used for friend requests and as the Google-derived username. */
   username: string;
   email: string;
   plan?: "free" | "pro";
   color: number;
   currency?: string;
+  googleSub?: string;
 }) {
   const [row] = await db
     .insert(users)
@@ -72,8 +61,8 @@ async function addUser(input: {
       name: input.name,
       username: input.username,
       email: input.email,
-      passwordHash,
       emailVerifiedAt: daysAgo(40),
+      googleSub: input.googleSub ?? null,
       avatarColor: palette[input.color % palette.length]!,
       defaultCurrency: input.currency ?? "USD",
       plan: input.plan ?? "free",
@@ -85,7 +74,18 @@ async function addUser(input: {
   return row!.id;
 }
 
-const maya = await addUser({ name: "Maya Chen", username: "maya", email: "maya@example.com", plan: "pro", color: 0 });
+// SEED_PRIMARY_GOOGLE_SUB/EMAIL attach the demo ledger to a real Google account, so the owner
+// signs in with Google and lands in the seeded groups instead of an empty dashboard.
+const primaryGoogleSub = process.env.SEED_PRIMARY_GOOGLE_SUB?.trim() || undefined;
+const primaryEmail = process.env.SEED_PRIMARY_EMAIL?.trim() || "maya@example.com";
+const maya = await addUser({
+  name: "Maya Chen",
+  username: "maya",
+  email: primaryEmail,
+  plan: "pro",
+  color: 0,
+  googleSub: primaryGoogleSub,
+});
 const jonas = await addUser({ name: "Jonas Weber", username: "jonas", email: "jonas@example.com", color: 1, currency: "EUR" });
 const priya = await addUser({ name: "Priya Raman", username: "priya", email: "priya@example.com", plan: "pro", color: 2 });
 const sam = await addUser({ name: "Sam Okafor", username: "sam", email: "sam@example.com", color: 3 });
@@ -100,7 +100,7 @@ const userKey = new Map<string, string>([
   ["dev", dev],
 ]);
 const resolveKey = (key: string) => userKey.get(key) ?? key;
-console.log("[seed] users: maya, jonas, priya, sam, dev @example.com / " + password);
+console.log("[seed] users: maya, jonas, priya, sam, dev");
 
 /* ---------------------------------------------------------------- friendships */
 
@@ -683,8 +683,7 @@ const [pendingAgent] = await db
   .returning({ id: agentRegistrations.id });
 
 console.log(`[seed] done: ${expenseCount} expenses, ${activityCount} events, 3 groups, 5 users`);
-console.log(`[seed] sign in as dev@example.com / ${password} (Pro) or maya@example.com (Pro)`);
-console.log("[seed] username-only sign-in: maya, jonas, priya, sam, dev (AUTH_MODE=simple)");
+console.log("[seed] sign in with Google" + (primaryGoogleSub ? ` as ${primaryEmail} (Pro, the full demo)` : " (Google-only deployment)"));
 console.log(`[seed] pending agent registration: ${pendingAgent!.id}`);
 
 await db.$client.end();

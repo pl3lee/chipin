@@ -17,46 +17,12 @@ import { Field, Input, Label } from "@/components/ui/input";
 import { describeError, redirectToLogin } from "@/components/insights/errors";
 import { ApiRequestError, apiClient } from "@/lib/api-client";
 
-export function SecurityPanel({ authMode = "simple" }: { authMode?: "google" | "simple" | "password" }) {
-  const passwordAuth = authMode === "password";
-  const googleOnly = authMode === "google";
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function SecurityPanel() {
   const [otherSessionsOpen, setOtherSessionsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePhrase, setDeletePhrase] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletePending, setDeletePending] = useState(false);
-
-  async function changePassword(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    if (newPassword !== confirmPassword) {
-      setError("The two new passwords don't match.");
-      return;
-    }
-    if (newPassword.length < 8) {
-      setError("Use at least 8 characters.");
-      return;
-    }
-    setPending(true);
-    try {
-      await apiClient("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } });
-      toast.success("Password changed");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    } catch (caught) {
-      const detail = describeError(caught);
-      if (detail.unauthorized) return redirectToLogin();
-      setError(caught instanceof ApiRequestError && caught.status === 401 ? "That current password isn't right." : detail.message);
-    } finally {
-      setPending(false);
-    }
-  }
 
   async function revokeOthers() {
     setOtherSessionsOpen(false);
@@ -102,72 +68,15 @@ export function SecurityPanel({ authMode = "simple" }: { authMode?: "google" | "
 
   return (
     <div className="space-y-4">
-      {passwordAuth ? (
-      <Card className="p-5">
-        <div className="flex items-center gap-2">
-          <KeyRound className="size-4 text-green" />
-          <h2 className="text-[0.95rem] font-semibold">Change password</h2>
-        </div>
-        <p className="text-[0.75rem] text-muted">
-          At least 8 characters. Changing the password signs other devices out.
-        </p>
-        <form onSubmit={changePassword} className="mt-4 grid max-w-xl gap-3 sm:grid-cols-3">
-          <Field>
-            <Label htmlFor="current-password">Current</Label>
-            <Input
-              id="current-password"
-              type="password"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              required
-            />
-          </Field>
-          <Field>
-            <Label htmlFor="new-password">New</Label>
-            <Input
-              id="new-password"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              required
-            />
-          </Field>
-          <Field>
-            <Label htmlFor="confirm-password">Repeat new</Label>
-            <Input
-              id="confirm-password"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              required
-            />
-          </Field>
-          <div className="sm:col-span-3 flex flex-wrap items-center gap-2">
-            <Button type="submit" size="sm" loading={pending} disabled={!currentPassword || newPassword.length < 8}>
-              Update password
-            </Button>
-            {error ? <p className="text-[0.75rem] text-coral">{error}</p> : null}
-          </div>
-        </form>
-      </Card>
-      ) : (
       <Card className="p-5">
         <div className="flex items-center gap-2">
           <KeyRound className="size-4 text-green" />
           <h2 className="text-[0.95rem] font-semibold">Sign-in</h2>
         </div>
         <p className="mt-1 text-[0.75rem] text-muted">
-          {googleOnly
-            ? "This account signs in with Google. There is no password to change."
-            : "This deployment uses username-only sign-in while we test, so there is no password on this account. Set AUTH_MODE=password to turn email + password + Google back on."}
+          This account signs in with Google. There is no password to change.
         </p>
       </Card>
-      )}
 
       <Card className="p-5">
         <div className="flex items-center gap-2">

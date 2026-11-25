@@ -48,31 +48,21 @@ curl -s -X PUT -H "Authorization: Bearer $TOK" -H 'content-type: application/jso
 The token lives in `.env` only (gitignored). `infra/cloudflare/setup.sh` and
 `infra/cloudflared/config.yml` are kept for the cert-based (`cloudflared tunnel login`) path.
 
-## 3. Auth mode
+## 3. Sign-in
 
-`AUTH_MODE` picks how people sign in. The web app reads it on every request.
+Google is the only way in. There is one auth path and no `AUTH_MODE` switch:
 
-| `AUTH_MODE` | Behaviour |
-| --- | --- |
-| `google` (this deployment) | Google sign-in only. `/api/auth/simple` and the password endpoints are closed; `/login` and `/signup` render just "Continue with Google". |
-| `simple` (default when unset) | Username-only sign-in: `POST /api/auth/simple {username}` finds or creates the account and sets the session cookie. No passwords, no email. Google sign-in still works when configured. |
-| `password` | Email + password accounts, email verification, password reset and Google sign-in, exactly as before. `POST /api/auth/simple` answers `404`. |
+- `GET /api/auth/google/start` → Google consent → `GET /api/auth/google/callback` sets the
+  `chipin_session` cookie. The first sign-in creates the account and derives a username from the
+  email local part (`billy.pl.lee@gmail.com` → `billypllee`).
+- `/login` renders just the Google button. `/signup` redirects to `/login` — signup *is* the first
+  sign-in.
+- `POST /api/auth/simple`, `/auth/register`, `/auth/login`, `/auth/forgot-password`,
+  `/auth/reset-password` and `/auth/change-password` no longer exist (404).
+- Sessions are 30-day httpOnly cookies; `POST /api/auth/revoke-sessions` closes the others and
+  `DELETE /api/me` scrubs the identity without touching ledger rows.
 
-```bash
-AUTH_MODE=password        # .env — set this for anything real
-```
-
-**Set `AUTH_MODE=password` for a real deployment.** Simple mode is an unauthenticated demo
-mode: whoever types an existing username *is* that account, so never expose it on the public
-internet. It is only the default so the testing deployment works without a login form. The
-compose stack must also forward the variable to the `web` service
-(`AUTH_MODE: ${AUTH_MODE:-simple}`).
-
-In simple mode these endpoints answer `400 bad_request` with
-`"Password auth is disabled in simple mode. Use POST /api/auth/simple."`:
-`POST /auth/register`, `/auth/login`, `/auth/forgot-password`, `/auth/reset-password`,
-`/auth/change-password`, `GET /auth/google/start`, `GET /auth/google/callback`.
-Logout, `GET /auth/me`, `PATCH /me` and `POST /me/plan` keep working in both modes.
+The OAuth client is described under Google sign-in below.
 
 ## 4. Health
 

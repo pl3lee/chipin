@@ -33,10 +33,9 @@ export default async function LandingPage() {
               <Link href="/dashboard">Open ChipIn <ArrowRight className="size-3.5" /></Link>
             </Button>
           ) : (
-            <>
-              <Button asChild variant="ghost" size="sm"><Link href="/login">Sign in</Link></Button>
-              <Button asChild size="sm"><Link href="/signup">Get started</Link></Button>
-            </>
+            <Button asChild size="sm">
+              <Link href="/login">Sign in with Google</Link>
+            </Button>
           )}
         </div>
       </header>
@@ -55,7 +54,7 @@ export default async function LandingPage() {
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button asChild size="lg">
-              <Link href={session ? "/dashboard" : "/signup"}>
+              <Link href={session ? "/dashboard" : "/login"}>
                 {session ? "Go to your dashboard" : "Start splitting"} <ArrowRight className="size-4" />
               </Link>
             </Button>
@@ -220,7 +219,7 @@ $ claude mcp add chipin --transport http \\
             <p className="mt-2 text-[0.9rem] text-ink-soft">Free forever for the basics. Pro when the group gets serious.</p>
           </div>
           <div className="flex gap-3">
-            <Button asChild size="lg"><Link href="/signup">Create an account <ArrowRight className="size-4" /></Link></Button>
+            <Button asChild size="lg"><Link href="/login">Continue with Google <ArrowRight className="size-4" /></Link></Button>
             <Button asChild variant="secondary" size="lg"><Link href="/pro">See Pro</Link></Button>
           </div>
         </div>

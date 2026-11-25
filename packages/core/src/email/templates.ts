@@ -9,24 +9,6 @@ const shell = (title: string, body: string) => `<!doctype html>
   </div>
 </body></html>`;
 
-export function verifyEmailTemplate(token: string): { subject: string; body: string; html: string } {
-  const url = `${publicBaseUrl()}/verify-email?token=${encodeURIComponent(token)}`;
-  return {
-    subject: "Confirm your ChipIn email",
-    body: `Confirm your email: ${url}`,
-    html: shell("Confirm your email", `<p>Tap the button to finish setting up your account.</p><p><a href="${url}" style="display:inline-block;background:#1f7a5a;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Confirm email</a></p>`),
-  };
-}
-
-export function resetPasswordTemplate(token: string): { subject: string; body: string; html: string } {
-  const url = `${publicBaseUrl()}/reset-password?token=${encodeURIComponent(token)}`;
-  return {
-    subject: "Reset your ChipIn password",
-    body: `Reset your password: ${url}`,
-    html: shell("Reset your password", `<p>This link expires in one hour. If you didn't ask for it, ignore this email.</p><p><a href="${url}" style="display:inline-block;background:#1f7a5a;color:#fff;padding:10px 18px;border-radius:12px;text-decoration:none">Choose a new password</a></p>`),
-  };
-}
-
 export function groupInviteTemplate(input: {
   inviterName: string;
   groupName: string;

@@ -9,12 +9,7 @@ import {
   type JsonResponse,
   type RequestContext,
 } from "@chipin/core";
-import {
-  SESSION_COOKIE,
-  assertPasswordAuthEnabled,
-  assertSimpleAuthEnabled,
-  sessionCookieOptions,
-} from "@chipin/core/identity";
+import { SESSION_COOKIE, sessionCookieOptions } from "@chipin/core/identity";
 import type { z } from "zod";
 
 /**
@@ -22,18 +17,6 @@ import type { z } from "zod";
  * parsing, error mapping and session cookies. Kept in a private _lib folder so Next never
  * treats it as a route.
  */
-
-/**
- * AUTH_MODE gates. Password endpoints exist only in password mode; /auth/simple only in
- * simple mode. Called before parsing a body so the mode error wins over a validation error.
- */
-export function requirePasswordAuth(): void {
-  assertPasswordAuthEnabled();
-}
-
-export function requireSimpleAuth(): void {
-  assertSimpleAuthEnabled();
-}
 
 export function clientIp(request: NextRequest): string {
   const forwarded = request.headers.get("x-forwarded-for");

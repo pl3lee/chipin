@@ -4,7 +4,6 @@ export * from "./crypto";
 export * from "./entitlements";
 export * from "./http";
 export * from "./auth/index";
-export * from "./identity/password";
 export * from "./email/index";
 export * from "./email/templates";
 export * from "./storage/index";

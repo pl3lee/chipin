@@ -15,6 +15,13 @@
       "when": 1795334641125,
       "tag": "0001_minor_malice",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795604783632,
+      "tag": "0002_chunky_orphan",
+      "breakpoints": true
     }
   ]
 }

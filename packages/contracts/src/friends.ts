@@ -4,7 +4,7 @@ import type { UserSummary } from "./common";
 export const addFriendSchema = z
   .object({
     email: z.string().trim().toLowerCase().email().optional(),
-    /** Username is the natural handle when the deployment runs AUTH_MODE=simple (no emails). */
+    /** Username is the handle people share when they have no public email. */
     username: z.string().trim().min(1).max(32).optional(),
     userId: z.string().uuid().optional(),
   })

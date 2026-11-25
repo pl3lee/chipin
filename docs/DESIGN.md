@@ -55,7 +55,7 @@ message } }`. Pagination is `{ items, nextCursor }`.
 
 | Area | Endpoints | Owner |
 | --- | --- | --- |
-| auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/verify-email`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/change-password`, `GET /auth/google/start`, `GET /auth/google/callback` | identity |
+| auth | `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/revoke-sessions` | identity |
 | profile | `PATCH /me`, `POST /me/plan`, `GET /me/export` | identity |
 | friends | `GET /friends`, `POST /friends`, `POST /friends/requests/[id]/accept`, `POST /friends/requests/[id]/decline`, `DELETE /friends/[userId]` | identity |
 | groups | `GET /groups`, `POST /groups`, `GET /groups/[id]`, `PATCH /groups/[id]`, `DELETE /groups/[id]`, `POST /groups/[id]/restore`, `POST /groups/[id]/members`, `PATCH /groups/[id]/members/[memberId]`, `DELETE /groups/[id]/members/[memberId]`, `POST /groups/[id]/invite-link`, `POST /groups/join` | identity |

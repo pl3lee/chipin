@@ -49,7 +49,6 @@ services:
       MCP_BASE_URL: http://mcp:8788
       UPLOAD_DIR: /data/uploads
       NODE_ENV: production
-      AUTH_MODE: ${AUTH_MODE:-simple}
       # Google sign-in: set both in .env, then `docker compose up -d web`.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
@@ -110,7 +109,8 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://chipin:chipin@db:5432/chipin
-      SEED_PASSWORD: password123
+      SEED_PRIMARY_GOOGLE_SUB: ${SEED_PRIMARY_GOOGLE_SUB:-}
+      SEED_PRIMARY_EMAIL: ${SEED_PRIMARY_EMAIL:-}
     command: ["pnpm", "--filter", "@chipin/db", "seed"]
 
 volumes:

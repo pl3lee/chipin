@@ -1,5 +1,5 @@
 import type { NewUser, User } from "@chipin/db";
-import { emailTokens, oauthStates, sessions, users } from "@chipin/db";
+import { oauthStates, sessions, users } from "@chipin/db";
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "../db";
 
@@ -58,7 +58,6 @@ export interface CreateUserInput {
   /** Null for username-only (simple auth) accounts. */
   email?: string | null;
   username?: string | null;
-  passwordHash?: string | null;
   googleSub?: string | null;
   avatarUrl?: string | null;
   emailVerifiedAt?: Date | null;
@@ -74,7 +73,6 @@ export async function createUser(input: CreateUserInput): Promise<User> {
       name: input.name.trim(),
       email,
       username,
-      passwordHash: input.passwordHash ?? null,
       googleSub: input.googleSub ?? null,
       avatarUrl: input.avatarUrl ?? null,
       emailVerifiedAt: input.emailVerifiedAt ?? null,
@@ -142,53 +140,6 @@ export async function deleteSessionRowsForUser(userId: string, options: { except
     : eq(sessions.userId, userId);
   const rows = await db.delete(sessions).where(where).returning({ id: sessions.id });
   return rows.length;
-}
-
-/* ------------------------------------------------------------- email tokens */
-
-export async function insertEmailTokenRow(input: {
-  userId: string;
-  purpose: "verify_email" | "reset_password";
-  tokenHash: string;
-  expiresAt: Date;
-}): Promise<void> {
-  const db = getDb();
-  await db.insert(emailTokens).values(input);
-}
-
-/** Marks every outstanding token of this purpose as used, so only the newest link works. */
-export async function invalidateEmailTokens(userId: string, purpose: "verify_email" | "reset_password"): Promise<void> {
-  const db = getDb();
-  await db
-    .update(emailTokens)
-    .set({ usedAt: new Date() })
-    .where(and(eq(emailTokens.userId, userId), eq(emailTokens.purpose, purpose), isNull(emailTokens.usedAt)));
-}
-
-/**
- * Atomically consumes a token. Returns the owning user id, or null when the token is
- * unknown, already used or expired. Single-use is enforced by the WHERE clause, so two
- * concurrent requests can never both succeed.
- */
-export async function consumeEmailTokenRow(
-  tokenHash: string,
-  purpose: "verify_email" | "reset_password",
-  now: Date,
-): Promise<{ userId: string } | null> {
-  const db = getDb();
-  const [row] = await db
-    .update(emailTokens)
-    .set({ usedAt: now })
-    .where(
-      and(
-        eq(emailTokens.tokenHash, tokenHash),
-        eq(emailTokens.purpose, purpose),
-        isNull(emailTokens.usedAt),
-        gt(emailTokens.expiresAt, now),
-      ),
-    )
-    .returning({ userId: emailTokens.userId });
-  return row ?? null;
 }
 
 /* -------------------------------------------------------------- oauth state */

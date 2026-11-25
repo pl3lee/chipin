@@ -37,7 +37,6 @@ export const settlementMethodEnum = pgEnum("settlement_method", [
 ]);
 export const planEnum = pgEnum("plan", ["free", "pro"]);
 export const friendStatusEnum = pgEnum("friend_status", ["pending", "accepted", "declined", "blocked"]);
-export const tokenPurposeEnum = pgEnum("token_purpose", ["verify_email", "reset_password"]);
 export const recurrenceFrequencyEnum = pgEnum("recurrence_frequency", ["daily", "weekly", "monthly", "yearly"]);
 export const budgetPeriodEnum = pgEnum("budget_period", ["weekly", "monthly", "yearly"]);
 export const agentTypeEnum = pgEnum("agent_registration_type", ["anonymous", "service_auth", "identity_assertion"]);
@@ -60,11 +59,10 @@ export const users = pgTable(
      * Nullable only for rows created before usernames existed; the 0001 migration backfills them.
      */
     username: text("username"),
-    /** Null for accounts created through simple (username-only) auth. */
+    /** Verified by Google at sign-in. */
     email: text("email"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     name: text("name").notNull(),
-    passwordHash: text("password_hash"),
     /** Google account subject (sub) for OAuth sign-in. */
     googleSub: text("google_sub"),
     avatarColor: text("avatar_color").notNull().default("#1f7a5a"),
@@ -129,22 +127,6 @@ export const oauthStates = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("oauth_states_hash_key").on(t.stateHash)],
-);
-
-export const emailTokens = pgTable(
-  "email_tokens",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    purpose: tokenPurposeEnum("purpose").notNull(),
-    tokenHash: text("token_hash").notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    usedAt: timestamp("used_at", { withTimezone: true }),
-    createdAt: createdAt(),
-  },
-  (t) => [uniqueIndex("email_tokens_hash_key").on(t.tokenHash), index("email_tokens_user_idx").on(t.userId)],
 );
 
 /* ------------------------------------------------------------------ friends */
