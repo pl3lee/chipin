@@ -54,6 +54,7 @@ The token lives in `.env` only (gitignored). `infra/cloudflare/setup.sh` and
 
 | `AUTH_MODE` | Behaviour |
 | --- | --- |
+| `google` (this deployment) | Google sign-in only. `/api/auth/simple` and the password endpoints are closed; `/login` and `/signup` render just "Continue with Google". |
 | `simple` (default when unset) | Username-only sign-in: `POST /api/auth/simple {username}` finds or creates the account and sets the session cookie. No passwords, no email. Google sign-in still works when configured. |
 | `password` | Email + password accounts, email verification, password reset and Google sign-in, exactly as before. `POST /api/auth/simple` answers `404`. |
 

@@ -26,7 +26,7 @@ export function SettingsTabs({
 }: {
   user: UserDTO;
   entitlements: Entitlements;
-  authMode?: "simple" | "password";
+  authMode?: "google" | "simple" | "password";
 }) {
   return (
     <Tabs defaultValue="profile">

@@ -9,6 +9,7 @@ import { getDb } from "../src/db";
 import { isAppError } from "../src/errors";
 import { login, register, simpleLogin } from "../src/identity/index";
 import {
+  GOOGLE_ONLY_MESSAGE,
   SIMPLE_MODE_MESSAGE,
   assertPasswordAuthEnabled,
   assertSimpleAuthEnabled,
@@ -40,6 +41,19 @@ describe("AUTH_MODE switch", () => {
     expect(authMode()).toBe("simple");
     process.env.AUTH_MODE = "saml";
     expect(authMode()).toBe("simple");
+  });
+
+  it("recognises google-only mode", () => {
+    process.env.AUTH_MODE = "google";
+    expect(authMode()).toBe("google");
+    process.env.AUTH_MODE = " GOOGLE ";
+    expect(authMode()).toBe("google");
+  });
+
+  it("closes password and username sign-in in google mode", () => {
+    process.env.AUTH_MODE = "google";
+    expect(() => assertPasswordAuthEnabled()).toThrow(GOOGLE_ONLY_MESSAGE);
+    expect(() => assertSimpleAuthEnabled()).toThrow(/Google sign-in/);
   });
 
   it("recognises password case-insensitively", () => {

@@ -1,23 +1,33 @@
 import { AppError, badRequest } from "../errors";
 
 /**
- * Auth mode switch. The product keeps the full email/password + Google stack; a demo or
- * testing deployment can instead run username-only sign-in with no passwords at all.
+ * Auth mode switch.
  *
- * AUTH_MODE=password → full auth (set this for anything real; see docs/DEPLOY.md).
- * AUTH_MODE unset or anything else → "simple" (username only). Fail-open to simple is a
- * deliberate choice for the demo deployment, hence the loud warning in the docs.
+ * AUTH_MODE=google    → Google sign-in only. No password form, no username box.
+ * AUTH_MODE=password  → email + password + Google (the full stack).
+ * AUTH_MODE=simple    → username-only find-or-create, plus Google (demo/testing).
+ *
+ * Unset or unknown falls back to "simple" so a throwaway local checkout stays usable; the live
+ * deployment sets google explicitly. Read on every call (not cached) so tests and a rolling
+ * restart can flip the mode.
  */
 
-export type AuthMode = "simple" | "password";
+export type AuthMode = "google" | "simple" | "password";
 
 export const SIMPLE_MODE_MESSAGE = "Password auth is disabled in simple mode. Use POST /api/auth/simple.";
 export const PASSWORD_MODE_MESSAGE =
   "Simple auth is disabled in password mode. Sign in with your email and password.";
+export const GOOGLE_ONLY_MESSAGE = "Password and username sign-in are turned off. Sign in with Google.";
 
-/** Read on every call (not cached) so tests and a rolling restart can flip the mode. */
 export function authMode(): AuthMode {
-  return process.env.AUTH_MODE?.trim().toLowerCase() === "password" ? "password" : "simple";
+  const raw = process.env.AUTH_MODE?.trim().toLowerCase();
+  if (raw === "password") return "password";
+  if (raw === "google") return "google";
+  return "simple";
+}
+
+export function isGoogleOnly(): boolean {
+  return authMode() === "google";
 }
 
 export function isSimpleMode(): boolean {
@@ -30,15 +40,19 @@ export function isPasswordMode(): boolean {
 
 /** 400 bad_request — the shape the UI already knows how to render. */
 export function assertPasswordAuthEnabled(): void {
-  if (authMode() !== "password") throw badRequest(SIMPLE_MODE_MESSAGE);
+  const mode = authMode();
+  if (mode !== "password") throw badRequest(mode === "google" ? GOOGLE_ONLY_MESSAGE : SIMPLE_MODE_MESSAGE);
 }
 
-/** The simple endpoint does not exist at all in password mode. */
+/** The simple endpoint exists only in simple mode. */
 export function assertSimpleAuthEnabled(): void {
-  if (authMode() !== "simple") {
+  const mode = authMode();
+  if (mode !== "simple") {
     throw new AppError(
       "not_found",
-      "POST /api/auth/simple is only available when AUTH_MODE=simple.",
+      mode === "google"
+        ? "Username sign-in is turned off. Use Google sign-in."
+        : "POST /api/auth/simple is only available when AUTH_MODE=simple.",
       404,
     );
   }

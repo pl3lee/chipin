@@ -173,12 +173,14 @@ export function SignupForm() {
   );
 }
 
-function GoogleButton() {
+export function GoogleButton({ divider = true }: { divider?: boolean }) {
   return (
     <>
-      <div className="my-5 flex items-center gap-3 text-[0.6875rem] uppercase tracking-[0.14em] text-muted">
-        <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
-      </div>
+      {divider ? (
+        <div className="my-5 flex items-center gap-3 text-[0.6875rem] uppercase tracking-[0.14em] text-muted">
+          <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+        </div>
+      ) : null}
       <a
         href="/api/auth/google/start"
         className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-line-strong bg-card text-[0.875rem] font-medium transition-colors hover:bg-paper-deep"

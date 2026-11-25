@@ -17,8 +17,9 @@ import { Field, Input, Label } from "@/components/ui/input";
 import { describeError, redirectToLogin } from "@/components/insights/errors";
 import { ApiRequestError, apiClient } from "@/lib/api-client";
 
-export function SecurityPanel({ authMode = "simple" }: { authMode?: "simple" | "password" }) {
+export function SecurityPanel({ authMode = "simple" }: { authMode?: "google" | "simple" | "password" }) {
   const passwordAuth = authMode === "password";
+  const googleOnly = authMode === "google";
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -161,8 +162,9 @@ export function SecurityPanel({ authMode = "simple" }: { authMode?: "simple" | "
           <h2 className="text-[0.95rem] font-semibold">Sign-in</h2>
         </div>
         <p className="mt-1 text-[0.75rem] text-muted">
-          This deployment uses username-only sign-in while we test, so there is no password on this account.
-          Set <span className="font-medium text-ink">AUTH_MODE=password</span> to turn email + password + Google back on.
+          {googleOnly
+            ? "This account signs in with Google. There is no password to change."
+            : "This deployment uses username-only sign-in while we test, so there is no password on this account. Set AUTH_MODE=password to turn email + password + Google back on."}
         </p>
       </Card>
       )}
