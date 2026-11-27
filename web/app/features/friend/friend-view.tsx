@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   BellRing,
   CalendarPlus,
-  ChevronRight,
   HandCoins,
   MoreHorizontal,
   Pencil,
@@ -14,7 +13,6 @@ import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 
-import { BalanceLabel } from "~/components/balance-label"
 import { EmptyState } from "~/components/empty-state"
 import { ExpenseList } from "~/components/expense-list"
 import { Money } from "~/components/money"
@@ -34,6 +32,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Skeleton } from "~/components/ui/skeleton"
@@ -46,10 +45,76 @@ import {
   usePostV1Reminders,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
-import { cn } from "~/lib/utils"
 
 import { EditPersonDialog } from "./edit-person-dialog"
-import { friendBalanceLines, outstandingBalances } from "./friend"
+import {
+  type FriendBalanceClaim,
+  type FriendBalanceLine,
+  friendBalanceClaims,
+  friendBalanceLines,
+} from "./friend"
+
+function BalanceSentence({
+  claims,
+  name,
+}: {
+  claims: FriendBalanceClaim[]
+  name: string
+}) {
+  if (claims.length === 0) {
+    return (
+      <p className="mt-1 text-muted-foreground text-sm">
+        You&apos;re all settled up with {name}.
+      </p>
+    )
+  }
+
+  return (
+    <p className="mt-1 text-base">
+      {claims.map((claim, index) => (
+        <span key={claim.currency}>
+          {index > 0 ? " and " : ""}
+          {claim.direction === "owed" ? `${name} owes you` : `you owe ${name}`}{" "}
+          <Money
+            amountMinor={Math.abs(claim.amountMinor)}
+            currency={claim.currency}
+            tone={claim.direction}
+          />
+        </span>
+      ))}
+    </p>
+  )
+}
+
+function WhyLines({ lines }: { lines: FriendBalanceLine[] }) {
+  if (lines.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="mt-2 space-y-0.5">
+      {lines.map((line) => (
+        <p
+          className="text-muted-foreground text-sm"
+          key={line.groupId ?? "direct"}
+        >
+          {line.groupName ?? "Direct"}:{" "}
+          {line.balances.map((balance, index) => (
+            <span key={balance.currency}>
+              {index > 0 ? " · " : ""}
+              {balance.amount_minor > 0 ? "owes you" : "you owe"}{" "}
+              <Money
+                amountMinor={Math.abs(balance.amount_minor)}
+                currency={balance.currency}
+                tone={balance.amount_minor > 0 ? "owed" : "owe"}
+              />
+            </span>
+          ))}
+        </p>
+      ))}
+    </div>
+  )
+}
 
 export function FriendView() {
   const { personId } = useParams<{ personId: string }>()
@@ -85,16 +150,26 @@ export function FriendView() {
 
   if (balanceQuery.isPending) {
     return (
-      <div className="py-6 lg:py-8">
-        <Skeleton className="h-4 w-24" />
-        <div className="mt-4 flex items-center gap-4">
+      <div className="py-5 lg:py-8">
+        <Skeleton className="h-4 w-16" />
+        <div className="mt-5 flex items-center gap-4">
           <Skeleton className="size-11 rounded-full" />
           <div className="space-y-2">
-            <Skeleton className="h-6 w-40" />
-            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-4 w-52" />
           </div>
         </div>
-        <Skeleton className="mt-6 h-48 w-full rounded-[10px]" />
+        <div className="mt-8 space-y-3">
+          {[0, 1, 2, 3].map((row) => (
+            <div className="flex items-center gap-3" key={row}>
+              <Skeleton className="size-8 rounded-[9px]" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-3.5 w-2/5" />
+                <Skeleton className="h-3 w-1/3" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
@@ -117,9 +192,9 @@ export function FriendView() {
   }
 
   const person = body.person
-  const active = outstandingBalances(body.balances)
+  const claims = friendBalanceClaims(body.balances)
   const lines = friendBalanceLines(body)
-  const firstName = person.name.split(" ")[0] ?? person.name
+  const firstName = person.name.split(" ")[0] || person.name
 
   const remind = async () => {
     try {
@@ -166,46 +241,15 @@ export function FriendView() {
             <h1 className="truncate font-heading font-semibold text-3xl tracking-tight">
               {person.name}
             </h1>
-            <p className="text-muted-foreground text-sm">
-              {person.email ?? "Not signed up yet"}
-            </p>
-            <div className="mt-2 flex flex-col gap-0.5">
-              {active.length === 0 ? (
-                <span className="text-muted-foreground text-sm">
-                  You are settled up.
-                </span>
-              ) : (
-                active.map((balance) => (
-                  <BalanceLabel
-                    amountMinor={balance.amount_minor}
-                    currency={balance.currency}
-                    key={balance.currency}
-                  />
-                ))
-              )}
-            </div>
+            <BalanceSentence claims={claims} name={firstName} />
+            <WhyLines lines={lines} />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => openExpenseEditor({ personIds: [person.id] })}>
-            <CalendarPlus />
-            Add expense
-          </Button>
-          <Button
-            onClick={() => openSettleUp({ personId: person.id })}
-            variant="outline"
-          >
+          <Button onClick={() => openSettleUp({ personId: person.id })}>
             <HandCoins />
             Settle up
-          </Button>
-          <Button
-            disabled={remindMutation.isPending}
-            onClick={() => void remind()}
-            variant="outline"
-          >
-            <BellRing />
-            {remindMutation.isPending ? "Sending..." : "Remind"}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -220,12 +264,26 @@ export function FriendView() {
               <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {person.is_placeholder && (
+              <DropdownMenuItem
+                onClick={() => openExpenseEditor({ personIds: [person.id] })}
+              >
+                <CalendarPlus />
+                Add expense with {firstName}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={remindMutation.isPending}
+                onClick={() => void remind()}
+              >
+                <BellRing />
+                {remindMutation.isPending ? "Sending..." : "Remind"}
+              </DropdownMenuItem>
+              {person.is_placeholder ? (
                 <DropdownMenuItem onClick={() => setEditOpen(true)}>
                   <Pencil />
                   Edit details
                 </DropdownMenuItem>
-              )}
+              ) : null}
+              <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => {
                   setRemoveError(null)
@@ -241,82 +299,8 @@ export function FriendView() {
         </div>
       </header>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="h-fit overflow-hidden rounded-[10px] border border-border bg-card lg:order-last">
-          <header className="border-border border-b border-dashed px-4 py-3">
-            <h2 className="font-heading font-semibold text-base tracking-tight">
-              Why this balance
-            </h2>
-            <p className="mt-0.5 text-muted-foreground text-xs">
-              Group balances and direct expenses add up to what you share with{" "}
-              {firstName}.
-            </p>
-          </header>
-          {lines.length === 0 ? (
-            <p className="px-4 py-8 text-center text-muted-foreground text-sm">
-              Nothing outstanding between you.
-            </p>
-          ) : (
-            <ul className="divide-y divide-dashed divide-border">
-              {lines.map((line) => (
-                <li key={line.groupId ?? "direct"}>
-                  <Link
-                    className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
-                    to={
-                      line.groupId
-                        ? `/app/expenses?group_id=${line.groupId}&person_id=${person.id}`
-                        : `/app/expenses?person_id=${person.id}`
-                    }
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-sm">
-                        {line.groupName ?? "Direct expenses"}
-                      </span>
-                      <span className="block text-muted-foreground text-xs">
-                        {line.balances
-                          .map((balance) =>
-                            balance.amount_minor > 0 ? "owes you" : "you owe"
-                          )
-                          .join(" · ")}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5">
-                      {line.balances.map((balance) => (
-                        <Money
-                          amountMinor={Math.abs(balance.amount_minor)}
-                          className={cn(
-                            "font-medium text-sm",
-                            balance.amount_minor > 0 ? "text-owed" : "text-owe"
-                          )}
-                          currency={balance.currency}
-                          key={balance.currency}
-                        />
-                      ))}
-                    </span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section>
-          <div className="flex items-end justify-between gap-3">
-            <h2 className="font-heading font-semibold text-xl tracking-tight">
-              Shared expenses
-            </h2>
-            <Link
-              className="text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
-              to={`/app/expenses?person_id=${person.id}`}
-            >
-              See all
-            </Link>
-          </div>
-          <div className="mt-3">
-            <ExpenseList filters={{ person_id: person.id }} />
-          </div>
-        </section>
+      <div className="mt-8">
+        <ExpenseList filters={{ person_id: person.id }} showGroup />
       </div>
 
       {person.is_placeholder && (

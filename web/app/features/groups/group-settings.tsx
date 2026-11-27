@@ -63,7 +63,7 @@ import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
 import { useGroupArchive } from "./use-group-archive"
 
-export type GroupSettingsTabProps = {
+export type GroupSettingsProps = {
   group: GroupBody
   meId: string
 }
@@ -266,19 +266,15 @@ function SimplifyDebtsCard({ group }: { group: GroupBody }) {
       title="Simplify debts"
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-lg border border-border bg-muted/30 p-3">
-          <p className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
-            On · fewest payments
-          </p>
-          <p className="mt-2 font-mono text-xs">
+        <div>
+          <p className="text-muted-foreground text-xs">On · fewest payments</p>
+          <p className="mt-1 font-mono text-xs">
             Ann <span className="text-muted-foreground">→</span> Jo $20.00
           </p>
         </div>
-        <div className="rounded-lg border border-border border-dashed p-3">
-          <p className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
-            Off · every expense
-          </p>
-          <p className="mt-2 font-mono text-xs">
+        <div className="border-border sm:border-l sm:pl-3">
+          <p className="text-muted-foreground text-xs">Off · every expense</p>
+          <p className="mt-1 font-mono text-xs">
             Ann <span className="text-muted-foreground">→</span> Sam $12.50
           </p>
           <p className="font-mono text-xs">
@@ -664,7 +660,7 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   )
 }
 
-export function GroupSettingsTab({ group, meId }: GroupSettingsTabProps) {
+export function GroupSettings({ group, meId }: GroupSettingsProps) {
   const isArchived = group.archived_at !== null
 
   return (

@@ -180,11 +180,9 @@ export function GroupMembersCard({ group, meId }: GroupMembersCardProps) {
           })}
         </ul>
 
-        <div className="rounded-lg border border-border border-dashed p-3">
-          <p className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
-            Add a member
-          </p>
-          <div className="mt-2">
+        <div>
+          <p className="text-muted-foreground text-xs">Add a member</p>
+          <div className="mt-1.5">
             <PersonSearch
               excludeIds={members.map((member) => member.id)}
               key={searchKey}
@@ -201,7 +199,7 @@ export function GroupMembersCard({ group, meId }: GroupMembersCardProps) {
 
           {newPerson ? (
             <form
-              className="mt-3 grid gap-3 rounded-lg border border-border bg-muted/30 p-3"
+              className="mt-3 grid gap-3 rounded-lg bg-muted/40 p-3"
               onSubmit={(event) => {
                 event.preventDefault()
                 if (newPerson.name.trim().length === 0) {

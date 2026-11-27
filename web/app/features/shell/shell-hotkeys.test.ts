@@ -22,7 +22,7 @@ const press = (keys: string[], now = start) => {
 
 describe("reduceGotoKey", () => {
   it("navigates on G then D, G then A and G then E", () => {
-    expect(press(["g", "d"]).target).toBe("dashboard")
+    expect(press(["g", "d"]).target).toBe("home")
     expect(press(["g", "a"]).target).toBe("activity")
     expect(press(["g", "e"]).target).toBe("expenses")
   })
@@ -30,8 +30,8 @@ describe("reduceGotoKey", () => {
   it("exposes the route for every target", () => {
     expect(GOTO_ROUTES).toEqual({
       activity: "/app/activity",
-      dashboard: "/app",
       expenses: "/app/expenses",
+      home: "/app",
     })
   })
 

@@ -3,12 +3,12 @@ import { useNavigate } from "react-router"
 
 import { useHotkeys } from "~/hooks/use-hotkeys"
 
-export type GotoTarget = "dashboard" | "activity" | "expenses"
+export type GotoTarget = "activity" | "expenses" | "home"
 
 export const GOTO_ROUTES: Record<GotoTarget, string> = {
   activity: "/app/activity",
-  dashboard: "/app",
   expenses: "/app/expenses",
+  home: "/app",
 }
 
 export const GOTO_TIMEOUT_MS = 1200
@@ -21,7 +21,7 @@ export const initialGotoState: GotoState = { pendingSince: null }
 
 const gotoTargetFor = (key: string): GotoTarget | null => {
   if (key === "d") {
-    return "dashboard"
+    return "home"
   }
   if (key === "a") {
     return "activity"
@@ -55,7 +55,7 @@ export const useGotoHotkeys = (onSettleUp: () => void) => {
   const navigate = useNavigate()
   const state = useRef<GotoState>(initialGotoState)
 
-  useHotkeys({
+  const gotos: Record<"a" | "d" | "e", () => void> = {
     a: () => {
       const next = reduceGotoKey(state.current, "a", Date.now())
       state.current = next.state
@@ -77,6 +77,12 @@ export const useGotoHotkeys = (onSettleUp: () => void) => {
         void navigate(GOTO_ROUTES[next.target])
       }
     },
+  }
+
+  useHotkeys({
+    a: gotos.a,
+    d: gotos.d,
+    e: gotos.e,
     g: () => {
       state.current = reduceGotoKey(state.current, "g", Date.now()).state
     },

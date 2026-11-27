@@ -55,6 +55,12 @@ export function WithPicker({
     [directory, personIds]
   )
   const selectedIds = useMemo(() => new Set(personIds), [personIds])
+  const activeGroup = groups.find((group) => group.id === groupId) ?? null
+  const memberIds = useMemo(
+    () => new Set(activeGroup?.members.map((member) => member.id) ?? []),
+    [activeGroup]
+  )
+  const visiblePeople = selected.filter((person) => !memberIds.has(person.id))
 
   const groupMatches = useMemo(
     () =>
@@ -89,7 +95,6 @@ export function WithPicker({
     )
 
   const showSuggestions = focused || trimmed !== ""
-  const activeGroup = groups.find((group) => group.id === groupId) ?? null
 
   return (
     <div className="space-y-2">
@@ -102,7 +107,8 @@ export function WithPicker({
         {activeGroup ? (
           <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent py-0 pr-1 pl-2.5 font-medium text-accent-foreground text-xs">
             <UsersRound className="size-3.5" />
-            {activeGroup.name}
+            {activeGroup.name} ·{" "}
+            {pluralize(activeGroup.members.length, "person", "people")}
             <button
               aria-label={`Remove ${activeGroup.name}`}
               className="flex size-5 items-center justify-center rounded-full hover:bg-background/60"
@@ -113,7 +119,7 @@ export function WithPicker({
             </button>
           </span>
         ) : null}
-        {selected.map((person) => (
+        {visiblePeople.map((person) => (
           <span
             className="inline-flex h-7 items-center gap-1.5 rounded-full bg-secondary py-0 pr-1 pl-1 font-medium text-secondary-foreground text-xs"
             key={person.id}
@@ -150,7 +156,11 @@ export function WithPicker({
             }}
             onChange={(event) => onQueryChange(event.target.value)}
             onFocus={() => setFocused(true)}
-            placeholder={selected.length === 0 ? "Who is this with?" : ""}
+            placeholder={
+              activeGroup === null && selected.length === 0
+                ? "Who is this with?"
+                : ""
+            }
             value={query}
           />
         </span>
@@ -161,7 +171,7 @@ export function WithPicker({
         <div className="max-h-64 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-[0_18px_45px_-24px_oklch(0.22_0.01_75/0.45)]">
           {groupMatches.length > 0 ? (
             <div className="pb-1">
-              <p className="px-2 pt-1 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
+              <p className="px-2 pt-1 pb-1 font-medium text-muted-foreground text-xs">
                 Groups
               </p>
               {groupMatches.map((group) => (
@@ -186,7 +196,7 @@ export function WithPicker({
             </div>
           ) : null}
 
-          <p className="px-2 pt-1 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
+          <p className="px-2 pt-1 pb-1 font-medium text-muted-foreground text-xs">
             People
           </p>
           {peopleMatches.length === 0 && !canCreate ? (
@@ -219,7 +229,7 @@ export function WithPicker({
                 ) : null}
               </span>
               {person.isPlaceholder ? (
-                <span className="text-[10px] text-muted-foreground uppercase tracking-[0.1em]">
+                <span className="text-muted-foreground text-xs">
                   placeholder
                 </span>
               ) : null}

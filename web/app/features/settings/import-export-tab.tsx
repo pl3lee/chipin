@@ -157,11 +157,6 @@ export function ImportExportTab() {
             <h2 className="font-heading font-semibold text-lg tracking-tight">
               Import from Splitwise
             </h2>
-            <p className="text-muted-foreground text-sm">
-              Upload a Splitwise CSV export into one group. Each person column
-              maps to a member, or becomes a placeholder who can claim their
-              history later.
-            </p>
           </div>
         </header>
 
@@ -351,10 +346,6 @@ export function ImportExportTab() {
             <h2 className="font-heading font-semibold text-lg tracking-tight">
               Export
             </h2>
-            <p className="text-muted-foreground text-sm">
-              CSV with the same layout as Splitwise: a row per entry and a
-              column per person showing their net effect.
-            </p>
           </div>
         </header>
 

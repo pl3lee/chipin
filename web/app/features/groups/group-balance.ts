@@ -10,12 +10,6 @@ export type MemberBalanceLine = {
   person: Person
 }
 
-export type GroupPosition = {
-  owed: CurrencyTotal[]
-  owe: CurrencyTotal[]
-  settled: boolean
-}
-
 export const toCurrencyTotals = (
   balances: readonly MoneyBody[] | null | undefined
 ): CurrencyTotal[] =>
@@ -26,20 +20,6 @@ export const toCurrencyTotals = (
       currency: balance.currency,
     }))
     .sort((left, right) => left.currency.localeCompare(right.currency))
-
-export const positionFor = (
-  balances: readonly MoneyBody[] | null | undefined
-): GroupPosition => {
-  const totals = toCurrencyTotals(balances)
-  const owed = totals.filter((total) => total.amountMinor > 0)
-  const owe = totals.filter((total) => total.amountMinor < 0)
-
-  return {
-    owe,
-    owed,
-    settled: owed.length === 0 && owe.length === 0,
-  }
-}
 
 export const memberNet = (
   members: readonly MemberBalanceLine[] | null | undefined,
@@ -103,14 +83,6 @@ export const debtInvolving = (
   (debts ?? []).filter(
     (debt) => debt.from.id === personId || debt.to.id === personId
   )
-
-export const totalInCurrency = (
-  totals: readonly CurrencyTotal[],
-  currency: string
-): number =>
-  totals
-    .filter((total) => total.currency === currency)
-    .reduce((sum, total) => sum + total.amountMinor, 0)
 
 export const percentOf = (part: number, whole: number): number => {
   if (whole <= 0) {

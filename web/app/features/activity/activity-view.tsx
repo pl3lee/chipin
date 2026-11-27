@@ -20,16 +20,21 @@ import {
 } from "~/generated/api/client"
 import type { ActivityBody } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
-import { cn } from "~/lib/utils"
 import type { AppShellContext } from "~/routes/app-layout"
 
 import {
+  type ActivityEffect,
   activityEffect,
   activityTimeLabel,
   describeActivity,
   groupActivitiesByDay,
   unreadActivityIds,
 } from "./activity"
+
+const effectTone = (effect: ActivityEffect) =>
+  effect.label === "you lent" || effect.label === "you received"
+    ? ("owed" as const)
+    : ("owe" as const)
 
 function ActorAvatar({ activity }: { activity: ActivityBody }) {
   if (!activity.actor) {
@@ -62,15 +67,16 @@ function ActivityRow({
   const effect = activityEffect(activity, defaultCurrency)
 
   const content = (
-    <div
-      className={cn(
-        "flex items-start gap-3 px-4 py-3 transition-colors sm:py-3.5",
-        !activity.read && "border-primary border-l-2 pl-[calc(1rem-2px)]"
-      )}
-    >
+    <div className="flex items-start gap-3 py-3">
       <ActorAvatar activity={activity} />
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-snug">
+          {!activity.read && (
+            <span
+              aria-hidden
+              className="mr-1.5 inline-block size-1.5 rounded-full bg-primary align-middle"
+            />
+          )}
           {segments.map((segment) =>
             segment.emphasis ? (
               <strong className="font-medium" key={segment.id}>
@@ -80,36 +86,24 @@ function ActivityRow({
               <span key={segment.id}>{segment.text}</span>
             )
           )}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
-          <time dateTime={activity.created_at}>
-            {activityTimeLabel(activity.created_at)}
-          </time>
           {effect && (
-            <span className="inline-flex items-center gap-1">
-              <span aria-hidden>·</span>
-              <span
-                className={
-                  effect.label === "you lent" || effect.label === "you received"
-                    ? "text-owed"
-                    : "text-owe"
-                }
-              >
-                {effect.label}
-              </span>
+            <span className="whitespace-nowrap text-muted-foreground">
+              {" · "}
+              {effect.label}{" "}
               <Money
                 amountMinor={effect.amountMinor}
                 currency={effect.currency}
-                tone={
-                  effect.label === "you lent" || effect.label === "you received"
-                    ? "owed"
-                    : "owe"
-                }
+                tone={effectTone(effect)}
               />
             </span>
           )}
+        </p>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
+          <time dateTime={activity.created_at}>
+            {activityTimeLabel(activity.created_at)}
+          </time>
           {activity.via_agent && (
-            <Badge className="ml-0.5" variant="outline">
+            <Badge variant="outline">
               <Sparkles />
               via agent
             </Badge>
@@ -210,27 +204,14 @@ export function ActivityView() {
 
   return (
     <div className="py-5 lg:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-medium text-[10px] text-primary uppercase tracking-[0.18em]">
-            Updates
-          </p>
-          <h1 className="mt-1 font-heading font-semibold text-4xl tracking-tight">
-            Activity
-          </h1>
-          <p className="mt-2 max-w-xl text-muted-foreground text-sm">
-            Expenses, payments and group changes from everyone you share with.
-          </p>
-        </div>
-      </header>
+      <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
+        Activity
+      </h1>
 
       {query.isPending ? (
-        <div className="mt-6 space-y-2">
+        <div className="mt-6 space-y-3">
           {[0, 1, 2, 3].map((row) => (
-            <div
-              className="flex items-start gap-3 rounded-[10px] border border-border bg-card px-4 py-3.5"
-              key={row}
-            >
+            <div className="flex items-start gap-3" key={row}>
               <span className="size-8 animate-pulse rounded-full bg-muted" />
               <div className="flex-1 space-y-2 pt-1">
                 <span className="block h-3.5 w-2/3 animate-pulse rounded-sm bg-muted" />
@@ -253,18 +234,15 @@ export function ActivityView() {
           />
         </div>
       ) : (
-        <div className="mt-6 space-y-5">
+        <div className="mt-6 space-y-6">
           {days.map((day) => (
             <section key={day.key}>
-              <h2 className="px-1 pb-2 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
+              <h2 className="pb-2 font-medium text-muted-foreground text-xs">
                 {day.label}
               </h2>
-              <ul className="overflow-hidden rounded-[10px] border border-border bg-card">
+              <ul className="divide-y divide-border/70">
                 {day.activities.map((activity) => (
-                  <li
-                    className="border-border border-b border-dashed last:border-b-0"
-                    key={activity.id}
-                  >
+                  <li key={activity.id}>
                     <ActivityRow
                       activity={activity}
                       defaultCurrency={shell.me.defaultCurrency}
@@ -291,11 +269,7 @@ export function ActivityView() {
                   ? "Loading older activity..."
                   : "Load older activity"}
               </Button>
-            ) : (
-              <p className="text-muted-foreground text-xs">
-                That is everything for now.
-              </p>
-            )}
+            ) : null}
           </div>
         </div>
       )}

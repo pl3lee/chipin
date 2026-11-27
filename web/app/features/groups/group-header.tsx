@@ -5,6 +5,7 @@ import {
   Link2,
   MoreHorizontal,
   Plus,
+  Scale,
   Settings2,
   Undo2,
   Upload,
@@ -23,7 +24,7 @@ import {
 } from "~/components/ui/dropdown-menu"
 import type { GroupBody } from "~/generated/api/model"
 import { pluralize } from "~/lib/plural"
-import { groupKind } from "./group-kind"
+
 import { GroupKindIcon } from "./group-kind-icon"
 import { groupExportCsvUrl, groupImportUrl } from "./group-links"
 
@@ -47,31 +48,25 @@ export function GroupHeader({
   onUnarchive,
 }: GroupHeaderProps) {
   const members = group.members ?? []
-  const kind = groupKind(group.kind)
   const isArchived = group.archived_at !== null
 
   return (
-    <header className="border-border border-b border-dashed pb-5">
-      <div className="flex flex-wrap items-start gap-3 sm:gap-4">
-        <GroupKindIcon kind={group.kind} size="lg" />
-        <div className="min-w-0 flex-1">
-          <p className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-            {kind.label} group · {group.default_currency}
-          </p>
-          <div className="mt-0.5 flex flex-wrap items-center gap-2">
-            <h1 className="truncate font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
-              {group.name}
-            </h1>
-            {isArchived ? <Badge variant="secondary">Archived</Badge> : null}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
-            <AvatarStack people={members} size="sm" />
-            <span>{pluralize(members.length, "person", "people")}</span>
-          </div>
+    <header className="flex flex-wrap items-start gap-3 sm:gap-4">
+      <GroupKindIcon kind={group.kind} size="lg" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="truncate font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
+            {group.name}
+          </h1>
+          {isArchived ? <Badge variant="secondary">Archived</Badge> : null}
+        </div>
+        <div className="mt-2 flex items-center gap-2 text-muted-foreground text-sm">
+          <AvatarStack people={members} size="sm" />
+          <span>{pluralize(members.length, "person", "people")}</span>
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         <Button onClick={onAddExpense}>
           <Plus />
           Add expense
@@ -92,11 +87,20 @@ export function GroupHeader({
           >
             <MoreHorizontal />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuItem render={<Link to="?tab=settings" />}>
-              <Settings2 />
-              Group settings
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem
+              render={<Link to={`/app/groups/${group.id}/balances`} />}
+            >
+              <Scale />
+              Balances &amp; totals
             </DropdownMenuItem>
+            <DropdownMenuItem
+              render={<Link to={`/app/groups/${group.id}/settings`} />}
+            >
+              <Settings2 />
+              Settings
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onCopyInvite}>
               <Link2 />
               Copy invite link

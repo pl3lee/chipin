@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import {
+  ChevronDown,
   FileText,
   Loader2,
   Pencil,
@@ -206,6 +207,7 @@ function ExpenseDetail({
   const settleUp = useOptionalSettleUp()
   const queryClient = useQueryClient()
   const [commentDraft, setCommentDraft] = useState("")
+  const [showHistory, setShowHistory] = useState(false)
   const [optimisticComments, setOptimisticComments] = useState<CommentBody[]>(
     []
   )
@@ -383,9 +385,7 @@ function ExpenseDetail({
         </p>
 
         <section className="space-y-2">
-          <h3 className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-            Paid by
-          </h3>
+          <h3 className="font-medium text-sm">Paid by</h3>
           <div className="space-y-1.5">
             {(expense.payers ?? []).map((payer) => (
               <div
@@ -401,6 +401,7 @@ function ExpenseDetail({
                 <span className="flex-1">{personName(payer.person)} paid</span>
                 <Money
                   amountMinor={payer.paid_minor}
+                  className="text-foreground"
                   currency={expense.currency}
                 />
               </div>
@@ -409,16 +410,14 @@ function ExpenseDetail({
         </section>
 
         <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-              Split
-            </h3>
-            <span className="text-muted-foreground text-xs">
+          <h3 className="font-medium text-sm">
+            Split
+            <span className="ml-1.5 font-normal text-muted-foreground">
               {SPLIT_METHOD_SENTENCE[
                 expense.split_method as keyof typeof SPLIT_METHOD_SENTENCE
               ] ?? expense.split_method}
             </span>
-          </div>
+          </h3>
           <div className="space-y-1.5">
             {(expense.shares ?? []).map((share) => (
               <div
@@ -444,7 +443,7 @@ function ExpenseDetail({
                 ) : null}
                 <Money
                   amountMinor={share.owed_minor}
-                  className="font-medium"
+                  className="font-medium text-foreground"
                   currency={expense.currency}
                 />
               </div>
@@ -455,9 +454,7 @@ function ExpenseDetail({
         {expense.split_method === "itemized" &&
         (expense.items ?? []).length > 0 ? (
           <section className="space-y-2">
-            <h3 className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-              Items
-            </h3>
+            <h3 className="font-medium text-sm">Items</h3>
             <div className="space-y-1.5">
               {(expense.items ?? []).map((item) => (
                 <div key={item.id}>
@@ -465,6 +462,7 @@ function ExpenseDetail({
                     <span className="flex-1 truncate">{item.name}</span>
                     <Money
                       amountMinor={item.amount_minor}
+                      className="text-foreground"
                       currency={expense.currency}
                     />
                   </div>
@@ -490,6 +488,7 @@ function ExpenseDetail({
                 </span>
                 <Money
                   amountMinor={expense.extras_minor}
+                  className="text-foreground"
                   currency={expense.currency}
                 />
               </div>
@@ -499,9 +498,7 @@ function ExpenseDetail({
 
         {expense.notes ? (
           <section className="space-y-1">
-            <h3 className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-              Notes
-            </h3>
+            <h3 className="font-medium text-sm">Notes</h3>
             <p className="whitespace-pre-wrap text-sm">{expense.notes}</p>
           </section>
         ) : null}
@@ -511,7 +508,7 @@ function ExpenseDetail({
         ) : null}
 
         {expense.repeat !== "none" ? (
-          <section className="flex items-start gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+          <section className="flex items-start gap-2 text-sm">
             <Repeat className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
               <p>
@@ -549,15 +546,15 @@ function ExpenseDetail({
         <Separator />
 
         <section className="space-y-3">
-          <h3 className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-            Comments ({comments.length})
+          <h3 className="font-medium text-sm">
+            Comments
+            {comments.length > 0 ? (
+              <span className="ml-1.5 font-normal text-muted-foreground text-xs">
+                {comments.length}
+              </span>
+            ) : null}
           </h3>
           <div className="space-y-3">
-            {comments.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                No comments yet. Start the thread below.
-              </p>
-            ) : null}
             {comments.map((comment) => (
               <div className="flex gap-2" key={comment.id}>
                 <PersonAvatar
@@ -634,44 +631,52 @@ function ExpenseDetail({
           </form>
         </section>
 
-        <Separator />
-
-        <section className="space-y-3">
-          <h3 className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-            History
-          </h3>
-          {history.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              Nothing has happened yet.
-            </p>
-          ) : (
-            <ol className="space-y-3">
-              {history.map((activity) => (
-                <li className="flex gap-2 text-sm" key={activity.id}>
-                  <PersonAvatar
-                    id={activity.actor?.id ?? "unknown"}
-                    isPlaceholder={activity.actor?.is_placeholder}
-                    name={activity.actor?.name ?? "?"}
-                    size="sm"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-1.5">
-                      {activitySentence(activity, meId)}
-                      {activity.via_agent ? (
-                        <span className="rounded-full bg-secondary px-1.5 py-0.5 font-medium text-[9px] text-secondary-foreground uppercase tracking-[0.08em]">
-                          via agent
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      {formatTime(activity.created_at)}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+        {history.length > 0 ? (
+          <section className="space-y-3 border-border border-t pt-4">
+            <Button
+              aria-expanded={showHistory}
+              className="-ml-2.5"
+              onClick={() => setShowHistory((open) => !open)}
+              size="xs"
+              variant="ghost"
+            >
+              {showHistory ? "Hide history" : "Show history"}
+              <ChevronDown
+                className={cn(
+                  "size-3.5 transition-transform",
+                  showHistory && "rotate-180"
+                )}
+              />
+            </Button>
+            {showHistory ? (
+              <ol className="space-y-3">
+                {history.map((activity) => (
+                  <li className="flex gap-2 text-sm" key={activity.id}>
+                    <PersonAvatar
+                      id={activity.actor?.id ?? "unknown"}
+                      isPlaceholder={activity.actor?.is_placeholder}
+                      name={activity.actor?.name ?? "?"}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-1.5">
+                        {activitySentence(activity, meId)}
+                        {activity.via_agent ? (
+                          <span className="rounded-full bg-secondary px-1.5 py-0.5 font-medium text-[10px] text-secondary-foreground">
+                            via agent
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="text-muted-foreground text-xs">
+                        {formatTime(activity.created_at)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+          </section>
+        ) : null}
       </div>
 
       <div className="flex shrink-0 items-center gap-2 border-border border-t px-5 py-3">
@@ -735,9 +740,7 @@ function ReceiptPreview({ url }: { url: string }) {
 
   return (
     <section className="space-y-2">
-      <h3 className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-        Receipt
-      </h3>
+      <h3 className="font-medium text-sm">Receipt</h3>
       {failed ? (
         <a
           className="inline-flex items-center gap-1.5 text-sm underline underline-offset-2"

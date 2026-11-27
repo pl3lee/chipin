@@ -9,10 +9,35 @@ export type FriendBalanceLine = {
   groupName: string | null
 }
 
+export type FriendBalanceClaim = {
+  amountMinor: number
+  currency: string
+  direction: "owe" | "owed"
+}
+
 export const outstandingBalances = (
   balances: readonly MoneyBody[] | null | undefined
 ): MoneyBody[] =>
   (balances ?? []).filter((balance) => balance.amount_minor !== 0)
+
+export const friendBalanceClaims = (
+  balances: readonly MoneyBody[] | null | undefined
+): FriendBalanceClaim[] =>
+  outstandingBalances(balances)
+    .map(
+      (balance): FriendBalanceClaim => ({
+        amountMinor: balance.amount_minor,
+        currency: balance.currency,
+        direction: balance.amount_minor > 0 ? "owed" : "owe",
+      })
+    )
+    .sort((left, right) =>
+      left.direction === right.direction
+        ? 0
+        : left.direction === "owed"
+          ? -1
+          : 1
+    )
 
 export const friendBalanceLines = (
   body: FriendBalanceResponseBody
@@ -29,10 +54,3 @@ export const friendBalanceLines = (
     { balances: direct, groupId: null, groupName: null },
   ].filter((line) => line.balances.length > 0)
 }
-
-export const isSettledWith = (
-  balances: readonly MoneyBody[] | null | undefined
-) => outstandingBalances(balances).length === 0
-
-export const owesMe = (balances: readonly MoneyBody[] | null | undefined) =>
-  outstandingBalances(balances).some((balance) => balance.amount_minor > 0)

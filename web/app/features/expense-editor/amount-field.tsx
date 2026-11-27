@@ -2,6 +2,7 @@ import { Input } from "~/components/ui/input"
 import { evaluateAmountExpression } from "~/lib/amount-expression"
 import { CURRENCY_OPTIONS } from "~/lib/currencies"
 import { formatMoney } from "~/lib/money"
+import { cn } from "~/lib/utils"
 
 export type AmountFieldProps = {
   amount: string
@@ -13,6 +14,8 @@ export type AmountFieldProps = {
   onCurrencyChange: (currency: string) => void
 }
 
+const EXPRESSION_PATTERN = /[+\-*/()]/
+
 export function AmountField({
   amount,
   currency,
@@ -23,19 +26,32 @@ export function AmountField({
   onCurrencyChange,
 }: AmountFieldProps) {
   const result = evaluateAmountExpression(amount, currency)
+  const evaluated =
+    !itemized && EXPRESSION_PATTERN.test(amount) && result.ok
+      ? `= ${formatMoney(result.amountMinor, currency)}`
+      : null
 
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <Input
-          aria-label={`Amount in ${currency}`}
-          className="h-12 flex-1 font-mono text-lg"
-          disabled={itemized}
-          inputMode="decimal"
-          onChange={(event) => onAmountChange(event.target.value)}
-          placeholder="0.00"
-          value={itemized ? formatMoney(itemizedTotalMinor, currency) : amount}
-        />
+        <div className="relative flex-1">
+          <Input
+            aria-label={`Amount in ${currency}`}
+            className={cn("h-12 font-mono text-lg", evaluated && "pr-24")}
+            disabled={itemized}
+            inputMode="decimal"
+            onChange={(event) => onAmountChange(event.target.value)}
+            placeholder="0.00"
+            value={
+              itemized ? formatMoney(itemizedTotalMinor, currency) : amount
+            }
+          />
+          {evaluated ? (
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-muted-foreground text-sm">
+              {evaluated}
+            </span>
+          ) : null}
+        </div>
         <select
           aria-label="Currency"
           className="h-12 w-28 rounded-md border border-input bg-card px-2 font-mono text-sm"
@@ -48,20 +64,6 @@ export function AmountField({
             </option>
           ))}
         </select>
-      </div>
-      <div className="flex items-center justify-between gap-2 px-1">
-        <span className="text-muted-foreground text-xs">
-          {itemized
-            ? "Fills in from the items and extras"
-            : result.ok && amount.trim() !== ""
-              ? `= ${formatMoney(result.amountMinor, currency)}`
-              : "Try 12.50+8*2"}
-        </span>
-        {!result.ok && result.error.code !== "empty" && !itemized ? (
-          <span className="text-destructive text-xs">
-            {result.error.message}
-          </span>
-        ) : null}
       </div>
       {error ? <p className="text-destructive text-xs">{error}</p> : null}
     </div>

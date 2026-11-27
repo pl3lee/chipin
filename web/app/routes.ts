@@ -12,7 +12,11 @@ export default [
     route("friends/:personId", "routes/app.friend.tsx"),
     route("groups", "routes/app.groups.tsx"),
     route("groups/new", "routes/app.groups.new.tsx"),
-    route("groups/:groupId", "routes/app.group.tsx"),
+    route("groups/:groupId", "routes/app.group.tsx", [
+      index("routes/app.group.index.tsx"),
+      route("balances", "routes/app.group.balances.tsx"),
+      route("settings", "routes/app.group.settings.tsx"),
+    ]),
     route("settings", "routes/app.settings.tsx"),
   ]),
   route("join/:token", "routes/join.$token.tsx"),

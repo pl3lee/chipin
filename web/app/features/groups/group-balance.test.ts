@@ -5,11 +5,9 @@ import {
   memberNet,
   myGroupNet,
   percentOf,
-  positionFor,
   spentByCurrency,
   toCurrencyTotals,
   toDebtLines,
-  totalInCurrency,
 } from "./group-balance"
 
 const person = (id: string, name: string) => ({
@@ -36,29 +34,6 @@ describe("toCurrencyTotals", () => {
 
   it("treats a missing list as settled", () => {
     expect(toCurrencyTotals(null)).toEqual([])
-  })
-})
-
-describe("positionFor", () => {
-  it("splits amounts into owed and owe", () => {
-    expect(
-      positionFor([
-        { amount_minor: 1200, currency: "USD" },
-        { amount_minor: -800, currency: "EUR" },
-      ])
-    ).toEqual({
-      owe: [{ amountMinor: -800, currency: "EUR" }],
-      owed: [{ amountMinor: 1200, currency: "USD" }],
-      settled: false,
-    })
-  })
-
-  it("is settled with no non-zero balances", () => {
-    expect(positionFor([{ amount_minor: 0, currency: "USD" }])).toEqual({
-      owe: [],
-      owed: [],
-      settled: true,
-    })
   })
 })
 
@@ -162,20 +137,5 @@ describe("percentOf", () => {
     expect(percentOf(5, 10)).toBe(50)
     expect(percentOf(15, 10)).toBe(100)
     expect(percentOf(5, 0)).toBe(0)
-  })
-})
-
-describe("totalInCurrency", () => {
-  it("sums only matching currency totals", () => {
-    expect(
-      totalInCurrency(
-        [
-          { amountMinor: 100, currency: "USD" },
-          { amountMinor: 250, currency: "USD" },
-          { amountMinor: 900, currency: "EUR" },
-        ],
-        "USD"
-      )
-    ).toBe(350)
   })
 })

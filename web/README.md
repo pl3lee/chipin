@@ -37,14 +37,16 @@ the local development person without Google credentials.
 | --- | --- |
 | `/` | `routes/home.tsx` — landing page |
 | `/app` | `routes/app-layout.tsx` — signed-in shell |
-| `/app` (index) | `routes/app.index.tsx` — dashboard |
+| `/app` (index) | `routes/app.index.tsx` — home: net position and people with balances |
 | `/app/activity` | `routes/app.activity.tsx` — activity feed |
-| `/app/expenses` | `routes/app.expenses.tsx` — expenses with filters |
+| `/app/expenses` | `routes/app.expenses.tsx` — search with a filters popover |
 | `/app/friends` | `routes/app.friends.tsx` — friends and balances |
 | `/app/friends/:personId` | `routes/app.friend.tsx` — balance explanation and settle up |
 | `/app/groups` | `routes/app.groups.tsx` — groups |
 | `/app/groups/new` | `routes/app.groups.new.tsx` — create a group |
-| `/app/groups/:groupId` | `routes/app.group.tsx` — one group, expenses and balances |
+| `/app/groups/:groupId` | `routes/app.group.tsx` + `app.group.index.tsx` — group position and expenses |
+| `/app/groups/:groupId/balances` | `routes/app.group.balances.tsx` — everyone's balances, debts and totals |
+| `/app/groups/:groupId/settings` | `routes/app.group.settings.tsx` — group settings and members |
 | `/app/settings` | `routes/app.settings.tsx` — profile, currency, API keys and agent connections |
 | `/join/:token` | `routes/join.$token.tsx` — invite preview, join or claim a placeholder |
 | `/auth/google/start` | `routes/auth.google.start.ts` — starts Google sign-in |

@@ -1,0 +1,379 @@
+import { ChartPie } from "lucide-react"
+import { useMemo, useState } from "react"
+import type { TooltipContentProps } from "recharts"
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  Tooltip as RechartsTooltip,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from "recharts"
+
+import { CategoryIcon, categoryDefinition } from "~/components/category-icon"
+import { EmptyState } from "~/components/empty-state"
+import { Money } from "~/components/money"
+import { Button } from "~/components/ui/button"
+import { Skeleton } from "~/components/ui/skeleton"
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
+import {
+  useGetV1GroupsByGroupIdTotals,
+  useGetV1Insights,
+} from "~/generated/api/client"
+import { minorExponent } from "~/lib/money"
+
+import { percentOf, spentByCurrency } from "./group-balance"
+import {
+  rangeFilters,
+  TOTALS_PRESETS,
+  type TotalsPreset,
+  totalsRange,
+} from "./totals-range"
+
+export type GroupTotalsProps = {
+  groupId: string
+}
+
+const CHART_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--tint-food-ink)",
+  "var(--tint-home-ink)",
+  "var(--tint-transport-ink)",
+  "var(--tint-travel-ink)",
+  "var(--tint-life-ink)",
+  "var(--tint-entertainment-ink)",
+  "var(--tint-other-ink)",
+]
+
+const compactMoney = (amountMinor: number, currency: string) => {
+  const exponent = minorExponent(currency)
+
+  return new Intl.NumberFormat("en-US", {
+    currency,
+    currencyDisplay: "narrowSymbol",
+    maximumFractionDigits: 1,
+    notation: "compact",
+    style: "currency",
+  }).format(amountMinor / 10 ** exponent)
+}
+
+const monthLabel = (month: string) => {
+  const match = /^(\d{4})-(\d{2})$/.exec(month)
+  if (!match) {
+    return month
+  }
+
+  return new Intl.DateTimeFormat("en-US", { month: "short" }).format(
+    new Date(Number(match[1]), Number(match[2]) - 1, 1)
+  )
+}
+
+function ChartTooltip({
+  active,
+  currency,
+  labels,
+  payload,
+}: TooltipContentProps & {
+  currency: string
+  labels?: Record<string, string>
+}) {
+  if (!active || !payload || payload.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-[0_18px_45px_-24px_oklch(0.22_0.01_75/0.45)]">
+      <div className="grid gap-1">
+        {payload.map((entry) => {
+          const value = typeof entry.value === "number" ? entry.value : null
+          if (value === null) {
+            return null
+          }
+
+          const key = String(entry.dataKey ?? entry.name ?? "")
+          const name = labels?.[key] ?? String(entry.name ?? "")
+
+          return (
+            <div
+              className="flex items-baseline justify-between gap-4"
+              key={key}
+            >
+              <span className="text-muted-foreground">{name}</span>
+              <Money
+                amountMinor={value}
+                className="font-medium"
+                currency={currency}
+              />
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function TotalsSkeleton() {
+  return (
+    <div className="mt-4 grid gap-8 lg:grid-cols-2">
+      {["category", "month"].map((key) => (
+        <div key={key}>
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="mt-3 h-[200px] w-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function GroupTotals({ groupId }: GroupTotalsProps) {
+  const [preset, setPreset] = useState<TotalsPreset>("this-month")
+  const range = useMemo(
+    () => rangeFilters(totalsRange(preset, new Date())),
+    [preset]
+  )
+
+  const insightsQuery = useGetV1Insights({ group_id: groupId, ...range })
+  const totalsQuery = useGetV1GroupsByGroupIdTotals(groupId, range)
+
+  const insights =
+    insightsQuery.data?.status === 200 ? insightsQuery.data.data : null
+  const totals =
+    totalsQuery.data?.status === 200 ? (totalsQuery.data.data.totals ?? []) : []
+  const isLoading = insightsQuery.isLoading || totalsQuery.isLoading
+
+  const currency = insights?.currency ?? "USD"
+  const spent = spentByCurrency(totals)
+  const hasSpend = spent.some((total) => total.amountMinor > 0)
+
+  const categoryData = (insights?.by_category ?? [])
+    .filter((entry) => entry.amount_minor > 0)
+    .sort((left, right) => right.amount_minor - left.amount_minor)
+    .map((entry, index) => ({
+      amountMinor: entry.amount_minor,
+      category: entry.category,
+      color: CHART_COLORS[index % CHART_COLORS.length],
+      label: categoryDefinition(entry.category).label,
+      percent: percentOf(entry.amount_minor, insights?.my_share_minor ?? 0),
+    }))
+
+  const monthData = (insights?.by_month ?? []).map((entry) => ({
+    label: monthLabel(entry.month),
+    month: entry.month,
+    my_share_minor: entry.my_share_minor,
+    paid_minor: entry.paid_minor,
+  }))
+
+  return (
+    <section>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-heading font-semibold text-lg tracking-tight">
+          Totals
+        </h2>
+        <ToggleGroup
+          className="grid w-full grid-cols-2 gap-1 sm:w-fit sm:grid-cols-4"
+          onValueChange={(value) => {
+            const next = value[0]
+            if (next) {
+              setPreset(next as TotalsPreset)
+            }
+          }}
+          value={[preset]}
+        >
+          {TOTALS_PRESETS.map((entry) => (
+            <ToggleGroupItem
+              className="px-2.5 text-xs"
+              key={entry.id}
+              value={entry.id}
+            >
+              {entry.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+
+      {isLoading ? (
+        <TotalsSkeleton />
+      ) : !hasSpend && categoryData.length === 0 ? (
+        <EmptyState
+          action={
+            preset === "all-time" ? undefined : (
+              <Button onClick={() => setPreset("all-time")} variant="outline">
+                Show all time
+              </Button>
+            )
+          }
+          description="Totals show up once this group adds expenses."
+          icon={ChartPie}
+          title="No spending in this range"
+        />
+      ) : (
+        <>
+          <p className="mt-2 text-muted-foreground text-sm">
+            Spent{" "}
+            {spent.map((total, index) => (
+              <span key={total.currency}>
+                {index > 0 ? " · " : ""}
+                <Money
+                  amountMinor={total.amountMinor}
+                  className="font-medium text-foreground"
+                  currency={total.currency}
+                />
+              </span>
+            ))}{" "}
+            · your share {insights?.approximate ? "≈ " : ""}
+            <Money
+              amountMinor={insights?.my_share_minor ?? 0}
+              className="font-medium text-foreground"
+              currency={currency}
+            />
+          </p>
+
+          <div className="mt-5 grid gap-8 lg:grid-cols-2">
+            <section>
+              <h3 className="font-medium text-sm">Your share by category</h3>
+              {categoryData.length === 0 ? (
+                <p className="mt-2 text-muted-foreground text-sm">
+                  No expenses in this range involve you.
+                </p>
+              ) : (
+                <div className="mt-2 grid gap-4">
+                  <div className="h-[180px]">
+                    <ResponsiveContainer height="100%" width="100%">
+                      <PieChart>
+                        <Pie
+                          data={categoryData}
+                          dataKey="amountMinor"
+                          innerRadius={48}
+                          nameKey="label"
+                          outerRadius={78}
+                          paddingAngle={2}
+                          stroke="var(--card)"
+                          strokeWidth={2}
+                        >
+                          {categoryData.map((entry) => (
+                            <Cell fill={entry.color} key={entry.category} />
+                          ))}
+                        </Pie>
+                        <RechartsTooltip
+                          content={(props) => (
+                            <ChartTooltip {...props} currency={currency} />
+                          )}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <ul className="grid gap-1.5">
+                    {categoryData.map((entry) => (
+                      <li
+                        className="flex items-center gap-2"
+                        key={entry.category}
+                      >
+                        <CategoryIcon category={entry.category} size="sm" />
+                        <span className="min-w-0 flex-1 truncate text-sm">
+                          {entry.label}
+                        </span>
+                        <Money
+                          amountMinor={entry.amountMinor}
+                          className="text-sm"
+                          currency={currency}
+                          tone="muted"
+                        />
+                        <span className="w-10 text-right text-muted-foreground text-xs tabular-nums">
+                          {Math.round(entry.percent)}%
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h3 className="font-medium text-sm">Your share by month</h3>
+              {monthData.length === 0 ? (
+                <p className="mt-2 text-muted-foreground text-sm">
+                  No expenses in this range.
+                </p>
+              ) : (
+                <>
+                  <div className="mt-2 mb-2 flex items-center gap-3 text-muted-foreground text-xs">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="size-2 rounded-sm bg-[var(--chart-1)]" />
+                      my share
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="size-2 rounded-sm bg-[var(--chart-2)]" />
+                      I paid
+                    </span>
+                  </div>
+                  <div className="h-[200px]">
+                    <ResponsiveContainer height="100%" width="100%">
+                      <BarChart
+                        accessibilityLayer
+                        data={monthData}
+                        margin={{ bottom: 4, left: 0, right: 4, top: 4 }}
+                      >
+                        <CartesianGrid
+                          stroke="var(--border)"
+                          strokeDasharray="4 4"
+                          vertical={false}
+                        />
+                        <XAxis
+                          axisLine={false}
+                          dataKey="label"
+                          tickLine={false}
+                          tickMargin={8}
+                        />
+                        <YAxis
+                          axisLine={false}
+                          tickFormatter={(value) =>
+                            compactMoney(Number(value), currency)
+                          }
+                          tickLine={false}
+                          tickMargin={6}
+                          width={56}
+                        />
+                        <RechartsTooltip
+                          content={(props) => (
+                            <ChartTooltip
+                              {...props}
+                              currency={currency}
+                              labels={{
+                                my_share_minor: "My share",
+                                paid_minor: "I paid",
+                              }}
+                            />
+                          )}
+                        />
+                        <Bar
+                          dataKey="my_share_minor"
+                          fill="var(--chart-1)"
+                          name="My share"
+                          radius={[4, 4, 0, 0]}
+                        />
+                        <Bar
+                          dataKey="paid_minor"
+                          fill="var(--chart-2)"
+                          name="I paid"
+                          radius={[4, 4, 0, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}

@@ -35,7 +35,7 @@ export function PaidByPanel({
   const remaining = payerRemainingMinor(state)
 
   return (
-    <div className="space-y-3 rounded-[10px] border border-border bg-muted/30 p-3">
+    <div className="space-y-3 rounded-[10px] bg-muted/40 p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex rounded-md bg-muted p-0.5">
           <button
@@ -168,9 +168,7 @@ export function PaidByPanel({
             )
           })}
           {state.peopleIds.length === 0 ? (
-            <p className="text-muted-foreground text-xs">
-              Add someone in “With” first.
-            </p>
+            <p className="text-muted-foreground text-xs">Add someone first.</p>
           ) : null}
         </div>
       )}

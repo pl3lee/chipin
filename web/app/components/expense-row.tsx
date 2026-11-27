@@ -5,9 +5,9 @@ import { Link, useLocation } from "react-router"
 import { toast } from "sonner"
 
 import { CategoryIcon } from "~/components/category-icon"
-import { DateStub } from "~/components/date-stub"
 import { Money } from "~/components/money"
 import { Button } from "~/components/ui/button"
+import { expenseEffect } from "~/features/expenses/expense-effect"
 import { usePostV1ExpensesByExpenseIdRestore } from "~/generated/api/client"
 import type { Expense } from "~/generated/api/model"
 import { formatMoney } from "~/lib/money"
@@ -49,17 +49,6 @@ const payerNames = (expense: Expense, meId: string) => {
   }
 
   return `${names[0]} and ${names.length - 1} others`
-}
-
-export const expenseEffect = (amountMinor: number) => {
-  if (amountMinor > 0) {
-    return { label: "you lent", tone: "owed" as const }
-  }
-  if (amountMinor < 0) {
-    return { label: "you borrowed", tone: "owe" as const }
-  }
-
-  return { label: "not involved", tone: "muted" as const }
 }
 
 function RestoreExpense({ expenseId }: { expenseId: string }) {
@@ -109,6 +98,12 @@ export function ExpenseRow({
   params.set("expense", expense.id)
   const href = `${location.pathname}?${params.toString()}`
   const deleted = expense.deleted_at !== null
+  const context = [
+    dateLabel(expense.date),
+    showGroup && expense.group_name ? expense.group_name : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
 
   if (expense.kind === "payment") {
     const [from, to] = expense.payers ?? []
@@ -116,44 +111,26 @@ export function ExpenseRow({
 
     return (
       <RowFrame deleted={deleted} expenseId={expense.id} href={href}>
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-tint-other text-tint-other-ink">
-          <HandCoins className="size-3.5" />
-        </span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground text-sm">
-          <span className="font-medium text-foreground">
-            {displayName(from?.person, meId)}
-          </span>{" "}
+        <HandCoins className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate text-sm">
+          <span className="font-medium">{displayName(from?.person, meId)}</span>{" "}
           paid{" "}
-          <span className="font-medium text-foreground">
+          <span className="font-medium">
             {midSentenceName(receiver?.person ?? to?.person, meId)}
+          </span>{" "}
+          <span className="font-mono">
+            {formatMoney(expense.total_minor, expense.currency)}
           </span>
-          {showGroup && expense.group_name ? (
-            <span className="text-muted-foreground">
-              {" "}
-              · {expense.group_name}
-            </span>
-          ) : null}
+          <span className="text-muted-foreground"> · {context}</span>
         </span>
-        <span className="shrink-0 text-muted-foreground text-xs">
-          {dateLabel(expense.date)}
-        </span>
-        {deleted ? null : (
-          <Money
-            amountMinor={expense.total_minor}
-            className="shrink-0 text-sm"
-            currency={expense.currency}
-            tone="auto"
-          />
-        )}
       </RowFrame>
     )
   }
 
-  const effect = expenseEffect(expense.my_effect_minor)
+  const effect = expenseEffect(expense, meId)
 
   return (
     <RowFrame deleted={deleted} expenseId={expense.id} href={href}>
-      <DateStub date={expense.date} />
       <CategoryIcon category={expense.category} />
       <span className="min-w-0 flex-1">
         <span
@@ -172,28 +149,24 @@ export function ExpenseRow({
         </span>
         <span className="block truncate text-muted-foreground text-xs">
           {payerNames(expense, meId)} paid{" "}
-          {formatMoney(expense.total_minor, expense.currency)}
-          {showGroup && expense.group_name ? ` · ${expense.group_name}` : ""}
+          {formatMoney(expense.total_minor, expense.currency)} · {context}
         </span>
       </span>
-      {deleted ? null : (
-        <span
-          className={cn(
-            "shrink-0 text-right text-xs",
-            effect.tone === "owed" && "text-owed",
-            effect.tone === "owe" && "text-owe",
-            effect.tone === "muted" && "text-muted-foreground"
-          )}
-        >
-          <span className="block">{effect.label}</span>
-          {effect.tone !== "muted" ? (
-            <Money
-              amountMinor={Math.abs(expense.my_effect_minor)}
-              className="font-medium text-sm"
-              currency={expense.currency}
-              tone={effect.tone}
-            />
-          ) : null}
+      {deleted || effect === null ? null : effect.tone === "muted" ? (
+        <span className="shrink-0 text-muted-foreground text-xs">
+          {effect.label}
+        </span>
+      ) : (
+        <span className="shrink-0 text-right">
+          <span className="block text-muted-foreground text-xs">
+            {effect.label}
+          </span>
+          <Money
+            amountMinor={Math.abs(expense.my_effect_minor)}
+            className="font-medium text-sm"
+            currency={expense.currency}
+            tone={effect.tone}
+          />
         </span>
       )}
     </RowFrame>
@@ -221,12 +194,10 @@ function RowFrame({
 
   return (
     <div className="flex items-center gap-2">
-      <Link className={rowClassName} to={href}>
+      <Link className={cn(rowClassName, "opacity-70")} to={href}>
         {children}
       </Link>
-      <span className="shrink-0 font-mono text-[10px] text-muted-foreground uppercase tracking-[0.12em]">
-        deleted
-      </span>
+      <span className="shrink-0 text-muted-foreground text-xs">deleted</span>
       <RestoreExpense expenseId={expenseId} />
     </div>
   )

@@ -3,15 +3,14 @@ import {
   ArrowLeftRight,
   ChevronsUpDown,
   HandCoins,
+  House,
   KeyRound,
-  LayoutDashboard,
   LogOut,
   type LucideIcon,
-  Menu,
   Monitor,
   Moon,
   Plus,
-  ReceiptText,
+  Search,
   Settings,
   Sun,
   SunMoon,
@@ -39,7 +38,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -48,32 +46,25 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
-import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet"
 import { ExpenseDetailSheetHost } from "~/features/expense-detail/expense-detail-sheet"
 import {
   ExpenseEditorProvider,
   useExpenseEditor,
 } from "~/features/expense-editor/editor-context"
-import { AddFriendDialog } from "~/features/people/add-friend-dialog"
 import {
   SettleUpProvider,
   useSettleUp,
 } from "~/features/settle-up/settle-up-context"
 import { loadShellSnapshot } from "~/features/shell/loader.server"
-import {
-  balanceTone,
-  type ShellBalance,
-  type ShellData,
-  type ShellFriend,
-  type ShellGroup,
-  type ShellMe,
-  shellBalanceCaption,
+import type {
+  ShellData,
+  ShellGroup,
+  ShellMe,
 } from "~/features/shell/shell-data"
 import { useGotoHotkeys } from "~/features/shell/shell-hotkeys"
 import { useShellData } from "~/features/shell/use-shell"
 import { useHotkeys } from "~/hooks/use-hotkeys"
 import { requireUser } from "~/lib/auth.server"
-import { formatMoney } from "~/lib/money"
 import { cn } from "~/lib/utils"
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -91,13 +82,14 @@ type ShellNavigationItem = {
 }
 
 const navigation: readonly ShellNavigationItem[] = [
-  { end: true, icon: LayoutDashboard, label: "Dashboard", to: "/app" },
+  { end: true, icon: House, label: "Home", to: "/app" },
   { icon: Activity, label: "Activity", to: "/app/activity" },
-  { icon: ReceiptText, label: "All expenses", to: "/app/expenses" },
+  { icon: UserRound, label: "Friends", to: "/app/friends" },
+  { icon: Search, label: "Search", to: "/app/expenses" },
 ]
 
 const mobileTabs: readonly ShellNavigationItem[] = [
-  { end: true, icon: LayoutDashboard, label: "Dashboard", to: "/app" },
+  { end: true, icon: House, label: "Home", to: "/app" },
   { icon: UsersRound, label: "Groups", to: "/app/groups" },
   { icon: UserRound, label: "Friends", to: "/app/friends" },
   { icon: Activity, label: "Activity", to: "/app/activity" },
@@ -111,97 +103,13 @@ const itemClassName = (isActive: boolean) =>
       : "text-sidebar-foreground/75 hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
   )
 
-const balanceLabel = (balance: ShellBalance | null) => {
-  if (!balance || balance.amountMinor === 0) {
-    return "settled up"
-  }
-
-  return `${shellBalanceCaption(balance)} ${formatMoney(
-    Math.abs(balance.amountMinor),
-    balance.currency
-  )}`
-}
-
-function BalanceDot({ balance }: { balance: ShellBalance | null }) {
-  const tone = balanceTone(balance)
-  const label = balanceLabel(balance)
-
-  return (
-    <span
-      className="ml-auto inline-flex size-5 shrink-0 items-center justify-center"
-      title={label}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "size-2 rounded-full",
-          tone === "owed" && "bg-owed",
-          tone === "owe" && "border-2 border-owe",
-          tone === "settled" && "bg-border"
-        )}
-      />
-      <span className="sr-only">{label}</span>
-    </span>
-  )
-}
-
-function SidebarSection({
-  children,
-  title,
-}: {
-  children: ReactNode
-  title: string
-}) {
-  return (
-    <section className="mt-6">
-      <h2 className="px-2.5 pb-1.5 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-        {title}
-      </h2>
-      <div className="space-y-0.5">{children}</div>
-    </section>
-  )
-}
-
-function SidebarGroupLink({
-  group,
-  onNavigate,
-}: {
-  group: ShellGroup
-  onNavigate?: () => void
-}) {
+function SidebarGroupLink({ group }: { group: ShellGroup }) {
   return (
     <NavLink
       className={({ isActive }) => itemClassName(isActive)}
-      onClick={onNavigate}
       to={`/app/groups/${group.id}`}
     >
       <span className="truncate">{group.name}</span>
-      <BalanceDot balance={group.balance} />
-    </NavLink>
-  )
-}
-
-function SidebarFriendLink({
-  friend,
-  onNavigate,
-}: {
-  friend: ShellFriend
-  onNavigate?: () => void
-}) {
-  return (
-    <NavLink
-      className={({ isActive }) => itemClassName(isActive)}
-      onClick={onNavigate}
-      to={`/app/friends/${friend.id}`}
-    >
-      <PersonAvatar
-        id={friend.id}
-        isPlaceholder={friend.isPlaceholder}
-        name={friend.name}
-        size="sm"
-      />
-      <span className="truncate">{friend.name}</span>
-      <BalanceDot balance={friend.balance} />
     </NavLink>
   )
 }
@@ -209,18 +117,15 @@ function SidebarFriendLink({
 function SidebarActionLink({
   icon: Icon,
   label,
-  onNavigate,
   to,
 }: {
   icon: LucideIcon
   label: string
-  onNavigate?: () => void
   to: string
 }) {
   return (
     <NavLink
       className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sidebar-foreground/60 text-sm transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
-      onClick={onNavigate}
       to={to}
     >
       <Icon className="size-4" />
@@ -229,53 +134,55 @@ function SidebarActionLink({
   )
 }
 
-function SidebarActionButton({
-  icon: Icon,
-  label,
-  onClick,
+function AccountMenu({
+  compact = false,
+  me,
 }: {
-  icon: LucideIcon
-  label: string
-  onClick: () => void
+  compact?: boolean
+  me: ShellMe
 }) {
-  return (
-    <button
-      className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sidebar-foreground/60 text-sm transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
-      onClick={onClick}
-      type="button"
-    >
-      <Icon className="size-4" />
-      {label}
-    </button>
-  )
-}
-
-function AccountMenu({ me }: { me: ShellMe }) {
   const { setTheme, theme } = useTheme()
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button
-            aria-label={`Account: ${me.name}`}
-            className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-sidebar-accent"
-            type="button"
-          />
+          compact ? (
+            <button
+              aria-label={`Account: ${me.name}`}
+              className="rounded-full transition-opacity hover:opacity-80"
+              type="button"
+            />
+          ) : (
+            <button
+              aria-label={`Account: ${me.name}`}
+              className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-sidebar-accent"
+              type="button"
+            />
+          )
         }
       >
-        <PersonAvatar id={me.id} name={me.name} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-sm">{me.name}</span>
-          <span className="block truncate text-muted-foreground text-xs">
-            {me.email ?? "Placeholder account"}
-          </span>
-        </span>
-        <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+        <PersonAvatar id={me.id} name={me.name} size={compact ? "sm" : "md"} />
+        {compact ? null : (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium text-sm">
+                {me.name}
+              </span>
+              <span className="block truncate text-muted-foreground text-xs">
+                {me.email ?? "Placeholder account"}
+              </span>
+            </span>
+            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+          </>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64" side="top">
+      <DropdownMenuContent
+        align={compact ? "end" : "start"}
+        className="w-64"
+        side={compact ? "bottom" : "top"}
+      >
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Account</DropdownMenuLabel>
           <DropdownMenuItem render={<Link to="/app/settings" />}>
             <Settings />
             Settings
@@ -318,6 +225,7 @@ function AccountMenu({ me }: { me: ShellMe }) {
         <DropdownMenuSeparator />
         <Form action="/auth/logout" method="post">
           <DropdownMenuItem
+            nativeButton
             render={<button className="w-full text-left" type="submit" />}
           >
             <LogOut />
@@ -329,24 +237,13 @@ function AccountMenu({ me }: { me: ShellMe }) {
   )
 }
 
-function SidebarPanel({
-  onNavigate,
-  shell,
-}: {
-  onNavigate?: () => void
-  shell: ShellData
-}) {
+function SidebarPanel({ shell }: { shell: ShellData }) {
   const { openExpenseEditor } = useExpenseEditor()
-  const [addFriendOpen, setAddFriendOpen] = useState(false)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-16 shrink-0 items-center px-5">
-        <Link
-          className="flex items-center gap-2.5"
-          onClick={onNavigate}
-          to="/app"
-        >
+        <Link className="flex items-center gap-2.5" to="/app">
           <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
             <HandCoins className="size-4" />
           </span>
@@ -359,10 +256,7 @@ function SidebarPanel({
       <div className="px-3">
         <Button
           className="w-full justify-start"
-          onClick={() => {
-            onNavigate?.()
-            openExpenseEditor()
-          }}
+          onClick={() => openExpenseEditor()}
           size="lg"
         >
           <Plus />
@@ -380,7 +274,6 @@ function SidebarPanel({
               className={({ isActive }) => itemClassName(isActive)}
               end={item.end}
               key={item.to}
-              onClick={onNavigate}
               to={item.to}
             >
               <item.icon className="size-4" />
@@ -394,67 +287,33 @@ function SidebarPanel({
           ))}
         </div>
 
-        <SidebarSection title="Groups">
-          {shell.groups.map((group) => (
-            <SidebarGroupLink
-              group={group}
-              key={group.id}
-              onNavigate={onNavigate}
+        <section className="mt-6">
+          <h2 className="px-2.5 pb-1.5 font-medium text-muted-foreground text-xs">
+            Groups
+          </h2>
+          <div className="space-y-0.5">
+            {shell.groups.map((group) => (
+              <SidebarGroupLink group={group} key={group.id} />
+            ))}
+            <SidebarActionLink
+              icon={Plus}
+              label="New group"
+              to="/app/groups/new"
             />
-          ))}
-          <SidebarActionLink
-            icon={Plus}
-            label="New group"
-            onNavigate={onNavigate}
-            to="/app/groups/new"
-          />
-        </SidebarSection>
-
-        <SidebarSection title="Friends">
-          {shell.friends.map((friend) => (
-            <SidebarFriendLink
-              friend={friend}
-              key={friend.id}
-              onNavigate={onNavigate}
-            />
-          ))}
-          <SidebarActionButton
-            icon={Plus}
-            label="Add friend"
-            onClick={() => {
-              onNavigate?.()
-              setAddFriendOpen(true)
-            }}
-          />
-        </SidebarSection>
+          </div>
+        </section>
       </nav>
 
       <div className="shrink-0 border-sidebar-border border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <AccountMenu me={shell.me} />
       </div>
-
-      <AddFriendDialog onOpenChange={setAddFriendOpen} open={addFriendOpen} />
     </div>
   )
 }
 
-function MobileHeader({
-  onMenu,
-  shell,
-}: {
-  onMenu: () => void
-  shell: ShellData
-}) {
+function MobileHeader({ shell }: { shell: ShellData }) {
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-border border-b bg-background/90 px-3 backdrop-blur lg:hidden">
-      <Button
-        aria-label="Open navigation"
-        onClick={onMenu}
-        size="icon-sm"
-        variant="ghost"
-      >
-        <Menu />
-      </Button>
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-border border-b bg-background/90 px-3 backdrop-blur lg:hidden">
       <Link className="flex items-center gap-2" to="/app">
         <span className="flex size-7 items-center justify-center rounded-[8px] bg-primary text-primary-foreground">
           <HandCoins className="size-3.5" />
@@ -463,13 +322,9 @@ function MobileHeader({
           ChipIn
         </span>
       </Link>
-      <Link
-        aria-label={`Account: ${shell.me.name}`}
-        className="ml-auto"
-        to="/app/settings"
-      >
-        <PersonAvatar id={shell.me.id} name={shell.me.name} size="sm" />
-      </Link>
+      <div className="ml-auto">
+        <AccountMenu compact me={shell.me} />
+      </div>
     </header>
   )
 }
@@ -509,7 +364,6 @@ function ShellFrame({
   children: ReactNode
   shell: ShellData
 }) {
-  const [mobileOpen, setMobileOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const { openExpenseEditor } = useExpenseEditor()
   const { open: openSettleUp } = useSettleUp()
@@ -547,21 +401,14 @@ function ShellFrame({
 
   return (
     <div className="min-h-svh bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] border-sidebar-border border-r bg-sidebar lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-sidebar-border border-r bg-sidebar lg:block">
         <SidebarPanel shell={shell} />
       </aside>
 
-      <Sheet onOpenChange={setMobileOpen} open={mobileOpen}>
-        <SheetContent className="w-[280px] p-0" side="left">
-          <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <SidebarPanel onNavigate={() => setMobileOpen(false)} shell={shell} />
-        </SheetContent>
-      </Sheet>
-
-      <div className="lg:pl-[264px]">
-        <div className="mx-auto flex min-h-svh w-full max-w-[1120px] flex-col">
-          <MobileHeader onMenu={() => setMobileOpen(true)} shell={shell} />
-          <main className="flex-1 px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pt-2 lg:pb-12">
+      <div className="lg:pl-[248px]">
+        <div className="mx-auto flex min-h-svh w-full max-w-[880px] flex-col">
+          <MobileHeader shell={shell} />
+          <main className="flex-1 px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-0 lg:pt-2 lg:pb-12">
             {children}
           </main>
         </div>

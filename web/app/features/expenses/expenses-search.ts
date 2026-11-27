@@ -100,17 +100,114 @@ export const expenseListFilters = (
   q: filters.q.trim() === "" ? undefined : filters.q.trim(),
 })
 
-export const activeExpensesFilters = (filters: ExpensesFilters) =>
-  [
-    filters.q.trim() !== "",
-    filters.groupId !== "",
-    filters.personId !== "",
-    filters.category !== "",
-    filters.dateFrom !== "",
-    filters.dateTo !== "",
-    filters.kind !== "",
-    filters.includeDeleted,
-  ].filter(Boolean).length
+export type ExpenseFilterKey =
+  | "group"
+  | "person"
+  | "category"
+  | "dateRange"
+  | "kind"
+  | "includeDeleted"
+
+export type ExpenseFilterChip = {
+  key: ExpenseFilterKey
+  label: string
+}
+
+export type ExpenseFilterNames = {
+  categories: ReadonlyMap<string, string>
+  groups: ReadonlyMap<string, string>
+  people: ReadonlyMap<string, string>
+}
+
+const KIND_LABELS: Readonly<Record<string, string>> = {
+  expense: "Expenses",
+  payment: "Payments",
+}
+
+const shortDate = (value: string) => {
+  const match = DATE_PATTERN.exec(value)
+  if (!match) {
+    return value
+  }
+
+  return new Intl.DateTimeFormat("en-US", {
+    day: "numeric",
+    month: "short",
+  }).format(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+}
+
+const dateRangeLabel = (dateFrom: string, dateTo: string) => {
+  if (dateFrom !== "" && dateTo !== "") {
+    return `${shortDate(dateFrom)} – ${shortDate(dateTo)}`
+  }
+  if (dateFrom !== "") {
+    return `since ${shortDate(dateFrom)}`
+  }
+
+  return `until ${shortDate(dateTo)}`
+}
+
+export const activeExpenseFilterChips = (
+  filters: ExpensesFilters,
+  names: ExpenseFilterNames
+): ExpenseFilterChip[] => {
+  const chips: ExpenseFilterChip[] = []
+  if (filters.groupId !== "") {
+    chips.push({
+      key: "group",
+      label: names.groups.get(filters.groupId) ?? "Group",
+    })
+  }
+  if (filters.personId !== "") {
+    chips.push({
+      key: "person",
+      label: `with ${names.people.get(filters.personId) ?? "someone"}`,
+    })
+  }
+  if (filters.category !== "") {
+    chips.push({
+      key: "category",
+      label: names.categories.get(filters.category) ?? "Category",
+    })
+  }
+  if (filters.dateFrom !== "" || filters.dateTo !== "") {
+    chips.push({
+      key: "dateRange",
+      label: dateRangeLabel(filters.dateFrom, filters.dateTo),
+    })
+  }
+  if (filters.kind !== "") {
+    chips.push({
+      key: "kind",
+      label: KIND_LABELS[filters.kind] ?? filters.kind,
+    })
+  }
+  if (filters.includeDeleted) {
+    chips.push({ key: "includeDeleted", label: "includes deleted" })
+  }
+
+  return chips
+}
+
+export const removeExpenseFilter = (
+  filters: ExpensesFilters,
+  key: ExpenseFilterKey
+): ExpensesFilters => {
+  switch (key) {
+    case "group":
+      return { ...filters, groupId: "" }
+    case "person":
+      return { ...filters, personId: "" }
+    case "category":
+      return { ...filters, category: "" }
+    case "dateRange":
+      return { ...filters, dateFrom: "", dateTo: "" }
+    case "kind":
+      return { ...filters, kind: "" }
+    case "includeDeleted":
+      return { ...filters, includeDeleted: false }
+  }
+}
 
 export const csvExportHref = (filters: ExpensesFilters) =>
   filters.groupId === ""

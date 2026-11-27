@@ -40,8 +40,8 @@ export function SentenceSummary({
         type="button"
       >
         {nameList(payerNames)}
-      </button>{" "}
-      and split{" "}
+      </button>
+      , split{" "}
       <button
         aria-expanded={activePanel === "split"}
         className={tokenClassName}

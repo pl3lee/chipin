@@ -22,13 +22,7 @@ import {
   AlertTitle,
 } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import { Input } from "~/components/ui/input"
 import {
   Table,
@@ -173,10 +167,6 @@ export function AgentsTab({ origin }: AgentsTabProps) {
             </span>
             <div>
               <CardTitle>Agent connections</CardTitle>
-              <CardDescription>
-                Keys let agents and scripts act as you. Each one shows when it
-                was last used and can be revoked at any time.
-              </CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -347,7 +337,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
           </div>
 
           {snapshot.isFetching && !snapshot.isLoading && (
-            <div className="flex items-center gap-2 text-muted-foreground text-xs uppercase tracking-[0.12em]">
+            <div className="flex items-center gap-2 text-muted-foreground text-xs">
               <RotateCw className="size-3 animate-spin" />
               Refreshing
             </div>
@@ -363,18 +353,13 @@ export function AgentsTab({ origin }: AgentsTabProps) {
             </span>
             <div>
               <CardTitle>Connect over MCP</CardTitle>
-              <CardDescription>
-                Point an MCP client at your ChipIn server with one of the keys
-                above. The endpoint speaks Streamable HTTP and accepts the key
-                as a bearer token.
-              </CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
+              <p className="font-medium text-muted-foreground text-xs">
                 MCP endpoint
               </p>
               <p className="break-all font-mono text-sm">{mcpUrl(origin)}</p>

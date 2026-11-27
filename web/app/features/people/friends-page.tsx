@@ -24,19 +24,10 @@ export function FriendsPage() {
 
   return (
     <div className="py-5 lg:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-medium text-[10px] text-primary uppercase tracking-[0.18em]">
-            People
-          </p>
-          <h1 className="mt-1 font-heading font-semibold text-4xl tracking-tight">
-            Friends
-          </h1>
-          <p className="mt-2 max-w-xl text-muted-foreground text-sm">
-            Everyone you share groups or expenses with. Settled or not, they
-            stay here until you remove them.
-          </p>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
+          Friends
+        </h1>
         <Button onClick={() => setAddFriendOpen(true)}>
           <UserPlus />
           Add friend
@@ -44,12 +35,9 @@ export function FriendsPage() {
       </header>
 
       {friendsQuery.isPending ? (
-        <div className="mt-6 space-y-2">
+        <div className="mt-6 space-y-3">
           {[0, 1, 2].map((row) => (
-            <div
-              className="flex items-center gap-3 rounded-[10px] border border-border bg-card px-4 py-3"
-              key={row}
-            >
+            <div className="flex items-center gap-3" key={row}>
               <Skeleton className="size-8 rounded-full" />
               <div className="flex-1 space-y-2">
                 <Skeleton className="h-4 w-32" />
@@ -74,53 +62,51 @@ export function FriendsPage() {
           />
         </div>
       ) : (
-        <section className="mt-6 overflow-hidden rounded-[10px] border border-border bg-card">
-          <ul className="divide-y divide-dashed divide-border">
-            {friends.map((friend) => {
-              const active = outstandingBalances(
-                balancesByPerson.get(friend.id) ?? []
-              )
+        <ul className="mt-6 border-border border-t">
+          {friends.map((friend) => {
+            const active = outstandingBalances(
+              balancesByPerson.get(friend.id) ?? []
+            )
 
-              return (
-                <li key={friend.id}>
-                  <Link
-                    className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 sm:px-5 sm:py-4"
-                    to={`/app/friends/${friend.id}`}
-                  >
-                    <PersonAvatar
-                      id={friend.id}
-                      isPlaceholder={friend.is_placeholder}
-                      name={friend.name}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-sm">
-                        {friend.name}
-                      </span>
-                      <span className="block truncate text-muted-foreground text-xs">
-                        {friend.email ?? "Not signed up yet"}
-                      </span>
+            return (
+              <li className="border-border/70 border-b" key={friend.id}>
+                <Link
+                  className="flex items-center gap-3 py-3 transition-colors hover:bg-muted/40"
+                  to={`/app/friends/${friend.id}`}
+                >
+                  <PersonAvatar
+                    id={friend.id}
+                    isPlaceholder={friend.is_placeholder}
+                    name={friend.name}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-sm">
+                      {friend.name}
                     </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                      {active.length === 0 ? (
-                        <span className="text-muted-foreground text-sm">
-                          settled up
-                        </span>
-                      ) : (
-                        active.map((balance) => (
-                          <BalanceLabel
-                            amountMinor={balance.amount_minor}
-                            currency={balance.currency}
-                            key={balance.currency}
-                          />
-                        ))
-                      )}
+                    <span className="block truncate text-muted-foreground text-xs">
+                      {friend.email ?? "Not signed up yet"}
                     </span>
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+                    {active.length === 0 ? (
+                      <span className="text-muted-foreground text-sm">
+                        settled up
+                      </span>
+                    ) : (
+                      active.map((balance) => (
+                        <BalanceLabel
+                          amountMinor={balance.amount_minor}
+                          currency={balance.currency}
+                          key={balance.currency}
+                        />
+                      ))
+                    )}
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
       )}
 
       <AddFriendDialog onOpenChange={setAddFriendOpen} open={addFriendOpen} />

@@ -1,8 +1,7 @@
-import { ChevronDown, RefreshCw, UsersRound } from "lucide-react"
+import { RefreshCw, UsersRound } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 
-import { AvatarStack } from "~/components/avatar-stack"
 import { EmptyState } from "~/components/empty-state"
 import { Money } from "~/components/money"
 import { Button } from "~/components/ui/button"
@@ -13,7 +12,6 @@ import { pluralize } from "~/lib/plural"
 
 import { CreateGroupDialog } from "./create-group-dialog"
 import { type CurrencyTotal, myGroupNet } from "./group-balance"
-import { groupKind } from "./group-kind"
 import { GroupKindIcon } from "./group-kind-icon"
 
 export type GroupsIndexProps = {
@@ -23,19 +21,16 @@ export type GroupsIndexProps = {
 
 function GroupBalance({ totals }: { totals: CurrencyTotal[] }) {
   if (totals.length === 0) {
-    return <span className="text-muted-foreground text-sm">settled up</span>
+    return <span className="text-muted-foreground text-sm">Settled up</span>
   }
 
   return (
-    <span className="flex flex-col items-end gap-0.5">
+    <span className="flex shrink-0 flex-col items-end gap-0.5 text-sm">
       {totals.map((total) => (
-        <span
-          className={
-            total.amountMinor > 0 ? "text-owed text-xs" : "text-owe text-xs"
-          }
-          key={total.currency}
-        >
-          {total.amountMinor > 0 ? "you are owed" : "you owe"}{" "}
+        <span key={total.currency}>
+          <span className="text-muted-foreground">
+            {total.amountMinor > 0 ? "You're owed " : "You owe "}
+          </span>
           <Money
             amountMinor={Math.abs(total.amountMinor)}
             className="font-medium"
@@ -48,7 +43,7 @@ function GroupBalance({ totals }: { totals: CurrencyTotal[] }) {
   )
 }
 
-function GroupCard({
+function GroupRow({
   group,
   totals,
 }: {
@@ -61,49 +56,32 @@ function GroupCard({
   totals: CurrencyTotal[]
 }) {
   const members = group.members ?? []
-  const kind = groupKind(group.kind)
 
   return (
     <Link
-      className="group flex flex-col gap-3 rounded-[10px] border border-border bg-card p-4 shadow-[0_1px_0_0_var(--border)] transition-colors hover:border-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      className="flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       to={`/app/groups/${group.id}`}
     >
-      <div className="flex items-start gap-3">
-        <GroupKindIcon kind={group.kind} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-heading font-semibold text-base tracking-tight">
-            {group.name}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            {kind.label} · {pluralize(members.length, "person", "people")}
-          </p>
-        </div>
-        <AvatarStack people={members} max={4} size="sm" />
-      </div>
-      <div className="mt-auto flex items-end justify-between gap-3 border-border border-t border-dashed pt-3">
-        <span className="text-muted-foreground text-xs">Your balance</span>
-        <GroupBalance totals={totals} />
-      </div>
+      <GroupKindIcon kind={group.kind} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium text-sm">{group.name}</span>
+        <span className="block text-muted-foreground text-xs">
+          {pluralize(members.length, "person", "people")}
+        </span>
+      </span>
+      <GroupBalance totals={totals} />
     </Link>
   )
 }
 
 function GroupsSkeleton() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {["one", "two", "three", "four", "five", "six"].map((key) => (
-        <div
-          className="flex h-[126px] flex-col gap-3 rounded-[10px] border border-border bg-card p-4"
-          key={key}
-        >
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-9 rounded-[9px]" />
-            <div className="flex-1 space-y-1.5">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-3 w-1/3" />
-            </div>
-          </div>
-          <Skeleton className="mt-auto h-3 w-1/2" />
+    <div className="divide-y divide-border">
+      {["one", "two", "three", "four", "five"].map((key) => (
+        <div className="flex items-center gap-3 px-2 py-3" key={key}>
+          <Skeleton className="size-9 rounded-[9px]" />
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="ml-auto h-4 w-24" />
         </div>
       ))}
     </div>
@@ -113,6 +91,7 @@ function GroupsSkeleton() {
 export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
   const navigate = useNavigate()
   const [createOpen, setCreateOpen] = useState(createOnLoad)
+  const [showArchived, setShowArchived] = useState(false)
   const groupsQuery = useGetV1Groups({ include_archived: true })
   const balancesQuery = useGetV1Balances()
 
@@ -135,27 +114,17 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
 
   return (
     <div className="py-5 lg:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-medium text-[10px] text-ink-accent uppercase tracking-[0.18em]">
-            {active.length} active
-          </p>
-          <h1 className="mt-1 font-heading font-semibold text-4xl tracking-tight">
-            Groups
-          </h1>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading font-semibold text-4xl tracking-tight">
+          Groups
+        </h1>
         <Button onClick={() => setCreateOpen(true)}>
           <UsersRound />
           New group
         </Button>
       </header>
 
-      <p className="mt-3 max-w-2xl text-muted-foreground text-sm leading-relaxed">
-        Every group keeps its own members, currency and default split. Homes,
-        trips and couples are all just groups.
-      </p>
-
-      <div className="mt-5 lg:mt-6">
+      <div className="mt-5">
         {groupsQuery.isLoading ? (
           <GroupsSkeleton />
         ) : groupsQuery.isError ? (
@@ -183,14 +152,14 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
                 Create your first group
               </Button>
             }
-            description="Start with a home, a trip, or the people you split bills with. Add expenses and ChipIn keeps the balances."
+            description="Start with a home, a trip, or the people you split bills with."
             icon={UsersRound}
             title="No groups yet"
           />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="divide-y divide-border">
             {active.map((group) => (
-              <GroupCard
+              <GroupRow
                 group={group}
                 key={group.id}
                 totals={totalsFor(group.id)}
@@ -199,36 +168,28 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
           </div>
         )}
 
-        {archived.length > 0 && (
-          <details className="group mt-5 rounded-[10px] border border-border border-dashed bg-card/60">
-            <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
-              <span className="text-muted-foreground">Archived groups</span>
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 font-medium text-[11px] text-muted-foreground">
-                {archived.length}
-              </span>
-              <ChevronDown className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="grid gap-2 border-border border-t border-dashed p-2 sm:grid-cols-2">
-              {archived.map((group) => {
-                const totals = totalsFor(group.id)
-
-                return (
-                  <Link
-                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-muted/60"
+        {archived.length > 0 ? (
+          <div className="mt-5">
+            <button
+              className="text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
+              onClick={() => setShowArchived((shown) => !shown)}
+              type="button"
+            >
+              {showArchived ? "Hide archived" : "Show archived"}
+            </button>
+            {showArchived ? (
+              <div className="mt-2 divide-y divide-border">
+                {archived.map((group) => (
+                  <GroupRow
+                    group={group}
                     key={group.id}
-                    to={`/app/groups/${group.id}`}
-                  >
-                    <GroupKindIcon kind={group.kind} size="sm" />
-                    <span className="min-w-0 flex-1 truncate text-sm">
-                      {group.name}
-                    </span>
-                    <GroupBalance totals={totals} />
-                  </Link>
-                )
-              })}
-            </div>
-          </details>
-        )}
+                    totals={totalsFor(group.id)}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <CreateGroupDialog

@@ -3,13 +3,7 @@ import { useRevalidator } from "react-router"
 import { toast } from "sonner"
 
 import { Button } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import {
   Field,
   FieldDescription,
@@ -79,113 +73,86 @@ export function ProfileTab({ me }: ProfileTabProps) {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile</CardTitle>
-          <CardDescription>
-            How you appear to the people you share expenses with.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex max-w-md flex-col gap-5"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void save()
-            }}
-          >
-            <Field data-invalid={Boolean(nameError)}>
-              <FieldLabel htmlFor="profile-name">Name</FieldLabel>
-              <Input
-                aria-invalid={Boolean(nameError)}
-                autoComplete="name"
-                id="profile-name"
-                maxLength={80}
-                onChange={(event) => {
-                  setName(event.target.value)
-                  setNameError(null)
-                }}
-                value={name}
-              />
-              {nameError ? (
-                <FieldError>{nameError}</FieldError>
-              ) : (
-                <FieldDescription>
-                  This is the name on expenses and balances.
-                </FieldDescription>
-              )}
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="profile-currency">
-                Default currency
-              </FieldLabel>
-              <CurrencyCombobox
-                disabled={isSaving}
-                onChange={setCurrency}
-                value={currency}
-              />
+    <Card className="max-w-2xl">
+      <CardHeader>
+        <CardTitle>Profile</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="flex max-w-md flex-col gap-5"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save()
+          }}
+        >
+          <Field data-invalid={Boolean(nameError)}>
+            <FieldLabel htmlFor="profile-name">Name</FieldLabel>
+            <Input
+              aria-invalid={Boolean(nameError)}
+              autoComplete="name"
+              id="profile-name"
+              maxLength={80}
+              onChange={(event) => {
+                setName(event.target.value)
+                setNameError(null)
+              }}
+              value={name}
+            />
+            {nameError ? (
+              <FieldError>{nameError}</FieldError>
+            ) : (
               <FieldDescription>
-                New groups and expenses start in this currency. Balances in
-                other currencies stay in their own currency.
+                This is the name on expenses and balances.
               </FieldDescription>
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="profile-email">Email</FieldLabel>
-              <Input
-                className="bg-muted/40 text-muted-foreground"
-                id="profile-email"
-                readOnly
-                value={me.email ?? "No email on this account"}
-              />
-              <FieldDescription>
-                Verified through Google sign-in. It cannot be changed here.
-              </FieldDescription>
-            </Field>
-
-            {formError && (
-              <p
-                className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
-                role="alert"
-              >
-                {formError}
-              </p>
             )}
+          </Field>
 
-            <div className="flex items-center gap-3">
-              <Button disabled={isSaving || !isDirty} type="submit">
-                {isSaving ? "Saving..." : "Save changes"}
-              </Button>
-              {!isDirty && (
-                <span className="text-muted-foreground text-xs">
-                  Everything is saved.
-                </span>
-              )}
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+          <Field>
+            <FieldLabel htmlFor="profile-currency">Default currency</FieldLabel>
+            <CurrencyCombobox
+              disabled={isSaving}
+              onChange={setCurrency}
+              value={currency}
+            />
+            <FieldDescription>
+              New groups and expenses start in this currency.
+            </FieldDescription>
+          </Field>
 
-      <Card className="h-fit">
-        <CardHeader>
-          <CardTitle className="text-base">Account</CardTitle>
-          <CardDescription>
-            Signed in with Google as {me.email ?? me.name}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-muted-foreground text-sm">
-          <p>
-            Your person id is everywhere a balance points. Placeholders you
-            added keep their ledger when they sign in and claim their name.
-          </p>
-          <p>
-            Want to use ChipIn from a script or an agent? Create an API key
-            under Agents &amp; API keys.
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+          <Field>
+            <FieldLabel htmlFor="profile-email">Email</FieldLabel>
+            <Input
+              className="bg-muted/40 text-muted-foreground"
+              id="profile-email"
+              readOnly
+              value={me.email ?? "No email on this account"}
+            />
+            <FieldDescription>
+              Verified through Google sign-in. It cannot be changed here.
+            </FieldDescription>
+          </Field>
+
+          {formError && (
+            <p
+              className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
+              role="alert"
+            >
+              {formError}
+            </p>
+          )}
+
+          <div className="flex items-center gap-3">
+            <Button disabled={isSaving || !isDirty} type="submit">
+              {isSaving ? "Saving..." : "Save changes"}
+            </Button>
+            {!isDirty && (
+              <span className="text-muted-foreground text-xs">
+                Everything is saved.
+              </span>
+            )}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   )
 }

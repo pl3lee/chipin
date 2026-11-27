@@ -119,9 +119,7 @@ export function CategoryPicker({
           <Sparkles className="size-4 text-primary" />
           Let ChipIn guess
           {!picked ? (
-            <span className="ml-auto text-[10px] text-muted-foreground uppercase tracking-[0.1em]">
-              auto
-            </span>
+            <span className="ml-auto text-muted-foreground text-xs">auto</span>
           ) : null}
         </button>
         <div className="max-h-72 overflow-y-auto pt-1">
@@ -132,7 +130,7 @@ export function CategoryPicker({
           ) : null}
           {sections.map(([sectionLabel, items]) => (
             <div className="pb-1" key={sectionLabel}>
-              <p className="px-2 pt-1 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
+              <p className="px-2 pt-1 pb-1 font-medium text-muted-foreground text-xs">
                 {sectionLabel}
               </p>
               <div className="grid grid-cols-2 gap-0.5">

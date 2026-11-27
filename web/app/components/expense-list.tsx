@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
-import { Plus, ReceiptText } from "lucide-react"
+import { Plus, ReceiptText, SearchX } from "lucide-react"
 import { type ReactNode, useEffect, useRef } from "react"
 
 import { EmptyState } from "~/components/empty-state"
@@ -21,6 +21,7 @@ export type ListExpensesParams = GetV1ExpensesParams
 export type ExpenseListProps = {
   filters: ListExpensesParams
   emptyAction?: ReactNode
+  filtered?: boolean
   showGroup?: boolean
 }
 
@@ -55,7 +56,6 @@ const SKELETON_ROWS = ["one", "two", "three", "four", "five", "six"]
 function ExpenseRowSkeleton() {
   return (
     <div className="flex items-center gap-3 px-2 py-2.5">
-      <Skeleton className="h-11 w-9 rounded-md" />
       <Skeleton className="size-8 rounded-[9px]" />
       <div className="flex-1 space-y-2">
         <Skeleton className="h-3 w-2/5" />
@@ -69,6 +69,7 @@ function ExpenseRowSkeleton() {
 export function ExpenseList({
   filters,
   emptyAction,
+  filtered = false,
   showGroup = false,
 }: ExpenseListProps) {
   const editor = useOptionalExpenseEditor()
@@ -151,6 +152,16 @@ export function ExpenseList({
           Try again
         </Button>
       </div>
+    )
+  }
+
+  if (expenses.length === 0 && filtered) {
+    return (
+      <EmptyState
+        description="Try another search or clear the filters."
+        icon={SearchX}
+        title="No matching expenses"
+      />
     )
   }
 

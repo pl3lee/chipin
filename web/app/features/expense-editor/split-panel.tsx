@@ -154,7 +154,7 @@ export function SplitPanel({
       : null
 
   return (
-    <div className="space-y-3 rounded-[10px] border border-border bg-muted/30 p-3">
+    <div className="space-y-3 rounded-[10px] bg-muted/40 p-3">
       <div className="grid grid-cols-3 gap-1 rounded-md bg-muted p-0.5 sm:grid-cols-6">
         {SPLIT_METHODS.map((method) => (
           <button
@@ -281,10 +281,7 @@ export function SplitPanel({
       {state.splitMethod === "itemized" ? (
         <div className="space-y-2 border-border border-t pt-3">
           {state.items.map((item) => (
-            <div
-              className="space-y-2 rounded-md border border-border bg-card p-2"
-              key={item.key}
-            >
+            <div className="space-y-2 rounded-md bg-card p-2" key={item.key}>
               <div className="flex items-center gap-2">
                 <Input
                   aria-label="Item name"

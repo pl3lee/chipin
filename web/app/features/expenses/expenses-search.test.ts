@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  activeExpensesFilters,
+  activeExpenseFilterChips,
   csvExportHref,
   EMPTY_EXPENSES_FILTERS,
   expenseListFilters,
   expensesSearchParams,
   parseExpensesSearch,
+  removeExpenseFilter,
 } from "./expenses-search"
 
 describe("parseExpensesSearch", () => {
@@ -96,17 +97,108 @@ describe("expenseListFilters", () => {
   })
 })
 
-describe("activeExpensesFilters", () => {
-  it("counts the filters that narrow the list", () => {
-    expect(activeExpensesFilters(EMPTY_EXPENSES_FILTERS)).toBe(0)
+const names = {
+  categories: new Map([["dining", "Dining"]]),
+  groups: new Map([["g1", "Maple Street"]]),
+  people: new Map([["p1", "Alex Chen"]]),
+}
+
+describe("activeExpenseFilterChips", () => {
+  it("names every active filter and leaves the search text out", () => {
     expect(
-      activeExpensesFilters({
-        ...EMPTY_EXPENSES_FILTERS,
-        includeDeleted: true,
-        q: "  ",
-        kind: "payment",
-      })
-    ).toBe(2)
+      activeExpenseFilterChips(
+        {
+          ...EMPTY_EXPENSES_FILTERS,
+          category: "dining",
+          groupId: "g1",
+          includeDeleted: true,
+          kind: "payment",
+          personId: "p1",
+          q: "pizza",
+        },
+        names
+      )
+    ).toEqual([
+      { key: "group", label: "Maple Street" },
+      { key: "person", label: "with Alex Chen" },
+      { key: "category", label: "Dining" },
+      { key: "kind", label: "Payments" },
+      { key: "includeDeleted", label: "includes deleted" },
+    ])
+  })
+
+  it("folds the date range into one chip", () => {
+    expect(
+      activeExpenseFilterChips(
+        {
+          ...EMPTY_EXPENSES_FILTERS,
+          dateFrom: "2026-11-01",
+          dateTo: "2026-11-30",
+        },
+        names
+      )
+    ).toEqual([{ key: "dateRange", label: "Nov 1 – Nov 30" }])
+    expect(
+      activeExpenseFilterChips(
+        { ...EMPTY_EXPENSES_FILTERS, dateFrom: "2026-11-01" },
+        names
+      )
+    ).toEqual([{ key: "dateRange", label: "since Nov 1" }])
+    expect(
+      activeExpenseFilterChips(
+        { ...EMPTY_EXPENSES_FILTERS, dateTo: "2026-11-30" },
+        names
+      )
+    ).toEqual([{ key: "dateRange", label: "until Nov 30" }])
+  })
+
+  it("falls back to a plain word when a name is unknown", () => {
+    expect(
+      activeExpenseFilterChips(
+        { ...EMPTY_EXPENSES_FILTERS, groupId: "gone", personId: "gone" },
+        names
+      )
+    ).toEqual([
+      { key: "group", label: "Group" },
+      { key: "person", label: "with someone" },
+    ])
+  })
+
+  it("shows nothing for an empty filter set", () => {
+    expect(activeExpenseFilterChips(EMPTY_EXPENSES_FILTERS, names)).toEqual([])
+  })
+})
+
+describe("removeExpenseFilter", () => {
+  const filters = {
+    ...EMPTY_EXPENSES_FILTERS,
+    category: "dining",
+    dateFrom: "2026-11-01",
+    dateTo: "2026-11-30",
+    groupId: "g1",
+    includeDeleted: true,
+    kind: "payment",
+    personId: "p1",
+    q: "pizza",
+  }
+
+  it("clears only the filter the chip stands for", () => {
+    expect(removeExpenseFilter(filters, "group")).toEqual({
+      ...filters,
+      groupId: "",
+    })
+    expect(removeExpenseFilter(filters, "includeDeleted")).toEqual({
+      ...filters,
+      includeDeleted: false,
+    })
+  })
+
+  it("clears both ends of the date range", () => {
+    expect(removeExpenseFilter(filters, "dateRange")).toEqual({
+      ...filters,
+      dateFrom: "",
+      dateTo: "",
+    })
   })
 })
 

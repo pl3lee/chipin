@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest"
 import type { FriendBalanceResponseBody } from "~/generated/api/model"
 
 import {
+  friendBalanceClaims,
   friendBalanceLines,
-  isSettledWith,
   outstandingBalances,
-  owesMe,
 } from "./friend"
 
 const person = {
@@ -36,6 +35,27 @@ describe("outstandingBalances", () => {
       ])
     ).toEqual([{ amount_minor: 1200, currency: "EUR" }])
     expect(outstandingBalances(null)).toEqual([])
+  })
+})
+
+describe("friendBalanceClaims", () => {
+  it("puts what they owe me before what I owe them", () => {
+    expect(
+      friendBalanceClaims([
+        { amount_minor: -78031, currency: "USD" },
+        { amount_minor: 0, currency: "JPY" },
+        { amount_minor: 12773, currency: "EUR" },
+      ])
+    ).toEqual([
+      { amountMinor: 12773, currency: "EUR", direction: "owed" },
+      { amountMinor: -78031, currency: "USD", direction: "owe" },
+    ])
+  })
+
+  it("has no claims when everything is settled", () => {
+    expect(friendBalanceClaims([{ amount_minor: 0, currency: "USD" }])).toEqual(
+      []
+    )
   })
 })
 
@@ -82,24 +102,5 @@ describe("friendBalanceLines", () => {
         })
       )
     ).toEqual([])
-  })
-})
-
-describe("balance helpers", () => {
-  it("recognises a settled friend", () => {
-    expect(isSettledWith([])).toBe(true)
-    expect(isSettledWith([{ amount_minor: 0, currency: "USD" }])).toBe(true)
-    expect(isSettledWith([{ amount_minor: -1, currency: "USD" }])).toBe(false)
-  })
-
-  it("knows when the friend owes me in some currency", () => {
-    expect(owesMe([{ amount_minor: 1200, currency: "USD" }])).toBe(true)
-    expect(owesMe([{ amount_minor: -1200, currency: "USD" }])).toBe(false)
-    expect(
-      owesMe([
-        { amount_minor: -1200, currency: "USD" },
-        { amount_minor: 300, currency: "EUR" },
-      ])
-    ).toBe(true)
   })
 })

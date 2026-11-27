@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { CalendarDays } from "lucide-react"
+import { ChevronDown } from "lucide-react"
 import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -7,7 +7,6 @@ import { Button } from "~/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog"
@@ -35,6 +34,7 @@ import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { formatMoney } from "~/lib/money"
 import { displayName } from "~/lib/person-name"
+import { cn } from "~/lib/utils"
 import { AmountField } from "./amount-field"
 import { guessCategory } from "./category-guess"
 import {
@@ -200,10 +200,6 @@ export function ExpenseEditorDialog({
     [ready, me, meBody, expense, groups, options, today]
   )
 
-  const groupName = expense
-    ? expense.group_name ||
-      (groups.find((group) => group.id === expense.group_id)?.name ?? null)
-    : (groups.find((group) => group.id === options.groupId)?.name ?? null)
   const categories = newCategoryList(
     successData(categoriesQuery.data?.data)?.categories ?? null
   )
@@ -222,14 +218,10 @@ export function ExpenseEditorDialog({
                 ? "Edit expense"
                 : "Add expense"}
           </DialogTitle>
-          <DialogDescription className="truncate">
-            {groupName ?? "Direct expense"}
-          </DialogDescription>
         </DialogHeader>
         {ready && initialState && me ? (
           <ExpenseEditorForm
             categories={categories}
-            groupName={groupName}
             initialState={initialState}
             me={me}
             onClose={onClose}
@@ -256,7 +248,6 @@ function EditorSkeleton() {
 
 type ExpenseEditorFormProps = {
   categories: readonly EditorCategory[]
-  groupName: string | null
   initialState: ExpenseEditorState
   me: EditorPerson
   onClose: () => void
@@ -264,7 +255,6 @@ type ExpenseEditorFormProps = {
 
 function ExpenseEditorForm({
   categories,
-  groupName,
   initialState,
   me,
   onClose,
@@ -281,6 +271,12 @@ function ExpenseEditorForm({
   )
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [moreOpen, setMoreOpen] = useState(
+    initialState.notes.trim() !== "" ||
+      initialState.receiptUrl !== null ||
+      initialState.receipt !== null ||
+      initialState.repeat !== "none"
+  )
   const today = todayISO()
 
   const directoryQuery = useEditorDirectory(debouncedQuery)
@@ -388,10 +384,6 @@ function ExpenseEditorForm({
 
   const amountResult = evaluateAmountExpression(state.amount, state.currency)
   const effectiveCategory = state.categoryId ?? guessCategory(state.description)
-  const categoryLabel =
-    categories.find((category) => category.id === effectiveCategory)?.label ??
-    "General"
-
   const payerNames = state.multiplePayers
     ? state.peopleIds
         .filter(
@@ -551,6 +543,7 @@ function ExpenseEditorForm({
           state: nextExpenseState(state, { date: today, meId: me.id }),
         })
         setSaveError(null)
+        setMoreOpen(false)
         setPreviewShares(null)
         setWithQuery("")
       } else {
@@ -583,61 +576,53 @@ function ExpenseEditorForm({
       }}
     >
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
-        <div className="space-y-1.5">
-          <label
-            className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]"
-            htmlFor="expense-with"
-          >
-            With
-          </label>
-          <div id="expense-with">
-            <WithPicker
-              adding={createFriend.isPending}
-              directory={directory}
-              error={errorFor("with")}
-              groupId={state.groupId}
-              groups={directoryQuery.groups}
-              meId={me.id}
-              onAddPerson={addPerson}
-              onChange={(personIds, groupId) => {
-                if (groupId !== state.groupId) {
-                  dispatch({
-                    type: "setGroup",
-                    currency: groupId
-                      ? directoryQuery.groups.find(
-                          (group) => group.id === groupId
-                        )?.currency
-                      : undefined,
-                    groupId,
-                    memberIds: personIds,
-                  })
-                } else {
-                  dispatch({ type: "setPeople", personIds })
-                }
-              }}
-              onQueryChange={setWithQuery}
-              onSelectGroup={(group) => {
-                const defaults = groupDefaultSplit(
-                  group.members.map((member) => ({
-                    personId: member.id,
-                    weight: member.weight,
-                  }))
-                )
+        <div id="expense-with">
+          <WithPicker
+            adding={createFriend.isPending}
+            directory={directory}
+            error={errorFor("with")}
+            groupId={state.groupId}
+            groups={directoryQuery.groups}
+            meId={me.id}
+            onAddPerson={addPerson}
+            onChange={(personIds, groupId) => {
+              if (groupId !== state.groupId) {
                 dispatch({
                   type: "setGroup",
-                  currency: group.currency,
-                  groupId: group.id,
-                  memberIds: group.members.map((member) => member.id),
-                  weights: defaults.weights,
+                  currency: groupId
+                    ? directoryQuery.groups.find(
+                        (group) => group.id === groupId
+                      )?.currency
+                    : undefined,
+                  groupId,
+                  memberIds: personIds,
                 })
-                setWithQuery("")
-              }}
-              people={peoplePool}
-              peopleLoading={directoryQuery.peopleLoading}
-              personIds={state.peopleIds}
-              query={withQuery}
-            />
-          </div>
+              } else {
+                dispatch({ type: "setPeople", personIds })
+              }
+            }}
+            onQueryChange={setWithQuery}
+            onSelectGroup={(group) => {
+              const defaults = groupDefaultSplit(
+                group.members.map((member) => ({
+                  personId: member.id,
+                  weight: member.weight,
+                }))
+              )
+              dispatch({
+                type: "setGroup",
+                currency: group.currency,
+                groupId: group.id,
+                memberIds: group.members.map((member) => member.id),
+                weights: defaults.weights,
+              })
+              setWithQuery("")
+            }}
+            people={peoplePool}
+            peopleLoading={directoryQuery.peopleLoading}
+            personIds={state.peopleIds}
+            query={withQuery}
+          />
         </div>
 
         <div className="space-y-1.5">
@@ -660,13 +645,6 @@ function ExpenseEditorForm({
               placeholder="What was it for?"
               value={state.description}
             />
-          </div>
-          <div className="flex items-center gap-1.5 pl-1">
-            <span className="text-muted-foreground text-xs">
-              {state.categoryId === null
-                ? `Guessing ${categoryLabel} from the description`
-                : categoryLabel}
-            </span>
           </div>
           {errorFor("description") ? (
             <p className="text-destructive text-xs">
@@ -735,19 +713,6 @@ function ExpenseEditorForm({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-1.5 text-muted-foreground text-sm">
-            <CalendarDays className="size-4" />
-            Date
-          </span>
-          <input
-            aria-label="Date"
-            className="h-9 rounded-md border border-input bg-card px-2 text-sm"
-            onChange={(event) =>
-              dispatch({ type: "setDate", value: event.target.value })
-            }
-            type="date"
-            value={state.date}
-          />
           <Button
             onClick={() => dispatch({ type: "setDate", value: today })}
             size="xs"
@@ -766,26 +731,31 @@ function ExpenseEditorForm({
           >
             Yesterday
           </Button>
-          <span className="ml-auto flex items-center gap-1.5">
-            <span className="text-muted-foreground text-sm">Repeat</span>
-            <select
-              aria-label="Repeat"
-              className="h-9 rounded-md border border-input bg-card px-2 text-sm"
-              onChange={(event) =>
-                dispatch({
-                  type: "setRepeat",
-                  repeat: event.target.value as RepeatOption,
-                })
-              }
-              value={state.repeat}
-            >
-              {REPEAT_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {REPEAT_LABELS[option]}
-                </option>
-              ))}
-            </select>
-          </span>
+          <input
+            aria-label="Date"
+            className="h-7 rounded-sm border border-input bg-card px-2 text-xs"
+            onChange={(event) =>
+              dispatch({ type: "setDate", value: event.target.value })
+            }
+            type="date"
+            value={state.date}
+          />
+          <Button
+            aria-expanded={moreOpen}
+            className="ml-auto"
+            onClick={() => setMoreOpen((open) => !open)}
+            size="xs"
+            type="button"
+            variant="ghost"
+          >
+            More
+            <ChevronDown
+              className={cn(
+                "size-3.5 transition-transform",
+                moreOpen && "rotate-180"
+              )}
+            />
+          </Button>
           {errorFor("date") ? (
             <p className="w-full text-destructive text-xs">
               {errorFor("date")}
@@ -793,30 +763,51 @@ function ExpenseEditorForm({
           ) : null}
         </div>
 
-        <Textarea
-          aria-label="Notes"
-          className="min-h-16"
-          onChange={(event) =>
-            dispatch({ type: "setNotes", value: event.target.value })
-          }
-          placeholder="Notes (optional)"
-          value={state.notes}
-        />
-
-        <ReceiptField
-          file={state.receipt}
-          onFile={acceptFile}
-          onRemove={removeReceipt}
-          previewUrl={previewUrl}
-          receiptUrl={state.receiptUrl}
-          removeReceipt={state.removeReceipt}
-        />
+        {moreOpen ? (
+          <div className="space-y-4">
+            <Textarea
+              aria-label="Notes"
+              className="min-h-16"
+              onChange={(event) =>
+                dispatch({ type: "setNotes", value: event.target.value })
+              }
+              placeholder="Notes (optional)"
+              value={state.notes}
+            />
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Repeats</span>
+              <select
+                className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+                onChange={(event) =>
+                  dispatch({
+                    type: "setRepeat",
+                    repeat: event.target.value as RepeatOption,
+                  })
+                }
+                value={state.repeat}
+              >
+                {REPEAT_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {REPEAT_LABELS[option]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ReceiptField
+              file={state.receipt}
+              onFile={acceptFile}
+              onRemove={removeReceipt}
+              previewUrl={previewUrl}
+              receiptUrl={state.receiptUrl}
+              removeReceipt={state.removeReceipt}
+            />
+          </div>
+        ) : null}
       </div>
 
       <EditorFooter
         editing={state.expenseId !== null}
         error={saveError?.field === "general" ? saveError.message : null}
-        groupName={groupName}
         onSave={(mode) => void save(mode)}
         saving={saving}
       />

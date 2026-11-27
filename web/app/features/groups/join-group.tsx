@@ -8,7 +8,7 @@ import { EmptyState } from "~/components/empty-state"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
-import { Card, CardContent, CardFooter, CardHeader } from "~/components/ui/card"
+import { Card, CardContent, CardFooter } from "~/components/ui/card"
 import { Skeleton } from "~/components/ui/skeleton"
 import {
   useGetV1Groups,
@@ -157,28 +157,19 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
           </span>
         </Link>
 
-        <p className="font-medium text-[10px] text-ink-accent uppercase tracking-[0.18em]">
-          You are invited
-        </p>
-        <h1 className="mt-1 font-heading font-semibold text-3xl tracking-tight">
-          Join {group.name}
-        </h1>
+        <div className="flex items-center gap-3">
+          <GroupKindIcon kind={group.kind} size="lg" />
+          <div className="min-w-0">
+            <h1 className="truncate font-heading font-semibold text-3xl tracking-tight">
+              Join {group.name}
+            </h1>
+            <p className="text-muted-foreground text-sm">
+              {pluralize(group.member_count, "member")}
+            </p>
+          </div>
+        </div>
 
         <Card className="mt-5">
-          <CardHeader>
-            <div className="flex items-center gap-3">
-              <GroupKindIcon kind={group.kind} size="lg" />
-              <div className="min-w-0">
-                <p className="truncate font-heading font-semibold text-xl tracking-tight">
-                  {group.name}
-                </p>
-                <p className="text-muted-foreground text-sm">
-                  {pluralize(group.member_count, "member")}
-                </p>
-              </div>
-            </div>
-          </CardHeader>
-
           <CardContent className="grid gap-4">
             {alreadyMember ? (
               <Alert>
@@ -193,9 +184,8 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
                 <legend className="font-medium text-sm">
                   Are you one of these people?
                 </legend>
-                <p className="mt-1 mb-3 text-muted-foreground text-xs leading-relaxed">
-                  Claiming keeps every expense and balance already recorded for
-                  that placeholder.
+                <p className="mt-1 mb-3 text-muted-foreground text-xs">
+                  Claiming keeps their expenses and balances.
                 </p>
                 <div className="grid gap-2">
                   {claimable.map(claimablePerson)}
@@ -250,20 +240,15 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
                 Open {group.name}
               </Button>
             ) : (
-              <div className="grid w-full gap-2">
-                <Button
-                  className="w-full"
-                  disabled={accept.isPending}
-                  onClick={() => {
-                    void join()
-                  }}
-                >
-                  {accept.isPending ? "Joining..." : `Join ${group.name}`}
-                </Button>
-                <p className="text-center text-muted-foreground text-xs">
-                  You will see the group&apos;s expenses and your balance in it.
-                </p>
-              </div>
+              <Button
+                className="w-full"
+                disabled={accept.isPending}
+                onClick={() => {
+                  void join()
+                }}
+              >
+                {accept.isPending ? "Joining..." : `Join ${group.name}`}
+              </Button>
             )}
           </CardFooter>
         </Card>

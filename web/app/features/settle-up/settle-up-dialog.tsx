@@ -43,6 +43,8 @@ export type SettleUpDialogProps = {
   options: SettleUpOpenOptions
 }
 
+const EXPRESSION_PATTERN = /[+\-*/()]/
+
 const errorMessage = (error: unknown) =>
   error instanceof Error && error.message !== ""
     ? error.message
@@ -67,9 +69,7 @@ function PersonSelect({
 }: PickerRowProps) {
   return (
     <label className="block space-y-1">
-      <span className="font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
-        {label}
-      </span>
+      <span className="text-muted-foreground text-xs">{label}</span>
       <select
         className="h-10 w-full rounded-md border border-input bg-card px-2 text-sm"
         onChange={(event) => onChange(event.target.value)}
@@ -154,6 +154,14 @@ export function SettleUpDialog({
   const effectiveCurrency = currency
   const amountResult = evaluateAmountExpression(amount, effectiveCurrency)
   const amountMinor = amountResult.ok ? amountResult.amountMinor : null
+  const showEvaluated = EXPRESSION_PATTERN.test(amount)
+  const fullAmountPending =
+    selected !== null &&
+    !(
+      amountResult.ok &&
+      amountResult.amountMinor === selected.amount_minor &&
+      effectiveCurrency === selected.currency
+    )
 
   const applySuggestion = (suggestion: SuggestionBody) => {
     setSelected(suggestion)
@@ -253,19 +261,11 @@ export function SettleUpDialog({
       >
         <DialogHeader className="shrink-0 border-border border-b px-5 py-4">
           <DialogTitle>{editing ? "Edit payment" : "Settle up"}</DialogTitle>
-          <DialogDescription>
-            {contextGroup
-              ? `Record a payment in ${contextGroup.name}.`
-              : options.personId
-                ? `Record a payment with ${displayName(
-                    manualPeople.find(
-                      (person) => person.id === options.personId
-                    ),
-                    me?.id ?? "",
-                    "someone"
-                  )}.`
-                : "Record a payment between you and anyone you share costs with."}
-          </DialogDescription>
+          {contextGroup ? (
+            <DialogDescription className="truncate">
+              {contextGroup.name}
+            </DialogDescription>
+          ) : null}
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
@@ -277,10 +277,8 @@ export function SettleUpDialog({
                   <Skeleton className="h-12 w-full rounded-md" />
                 </div>
               ) : suggestions.length === 0 ? (
-                <p className="rounded-md border border-border border-dashed bg-muted/30 px-3 py-3 text-muted-foreground text-sm">
-                  {options.groupId || options.personId
-                    ? "Nothing outstanding in this context. You can still record a manual payment."
-                    : "Nothing outstanding right now. You can still record a manual payment."}
+                <p className="text-muted-foreground text-sm">
+                  Nothing outstanding right now.
                 </p>
               ) : (
                 suggestions.map((suggestion) => {
@@ -345,7 +343,7 @@ export function SettleUpDialog({
           ) : null}
 
           {formVisible ? (
-            <div className="space-y-3 rounded-[10px] border border-border bg-muted/20 p-3">
+            <div className="space-y-3 border-border border-t pt-4">
               <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
                 <PersonSelect
                   disabledId={toId}
@@ -384,9 +382,9 @@ export function SettleUpDialog({
                 />
               </div>
 
-              <div className="grid grid-cols-[1fr_7rem] gap-2">
-                <div className="block space-y-1">
-                  <span className="block font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
+              <div className="grid grid-cols-[1fr_7rem] items-end gap-2">
+                <div className="block min-w-0 space-y-1">
+                  <span className="block text-muted-foreground text-xs">
                     Amount
                   </span>
                   <Input
@@ -398,49 +396,46 @@ export function SettleUpDialog({
                     value={amount}
                   />
                 </div>
-                <div className="block space-y-1">
-                  <span className="block font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
-                    Currency
+                <select
+                  aria-label="Currency"
+                  className="h-10 w-full rounded-md border border-input bg-card px-2 font-mono text-sm"
+                  onChange={(event) => setCurrency(event.target.value)}
+                  value={effectiveCurrency}
+                >
+                  {CURRENCY_OPTIONS.map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {option.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {showEvaluated || fullAmountPending ? (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-muted-foreground">
+                    {showEvaluated && amountResult.ok
+                      ? `= ${formatMoney(amountResult.amountMinor, effectiveCurrency)}`
+                      : ""}
                   </span>
-                  <select
-                    aria-label="Currency"
-                    className="h-10 w-full rounded-md border border-input bg-card px-2 font-mono text-sm"
-                    onChange={(event) => setCurrency(event.target.value)}
-                    value={effectiveCurrency}
-                  >
-                    {CURRENCY_OPTIONS.map((option) => (
-                      <option key={option.code} value={option.code}>
-                        {option.code}
-                      </option>
-                    ))}
-                  </select>
+                  {fullAmountPending && selected ? (
+                    <button
+                      className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                      onClick={() =>
+                        setAmount(
+                          fromMinor(selected.amount_minor, selected.currency)
+                        )
+                      }
+                      type="button"
+                    >
+                      Use full{" "}
+                      {formatMoney(selected.amount_minor, selected.currency)}
+                    </button>
+                  ) : null}
                 </div>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-muted-foreground">
-                  {amountResult.ok
-                    ? `= ${formatMoney(amountResult.amountMinor, effectiveCurrency)}`
-                    : "Partial payments are fine."}
-                </span>
-                {selected && amountResult.ok ? (
-                  <button
-                    className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                    onClick={() =>
-                      setAmount(
-                        fromMinor(selected.amount_minor, selected.currency)
-                      )
-                    }
-                    type="button"
-                  >
-                    Use full $
-                    {formatMoney(selected.amount_minor, selected.currency)}
-                  </button>
-                ) : null}
-              </div>
+              ) : null}
 
               <div className="grid grid-cols-2 gap-2">
-                <div className="block space-y-1">
-                  <span className="block font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]">
+                <label className="block space-y-1">
+                  <span className="block text-muted-foreground text-xs">
                     Date
                   </span>
                   <input
@@ -450,7 +445,7 @@ export function SettleUpDialog({
                     type="date"
                     value={date}
                   />
-                </div>
+                </label>
                 <div className="flex items-end gap-1 pb-0.5">
                   <Button
                     onClick={() => setDate(today)}

@@ -42,21 +42,12 @@ export default function SettingsRoute() {
 
   return (
     <div className="py-6 lg:py-8">
-      <header className="max-w-2xl">
-        <p className="font-medium text-[11px] text-primary uppercase tracking-[0.16em]">
-          Account
-        </p>
-        <h1 className="mt-2 font-heading font-semibold text-4xl tracking-tight">
-          Settings
-        </h1>
-        <p className="mt-3 text-muted-foreground leading-relaxed">
-          Your name and default currency, the keys agents use, Splitwise imports
-          and exports, and the expenses that repeat.
-        </p>
-      </header>
+      <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
+        Settings
+      </h1>
 
       <Tabs
-        className="mt-8"
+        className="mt-6"
         onValueChange={(value) => {
           const next = new URLSearchParams(searchParams)
           if (value === "profile") {

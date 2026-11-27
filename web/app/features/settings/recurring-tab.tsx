@@ -43,10 +43,6 @@ export function RecurringTab() {
             <h2 className="font-heading font-semibold text-lg tracking-tight">
               Recurring expenses
             </h2>
-            <p className="text-muted-foreground text-sm">
-              ChipIn creates each due expense from its template and moves the
-              next date forward.
-            </p>
           </div>
         </header>
 
