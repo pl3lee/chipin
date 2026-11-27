@@ -158,3 +158,22 @@ export const homePeople = (
     settled: settled.sort((left, right) => left.name.localeCompare(right.name)),
   }
 }
+
+export type HomeStanding = "settled" | "even" | "debts"
+
+// "settled" means nobody carries a balance; "even" means balances exist but
+// they cancel out, so there is no net direction to report.
+export const homeStanding = (
+  figures: HomeFigures,
+  people: HomePeople
+): HomeStanding => {
+  if (people.active.length === 0) {
+    return "settled"
+  }
+
+  const netIsZero = figures.converted
+    ? figures.converted.netMinor === 0
+    : figures.rows.every((row) => row.netMinor === 0)
+
+  return netIsZero ? "even" : "debts"
+}

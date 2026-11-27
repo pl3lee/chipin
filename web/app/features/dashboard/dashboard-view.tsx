@@ -22,9 +22,11 @@ import { pluralize } from "~/lib/plural"
 import {
   type HomeFigures,
   type HomePerson,
+  type HomeStanding,
   type HomeSummaryEntry,
   homeFigures,
   homePeople,
+  homeStanding,
   homeSummary,
 } from "./dashboard"
 
@@ -49,14 +51,24 @@ function Approximate({ currency }: { currency: string }) {
   )
 }
 
-function Headline({ figures }: { figures: HomeFigures }) {
+function Headline({
+  figures,
+  standing,
+}: {
+  figures: HomeFigures
+  standing: HomeStanding
+}) {
+  if (standing === "settled") {
+    return <>You&apos;re all settled up</>
+  }
+
+  if (standing === "even") {
+    return <>Overall, you&apos;re even</>
+  }
+
   const converted = figures.converted
 
   if (converted) {
-    if (converted.netMinor === 0) {
-      return <>You&apos;re all settled up</>
-    }
-
     return (
       <>
         Overall, {converted.netMinor > 0 ? "you're owed" : "you owe"}{" "}
@@ -71,9 +83,6 @@ function Headline({ figures }: { figures: HomeFigures }) {
   }
 
   const nets = figures.rows.filter((row) => row.netMinor !== 0)
-  if (nets.length === 0) {
-    return <>You&apos;re all settled up</>
-  }
 
   return (
     <>
@@ -318,13 +327,14 @@ export function Home({ shell }: { shell: ShellData }) {
     shell.groups,
     shell.me.id
   )
+  const standing = homeStanding(figures, people)
 
   return (
     <div className="py-5 lg:py-8">
       <header>
         <div className="flex items-center gap-2">
           <h1 className="font-heading font-semibold text-2xl tracking-tight sm:text-3xl">
-            <Headline figures={figures} />
+            <Headline figures={figures} standing={standing} />
           </h1>
           {figures.converted && figures.mixedCurrencies ? (
             <Approximate currency={figures.converted.currency} />

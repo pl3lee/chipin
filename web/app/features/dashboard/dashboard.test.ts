@@ -13,6 +13,7 @@ import {
   type HomeBalances,
   homeFigures,
   homePeople,
+  homeStanding,
   homeSummary,
 } from "./dashboard"
 
@@ -249,5 +250,71 @@ describe("homePeople", () => {
       settled: [],
     })
     expect(homePeople(null, null, groups, meId).active).toEqual([])
+  })
+})
+
+describe("homeStanding", () => {
+  const cancellingDebts = homePeople(
+    [
+      friend("a", "Alice", [{ amount_minor: 2000, currency: "USD" }]),
+      friend("b", "Bob", [{ amount_minor: -2000, currency: "USD" }]),
+    ],
+    [],
+    groups,
+    meId
+  )
+
+  it("is settled when nobody carries a balance", () => {
+    const people = homePeople(
+      [friend("a", "Alice", [{ amount_minor: 0, currency: "USD" }])],
+      [],
+      groups,
+      meId
+    )
+
+    expect(homeStanding(homeFigures(balances({ totals: [] })), people)).toBe(
+      "settled"
+    )
+  })
+
+  it("is even when debts cancel out in the converted currency", () => {
+    const figures = homeFigures(
+      balances({ totals: [total("USD", 2000, 2000, 0)] })
+    )
+
+    expect(homeStanding(figures, cancellingDebts)).toBe("even")
+  })
+
+  it("is even when every currency nets out without conversion", () => {
+    const figures = homeFigures(
+      balances({ converted: null, totals: [total("USD", 2000, 2000, 0)] })
+    )
+
+    expect(homeStanding(figures, cancellingDebts)).toBe("even")
+  })
+
+  it("has debts when the converted net is not zero", () => {
+    const figures = homeFigures(
+      balances({
+        converted: {
+          currency: "USD",
+          i_owe_minor: 0,
+          net_minor: 2000,
+          owed_to_me_minor: 2000,
+          rates_date: "2026-11-26",
+        },
+        totals: [total("USD", 2000, 0, 2000)],
+      })
+    )
+
+    expect(homeStanding(figures, cancellingDebts)).toBe("debts")
+  })
+
+  it("has debts when an unconverted currency still has a net", () => {
+    const figures = homeFigures(
+      balances({ converted: null, totals: [total("EUR", 12773, 0, 12773)] })
+    )
+
+    expect(homeStanding(figures, cancellingDebts)).toBe("debts")
   })
 })

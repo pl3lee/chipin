@@ -32,7 +32,7 @@ import {
 
 import { PersonAvatar } from "~/components/person-avatar"
 import { ShortcutsDialog } from "~/components/shortcuts-dialog"
-import { Button } from "~/components/ui/button"
+import { Button, buttonVariants } from "~/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -289,7 +289,12 @@ function SidebarPanel({ shell }: { shell: ShellData }) {
 
         <section className="mt-6">
           <h2 className="px-2.5 pb-1.5 font-medium text-muted-foreground text-xs">
-            Groups
+            <Link
+              className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              to="/app/groups"
+            >
+              Groups
+            </Link>
           </h2>
           <div className="space-y-0.5">
             {shell.groups.map((group) => (
@@ -322,7 +327,18 @@ function MobileHeader({ shell }: { shell: ShellData }) {
           ChipIn
         </span>
       </Link>
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-1">
+        <Link
+          aria-label="Search"
+          className={buttonVariants({
+            className: "text-muted-foreground",
+            size: "icon-sm",
+            variant: "ghost",
+          })}
+          to="/app/expenses"
+        >
+          <Search className="size-4" />
+        </Link>
         <AccountMenu compact me={shell.me} />
       </div>
     </header>
