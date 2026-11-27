@@ -32,20 +32,37 @@ Warm, calm, precise. It should feel like a well-made paper ledger, not a SaaS da
   `prefers-reduced-motion`.
 - Dates in lists: a date "stub" on the left (month abbreviation over day number), like a receipt.
 
+## Simplicity rules
+
+These rules win over anything below when they conflict.
+
+1. **Say each fact once per screen.** A balance shown in a headline is not repeated in a card,
+   a strip and a badge on the same screen.
+2. **Sentences over labels.** "You owe Alex $780.31" instead of a "YOU OWE" label above a
+   number. No uppercase eyebrow labels above page titles ("OVERVIEW", "LEDGER", "3 ACTIVE").
+   Small uppercase text is allowed only for month headers in lists.
+3. **One level of containers.** No card inside a card, no bordered box around a single row.
+   Separate sections with whitespace and hairline dividers.
+4. **One primary action per screen**, visible; everything else goes in a `⋯` menu or behind
+   "More".
+5. **Show the common case; reveal the rest.** Advanced options (multiple payers, split methods
+   other than equal, notes, receipt, repeat, filters) stay collapsed until asked for.
+6. **No explanatory paragraphs** under titles. Help text appears only where a person is about
+   to make a choice that needs it, in one short line.
+7. **Color only on money that matters to me** (what I owe / am owed). Everything else is ink or
+   muted ink. No status dots.
+
 ## Layout
 
-Desktop (≥ 1024px): left sidebar 264px, content max width 1120px.
+Desktop (≥ 1024px): left sidebar 248px, content max width 880px (a single readable column).
 
-Sidebar, top to bottom: ChipIn wordmark; big **Add expense** button (shortcut `N`); nav:
-Dashboard, Activity (unread badge), All expenses; **Groups** section listing groups with a
-small balance hint (green/terracotta dot); "New group"; **Friends** section listing friends with
-balance hint; "Add friend"; bottom: account menu (settings, agents & API keys, import/export,
-theme, sign out).
+Sidebar, top to bottom: ChipIn wordmark; **Add expense** button (shortcut `N`); nav: Home,
+Activity (unread count), Friends, Search; **Groups** heading with the group names (no balance
+dots) and "New group"; bottom: account menu (settings, agents & API keys, import/export, theme,
+sign out). Friends are not listed one by one in the sidebar.
 
-Mobile (< 768px): sidebar becomes a sheet behind a menu button; a floating **+** button adds an
-expense; bottom tab bar with Dashboard, Groups, Friends, Activity.
-
-## Screens
+Mobile (< 768px): no hamburger needed for primary navigation; bottom tab bar with Home, Groups,
+Friends, Activity; a floating **+** adds an expense; account menu from the avatar in the top bar.
 
 ### Landing `/` (signed out)
 
@@ -53,53 +70,60 @@ One screen: headline ("Split costs with the people you live and travel with."), 
 proof points (no limits, self-hostable, works with your AI agent via MCP), Google sign-in button,
 and a small illustration made of a stylised receipt with balance lines (pure CSS/SVG, no stock).
 
-### Dashboard `/app`
+### Home `/app`
 
-- Header row: three figures — **You are owed**, **You owe**, **Net** — in the default currency
-  (converted, marked "≈" when mixed currencies), with per-currency breakdown on hover/tap.
-- **Settle up** strip: up to 5 suggestions ("You owe Sam $42.10 · Lisbon trip") each with a
-  **Record payment** button that opens the payment dialog prefilled.
-- Two columns: **Owes you** and **You owe**, listing people with amounts and the groups behind
-  them (tap → friend page). Settled friends collapse under "Settled up (n)".
-- Empty state for new people: three steps (create a group, add people, add the first expense)
-  plus "Import from a Splitwise CSV".
+- One headline sentence with the net position in my default currency: "Overall, you owe
+  **$951.27**" (or "you are owed", or "You're all settled up"). Under it, one muted line:
+  "You owe $1,166.52 · you're owed $215.25", with "≈" and a tooltip only when currencies were
+  converted.
+- One list of people with a non-zero balance, largest first. Each row: avatar, name, one
+  sentence per currency ("you owe $780.31", "owes you €127.73") and a small "via Maple Street"
+  in muted text. The row opens the friend page; a **Settle up** button appears on the row (on
+  hover on desktop, always on mobile).
+- Below the list, a muted link "Show 1 settled friend". No separate settle-up strip, no
+  owe/owed columns.
+- Empty state: one sentence and two buttons (New group, Add expense) plus a text link to import
+  a Splitwise CSV.
 
 ### Group `/app/groups/:id`
 
-- Header: emoji-less kind icon, name, member avatars, actions **Add expense**, **Settle up**,
-  overflow (settings, invite link, export CSV, import CSV, archive).
-- Balance banner: my position in this group ("You are owed $120.40") and the debts list
-  (simplified when on, with a small "simplified" tag that explains on hover).
-- Tabs: **Expenses** (default), **Balances**, **Totals**, **Settings**.
-  - Expenses: grouped by month; each row: date stub, category icon, description, "Alex paid
-    $84.20", and on the right my effect ("you lent $42.10" green / "you borrowed $12.00"
-    terracotta / "not involved" muted). Payments render as a slim row with a hand-coins icon.
-    Search box and category filter above the list. Infinite scroll with cursor.
-  - Balances: every member with their net, debts list, "Remind" button on people who owe me.
-  - Totals: total group spend, per-member paid vs share bars, spend by category donut, by month
-    bars (recharts).
-  - Settings: name, kind, currency, simplify debts switch with a one-line explanation, default
-    split editor (weights per member with live percentage), members (add, remove with the
-    balance rule explained), invite link (copy, rotate), danger zone (archive, delete).
+- Header: group name (title), member avatars + count as one quiet line, actions **Add expense**
+  (primary), **Settle up**, `⋯` (Balances & totals, Settings, Copy invite link, Export CSV,
+  Import CSV, Archive).
+- Under the title, my position as sentences: "You owe Alex $780.31" (one line per debt
+  involving me, at most 3, then "and 2 more"). If I'm settled: "You're settled up in this
+  group." No balance card, no "pairwise/simplified" badge on this page.
+- The page body is the expense list. A single search field sits above it, aligned right and
+  compact; no category filter here.
+- **Balances & totals** (`/app/groups/:id/balances`): everyone's balance, the debts list with a
+  one-line note about simplified debts, and the spending charts. **Settings**
+  (`/app/groups/:id/settings`): as before. No tab bar on the group page.
+- Expense rows (shared with every list): category icon; description; muted second line "You
+  paid $36.75" (plus "· Maple Street" outside a group page); on the right my effect as one
+  colored amount with a small muted word above it ("you lent" / "you borrowed"); not involved →
+  muted "not involved" with no amount. The date is a muted "Nov 24" in the second line, not a
+  boxed date stub. Payments: one line "You paid Alex Chen $120.00", muted icon.
 
 ### Friend `/app/friends/:id`
 
-- Header: avatar, name, email or "Not signed up yet" for placeholders (with an "Edit details"
-  action), the balance per currency, actions **Add expense**, **Settle up**, **Remind**.
-- **Why this balance** card (Balance Explanation): one line per group and one for direct
-  expenses, each with its amount, linking to the filtered list.
-- List of shared entries (direct and group), same row design as the group page.
+- Header: avatar, name, the balance as a sentence ("Alex owes you €127.73 and you owe Alex
+  $780.31"), actions **Settle up** (primary), `⋯` (Add expense with Alex, Remind, Edit details
+  for placeholders, Remove friend).
+- "Why" breakdown: up to one muted line per group/direct under the header ("Maple Street: you
+  owe $780.31 · Lisbon trip: owes you €127.73"), not a card.
+- The shared expense list.
 
 ### Activity `/app/activity`
 
-Feed grouped by day. Each item: actor avatar, sentence ("Sam added **Groceries** in **Home**"),
-my effect, time; an agent badge ("via agent") when `via_agent`. Unread items have a left accent
-bar; opening the page marks visible items read. Clicking opens the expense.
+Feed grouped by day. Each item is one sentence ("Sam added **Groceries** in **Home**") with my
+effect at the end when it applies, a muted time, and a small "via agent" tag when relevant.
+Unread items have a dot before the sentence. No card around the feed.
 
-### All expenses `/app/expenses`
+### Search `/app/expenses`
 
-Search across everything with filters: text, group, person, category, date range, kind,
-include deleted. Results use the same row design. Export current filter as CSV.
+A large search field and a single **Filters** button. Filters (group, person, category, date
+range, kind, include deleted) open in a popover; each active filter shows as a removable chip
+under the search field. Export CSV lives in a `⋯` menu next to Filters.
 
 ### Expense detail (sheet, URL `?expense=<id>` on any app page)
 
@@ -112,30 +136,22 @@ Duplicate.
 
 ### Expense editor (dialog, opened from anywhere)
 
-The single most important interaction. Opens in under 100ms, keyboard-first.
+The single most important interaction. Opens in under 100ms, keyboard-first. It shows the
+common case and nothing else until asked.
 
-1. **With**: chip input. Typing filters groups and people; choosing a group fills its members.
-   Prefilled from context (group page → that group; friend page → that friend).
-2. **Description** with the guessed category icon at its left (clickable to change via a
-   searchable category grid).
-3. **Amount** with currency select (defaults to group currency). The field accepts arithmetic
-   (`12.50+8*2`) and shows the evaluated result.
-4. Sentence summary: "Paid by **you** and split **equally**." Each bold token toggles an inline
-   panel below (no nested modals):
-   - Paid by: pick one person, or "Multiple people" with an amount per person and a live
-     "$x left" indicator.
-   - Split: segmented control `Equally · Exact · Percent · Shares · Adjust · Itemize`. Each
-     participant row has a checkbox, avatar, name, an input matching the method, and the
-     computed amount on the right, recomputed live through the same rounding as the server
-     (call `POST /v1/expenses/preview`, debounced 150ms; show the server result). A footer
-     shows what remains ("$3.20 left to assign" terracotta, "All assigned" green).
-   - Itemize: rows of item name + amount + person toggles, plus "Tax, tip & fees" amount spread
-     proportionally; the total fills itself from items + extras.
-   - The group's default split prefills the method (`shares` with the weights) when set.
-5. Date (defaults today, quick chips "Today", "Yesterday"), notes, receipt attach (drag and
-   drop or paste an image), repeat select.
-6. Save with `Ctrl/Cmd+Enter`; **Save and add another** keeps the group and payer.
-   Errors show inline next to the field that caused them using the API's 422 `detail`.
+1. **With**: chip input. Choosing a group shows one chip for the group ("Maple Street · 2
+   people"), not a chip per member; individual people appear as chips only for direct
+   expenses. Prefilled from context; the dialog title is just "Add expense" (no subtitle).
+2. **Description** with the guessed category icon at its left (clickable to change). No
+   "guessing …" helper line.
+3. **Amount** with a compact currency select. Arithmetic still works; the evaluated result
+   appears inside the field's right edge only when the text is an expression. No hint line.
+4. One sentence: "Paid by **you**, split **equally**." Tapping a bold word opens its panel
+   inline (same panels as before). The group's default split still prefills.
+5. One row: date chips (**Today**, Yesterday, pick a date) and a **More** toggle. More reveals
+   notes, receipt and repeat.
+6. Footer: **Save** (primary) and a text button "Save & add another". No shortcut hint text in
+   the footer (the shortcut still works; it's listed in the `?` dialog).
 
 ### Settle up (dialog)
 
