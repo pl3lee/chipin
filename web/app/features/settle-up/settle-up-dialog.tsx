@@ -67,6 +67,17 @@ function PersonSelect({
   people,
   value,
 }: PickerRowProps) {
+  const nameCounts = new Map<string, number>()
+  for (const person of people) {
+    nameCounts.set(person.name, (nameCounts.get(person.name) ?? 0) + 1)
+  }
+  const optionLabel = (person: Person) => {
+    const name = displayName(person, meId)
+    const duplicated = (nameCounts.get(person.name) ?? 0) > 1
+    return duplicated && person.id !== meId && person.email
+      ? `${name} (${person.email})`
+      : name
+  }
   return (
     <label className="block space-y-1">
       <span className="text-muted-foreground text-xs">{label}</span>
@@ -80,7 +91,7 @@ function PersonSelect({
           .filter((person) => person.id !== disabledId)
           .map((person) => (
             <option key={person.id} value={person.id}>
-              {displayName(person, meId)}
+              {optionLabel(person)}
             </option>
           ))}
       </select>
@@ -140,11 +151,10 @@ export function SettleUpDialog({
     if (me) {
       map.set(me.id, me)
     }
-    for (const friend of friends) {
-      map.set(friend.id, friend)
-    }
-    for (const member of contextGroup?.members ?? []) {
-      map.set(member.id, member)
+    for (const person of contextGroup
+      ? (contextGroup.members ?? [])
+      : friends) {
+      map.set(person.id, person)
     }
     return [...map.values()].sort((left, right) =>
       left.name.localeCompare(right.name)
