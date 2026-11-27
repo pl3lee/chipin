@@ -21,7 +21,7 @@ export function GroupSettingsPage() {
     <div className="py-5 lg:py-8">
       <GroupSubPageHeader group={group} title="Settings" />
       <div className="mt-6">
-        <GroupSettings group={group} meId={me.id} />
+        <GroupSettings key={group.id} group={group} meId={me.id} />
       </div>
     </div>
   )
