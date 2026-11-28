@@ -86,11 +86,20 @@ const uploadCsv = async (
   return result.body
 }
 
+// Android's document provider reports .csv files as "text/comma-separated-values",
+// so the picker has to accept every MIME type a CSV can arrive as.
+const CSV_MIME_TYPES = [
+  "text/csv",
+  "text/comma-separated-values",
+  "application/csv",
+  "text/plain",
+]
+
 export const pickSplitwiseCsv = async (): Promise<PickedCsv | null> => {
   const result = await DocumentPicker.getDocumentAsync({
-    copyToCacheDirectory: true,
+    copyToCacheDirectory: false,
     multiple: false,
-    type: ["text/csv", "text/plain"],
+    type: CSV_MIME_TYPES,
   })
   if (result.canceled) {
     return null

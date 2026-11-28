@@ -74,7 +74,7 @@ export function ReceiptField({
   const pickFile = async () => {
     setError(null)
     const result = await DocumentPicker.getDocumentAsync({
-      copyToCacheDirectory: true,
+      copyToCacheDirectory: false,
       multiple: false,
       type: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
     })

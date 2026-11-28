@@ -101,11 +101,14 @@ export default function NewExpenseScreen() {
         weight: member.default_weight ?? null,
       }))
     )
-    return expenseEditorReducer(seed, {
-      method: defaults.method,
-      type: "setSplitMethod",
-      weights: defaults.weights,
-    })
+    return {
+      ...expenseEditorReducer(seed, {
+        method: defaults.method,
+        type: "setSplitMethod",
+        weights: defaults.weights,
+      }),
+      dirty: false,
+    }
   }, [
     duplicateOfId,
     duplicateQuery.data,

@@ -8,7 +8,9 @@ import { useTheme } from "@/theme/use-theme"
 
 export default function TabsLayout() {
   const { colors, fonts } = useTheme()
-  const unreadQuery = useGetV1ActivityUnreadCount()
+  const unreadQuery = useGetV1ActivityUnreadCount({
+    query: { refetchInterval: 60_000, refetchOnWindowFocus: true },
+  })
   const unread = successData(unreadQuery.data?.data)?.count ?? 0
 
   return (
