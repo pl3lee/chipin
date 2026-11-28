@@ -32,6 +32,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     "expo-router",
     [
+      "expo-image-picker",
+      {
+        cameraPermission: "ChipIn uses the camera to photograph receipts.",
+        photosPermission: "ChipIn attaches receipt photos to expenses.",
+      },
+    ],
+    [
       "expo-build-properties",
       {
         android: {
