@@ -151,6 +151,7 @@ export const createSessionActions = ({
     }
 
     const token = await exchangeCodeForToken(origin, code, verifier)
+    queryClient.clear()
     await persistToken(token)
     markReady()
   }
