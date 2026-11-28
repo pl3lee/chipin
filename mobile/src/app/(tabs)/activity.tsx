@@ -1,141 +1,254 @@
-import { View } from "react-native"
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
+import { useRouter } from "expo-router"
+import { useRef } from "react"
+import { Alert, FlatList, Pressable, RefreshControl, View } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
 
+import { ActivityRow } from "@/components/activity/activity-row"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
-import { Money } from "@/components/money"
-import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { useGetV1Activity, useGetV1Me } from "@/generated/api/client"
 import {
-  activityEffect,
-  describeActivity,
-  groupActivitiesByDay,
-} from "@/lib/activity"
+  getGetV1ActivityQueryKey,
+  getV1Activity,
+  type getV1ActivityResponse,
+  useGetV1ActivityUnreadCount,
+  useGetV1Me,
+  usePostV1ActivityRead,
+} from "@/generated/api/client"
+import type { ActivityBody } from "@/generated/api/model"
+import { groupActivitiesByDay } from "@/lib/activity"
+import { activityTarget, unreadActivityIds } from "@/lib/activity-feed"
 import { successData } from "@/lib/api-response"
-import { formatTime } from "@/lib/date"
 import { describeError } from "@/lib/errors"
+import { pluralize } from "@/lib/plural"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 export default function ActivityScreen() {
+  const router = useRouter()
+  const queryClient = useQueryClient()
   const { colors } = useTheme()
-  const activityQuery = useGetV1Activity({ limit: "50" })
   const meQuery = useGetV1Me()
-  const me = successData(meQuery.data?.data)
-  const activities = successData(activityQuery.data?.data)?.activities ?? []
+  const unreadQuery = useGetV1ActivityUnreadCount()
+  const markRead = usePostV1ActivityRead()
+  const marked = useRef(new Set<string>())
+
+  const activityQuery = useInfiniteQuery<
+    getV1ActivityResponse,
+    Error,
+    InfiniteData<getV1ActivityResponse>,
+    readonly unknown[],
+    string | undefined
+  >({
+    getNextPageParam: (lastPage) =>
+      successData(lastPage.data)?.next_cursor ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      getV1Activity(pageParam ? { cursor: pageParam } : undefined),
+    queryKey: getGetV1ActivityQueryKey(),
+  })
+
+  const activities =
+    activityQuery.data?.pages.flatMap(
+      (page) => successData(page.data)?.activities ?? []
+    ) ?? []
   const days = groupActivitiesByDay(activities, new Date())
+  const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
   const defaultCurrency = me?.default_currency ?? "USD"
+  const unreadCount =
+    successData(unreadQuery.data?.data)?.count ??
+    unreadActivityIds(activities).length
   const error = activityQuery.error ?? meQuery.error
 
-  const refresh = () => {
-    void Promise.all([activityQuery.refetch(), meQuery.refetch()])
+  const refresh = async () => {
+    await Promise.all([
+      activityQuery.refetch(),
+      meQuery.refetch(),
+      unreadQuery.refetch(),
+    ])
   }
 
+  const markAllRead = async () => {
+    try {
+      await markRead.mutateAsync({ data: {} })
+      await queryClient.invalidateQueries()
+    } catch (caught) {
+      Alert.alert("Could not mark the activity read", describeError(caught))
+    }
+  }
+
+  const markOneRead = (activity: ActivityBody) => {
+    if (activity.read || marked.current.has(activity.id)) {
+      return
+    }
+
+    marked.current.add(activity.id)
+    void markRead
+      .mutateAsync({ data: { activity_ids: [activity.id] } })
+      .then(() => queryClient.invalidateQueries())
+      .catch(() => {
+        marked.current.delete(activity.id)
+      })
+  }
+
+  const open = (activity: ActivityBody) => {
+    markOneRead(activity)
+    const target = activityTarget(activity, meId)
+    if (!target) {
+      return
+    }
+    if (target.kind === "expense") {
+      router.push(`/expense/${target.id}`)
+      return
+    }
+    if (target.kind === "group") {
+      router.push(`/group/${target.id}`)
+      return
+    }
+    router.push(`/friend/${target.id}`)
+  }
+
+  const hasMore = activityQuery.hasNextPage === true
+  const loadingMore = activityQuery.isFetchingNextPage
+
   return (
-    <Screen
-      onRefresh={refresh}
-      refreshing={activityQuery.isFetching || meQuery.isFetching}
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <ScreenHeader title="Activity" />
-
-      {activityQuery.isLoading || meQuery.isLoading ? (
-        <SkeletonList rows={4} />
-      ) : null}
-
-      {error ? (
-        <ErrorNotice message={describeError(error)} onRetry={refresh} />
-      ) : null}
-
-      {!activityQuery.isLoading && !error && activities.length === 0 ? (
-        <EmptyState
-          body="Add an expense and it shows up here."
-          title="No activity yet."
-        />
-      ) : null}
-
-      {days.map((day) => (
-        <View key={day.key} style={{ gap: 8 }}>
-          <AppText tone="muted" variant="small">
-            {day.label}
-          </AppText>
-          <View
-            style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: 12,
-              borderWidth: 1,
-              overflow: "hidden",
-            }}
-          >
-            {day.activities.map((activity, index) => {
-              const effect = activityEffect(activity, defaultCurrency)
-              const segments = describeActivity(activity, meId)
-
-              return (
-                <View key={activity.id}>
-                  <View style={{ gap: 4, padding: 14 }}>
-                    <View
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 8,
-                      }}
-                    >
-                      {!activity.read ? (
-                        <View
-                          accessibilityLabel="Unread"
-                          style={{
-                            backgroundColor: colors.accent,
-                            borderRadius: 3,
-                            height: 6,
-                            width: 6,
-                          }}
-                        />
-                      ) : null}
-                      <AppText style={{ flex: 1 }} variant="small">
-                        {segments.map((segment) => (
-                          <AppText
-                            key={segment.id}
-                            style={
-                              segment.emphasis
-                                ? { fontFamily: "Geist_500Medium" }
-                                : undefined
-                            }
-                            variant="small"
-                          >
-                            {segment.text}
-                          </AppText>
-                        ))}
-                        {effect ? (
-                          <>
-                            {" · "}
-                            <AppText tone={effect.tone} variant="small">
-                              {effect.label}{" "}
-                              <Money
-                                amountMinor={effect.amountMinor}
-                                currency={effect.currency}
-                                tone={effect.tone}
-                              />
-                            </AppText>
-                          </>
-                        ) : null}
-                      </AppText>
-                    </View>
-                    <AppText tone="muted" variant="caption">
-                      {formatTime(activity.created_at)}
-                      {activity.via_agent ? " · via agent" : ""}
-                    </AppText>
-                  </View>
-                  {index < day.activities.length - 1 ? <Divider /> : null}
-                </View>
-              )
-            })}
+      <FlatList
+        contentContainerStyle={{
+          gap: 18,
+          paddingBottom: 32,
+          paddingHorizontal: 20,
+          paddingTop: 8,
+        }}
+        data={days}
+        keyExtractor={(day) => day.key}
+        ListEmptyComponent={
+          activityQuery.isLoading || meQuery.isLoading ? (
+            <SkeletonList rows={4} />
+          ) : error ? (
+            <ErrorNotice
+              message={describeError(error)}
+              onRetry={() => void refresh()}
+            />
+          ) : (
+            <EmptyState
+              actionLabel="Add an expense"
+              body="Add an expense or record a payment and everything that happens will land here."
+              onAction={() => router.push("/expense/new")}
+              title="Nothing has happened yet"
+            />
+          )
+        }
+        ListFooterComponent={
+          hasMore ? (
+            <View style={{ alignItems: "center", paddingVertical: 12 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: loadingMore }}
+                disabled={loadingMore}
+                hitSlop={8}
+                onPress={() => void activityQuery.fetchNextPage()}
+                style={({ pressed }) => ({
+                  opacity: pressed || loadingMore ? 0.6 : 1,
+                })}
+              >
+                <AppText tone="accent" variant="small">
+                  {loadingMore
+                    ? "Loading older activity…"
+                    : "Load older activity"}
+                </AppText>
+              </Pressable>
+            </View>
+          ) : undefined
+        }
+        ListHeaderComponent={
+          <View style={{ gap: 10 }}>
+            <ScreenHeader title="Activity" />
+            {unreadCount > 0 ? (
+              <View
+                style={{
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: 12,
+                  justifyContent: "space-between",
+                }}
+              >
+                <AppText tone="muted" variant="small">
+                  {pluralize(unreadCount, "unread item")}
+                </AppText>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: markRead.isPending }}
+                  disabled={markRead.isPending}
+                  hitSlop={8}
+                  onPress={() => void markAllRead()}
+                  style={({ pressed }) => ({
+                    opacity: pressed || markRead.isPending ? 0.6 : 1,
+                  })}
+                >
+                  <AppText tone="accent" variant="small">
+                    {markRead.isPending ? "Marking read…" : "Mark all read"}
+                  </AppText>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
-        </View>
-      ))}
-    </Screen>
+        }
+        onEndReached={() => {
+          if (hasMore && !loadingMore) {
+            void activityQuery.fetchNextPage()
+          }
+        }}
+        onEndReachedThreshold={0.4}
+        refreshControl={
+          <RefreshControl
+            colors={[colors.accent]}
+            onRefresh={() => void refresh()}
+            refreshing={activityQuery.isRefetching && !loadingMore}
+            tintColor={colors.accent}
+          />
+        }
+        renderItem={({ item: day }) => (
+          <View style={{ gap: 8 }}>
+            <AppText tone="muted" variant="small">
+              {day.label}
+            </AppText>
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: radii.card,
+                borderWidth: 1,
+                overflow: "hidden",
+              }}
+            >
+              {day.activities.map((activity, index) => (
+                <View key={activity.id}>
+                  {index > 0 ? <Divider /> : null}
+                  <ActivityRow
+                    activity={activity}
+                    defaultCurrency={defaultCurrency}
+                    meId={meId}
+                    onPress={open}
+                  />
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+      />
+    </SafeAreaView>
   )
 }

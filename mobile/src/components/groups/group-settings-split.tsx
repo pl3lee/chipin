@@ -1,0 +1,272 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
+import { Pressable, Switch, TextInput, View } from "react-native"
+
+import { Avatar } from "@/components/avatar"
+import { Button } from "@/components/button"
+import { AppText, type TextTone } from "@/components/text"
+import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
+import type { GroupBody } from "@/generated/api/model"
+import {
+  formatPercent,
+  isEqualSplit,
+  type MemberWeight,
+  parseWeight,
+  weightPreview,
+  weightsDiffer,
+  weightsFromMembers,
+} from "@/lib/group-default-split"
+import { groupErrorMessage } from "@/lib/group-error"
+import { displayName } from "@/lib/person"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+import { SettingsSection } from "./settings-section"
+
+type Message = { text: string; tone: TextTone }
+
+export function GroupSettingsSplit({
+  group,
+  meId,
+}: {
+  group: GroupBody
+  meId: string
+}) {
+  const { colors } = useTheme()
+  const queryClient = useQueryClient()
+  const update = usePatchV1GroupsByGroupId()
+  const members = group.members ?? []
+  const [draft, setDraft] = useState<Record<string, string> | null>(null)
+  const [simplifyMessage, setSimplifyMessage] = useState<Message | null>(null)
+  const [weightsMessage, setWeightsMessage] = useState<Message | null>(null)
+
+  const weights = members.map((member) => ({
+    personId: member.id,
+    weight: parseWeight(
+      draft?.[member.id] ?? String(member.default_weight ?? 1)
+    ),
+  }))
+  const invalid = weights.some((entry) => entry.weight === null)
+  const parsed: MemberWeight[] = weights.map((entry) => ({
+    personId: entry.personId,
+    weight: entry.weight ?? 0,
+  }))
+  const preview = new Map(
+    weightPreview(parsed).map((entry) => [entry.personId, entry.percent])
+  )
+  const savedWeights = weightsFromMembers(members)
+  const isDirty = weightsDiffer(parsed, savedWeights)
+
+  const toggleSimplified = async (checked: boolean) => {
+    setSimplifyMessage(null)
+    try {
+      await update.mutateAsync({
+        data: { simplify_debts: checked },
+        groupId: group.id,
+      })
+      void queryClient.invalidateQueries()
+    } catch (error) {
+      setSimplifyMessage({ text: groupErrorMessage(error), tone: "owe" })
+    }
+  }
+
+  const saveWeights = async () => {
+    if (invalid) {
+      return
+    }
+
+    setWeightsMessage(null)
+    const equal = isEqualSplit(parsed)
+    try {
+      await update.mutateAsync({
+        data: {
+          default_weights: equal
+            ? []
+            : parsed.map((entry) => ({
+                person_id: entry.personId,
+                weight: entry.weight,
+              })),
+        },
+        groupId: group.id,
+      })
+      void queryClient.invalidateQueries()
+      setDraft(null)
+      setWeightsMessage({
+        text: equal
+          ? "Default split is equal."
+          : "Default split weights saved.",
+        tone: "muted",
+      })
+    } catch (error) {
+      setWeightsMessage({ text: groupErrorMessage(error), tone: "owe" })
+    }
+  }
+
+  return (
+    <>
+      <SettingsSection
+        action={
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+            <AppText tone="muted" variant="caption">
+              {group.simplify_debts ? "On" : "Off"}
+            </AppText>
+            <Switch
+              accessibilityLabel="Simplify debts"
+              disabled={update.isPending}
+              ios_backgroundColor={colors.cardAlt}
+              onValueChange={(checked) => void toggleSimplified(checked)}
+              thumbColor={group.simplify_debts ? colors.accent : colors.card}
+              trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
+              value={group.simplify_debts}
+            />
+          </View>
+        }
+        description="Fewer transfers settle the whole group."
+        title="Simplify debts"
+      >
+        <AppText tone="muted" variant="caption">
+          {group.simplify_debts
+            ? "ChipIn nets everyone's balances across the group, so the debts list shows the fewest payments that settle everyone."
+            : "Each expense creates a debt back to whoever paid it, so you may see more, smaller transfers."}
+        </AppText>
+        {simplifyMessage ? (
+          <AppText tone={simplifyMessage.tone} variant="small">
+            {simplifyMessage.text}
+          </AppText>
+        ) : null}
+      </SettingsSection>
+
+      <SettingsSection
+        action={
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              setDraft(
+                Object.fromEntries(members.map((member) => [member.id, "1"]))
+              )
+              setWeightsMessage(null)
+            }}
+            style={({ pressed }) => ({
+              borderColor: colors.border,
+              borderRadius: radii.control,
+              borderWidth: 1,
+              opacity: pressed ? 0.6 : 1,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+            })}
+          >
+            <AppText tone="accent" variant="small">
+              Equal
+            </AppText>
+          </Pressable>
+        }
+        description="New expenses in this group start with these shares. Everyone at 1 is an equal split."
+        title="Default split"
+      >
+        {members.map((member, index) => (
+          <View key={member.id}>
+            {index > 0 ? (
+              <View style={{ backgroundColor: colors.border, height: 1 }} />
+            ) : null}
+            <View
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: 10,
+                paddingVertical: 8,
+              }}
+            >
+              <Avatar
+                id={member.id}
+                isPlaceholder={member.is_placeholder}
+                name={member.name}
+                size={30}
+              />
+              <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
+                {displayName(member, meId)}
+              </AppText>
+              <AppText tone="muted" variant="caption">
+                {formatPercent(preview.get(member.id) ?? 0)}
+              </AppText>
+              <TextInput
+                accessibilityLabel={`Default weight for ${displayName(member, meId)}`}
+                keyboardType="number-pad"
+                maxLength={3}
+                onChangeText={(value) =>
+                  setDraft((current) => ({
+                    ...(current ??
+                      Object.fromEntries(
+                        members.map((entry) => [
+                          entry.id,
+                          String(entry.default_weight ?? 1),
+                        ])
+                      )),
+                    [member.id]: value,
+                  }))
+                }
+                selectionColor={colors.accent}
+                style={{
+                  backgroundColor: colors.cardAlt,
+                  borderColor: colors.border,
+                  borderRadius: radii.control,
+                  borderWidth: 1,
+                  color: colors.ink,
+                  fontFamily: "GeistMono_400Regular",
+                  fontSize: 14,
+                  height: 40,
+                  paddingHorizontal: 8,
+                  textAlign: "right",
+                  width: 56,
+                }}
+                value={draft?.[member.id] ?? String(member.default_weight ?? 1)}
+              />
+            </View>
+          </View>
+        ))}
+
+        {invalid ? (
+          <AppText tone="owe" variant="small">
+            Weights are positive whole numbers.
+          </AppText>
+        ) : null}
+
+        {weightsMessage ? (
+          <AppText tone={weightsMessage.tone} variant="small">
+            {weightsMessage.text}
+          </AppText>
+        ) : null}
+
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
+          <Button
+            disabled={invalid || !isDirty || update.isPending}
+            label={update.isPending ? "Saving…" : "Save weights"}
+            onPress={() => void saveWeights()}
+            variant="secondary"
+          />
+          {isDirty ? (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => {
+                setDraft(null)
+                setWeightsMessage(null)
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <AppText tone="muted" variant="small">
+                Reset
+              </AppText>
+            </Pressable>
+          ) : (
+            <AppText tone="muted" variant="caption">
+              {isEqualSplit(savedWeights)
+                ? "Equal split"
+                : "Weighted split saved"}
+            </AppText>
+          )}
+        </View>
+      </SettingsSection>
+    </>
+  )
+}

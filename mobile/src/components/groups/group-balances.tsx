@@ -1,0 +1,292 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
+import { Pressable, View } from "react-native"
+
+import { Avatar } from "@/components/avatar"
+import { Divider } from "@/components/divider"
+import { Money } from "@/components/money"
+import { AppText, type TextTone } from "@/components/text"
+import { usePostV1Reminders } from "@/generated/api/client"
+import type { GroupBalancesResponseBody } from "@/generated/api/model"
+import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
+import { groupDebts } from "@/lib/group-debts"
+import { groupErrorMessage } from "@/lib/group-error"
+import { displayName } from "@/lib/person"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+const settledWords = (isMe: boolean) =>
+  isMe ? "are settled up" : "is settled up"
+
+function MemberBalances({
+  isMe,
+  totals,
+}: {
+  isMe: boolean
+  totals: readonly CurrencyAmount[]
+}) {
+  if (totals.length === 0) {
+    return (
+      <AppText tone="muted" variant="small">
+        {settledWords(isMe)}
+      </AppText>
+    )
+  }
+
+  return (
+    <View style={{ alignItems: "flex-end" }}>
+      {totals.map((total) => {
+        const positive = total.amountMinor > 0
+        const words = isMe
+          ? positive
+            ? "are owed "
+            : "owe "
+          : positive
+            ? "is owed "
+            : "owes "
+
+        return (
+          <AppText key={total.currency} variant="small">
+            <AppText tone="muted" variant="small">
+              {words}
+            </AppText>
+            <Money
+              amountMinor={Math.abs(total.amountMinor)}
+              currency={total.currency}
+              tone={isMe ? (positive ? "owed" : "owe") : "muted"}
+              variant="small"
+            />
+          </AppText>
+        )
+      })}
+    </View>
+  )
+}
+
+export function GroupBalances({
+  balances,
+  groupId,
+  meId,
+  onRecordPayment,
+}: {
+  balances: GroupBalancesResponseBody | null
+  groupId: string
+  meId: string
+  onRecordPayment: (personId: string) => void
+}) {
+  const { colors } = useTheme()
+  const queryClient = useQueryClient()
+  const remind = usePostV1Reminders()
+  const [remindingId, setRemindingId] = useState<string | null>(null)
+  const [message, setMessage] = useState<{
+    text: string
+    tone: TextTone
+  } | null>(null)
+
+  const members = balances?.members ?? []
+  const debts = groupDebts(balances?.debts)
+  const simplified = balances?.simplified ?? true
+
+  const sendReminder = async (personId: string, name: string) => {
+    setRemindingId(personId)
+    setMessage(null)
+    try {
+      await remind.mutateAsync({
+        data: { group_id: groupId, person_id: personId },
+      })
+      void queryClient.invalidateQueries()
+      setMessage({ text: `Reminder sent to ${name}.`, tone: "muted" })
+    } catch (error) {
+      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+    } finally {
+      setRemindingId(null)
+    }
+  }
+
+  return (
+    <View style={{ gap: 24 }}>
+      <View style={{ gap: 6 }}>
+        <AppText variant="heading">Balances</AppText>
+        {members.length === 0 ? (
+          <AppText tone="muted" variant="small">
+            Nobody is in this group yet.
+          </AppText>
+        ) : (
+          members.map((member, index) => {
+            const isMe = member.person.id === meId
+
+            return (
+              <View key={member.person.id}>
+                {index > 0 ? <Divider /> : null}
+                <View
+                  style={{
+                    alignItems: "center",
+                    flexDirection: "row",
+                    gap: 12,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <Avatar
+                    id={member.person.id}
+                    isPlaceholder={member.person.is_placeholder}
+                    name={member.person.name}
+                    size={30}
+                  />
+                  <AppText
+                    numberOfLines={1}
+                    style={{ flex: 1 }}
+                    variant="small"
+                  >
+                    {displayName(member.person, meId)}
+                  </AppText>
+                  <MemberBalances
+                    isMe={isMe}
+                    totals={outstandingBalances(member.balances)}
+                  />
+                </View>
+              </View>
+            )
+          })
+        )}
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <AppText variant="heading">Debts</AppText>
+        <AppText tone="muted" variant="small">
+          {simplified
+            ? "Netted across the group, so the fewest payments settle everyone."
+            : "Each expense creates a debt back to whoever paid it."}
+        </AppText>
+
+        {debts.length === 0 ? (
+          <AppText tone="muted" variant="small">
+            Nobody owes anybody.
+          </AppText>
+        ) : (
+          debts.map((debt, index) => {
+            const iOwe = debt.from.id === meId
+            const owesMe = debt.to.id === meId
+            const counterpart = iOwe ? debt.to : debt.from
+
+            return (
+              <View key={`${debt.from.id}-${debt.to.id}-${debt.currency}`}>
+                {index > 0 ? <Divider /> : null}
+                <View style={{ gap: 6, paddingVertical: 10 }}>
+                  <View
+                    style={{
+                      alignItems: "baseline",
+                      flexDirection: "row",
+                      gap: 8,
+                    }}
+                  >
+                    <AppText
+                      numberOfLines={2}
+                      style={{ flex: 1 }}
+                      variant="small"
+                    >
+                      {iOwe ? (
+                        <AppText tone="muted" variant="small">
+                          You owe{" "}
+                        </AppText>
+                      ) : null}
+                      <AppText
+                        style={{ fontFamily: "Geist_500Medium" }}
+                        variant="small"
+                      >
+                        {displayName(
+                          iOwe || owesMe ? counterpart : debt.from,
+                          meId
+                        )}
+                      </AppText>
+                      {iOwe ? null : owesMe ? (
+                        <AppText tone="muted" variant="small">
+                          {" owes you"}
+                        </AppText>
+                      ) : (
+                        <AppText tone="muted" variant="small">
+                          {" owes "}
+                          <AppText
+                            style={{ fontFamily: "Geist_500Medium" }}
+                            variant="small"
+                          >
+                            {displayName(debt.to, meId)}
+                          </AppText>
+                        </AppText>
+                      )}
+                    </AppText>
+                    <Money
+                      amountMinor={debt.amountMinor}
+                      currency={debt.currency}
+                      tone={iOwe ? "owe" : owesMe ? "owed" : "muted"}
+                      variant="small"
+                    />
+                  </View>
+
+                  {iOwe || owesMe ? (
+                    <View
+                      style={{
+                        alignItems: "center",
+                        flexDirection: "row",
+                        gap: 8,
+                        justifyContent: "flex-end",
+                      }}
+                    >
+                      {owesMe ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={remindingId === debt.from.id}
+                          onPress={() => {
+                            void sendReminder(
+                              debt.from.id,
+                              displayName(debt.from, meId)
+                            )
+                          }}
+                          style={({ pressed }) => ({
+                            opacity:
+                              pressed || remindingId === debt.from.id ? 0.6 : 1,
+                            paddingHorizontal: 8,
+                            paddingVertical: 6,
+                          })}
+                        >
+                          <AppText tone="accent" variant="small">
+                            {remindingId === debt.from.id
+                              ? "Sending…"
+                              : "Remind"}
+                          </AppText>
+                        </Pressable>
+                      ) : null}
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() =>
+                          onRecordPayment(iOwe ? debt.to.id : debt.from.id)
+                        }
+                        style={({ pressed }) => ({
+                          borderColor: colors.border,
+                          borderRadius: radii.control,
+                          borderWidth: 1,
+                          opacity: pressed ? 0.6 : 1,
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                        })}
+                      >
+                        <AppText tone="accent" variant="small">
+                          Record payment
+                        </AppText>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            )
+          })
+        )}
+
+        {message ? (
+          <AppText tone={message.tone} variant="small">
+            {message.text}
+          </AppText>
+        ) : null}
+      </View>
+    </View>
+  )
+}

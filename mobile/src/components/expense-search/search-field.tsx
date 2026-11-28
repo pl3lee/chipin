@@ -1,0 +1,65 @@
+import { Ionicons } from "@expo/vector-icons"
+import { Pressable, TextInput, View } from "react-native"
+
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+export function ExpenseSearchField({
+  onChangeText,
+  value,
+}: {
+  onChangeText: (value: string) => void
+  value: string
+}) {
+  const { colors } = useTheme()
+
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        backgroundColor: colors.card,
+        borderColor: colors.border,
+        borderRadius: radii.control,
+        borderWidth: 1,
+        flex: 1,
+        flexDirection: "row",
+        gap: 8,
+        minHeight: 48,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Ionicons color={colors.muted} name="search" size={18} />
+      <TextInput
+        accessibilityLabel="Search expenses"
+        autoCapitalize="none"
+        autoCorrect={false}
+        onChangeText={onChangeText}
+        placeholder="Search expenses"
+        placeholderTextColor={colors.muted}
+        returnKeyType="search"
+        selectionColor={colors.accent}
+        style={{
+          color: colors.ink,
+          flex: 1,
+          fontFamily: "Geist_400Regular",
+          fontSize: 16,
+          minHeight: 46,
+          paddingVertical: 10,
+        }}
+        value={value}
+      />
+      {value !== "" ? (
+        <Pressable
+          accessible
+          accessibilityLabel="Clear search"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => onChangeText("")}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <Ionicons color={colors.muted} name="close-circle" size={18} />
+        </Pressable>
+      ) : null}
+    </View>
+  )
+}

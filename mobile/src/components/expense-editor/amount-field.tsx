@@ -1,0 +1,100 @@
+import { Platform, StyleSheet, TextInput, View } from "react-native"
+
+import { AppText } from "@/components/text"
+import { evaluateAmountExpression } from "@/lib/amount-expression"
+import { formatMoney } from "@/lib/money"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+import { CurrencyPicker } from "./currency-picker"
+
+const EXPRESSION_PATTERN = /[+\-*/()]/
+
+// Amounts accept arithmetic, and only the iOS numbers layout carries the
+// operators; Android offers no numeric keypad with them.
+const AMOUNT_KEYBOARD =
+  Platform.OS === "ios" ? "numbers-and-punctuation" : "default"
+
+export function AmountField({
+  amount,
+  currency,
+  error,
+  itemized,
+  itemizedTotalMinor,
+  onAmountChange,
+  onCurrencyChange,
+}: {
+  amount: string
+  currency: string
+  error?: string | null
+  itemized: boolean
+  itemizedTotalMinor: number
+  onAmountChange: (value: string) => void
+  onCurrencyChange: (currency: string) => void
+}) {
+  const { colors, fonts } = useTheme()
+  const result = evaluateAmountExpression(amount, currency)
+  const evaluated =
+    !itemized && EXPRESSION_PATTERN.test(amount) && result.ok
+      ? `= ${formatMoney(result.amountMinor, currency)}`
+      : null
+
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <View
+          style={{
+            backgroundColor: itemized ? colors.cardAlt : colors.card,
+            borderColor: error ? colors.owe : colors.border,
+            borderRadius: radii.control,
+            borderWidth: 1,
+            flex: 1,
+            justifyContent: "center",
+            minHeight: 52,
+            paddingHorizontal: 14,
+          }}
+        >
+          <TextInput
+            accessibilityLabel={`Amount in ${currency}`}
+            editable={!itemized}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType={AMOUNT_KEYBOARD}
+            onChangeText={onAmountChange}
+            placeholder="0.00"
+            placeholderTextColor={colors.muted}
+            selectionColor={colors.accent}
+            style={[
+              styles.input,
+              {
+                color: itemized ? colors.muted : colors.ink,
+                fontFamily: fonts.mono,
+              },
+            ]}
+            value={
+              itemized ? formatMoney(itemizedTotalMinor, currency) : amount
+            }
+          />
+        </View>
+        <CurrencyPicker currency={currency} onChange={onCurrencyChange} />
+      </View>
+      {error ? (
+        <AppText tone="owe" variant="caption">
+          {error}
+        </AppText>
+      ) : evaluated ? (
+        <AppText tone="muted" variant="caption">
+          {evaluated}
+        </AppText>
+      ) : null}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  input: {
+    fontSize: 20,
+    minHeight: 48,
+    paddingVertical: 10,
+  },
+})

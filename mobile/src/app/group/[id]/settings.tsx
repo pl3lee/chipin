@@ -1,0 +1,99 @@
+import { useLocalSearchParams, useRouter } from "expo-router"
+import { View } from "react-native"
+
+import { EmptyState } from "@/components/empty-state"
+import { ErrorNotice } from "@/components/error-notice"
+import { GroupSettingsDanger } from "@/components/groups/group-settings-danger"
+import { GroupSettingsDetails } from "@/components/groups/group-settings-details"
+import { GroupSettingsInvite } from "@/components/groups/group-settings-invite"
+import { GroupSettingsMembers } from "@/components/groups/group-settings-members"
+import { GroupSettingsSplit } from "@/components/groups/group-settings-split"
+import { ScreenHeader } from "@/components/header"
+import { Screen } from "@/components/screen"
+import { SkeletonList } from "@/components/skeleton"
+import { AppText } from "@/components/text"
+import { useGetV1GroupsByGroupId, useGetV1Me } from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
+import { describeError } from "@/lib/errors"
+import { isNotFoundError } from "@/lib/group-error"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+export default function GroupSettingsScreen() {
+  const router = useRouter()
+  const { colors } = useTheme()
+  const params = useLocalSearchParams<{ id: string }>()
+  const groupId = typeof params.id === "string" ? params.id : ""
+
+  const meQuery = useGetV1Me()
+  const groupQuery = useGetV1GroupsByGroupId(groupId)
+  const me = successData(meQuery.data?.data)
+  const group = successData(groupQuery.data?.data)
+  const error = groupQuery.error ?? meQuery.error
+
+  const refresh = () => {
+    void Promise.all([groupQuery.refetch(), meQuery.refetch()])
+  }
+
+  return (
+    <Screen
+      onRefresh={refresh}
+      refreshing={groupQuery.isFetching || meQuery.isFetching}
+    >
+      <ScreenHeader
+        onBack={() => router.back()}
+        subtitle={group?.name}
+        title="Settings"
+      />
+
+      {groupQuery.isLoading ? <SkeletonList rows={3} /> : null}
+
+      {error && !isNotFoundError(error) ? (
+        <ErrorNotice message={describeError(error)} onRetry={refresh} />
+      ) : null}
+
+      {!groupQuery.isLoading && !group ? (
+        <EmptyState
+          actionLabel="Back to groups"
+          body="It may have been deleted, or you are not a member any more."
+          onAction={() => router.replace("/(tabs)/groups")}
+          title="This group is not available"
+        />
+      ) : null}
+
+      {group ? (
+        <>
+          {group.archived_at ? (
+            <View
+              style={{
+                backgroundColor: colors.cardAlt,
+                borderRadius: radii.card,
+                gap: 4,
+                padding: 14,
+              }}
+            >
+              <AppText variant="heading">This group is archived</AppText>
+              <AppText tone="muted" variant="small">
+                Its expenses and balances are kept. Unarchive it to add new
+                expenses.
+              </AppText>
+            </View>
+          ) : null}
+
+          <GroupSettingsDetails key={group.id} group={group} />
+          <GroupSettingsSplit group={group} meId={me?.id ?? ""} />
+          <GroupSettingsMembers
+            group={group}
+            meId={me?.id ?? ""}
+            onLeft={() => router.replace("/(tabs)/groups")}
+          />
+          <GroupSettingsInvite group={group} />
+          <GroupSettingsDanger
+            group={group}
+            onDeleted={() => router.replace("/(tabs)/groups")}
+          />
+        </>
+      ) : null}
+    </Screen>
+  )
+}

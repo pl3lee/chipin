@@ -1,4 +1,5 @@
-import { View } from "react-native"
+import { useRouter } from "expo-router"
+import { Pressable, View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
@@ -50,28 +51,38 @@ const paymentLine = (expense: Expense, meId: string): string => {
 export function ExpenseRow({
   expense,
   meId,
+  showGroup = false,
 }: {
   expense: Expense
   meId: string
+  showGroup?: boolean
 }) {
+  const router = useRouter()
   const payment = expense.kind === "payment"
   const effect = payment ? null : expenseEffect(expense, meId)
   const title = payment
     ? paymentLine(expense, meId)
     : expense.description.trim() || "Expense"
+  const group =
+    showGroup && expense.group_name !== "" ? ` · ${expense.group_name}` : ""
   const detail = payment
-    ? formatShortDate(expense.date)
-    : `${payerLine(expense, meId)} · ${formatShortDate(expense.date)}`
+    ? `${formatShortDate(expense.date)}${group}`
+    : `${payerLine(expense, meId)} · ${formatShortDate(expense.date)}${group}`
 
   return (
-    <View
-      style={{
+    <Pressable
+      accessible
+      accessibilityHint="Opens the expense"
+      accessibilityRole="button"
+      onPress={() => router.push(`/expense/${expense.id}`)}
+      style={({ pressed }) => ({
         alignItems: "center",
         flexDirection: "row",
         gap: 12,
+        opacity: pressed ? 0.6 : 1,
         paddingHorizontal: 14,
         paddingVertical: 14,
-      }}
+      })}
     >
       <CategoryIcon category={payment ? "payment" : expense.category} />
       <View style={{ flex: 1, gap: 3 }}>
@@ -104,6 +115,6 @@ export function ExpenseRow({
           </View>
         )
       ) : null}
-    </View>
+    </Pressable>
   )
 }

@@ -1,0 +1,91 @@
+import { Ionicons } from "@expo/vector-icons"
+import { useState } from "react"
+import { Pressable, View } from "react-native"
+
+import { AppText } from "@/components/text"
+import type { GroupBody } from "@/generated/api/model"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+import { ChoiceSheet } from "./choice-sheet"
+
+export const ALL_GROUPS = ""
+
+export function GroupField({
+  allLabel,
+  groups,
+  label,
+  onChange,
+  placeholder = "Choose a group",
+  value,
+}: {
+  allLabel?: string
+  groups: readonly GroupBody[]
+  label: string
+  onChange: (groupId: string) => void
+  placeholder?: string
+  value: string
+}) {
+  const { colors } = useTheme()
+  const [open, setOpen] = useState(false)
+  const selected = groups.find((group) => group.id === value)
+  const shown = selected
+    ? selected.name
+    : value === ALL_GROUPS && allLabel
+      ? allLabel
+      : placeholder
+  const options = [
+    ...(allLabel ? [{ label: allLabel, value: ALL_GROUPS }] : []),
+    ...groups.map((group) => ({
+      detail: group.archived_at ? "Archived" : undefined,
+      label: group.name,
+      value: group.id,
+    })),
+  ]
+
+  return (
+    <View style={{ gap: 6 }}>
+      <AppText tone="muted" variant="small">
+        {label}
+      </AppText>
+      <Pressable
+        accessibilityLabel={`${label}: ${shown}`}
+        accessibilityRole="button"
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => ({
+          alignItems: "center",
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          borderRadius: radii.control,
+          borderWidth: 1,
+          flexDirection: "row",
+          gap: 10,
+          minHeight: 50,
+          opacity: pressed ? 0.65 : 1,
+          paddingHorizontal: 14,
+        })}
+      >
+        <AppText
+          numberOfLines={1}
+          style={{ flex: 1 }}
+          tone={
+            selected || (value === ALL_GROUPS && allLabel) ? "ink" : "muted"
+          }
+          variant="body"
+        >
+          {shown}
+        </AppText>
+        <Ionicons color={colors.muted} name="chevron-expand" size={18} />
+      </Pressable>
+
+      <ChoiceSheet
+        onClose={() => setOpen(false)}
+        onSelect={onChange}
+        options={options}
+        title={label}
+        value={value}
+        visible={open}
+      />
+    </View>
+  )
+}

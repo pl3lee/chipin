@@ -1,30 +1,103 @@
 import { useRouter } from "expo-router"
+import { useState } from "react"
 import { Pressable, View } from "react-native"
-import { Divider } from "@/components/divider"
+
+import { Button } from "@/components/button"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
+import { GroupKindIcon } from "@/components/groups/group-kind-icon"
 import { ScreenHeader } from "@/components/header"
 import { Money } from "@/components/money"
 import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { useGetV1Balances, useGetV1Groups } from "@/generated/api/client"
+import type { GroupBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
-import { outstandingBalances } from "@/lib/balance"
+import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
+const GroupRow = ({
+  group,
+  net,
+  onPress,
+}: {
+  group: GroupBody
+  net: readonly CurrencyAmount[]
+  onPress: () => void
+}) => {
+  const memberCount = group.members?.length ?? 0
+
+  return (
+    <Pressable
+      accessibilityHint="Opens the group"
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        flexDirection: "row",
+        gap: 12,
+        minHeight: 64,
+        opacity: pressed ? 0.65 : 1,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+      })}
+    >
+      <GroupKindIcon kind={group.kind} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText numberOfLines={1} variant="heading">
+          {group.name}
+          {group.archived_at ? " · archived" : ""}
+        </AppText>
+        <AppText tone="muted" variant="caption">
+          {pluralize(memberCount, "person", "people")}
+        </AppText>
+      </View>
+      {net.length === 0 ? (
+        <AppText tone="muted" variant="small">
+          Settled up
+        </AppText>
+      ) : (
+        <View style={{ alignItems: "flex-end", gap: 2 }}>
+          {net.map((balance) => (
+            <AppText key={balance.currency} variant="small">
+              <AppText tone="muted" variant="small">
+                {balance.amountMinor > 0 ? "You are owed " : "You owe "}
+              </AppText>
+              <Money
+                amountMinor={Math.abs(balance.amountMinor)}
+                currency={balance.currency}
+                tone={balance.amountMinor > 0 ? "owed" : "owe"}
+                variant="small"
+              />
+            </AppText>
+          ))}
+        </View>
+      )}
+    </Pressable>
+  )
+}
+
 export default function GroupsScreen() {
   const router = useRouter()
   const { colors } = useTheme()
-  const groupsQuery = useGetV1Groups({ include_archived: false })
+  const [showArchived, setShowArchived] = useState(false)
+  const groupsQuery = useGetV1Groups({ include_archived: true })
   const balancesQuery = useGetV1Balances()
+
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
-  const balances = successData(balancesQuery.data?.data)
-  const groupBalances = balances?.groups ?? []
+  const groupBalances = successData(balancesQuery.data?.data)?.groups ?? []
   const error = groupsQuery.error ?? balancesQuery.error
+  const active = groups.filter((group) => !group.archived_at)
+  const archived = groups.filter((group) => group.archived_at)
+
+  const netFor = (groupId: string) =>
+    outstandingBalances(
+      groupBalances.find((entry) => entry.group_id === groupId)?.balances
+    )
 
   const refresh = () => {
     void Promise.all([groupsQuery.refetch(), balancesQuery.refetch()])
@@ -37,6 +110,20 @@ export default function GroupsScreen() {
     >
       <ScreenHeader title="Groups" />
 
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Button
+          label="New group"
+          onPress={() => router.push("/group/new")}
+          style={{ flex: 1 }}
+        />
+        <Button
+          label="Join a group"
+          onPress={() => router.push("/join")}
+          style={{ flex: 1 }}
+          variant="secondary"
+        />
+      </View>
+
       {groupsQuery.isLoading || balancesQuery.isLoading ? (
         <SkeletonList rows={3} />
       ) : null}
@@ -47,14 +134,14 @@ export default function GroupsScreen() {
 
       {!groupsQuery.isLoading && !error && groups.length === 0 ? (
         <EmptyState
-          actionLabel="Refresh"
-          body="Create one in the web app and it appears here."
-          onAction={refresh}
+          actionLabel="Create your first group"
+          body="Start with a home, a trip, or the people you split bills with."
+          onAction={() => router.push("/group/new")}
           title="No groups yet."
         />
       ) : null}
 
-      {groups.length > 0 ? (
+      {active.length > 0 ? (
         <View
           style={{
             backgroundColor: colors.card,
@@ -64,48 +151,62 @@ export default function GroupsScreen() {
             overflow: "hidden",
           }}
         >
-          {groups.map((group, index) => {
-            const mine = outstandingBalances(
-              groupBalances.find((entry) => entry.group_id === group.id)
-                ?.balances
-            )
-            const memberCount = group.members?.length ?? 0
+          {active.map((group, index) => (
+            <View key={group.id}>
+              {index > 0 ? (
+                <View style={{ backgroundColor: colors.border, height: 1 }} />
+              ) : null}
+              <GroupRow
+                group={group}
+                net={netFor(group.id)}
+                onPress={() => router.push(`/group/${group.id}`)}
+              />
+            </View>
+          ))}
+        </View>
+      ) : null}
 
-            return (
-              <View key={group.id}>
-                <Pressable
-                  accessibilityHint="Opens the group"
-                  accessibilityRole="button"
-                  onPress={() => router.push(`/group/${group.id}`)}
-                  style={({ pressed }) => ({
-                    gap: 4,
-                    opacity: pressed ? 0.65 : 1,
-                    paddingHorizontal: 16,
-                    paddingVertical: 14,
-                  })}
-                >
-                  <AppText variant="heading">{group.name}</AppText>
-                  <AppText tone="muted" variant="small">
-                    {pluralize(memberCount, "person", "people")}
-                    {balances && mine.length === 0 ? " · settled up" : ""}
-                  </AppText>
-                  {mine.map((balance) => (
-                    <AppText key={balance.currency} variant="small">
-                      <AppText tone="muted" variant="small">
-                        {balance.amountMinor > 0 ? "You are owed " : "You owe "}
-                      </AppText>
-                      <Money
-                        amountMinor={Math.abs(balance.amountMinor)}
-                        currency={balance.currency}
-                        tone={balance.amountMinor > 0 ? "owed" : "owe"}
-                      />
-                    </AppText>
-                  ))}
-                </Pressable>
-                {index < groups.length - 1 ? <Divider /> : null}
-              </View>
-            )
-          })}
+      {archived.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setShowArchived((shown) => !shown)}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          >
+            <AppText tone="muted" variant="small">
+              {showArchived
+                ? "Hide archived"
+                : `Show ${pluralize(archived.length, "archived group")}`}
+            </AppText>
+          </Pressable>
+
+          {showArchived ? (
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: radii.card,
+                borderWidth: 1,
+                overflow: "hidden",
+              }}
+            >
+              {archived.map((group, index) => (
+                <View key={group.id}>
+                  {index > 0 ? (
+                    <View
+                      style={{ backgroundColor: colors.border, height: 1 }}
+                    />
+                  ) : null}
+                  <GroupRow
+                    group={group}
+                    net={netFor(group.id)}
+                    onPress={() => router.push(`/group/${group.id}`)}
+                  />
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </Screen>

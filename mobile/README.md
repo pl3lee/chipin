@@ -1,14 +1,33 @@
 # ChipIn mobile
 
 The Expo app for ChipIn. It runs against any self-hosted ChipIn server: the first
-screen asks for the server address, and the app remembers it. The web app in
-`web/` is unchanged and remains the place for everything the mobile app does not
-cover yet.
+screen asks for the server address, and the app remembers it. It covers the same
+product as the web app in `web/`.
 
 - Expo SDK 58 (React Native 0.88) with Expo Router and TypeScript
 - TanStack Query for data
 - Orval generates the typed API client from `../api/openapi/openapi.json`
 - Money is integer minor units plus an ISO 4217 currency code, never a float
+
+## Features
+
+- **Home** — your net position in your default currency, one row per person with a
+  balance, a settle-up suggestion per row, and settled friends behind a link.
+- **Groups** — create a group, then its expense list, balances and totals, and
+  settings: name, kind, default currency, default split, members, the invite link
+  through the share sheet, archive and delete.
+- **Expenses** — add and edit with any of the six split methods, multiple payers,
+  itemized lines, notes, a receipt photo or PDF, comments and history, and delete
+  with undo. Search filters by group, person, category, kind and dates.
+- **People** — friends with their balances, why a balance exists, settle up with a
+  suggestion or a manual payment, reminders, add and remove friends, and joining a
+  group from an invite link or token.
+- **Activity** — the feed grouped by day with unread state and count, mark read or
+  mark all read, and a tap opens the expense, group or person behind the entry.
+- **Settings** — profile (name and default currency), recurring schedules,
+  Splitwise CSV import with a person mapping step, CSV export through the share
+  sheet, agent connections (create, rename and revoke API keys) with MCP snippets,
+  plus the server address, changing the server and signing out.
 
 ## Requirements
 
@@ -162,7 +181,7 @@ clears the session on a 401. Do not edit the generated files.
 ## Layout
 
 ```
-src/app/                 Expo Router screens (connect, sign-in, tabs, group, expense)
+src/app/                 Expo Router screens (connect, tabs, group, expense, settings)
 src/api/                 custom fetch, query client, API errors
 src/components/          shared UI: text, money, buttons, fields, avatars, lists
 src/generated/api/       Orval client and models (generated)

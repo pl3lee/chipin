@@ -1,0 +1,92 @@
+import { useLocalSearchParams, useRouter } from "expo-router"
+import { View } from "react-native"
+
+import { EmptyState } from "@/components/empty-state"
+import { ErrorNotice } from "@/components/error-notice"
+import { GroupBalances } from "@/components/groups/group-balances"
+import { GroupTotals } from "@/components/groups/group-totals"
+import { ScreenHeader } from "@/components/header"
+import { Screen } from "@/components/screen"
+import { SkeletonList } from "@/components/skeleton"
+import { AppText } from "@/components/text"
+import {
+  useGetV1GroupsByGroupId,
+  useGetV1GroupsByGroupIdBalances,
+  useGetV1Me,
+} from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
+import { describeError } from "@/lib/errors"
+import { isNotFoundError } from "@/lib/group-error"
+
+export default function GroupBalancesScreen() {
+  const router = useRouter()
+  const params = useLocalSearchParams<{ id: string }>()
+  const groupId = typeof params.id === "string" ? params.id : ""
+
+  const meQuery = useGetV1Me()
+  const groupQuery = useGetV1GroupsByGroupId(groupId)
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId)
+
+  const me = successData(meQuery.data?.data)
+  const group = successData(groupQuery.data?.data)
+  const balances = successData(balancesQuery.data?.data)
+  const error = groupQuery.error ?? balancesQuery.error ?? meQuery.error
+
+  const refresh = () => {
+    void Promise.all([
+      groupQuery.refetch(),
+      balancesQuery.refetch(),
+      meQuery.refetch(),
+    ])
+  }
+
+  const isLoading = groupQuery.isLoading || balancesQuery.isLoading
+
+  return (
+    <Screen
+      onRefresh={refresh}
+      refreshing={groupQuery.isFetching || balancesQuery.isFetching}
+    >
+      <ScreenHeader
+        onBack={() => router.back()}
+        subtitle={group?.name}
+        title="Balances & totals"
+      />
+
+      {isLoading ? <SkeletonList rows={3} /> : null}
+
+      {error && !isNotFoundError(error) ? (
+        <ErrorNotice message={describeError(error)} onRetry={refresh} />
+      ) : null}
+
+      {!isLoading && !group ? (
+        <EmptyState
+          actionLabel="Back to groups"
+          body="It may have been deleted, or you are not a member any more."
+          onAction={() => router.replace("/(tabs)/groups")}
+          title="This group is not available"
+        />
+      ) : null}
+
+      {group ? (
+        <>
+          <GroupBalances
+            balances={balances}
+            groupId={groupId}
+            meId={me?.id ?? ""}
+            onRecordPayment={(personId) =>
+              router.push(
+                `/settle-up?groupId=${encodeURIComponent(groupId)}&personId=${encodeURIComponent(personId)}`
+              )
+            }
+          />
+
+          <View style={{ gap: 10 }}>
+            <AppText variant="heading">Totals</AppText>
+            <GroupTotals groupId={groupId} />
+          </View>
+        </>
+      ) : null}
+    </Screen>
+  )
+}

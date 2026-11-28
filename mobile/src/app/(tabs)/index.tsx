@@ -1,176 +1,409 @@
 import { useRouter } from "expo-router"
-import { View } from "react-native"
+import { useState } from "react"
+import { Alert, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
+import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
-import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Money } from "@/components/money"
+import { HeaderAction } from "@/components/people/header-action"
 import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { useGetV1Balances } from "@/generated/api/client"
-import type { Person } from "@/generated/api/model"
+import {
+  useGetV1Balances,
+  useGetV1Groups,
+  useGetV1Me,
+  useGetV1SettleUp,
+} from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import type { CurrencyAmount } from "@/lib/balance"
-import { netSentence, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
+import {
+  type HomeFigures,
+  type HomePerson,
+  type HomeStanding,
+  type HomeSummaryEntry,
+  homeFigures,
+  homePeople,
+  homeStanding,
+  homeSummary,
+} from "@/lib/home"
+import { pluralize } from "@/lib/plural"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
 
-type FriendRow = {
-  balances: CurrencyAmount[]
-  person: Person
+const summaryLabels: Record<HomeSummaryEntry["direction"], string> = {
+  owe: "you owe",
+  owed: "you're owed",
 }
 
-const magnitude = (balances: readonly CurrencyAmount[]) =>
-  balances.reduce((sum, balance) => sum + Math.abs(balance.amountMinor), 0)
+const capitalise = (value: string) =>
+  `${value.charAt(0).toUpperCase()}${value.slice(1)}`
+
+function Headline({
+  figures,
+  standing,
+}: {
+  figures: HomeFigures
+  standing: HomeStanding
+}) {
+  if (standing === "settled") {
+    return <AppText variant="title">You&apos;re all settled up</AppText>
+  }
+
+  if (standing === "even") {
+    return <AppText variant="title">Overall, you&apos;re even</AppText>
+  }
+
+  const converted = figures.converted
+  if (converted) {
+    return (
+      <AppText variant="title">
+        Overall, {converted.netMinor > 0 ? "you're owed" : "you owe"}{" "}
+        <Money
+          amountMinor={Math.abs(converted.netMinor)}
+          currency={converted.currency}
+          tone={converted.netMinor > 0 ? "owed" : "owe"}
+          variant="title"
+        />
+      </AppText>
+    )
+  }
+
+  const nets = figures.rows.filter((row) => row.netMinor !== 0)
+  return (
+    <AppText variant="title">
+      Overall,{" "}
+      {nets.map((row, index) => (
+        <AppText key={row.currency} variant="title">
+          {index > 0 ? " and " : ""}
+          {row.netMinor > 0 ? "you're owed" : "you owe"}{" "}
+          <Money
+            amountMinor={Math.abs(row.netMinor)}
+            currency={row.currency}
+            tone={row.netMinor > 0 ? "owed" : "owe"}
+            variant="title"
+          />
+        </AppText>
+      ))}
+    </AppText>
+  )
+}
+
+function Summary({ entries }: { entries: HomeSummaryEntry[] }) {
+  if (entries.length === 0) {
+    return null
+  }
+
+  return (
+    <AppText tone="muted" variant="small">
+      {entries.map((entry, index) => (
+        <AppText
+          key={`${entry.currency}-${entry.direction}`}
+          tone="muted"
+          variant="small"
+        >
+          {index > 0 ? " · " : ""}
+          {index === 0
+            ? capitalise(summaryLabels[entry.direction])
+            : summaryLabels[entry.direction]}{" "}
+          <Money
+            amountMinor={entry.amountMinor}
+            currency={entry.currency}
+            tone={entry.direction}
+          />
+        </AppText>
+      ))}
+    </AppText>
+  )
+}
+
+function Approximate({ currency }: { currency: string }) {
+  return (
+    <Pressable
+      accessibilityLabel={`Converted to ${currency} at today's rates`}
+      accessibilityRole="button"
+      hitSlop={8}
+      onPress={() =>
+        Alert.alert(`Converted to ${currency}`, "At today's rates.")
+      }
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
+      <AppText tone="muted" variant="small">
+        ≈
+      </AppText>
+    </Pressable>
+  )
+}
+
+function PersonRow({
+  entry,
+  onOpen,
+  onSettle,
+}: {
+  entry: HomePerson
+  onOpen: () => void
+  onSettle: () => void
+}) {
+  const { colors } = useTheme()
+  const name = entry.person.name.trim() || "Someone"
+
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: 10,
+        paddingVertical: 10,
+      }}
+    >
+      <Pressable
+        accessibilityHint="Opens this person"
+        accessibilityRole="button"
+        onPress={onOpen}
+        style={({ pressed }) => ({
+          alignItems: "center",
+          flex: 1,
+          flexDirection: "row",
+          gap: 12,
+          opacity: pressed ? 0.65 : 1,
+        })}
+      >
+        <Avatar
+          id={entry.person.id}
+          isPlaceholder={entry.person.is_placeholder}
+          name={entry.person.name}
+        />
+        <View style={{ flex: 1, gap: 3 }}>
+          <AppText numberOfLines={1} variant="heading">
+            {name}
+          </AppText>
+          {entry.balances.map((balance) => (
+            <AppText key={balance.currency} variant="small">
+              <AppText tone="muted" variant="small">
+                {balance.amountMinor > 0 ? "owes you " : "you owe "}
+              </AppText>
+              <Money
+                amountMinor={Math.abs(balance.amountMinor)}
+                currency={balance.currency}
+                tone={balance.amountMinor > 0 ? "owed" : "owe"}
+              />
+            </AppText>
+          ))}
+          {entry.via.length > 0 ? (
+            <AppText tone="muted" variant="caption">
+              via {entry.via.join(", ")}
+            </AppText>
+          ) : null}
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityLabel={`Settle up with ${name}`}
+        accessibilityRole="button"
+        onPress={onSettle}
+        style={({ pressed }) => ({
+          borderColor: colors.border,
+          borderRadius: radii.pill,
+          borderWidth: 1,
+          opacity: pressed ? 0.65 : 1,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+        })}
+      >
+        <AppText tone="accent" variant="small">
+          Settle up
+        </AppText>
+      </Pressable>
+    </View>
+  )
+}
 
 export default function HomeScreen() {
   const router = useRouter()
+  const [settledOpen, setSettledOpen] = useState(false)
+
+  const meQuery = useGetV1Me()
   const balancesQuery = useGetV1Balances()
+  const settleUpQuery = useGetV1SettleUp()
+  const groupsQuery = useGetV1Groups({ include_archived: false })
+
+  const me = successData(meQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
+  const groups = successData(groupsQuery.data?.data)?.groups ?? []
+  const suggestions = successData(settleUpQuery.data?.data)?.suggestions
+  const friends = balances?.friends ?? []
+  const meId = me?.id ?? ""
 
-  const totals = (balances?.totals ?? []).filter(
-    (total) =>
-      total.net_minor !== 0 ||
-      total.i_owe_minor !== 0 ||
-      total.owed_to_me_minor !== 0
-  )
+  const figures = homeFigures(balances)
+  const people = homePeople(friends, suggestions, groups, meId)
+  const standing = homeStanding(figures, people)
+  const summary = homeSummary(figures)
+  const loading =
+    balancesQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
+  const firstRun = groups.length === 0 && friends.length === 0
 
-  const friends: FriendRow[] = (balances?.friends ?? [])
-    .map((friend) => ({
-      balances: outstandingBalances(friend.balances),
-      person: friend.person,
-    }))
-    .filter((friend) => friend.balances.length > 0)
-    .sort((left, right) => magnitude(right.balances) - magnitude(left.balances))
-
-  const settled = totals.length === 0 && friends.length === 0
+  const refresh = () => {
+    void Promise.all([
+      balancesQuery.refetch(),
+      settleUpQuery.refetch(),
+      groupsQuery.refetch(),
+      meQuery.refetch(),
+    ])
+  }
 
   return (
     <Screen
-      onRefresh={() => void balancesQuery.refetch()}
-      refreshing={balancesQuery.isFetching}
+      onRefresh={refresh}
+      refreshing={
+        balancesQuery.isFetching ||
+        settleUpQuery.isFetching ||
+        groupsQuery.isFetching
+      }
     >
-      <ScreenHeader title="Home" />
+      <ScreenHeader
+        right={
+          <View style={{ flexDirection: "row", gap: 4 }}>
+            <HeaderAction
+              accessibilityLabel="Search expenses"
+              name="search-outline"
+              onPress={() => router.push("/expenses")}
+            />
+            <HeaderAction
+              accessibilityLabel="Add expense"
+              name="add"
+              onPress={() => router.push("/expense/new")}
+            />
+          </View>
+        }
+        title="Home"
+      />
 
-      {balancesQuery.isLoading ? <SkeletonList rows={4} /> : null}
+      {loading ? <SkeletonList rows={4} /> : null}
 
       {balancesQuery.error ? (
         <ErrorNotice
           message={describeError(balancesQuery.error)}
-          onRetry={() => void balancesQuery.refetch()}
+          onRetry={refresh}
         />
       ) : null}
 
-      {!balancesQuery.isLoading && !balancesQuery.error && settled ? (
-        <EmptyState
-          actionLabel="Go to groups"
-          body="Add an expense in a group and it shows up here."
-          onAction={() => router.navigate("/(tabs)/groups")}
-          title="You're all settled up."
-        />
+      {!loading && !balancesQuery.error && firstRun ? (
+        <View style={{ gap: 14 }}>
+          <AppText tone="muted">
+            Add a group or an expense and ChipIn keeps track of who owes whom.
+          </AppText>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Button
+              label="New group"
+              onPress={() => router.push("/group/new")}
+              style={{ flex: 1 }}
+              variant="secondary"
+            />
+            <Button
+              label="Add expense"
+              onPress={() => router.push("/expense/new")}
+              style={{ flex: 1 }}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={8}
+            onPress={() => router.push("/(tabs)/settings")}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          >
+            <AppText
+              style={{ textDecorationLine: "underline" }}
+              tone="muted"
+              variant="small"
+            >
+              Import a Splitwise CSV
+            </AppText>
+          </Pressable>
+        </View>
       ) : null}
 
-      {!settled && totals.length > 0 ? (
-        <View style={{ gap: 18 }}>
-          {totals.map((total) => (
-            <View key={total.currency} style={{ gap: 4 }}>
-              <View
-                style={{
-                  alignItems: "baseline",
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: 8,
-                }}
-              >
-                <AppText variant="title">
-                  {netSentence(total.net_minor)}
-                </AppText>
-                {total.net_minor !== 0 ? (
-                  <Money
-                    amountMinor={Math.abs(total.net_minor)}
-                    currency={total.currency}
-                    tone={total.net_minor > 0 ? "owed" : "owe"}
-                    variant="moneyLarge"
-                  />
-                ) : null}
-              </View>
-              {total.i_owe_minor !== 0 && total.owed_to_me_minor !== 0 ? (
-                <AppText tone="muted" variant="small">
-                  {total.i_owe_minor !== 0 ? (
-                    <>
-                      You owe{" "}
-                      <Money
-                        amountMinor={total.i_owe_minor}
-                        currency={total.currency}
-                        tone="owe"
-                      />
-                    </>
-                  ) : null}
-                  {total.i_owe_minor !== 0 && total.owed_to_me_minor !== 0
-                    ? " · "
-                    : ""}
-                  {total.owed_to_me_minor !== 0 ? (
-                    <>
-                      you are owed{" "}
-                      <Money
-                        amountMinor={total.owed_to_me_minor}
-                        currency={total.currency}
-                        tone="owed"
-                      />
-                    </>
-                  ) : null}
-                </AppText>
-              ) : null}
+      {!loading && !firstRun ? (
+        <View style={{ gap: 6 }}>
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Headline figures={figures} standing={standing} />
+            </View>
+            {figures.converted && figures.mixedCurrencies ? (
+              <Approximate currency={figures.converted.currency} />
+            ) : null}
+          </View>
+          <Summary entries={summary} />
+        </View>
+      ) : null}
+
+      {!loading && !firstRun && people.active.length > 0 ? (
+        <View>
+          {people.active.map((entry, index) => (
+            <View key={entry.person.id}>
+              {index > 0 ? <Divider /> : null}
+              <PersonRow
+                entry={entry}
+                onOpen={() => router.push(`/friend/${entry.person.id}`)}
+                onSettle={() =>
+                  router.push({
+                    pathname: "/settle-up",
+                    params: { personId: entry.person.id },
+                  })
+                }
+              />
             </View>
           ))}
         </View>
       ) : null}
 
-      {friends.length > 0 ? (
-        <View style={{ gap: 10 }}>
-          <AppText variant="heading">People</AppText>
-          <View>
-            {friends.map((friend, index) => (
-              <View key={friend.person.id}>
-                <View
-                  style={{
+      {!loading && !firstRun && people.settled.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: settledOpen }}
+            hitSlop={8}
+            onPress={() => setSettledOpen((open) => !open)}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          >
+            <AppText
+              style={{ textDecorationLine: "underline" }}
+              tone="muted"
+              variant="small"
+            >
+              {settledOpen
+                ? "Hide settled friends"
+                : `Show ${pluralize(people.settled.length, "settled friend")}`}
+            </AppText>
+          </Pressable>
+          {settledOpen
+            ? people.settled.map((person) => (
+                <Pressable
+                  accessibilityHint="Opens this person"
+                  accessibilityRole="button"
+                  key={person.id}
+                  onPress={() => router.push(`/friend/${person.id}`)}
+                  style={({ pressed }) => ({
                     alignItems: "center",
                     flexDirection: "row",
-                    gap: 12,
-                    paddingVertical: 14,
-                  }}
+                    gap: 10,
+                    opacity: pressed ? 0.6 : 1,
+                    paddingVertical: 4,
+                  })}
                 >
                   <Avatar
-                    id={friend.person.id}
-                    isPlaceholder={friend.person.is_placeholder}
-                    name={friend.person.name}
+                    id={person.id}
+                    isPlaceholder={person.is_placeholder}
+                    name={person.name}
+                    size={28}
                   />
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <AppText variant="heading">
-                      {friend.person.name.trim() || "Someone"}
-                    </AppText>
-                    {friend.balances.map((balance) => (
-                      <AppText
-                        key={balance.currency}
-                        tone="muted"
-                        variant="small"
-                      >
-                        {balance.amountMinor > 0 ? "owes you " : "you owe "}
-                        <Money
-                          amountMinor={Math.abs(balance.amountMinor)}
-                          currency={balance.currency}
-                          tone={balance.amountMinor > 0 ? "owed" : "owe"}
-                        />
-                      </AppText>
-                    ))}
-                  </View>
-                </View>
-                {index < friends.length - 1 ? <Divider /> : null}
-              </View>
-            ))}
-          </View>
+                  <AppText tone="muted" variant="small">
+                    {person.name}
+                  </AppText>
+                </Pressable>
+              ))
+            : null}
         </View>
       ) : null}
     </Screen>

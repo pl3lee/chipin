@@ -1,33 +1,42 @@
+import { useQueryClient } from "@tanstack/react-query"
+import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { View } from "react-native"
+import { useState } from "react"
+import { Pressable, Share, View } from "react-native"
 
-import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
-import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseRow } from "@/components/expense-row"
+import { ActionSheet } from "@/components/groups/action-sheet"
+import { GroupKindIcon } from "@/components/groups/group-kind-icon"
+import { GroupPosition } from "@/components/groups/group-position"
+import { GroupTotals } from "@/components/groups/group-totals"
 import { ScreenHeader } from "@/components/header"
-import { Money } from "@/components/money"
 import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
-import { AppText } from "@/components/text"
+import { AppText, type TextTone } from "@/components/text"
 import {
   useGetV1Expenses,
   useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
   useGetV1Me,
+  usePostV1GroupsByGroupIdArchive,
+  usePostV1GroupsByGroupIdUnarchive,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
-import { displayName } from "@/lib/person"
+import { groupDebts } from "@/lib/group-debts"
+import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
+import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 export default function GroupDetailScreen() {
   const router = useRouter()
   const { colors } = useTheme()
+  const queryClient = useQueryClient()
   const params = useLocalSearchParams<{ id: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
 
@@ -35,14 +44,21 @@ export default function GroupDetailScreen() {
   const groupQuery = useGetV1GroupsByGroupId(groupId)
   const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId)
   const expensesQuery = useGetV1Expenses({ group_id: groupId, limit: "50" })
+  const archive = usePostV1GroupsByGroupIdArchive()
+  const unarchive = usePostV1GroupsByGroupIdUnarchive()
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
   const group = successData(groupQuery.data?.data)
   const groupBalances = successData(balancesQuery.data?.data)
-  const expensesData = successData(expensesQuery.data?.data)
-  const expenses = expensesData?.expenses ?? []
+  const expenses = successData(expensesQuery.data?.data)?.expenses ?? []
   const members = group?.members ?? []
+
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [message, setMessage] = useState<{
+    text: string
+    tone: TextTone
+  } | null>(null)
 
   const error =
     groupQuery.error ??
@@ -59,21 +75,80 @@ export default function GroupDetailScreen() {
     ])
   }
 
-  const myLines = outstandingBalances(
-    (groupBalances?.members ?? []).find((member) => member.person.id === meId)
-      ?.balances
-  )
+  const copyInvite = async () => {
+    if (!group) {
+      return
+    }
 
-  const myDebts = (groupBalances?.debts ?? []).filter(
-    (debt) => debt.from.id === meId || debt.to.id === meId
-  )
+    setMessage(null)
+    try {
+      await Clipboard.setStringAsync(group.invite_url)
+      setMessage({ text: "Invite link copied.", tone: "muted" })
+    } catch {
+      setMessage({
+        text: "Could not copy the link. Open Settings to copy it.",
+        tone: "owe",
+      })
+    }
+  }
 
-  const memberLines = (groupBalances?.members ?? [])
-    .map((member) => ({
-      balances: outstandingBalances(member.balances),
-      person: member.person,
-    }))
-    .filter((member) => member.balances.length > 0)
+  const shareInvite = async () => {
+    if (!group) {
+      return
+    }
+
+    setMessage(null)
+    try {
+      await Share.share({ message: group.invite_url })
+    } catch (shareError) {
+      setMessage({ text: groupErrorMessage(shareError), tone: "owe" })
+    }
+  }
+
+  const setArchived = async (archived: boolean) => {
+    if (!group) {
+      return
+    }
+
+    setMessage(null)
+    try {
+      if (archived) {
+        await archive.mutateAsync({ groupId: group.id })
+      } else {
+        await unarchive.mutateAsync({ groupId: group.id })
+      }
+      void queryClient.invalidateQueries()
+      setMessage({
+        text: archived ? "Group archived." : "Group unarchived.",
+        tone: "muted",
+      })
+    } catch (archiveError) {
+      setMessage({ text: groupErrorMessage(archiveError), tone: "owe" })
+    }
+  }
+
+  const menuActions = group
+    ? [
+        {
+          label: "Balances & totals",
+          onPress: () => router.push(`/group/${group.id}/balances`),
+        },
+        {
+          label: "Settings",
+          onPress: () => router.push(`/group/${group.id}/settings`),
+        },
+        { label: "Copy invite link", onPress: () => void copyInvite() },
+        { label: "Share invite link", onPress: () => void shareInvite() },
+        group.archived_at
+          ? {
+              label: "Unarchive group",
+              onPress: () => void setArchived(false),
+            }
+          : { label: "Archive group", onPress: () => void setArchived(true) },
+      ]
+    : []
+
+  const isLoading = groupQuery.isLoading || balancesQuery.isLoading
 
   return (
     <Screen
@@ -86,164 +161,144 @@ export default function GroupDetailScreen() {
     >
       <ScreenHeader
         onBack={() => router.back()}
-        subtitle={
-          members.length > 0
-            ? pluralize(members.length, "person", "people")
-            : undefined
+        right={
+          group ? (
+            <Pressable
+              accessibilityLabel="More group actions"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => setMenuOpen(true)}
+              style={({ pressed }) => ({
+                alignItems: "center",
+                height: 44,
+                justifyContent: "center",
+                opacity: pressed ? 0.6 : 1,
+                width: 44,
+              })}
+            >
+              <AppText variant="title">⋯</AppText>
+            </Pressable>
+          ) : undefined
         }
         title={group?.name ?? "Group"}
       />
 
-      {groupQuery.isLoading || balancesQuery.isLoading ? (
-        <SkeletonList rows={3} />
+      {group ? (
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+          <GroupKindIcon kind={group.kind} size="sm" />
+          <AppText style={{ flex: 1 }} tone="muted" variant="small">
+            {groupKind(group.kind).label} ·{" "}
+            {pluralize(members.length, "person", "people")}
+            {group.archived_at ? " · Archived" : ""}
+          </AppText>
+        </View>
       ) : null}
 
-      {error ? (
+      {isLoading ? <SkeletonList rows={3} /> : null}
+
+      {error && !isNotFoundError(error) ? (
         <ErrorNotice message={describeError(error)} onRetry={refresh} />
       ) : null}
 
-      {group && groupBalances ? (
-        <View style={{ gap: 8 }}>
-          {myDebts.length > 0 ? (
-            myDebts.slice(0, 3).map((debt) => (
-              <AppText
-                key={`${debt.from.id}-${debt.to.id}-${debt.currency}`}
-                variant="body"
-              >
-                {debt.from.id === meId ? "You owe " : ""}
-                {debt.from.id === meId
-                  ? displayName(debt.to, meId)
-                  : displayName(debt.from, meId)}
-                {debt.to.id === meId ? " owes you " : " "}
-                <Money
-                  amountMinor={debt.amount_minor}
-                  currency={debt.currency}
-                  tone={debt.from.id === meId ? "owe" : "owed"}
-                />
-              </AppText>
-            ))
-          ) : myLines.length > 0 ? (
-            myLines.map((balance) => (
-              <AppText key={balance.currency} variant="body">
-                {balance.amountMinor > 0 ? "You are owed " : "You owe "}
-                <Money
-                  amountMinor={Math.abs(balance.amountMinor)}
-                  currency={balance.currency}
-                  tone={balance.amountMinor > 0 ? "owed" : "owe"}
-                />
-              </AppText>
-            ))
-          ) : (
-            <AppText tone="muted">You're settled up in this group.</AppText>
-          )}
-          {myDebts.length > 3 ? (
-            <AppText tone="muted" variant="small">
-              and {myDebts.length - 3} more
+      {!isLoading && !group ? (
+        <EmptyState
+          actionLabel="Back to groups"
+          body="It may have been deleted, or you are not a member any more."
+          onAction={() => router.replace("/(tabs)/groups")}
+          title="This group is not available"
+        />
+      ) : null}
+
+      {group ? (
+        <>
+          <GroupPosition
+            debts={groupDebts(groupBalances?.debts)}
+            meId={meId}
+            onShowAll={() => router.push(`/group/${group.id}/balances`)}
+          />
+
+          <Button
+            label="Add expense"
+            onPress={() =>
+              router.push(
+                `/expense/new?groupId=${encodeURIComponent(group.id)}`
+              )
+            }
+          />
+
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Button
+              label="Settle up"
+              onPress={() =>
+                router.push(
+                  `/settle-up?groupId=${encodeURIComponent(group.id)}`
+                )
+              }
+              style={{ flex: 1 }}
+              variant="secondary"
+            />
+            <Button
+              label="Search"
+              onPress={() =>
+                router.push(`/expenses?groupId=${encodeURIComponent(group.id)}`)
+              }
+              style={{ flex: 1 }}
+              variant="secondary"
+            />
+          </View>
+
+          {message ? (
+            <AppText tone={message.tone} variant="small">
+              {message.text}
             </AppText>
           ) : null}
-        </View>
-      ) : null}
 
-      <Button
-        disabled={!group || !me}
-        label="Add expense"
-        onPress={() => router.push(`/group/${groupId}/expense`)}
-      />
-
-      {groupBalances ? (
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderColor: colors.border,
-            borderRadius: 12,
-            borderWidth: 1,
-            overflow: "hidden",
-          }}
-        >
-          <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>
-            <AppText variant="heading">Balances</AppText>
+          <View style={{ gap: 10 }}>
+            <AppText variant="heading">Totals</AppText>
+            <GroupTotals compact groupId={group.id} />
           </View>
-          {memberLines.length === 0 ? (
-            <AppText style={{ padding: 16 }} tone="muted" variant="small">
-              Everyone is settled up.
-            </AppText>
-          ) : (
-            memberLines.map((member, index) => (
-              <View key={member.person.id}>
-                <View
-                  style={{
-                    alignItems: "center",
-                    flexDirection: "row",
-                    gap: 12,
-                    padding: 14,
-                  }}
-                >
-                  <Avatar
-                    id={member.person.id}
-                    isPlaceholder={member.person.is_placeholder}
-                    name={member.person.name}
-                  />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <AppText variant="heading">
-                      {displayName(member.person, meId)}
-                    </AppText>
-                    {member.balances.map((balance) => (
-                      <AppText
-                        key={balance.currency}
-                        tone="muted"
-                        variant="small"
-                      >
-                        {balance.amountMinor > 0
-                          ? member.person.id === meId
-                            ? "you are owed "
-                            : "is owed "
-                          : member.person.id === meId
-                            ? "you owe "
-                            : "owes "}
-                        <Money
-                          amountMinor={Math.abs(balance.amountMinor)}
-                          currency={balance.currency}
-                          tone={balance.amountMinor > 0 ? "owed" : "owe"}
-                        />
-                      </AppText>
-                    ))}
+
+          <View style={{ gap: 10 }}>
+            <AppText variant="heading">Expenses</AppText>
+            {expensesQuery.isLoading ? <SkeletonList rows={2} /> : null}
+            {!expensesQuery.isLoading && expenses.length === 0 ? (
+              <EmptyState
+                body="Add the first one for this group."
+                title="No expenses yet."
+              />
+            ) : null}
+            {expenses.length > 0 ? (
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  borderRadius: radii.card,
+                  borderWidth: 1,
+                  overflow: "hidden",
+                }}
+              >
+                {expenses.map((expense, index) => (
+                  <View key={expense.id}>
+                    {index > 0 ? (
+                      <View
+                        style={{ backgroundColor: colors.border, height: 1 }}
+                      />
+                    ) : null}
+                    <ExpenseRow expense={expense} meId={meId} />
                   </View>
-                </View>
-                {index < memberLines.length - 1 ? <Divider /> : null}
+                ))}
               </View>
-            ))
-          )}
-        </View>
+            ) : null}
+          </View>
+        </>
       ) : null}
 
-      <View style={{ gap: 10 }}>
-        <AppText variant="heading">Expenses</AppText>
-        {expensesQuery.isLoading ? <SkeletonList rows={2} /> : null}
-        {expensesData && expenses.length === 0 ? (
-          <EmptyState
-            body="Add the first one from this screen."
-            title="No expenses yet."
-          />
-        ) : null}
-        {expenses.length > 0 ? (
-          <View
-            style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: 12,
-              borderWidth: 1,
-              overflow: "hidden",
-            }}
-          >
-            {expenses.map((expense, index) => (
-              <View key={expense.id}>
-                <ExpenseRow expense={expense} meId={meId} />
-                {index < expenses.length - 1 ? <Divider /> : null}
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </View>
+      <ActionSheet
+        actions={menuActions}
+        onClose={() => setMenuOpen(false)}
+        title={group?.name}
+        visible={menuOpen}
+      />
     </Screen>
   )
 }

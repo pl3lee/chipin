@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest"
+
+import type { FriendBalanceResponseBody } from "@/generated/api/model"
+
+import {
+  friendBalanceClaims,
+  friendBalanceLines,
+  outstandingMoney,
+} from "./friend-balance"
+
+const person = {
+  avatar_url: "",
+  email: null,
+  id: "01a2170c-a600-7820-9233-aa834afaa0f4",
+  is_placeholder: false,
+  name: "Sam Rivera",
+}
+
+const body = (
+  overrides: Partial<FriendBalanceResponseBody>
+): FriendBalanceResponseBody => ({
+  balances: [],
+  direct: [],
+  groups: [],
+  person,
+  ...overrides,
+})
+
+describe("outstandingMoney", () => {
+  it("drops zero balances in every currency", () => {
+    expect(
+      outstandingMoney([
+        { amount_minor: 0, currency: "USD" },
+        { amount_minor: 1200, currency: "EUR" },
+      ])
+    ).toEqual([{ amount_minor: 1200, currency: "EUR" }])
+    expect(outstandingMoney(null)).toEqual([])
+  })
+})
+
+describe("friendBalanceClaims", () => {
+  it("puts what they owe me before what I owe them", () => {
+    expect(
+      friendBalanceClaims([
+        { amount_minor: -78031, currency: "USD" },
+        { amount_minor: 0, currency: "JPY" },
+        { amount_minor: 12773, currency: "EUR" },
+      ])
+    ).toEqual([
+      { amountMinor: 12773, currency: "EUR", direction: "owed" },
+      { amountMinor: -78031, currency: "USD", direction: "owe" },
+    ])
+  })
+
+  it("has no claims when everything is settled", () => {
+    expect(friendBalanceClaims([{ amount_minor: 0, currency: "USD" }])).toEqual(
+      []
+    )
+  })
+})
+
+describe("friendBalanceLines", () => {
+  it("lists groups with money in them and the direct line", () => {
+    const lines = friendBalanceLines(
+      body({
+        direct: [{ amount_minor: -500, currency: "USD" }],
+        groups: [
+          {
+            balances: [{ amount_minor: 154500, currency: "USD" }],
+            group_id: "g1",
+            group_name: "Lisbon trip",
+          },
+          {
+            balances: [{ amount_minor: 0, currency: "USD" }],
+            group_id: "g2",
+            group_name: "Maple Street",
+          },
+        ],
+      })
+    )
+
+    expect(
+      lines.map((line) => [line.groupId, line.groupName, line.balances])
+    ).toEqual([
+      ["g1", "Lisbon trip", [{ amount_minor: 154500, currency: "USD" }]],
+      [null, null, [{ amount_minor: -500, currency: "USD" }]],
+    ])
+  })
+
+  it("has no lines when everything is settled", () => {
+    expect(
+      friendBalanceLines(
+        body({
+          direct: [{ amount_minor: 0, currency: "USD" }],
+          groups: [
+            {
+              balances: [{ amount_minor: 0, currency: "USD" }],
+              group_id: "g1",
+              group_name: "Lisbon trip",
+            },
+          ],
+        })
+      )
+    ).toEqual([])
+  })
+})

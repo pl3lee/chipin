@@ -1,0 +1,269 @@
+import { Ionicons } from "@expo/vector-icons"
+import { useQueryClient } from "@tanstack/react-query"
+import { useLocalSearchParams, useRouter } from "expo-router"
+import { useState } from "react"
+import { Pressable, View } from "react-native"
+import { Avatar } from "@/components/avatar"
+import { Button } from "@/components/button"
+import { EmptyState } from "@/components/empty-state"
+import { ErrorNotice } from "@/components/error-notice"
+import { GroupKindIcon } from "@/components/groups/group-kind-icon"
+import { ScreenHeader } from "@/components/header"
+import { Screen } from "@/components/screen"
+import { SkeletonList } from "@/components/skeleton"
+import { AppText } from "@/components/text"
+import {
+  useGetV1Groups,
+  useGetV1InvitesByToken,
+  useGetV1Me,
+  usePostV1InvitesByTokenAccept,
+} from "@/generated/api/client"
+import type { Person } from "@/generated/api/model"
+import { successData } from "@/lib/api-response"
+import { describeError } from "@/lib/errors"
+import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
+import { pluralize } from "@/lib/plural"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+const NEW_PERSON = "new"
+
+const ClaimOption = ({
+  active,
+  description,
+  icon = false,
+  label,
+  onPress,
+  person,
+}: {
+  active: boolean
+  description: string
+  icon?: boolean
+  label: string
+  onPress: () => void
+  person?: Person
+}) => {
+  const { colors } = useTheme()
+
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: active }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        backgroundColor: active ? colors.accentSoft : colors.card,
+        borderColor: active ? colors.accent : colors.border,
+        borderRadius: radii.control,
+        borderWidth: 1,
+        flexDirection: "row",
+        gap: 10,
+        minHeight: 60,
+        opacity: pressed ? 0.7 : 1,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+      })}
+    >
+      <Ionicons
+        color={active ? colors.accent : colors.muted}
+        name={active ? "radio-button-on" : "radio-button-off"}
+        size={20}
+      />
+      {person ? (
+        <Avatar id={person.id} isPlaceholder name={person.name} size={30} />
+      ) : icon ? (
+        <View
+          style={{
+            alignItems: "center",
+            borderColor: colors.border,
+            borderRadius: 15,
+            borderStyle: "dashed",
+            borderWidth: 1,
+            height: 30,
+            justifyContent: "center",
+            width: 30,
+          }}
+        >
+          <Ionicons color={colors.muted} name="person-add" size={14} />
+        </View>
+      ) : null}
+      <View style={{ flex: 1 }}>
+        <AppText numberOfLines={1} variant="small">
+          {label}
+        </AppText>
+        <AppText numberOfLines={1} tone="muted" variant="caption">
+          {description}
+        </AppText>
+      </View>
+    </Pressable>
+  )
+}
+
+export default function JoinTokenScreen() {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const params = useLocalSearchParams<{ token: string | string[] }>()
+  const token = Array.isArray(params.token)
+    ? (params.token[0] ?? "")
+    : (params.token ?? "")
+
+  const inviteQuery = useGetV1InvitesByToken(token, {
+    query: { enabled: token.length > 0, retry: false },
+  })
+  const groupsQuery = useGetV1Groups({})
+  const meQuery = useGetV1Me()
+  const accept = usePostV1InvitesByTokenAccept()
+
+  const leave = () => {
+    if (router.canGoBack()) {
+      router.back()
+      return
+    }
+    router.replace("/(tabs)/groups")
+  }
+
+  const [claimPersonId, setClaimPersonId] = useState(NEW_PERSON)
+  const [error, setError] = useState<string | null>(null)
+  const [joining, setJoining] = useState(false)
+
+  const invite = successData(inviteQuery.data?.data)
+  const group = invite?.group ?? null
+  const claimable = invite?.claimable ?? []
+  const myGroups = successData(groupsQuery.data?.data)?.groups ?? []
+  const me = successData(meQuery.data?.data)
+  const alreadyMember = group
+    ? myGroups.some((entry) => entry.id === group.id)
+    : false
+
+  const join = async () => {
+    setError(null)
+    setJoining(true)
+    try {
+      const response = await accept.mutateAsync({
+        data:
+          claimPersonId === NEW_PERSON
+            ? {}
+            : { claim_person_id: claimPersonId },
+        token,
+      })
+      if (response.status !== 200) {
+        throw new Error("Could not join this group.")
+      }
+
+      void queryClient.invalidateQueries()
+      router.replace(`/group/${response.data.id}`)
+    } catch (joinError) {
+      setError(groupErrorMessage(joinError))
+    } finally {
+      setJoining(false)
+    }
+  }
+
+  const signedInAs = me?.email ?? me?.name ?? "your ChipIn account"
+  const isLoading = inviteQuery.isLoading || groupsQuery.isLoading
+  const notFound =
+    inviteQuery.data?.status === 404 || isNotFoundError(inviteQuery.error)
+  const loadError = inviteQuery.error && !notFound ? inviteQuery.error : null
+
+  return (
+    <Screen>
+      <ScreenHeader onBack={leave} title="Join a group" />
+
+      {isLoading ? <SkeletonList rows={2} /> : null}
+
+      {notFound ? (
+        <EmptyState
+          actionLabel="Go to your groups"
+          body="The link may have been rotated, or the group was deleted. Ask for a fresh invite link."
+          onAction={() => router.replace("/(tabs)/groups")}
+          title="This invite link is not valid"
+        />
+      ) : null}
+
+      {loadError ? (
+        <ErrorNotice
+          message={describeError(
+            loadError,
+            "That invite link could not be opened."
+          )}
+          onRetry={() => void inviteQuery.refetch()}
+        />
+      ) : null}
+
+      {group ? (
+        <>
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
+            <GroupKindIcon kind={group.kind} size="lg" />
+            <View style={{ flex: 1 }}>
+              <AppText numberOfLines={2} variant="title">
+                Join {group.name}
+              </AppText>
+              <AppText tone="muted" variant="small">
+                {pluralize(group.member_count, "member")}
+              </AppText>
+            </View>
+          </View>
+
+          {alreadyMember ? (
+            <View style={{ gap: 8 }}>
+              <AppText variant="body">
+                You are already a member of {group.name}.
+              </AppText>
+              <AppText tone="muted" variant="small">
+                You do not need to accept this invite again.
+              </AppText>
+              <Button
+                label={`Open ${group.name}`}
+                onPress={() => router.replace(`/group/${group.id}`)}
+              />
+            </View>
+          ) : (
+            <View style={{ gap: 12 }}>
+              {claimable.length > 0 ? (
+                <View style={{ gap: 8 }}>
+                  <AppText variant="body">Are you one of these people?</AppText>
+                  <AppText tone="muted" variant="small">
+                    Claiming keeps their expenses and balances.
+                  </AppText>
+                  {claimable.map((person) => (
+                    <ClaimOption
+                      active={claimPersonId === person.id}
+                      description={person.email ?? "Placeholder in this group"}
+                      key={person.id}
+                      label={`I am ${person.name}`}
+                      onPress={() => setClaimPersonId(person.id)}
+                      person={person}
+                    />
+                  ))}
+                  <ClaimOption
+                    active={claimPersonId === NEW_PERSON}
+                    description={`Join as ${signedInAs}`}
+                    icon
+                    label="No, I'm new"
+                    onPress={() => setClaimPersonId(NEW_PERSON)}
+                  />
+                </View>
+              ) : (
+                <AppText tone="muted" variant="small">
+                  You will join as {signedInAs}.
+                </AppText>
+              )}
+
+              {error ? (
+                <AppText tone="owe" variant="small">
+                  {error}
+                </AppText>
+              ) : null}
+
+              <Button
+                disabled={joining}
+                label={joining ? "Joining…" : `Join ${group.name}`}
+                onPress={() => void join()}
+              />
+            </View>
+          )}
+        </>
+      ) : null}
+    </Screen>
+  )
+}

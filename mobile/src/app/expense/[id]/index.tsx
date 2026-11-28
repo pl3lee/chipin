@@ -1,0 +1,366 @@
+import { Ionicons } from "@expo/vector-icons"
+import { useQueryClient } from "@tanstack/react-query"
+import { useLocalSearchParams, useRouter } from "expo-router"
+import { useState } from "react"
+import {
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+} from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+
+import { Divider } from "@/components/divider"
+import { EmptyState } from "@/components/empty-state"
+import { ErrorNotice } from "@/components/error-notice"
+import { CommentsSection } from "@/components/expense-detail/comments-section"
+import { ExpenseActions } from "@/components/expense-detail/expense-actions"
+import { ExpenseSummary } from "@/components/expense-detail/expense-summary"
+import { HistorySection } from "@/components/expense-detail/history-section"
+import { ItemsSection } from "@/components/expense-detail/items-section"
+import { PayersSection } from "@/components/expense-detail/payers-section"
+import { ReceiptSection } from "@/components/expense-detail/receipt-section"
+import { RecurrenceSection } from "@/components/expense-detail/recurrence-section"
+import { DetailSection } from "@/components/expense-detail/section"
+import { SharesSection } from "@/components/expense-detail/shares-section"
+import { SkeletonList } from "@/components/skeleton"
+import { AppText } from "@/components/text"
+import {
+  postV1ExpensesByExpenseIdRestore,
+  useDeleteV1ExpensesByExpenseId,
+  useDeleteV1ExpensesByExpenseIdCommentsByCommentId,
+  useDeleteV1RecurringByScheduleId,
+  useGetV1ExpensesByExpenseId,
+  useGetV1ExpensesByExpenseIdComments,
+  useGetV1ExpensesByExpenseIdHistory,
+  useGetV1Me,
+  useGetV1Recurring,
+  usePostV1ExpensesByExpenseIdComments,
+  usePostV1ExpensesByExpenseIdRestore,
+} from "@/generated/api/client"
+import type { CommentBody } from "@/generated/api/model"
+import { successData } from "@/lib/api-response"
+import { describeError } from "@/lib/errors"
+import { createdViaAgent } from "@/lib/expense-detail"
+import { useTheme } from "@/theme/use-theme"
+
+export default function ExpenseDetailScreen() {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const { colors } = useTheme()
+  const params = useLocalSearchParams<{ id: string }>()
+  const expenseId = typeof params.id === "string" ? params.id : ""
+
+  const meQuery = useGetV1Me()
+  const expenseQuery = useGetV1ExpensesByExpenseId(expenseId)
+  const commentsQuery = useGetV1ExpensesByExpenseIdComments(expenseId)
+  const historyQuery = useGetV1ExpensesByExpenseIdHistory(expenseId)
+  const recurringQuery = useGetV1Recurring()
+
+  const addComment = usePostV1ExpensesByExpenseIdComments()
+  const removeComment = useDeleteV1ExpensesByExpenseIdCommentsByCommentId()
+  const removeExpense = useDeleteV1ExpensesByExpenseId()
+  const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
+  const stopRecurring = useDeleteV1RecurringByScheduleId()
+
+  const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
+  const [refreshing, setRefreshing] = useState(false)
+
+  const me = successData(meQuery.data?.data)
+  const meId = me?.id ?? ""
+  const expense = successData(expenseQuery.data?.data)
+  const serverComments = successData(commentsQuery.data?.data)?.comments ?? []
+  const comments = [...serverComments, ...pendingComments]
+  const activities = successData(historyQuery.data?.data)?.activities ?? []
+  const schedule = (
+    successData(recurringQuery.data?.data)?.schedules ?? []
+  ).find((candidate) => candidate.id === expense?.recurring_schedule_id)
+  const error = expenseQuery.error ?? meQuery.error
+  const loading = expenseQuery.isLoading || meQuery.isLoading
+
+  const refresh = async () => {
+    setRefreshing(true)
+    try {
+      await Promise.all([
+        expenseQuery.refetch(),
+        commentsQuery.refetch(),
+        historyQuery.refetch(),
+        recurringQuery.refetch(),
+        meQuery.refetch(),
+      ])
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const goBack = () => {
+    if (router.canGoBack()) {
+      router.back()
+    } else {
+      router.replace("/(tabs)")
+    }
+  }
+
+  const restore = async (id: string) => {
+    try {
+      await restoreExpense.mutateAsync({ expenseId: id })
+      await queryClient.invalidateQueries()
+    } catch (caught) {
+      Alert.alert("Could not restore the expense", describeError(caught))
+    }
+  }
+
+  const restoreAfterDelete = async (id: string) => {
+    try {
+      await postV1ExpensesByExpenseIdRestore(id)
+      await queryClient.invalidateQueries()
+    } catch (caught) {
+      Alert.alert("Could not restore the expense", describeError(caught))
+    }
+  }
+
+  const remove = async (id: string) => {
+    try {
+      await removeExpense.mutateAsync({ expenseId: id })
+      goBack()
+      void queryClient.invalidateQueries()
+      Alert.alert("Expense deleted", undefined, [
+        { text: "Undo", onPress: () => void restoreAfterDelete(id) },
+        { text: "Done", style: "cancel" },
+      ])
+    } catch (caught) {
+      Alert.alert("Could not delete the expense", describeError(caught))
+    }
+  }
+
+  const confirmDelete = (id: string) => {
+    Alert.alert(
+      "Delete this expense?",
+      "Balances update for everyone who shares it.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => void remove(id),
+        },
+      ]
+    )
+  }
+
+  const stop = async (scheduleId: string) => {
+    try {
+      await stopRecurring.mutateAsync({ scheduleId })
+      await queryClient.invalidateQueries()
+    } catch (caught) {
+      Alert.alert("Could not stop the repeat", describeError(caught))
+    }
+  }
+
+  const confirmStop = (scheduleId: string) => {
+    Alert.alert(
+      "Stop repeating?",
+      "This expense stays. It just stops repeating.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Stop",
+          style: "destructive",
+          onPress: () => void stop(scheduleId),
+        },
+      ]
+    )
+  }
+
+  const submitComment = async (body: string) => {
+    if (!expense) {
+      return
+    }
+
+    const temp: CommentBody = {
+      author: {
+        avatar_url: "",
+        email: null,
+        id: meId,
+        is_placeholder: false,
+        name: "You",
+      },
+      body,
+      created_at: new Date().toISOString(),
+      id: `optimistic-${Date.now()}`,
+    }
+    setPendingComments((current) => [...current, temp])
+
+    try {
+      await addComment.mutateAsync({ data: { body }, expenseId: expense.id })
+      await queryClient.invalidateQueries()
+      setPendingComments((current) =>
+        current.filter((comment) => comment.id !== temp.id)
+      )
+    } catch (caught) {
+      setPendingComments((current) =>
+        current.filter((comment) => comment.id !== temp.id)
+      )
+      Alert.alert("Could not add the comment", describeError(caught))
+      throw caught
+    }
+  }
+
+  const confirmDeleteComment = (comment: CommentBody) => {
+    if (!expense) {
+      return
+    }
+
+    Alert.alert("Delete this comment?", undefined, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          void (async () => {
+            try {
+              await removeComment.mutateAsync({
+                commentId: comment.id,
+                expenseId: expense.id,
+              })
+              await queryClient.invalidateQueries()
+            } catch (caught) {
+              Alert.alert("Could not delete the comment", describeError(caught))
+            }
+          })()
+        },
+      },
+    ])
+  }
+
+  return (
+    <SafeAreaView
+      edges={["top", "left", "right", "bottom"]}
+      style={{ backgroundColor: colors.page, flex: 1 }}
+    >
+      <View style={{ paddingHorizontal: 10, paddingTop: 2 }}>
+        <Pressable
+          accessible
+          accessibilityLabel="Back"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={goBack}
+          style={({ pressed }) => ({
+            alignItems: "center",
+            height: 44,
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+            width: 44,
+          })}
+        >
+          <Ionicons color={colors.ink} name="chevron-back" size={26} />
+        </Pressable>
+      </View>
+
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{
+          gap: 24,
+          paddingBottom: 28,
+          paddingHorizontal: 20,
+          paddingTop: 2,
+        }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            colors={[colors.accent]}
+            onRefresh={() => void refresh()}
+            refreshing={refreshing}
+            tintColor={colors.accent}
+          />
+        }
+      >
+        {loading ? <SkeletonList rows={2} /> : null}
+
+        {!loading && !expense && error ? (
+          <ErrorNotice
+            message={describeError(error)}
+            onRetry={() => void refresh()}
+          />
+        ) : null}
+
+        {!loading && !expense && !error ? (
+          <EmptyState
+            actionLabel="Go back"
+            body="It may have been removed, or you no longer have access."
+            onAction={goBack}
+            title="Expense not found."
+          />
+        ) : null}
+
+        {expense ? (
+          <>
+            <ExpenseSummary
+              expense={expense}
+              meId={meId}
+              onRestore={() => void restore(expense.id)}
+              restoring={restoreExpense.isPending}
+              viaAgent={createdViaAgent(activities)}
+            />
+            <PayersSection expense={expense} meId={meId} />
+            <SharesSection expense={expense} meId={meId} />
+            {expense.split_method === "itemized" ? (
+              <ItemsSection expense={expense} meId={meId} />
+            ) : null}
+            {expense.notes.trim() !== "" ? (
+              <DetailSection title="Notes">
+                <AppText variant="small">{expense.notes}</AppText>
+              </DetailSection>
+            ) : null}
+            {expense.receipt_url ? <ReceiptSection expense={expense} /> : null}
+            {expense.repeat !== "none" ? (
+              <RecurrenceSection
+                expense={expense}
+                nextDate={schedule?.next_date ?? null}
+                onStop={() => {
+                  if (expense.recurring_schedule_id) {
+                    confirmStop(expense.recurring_schedule_id)
+                  }
+                }}
+                stopping={stopRecurring.isPending}
+              />
+            ) : null}
+
+            <Divider />
+
+            <CommentsSection
+              comments={comments}
+              meId={meId}
+              onAdd={submitComment}
+              onDelete={confirmDeleteComment}
+            />
+
+            <HistorySection activities={activities} meId={meId} />
+          </>
+        ) : null}
+      </ScrollView>
+
+      {expense ? (
+        <View
+          style={{
+            borderTopColor: colors.border,
+            borderTopWidth: 1,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+          }}
+        >
+          <ExpenseActions
+            canEdit={expense.kind !== "payment"}
+            deleted={expense.deleted_at !== null}
+            deleting={removeExpense.isPending}
+            onDelete={() => confirmDelete(expense.id)}
+            onEdit={() => router.push(`/expense/${expense.id}/edit`)}
+            onRestore={() => void restore(expense.id)}
+            restoring={restoreExpense.isPending}
+          />
+        </View>
+      ) : null}
+    </SafeAreaView>
+  )
+}

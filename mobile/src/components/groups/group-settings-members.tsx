@@ -1,0 +1,299 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
+import { Alert, Pressable, View } from "react-native"
+
+import { Avatar } from "@/components/avatar"
+import { Button } from "@/components/button"
+import { AppText, type TextTone } from "@/components/text"
+import { TextField } from "@/components/text-field"
+import {
+  useDeleteV1GroupsByGroupIdMembersByPersonId,
+  usePostV1GroupsByGroupIdMembers,
+} from "@/generated/api/client"
+import type { GroupBody, GroupMemberBody } from "@/generated/api/model"
+import { groupErrorMessage } from "@/lib/group-error"
+import { displayName } from "@/lib/person"
+import { pluralize } from "@/lib/plural"
+import { useTheme } from "@/theme/use-theme"
+
+import { PersonSearch } from "./person-search"
+import { SettingsSection } from "./settings-section"
+
+type NewPerson = {
+  email: string
+  name: string
+}
+
+export function GroupSettingsMembers({
+  group,
+  meId,
+  onLeft,
+}: {
+  group: GroupBody
+  meId: string
+  onLeft: () => void
+}) {
+  const { colors } = useTheme()
+  const queryClient = useQueryClient()
+  const addMember = usePostV1GroupsByGroupIdMembers()
+  const removeMember = useDeleteV1GroupsByGroupIdMembersByPersonId()
+  const members = group.members ?? []
+  const me = members.find((member) => member.id === meId)
+
+  const [newPerson, setNewPerson] = useState<NewPerson | null>(null)
+  const [searchKey, setSearchKey] = useState(0)
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  const [message, setMessage] = useState<{
+    text: string
+    tone: TextTone
+  } | null>(null)
+
+  const add = async (
+    input: { person_id: string } | { email?: string; name: string }
+  ) => {
+    setMessage(null)
+    try {
+      const response = await addMember.mutateAsync({
+        data: input,
+        groupId: group.id,
+      })
+      if (response.status !== 200) {
+        throw new Error("The member could not be added.")
+      }
+
+      await queryClient.invalidateQueries()
+      setNewPerson(null)
+      setSearchKey((value) => value + 1)
+    } catch (error) {
+      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+    }
+  }
+
+  const remove = async (member: GroupMemberBody, leaving: boolean) => {
+    setPendingId(member.id)
+    setMessage(null)
+    try {
+      await removeMember.mutateAsync({
+        groupId: group.id,
+        personId: member.id,
+      })
+      await queryClient.invalidateQueries()
+      if (leaving) {
+        onLeft()
+      }
+    } catch (error) {
+      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+    } finally {
+      setPendingId(null)
+    }
+  }
+
+  const confirmRemove = (member: GroupMemberBody) => {
+    setMessage(null)
+    Alert.alert(
+      `Remove ${member.name}?`,
+      "They lose access to this group's expenses. Their past expenses stay on the ledger.",
+      [
+        { style: "cancel", text: "Cancel" },
+        {
+          onPress: () => void remove(member, false),
+          style: "destructive",
+          text: "Remove",
+        },
+      ]
+    )
+  }
+
+  const confirmLeave = () => {
+    if (!me) {
+      return
+    }
+
+    setMessage(null)
+    Alert.alert(
+      `Leave ${group.name}?`,
+      "You lose access to its expenses and balances. You can rejoin with an invite link.",
+      [
+        { style: "cancel", text: "Cancel" },
+        {
+          onPress: () => void remove(me, true),
+          style: "destructive",
+          text: "Leave group",
+        },
+      ]
+    )
+  }
+
+  return (
+    <SettingsSection
+      action={
+        <AppText tone="muted" variant="caption">
+          {pluralize(members.length, "person", "people")}
+        </AppText>
+      }
+      description="A member leaves or is removed only when their balance in every currency is zero."
+      title="Members"
+    >
+      {members.map((member, index) => {
+        const isMe = member.id === meId
+
+        return (
+          <View key={member.id}>
+            {index > 0 ? (
+              <View style={{ backgroundColor: colors.border, height: 1 }} />
+            ) : null}
+            <View
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: 10,
+                paddingVertical: 8,
+              }}
+            >
+              <Avatar
+                id={member.id}
+                isPlaceholder={member.is_placeholder}
+                name={member.name}
+                size={34}
+              />
+              <View style={{ flex: 1 }}>
+                <AppText numberOfLines={1} variant="small">
+                  {displayName(member, meId)}
+                </AppText>
+                <AppText numberOfLines={1} tone="muted" variant="caption">
+                  {member.email
+                    ? member.email +
+                      (member.is_placeholder ? " · placeholder" : "")
+                    : "Placeholder · not signed in yet"}
+                </AppText>
+              </View>
+              {isMe ? null : (
+                <Pressable
+                  accessibilityLabel={`Remove ${displayName(member, meId)}`}
+                  accessibilityRole="button"
+                  disabled={pendingId === member.id}
+                  hitSlop={8}
+                  onPress={() => confirmRemove(member)}
+                  style={({ pressed }) => ({
+                    opacity: pressed || pendingId === member.id ? 0.6 : 1,
+                    paddingHorizontal: 8,
+                    paddingVertical: 6,
+                  })}
+                >
+                  <AppText tone="owe" variant="small">
+                    Remove
+                  </AppText>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        )
+      })}
+
+      <View style={{ gap: 8 }}>
+        <AppText tone="muted" variant="caption">
+          Add a member
+        </AppText>
+        <PersonSearch
+          excludeIds={members.map((member) => member.id)}
+          inputLabel="Search people to add to the group"
+          key={searchKey}
+          onCreate={(name) => {
+            setNewPerson({ email: "", name })
+            setMessage(null)
+          }}
+          onSelect={(person) => void add({ person_id: person.id })}
+        />
+      </View>
+
+      {newPerson ? (
+        <View
+          style={{
+            backgroundColor: colors.cardAlt,
+            borderRadius: 10,
+            gap: 10,
+            padding: 12,
+          }}
+        >
+          <TextField
+            autoCapitalize="words"
+            label="Name"
+            onChangeText={(value) =>
+              setNewPerson((current) =>
+                current ? { ...current, name: value } : current
+              )
+            }
+            value={newPerson.name}
+          />
+          <TextField
+            autoCapitalize="none"
+            hint="A matching Google sign-in claims this placeholder later."
+            keyboardType="email-address"
+            label="Email (optional)"
+            onChangeText={(value) =>
+              setNewPerson((current) =>
+                current ? { ...current, email: value } : current
+              )
+            }
+            placeholder="them@example.com"
+            value={newPerson.email}
+          />
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+            <Button
+              disabled={
+                addMember.isPending || newPerson.name.trim().length === 0
+              }
+              label={addMember.isPending ? "Adding…" : "Add placeholder"}
+              onPress={() =>
+                void add({
+                  ...(newPerson.email.trim()
+                    ? { email: newPerson.email.trim() }
+                    : {}),
+                  name: newPerson.name.trim(),
+                })
+              }
+              variant="secondary"
+            />
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => setNewPerson(null)}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <AppText tone="muted" variant="small">
+                Cancel
+              </AppText>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {message ? (
+        <AppText tone={message.tone} variant="small">
+          {message.text}
+        </AppText>
+      ) : null}
+
+      <View
+        style={{
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          gap: 8,
+          paddingTop: 12,
+        }}
+      >
+        <AppText variant="small">Leave this group</AppText>
+        <AppText tone="muted" variant="caption">
+          Your expenses stay with the group. Only possible when you are settled
+          up.
+        </AppText>
+        <Button
+          disabled={!me || pendingId === meId}
+          label="Leave group"
+          onPress={confirmLeave}
+          variant="secondary"
+        />
+      </View>
+    </SettingsSection>
+  )
+}

@@ -1,0 +1,65 @@
+import { View } from "react-native"
+
+import { Divider } from "@/components/divider"
+import { AppText } from "@/components/text"
+import type { Expense } from "@/generated/api/model"
+import { midSentenceName } from "@/lib/person"
+
+import { PlainMoney } from "./plain-money"
+import { DetailSection } from "./section"
+
+export function ItemsSection({
+  expense,
+  meId,
+}: {
+  expense: Expense
+  meId: string
+}) {
+  const items = expense.items ?? []
+  const shares = expense.shares ?? []
+
+  if (items.length === 0) {
+    return null
+  }
+
+  const nameFor = (personId: string): string =>
+    midSentenceName(
+      shares.find((share) => share.person.id === personId)?.person,
+      meId
+    )
+
+  return (
+    <DetailSection title="Items">
+      {items.map((item) => (
+        <View key={item.id} style={{ gap: 2 }}>
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+            <AppText style={{ flex: 1 }} variant="small">
+              {item.name}
+            </AppText>
+            <PlainMoney
+              amountMinor={item.amount_minor}
+              currency={expense.currency}
+            />
+          </View>
+          <AppText tone="muted" variant="caption">
+            {(item.person_ids ?? []).map(nameFor).join(", ")}
+          </AppText>
+        </View>
+      ))}
+      {expense.extras_minor > 0 ? (
+        <View style={{ gap: 10, paddingTop: 2 }}>
+          <Divider />
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+            <AppText style={{ flex: 1 }} tone="muted" variant="small">
+              {"Tax, tip & fees"}
+            </AppText>
+            <PlainMoney
+              amountMinor={expense.extras_minor}
+              currency={expense.currency}
+            />
+          </View>
+        </View>
+      ) : null}
+    </DetailSection>
+  )
+}

@@ -1,0 +1,31 @@
+import type { ReactNode } from "react"
+import { View } from "react-native"
+
+import { Avatar } from "@/components/avatar"
+import { AppText } from "@/components/text"
+import type { Person } from "@/generated/api/model"
+
+export function PersonLine({
+  label,
+  person,
+  trailing,
+}: {
+  label: string
+  person: Person
+  trailing: ReactNode
+}) {
+  return (
+    <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+      <Avatar
+        id={person.id}
+        isPlaceholder={person.is_placeholder}
+        name={person.name}
+        size={28}
+      />
+      <AppText style={{ flex: 1 }} variant="small">
+        {label}
+      </AppText>
+      {trailing}
+    </View>
+  )
+}

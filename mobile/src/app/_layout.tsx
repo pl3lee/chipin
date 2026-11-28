@@ -88,14 +88,22 @@ function RootNavigator() {
             guard={session.origin !== null && session.token !== null}
           >
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="expense/new" />
+            <Stack.Screen name="expense/[id]/index" />
+            <Stack.Screen name="expense/[id]/edit" />
+            <Stack.Screen name="expenses" />
+            <Stack.Screen name="friend/[id]" />
+            <Stack.Screen name="settle-up" />
+            <Stack.Screen name="group/new" />
             <Stack.Screen name="group/[id]/index" />
-            <Stack.Screen
-              name="group/[id]/expense"
-              options={{
-                animation: "slide_from_bottom",
-                presentation: "modal",
-              }}
-            />
+            <Stack.Screen name="group/[id]/balances" />
+            <Stack.Screen name="group/[id]/settings" />
+            <Stack.Screen name="join/index" />
+            <Stack.Screen name="join/[token]" />
+            <Stack.Screen name="settings/profile" />
+            <Stack.Screen name="settings/recurring" />
+            <Stack.Screen name="settings/import-export" />
+            <Stack.Screen name="settings/agents" />
           </Stack.Protected>
         </Stack>
       )}

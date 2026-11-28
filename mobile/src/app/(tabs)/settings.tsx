@@ -1,11 +1,13 @@
 import Constants from "expo-constants"
-import { Alert, View } from "react-native"
+import { useRouter } from "expo-router"
+import { Alert } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
+import { SettingsGroup, SettingsRow } from "@/components/settings/rows"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { useGetV1Me } from "@/generated/api/client"
@@ -14,12 +16,11 @@ import { describeError } from "@/lib/errors"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
 import { useSession } from "@/session/use-session"
-import { useTheme } from "@/theme/use-theme"
 
 export default function SettingsScreen() {
+  const router = useRouter()
   const session = useSession()
   const actions = useSessionActions()
-  const { colors } = useTheme()
   const meQuery = useGetV1Me()
   const me = successData(meQuery.data?.data)
   const origin = session.origin ?? ""
@@ -51,71 +52,66 @@ export default function SettingsScreen() {
   }
 
   return (
-    <Screen>
+    <Screen
+      onRefresh={() => void meQuery.refetch()}
+      refreshing={meQuery.isFetching}
+    >
       <ScreenHeader title="Settings" />
 
-      <View style={{ gap: 8 }}>
-        <AppText variant="heading">Server</AppText>
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderColor: colors.border,
-            borderRadius: 12,
-            borderWidth: 1,
-            gap: 12,
-            padding: 16,
-          }}
-        >
-          <View style={{ gap: 2 }}>
-            <AppText variant="body">{serverHost(origin)}</AppText>
-            <AppText tone="muted" variant="caption">
-              {origin}
-            </AppText>
-          </View>
-          <Button
-            label="Change server"
-            onPress={confirmChangeServer}
-            variant="secondary"
-          />
-        </View>
-      </View>
+      {meQuery.isLoading ? <SkeletonList rows={1} /> : null}
 
-      <View style={{ gap: 8 }}>
-        <AppText variant="heading">Signed in</AppText>
-        {meQuery.isLoading ? <SkeletonList rows={1} /> : null}
-        {meQuery.error ? (
-          <ErrorNotice message={describeError(meQuery.error)} />
-        ) : null}
-        {me ? (
-          <View
-            style={{
-              alignItems: "center",
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: 12,
-              borderWidth: 1,
-              flexDirection: "row",
-              gap: 12,
-              padding: 16,
-            }}
-          >
-            <Avatar
-              id={me.id}
-              isPlaceholder={me.is_placeholder}
-              name={me.name}
-              size={44}
-            />
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="heading">{me.name}</AppText>
-              {me.email ? (
-                <AppText tone="muted" variant="small">
-                  {me.email}
-                </AppText>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-      </View>
+      {me ? (
+        <SettingsGroup>
+          <SettingsRow
+            accessibilityHint="Opens your profile"
+            detail={me.email ?? "No email on this account"}
+            label={me.name}
+            leading={
+              <Avatar
+                id={me.id}
+                isPlaceholder={me.is_placeholder}
+                name={me.name}
+                size={40}
+              />
+            }
+            onPress={() => router.push("/settings/profile")}
+          />
+        </SettingsGroup>
+      ) : null}
+
+      {meQuery.error ? (
+        <ErrorNotice
+          message={describeError(meQuery.error)}
+          onRetry={() => void meQuery.refetch()}
+        />
+      ) : null}
+
+      <SettingsGroup>
+        <SettingsRow
+          detail="Schedules that create expenses for you"
+          label="Recurring expenses"
+          onPress={() => router.push("/settings/recurring")}
+        />
+        <SettingsRow
+          detail="Splitwise import and CSV export"
+          label="Import & export"
+          onPress={() => router.push("/settings/import-export")}
+        />
+        <SettingsRow
+          detail="Keys and MCP setup for your agents"
+          label="Agents & API keys"
+          onPress={() => router.push("/settings/agents")}
+        />
+      </SettingsGroup>
+
+      <SettingsGroup title="Server">
+        <SettingsRow detail={origin} label={serverHost(origin)} />
+        <SettingsRow
+          accessibilityHint="Signs out and forgets this server"
+          label="Change server"
+          onPress={confirmChangeServer}
+        />
+      </SettingsGroup>
 
       <Button label="Sign out" onPress={confirmSignOut} variant="destructive" />
 

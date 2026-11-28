@@ -50,6 +50,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="friends"
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              color={typeof color === "string" ? color : colors.muted}
+              name="person-outline"
+              size={size}
+            />
+          ),
+          title: "Friends",
+        }}
+      />
+      <Tabs.Screen
         name="activity"
         options={{
           tabBarIcon: ({ color, size }) => (

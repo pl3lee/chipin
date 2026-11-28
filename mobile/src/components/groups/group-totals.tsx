@@ -1,0 +1,195 @@
+import { useMemo, useState } from "react"
+import { View } from "react-native"
+
+import { CategoryIcon } from "@/components/category-icon"
+import { Money } from "@/components/money"
+import { SkeletonList } from "@/components/skeleton"
+import { AppText } from "@/components/text"
+import {
+  useGetV1Categories,
+  useGetV1GroupsByGroupIdTotals,
+  useGetV1Insights,
+} from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
+import { percentOf } from "@/lib/group-debts"
+import {
+  rangeFilters,
+  spentByCurrency,
+  TOTALS_PRESETS,
+  type TotalsPreset,
+  totalsRange,
+} from "@/lib/group-totals"
+
+import { Segmented } from "./segmented"
+
+const monthLabel = (month: string): string => {
+  const match = /^(\d{4})-(\d{2})$/.exec(month)
+  if (!match) {
+    return month
+  }
+
+  return new Intl.DateTimeFormat("en-US", { month: "short" }).format(
+    new Date(Number(match[1]), Number(match[2]) - 1, 1)
+  )
+}
+
+export function GroupTotals({
+  compact = false,
+  groupId,
+}: {
+  compact?: boolean
+  groupId: string
+}) {
+  const [preset, setPreset] = useState<TotalsPreset>("this-month")
+  const range = useMemo(
+    () => rangeFilters(totalsRange(preset, new Date())),
+    [preset]
+  )
+
+  const insightsQuery = useGetV1Insights({ group_id: groupId, ...range })
+  const totalsQuery = useGetV1GroupsByGroupIdTotals(groupId, range)
+  const categoriesQuery = useGetV1Categories()
+
+  const insights = successData(insightsQuery.data?.data)
+  const totals = successData(totalsQuery.data?.data)?.totals ?? []
+  const labels = new Map(
+    (successData(categoriesQuery.data?.data)?.categories ?? []).map(
+      (category) => [category.id, category.label]
+    )
+  )
+
+  const currency = insights?.currency ?? "USD"
+  const spent = spentByCurrency(totals)
+  const categoryData = (insights?.by_category ?? [])
+    .filter((entry) => entry.amount_minor > 0)
+    .sort((left, right) => right.amount_minor - left.amount_minor)
+    .map((entry) => ({
+      amountMinor: entry.amount_minor,
+      category: entry.category,
+      label: labels.get(entry.category) ?? entry.category,
+      percent: percentOf(entry.amount_minor, insights?.my_share_minor ?? 0),
+    }))
+  const monthData = (insights?.by_month ?? []).map((entry) => ({
+    label: monthLabel(entry.month),
+    month: entry.month,
+    myShareMinor: entry.my_share_minor,
+    paidMinor: entry.paid_minor,
+  }))
+
+  const isLoading = insightsQuery.isLoading || totalsQuery.isLoading
+  const isEmpty = spent.length === 0 && categoryData.length === 0
+
+  return (
+    <View style={{ gap: 12 }}>
+      <Segmented onChange={setPreset} options={TOTALS_PRESETS} value={preset} />
+
+      {isLoading ? <SkeletonList rows={1} /> : null}
+
+      {!isLoading && isEmpty ? (
+        <AppText tone="muted" variant="small">
+          No spending in this range.
+        </AppText>
+      ) : null}
+
+      {!isLoading && !isEmpty ? (
+        <>
+          <AppText tone="muted" variant="small">
+            {spent.length > 0 ? "Spent " : null}
+            {spent.map((total, index) => (
+              <AppText key={total.currency} variant="small">
+                {index > 0 ? " · " : ""}
+                <Money
+                  amountMinor={total.amountMinor}
+                  currency={total.currency}
+                  variant="small"
+                />
+              </AppText>
+            ))}
+            {spent.length > 0 ? " · " : null}
+            your share {insights?.approximate ? "≈ " : ""}
+            <Money
+              amountMinor={insights?.my_share_minor ?? 0}
+              currency={currency}
+              variant="small"
+            />
+          </AppText>
+
+          {compact ? null : (
+            <>
+              <View style={{ gap: 8 }}>
+                <AppText variant="heading">Your share by category</AppText>
+                {categoryData.length === 0 ? (
+                  <AppText tone="muted" variant="small">
+                    No expenses in this range involve you.
+                  </AppText>
+                ) : (
+                  categoryData.map((entry) => (
+                    <View
+                      key={entry.category}
+                      style={{
+                        alignItems: "center",
+                        flexDirection: "row",
+                        gap: 10,
+                      }}
+                    >
+                      <CategoryIcon category={entry.category} size={28} />
+                      <AppText
+                        numberOfLines={1}
+                        style={{ flex: 1 }}
+                        variant="small"
+                      >
+                        {entry.label}
+                      </AppText>
+                      <Money
+                        amountMinor={entry.amountMinor}
+                        currency={currency}
+                        tone="muted"
+                        variant="small"
+                      />
+                      <AppText
+                        style={{ textAlign: "right", width: 42 }}
+                        tone="muted"
+                        variant="caption"
+                      >
+                        {Math.round(entry.percent)}%
+                      </AppText>
+                    </View>
+                  ))
+                )}
+              </View>
+
+              <View style={{ gap: 8 }}>
+                <AppText variant="heading">Your share by month</AppText>
+                {monthData.length === 0 ? (
+                  <AppText tone="muted" variant="small">
+                    No expenses in this range.
+                  </AppText>
+                ) : (
+                  monthData.map((entry) => (
+                    <View key={entry.month} style={{ gap: 2 }}>
+                      <AppText variant="small">{entry.label}</AppText>
+                      <AppText tone="muted" variant="caption">
+                        your share{" "}
+                        <Money
+                          amountMinor={entry.myShareMinor}
+                          currency={currency}
+                          variant="caption"
+                        />
+                        {" · you paid "}
+                        <Money
+                          amountMinor={entry.paidMinor}
+                          currency={currency}
+                          variant="caption"
+                        />
+                      </AppText>
+                    </View>
+                  ))
+                )}
+              </View>
+            </>
+          )}
+        </>
+      ) : null}
+    </View>
+  )
+}
