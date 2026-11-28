@@ -1,0 +1,105 @@
+import { Ionicons } from "@expo/vector-icons"
+import { useState } from "react"
+import { Pressable, View } from "react-native"
+
+import { Button } from "@/components/button"
+import { ErrorNotice } from "@/components/error-notice"
+import { Screen } from "@/components/screen"
+import { AppText } from "@/components/text"
+import { describeError } from "@/lib/errors"
+import { serverHost } from "@/lib/server-url"
+import { useSessionActions } from "@/session/provider"
+import { useSession } from "@/session/use-session"
+import { useTheme } from "@/theme/use-theme"
+
+export default function SignInScreen() {
+  const session = useSession()
+  const actions = useSessionActions()
+  const { colors } = useTheme()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const origin = session.origin ?? ""
+  const isLocal = session.signIn === "local-bypass"
+
+  const run = async (action: () => Promise<void>) => {
+    if (busy) {
+      return
+    }
+    setError(null)
+    setBusy(true)
+    try {
+      await action()
+    } catch (caught) {
+      setError(describeError(caught, "Sign-in failed. Try again."))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const message = error ?? session.message
+
+  return (
+    <Screen contentStyle={{ justifyContent: "center" }}>
+      <View style={{ gap: 8 }}>
+        <AppText variant="display">Sign in</AppText>
+        <AppText tone="muted">to {serverHost(origin)}</AppText>
+      </View>
+
+      {isLocal ? (
+        <View style={{ gap: 12 }}>
+          <AppText tone="muted">
+            This server signs you in for local development.
+          </AppText>
+          <Button
+            label="Continue"
+            loading={busy}
+            onPress={() => void run(actions.continueLocal)}
+          />
+        </View>
+      ) : session.signIn === "google" ? (
+        <View style={{ gap: 12 }}>
+          <AppText tone="muted">
+            Sign in with the Google account you use for ChipIn.
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => void run(actions.signInWithGoogle)}
+            style={({ pressed }) => ({
+              alignItems: "center",
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderRadius: 10,
+              borderWidth: 1,
+              flexDirection: "row",
+              gap: 10,
+              justifyContent: "center",
+              minHeight: 48,
+              opacity: pressed || busy ? 0.65 : 1,
+              paddingHorizontal: 18,
+            })}
+          >
+            <Ionicons color={colors.ink} name="logo-google" size={18} />
+            <AppText variant="heading">Continue with Google</AppText>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={{ gap: 12 }}>
+          <Button
+            label="Try again"
+            loading={busy}
+            onPress={() => void run(actions.retry)}
+          />
+        </View>
+      )}
+
+      {message ? <ErrorNotice message={message} /> : null}
+
+      <Button
+        label="Change server"
+        onPress={() => void run(actions.changeServer)}
+        variant="ghost"
+      />
+    </Screen>
+  )
+}

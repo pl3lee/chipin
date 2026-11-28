@@ -1,0 +1,182 @@
+export type DiscoveryMode = "google" | "local-bypass"
+
+export type Discovery = {
+  service: "chipin"
+  signIn: DiscoveryMode
+}
+
+export type DiscoveryErrorKind = "network" | "not-chipin"
+
+export class DiscoveryError extends Error {
+  readonly kind: DiscoveryErrorKind
+
+  constructor(kind: DiscoveryErrorKind, message: string) {
+    super(message)
+    this.name = "DiscoveryError"
+    this.kind = kind
+  }
+}
+
+const NETWORK_MESSAGE =
+  "Can't reach that server. Check the address and that the server is running."
+
+const NOT_CHIPIN_MESSAGE =
+  "This is not a ChipIn server, or it runs an older version."
+
+const REQUEST_TIMEOUT_MS = 12_000
+
+type FetchWithTimeoutResult =
+  | { ok: true; response: Response }
+  | { ok: false; error: DiscoveryError }
+
+const fetchWithTimeout = async (
+  url: string,
+  init?: RequestInit
+): Promise<FetchWithTimeoutResult> => {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal })
+    return { ok: true, response }
+  } catch {
+    return {
+      ok: false,
+      error: new DiscoveryError("network", NETWORK_MESSAGE),
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const parseDiscovery = (data: unknown): Discovery | null => {
+  if (typeof data !== "object" || data === null) {
+    return null
+  }
+
+  const record = data as { service?: unknown; signIn?: unknown }
+  if (
+    record.service !== "chipin" ||
+    (record.signIn !== "google" && record.signIn !== "local-bypass")
+  ) {
+    return null
+  }
+
+  return { service: "chipin", signIn: record.signIn }
+}
+
+export const discoverServer = async (origin: string): Promise<Discovery> => {
+  const result = await fetchWithTimeout(`${origin}/auth/mobile/discovery`, {
+    headers: { Accept: "application/json" },
+  })
+
+  if (!result.ok) {
+    throw result.error
+  }
+
+  if (result.response.status !== 200) {
+    throw new DiscoveryError("not-chipin", NOT_CHIPIN_MESSAGE)
+  }
+
+  let data: unknown
+  try {
+    data = await result.response.json()
+  } catch {
+    throw new DiscoveryError("not-chipin", NOT_CHIPIN_MESSAGE)
+  }
+
+  const discovery = parseDiscovery(data)
+  if (!discovery) {
+    throw new DiscoveryError("not-chipin", NOT_CHIPIN_MESSAGE)
+  }
+
+  return discovery
+}
+
+type TokenResponse = { sessionToken?: unknown }
+
+export const exchangeCodeForToken = async (
+  origin: string,
+  code: string,
+  codeVerifier: string
+): Promise<string> => {
+  const result = await fetchWithTimeout(`${origin}/auth/mobile/token`, {
+    body: JSON.stringify({ code, code_verifier: codeVerifier }),
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    method: "POST",
+  })
+
+  if (!result.ok) {
+    throw result.error
+  }
+
+  if (result.response.status === 400) {
+    throw new Error("That sign-in link has expired. Try again.")
+  }
+
+  if (!result.response.ok) {
+    throw new Error("Sign-in failed. Try again.")
+  }
+
+  let data: TokenResponse
+  try {
+    data = (await result.response.json()) as TokenResponse
+  } catch {
+    throw new Error("That server did not return a session. Try again.")
+  }
+
+  if (typeof data.sessionToken !== "string" || data.sessionToken === "") {
+    throw new Error("That server did not return a session. Try again.")
+  }
+
+  return data.sessionToken
+}
+
+const extractBearerToken = (value: string | null): string | null => {
+  if (!value?.startsWith("Bearer ")) {
+    return null
+  }
+
+  const token = value.slice("Bearer ".length).trim()
+  return token === "" ? null : token
+}
+
+// Local development servers authenticate anonymous requests as the stand-in
+// dev person and return the session in the response header.
+export const fetchLocalBypassToken = async (
+  origin: string
+): Promise<string> => {
+  const result = await fetchWithTimeout(`${origin}/v1/me`, {
+    headers: { Accept: "application/json" },
+  })
+
+  if (!result.ok) {
+    throw result.error
+  }
+
+  if (!result.response.ok) {
+    throw new Error(
+      "That server did not sign you in for local development. Turn on LOCAL_AUTH_BYPASS and try again."
+    )
+  }
+
+  const token = extractBearerToken(result.response.headers.get("Authorization"))
+  if (!token) {
+    throw new Error("That server did not issue a session. Try again.")
+  }
+
+  return token
+}
+
+export const requestLogout = async (
+  origin: string,
+  token: string
+): Promise<void> => {
+  await fetchWithTimeout(`${origin}/v1/auth/logout`, {
+    headers: { Authorization: `Bearer ${token}` },
+    method: "POST",
+  })
+}

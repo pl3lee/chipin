@@ -78,6 +78,7 @@ cp .env.web.example .env.web
 | --- | --- |
 | `API_ORIGIN` | `http://api:8080` — the internal service name, never public |
 | `LOCAL_AUTH_BYPASS` | `false` |
+| `MOBILE_EXPO_GO_REDIRECTS` | `false` (development only: accept Expo Go `exp:`/`exps:` redirects) |
 | `SESSION_COOKIE_SECRET` | `openssl rand -base64 32` |
 | `SESSION_COOKIE_MAX_AGE_SECONDS` | `604800` |
 | `SESSION_COOKIE_SECURE` | `true` when the site is served over HTTPS |
@@ -200,6 +201,33 @@ from before the upgrade.
 - Discovery documents live under `https://<host>/.well-known/`.
 - Keys are issued at `POST /agent/identity`, claimed by the person in the web
   app, and revoked at `POST /oauth2/revoke` or in **Agents & API keys**.
+
+## 8. Mobile app sign-in
+
+Caddy sends everything except `/mcp` and `/api/auth/google/callback` to the web
+app, so a native app that knows only the server origin signs in through it:
+
+| Route | Purpose |
+| --- | --- |
+| `GET /auth/mobile/discovery` | `{"service":"chipin","signIn":"google"}`, or `local-bypass` when `LOCAL_AUTH_BYPASS` is on |
+| `GET /auth/mobile/start?redirect_uri=<uri>&state=<appState>&code_challenge=<challenge>&code_challenge_method=S256` | starts Google sign-in; `redirect_uri` must use the `chipin:` scheme, or `exp:`/`exps:` when `MOBILE_EXPO_GO_REDIRECTS=true` |
+| `GET /auth/callback` | with a mobile handoff in the state cookie, redirects to `redirect_uri` with a one-time `code` and the app's `state`, or with `error=google_auth_failed`, and never touches the web session cookie |
+| `POST /auth/mobile/token` | `{"code","code_verifier"}` → `{"sessionToken"}`; the code is sealed with AES-256-GCM, expires after 120 s and is bound to the PKCE challenge |
+
+The app then calls `<origin>/v1/...` with `Authorization: Bearer <sessionToken>`.
+The web proxy forwards that header, and in local bypass mode it also returns the
+API's session in an `Authorization` response header for the app to store.
+
+The Google OAuth client needs no change: the browser still uses
+`https://<host>/api/auth/google/callback` and `GOOGLE_AUTH_SUCCESS_REDIRECT`.
+The handoff code is sealed with a key derived from `SESSION_COOKIE_SECRET`, so
+no extra secret is needed. `LOCAL_AUTH_BYPASS` refuses mobile sign-in, because
+there is no Google round trip for the app to complete.
+
+`MOBILE_EXPO_GO_REDIRECTS=true` is a development-only setting. It lets
+`/auth/mobile/start` accept Expo Go's `exp:` and `exps:` redirect URIs against a
+server that signs in with Google. Leave it off on a deployed instance: any
+`exp://` host would otherwise receive the handoff code after a person signs in.
 
 ## Troubleshooting
 

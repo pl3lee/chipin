@@ -1,0 +1,182 @@
+# ChipIn mobile
+
+The Expo app for ChipIn. It runs against any self-hosted ChipIn server: the first
+screen asks for the server address, and the app remembers it. The web app in
+`web/` is unchanged and remains the place for everything the mobile app does not
+cover yet.
+
+- Expo SDK 58 (React Native 0.88) with Expo Router and TypeScript
+- TanStack Query for data
+- Orval generates the typed API client from `../api/openapi/openapi.json`
+- Money is integer minor units plus an ISO 4217 currency code, never a float
+
+## Requirements
+
+- Node 22 and pnpm 10
+- The Android emulator from Android Studio, or a phone with Expo Go
+- A running ChipIn server. During development the web dev server is the origin:
+  it proxies `/v1/*` to the API and serves the `/auth/mobile/*` sign-in routes.
+
+Install dependencies from the repository root:
+
+```bash
+pnpm install
+```
+
+## Run on the Android emulator
+
+1. Start the emulator (the `Pixel_API_36` AVD is already set up on this machine).
+2. Start the web dev server with the local auth bypass:
+
+   ```bash
+   LOCAL_AUTH_BYPASS=true pnpm dev:web
+   ```
+
+3. Start the API in another terminal:
+
+   ```bash
+   LOCAL_AUTH_BYPASS=true pnpm dev:api
+   ```
+
+4. Start the app. Expo Go is installed on the emulator automatically:
+
+   ```bash
+   pnpm --filter mobile android
+   ```
+
+   `pnpm dev:mobile` starts Metro without opening a device; press `a` there to
+   open Android.
+
+5. On the connect screen enter the web dev server as seen from the emulator:
+
+   ```
+   http://10.0.2.2:5173
+   ```
+
+   `10.0.2.2` is the emulator's name for the host loopback. If the web server
+   listens on another port, use that port.
+
+The server must run with `LOCAL_AUTH_BYPASS=true` for the emulator flow: the
+discovery route then answers `local-bypass`, and the app takes the session from
+an anonymous `/v1/me` response. No Google credentials are needed.
+
+## Run on an iPhone with Expo Go
+
+1. Install Expo Go from the App Store on the phone.
+2. Run `pnpm dev:mobile` and scan the QR code with the Camera app. The phone and
+   the computer must be on the same network.
+3. Enter a server address the phone can reach. `localhost` points at the phone,
+   not at the computer: use the computer's LAN address, for example
+   `http://192.168.1.20:5173`. The web dev server binds to localhost by default;
+   start it with `pnpm --filter web exec react-router dev --host 0.0.0.0` to
+   accept LAN connections, or use a server that is already reachable.
+
+Expo Go accepts plain http. Development and production builds also accept it:
+`app.config.ts` sets Android `usesCleartextTraffic` through
+`expo-build-properties` and adds the iOS ATS `NSAllowsArbitraryLoads`
+exception, because a self-hosted origin is not known at build time.
+
+## Set a server
+
+The first launch shows **Connect to your server**. Normalization is forgiving:
+
+- `chipin.example.com` becomes `https://chipin.example.com`
+- `https://chipin.example.com:8443/app?tab=groups` becomes
+  `https://chipin.example.com:8443` (path, query, hash and trailing slash drop)
+- `http://192.168.1.20:5173` stays plain http and the screen warns that traffic
+  is not encrypted
+
+The app validates the address with `GET <origin>/auth/mobile/discovery`. A 200
+with `{"service":"chipin","signIn":"google"|"local-bypass"}` means it is a
+ChipIn server. Other responses say "This is not a ChipIn server, or it runs an
+older version."; network failures get their own message.
+
+The origin and the session token are stored with `expo-secure-store`; no other
+storage holds either. **Settings** shows the origin and the signed-in person,
+and offers **Sign out** and **Change server**. Changing the server signs out
+and clears all cached query data.
+
+## Sign-in
+
+- **local-bypass** servers (local development) show no sign-in screen on first
+  connect. The app calls `/v1/me` without an Authorization header, reads the
+  session token from the `Authorization: Bearer …` response header, stores it,
+  and sends it on every later request. After an explicit sign-out, the sign-in
+  screen offers **Continue**.
+- **Google** sign-in uses PKCE S256: a 64-character verifier, a SHA-256
+  challenge from `expo-crypto`, and a random state. The app opens
+  `<origin>/auth/mobile/start` with `expo-web-browser`, checks the returned
+  state, and exchanges the code at `<origin>/auth/mobile/token`.
+  `Linking.createURL("auth")` makes the redirect `chipin://auth` in development
+  and production builds.
+
+  In Expo Go the redirect is `exp://…` (or `exps://…`). The web server only
+  accepts those when it runs with `MOBILE_EXPO_GO_REDIRECTS=true`; this is a
+  development-only setting because any Expo Go app could receive the code.
+  Builds using the `chipin` scheme need no flag, and local-bypass servers never
+  use the Google redirect at all.
+
+Any 401 from the API deletes the token and returns to sign-in while keeping the
+server address.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `pnpm --filter mobile start` | Metro and the Expo dev server |
+| `pnpm --filter mobile android` | Start and open on an Android device or emulator |
+| `pnpm --filter mobile ios` | Start and open on an iOS simulator (macOS only) |
+| `pnpm --filter mobile api:generate` | Regenerate the Orval client from the OpenAPI file |
+| `pnpm --filter mobile typecheck` | `tsc --noEmit` |
+| `pnpm --filter mobile lint` | Typecheck and Biome |
+| `pnpm --filter mobile test` | Vitest for server URL normalization and money parsing |
+
+## EAS builds
+
+`eas.json` has three profiles:
+
+| Profile | Output |
+| --- | --- |
+| `development` | Internal APK for development devices |
+| `preview` | Internal APK for testing a release build |
+| `production` | Android App Bundle with automatic version increment |
+
+This machine is Linux, so iOS builds run on EAS too:
+
+```bash
+npx eas-cli build --profile preview --platform android
+npx eas-cli build --profile preview --platform ios
+```
+
+The first build asks to log in and to link an Expo project. The repository does
+not run EAS builds or store Expo credentials.
+
+## API client
+
+`pnpm --filter mobile api:generate` runs Orval with
+`mobile/orval.config.ts` and writes `src/generated/api/`. The custom fetch in
+`src/api/mutator.ts` adds the origin and bearer token from the session store,
+renews a local-bypass session from an `Authorization` response header, and
+clears the session on a 401. Do not edit the generated files.
+
+## Layout
+
+```
+src/app/                 Expo Router screens (connect, sign-in, tabs, group, expense)
+src/api/                 custom fetch, query client, API errors
+src/components/          shared UI: text, money, buttons, fields, avatars, lists
+src/generated/api/       Orval client and models (generated)
+src/lib/                 money, server URL, dates, people, activity copy
+src/session/             SecureStore state, discovery, PKCE, sign-in actions
+src/theme/               receipt-paper palette and typography
+```
+
+## Checks
+
+```bash
+pnpm --filter mobile lint
+pnpm --filter mobile test
+cd mobile && npx expo export --platform android
+```
+
+The last command builds the JavaScript bundle without a device or an EAS build.

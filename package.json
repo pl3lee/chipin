@@ -5,6 +5,8 @@
   "scripts": {
     "dev:api": "cd api && make dev",
     "dev:web": "pnpm --filter web dev",
-    "build:web": "pnpm --filter web build"
+    "dev:mobile": "pnpm --filter mobile start",
+    "build:web": "pnpm --filter web build",
+    "lint:mobile": "pnpm --filter mobile lint"
   }
 }

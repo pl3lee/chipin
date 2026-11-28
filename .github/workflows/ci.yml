@@ -16,6 +16,7 @@ jobs:
     outputs:
       api: ${{ steps.detect.outputs.api }}
       web: ${{ steps.detect.outputs.web }}
+      mobile: ${{ steps.detect.outputs.mobile }}
       deploy: ${{ steps.detect.outputs.deploy }}
     steps:
       - name: Check out code
@@ -26,6 +27,7 @@ jobs:
         run: |
           echo "api=$([ -f api/go.sum ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "web=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "mobile=$([ -f mobile/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "deploy=$([ -f deploy/docker-compose.yml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
   api-test:
@@ -126,6 +128,33 @@ jobs:
 
       - name: Test web
         run: pnpm --filter web test
+
+  mobile-lint:
+    name: Lint and test mobile
+    needs: detect
+    if: needs.detect.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint mobile
+        run: pnpm --filter mobile lint
+
+      - name: Test mobile
+        run: pnpm --filter mobile test
 
   web-build:
     name: Build web

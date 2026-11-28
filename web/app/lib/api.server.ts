@@ -149,6 +149,13 @@ export const proxyApiRequest = async (
     responseHeaders.append("Set-Cookie", sessionCookie)
   }
 
+  const issuedToken = sessionCookie
+    ? response.headers.get("Authorization")
+    : null
+  if (issuedToken) {
+    responseHeaders.set("Authorization", issuedToken)
+  }
+
   return new Response(response.body, {
     headers: responseHeaders,
     status: response.status,

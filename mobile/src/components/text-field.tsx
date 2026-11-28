@@ -1,0 +1,111 @@
+import type { KeyboardTypeOptions, StyleProp, ViewStyle } from "react-native"
+import { StyleSheet, TextInput, View } from "react-native"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+import { AppText } from "./text"
+
+export function TextField({
+  autoCapitalize = "none",
+  autoCorrect = false,
+  autoFocus = false,
+  editable = true,
+  error,
+  hint,
+  keyboardType,
+  label,
+  maxLength,
+  onChangeText,
+  onSubmitEditing,
+  placeholder,
+  returnKeyType,
+  style,
+  suffix,
+  value,
+}: {
+  autoCapitalize?: "none" | "sentences" | "words" | "characters"
+  autoCorrect?: boolean
+  autoFocus?: boolean
+  editable?: boolean
+  error?: string | null
+  hint?: string
+  keyboardType?: KeyboardTypeOptions
+  label: string
+  maxLength?: number
+  onChangeText: (value: string) => void
+  onSubmitEditing?: () => void
+  placeholder?: string
+  returnKeyType?: "done" | "go" | "next" | "search"
+  style?: StyleProp<ViewStyle>
+  suffix?: string
+  value: string
+}) {
+  const { colors } = useTheme()
+
+  return (
+    <View style={[{ gap: 6 }, style]}>
+      <AppText tone="muted" variant="small">
+        {label}
+      </AppText>
+      <View
+        style={{
+          alignItems: "center",
+          backgroundColor: colors.card,
+          borderColor: error ? colors.owe : colors.border,
+          borderRadius: radii.control,
+          borderWidth: 1,
+          flexDirection: "row",
+          minHeight: 50,
+          paddingHorizontal: 14,
+        }}
+      >
+        <TextInput
+          accessibilityLabel={label}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={autoCorrect}
+          autoFocus={autoFocus}
+          editable={editable}
+          keyboardType={keyboardType}
+          maxLength={maxLength}
+          onChangeText={onChangeText}
+          onSubmitEditing={onSubmitEditing}
+          placeholder={placeholder}
+          placeholderTextColor={colors.muted}
+          returnKeyType={returnKeyType}
+          selectionColor={colors.accent}
+          style={[
+            styles.input,
+            {
+              color: editable ? colors.ink : colors.muted,
+              fontFamily: "Geist_400Regular",
+            },
+          ]}
+          value={value}
+        />
+        {suffix ? (
+          <AppText tone="muted" variant="small">
+            {suffix}
+          </AppText>
+        ) : null}
+      </View>
+      {error ? (
+        <AppText tone="owe" variant="small">
+          {error}
+        </AppText>
+      ) : hint ? (
+        <AppText tone="muted" variant="small">
+          {hint}
+        </AppText>
+      ) : null}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  input: {
+    flex: 1,
+    fontSize: 16,
+    minHeight: 48,
+    paddingVertical: 12,
+  },
+})

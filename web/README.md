@@ -29,6 +29,11 @@ and the OpenAPI document to `API_ORIGIN` (default `http://localhost:8080`).
 Set `LOCAL_AUTH_BYPASS=true` in both `api/.env` and `web/.env` to sign in as
 the local development person without Google credentials.
 
+Set `MOBILE_EXPO_GO_REDIRECTS=true` in `web/.env` to let `/auth/mobile/start`
+accept Expo Go's `exp:`/`exps:` redirect URIs against a server that signs in with
+Google. It is development only: on a deployed instance any `exp://` host would
+receive the handoff code.
+
 ## Routes
 
 `app/routes.ts` defines these routes:
@@ -52,6 +57,9 @@ the local development person without Google credentials.
 | `/auth/google/start` | `routes/auth.google.start.ts` — starts Google sign-in |
 | `/auth/callback` | `routes/auth.callback.ts` — stores the session |
 | `/auth/logout` | `routes/auth.logout.ts` — clears the session |
+| `/auth/mobile/discovery` | `routes/auth.mobile.discovery.ts` — tells the mobile app whether the server signs in with Google |
+| `/auth/mobile/start` | `routes/auth.mobile.start.ts` — starts Google sign-in for the mobile app (PKCE) |
+| `/auth/mobile/token` | `routes/auth.mobile.token.ts` — redeems the mobile app's one-time handoff code |
 | `/claim` | `routes/claim.tsx` — agent registration claim page |
 | `/auth.md` | `routes/auth-md.proxy.ts` — proxies the API's agent skill document |
 | `/.well-known/*` | `routes/well-known.proxy.ts` — proxies OAuth discovery |

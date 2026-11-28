@@ -38,6 +38,7 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 | API | Go 1.26, Huma + Chi, sqlc, goose, mockery v3 |
 | API data | PostgreSQL 17, Redis 7 |
 | Web | React Router 7 + React 19, TanStack Query, Orval, Base UI + shadcn-style components, Tailwind CSS v4 |
+| Mobile | Expo SDK 58 (React Native 0.88) + Expo Router, TanStack Query, Orval |
 | Agents | Model Context Protocol over Streamable HTTP (`github.com/modelcontextprotocol/go-sdk`) |
 | Local tools | Air, Biome, Vitest, golangci-lint |
 | Deployment | Docker Compose, Caddy, optional Cloudflare Tunnel |
@@ -58,6 +59,7 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 | `api/migrations` | goose migrations; `00001_init.sql` is the schema |
 | `api/openapi` | Generated OpenAPI JSON and YAML used by the web client |
 | `web/app` | React Router routes, features and UI components |
+| `mobile/src` | Expo Router screens, session and server-URL handling, generated API client |
 | `deploy` | Self-hosting Compose project, Caddy and environment templates |
 | `docs` | Product and UX specification |
 
@@ -119,6 +121,25 @@ See [`api/README.md`](api/README.md) for the full API behavior, environment vari
 groups, seeding and OpenAPI commands, and [`web/README.md`](web/README.md) for the web routes and
 commands.
 
+## Mobile app
+
+The Expo app in [`mobile/`](mobile/README.md) works against any self-hosted ChipIn server. It asks
+for the server once, validates it through `/auth/mobile/discovery`, and keeps the origin in the
+device's secure storage. Sign-in is Google via PKCE or the local auth bypass; plain `http://`
+origins are allowed for self-hosters and show an unencrypted-traffic warning.
+
+```bash
+pnpm install
+LOCAL_AUTH_BYPASS=true pnpm dev:api
+LOCAL_AUTH_BYPASS=true pnpm dev:web
+pnpm --filter mobile android
+```
+
+On the Android emulator the local server is `http://10.0.2.2:5173`. On a phone use the computer's
+LAN address. `pnpm lint:mobile` runs the app's typecheck and Biome, and
+[`mobile/README.md`](mobile/README.md) covers the EAS build profiles and the Expo Go redirect
+setting.
+
 ## MCP
 
 The API serves MCP at `/mcp` over Streamable HTTP, authenticated with a ChipIn API key created in
@@ -155,7 +176,8 @@ Google OAuth client, environment files, backups, upgrades and the MCP endpoint.
   access rules, split math, balances, categories, activity payloads, REST and MCP.
 - [`docs/UX.md`](docs/UX.md) describes the screens and interaction model.
 - [`api/README.md`](api/README.md) covers API development; [`web/README.md`](web/README.md) covers
-  the web app.
+  the web app; [`mobile/README.md`](mobile/README.md) covers the Expo app, server setup and EAS
+  builds.
 
 ## License
 

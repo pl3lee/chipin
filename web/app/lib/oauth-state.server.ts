@@ -1,6 +1,8 @@
 import { createCookie } from "react-router"
 
 import { env } from "~/lib/env.server"
+import type { MobileHandoff } from "~/lib/mobile-handoff.server"
+import { parseStoredMobileHandoff } from "~/lib/mobile-handoff.server"
 import { safeReturnToPath } from "~/lib/return-to"
 
 const OAUTH_STATE_COOKIE_MAX_AGE_SECONDS = 10 * 60
@@ -17,39 +19,66 @@ const oauthStateCookie = createCookie("chipin_oauth_state", {
 export type OAuthState = {
   returnTo: string | null
   value: string
+  mobile: MobileHandoff | null
 }
 
-export const createOAuthState = async (returnTo?: string | null) => {
+type StoredOAuthState = {
+  returnTo: string | null
+  value: string
+  mobile?: MobileHandoff
+}
+
+export const createOAuthState = async (
+  returnTo?: string | null,
+  mobile?: MobileHandoff
+) => {
   const value = crypto.randomUUID()
   const safeReturnTo = safeReturnToPath(returnTo)
+  const stored: StoredOAuthState = mobile
+    ? { mobile, returnTo: safeReturnTo, value }
+    : { returnTo: safeReturnTo, value }
 
   return {
     returnTo: safeReturnTo,
     value,
-    cookie: await oauthStateCookie.serialize({
-      returnTo: safeReturnTo,
-      value,
-    }),
+    mobile: mobile ?? null,
+    cookie: await oauthStateCookie.serialize(stored),
   }
 }
 
 export const getOAuthState = async (
   request: Request
 ): Promise<OAuthState | null> => {
-  const parsed = await oauthStateCookie.parse(request.headers.get("Cookie"))
+  const parsed: unknown = await oauthStateCookie.parse(
+    request.headers.get("Cookie")
+  )
 
   // Cookies written before the sign-in flow carried a return path hold the
   // bare state value.
   if (typeof parsed === "string") {
-    return parsed.length > 0 ? { returnTo: null, value: parsed } : null
+    return parsed.length > 0
+      ? { mobile: null, returnTo: null, value: parsed }
+      : null
   }
 
-  const value = typeof parsed?.value === "string" ? parsed.value : ""
-  if (value.length === 0) {
+  if (typeof parsed !== "object" || parsed === null) {
     return null
   }
 
-  return { returnTo: safeReturnToPath(parsed?.returnTo), value }
+  const { mobile, returnTo, value } = parsed as {
+    mobile?: unknown
+    returnTo?: unknown
+    value?: unknown
+  }
+  if (typeof value !== "string" || value.length === 0) {
+    return null
+  }
+
+  return {
+    mobile: parseStoredMobileHandoff(mobile),
+    returnTo: safeReturnToPath(returnTo),
+    value,
+  }
 }
 
 export const clearOAuthState = async () =>
