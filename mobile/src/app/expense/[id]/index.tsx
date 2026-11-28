@@ -351,11 +351,24 @@ export default function ExpenseDetailScreen() {
           }}
         >
           <ExpenseActions
-            canEdit={expense.kind !== "payment"}
+            canDuplicate={expense.kind !== "payment"}
             deleted={expense.deleted_at !== null}
             deleting={removeExpense.isPending}
             onDelete={() => confirmDelete(expense.id)}
-            onEdit={() => router.push(`/expense/${expense.id}/edit`)}
+            onDuplicate={() =>
+              router.push(
+                `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
+              )
+            }
+            onEdit={() => {
+              if (expense.kind === "payment") {
+                router.push(
+                  `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
+                )
+                return
+              }
+              router.push(`/expense/${expense.id}/edit`)
+            }}
             onRestore={() => void restore(expense.id)}
             restoring={restoreExpense.isPending}
           />

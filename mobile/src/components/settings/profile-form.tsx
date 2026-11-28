@@ -3,6 +3,7 @@ import { useState } from "react"
 import { View } from "react-native"
 
 import { Button } from "@/components/button"
+import { CurrencyPicker } from "@/components/currency-picker"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import { usePatchV1Me } from "@/generated/api/client"
@@ -14,7 +15,6 @@ import {
   validateProfileName,
 } from "@/lib/settings-profile"
 
-import { CurrencyField } from "./currency-field"
 import { SettingsBlock, SettingsGroup } from "./rows"
 
 export function ProfileForm({ me }: { me: MeResponseBody }) {
@@ -71,7 +71,7 @@ export function ProfileForm({ me }: { me: MeResponseBody }) {
           />
 
           <View style={{ gap: 6 }}>
-            <CurrencyField
+            <CurrencyPicker
               disabled={updateMe.isPending}
               onChange={setCurrency}
               value={currency}

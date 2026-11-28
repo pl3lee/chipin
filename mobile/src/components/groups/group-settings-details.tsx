@@ -3,6 +3,7 @@ import { useState } from "react"
 import { View } from "react-native"
 
 import { Button } from "@/components/button"
+import { CurrencyPicker } from "@/components/currency-picker"
 import { AppText, type TextTone } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
@@ -10,7 +11,6 @@ import type { GroupBody } from "@/generated/api/model"
 import { groupErrorMessage } from "@/lib/group-error"
 import { type GroupKind, isGroupKind } from "@/lib/group-kind"
 
-import { CurrencyPicker } from "./currency-picker"
 import { GroupKindPicker } from "./group-kind-picker"
 import { SettingsSection } from "./settings-section"
 

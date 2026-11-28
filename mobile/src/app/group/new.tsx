@@ -5,7 +5,7 @@ import { Alert, Pressable, Switch, TextInput, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
-import { CurrencyPicker } from "@/components/groups/currency-picker"
+import { CurrencyPicker } from "@/components/currency-picker"
 import { GroupKindPicker } from "@/components/groups/group-kind-picker"
 import { PersonSearch } from "@/components/groups/person-search"
 import { Segmented } from "@/components/groups/segmented"

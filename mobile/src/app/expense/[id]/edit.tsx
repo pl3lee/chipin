@@ -32,7 +32,7 @@ export default function EditExpenseScreen() {
       return null
     }
     const expense = successData(expenseQuery.data?.data)
-    return expense ? stateFromExpense(expense) : null
+    return expense ? stateFromExpense(expense, { mode: "edit" }) : null
   }, [expenseQuery.data, expenseQuery.isLoading])
 
   const me = meBody

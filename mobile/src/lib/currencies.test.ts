@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { currencyOption, searchCurrencies } from "./group-currency"
+import { currencyOption, searchCurrencies } from "./currencies"
 
 describe("searchCurrencies", () => {
   it("returns every currency for an empty search", () => {

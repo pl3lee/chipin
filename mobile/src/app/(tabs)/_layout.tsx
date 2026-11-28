@@ -2,10 +2,14 @@ import { Ionicons } from "@expo/vector-icons"
 import { Tabs } from "expo-router/js-tabs"
 import { Platform } from "react-native"
 
+import { useGetV1ActivityUnreadCount } from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
 import { useTheme } from "@/theme/use-theme"
 
 export default function TabsLayout() {
   const { colors, fonts } = useTheme()
+  const unreadQuery = useGetV1ActivityUnreadCount()
+  const unread = successData(unreadQuery.data?.data)?.count ?? 0
 
   return (
     <Tabs
@@ -65,6 +69,13 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="activity"
         options={{
+          tabBarBadge: unread > 0 ? unread : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: colors.accent,
+            color: colors.onAccent,
+            fontFamily: fonts.bodyMedium,
+            fontSize: 11,
+          },
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               color={typeof color === "string" ? color : colors.muted}

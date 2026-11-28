@@ -84,8 +84,10 @@ export type EditorReceipt = {
   uri: string
 }
 
+export type ExpenseEditorMode = "create" | "edit" | "duplicate"
+
 export type ExpenseEditorState = {
-  mode: "create" | "edit"
+  mode: ExpenseEditorMode
   expenseId: string | null
   groupId: string | null
   description: string
@@ -194,7 +196,16 @@ const displayValue = (
   return raw
 }
 
-export const stateFromExpense = (expense: Expense): ExpenseEditorState => {
+export type StateFromExpenseOptions = {
+  date?: string
+  mode?: "edit" | "duplicate"
+}
+
+export const stateFromExpense = (
+  expense: Expense,
+  options: StateFromExpenseOptions = {}
+): ExpenseEditorState => {
+  const mode = options.mode ?? "edit"
   const method = isSplitMethod(expense.split_method)
     ? expense.split_method
     : "equal"
@@ -233,15 +244,15 @@ export const stateFromExpense = (expense: Expense): ExpenseEditorState => {
       expense.total_minor > 0 ? fromMinor(expense.total_minor, currency) : "",
     categoryId: expense.category || null,
     currency,
-    date: expense.date,
+    date: mode === "duplicate" ? (options.date ?? expense.date) : expense.date,
     description: expense.description,
     dirty: false,
-    expenseId: expense.id,
+    expenseId: mode === "edit" ? expense.id : null,
     extras:
       expense.extras_minor > 0 ? fromMinor(expense.extras_minor, currency) : "",
     groupId: expense.group_id ?? null,
     items,
-    mode: "edit",
+    mode,
     multiplePayers: payers.length > 1,
     notes: expense.notes,
     participants,
@@ -251,7 +262,7 @@ export const stateFromExpense = (expense: Expense): ExpenseEditorState => {
         : [{ amount: "", personId: peopleIds[0] ?? "" }],
     peopleIds,
     receipt: null,
-    receiptUrl: expense.receipt_url ?? null,
+    receiptUrl: mode === "edit" ? (expense.receipt_url ?? null) : null,
     removeReceipt: false,
     repeat: isRepeatOption(expense.repeat) ? expense.repeat : "none",
     splitMethod: method,

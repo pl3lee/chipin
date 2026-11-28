@@ -1,12 +1,11 @@
 import { Platform, StyleSheet, TextInput, View } from "react-native"
 
+import { CurrencyPicker } from "@/components/currency-picker"
 import { AppText } from "@/components/text"
 import { evaluateAmountExpression } from "@/lib/amount-expression"
 import { formatMoney } from "@/lib/money"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
-
-import { CurrencyPicker } from "./currency-picker"
 
 const EXPRESSION_PATTERN = /[+\-*/()]/
 
@@ -76,7 +75,7 @@ export function AmountField({
             }
           />
         </View>
-        <CurrencyPicker currency={currency} onChange={onCurrencyChange} />
+        <CurrencyPicker compact onChange={onCurrencyChange} value={currency} />
       </View>
       {error ? (
         <AppText tone="owe" variant="caption">

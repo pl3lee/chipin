@@ -361,7 +361,11 @@ export function ExpenseEditorForm({
           </AppText>
         </Pressable>
         <AppText style={{ flex: 1, textAlign: "center" }} variant="heading">
-          {state.mode === "edit" ? "Edit expense" : "Add expense"}
+          {state.mode === "edit"
+            ? "Edit expense"
+            : state.mode === "duplicate"
+              ? "Duplicate expense"
+              : "Add expense"}
         </AppText>
         <View style={{ width: 56 }} />
       </View>

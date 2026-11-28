@@ -173,6 +173,34 @@ describe("stateFromExpense", () => {
       { person_id: me.id },
     ])
   })
+
+  it("copies the expense into a fresh one dated today for a duplicate", () => {
+    const state = stateFromExpense(
+      expense({ receipt_url: "https://example.test/receipt.png" }),
+      { date: "2026-12-24", mode: "duplicate" }
+    )
+
+    expect(state.mode).toBe("duplicate")
+    expect(state.expenseId).toBeNull()
+    expect(state.date).toBe("2026-12-24")
+    expect(state.amount).toBe("84.20")
+    expect(state.description).toBe("Dinner at Lupa")
+    expect(state.notes).toBe("Great pasta")
+    expect(state.payers).toEqual([{ amount: "84.20", personId: me.id }])
+    expect(state.receiptUrl).toBeNull()
+  })
+
+  it("keeps the receipt and the identifier when editing", () => {
+    const state = stateFromExpense(
+      expense({ receipt_url: "https://example.test/receipt.png" }),
+      { mode: "edit" }
+    )
+
+    expect(state.mode).toBe("edit")
+    expect(state.expenseId).toBe("e-1")
+    expect(state.date).toBe("2026-11-20")
+    expect(state.receiptUrl).toBe("https://example.test/receipt.png")
+  })
 })
 
 describe("buildExpenseInput", () => {

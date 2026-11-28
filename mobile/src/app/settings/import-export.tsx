@@ -57,7 +57,10 @@ export default function ImportExportScreen() {
       {groups.length > 0 ? (
         <View style={{ gap: 20 }}>
           <ImportSection groups={groups} initialGroupId={initialGroupId} />
-          <ExportSection groups={groups} />
+          <ExportSection
+            groups={groups}
+            initialGroupId={initialGroupId === "" ? undefined : initialGroupId}
+          />
         </View>
       ) : null}
     </Screen>

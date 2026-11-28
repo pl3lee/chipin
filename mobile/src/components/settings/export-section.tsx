@@ -10,8 +10,14 @@ import { ALL_GROUPS, GroupField } from "./group-field"
 import { exportExpensesCsv, shareCsv } from "./import-api"
 import { SettingsBlock, SettingsGroup } from "./rows"
 
-export function ExportSection({ groups }: { groups: readonly GroupBody[] }) {
-  const [groupId, setGroupId] = useState(ALL_GROUPS)
+export function ExportSection({
+  groups,
+  initialGroupId = ALL_GROUPS,
+}: {
+  groups: readonly GroupBody[]
+  initialGroupId?: string
+}) {
+  const [groupId, setGroupId] = useState(initialGroupId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

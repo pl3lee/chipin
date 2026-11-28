@@ -3,8 +3,8 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { useRouter } from "expo-router"
-import { useRef } from "react"
+import { useFocusEffect, useRouter } from "expo-router"
+import { useCallback, useRef } from "react"
 import { Alert, FlatList, Pressable, RefreshControl, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
@@ -68,6 +68,34 @@ export default function ActivityScreen() {
     successData(unreadQuery.data?.data)?.count ??
     unreadActivityIds(activities).length
   const error = activityQuery.error ?? meQuery.error
+  const unreadKey = unreadActivityIds(activities).join(",")
+
+  useFocusEffect(
+    useCallback(() => {
+      const fresh = unreadKey
+        ? unreadKey.split(",").filter((id) => !marked.current.has(id))
+        : []
+      if (fresh.length === 0) {
+        return
+      }
+
+      const timer = setTimeout(() => {
+        for (const id of fresh) {
+          marked.current.add(id)
+        }
+        void markRead
+          .mutateAsync({ data: { activity_ids: fresh } })
+          .then(() => queryClient.invalidateQueries())
+          .catch(() => {
+            for (const id of fresh) {
+              marked.current.delete(id)
+            }
+          })
+      }, 1000)
+
+      return () => clearTimeout(timer)
+    }, [markRead, queryClient, unreadKey])
+  )
 
   const refresh = async () => {
     await Promise.all([

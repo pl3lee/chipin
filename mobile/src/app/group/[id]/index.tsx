@@ -1,10 +1,23 @@
-import { useQueryClient } from "@tanstack/react-query"
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { Pressable, Share, View } from "react-native"
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  Share,
+  View,
+} from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
+import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseRow } from "@/components/expense-row"
@@ -13,24 +26,24 @@ import { GroupKindIcon } from "@/components/groups/group-kind-icon"
 import { GroupPosition } from "@/components/groups/group-position"
 import { GroupTotals } from "@/components/groups/group-totals"
 import { ScreenHeader } from "@/components/header"
-import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import {
-  useGetV1Expenses,
+  getGetV1ExpensesQueryKey,
+  getV1Expenses,
   useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
   useGetV1Me,
   usePostV1GroupsByGroupIdArchive,
   usePostV1GroupsByGroupIdUnarchive,
 } from "@/generated/api/client"
+import type { ListExpensesResponseBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
 import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
 import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
-import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 export default function GroupDetailScreen() {
@@ -43,15 +56,40 @@ export default function GroupDetailScreen() {
   const meQuery = useGetV1Me()
   const groupQuery = useGetV1GroupsByGroupId(groupId)
   const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId)
-  const expensesQuery = useGetV1Expenses({ group_id: groupId, limit: "50" })
   const archive = usePostV1GroupsByGroupIdArchive()
   const unarchive = usePostV1GroupsByGroupIdUnarchive()
+
+  const listParams = { group_id: groupId }
+  const expensesQuery = useInfiniteQuery<
+    ListExpensesResponseBody,
+    Error,
+    InfiniteData<ListExpensesResponseBody, string>,
+    readonly unknown[],
+    string
+  >({
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    initialPageParam: "",
+    queryFn: async ({ pageParam, signal }) => {
+      const response = await getV1Expenses(
+        { ...listParams, cursor: pageParam === "" ? undefined : pageParam },
+        { signal }
+      )
+      const body = successData<ListExpensesResponseBody>(response.data)
+      if (!body) {
+        throw new Error("Couldn't load expenses.")
+      }
+      return body
+    },
+    queryKey: [...getGetV1ExpensesQueryKey(listParams), "infinite"],
+  })
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
   const group = successData(groupQuery.data?.data)
   const groupBalances = successData(balancesQuery.data?.data)
-  const expenses = successData(expensesQuery.data?.data)?.expenses ?? []
+  const expenses = (expensesQuery.data?.pages ?? []).flatMap(
+    (page) => page.expenses ?? []
+  )
   const members = group?.members ?? []
 
   const [menuOpen, setMenuOpen] = useState(false)
@@ -139,6 +177,20 @@ export default function GroupDetailScreen() {
         },
         { label: "Copy invite link", onPress: () => void copyInvite() },
         { label: "Share invite link", onPress: () => void shareInvite() },
+        {
+          label: "Export CSV",
+          onPress: () =>
+            router.push(
+              `/settings/import-export?groupId=${encodeURIComponent(group.id)}`
+            ),
+        },
+        {
+          label: "Import CSV",
+          onPress: () =>
+            router.push(
+              `/settings/import-export?groupId=${encodeURIComponent(group.id)}`
+            ),
+        },
         group.archived_at
           ? {
               label: "Unarchive group",
@@ -149,149 +201,174 @@ export default function GroupDetailScreen() {
     : []
 
   const isLoading = groupQuery.isLoading || balancesQuery.isLoading
+  const loadingMore = expensesQuery.isFetchingNextPage
 
   return (
-    <Screen
-      onRefresh={refresh}
-      refreshing={
-        groupQuery.isFetching ||
-        balancesQuery.isFetching ||
-        expensesQuery.isFetching
-      }
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <ScreenHeader
-        onBack={() => router.back()}
-        right={
-          group ? (
-            <Pressable
-              accessibilityLabel="More group actions"
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => setMenuOpen(true)}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                height: 44,
-                justifyContent: "center",
-                opacity: pressed ? 0.6 : 1,
-                width: 44,
-              })}
-            >
-              <AppText variant="title">⋯</AppText>
-            </Pressable>
+      <FlatList
+        contentContainerStyle={{
+          paddingBottom: 40,
+          paddingHorizontal: 20,
+          paddingTop: 8,
+        }}
+        data={expenses}
+        keyExtractor={(expense) => expense.id}
+        ListEmptyComponent={
+          expensesQuery.isLoading ? (
+            <SkeletonList rows={2} />
+          ) : group ? (
+            <EmptyState
+              body="Add the first one for this group."
+              title="No expenses yet."
+            />
           ) : undefined
         }
-        title={group?.name ?? "Group"}
-      />
-
-      {group ? (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
-          <GroupKindIcon kind={group.kind} size="sm" />
-          <AppText style={{ flex: 1 }} tone="muted" variant="small">
-            {groupKind(group.kind).label} ·{" "}
-            {pluralize(members.length, "person", "people")}
-            {group.archived_at ? " · Archived" : ""}
-          </AppText>
-        </View>
-      ) : null}
-
-      {isLoading ? <SkeletonList rows={3} /> : null}
-
-      {error && !isNotFoundError(error) ? (
-        <ErrorNotice message={describeError(error)} onRetry={refresh} />
-      ) : null}
-
-      {!isLoading && !group ? (
-        <EmptyState
-          actionLabel="Back to groups"
-          body="It may have been deleted, or you are not a member any more."
-          onAction={() => router.replace("/(tabs)/groups")}
-          title="This group is not available"
-        />
-      ) : null}
-
-      {group ? (
-        <>
-          <GroupPosition
-            debts={groupDebts(groupBalances?.debts)}
-            meId={meId}
-            onShowAll={() => router.push(`/group/${group.id}/balances`)}
-          />
-
-          <Button
-            label="Add expense"
-            onPress={() =>
-              router.push(
-                `/expense/new?groupId=${encodeURIComponent(group.id)}`
-              )
-            }
-          />
-
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Button
-              label="Settle up"
-              onPress={() =>
-                router.push(
-                  `/settle-up?groupId=${encodeURIComponent(group.id)}`
-                )
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={{ paddingVertical: 18 }}>
+              <ActivityIndicator color={colors.accent} />
+            </View>
+          ) : undefined
+        }
+        ListHeaderComponent={
+          <View style={{ gap: 20, paddingBottom: 20 }}>
+            <ScreenHeader
+              onBack={() => router.back()}
+              right={
+                group ? (
+                  <Pressable
+                    accessibilityLabel="More group actions"
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => setMenuOpen(true)}
+                    style={({ pressed }) => ({
+                      alignItems: "center",
+                      height: 44,
+                      justifyContent: "center",
+                      opacity: pressed ? 0.6 : 1,
+                      width: 44,
+                    })}
+                  >
+                    <AppText variant="title">⋯</AppText>
+                  </Pressable>
+                ) : undefined
               }
-              style={{ flex: 1 }}
-              variant="secondary"
+              title={group?.name ?? "Group"}
             />
-            <Button
-              label="Search"
-              onPress={() =>
-                router.push(`/expenses?groupId=${encodeURIComponent(group.id)}`)
-              }
-              style={{ flex: 1 }}
-              variant="secondary"
-            />
-          </View>
 
-          {message ? (
-            <AppText tone={message.tone} variant="small">
-              {message.text}
-            </AppText>
-          ) : null}
-
-          <View style={{ gap: 10 }}>
-            <AppText variant="heading">Totals</AppText>
-            <GroupTotals compact groupId={group.id} />
-          </View>
-
-          <View style={{ gap: 10 }}>
-            <AppText variant="heading">Expenses</AppText>
-            {expensesQuery.isLoading ? <SkeletonList rows={2} /> : null}
-            {!expensesQuery.isLoading && expenses.length === 0 ? (
-              <EmptyState
-                body="Add the first one for this group."
-                title="No expenses yet."
-              />
-            ) : null}
-            {expenses.length > 0 ? (
+            {group ? (
               <View
-                style={{
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
-                  borderRadius: radii.card,
-                  borderWidth: 1,
-                  overflow: "hidden",
-                }}
+                style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
               >
-                {expenses.map((expense, index) => (
-                  <View key={expense.id}>
-                    {index > 0 ? (
-                      <View
-                        style={{ backgroundColor: colors.border, height: 1 }}
-                      />
-                    ) : null}
-                    <ExpenseRow expense={expense} meId={meId} />
-                  </View>
-                ))}
+                <GroupKindIcon kind={group.kind} size="sm" />
+                <AppText style={{ flex: 1 }} tone="muted" variant="small">
+                  {groupKind(group.kind).label} ·{" "}
+                  {pluralize(members.length, "person", "people")}
+                  {group.archived_at ? " · Archived" : ""}
+                </AppText>
               </View>
             ) : null}
+
+            {isLoading ? <SkeletonList rows={3} /> : null}
+
+            {error && !isNotFoundError(error) ? (
+              <ErrorNotice message={describeError(error)} onRetry={refresh} />
+            ) : null}
+
+            {!isLoading && !group ? (
+              <EmptyState
+                actionLabel="Back to groups"
+                body="It may have been deleted, or you are not a member any more."
+                onAction={() => router.replace("/(tabs)/groups")}
+                title="This group is not available"
+              />
+            ) : null}
+
+            {group ? (
+              <>
+                <GroupPosition
+                  debts={groupDebts(groupBalances?.debts)}
+                  meId={meId}
+                  onShowAll={() => router.push(`/group/${group.id}/balances`)}
+                />
+
+                <Button
+                  label="Add expense"
+                  onPress={() =>
+                    router.push(
+                      `/expense/new?groupId=${encodeURIComponent(group.id)}`
+                    )
+                  }
+                />
+
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <Button
+                    label="Settle up"
+                    onPress={() =>
+                      router.push(
+                        `/settle-up?groupId=${encodeURIComponent(group.id)}`
+                      )
+                    }
+                    style={{ flex: 1 }}
+                    variant="secondary"
+                  />
+                  <Button
+                    label="Search"
+                    onPress={() =>
+                      router.push(
+                        `/expenses?groupId=${encodeURIComponent(group.id)}`
+                      )
+                    }
+                    style={{ flex: 1 }}
+                    variant="secondary"
+                  />
+                </View>
+
+                {message ? (
+                  <AppText tone={message.tone} variant="small">
+                    {message.text}
+                  </AppText>
+                ) : null}
+
+                <View style={{ gap: 10 }}>
+                  <AppText variant="heading">Totals</AppText>
+                  <GroupTotals compact groupId={group.id} />
+                </View>
+
+                <AppText variant="heading">Expenses</AppText>
+              </>
+            ) : null}
           </View>
-        </>
-      ) : null}
+        }
+        onEndReached={() => {
+          if (expensesQuery.hasNextPage && !loadingMore) {
+            void expensesQuery.fetchNextPage()
+          }
+        }}
+        onEndReachedThreshold={0.5}
+        refreshControl={
+          <RefreshControl
+            colors={[colors.accent]}
+            onRefresh={refresh}
+            refreshing={
+              (groupQuery.isFetching ||
+                balancesQuery.isFetching ||
+                expensesQuery.isFetching) &&
+              !loadingMore
+            }
+            tintColor={colors.accent}
+          />
+        }
+        renderItem={({ item, index }) => (
+          <View>
+            {index > 0 ? <Divider /> : null}
+            <ExpenseRow expense={item} meId={meId} />
+          </View>
+        )}
+      />
 
       <ActionSheet
         actions={menuActions}
@@ -299,6 +376,6 @@ export default function GroupDetailScreen() {
         title={group?.name}
         visible={menuOpen}
       />
-    </Screen>
+    </SafeAreaView>
   )
 }

@@ -6,6 +6,7 @@ import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-fo
 import { LoadingScreen } from "@/components/skeleton"
 import {
   useGetV1Categories,
+  useGetV1ExpensesByExpenseId,
   useGetV1Groups,
   useGetV1Me,
 } from "@/generated/api/client"
@@ -16,32 +17,61 @@ import {
   createEditorState,
   expenseEditorReducer,
   groupDefaultSplit,
+  stateFromExpense,
 } from "@/lib/expense-editor-state"
 import { DEFAULT_CURRENCY } from "@/lib/money"
 
+const single = (value: string | string[] | undefined): string | null => {
+  if (typeof value === "string") {
+    return value === "" ? null : value
+  }
+  if (Array.isArray(value)) {
+    return value[0] ?? null
+  }
+  return null
+}
+
 export default function NewExpenseScreen() {
   const router = useRouter()
-  const params = useLocalSearchParams<{ friendId?: string; groupId?: string }>()
-  const groupId =
-    typeof params.groupId === "string" ? params.groupId : undefined
-  const friendId =
-    typeof params.friendId === "string" ? params.friendId : undefined
+  const params = useLocalSearchParams<{
+    duplicateOf?: string
+    friendId?: string
+    groupId?: string
+  }>()
+  const groupId = single(params.groupId)
+  const friendId = single(params.friendId)
+  const duplicateOfId = single(params.duplicateOf)
   const [today] = useState(() => todayISO())
 
   const meQuery = useGetV1Me()
   const groupsQuery = useGetV1Groups({ include_archived: false })
   const categoriesQuery = useGetV1Categories()
+  const duplicateQuery = useGetV1ExpensesByExpenseId(duplicateOfId ?? "", {
+    query: { enabled: duplicateOfId !== null },
+  })
 
   const meBody = successData(meQuery.data?.data)
   const categories = toEditorCategories(
     successData(categoriesQuery.data?.data)?.categories ?? null
   )
-  const error = meQuery.error ?? groupsQuery.error
+  const duplicate = successData(duplicateQuery.data?.data)
+  const error = meQuery.error ?? groupsQuery.error ?? duplicateQuery.error
+  const duplicateMissing =
+    duplicateOfId !== null &&
+    !duplicateQuery.isLoading &&
+    duplicateQuery.error === null &&
+    !duplicate
 
   const initialState = useMemo(() => {
     const body = successData(meQuery.data?.data)
     if (!body || groupsQuery.isLoading) {
       return null
+    }
+    if (duplicateOfId !== null) {
+      const source = successData(duplicateQuery.data?.data)
+      return source
+        ? stateFromExpense(source, { date: today, mode: "duplicate" })
+        : null
     }
     const groups = successData(groupsQuery.data?.data)?.groups ?? []
 
@@ -53,7 +83,7 @@ export default function NewExpenseScreen() {
       currency:
         group?.default_currency ?? body.default_currency ?? DEFAULT_CURRENCY,
       date: today,
-      groupId: group?.id ?? groupId,
+      groupId: group?.id ?? groupId ?? undefined,
       meId: body.id,
       personIds: group
         ? members.map((member) => member.id)
@@ -77,6 +107,8 @@ export default function NewExpenseScreen() {
       weights: defaults.weights,
     })
   }, [
+    duplicateOfId,
+    duplicateQuery.data,
     friendId,
     groupId,
     groupsQuery.data,
@@ -95,7 +127,11 @@ export default function NewExpenseScreen() {
     : null
 
   const retry = () => {
-    void Promise.all([meQuery.refetch(), groupsQuery.refetch()])
+    void Promise.all([
+      meQuery.refetch(),
+      groupsQuery.refetch(),
+      duplicateQuery.refetch(),
+    ])
   }
 
   return (
@@ -105,7 +141,7 @@ export default function NewExpenseScreen() {
           gestureEnabled: false,
           headerShown: false,
           presentation: "modal",
-          title: "Add expense",
+          title: duplicateOfId === null ? "Add expense" : "Duplicate expense",
         }}
       />
       {me && initialState ? (
@@ -117,6 +153,11 @@ export default function NewExpenseScreen() {
         />
       ) : error ? (
         <ErrorNotice message={describeError(error)} onRetry={retry} />
+      ) : duplicateMissing ? (
+        <ErrorNotice
+          message="That expense is not available any more."
+          onRetry={retry}
+        />
       ) : (
         <LoadingScreen />
       )}
