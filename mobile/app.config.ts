@@ -17,7 +17,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     infoPlist: {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: true,
-        NSAllowsLocalNetworking: true,
       },
     },
     supportsTablet: true,
