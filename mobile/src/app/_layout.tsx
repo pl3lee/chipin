@@ -99,7 +99,10 @@ function RootNavigator() {
             <Stack.Screen name="group/[id]/balances" />
             <Stack.Screen name="group/[id]/settings" />
             <Stack.Screen name="join/index" />
-            <Stack.Screen name="join/[token]" />
+            <Stack.Screen
+              name="join/[token]"
+              options={{ presentation: "card" }}
+            />
             <Stack.Screen name="settings/profile" />
             <Stack.Screen name="settings/recurring" />
             <Stack.Screen name="settings/import-export" />
