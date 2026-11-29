@@ -72,3 +72,72 @@ jobs:
             tail -n 100 "$log"
             echo "::endgroup::"
           done
+
+  web:
+    name: Web (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ./api/go.mod
+          cache-dependency-path: ./api/go.sum
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          path: ~/.cache/ms-playwright
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm --filter web exec playwright install --with-deps chromium webkit
+
+      - name: Start the stack
+        run: e2e/up.sh
+
+      - name: Run the web suite
+        run: pnpm --filter web exec playwright test
+
+      - name: Stop the stack
+        if: always()
+        run: e2e/down.sh
+
+      - name: Upload traces and logs when the suite failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: ignore
+          name: web-e2e-failure
+          path: |
+            web/e2e/.output
+            web/playwright-report
+            e2e/.run/logs
+          retention-days: 7
+
+      - name: Show the harness logs when a step failed
+        if: failure()
+        run: |
+          for log in e2e/.run/logs/*.log; do
+            [ -f "$log" ] || continue
+            echo "::group::$log"
+            tail -n 100 "$log"
+            echo "::endgroup::"
+          done
