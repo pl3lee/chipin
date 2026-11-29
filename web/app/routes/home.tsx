@@ -4,6 +4,7 @@ import { data, redirect, useLoaderData } from "react-router"
 
 import { Money } from "~/components/money"
 import { buttonVariants } from "~/components/ui/button"
+import { LegalLinks } from "~/features/legal/legal-links"
 import { getOptionalUser } from "~/lib/auth.server"
 import { cn } from "~/lib/utils"
 
@@ -219,8 +220,9 @@ export default function Home() {
           </div>
         </section>
 
-        <footer className="flex flex-col gap-2 border-border border-t pt-5 text-muted-foreground text-xs sm:flex-row sm:items-center sm:justify-between">
+        <footer className="flex flex-col gap-3 border-border border-t pt-5 text-muted-foreground text-xs sm:flex-row sm:items-center sm:justify-between">
           <p>ChipIn. Receipt paper for shared money.</p>
+          <LegalLinks />
           <p className="font-mono uppercase tracking-[0.16em]">
             Self-hosted · MCP ready
           </p>

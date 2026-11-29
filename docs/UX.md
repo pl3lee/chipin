@@ -69,6 +69,8 @@ Friends, Activity; a floating **+** adds an expense; account menu from the avata
 One screen: headline ("Split costs with the people you live and travel with."), three short
 proof points (no limits, self-hostable, works with your AI agent via MCP), Google sign-in button,
 and a small illustration made of a stylised receipt with balance lines (pure CSS/SVG, no stock).
+Footer: one hairline row with "ChipIn. Receipt paper for shared money.", the three policy links
+(privacy policy, terms of use, support) and "Self-hosted · MCP ready".
 
 ### Home `/app`
 
@@ -164,7 +166,23 @@ partial payments allowed), currency, date, note; "Record payment" creates it. Al
 Tabs: Profile (name, default currency), Agents & API keys (agent connections with last used and
 revoke; create key; copy-paste MCP config snippets for Claude Code / Claude Desktop / Cursor using
 `https://<host>/mcp`; link to `/auth.md`), Import & export (Splitwise CSV import per group, full
-CSV export), Recurring (list schedules, stop).
+CSV export), Recurring (list schedules, stop). Under the tabs, below a hairline, the same three
+policy links as the landing footer.
+
+On mobile, Settings ends with an **About** group above Sign out: Privacy policy, Terms of use,
+Support (the support row shows the address, all three open the official site's page in the in-app
+browser, never the self-hosted server in use) and the app version as a plain row.
+
+### Policy and support `/privacy`, `/terms`, `/support`
+
+Public pages: no sign-in, rendered on the server, and the BFF does not proxy them to the API. One
+readable column (max 46rem), body text at 0.95rem with roomy leading, Bricolage Grotesque headings,
+"Last updated: November 29, 2026" under the title, and short sections separated by whitespace —
+no cards, no boxes, no explanatory hero. The ChipIn wordmark at the top links back to `/`; the
+footer carries the support address and the same three links. Light and dark follow the system
+theme. `/support` is the store's support URL: the email, GitHub issues and a short FAQ (what
+ChipIn is, how to delete the account, how to get data out, how to self-host, whether it moves
+money).
 
 ### Join `/join/:token`
 

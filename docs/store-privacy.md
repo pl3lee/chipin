@@ -1,0 +1,130 @@
+# Store privacy answers
+
+The answers App Store Connect and the Google Play Console need before ChipIn can be listed:
+Apple's **App Privacy** questionnaire and Google Play's **Data safety** form. Every answer below
+was read out of this repository on 2026-11-29 and names where it comes from. They must match the
+public policy at `/privacy` ([web/app/features/legal/privacy-policy.tsx](../web/app/features/legal/privacy-policy.tsx));
+change both in the same pull request.
+
+Two answers are the same for every row:
+
+- **Used for tracking: no.** There is no advertising or analytics SDK in the web app
+  (`web/package.json`) or the mobile app (`mobile/package.json`), no tracking script in
+  `web/app/root.tsx`, and no analytics module under `web/app` or `mobile/src`. Nothing is shared
+  with a data broker.
+- **Not sold.**
+
+## What the code writes down
+
+| Data | Where it lives | Retention |
+| --- | --- | --- |
+| Name, email, Google account ID, avatar URL, default currency | `users` (`api/migrations/00001_init.sql:7`) | Until the account is deleted |
+| Apple account ID (Sign in with Apple, issue #22) | `users.apple_subject` when #22 lands | Until the account is deleted |
+| Group names and kinds, membership, default split weights | `groups`, `group_members` (`00001_init.sql:76`, `:94`) | Until deleted |
+| Placeholder names and emails | `users` rows with `created_by_user_id` set (`00001_init.sql:14`) | Until deleted or claimed |
+| Expenses and payments: description, amounts, currency, date, category, split inputs, itemized lines, notes | `expenses`, `expense_payers`, `expense_shares`, `expense_items`, `expense_item_assignees` (`00001_init.sql:107-172`) | Until deleted |
+| Receipt files (JPEG, PNG, WebP, HEIC, PDF; 10 MB cap) | Files under `UPLOAD_DIR` (`api/internal/gateway/receiptstore/impl.go`, `api/internal/config/config.go:108`); path on `expenses.receipt_path` | Until the expense or account is deleted |
+| Comments and per-expense history | `expense_comments` (`00001_init.sql:174`), `activities` (`:202`) | Until deleted |
+| Currency conversions and the rates they used | `currency_conversions` (`api/migrations/00002_currency_conversions.sql:7`) | Until deleted |
+| Activity feed and read state | `activities`, `activity_recipients` (`00001_init.sql:202`, `:215`) | Until deleted |
+| Recurring schedules | `recurring_schedules` (`00001_init.sql:186`) | Until stopped or deleted |
+| API keys: name, prefix, token hash, last use | `api_keys` (`00001_init.sql:21`) | Until revoked or the account is deleted |
+| Agent registrations: login hint, hashed claim token, client IP, client user agent | `agent_registrations`, `agent_claim_attempts` (`00001_init.sql:33`, `:53`; written in `api/internal/service/agent_auth/impl.go:76`) | Registrations expire; removed with the account |
+| Sessions: hashed session token and expiry | Redis key `session:<token hash>` (`api/internal/repository/session/impl.go`) | Expiry or sign-out |
+| Server logs: method, path, status, duration, request and response bodies with secrets redacted and bodies cut at 16 KB; agent sign-in events add the client IP | `api/internal/api/logging.go`, `api/internal/service/agent_auth/impl.go` | Log rotation of the host |
+
+## Apple App Privacy
+
+Answer "yes, we collect" only for these; everything else in the questionnaire is "no".
+
+| Apple data type | Collected | Linked to identity | Used for tracking | Purposes |
+| --- | --- | --- | --- | --- |
+| Contact Info → Name | Yes | Yes | No | App Functionality |
+| Contact Info → Email Address | Yes | Yes | No | App Functionality, Account Management |
+| Contact Info → Other User Contact Info (a placeholder's name and email, added by someone else) | Yes | Yes | No | App Functionality |
+| User Content → Photos or Videos (receipt images) | Yes | Yes | No | App Functionality |
+| User Content → Other User Content (expenses, payments, notes, comments, PDF receipts, imported CSV) | Yes | Yes | No | App Functionality |
+| Identifiers → User ID (account ID, Google or Apple subject, API key prefix) | Yes | Yes | No | App Functionality |
+| Usage Data → Product Interaction (the API request log) | Yes | Yes | No | App Functionality, Security |
+| Diagnostics → Other Diagnostic Data (IP address, client and user-agent strings, timings, status codes) | Yes | Yes | No | App Functionality, Security (rate limits and abuse) |
+
+Everything else is **not collected**: Health & Fitness, Financial Info (no card, bank account or
+purchase is ever asked for — `docs/UX.md` and `docs/SPEC.md` have no payment integration, and
+ChipIn moves no money), Location, Sensitive Info, Contacts (the phone's address book is never
+read), Browsing History, Search History (in-app search is a filter over the ledger and is not
+stored), Purchases, Device ID, Advertising Data, Crash Data, Performance Data.
+
+Notes for the reviewer:
+
+- Sign in with Apple (`users.apple_subject`) is the same row as the Google account ID: an
+  identifier used only for authentication.
+- The IP address appears in two places only: agent registrations
+  (`agent_registrations.client_ip`, `api/migrations/00001_init.sql:40`) and throttling and sign-in
+  log lines (`api/internal/service/agent_auth/impl.go:78`). The HTTP request log does not record it
+  (`api/internal/api/logging.go`).
+
+## Google Play Data safety
+
+### Data types
+
+| Play data type | Collected | Shared | Processed ephemerally | Required or optional | Purposes |
+| --- | --- | --- | --- | --- | --- |
+| Personal info → Name | Yes | No | No | Required (account) | App functionality, Account management |
+| Personal info → Email address | Yes | No | No | Required (account) | App functionality, Account management |
+| Personal info → User IDs (account ID, Google or Apple subject, API key prefix) | Yes | No | No | Required (account) | App functionality, Account management |
+| Personal info → Other info (IP address in agent sign-in records and logs) | Yes | No | No | Required (security) | App functionality, Fraud prevention and security |
+| Messages → Other in-app messages (comments on expenses) | Yes | No | No | Optional | App functionality |
+| Photos and videos → Photos (receipt images) | Yes | No | No | Optional | App functionality |
+| Files and docs (PDF receipts, Splitwise CSV import) | Yes | No | No | Optional | App functionality |
+| App activity → App interactions (the API request log) | Yes | No | No | Required | App functionality, Fraud prevention and security |
+| App activity → Other user-generated content (expenses, payments, notes, group names) | Yes | No | No | Required | App functionality |
+
+Everything else is **not collected**: Financial info, Health and fitness, Location, Contacts,
+Calendar, Web browsing, App info and performance (no crash or performance SDK), Device or other
+IDs (no advertising ID, no device identifier), Audio files, SMS.
+
+The "App interactions" row exists because the API logs every request as part of running the
+service (`api/internal/api/logging.go`). It is not used for analytics or advertising: there is no
+analytics SDK in either client, and the logs are not sent to a third party.
+
+### Form answers
+
+| Question | Answer |
+| --- | --- |
+| Does your app collect or share any of the required user data types? | Yes |
+| Is any collected data shared with third parties? | No. Google and Apple only authenticate the sign-in; the exchange-rate services receive currency codes and nothing else (`api/internal/config/config.go:109`, `:122`); DigitalOcean and Cloudflare process the data for us and are not allowed to use it for themselves. |
+| Is all collected data encrypted in transit? | Yes. The site is HTTPS-only: `getchipin.app` is a `.app` domain, which is on the HSTS preload list; Cloudflare terminates TLS, Caddy serves the origin (`deploy/Caddyfile`), and the session cookie is `Secure` in production (`web/app/lib/env.server.ts:35`, `deploy/.env.web.example:10`). |
+| Do you provide a way for users to request that their data be deleted? | Yes, in the app (Settings → Delete account) and on the web at https://getchipin.app/delete-account |
+| Deletion request URL for the Play listing | `https://getchipin.app/delete-account` |
+| Does the app create accounts? | Yes, through Google or Apple sign-in; there is no separate password. |
+| Is a copy of the data available? | Yes, CSV export in Settings → Import & export. |
+| Data retention after deletion | Personal details are erased, sessions, API keys and agent connections are revoked, shared records stay under "Deleted user" so other members' balances keep adding up (issue #25), and backups age out within 30 days. |
+| Children | Not directed at children under 13. |
+
+## Where each answer comes from
+
+- Data written by the API: `api/migrations/00001_init.sql`,
+  `api/migrations/00002_currency_conversions.sql`, and the services that fill them.
+- Receipts and their file types: `api/internal/gateway/receiptstore/impl.go`,
+  `UPLOAD_DIR` in `api/internal/config/config.go:108`.
+- Sessions in Redis: `api/internal/repository/session/impl.go`.
+- Request and response logging, with its redaction list: `api/internal/api/logging.go`.
+- Agent registration, client IP and rate limits: `api/internal/service/agent_auth/impl.go`,
+  `agent_registrations` in `api/migrations/00001_init.sql:33`.
+- Exchange-rate providers: `FX_BASE_URL` and `FX_FALLBACK_BASE_URL` in
+  `api/internal/config/config.go:109`, `:122`.
+- No analytics or ad SDKs: `web/package.json`, `mobile/package.json`, `web/app/root.tsx`,
+  `mobile/app.config.ts`, and `grep -riE 'posthog|mixpanel|segment|sentry|amplitude|gtag|firebase|analytics|telemetry|umami|plausible' web/app mobile/src`
+  (no matches).
+- In-app links to the policy: `mobile/src/components/settings/about-section.tsx`,
+  `mobile/src/lib/legal-links.ts`, `web/app/features/legal/legal-links.tsx`.
+- Deletion: issue #25; the policy and the support page describe it as it will behave, and both
+  already link to `/delete-account`.
+
+## Keeping the answers in step
+
+Re-read this file when a migration adds a table or column, when a dependency is added to either
+client (any analytics, crash reporting or advertising SDK changes the "no tracking" answer), when
+the deletion flow from issue #25 lands, or when the database moves away from DigitalOcean Toronto
+or the proxy away from Cloudflare. The public policy and the store forms change in the same pull
+request as the code.

@@ -3,6 +3,7 @@ import type { LoaderFunctionArgs } from "react-router"
 import { data, useLoaderData, useSearchParams } from "react-router"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
+import { LegalLinks } from "~/features/legal/legal-links"
 import { AgentsTab } from "~/features/settings/agents-tab"
 import { ImportExportTab } from "~/features/settings/import-export-tab"
 import { ProfileTab } from "~/features/settings/profile-tab"
@@ -90,6 +91,10 @@ export default function SettingsRoute() {
           <RecurringTab />
         </TabsContent>
       </Tabs>
+
+      <footer className="mt-10 border-border border-t pt-4">
+        <LegalLinks />
+      </footer>
     </div>
   )
 }

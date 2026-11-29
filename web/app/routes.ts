@@ -4,6 +4,9 @@ const proxyRoute = (path: string, file: string) => route(path, file)
 
 export default [
   index("routes/home.tsx"),
+  route("privacy", "routes/privacy.tsx"),
+  route("terms", "routes/terms.tsx"),
+  route("support", "routes/support.tsx"),
   route("app", "routes/app-layout.tsx", [
     index("routes/app.index.tsx"),
     route("activity", "routes/app.activity.tsx"),

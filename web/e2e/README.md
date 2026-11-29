@@ -162,6 +162,13 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Export the expense CSV | `settings.spec.ts` · exports the expense CSV |
 | Create, rename and revoke an API key | `settings.spec.ts` · creates, renames and revokes an API key |
 
+### Policy and support pages
+
+| Flow | Spec · test |
+| --- | --- |
+| Read the privacy policy, terms and support pages signed out, rendered on the server | `legal.spec.ts` · shows the three policy pages to a signed-out visitor |
+| Reach each policy page from its footer and from the Settings footer | `legal.spec.ts` · links each policy page from the footer and from Settings |
+
 ### Invites and sign-up
 
 | Flow | Spec · test |

@@ -1,4 +1,3 @@
-import Constants from "expo-constants"
 import { useRouter } from "expo-router"
 import { Alert } from "react-native"
 
@@ -7,9 +6,9 @@ import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
+import { AboutSection } from "@/components/settings/about-section"
 import { SettingsGroup, SettingsRow } from "@/components/settings/rows"
 import { SkeletonList } from "@/components/skeleton"
-import { AppText } from "@/components/text"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
@@ -117,11 +116,9 @@ export default function SettingsScreen() {
         />
       </SettingsGroup>
 
-      <Button label="Sign out" onPress={confirmSignOut} variant="destructive" />
+      <AboutSection />
 
-      <AppText tone="muted" variant="caption">
-        ChipIn for mobile {Constants.expoConfig?.version ?? "0.1.0"}
-      </AppText>
+      <Button label="Sign out" onPress={confirmSignOut} variant="destructive" />
     </Screen>
   )
 }
