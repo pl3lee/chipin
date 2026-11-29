@@ -428,9 +428,11 @@ aws s3 ls "s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/"
 
 `restore.sh` is destructive: it replaces every row in the database and every
 file under `data/uploads`, so anything written after the backup is gone. It
-stops `api` and `web`, downloads both objects, restores the database with
-`pg_restore --clean --if-exists`, replaces `data/uploads`, and starts the
-stack again:
+stops `api`, `web` and `migrate`, downloads both objects, drops and
+recreates the database, restores the dump with `pg_restore`, replaces
+`data/uploads`, and starts the stack again. Recreating the database means
+tables added after the backup, for example by a newer migration, do not
+survive the restore:
 
 ```sh
 cd ~/chipin

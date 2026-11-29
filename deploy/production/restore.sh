@@ -5,9 +5,10 @@
 #   ./restore.sh <dump-s3-uri> <uploads-s3-uri>
 #
 # Every row in the database and every file under data/uploads is replaced by
-# the given objects; anything written after the backup is lost. api and web are
-# stopped for the restore and started again afterwards. Reads the AWS settings
-# from .env.backup.
+# the given objects; anything written after the backup is lost. api, web and
+# migrate are stopped for the restore and started again afterwards. The
+# database is dropped and recreated, so schema objects added after the backup
+# do not survive either. Reads the AWS settings from .env.backup.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -59,12 +60,18 @@ aws s3 cp "$dump_uri" "$tmp_dir/db.dump" --only-show-errors
 log "downloading $uploads_uri"
 aws s3 cp "$uploads_uri" "$tmp_dir/uploads.tar.gz" --only-show-errors
 
-log "stopping api and web"
-docker compose stop api web
+log "stopping api, web and migrate"
+docker compose stop api web migrate
+
+# --clean only drops objects the dump contains, so recreate the database or a
+# table from a later migration would survive and contradict the restored one.
+log "recreating the database"
+docker compose up -d --wait db
+docker compose exec -T db dropdb -U chipin --force --if-exists chipin
+docker compose exec -T db createdb -U chipin -O chipin chipin
 
 log "restoring the database"
-docker compose up -d --wait db
-docker compose exec -T db pg_restore -U chipin -d chipin --clean --if-exists --no-owner --no-privileges < "$tmp_dir/db.dump"
+docker compose exec -T db pg_restore -U chipin -d chipin --no-owner --no-privileges < "$tmp_dir/db.dump"
 
 # Clear and extract in a one-off api container so the receipts keep the
 # root:root 0640 owner and mode the API wrote them with; the deploy user
