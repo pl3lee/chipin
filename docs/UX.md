@@ -176,6 +176,38 @@ placeholders: "Are you one of these people?" choice list + "No, I'm new". Then l
 Enter the six-digit code, see what the agent will be able to do,
 confirm.
 
+## Connect screen (mobile)
+
+The app opens here while it has no server. It is the only screen that talks to a server the
+person has not chosen yet, and it contacts nothing until they tap **Continue** or **Connect**.
+
+- **Store and preview builds** ship with the official server. The screen shows its host and one
+  primary **Continue**, with a secondary **Use my own server** link that reveals the address
+  field. The official server is never probed at launch: if it is down, the person gets the
+  unavailable sentence below with a **Retry**, not an empty field that suggests they must
+  self-host.
+- **Development builds** have no default and open on the empty address field.
+- The field takes what people paste: `chipin.example.com` becomes `https://chipin.example.com`,
+  and a URL to a page on the server keeps only the origin. The origin is the remembered server,
+  it is what Settings shows, and **Change server** in Settings comes back through this screen and
+  this check.
+- **Release builds** refuse a plain `http://` address whose host is not `localhost`,
+  `127.0.0.1`, `10.0.2.2` or a `.local` name: "Use an https:// address. Plain http is allowed
+  only for servers on this device." Development builds keep the unencrypted-traffic warning.
+- **Continue / Connect** asks `GET <origin>/v1/server` and only then starts the sign-in hand-off.
+  One sentence per outcome:
+  - the official server does not answer: "ChipIn is unavailable right now. Try again." with
+    **Retry**, and the address field stays hidden;
+  - another server does not answer: "Could not reach this server. Check the address and try
+    again.";
+  - not a 200, not JSON, or `service` is not `chipin`: "This address is not a ChipIn server.";
+  - `api_version` older than the app's minimum: "This server runs an older ChipIn version. Ask
+    its owner to update it.";
+  - success: the server is remembered and the sign-in screen opens.
+- An invite-only server (`signup_mode` `invited`) says so once on the sign-in screen: "This
+  server is invite-only. You need an invite to create an account." Existing accounts still sign
+  in.
+
 ## Interaction rules
 
 - Every mutation shows a toast; destructive ones offer **Undo** where an inverse exists.

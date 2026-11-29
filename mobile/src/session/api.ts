@@ -1,6 +1,8 @@
+import type { SignupMode } from "@/lib/server-check"
+
 export type DiscoveryMode = "google" | "local-bypass"
 
-export type SignupMode = "open" | "invited"
+export type { SignupMode }
 
 export type Discovery = {
   service: "chipin"
@@ -161,6 +163,9 @@ export const fetchLocalBypassToken = async (
   origin: string
 ): Promise<string> => {
   const result = await fetchWithTimeout(`${origin}/v1/me`, {
+    // No cookie: the token arrives in the Authorization response header, which
+    // the server only sends to a request it did not already know.
+    credentials: "omit",
     headers: { Accept: "application/json" },
   })
 

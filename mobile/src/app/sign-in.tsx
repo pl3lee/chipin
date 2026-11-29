@@ -45,7 +45,7 @@ export default function SignInScreen() {
         <AppText tone="muted">to {serverHost(origin)}</AppText>
         {session.signup === "invited" ? (
           <AppText tone="muted" variant="small">
-            Invite-only server
+            This server is invite-only. You need an invite to create an account.
           </AppText>
         ) : null}
       </View>

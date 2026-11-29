@@ -32,7 +32,11 @@ export default function SettingsScreen() {
       [
         { style: "cancel", text: "Cancel" },
         {
-          onPress: () => void actions.changeServer(),
+          onPress: () => {
+            void actions
+              .changeServer()
+              .then(() => router.replace("/connect?ownServer=1"))
+          },
           style: "destructive",
           text: "Change server",
         },

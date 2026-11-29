@@ -21,6 +21,9 @@ expo-env.d.ts
 # Metro
 .metro-health-check*
 
+# end-to-end run output (screenshots, logs, config dumps)
+e2e-artifacts/
+
 # debug
 npm-debug.*
 yarn-debug.*

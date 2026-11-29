@@ -7,9 +7,11 @@ import { AppText } from "./text"
 export function ErrorNotice({
   message,
   onRetry,
+  retryLabel = "Try again",
 }: {
   message: string
   onRetry?: () => void
+  retryLabel?: string
 }) {
   const { colors } = useTheme()
 
@@ -34,7 +36,7 @@ export function ErrorNotice({
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
           <AppText tone="owe" variant="heading">
-            Try again
+            {retryLabel}
           </AppText>
         </Pressable>
       ) : null}

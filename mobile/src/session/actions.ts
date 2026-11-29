@@ -3,8 +3,11 @@ import * as Linking from "expo-linking"
 import * as WebBrowser from "expo-web-browser"
 
 import { inviteTokenFromUrl } from "@/lib/group-invite"
-import { normalizeServerUrl } from "@/lib/server-url"
+import { defaultServerUrl, isReleaseBuild } from "@/lib/runtime-config"
+import { checkServer, ServerCheckError } from "@/lib/server-check"
+import { parseServerAddress } from "@/lib/server-url"
 
+import type { Discovery } from "./api"
 import {
   discoverServer,
   exchangeCodeForToken,
@@ -83,20 +86,31 @@ export const createSessionActions = ({
   }
 
   const connect = async (input: string) => {
-    const { origin } = normalizeServerUrl(input)
+    const { origin } = parseServerAddress(input, {
+      allowRemoteHttp: !isReleaseBuild,
+    })
+    const official = origin === defaultServerUrl
+    const check = await checkServer(origin, { official })
+    if (check.status !== "ok") {
+      throw new ServerCheckError(check)
+    }
+
     const discovery = await discoverServer(origin)
     const invite = inviteTokenFromUrl(input)
     if (invite) {
       keepPendingInvite(invite)
     }
 
+    // The server's own answer to who may sign up wins over the web app's.
+    const server: Discovery = { ...discovery, signup: check.signupMode }
+
     if (discovery.signIn === "local-bypass") {
       const token = await fetchLocalBypassToken(origin)
-      await adoptServer(origin, discovery, token)
+      await adoptServer(origin, server, token)
       return
     }
 
-    await adoptServerForSignIn(origin, discovery)
+    await adoptServerForSignIn(origin, server)
   }
 
   const continueLocal = async () => {
