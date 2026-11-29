@@ -189,6 +189,48 @@ func TestPreviewNamesTheTargetCurrencyTheTableHasNoQuoteFor(t *testing.T) {
 	require.Equal(t, money.Currency("CAD"), noRate.Currency)
 }
 
+func TestPreviewReportsTheOutageWhenTheFallbackCouldNotAnswer(t *testing.T) {
+	t.Parallel()
+
+	service, entries, _, gateway := newTestService(t)
+	entries.EXPECT().GetGroup(mock.Anything, groupID).Return(domaingroup.Group{ID: groupID, Name: "Flat"}, nil)
+	entries.EXPECT().ListGroupMembers(mock.Anything, groupID).Return([]domainuser.User{alex, bea}, nil)
+	entries.EXPECT().ListEntriesByGroup(mock.Anything, groupID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-000000030009", groupID, "CAD",
+			[]split.Payer{payer(alexID, 1000)}, []split.Share{share(beaID, 1000)}),
+	}, nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("CAD")).
+		Return(domainfx.Rates{Base: "CAD", Date: "2026-11-27", Quotes: map[money.Currency]string{"EUR": "0.6407"}, Partial: true}, nil).Once()
+
+	_, err := service.Preview(context.Background(), Input{Actor: alex, GroupID: groupID, Currency: "TWD"})
+	var noRate domainfx.NoRateError
+	require.NotErrorAs(t, err, &noRate)
+	require.ErrorIs(t, err, domainfx.ErrRatesUnavailable)
+}
+
+func TestPreviewConvertsWithFrankfurterQuotesWhileTheFallbackIsDown(t *testing.T) {
+	t.Parallel()
+
+	service, entries, _, gateway := newTestService(t)
+	entries.EXPECT().GetGroup(mock.Anything, groupID).Return(domaingroup.Group{ID: groupID, Name: "Flat"}, nil)
+	entries.EXPECT().ListGroupMembers(mock.Anything, groupID).Return([]domainuser.User{alex, bea}, nil)
+	entries.EXPECT().ListEntriesByGroup(mock.Anything, groupID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-00000003000a", groupID, "CAD",
+			[]split.Payer{payer(alexID, 1000)}, []split.Share{share(beaID, 1000)}),
+	}, nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("CAD")).
+		Return(domainfx.Rates{Base: "CAD", Date: "2026-11-27", Quotes: map[money.Currency]string{"TWD": "23.14"}, Partial: true}, nil).Once()
+	entries.EXPECT().ListPersons(mock.Anything, mock.Anything).Return([]domainuser.User{alex, bea}, nil)
+
+	output, err := service.Preview(context.Background(), Input{Actor: alex, GroupID: groupID, Currency: "TWD"})
+	require.NoError(t, err)
+	require.Equal(t, "2026-11-27", output.RatesDate)
+	require.Equal(t, []Leg{
+		{Person: alex, From: []money.Money{{Currency: "CAD", AmountMinor: 1000}}, To: money.Money{Currency: "TWD", AmountMinor: 23140}},
+		{Person: bea, From: []money.Money{{Currency: "CAD", AmountMinor: -1000}}, To: money.Money{Currency: "TWD", AmountMinor: -23140}},
+	}, output.Legs)
+}
+
 func TestPreviewReportsAGatewayOutage(t *testing.T) {
 	t.Parallel()
 

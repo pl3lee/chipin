@@ -276,6 +276,9 @@ func (s *ConversionServiceImpl) plan(ctx context.Context, cache *rates.Cache, lo
 			return domainconversion.Result{}, fmt.Errorf("plan %s to %s: %w", currency, target, rateErr)
 		}
 		if _, ok := table.Quotes[target]; !ok {
+			if table.Partial {
+				return domainconversion.Result{}, fmt.Errorf("plan %s to %s: %w", currency, target, domainfx.ErrRatesUnavailable)
+			}
 			return domainconversion.Result{}, fmt.Errorf("plan %s to %s: %w", currency, target, domainfx.NoRateError{Currency: target})
 		}
 		tables[currency] = table

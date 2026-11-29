@@ -229,6 +229,28 @@ func TestFXGatewayGetRatesKeepsThePrimaryTableWhenTheFallbackFails(t *testing.T)
 	}, rates))
 }
 
+func TestFXGatewayGetRatesMarksATablePartialWhenTheFallbackFails(t *testing.T) {
+	t.Parallel()
+
+	primary, _ := newSource(t, map[string]sourceRoute{
+		providerPath: {body: cadProviderBody},
+	})
+	fallback, fallbackStub := newSource(t, map[string]sourceRoute{
+		fallbackCADPath: {status: http.StatusInternalServerError},
+	})
+	gateway, _ := newGateway(t, primary, fallbackURL(fallback))
+
+	rates, err := gateway.GetRates(context.Background(), "CAD")
+	require.NoError(t, err)
+	require.Empty(t, cmp.Diff(domainfx.Rates{
+		Base:    "CAD",
+		Date:    "2026-11-27",
+		Quotes:  map[money.Currency]string{"EUR": "0.6407", "THB": "23.819"},
+		Partial: true,
+	}, rates))
+	require.Equal(t, []string{fallbackCADPath}, fallbackStub.hits())
+}
+
 func TestFXGatewayGetRatesUsesTheMirrorWhenTheCDNFails(t *testing.T) {
 	t.Parallel()
 

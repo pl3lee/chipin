@@ -57,7 +57,9 @@ func NewFXGateway(baseURL string, fallbackBaseURLs []string, redisClient redis.C
 // the fallback filling the currencies it does not publish. The fallback also
 // answers for a base the primary source does not publish at all. A source that
 // fails is reported as ErrRatesUnavailable and never masked by the fallback; a
-// currency neither source publishes is a NoRateError.
+// currency neither source publishes is a NoRateError. A table served while the
+// fallback failed is Partial, because a currency it lacks may still be
+// published.
 func (g *FXGatewayImpl) GetRates(ctx context.Context, base money.Currency) (domainfx.Rates, error) {
 	if !base.Valid() {
 		return domainfx.Rates{}, fmt.Errorf("%w: %q", domainfx.ErrInvalidBase, base)
@@ -68,10 +70,16 @@ func (g *FXGatewayImpl) GetRates(ctx context.Context, base money.Currency) (doma
 	}
 	fallback, fallbackErr := g.fallbackRates(ctx, base)
 	if primary.found {
-		if fallbackErr != nil || !fallback.found {
+		switch {
+		case fallbackErr != nil:
+			partial := primary.rates
+			partial.Partial = true
+			return partial, nil
+		case !fallback.found:
 			return primary.rates, nil
+		default:
+			return primary.rates.Merged(fallback.rates), nil
 		}
-		return primary.rates.Merged(fallback.rates), nil
 	}
 	switch {
 	case fallbackErr != nil:

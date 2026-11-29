@@ -339,8 +339,11 @@ Validation errors return 422 with Huma's error model; the `detail` names the rul
   names the currency, because retrying never helps:
   `"ChipIn has no exchange rate for TWD, so it cannot convert these balances."` A gateway that
   cannot be reached is also a 422, with `"Exchange rates are unavailable right now. Try again
-  later."` A balance read never fails because of either: the rows held in a currency without a
-  rate lose their `converted` figure and every other row keeps theirs.
+  later."` That second message also covers a quote only the fallback publishes while the fallback
+  itself is down: the rate may exist, so the currency is not reported as unpublishable, and a
+  conversion that needs only Frankfurter's quotes still succeeds. A balance read never fails
+  because of either: the rows held in a currency without a rate lose their `converted` figure and
+  every other row keeps theirs.
 - `POST /v1/conversions` `{ group_id? , person_id?, currency }` (exactly one of group_id and
   person_id) → `{ id, scope, group_id, currency, rates_date, created_by: Person, created_at,
   deleted_at, legs }` (201). Access follows recording a payment: a current group member, or one of

@@ -17,11 +17,13 @@ const RateDateLayout = "2006-01-02"
 
 // Rates is one base currency's conversion table for one quote date. Quotes
 // holds exact decimal rates from Base to the map key, as the provider gave
-// them.
+// them. Partial reports a rate source that could not be reached, so a currency
+// missing from Quotes may still be one that source publishes.
 type Rates struct {
-	Base   money.Currency
-	Date   string
-	Quotes map[money.Currency]string
+	Base    money.Currency
+	Date    string
+	Quotes  map[money.Currency]string
+	Partial bool
 }
 
 // NewRates validates a base currency, quote date and decimal quotes.
@@ -57,7 +59,12 @@ func (r Rates) Merged(other Rates) Rates {
 	if other.Base != r.Base {
 		return r
 	}
-	merged := Rates{Base: r.Base, Date: r.Date, Quotes: make(map[money.Currency]string, len(r.Quotes)+len(other.Quotes))}
+	merged := Rates{
+		Base:    r.Base,
+		Date:    r.Date,
+		Quotes:  make(map[money.Currency]string, len(r.Quotes)+len(other.Quotes)),
+		Partial: r.Partial || other.Partial,
+	}
 	for currency, quote := range r.Quotes {
 		merged.Quotes[currency] = quote
 	}
