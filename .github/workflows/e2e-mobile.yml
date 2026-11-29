@@ -86,17 +86,7 @@ jobs:
 
       - name: Boot a simulator and install the app
         run: |
-          device="$(xcrun simctl list devices available --json | python3 -c '
-import json, sys
-devices = json.load(sys.stdin)["devices"]
-for runtime, entries in sorted(devices.items(), reverse=True):
-    if "iOS" not in runtime:
-        continue
-    for entry in entries:
-        if entry["name"].startswith("iPhone"):
-            print(entry["udid"])
-            raise SystemExit
-')"
+          device="$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')"
           echo "MAESTRO_UDID=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device" || true
           xcrun simctl bootstatus "$device"
