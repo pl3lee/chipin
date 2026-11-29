@@ -183,4 +183,4 @@ server, set `SIGNUP_MODE=invited` so only people you add, invite or allow by ema
 
 ## License
 
-Private for now.
+[MIT](LICENSE)
