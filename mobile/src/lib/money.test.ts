@@ -69,6 +69,18 @@ describe("formatMoney", () => {
     expect(formatMoney(12345, "EUR")).toBe("€123.45")
   })
 
+  it("formats without formatToParts", () => {
+    const prototype: Partial<Intl.NumberFormat> = Intl.NumberFormat.prototype
+    const formatToParts = prototype.formatToParts
+    delete prototype.formatToParts
+    try {
+      expect(formatMoney(12345, "AUD")).toBe("A$123.45")
+      expect(formatMoney(12345, "GBP")).toBe("£123.45")
+    } finally {
+      prototype.formatToParts = formatToParts
+    }
+  })
+
   it("formats with the currency exponent", () => {
     expect(formatMoney(123456, "USD", { currencyDisplay: "code" })).toBe(
       "USD\u00a01,234.56"

@@ -93,14 +93,17 @@ type CurrencyDisplay = "narrowSymbol" | "symbol"
 
 const displayCache = new Map<string, CurrencyDisplay>()
 
+// Hermes on iOS has no Intl.NumberFormat.prototype.formatToParts.
 const currencyPart = (currencyCode: string, display: CurrencyDisplay) =>
   new Intl.NumberFormat("en-US", {
     currency: currencyCode,
     currencyDisplay: display,
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
     style: "currency",
   })
-    .formatToParts(0)
-    .find((part) => part.type === "currency")?.value ?? currencyCode
+    .format(0)
+    .replace(/[\d\s]/gu, "")
 
 // Dollar currencies other than the US one share the narrow "$", which is
 // ambiguous next to an amount in USD, so they use their "CA$"-style symbol.
