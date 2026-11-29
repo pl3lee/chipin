@@ -59,7 +59,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
               NSAllowsArbitraryLoads: true,
             },
       },
+      // Sign in with Apple needs the entitlement the plugin adds, and the flag
+      // that tells iOS the app offers it.
       supportsTablet: true,
+      usesAppleSignIn: true,
     },
     android: {
       adaptiveIcon: {
@@ -71,6 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       "expo-router",
+      "expo-apple-authentication",
       [
         "expo-image-picker",
         {
