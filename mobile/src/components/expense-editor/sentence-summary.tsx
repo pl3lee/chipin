@@ -34,11 +34,23 @@ export function SentenceSummary({
   return (
     <AppText tone="muted" variant="body">
       Paid by
-      <AppText onPress={onTogglePaid} style={token} tone="accent">
+      <AppText
+        accessibilityLabel="Change who paid"
+        onPress={onTogglePaid}
+        style={token}
+        testID="paid-by-token"
+        tone="accent"
+      >
         {` ${nameList(payerNames)} `}
       </AppText>
       , split
-      <AppText onPress={onToggleSplit} style={token} tone="accent">
+      <AppText
+        accessibilityLabel="Change how this is split"
+        onPress={onToggleSplit}
+        style={token}
+        testID="split-token"
+        tone="accent"
+      >
         {` ${SPLIT_METHOD_SENTENCE[splitMethod]}`}
       </AppText>
       .

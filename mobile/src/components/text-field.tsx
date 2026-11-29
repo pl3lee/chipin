@@ -21,6 +21,7 @@ export function TextField({
   returnKeyType,
   style,
   suffix,
+  testID,
   value,
 }: {
   autoCapitalize?: "none" | "sentences" | "words" | "characters"
@@ -38,6 +39,7 @@ export function TextField({
   returnKeyType?: "done" | "go" | "next" | "search"
   style?: StyleProp<ViewStyle>
   suffix?: string
+  testID?: string
   value: string
 }) {
   const { colors } = useTheme()
@@ -80,6 +82,7 @@ export function TextField({
               fontFamily: "Geist_400Regular",
             },
           ]}
+          testID={testID ?? label}
           value={value}
         />
         {suffix ? (
