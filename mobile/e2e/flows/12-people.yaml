@@ -25,8 +25,9 @@ tags: [people]
 - tapOn:
     id: "Name"
 - inputText: "Quinn Park"
+- pressKey: Enter
 - tapOn:
-    id: "Email (optional)"
+    id: 'Email \(optional\)'
 - inputText: "quinn@example.com"
 - tapOn: "Add friend"
 - extendedWaitUntil:
@@ -45,6 +46,7 @@ tags: [people]
 - tapOn:
     id: "Name"
 - inputText: "Nana"
+- pressKey: Enter
 - tapOn: "Add friend"
 - extendedWaitUntil:
     visible: "Friend added"

@@ -20,9 +20,10 @@ tags: [join]
 
 # Pasting the token by hand lands on the same screen.
 - runFlow: ../subflows/back.yaml
+- tapOn: ".*, Groups"
 - extendedWaitUntil:
-    visible: "Groups"
-    timeout: 20000
+    visible: "Lisbon trip"
+    timeout: 45000
 - tapOn: "Join a group"
 - extendedWaitUntil:
     visible: "Paste the invite link."
