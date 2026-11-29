@@ -29,6 +29,14 @@ This file is the contract between the API, the web app and the MCP server. The s
   domain is in `SIGNUP_ALLOWED_EMAILS`. Otherwise the sign-in fails with `signup_closed`.
   `LOCAL_AUTH_BYPASS` is unaffected. Agent registration never creates a person, so it needs no
   rule of its own.
+- Sign in with Apple is a second way in, when the server has Apple credentials. An Apple
+  identity is keyed by Apple's `sub` claim, so a returning person always lands on their own
+  account. The first sign-in of an identity links to the person whose email Apple verified,
+  unless the address is a private relay address (`@privaterelay.appleid.com`, Hide My Email) or
+  Apple did not verify it: then a new person is created. An address that already belongs to
+  someone is never handed to a new person. Apple shares the name only on the first
+  authorization; a new person takes that name, else the local part of the email, else
+  "ChipIn user". `SIGNUP_MODE` applies to Apple exactly as it does to Google.
 - A member can be removed from a group (or leave) only when their net balance in that group is
   zero in every currency. A friend can be removed only when the direct and group balances with
   them are zero; removing a friend removes only the explicit friendship, not shared groups.
@@ -162,6 +170,7 @@ registration or any API key (both are non-browser).
 
 Auth, API keys and agent registration:
 `GET /healthz`, `GET /v1/auth/google/start`, `GET /v1/auth/google/callback`,
+`GET /v1/auth/apple/start`, `POST /v1/auth/apple/callback`, `POST /v1/auth/apple/mobile`,
 `POST /v1/auth/logout`, API keys under `/v1/auth/api-keys`, agent registration
 (`/auth.md`, `/.well-known/*`, `/agent/identity`, `/agent/identity/claim`, `/oauth2/token`,
 `/oauth2/revoke`). API key prefix `cik_`.
@@ -182,6 +191,28 @@ Auth, API keys and agent registration:
 `Person` shape used everywhere:
 `{ "id", "name", "email" (nullable), "avatar_url", "is_placeholder" }`.
 `Money` shape: `{ "currency": "USD", "amount_minor": 1234 }`.
+
+### Sign in with Apple
+
+Every identity token is verified against Apple's published keys (RS256, refetched when it names
+an unknown key), the issuer `https://appleid.apple.com`, the audience (the Services ID for web,
+the bundle ID for the app), the expiry and the nonce of that sign-in: the web flow binds its
+nonce to the OAuth state it stores, and the app hashes the nonce it keeps with SHA-256 the way
+Apple requires. A refusal redirects to the web sign-in page with `error=apple_auth_failed`, or
+`error=signup_closed` when the server is invite-only.
+
+- `GET /v1/auth/apple/start?web_state=&invite=` → 302 to Apple with
+  `response_mode=form_post` and `scope=name email`.
+- `POST /v1/auth/apple/callback` (Apple's `application/x-www-form-urlencoded` post) →
+  303 to the web sign-in page with `state` and `sessionToken`, or `error`.
+- `POST /v1/auth/apple/mobile` `{ identity_token, authorization_code, nonce, name? }` →
+  `{ session_token }`. The app sends the raw nonce and the name Apple gave on the first
+  authorization only. This is the app's equivalent of the Google mobile handoff: the session is
+  the same kind of session.
+
+The authorization code is exchanged for a refresh token at sign-in and stored with the identity.
+Deleting a person's account revokes those tokens at Apple (`/auth/revoke`) best effort, so an
+Apple outage never blocks the deletion.
 
 ### Me
 

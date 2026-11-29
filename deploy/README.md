@@ -30,8 +30,37 @@ credentials → OAuth client ID → Web application**.
 - Set `GOOGLE_REDIRECT_URL`, `GOOGLE_AUTH_SUCCESS_REDIRECT` and
   `GOOGLE_AUTH_FAILURE_REDIRECT` to the same host.
 
-There is no other sign-in method: every member signs in with Google. People
-added before they sign in are placeholders and claim their account later.
+Google is the default sign-in. People added before they sign in are placeholders and claim
+their account later. Sign in with Apple (below) is optional and needs its own Apple setup.
+
+### Sign in with Apple (optional)
+
+The iOS app offers Sign in with Apple (App Store review rule 4.8), and the web app shows the
+same button. It stays off until every value below is set, so leave all of them empty to keep
+Google as the only way in. Each server needs its own Services ID, key and return URL.
+
+1. In the Apple Developer portal, open the App ID `app.chipin.mobile` and enable
+   **Sign In with Apple**. The app's entitlement comes from `mobile/app.config.ts`.
+2. Create a **Services ID** under Identifiers → Services IDs, for example
+   `app.chipin.web.example`, enable **Sign In with Apple** for it, and configure:
+   - Domains and Subdomains: `chipin.example.com`
+   - Return URLs: `https://chipin.example.com/api/auth/apple/callback` exactly. Caddy
+     rewrites that path to the API handler at `/v1/auth/apple/callback`.
+3. Create a **key** under Keys → + with **Sign In with Apple** enabled and download the
+   `.p8` file once. Note the key ID, and the team ID from your account.
+4. Fill in `deploy/.env.api`:
+
+   | Variable | Value |
+   | --- | --- |
+   | `APPLE_TEAM_ID` | Your Apple Developer team ID |
+   | `APPLE_KEY_ID` | The key ID of the `.p8` file |
+   | `APPLE_PRIVATE_KEY` | The contents of the `.p8` file, newlines kept |
+   | `APPLE_SERVICES_ID` | The Services ID from step 2 |
+   | `APPLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/apple/callback` |
+   | `APPLE_BUNDLE_ID` | `app.chipin.mobile` (the default) |
+
+Apple posts the authorization response to the return URL, so it must be a reachable
+`https://` URL. The app's sign-in goes straight to the API and needs no return URL.
 
 `SIGNUP_MODE=invited` makes the server invite-only: a sign-in only creates an
 account for someone who was already added by that email, someone who followed a
@@ -72,6 +101,10 @@ cp .env.web.example .env.web
 | `GOOGLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/google/callback` |
 | `GOOGLE_AUTH_SUCCESS_REDIRECT` | `https://chipin.example.com/auth/callback` |
 | `GOOGLE_AUTH_FAILURE_REDIRECT` | `https://chipin.example.com/auth/callback` |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | empty (Sign in with Apple is off without them) |
+| `APPLE_SERVICES_ID` | empty, or the Services ID whose return URL is below |
+| `APPLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/apple/callback` |
+| `APPLE_BUNDLE_ID` | `app.chipin.mobile` |
 | `UPLOAD_DIR` | `/data/uploads` (the `uploads` volume) |
 | `FX_BASE_URL` | `https://api.frankfurter.dev` |
 | `FX_FALLBACK_BASE_URL` | comma-separated rate sources tried in order, `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies,https://latest.currency-api.pages.dev/v1/currencies` by default. They supply the currencies Frankfurter does not publish, such as TWD. Empty switches the fallback off |
