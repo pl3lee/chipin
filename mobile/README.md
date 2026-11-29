@@ -54,6 +54,10 @@ deliberate exceptions:
 - **Public deletion request page** — web only. The store listing links to a URL
   (`https://getchipin.app/delete-account`), and a page that deletes an account needs the session
   the app itself holds. The app has the delete flow natively under Settings.
+- **iOS end-to-end runs** — a native Release build on macOS 26 with Xcode 26.4.1, the
+  toolchain Expo builds SDK 58 with. Xcode 26 rejects `expo-modules-jsi`'s Swift 6
+  code ("sending 'slot' risks causing data races"), so `patches/` carries Expo's own
+  fix for it; Expo Go is not used, so the suite exercises the same bundle users get.
 
 ## Requirements
 

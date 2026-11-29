@@ -67,11 +67,10 @@ platform-specific selectors, so no flow change is expected to be needed.
 - **Deep links from outside the app** (a real `https://` link tapped in
   Messages) need a second app to tap it; `openLink` opens the same URL scheme
   the app registers.
-- **A second signed-in person** would need a session token for someone other
-  than the local bypass user. The harness runs the API with
-  `APP_ENV=development`, where `/test/auth/session` answers 404 on purpose, so
-  the suite stays with one session and exercises the second person through the
-  invite link instead (`13-join.yaml`).
+- **A second signed-in person** is now possible - the harness runs the API with
+  `APP_ENV=test`, so `POST /test/auth/session` hands out a session for any
+  seeded address - but no flow uses it yet: the invite link
+  (`13-join.yaml`) covers the same joins from the app's side.
 
 ## Adding a flow
 

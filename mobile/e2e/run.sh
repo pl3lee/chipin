@@ -157,6 +157,23 @@ else
 	done < <(find "$SUITE_DIR/flows" -maxdepth 1 -name '*.yaml' | sort)
 fi
 
+# CI spreads the flows over shards so no job carries the whole suite. Taking
+# every n-th file keeps the long flows apart instead of stacking them.
+if [ -n "${E2E_MOBILE_SHARD:-}" ]; then
+	shard="${E2E_MOBILE_SHARD%%/*}"
+	count="${E2E_MOBILE_SHARD##*/}"
+	sharded=()
+	index=0
+	for flow in "${flows[@]}"; do
+		if [ $(( index % count + 1 )) -eq "$shard" ]; then
+			sharded+=("$flow")
+		fi
+		index=$(( index + 1 ))
+	done
+	flows=("${sharded[@]}")
+	log "shard ${shard} of ${count}: ${#flows[@]} flows"
+fi
+
 failures=()
 passed=()
 
