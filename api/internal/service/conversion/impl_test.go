@@ -23,6 +23,7 @@ import (
 )
 
 var (
+	carolID = uuid.MustParse("0195df03-b401-7000-8000-000000010003")
 	alexID  = uuid.MustParse("0195df03-b401-7000-8000-000000010001")
 	beaID   = uuid.MustParse("0195df03-b401-7000-8000-000000010002")
 	groupID = uuid.MustParse("0195df03-b401-7000-8000-000000020001")
@@ -66,6 +67,10 @@ func share(person uuid.UUID, amount int64) split.Share {
 
 func usdRates() domainfx.Rates {
 	return domainfx.Rates{Base: "USD", Date: "2026-11-19", Quotes: map[money.Currency]string{"CAD": "1.5"}}
+}
+
+func eurUsdRates() domainfx.Rates {
+	return domainfx.Rates{Base: "EUR", Date: "2026-11-18", Quotes: map[money.Currency]string{"USD": "1.5"}}
 }
 
 func eurRates() domainfx.Rates {
@@ -116,6 +121,33 @@ func TestPreviewDirectScopeIgnoresGroupEntries(t *testing.T) {
 	require.Equal(t, []Leg{
 		{Person: alex, From: []money.Money{{Currency: "EUR", AmountMinor: 200}}, To: money.Money{Currency: "CAD", AmountMinor: 400}},
 		{Person: bea, From: []money.Money{{Currency: "EUR", AmountMinor: -200}}, To: money.Money{Currency: "CAD", AmountMinor: -400}},
+	}, output.Legs)
+}
+
+// TestPreviewDirectScopeKeepsTheOtherFriendsBalancesOut covers a friend with
+// two direct balances: converting the one with bea must leave the one with carol
+// in its own currency, including the edge a group-less expense splits three ways.
+func TestPreviewDirectScopeKeepsTheOtherFriendsBalancesOut(t *testing.T) {
+	t.Parallel()
+
+	service, entries, _, gateway := newTestService(t)
+	carol := domainuser.User{ID: carolID, Name: "Carol", DefaultCurrency: "USD"}
+	entries.EXPECT().GetPerson(mock.Anything, beaID).Return(bea, nil)
+	entries.EXPECT().ListFriends(mock.Anything, alexID).Return([]domainuser.User{bea, carol}, nil)
+	entries.EXPECT().ListEntriesForPerson(mock.Anything, alexID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-000000030006", uuid.Nil, "EUR",
+			[]split.Payer{payer(alexID, 400)}, []split.Share{share(alexID, 200), share(beaID, 200)}),
+		testEntry("0195df03-b401-7000-8000-000000030007", uuid.Nil, "EUR",
+			[]split.Payer{payer(alexID, 300)}, []split.Share{share(alexID, 100), share(beaID, 100), share(carolID, 100)}),
+	}, nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("EUR")).Return(eurUsdRates(), nil).Once()
+	entries.EXPECT().ListPersons(mock.Anything, mock.Anything).Return([]domainuser.User{alex, bea}, nil)
+
+	output, err := service.Preview(context.Background(), Input{Actor: alex, PersonID: beaID, Currency: "USD"})
+	require.NoError(t, err)
+	require.Equal(t, []Leg{
+		{Person: alex, From: []money.Money{{Currency: "EUR", AmountMinor: 300}}, To: money.Money{Currency: "USD", AmountMinor: 450}},
+		{Person: bea, From: []money.Money{{Currency: "EUR", AmountMinor: -300}}, To: money.Money{Currency: "USD", AmountMinor: -450}},
 	}, output.Legs)
 }
 

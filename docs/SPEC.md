@@ -87,10 +87,12 @@ These definitions make the friend view, group view and dashboard agree.
 
 A conversion is a recorded, undoable action that moves a scope's balances into one currency. Two
 scopes: a group (every member's net in that group) and a direct friendship (`person_id`, the direct
-balance with that friend, group entries excluded). `Plan` reads a scope the way the balance view
+balance with that friend alone: group entries excluded, and of a group-less expense that names more
+people only the edges between the two of them). `Plan` reads a scope the way the balance view
 does: a simplified group's settle-up debts, another group's netted pairwise expense edges, and the
-netted direct edges of a friendship. Those debts, the target currency and the FX gateway's rates
-(base = each converted currency, quoted into the target) drive the plan:
+netted direct edges between the friendship's two people. A conversion therefore never moves a
+balance either of them holds with a third person. Those debts, the target currency and the FX
+gateway's rates (base = each converted currency, quoted into the target) drive the plan:
 
 - For every converted currency c (any currency with a debt other than the target), one zero-sum
   entry in c per pairwise debt: the person who owes pays the amount and the person who is owed takes
@@ -204,7 +206,11 @@ members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight
   (name-only placeholders in the group). Requires sign-in.
 - `POST /v1/invites/{token}/accept` `{ claim_person_id? }` → `Group`. Claiming merges the
   placeholder into me: every row that references the placeholder now references me, then the
-  placeholder row is deleted, in one transaction. Already a member → returns the group.
+  placeholder row is deleted, in one transaction. Recorded conversions move too: one between the
+  placeholder and someone else belongs to me afterwards (its `legs` snapshot names me), and one
+  between the placeholder and me is dropped, because the merge leaves it moving nothing between one
+  person and themselves. Already a member → returns the group. A sign-in that claims a placeholder
+  by email updates that row in place, so the person id and every conversion stay as they are.
 
 ### Expenses and payments
 

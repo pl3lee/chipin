@@ -268,8 +268,8 @@ func (s *ConversionServiceImpl) plan(ctx context.Context, cache *rates.Cache, lo
 	if !target.Valid() {
 		return domainconversion.Result{}, fmt.Errorf("%w: %q", domainconversion.ErrInvalidTarget, target)
 	}
-	scoped := scopeEntries(loaded, entries)
-	debts := scopeDebts(loaded, scoped)
+	scoped := scopeLedgerOf(loaded, entries)
+	debts := scoped.debts
 	tables := make(map[money.Currency]domainfx.Rates)
 	for _, currency := range sourceCurrencies(debts, target) {
 		table, rateErr := cache.Table(ctx, currency)
@@ -278,7 +278,7 @@ func (s *ConversionServiceImpl) plan(ctx context.Context, cache *rates.Cache, lo
 		}
 		tables[currency] = table
 	}
-	balances, err := targetBalances(scoped, target)
+	balances, err := targetBalances(scoped.nets, target)
 	if err != nil {
 		return domainconversion.Result{}, err
 	}
@@ -551,32 +551,68 @@ func convertedTotal(planned domainconversion.Result) int64 {
 	return 0
 }
 
-// scopeEntries keeps the entries the scope covers: a group keeps its own, a
-// direct friendship keeps the group-less ones.
-func scopeEntries(loaded scope, entries []domainbalance.Entry) []ledger.Entry {
-	scoped := make([]ledger.Entry, 0, len(entries))
-	for _, entry := range entries {
-		if loaded.ref.Kind == domainconversion.ScopeDirect && entry.GroupID != uuid.Nil {
-			continue
-		}
-		scoped = append(scoped, entry.LedgerEntry())
-	}
-
-	return scoped
+// scopedLedger is the part of the ledger one conversion moves: the pairwise
+// debts it reverses and the nets it reads the target currency balance from.
+type scopedLedger struct {
+	debts []ledger.Debt
+	nets  map[money.Currency]map[ledger.PersonID]int64
 }
 
-// scopeDebts is the pairwise view the balance code shows for the scope, so a
-// conversion reverses exactly the debts people see.
-func scopeDebts(loaded scope, entries []ledger.Entry) []ledger.Debt {
+// scopeLedgerOf keeps the part of the ledger the scope covers. A group covers
+// its own entries. A direct friendship covers only the edges between its two
+// people, the edges the friend balance between them shows, so a balance either
+// one holds with a third person stays out of the conversion.
+func scopeLedgerOf(loaded scope, entries []domainbalance.Entry) scopedLedger {
 	if loaded.ref.Kind == domainconversion.ScopeGroup {
-		return ledger.GroupDebts(entries, loaded.simplify)
+		scoped := make([]ledger.Entry, 0, len(entries))
+		for _, entry := range entries {
+			scoped = append(scoped, entry.LedgerEntry())
+		}
+		return scopedLedger{debts: ledger.GroupDebts(scoped, loaded.simplify), nets: ledger.Nets(scoped)}
 	}
 	edges := make([]ledger.Debt, 0, len(entries))
 	for _, entry := range entries {
-		edges = append(edges, ledger.PairwiseEdges(entry)...)
+		if entry.GroupID != uuid.Nil {
+			continue
+		}
+		for _, edge := range ledger.PairwiseEdges(entry.LedgerEntry()) {
+			if betweenPair(loaded.ref.PersonIDs, edge) {
+				edges = append(edges, edge)
+			}
+		}
+	}
+	debts := ledger.NetDebts(edges)
+
+	return scopedLedger{debts: debts, nets: debtNets(debts)}
+}
+
+// betweenPair reports whether a debt runs between the two people of a direct
+// scope. An entry that names more people contributes only its edge of the pair.
+func betweenPair(personIDs []uuid.UUID, debt ledger.Debt) bool {
+	if len(personIDs) != 2 {
+		return false
+	}
+	first := ledger.PersonID(personIDs[0].String())
+	second := ledger.PersonID(personIDs[1].String())
+
+	return (debt.From == first && debt.To == second) || (debt.From == second && debt.To == first)
+}
+
+// debtNets is the net of a set of debts per currency, which netting preserves
+// from the entries the debts were read from.
+func debtNets(debts []ledger.Debt) map[money.Currency]map[ledger.PersonID]int64 {
+	nets := make(map[money.Currency]map[ledger.PersonID]int64)
+	for _, debt := range debts {
+		byPerson, ok := nets[debt.Currency]
+		if !ok {
+			byPerson = make(map[ledger.PersonID]int64)
+			nets[debt.Currency] = byPerson
+		}
+		byPerson[debt.From] -= debt.AmountMinor
+		byPerson[debt.To] += debt.AmountMinor
 	}
 
-	return ledger.NetDebts(edges)
+	return nets
 }
 
 func sourceCurrencies(debts []ledger.Debt, target money.Currency) []money.Currency {
@@ -599,9 +635,9 @@ func sourceCurrencies(debts []ledger.Debt, target money.Currency) []money.Curren
 	return currencies
 }
 
-func targetBalances(entries []ledger.Entry, target money.Currency) (map[uuid.UUID]int64, error) {
+func targetBalances(nets map[money.Currency]map[ledger.PersonID]int64, target money.Currency) (map[uuid.UUID]int64, error) {
 	balances := make(map[uuid.UUID]int64)
-	for person, amount := range ledger.Nets(entries)[target] {
+	for person, amount := range nets[target] {
 		personID, err := uuid.Parse(string(person))
 		if err != nil {
 			return nil, fmt.Errorf("parse net person id: %w", err)

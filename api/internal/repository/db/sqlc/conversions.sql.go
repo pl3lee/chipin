@@ -82,6 +82,26 @@ func (q *Queries) CreateConversion(ctx context.Context, arg CreateConversionPara
 	return i, err
 }
 
+const deleteClaimedConversions = `-- name: DeleteClaimedConversions :exec
+DELETE FROM currency_conversions
+WHERE person_low_id = LEAST($1::uuid, $2::uuid)
+  AND person_high_id = GREATEST($1::uuid, $2::uuid)
+`
+
+type DeleteClaimedConversionsParams struct {
+	PlaceholderID pgtype.UUID `json:"placeholder_id"`
+	ClaimerID     pgtype.UUID `json:"claimer_id"`
+}
+
+// A conversion between a placeholder and the claimer would name one person
+// twice, so it goes with the merge. Its legs net to zero once the merge moves
+// both of their sides to the claimer, so dropping them leaves the ledger as it
+// was.
+func (q *Queries) DeleteClaimedConversions(ctx context.Context, arg DeleteClaimedConversionsParams) error {
+	_, err := q.db.Exec(ctx, deleteClaimedConversions, arg.PlaceholderID, arg.ClaimerID)
+	return err
+}
+
 const getConversion = `-- name: GetConversion :one
 SELECT id, group_id, person_low_id, person_high_id, currency, rates, rates_date, legs, primary_expense_id, created_by_user_id, created_at, deleted_at FROM currency_conversions WHERE id = $1
 `
@@ -106,6 +126,38 @@ func (q *Queries) GetConversion(ctx context.Context, id pgtype.UUID) (CurrencyCo
 	return i, err
 }
 
+const listConversionLegsForPerson = `-- name: ListConversionLegsForPerson :many
+SELECT id, legs FROM currency_conversions
+WHERE legs @> jsonb_build_array(jsonb_build_object('person_id', $1::text))
+`
+
+type ListConversionLegsForPersonRow struct {
+	ID   pgtype.UUID `json:"id"`
+	Legs []byte      `json:"legs"`
+}
+
+// The legs snapshot names the people whose balances a conversion moved, so a
+// merge has to rename the placeholder there too.
+func (q *Queries) ListConversionLegsForPerson(ctx context.Context, personID string) ([]ListConversionLegsForPersonRow, error) {
+	rows, err := q.db.Query(ctx, listConversionLegsForPerson, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListConversionLegsForPersonRow{}
+	for rows.Next() {
+		var i ListConversionLegsForPersonRow
+		if err := rows.Scan(&i.ID, &i.Legs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockConversionScope = `-- name: LockConversionScope :exec
 SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 `
@@ -114,6 +166,38 @@ SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 // balances. The lock is held until the transaction ends.
 func (q *Queries) LockConversionScope(ctx context.Context, scopeKey string) error {
 	_, err := q.db.Exec(ctx, lockConversionScope, scopeKey)
+	return err
+}
+
+const reassignClaimedConversions = `-- name: ReassignClaimedConversions :exec
+UPDATE currency_conversions cc
+SET person_low_id = LEAST($1::uuid, moved.other_id),
+    person_high_id = GREATEST($1::uuid, moved.other_id)
+FROM (
+    SELECT c.id AS conversion_id,
+           CASE
+               WHEN c.person_low_id = $2::uuid THEN c.person_high_id
+               ELSE c.person_low_id
+           END AS other_id
+    FROM currency_conversions c
+    WHERE (c.person_low_id = $2::uuid
+           OR c.person_high_id = $2::uuid)
+      AND c.person_low_id <> $1::uuid
+      AND c.person_high_id <> $1::uuid
+) moved
+WHERE cc.id = moved.conversion_id
+`
+
+type ReassignClaimedConversionsParams struct {
+	ClaimerID     pgtype.UUID `json:"claimer_id"`
+	PlaceholderID pgtype.UUID `json:"placeholder_id"`
+}
+
+// A conversion between the placeholder and anyone else belongs to the claimer
+// afterwards, so the record and its undo stay with the balances it moved. Low
+// and high are recomputed to keep the pair in order.
+func (q *Queries) ReassignClaimedConversions(ctx context.Context, arg ReassignClaimedConversionsParams) error {
+	_, err := q.db.Exec(ctx, reassignClaimedConversions, arg.ClaimerID, arg.PlaceholderID)
 	return err
 }
 
@@ -164,6 +248,22 @@ type SetConversionExpenseDeletedParams struct {
 
 func (q *Queries) SetConversionExpenseDeleted(ctx context.Context, arg SetConversionExpenseDeletedParams) error {
 	_, err := q.db.Exec(ctx, setConversionExpenseDeleted, arg.DeletedAt, arg.UpdatedAt, arg.ConversionID)
+	return err
+}
+
+const setConversionLegs = `-- name: SetConversionLegs :exec
+UPDATE currency_conversions
+SET legs = $1
+WHERE id = $2
+`
+
+type SetConversionLegsParams struct {
+	Legs []byte      `json:"legs"`
+	ID   pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) SetConversionLegs(ctx context.Context, arg SetConversionLegsParams) error {
+	_, err := q.db.Exec(ctx, setConversionLegs, arg.Legs, arg.ID)
 	return err
 }
 

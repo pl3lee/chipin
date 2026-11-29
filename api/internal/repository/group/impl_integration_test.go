@@ -5,6 +5,7 @@ package group
 
 import (
 	"encoding/json"
+	"sort"
 	"testing"
 	"time"
 
@@ -13,7 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainconversion "github.com/pl3lee/chipin/api/internal/domain/conversion"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
@@ -378,6 +381,122 @@ func TestGroupRepositoryClaimPlaceholder(t *testing.T) {
 	readAt, err := activityReadAt(t, pool, seedActivityID, claimerID)
 	require.NoError(t, err)
 	require.True(t, readAt.Valid)
+}
+
+// TestGroupRepositoryClaimPlaceholderMovesConversions covers the recorded
+// conversions a merge touches: one the placeholder shares with someone else
+// moves to the claimer, one the claimer shares with the placeholder goes, one
+// the claimer shares with someone else stays, and group snapshots that name the
+// placeholder are renamed, merging the leg the claimer already had.
+func TestGroupRepositoryClaimPlaceholderMovesConversions(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := newTestRepository(t)
+	insertUser(t, pool, ownerID, "Owner", "owner@example.com", "google-owner")
+	insertUser(t, pool, placeholderID, "Grandma", "", "")
+	insertUser(t, pool, claimerID, "Grandma Real", "grandma@example.com", "google-grandma")
+	insertUser(t, pool, otherID, "Other", "other@example.com", "google-other")
+	insertGroupRow(t, pool, groupID, "Flat", "invite-token", ownerID, now, nil)
+	insertGroupMember(t, pool, groupID, ownerID)
+	insertGroupMember(t, pool, groupID, placeholderID)
+
+	movedConversionID := uuid.MustParse("0195df03-b401-7000-8000-000000070030")
+	insertDirectConversion(t, pool, movedConversionID, placeholderID, otherID, []domainconversion.Leg{
+		{PersonID: otherID, From: []money.Money{{Currency: "USD", AmountMinor: 100}}, To: money.Money{Currency: "CAD", AmountMinor: 150}},
+		{PersonID: placeholderID, From: []money.Money{{Currency: "USD", AmountMinor: -100}}, To: money.Money{Currency: "CAD", AmountMinor: -150}},
+	})
+	claimedConversionID := uuid.MustParse("0195df03-b401-7000-8000-000000070031")
+	insertDirectConversion(t, pool, claimedConversionID, placeholderID, claimerID, []domainconversion.Leg{
+		{PersonID: claimerID, From: []money.Money{{Currency: "USD", AmountMinor: 100}}, To: money.Money{Currency: "CAD", AmountMinor: 150}},
+		{PersonID: placeholderID, From: []money.Money{{Currency: "USD", AmountMinor: -100}}, To: money.Money{Currency: "CAD", AmountMinor: -150}},
+	})
+	keptConversionID := uuid.MustParse("0195df03-b401-7000-8000-000000070032")
+	insertDirectConversion(t, pool, keptConversionID, claimerID, otherID, []domainconversion.Leg{
+		{PersonID: otherID, From: []money.Money{{Currency: "USD", AmountMinor: 40}}, To: money.Money{Currency: "CAD", AmountMinor: 60}},
+	})
+	groupConversionID := uuid.MustParse("0195df03-b401-7000-8000-000000070033")
+	insertGroupConversion(t, pool, groupConversionID, groupID, []domainconversion.Leg{
+		{PersonID: placeholderID, From: []money.Money{{Currency: "USD", AmountMinor: -40}}, To: money.Money{Currency: "CAD", AmountMinor: -60}},
+		{PersonID: claimerID, From: []money.Money{{Currency: "USD", AmountMinor: -20}}, To: money.Money{Currency: "CAD", AmountMinor: -30}},
+	})
+
+	_, err := repository.ClaimPlaceholder(t.Context(), domaingroup.Claim{
+		GroupID: groupID, ClaimerID: claimerID, PlaceholderID: placeholderID, ActorUserID: claimerID, ClaimedAt: now,
+	})
+	require.NoError(t, err)
+
+	low, high := conversionPair(t, pool, movedConversionID)
+	require.Equal(t, []uuid.UUID{claimerID, otherID}, sortedIDs([]uuid.UUID{low, high}))
+	require.Equal(t, []domainconversion.Leg{
+		{PersonID: claimerID, From: []money.Money{{Currency: "USD", AmountMinor: -100}}, To: money.Money{Currency: "CAD", AmountMinor: -150}},
+		{PersonID: otherID, From: []money.Money{{Currency: "USD", AmountMinor: 100}}, To: money.Money{Currency: "CAD", AmountMinor: 150}},
+	}, conversionLegs(t, pool, movedConversionID), "the snapshot names the claimer")
+
+	var claimedRows int
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM currency_conversions WHERE id = $1", claimedConversionID).Scan(&claimedRows))
+	require.Zero(t, claimedRows, "a conversion between the placeholder and the claimer has nothing left to hold")
+
+	low, high = conversionPair(t, pool, keptConversionID)
+	require.Equal(t, []uuid.UUID{claimerID, otherID}, sortedIDs([]uuid.UUID{low, high}))
+	require.Equal(t, []domainconversion.Leg{
+		{PersonID: otherID, From: []money.Money{{Currency: "USD", AmountMinor: 40}}, To: money.Money{Currency: "CAD", AmountMinor: 60}},
+	}, conversionLegs(t, pool, keptConversionID))
+
+	require.Equal(t, []domainconversion.Leg{
+		{PersonID: claimerID, From: []money.Money{{Currency: "USD", AmountMinor: -60}}, To: money.Money{Currency: "CAD", AmountMinor: -90}},
+	}, conversionLegs(t, pool, groupConversionID), "the two legs one person holds add up")
+}
+
+func insertDirectConversion(t *testing.T, pool *pgxpool.Pool, id, first, second uuid.UUID, legs []domainconversion.Leg) {
+	t.Helper()
+
+	snapshot, err := domainconversion.MarshalLegs(legs)
+	require.NoError(t, err)
+	_, err = pool.Exec(t.Context(), `
+		INSERT INTO currency_conversions (id, person_low_id, person_high_id, currency, rates_date, legs, created_by_user_id, created_at)
+		VALUES ($1, LEAST($2::uuid, $3::uuid), GREATEST($2::uuid, $3::uuid), 'CAD', '2026-11-19', $4, $5, $6)
+	`, id, first, second, snapshot, ownerID, now)
+	require.NoError(t, err)
+}
+
+func insertGroupConversion(t *testing.T, pool *pgxpool.Pool, id, group uuid.UUID, legs []domainconversion.Leg) {
+	t.Helper()
+
+	snapshot, err := domainconversion.MarshalLegs(legs)
+	require.NoError(t, err)
+	_, err = pool.Exec(t.Context(), `
+		INSERT INTO currency_conversions (id, group_id, currency, rates_date, legs, created_by_user_id, created_at)
+		VALUES ($1, $2, 'CAD', '2026-11-19', $3, $4, $5)
+	`, id, group, snapshot, ownerID, now)
+	require.NoError(t, err)
+}
+
+func conversionPair(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) (uuid.UUID, uuid.UUID) {
+	t.Helper()
+
+	var low, high uuid.UUID
+	require.NoError(t, pool.QueryRow(t.Context(),
+		"SELECT person_low_id, person_high_id FROM currency_conversions WHERE id = $1", id).Scan(&low, &high))
+
+	return low, high
+}
+
+func conversionLegs(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) []domainconversion.Leg {
+	t.Helper()
+
+	var payload []byte
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT legs FROM currency_conversions WHERE id = $1", id).Scan(&payload))
+	legs, err := domainconversion.UnmarshalLegs(payload)
+	require.NoError(t, err)
+
+	return legs
+}
+
+func sortedIDs(ids []uuid.UUID) []uuid.UUID {
+	sorted := append([]uuid.UUID(nil), ids...)
+	sort.Slice(sorted, func(a, b int) bool { return sorted[a].String() < sorted[b].String() })
+
+	return sorted
 }
 
 func TestGroupRepositoryClaimPlaceholderReactivatesRemovedMembership(t *testing.T) {

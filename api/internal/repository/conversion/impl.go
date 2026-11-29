@@ -62,7 +62,7 @@ func (r *ConversionRepositoryImpl) CreateConversion(
 		if marshalErr != nil {
 			return fmt.Errorf("marshal conversion rates: %w", marshalErr)
 		}
-		snapshot, marshalErr := marshalLegs(conversion.Legs)
+		snapshot, marshalErr := domainconversion.MarshalLegs(conversion.Legs)
 		if marshalErr != nil {
 			return marshalErr
 		}
@@ -244,7 +244,7 @@ func highPerson(conversion domainconversion.Conversion) uuid.UUID {
 }
 
 func toDomain(row sqlc.CurrencyConversion) (domainconversion.Conversion, error) {
-	legs, err := unmarshalLegs(row.Legs)
+	legs, err := domainconversion.UnmarshalLegs(row.Legs)
 	if err != nil {
 		return domainconversion.Conversion{}, err
 	}
@@ -280,66 +280,6 @@ func toDomain(row sqlc.CurrencyConversion) (domainconversion.Conversion, error) 
 		CreatedAt:        timeFromPgtype(row.CreatedAt),
 		DeletedAt:        timeFromPgtype(row.DeletedAt),
 	}, nil
-}
-
-type legRecord struct {
-	PersonID string           `json:"person_id"`
-	From     []legMoneyRecord `json:"from"`
-	To       legMoneyRecord   `json:"to"`
-}
-
-type legMoneyRecord struct {
-	Currency    string `json:"currency"`
-	AmountMinor int64  `json:"amount_minor"`
-}
-
-func marshalLegs(legs []domainconversion.Leg) ([]byte, error) {
-	records := make([]legRecord, 0, len(legs))
-	for _, leg := range legs {
-		from := make([]legMoneyRecord, 0, len(leg.From))
-		for _, amount := range leg.From {
-			from = append(from, legMoneyRecord{Currency: amount.Currency.String(), AmountMinor: amount.AmountMinor})
-		}
-		records = append(records, legRecord{
-			PersonID: leg.PersonID.String(),
-			From:     from,
-			To:       legMoneyRecord{Currency: leg.To.Currency.String(), AmountMinor: leg.To.AmountMinor},
-		})
-	}
-	marshalled, err := json.Marshal(records)
-	if err != nil {
-		return nil, fmt.Errorf("marshal conversion legs: %w", err)
-	}
-
-	return marshalled, nil
-}
-
-func unmarshalLegs(payload []byte) ([]domainconversion.Leg, error) {
-	if len(payload) == 0 {
-		return []domainconversion.Leg{}, nil
-	}
-	records := make([]legRecord, 0)
-	if err := json.Unmarshal(payload, &records); err != nil {
-		return nil, fmt.Errorf("unmarshal conversion legs: %w", err)
-	}
-	legs := make([]domainconversion.Leg, 0, len(records))
-	for _, record := range records {
-		personID, err := uuid.Parse(record.PersonID)
-		if err != nil {
-			return nil, fmt.Errorf("unmarshal conversion leg person: %w", err)
-		}
-		from := make([]money.Money, 0, len(record.From))
-		for _, amount := range record.From {
-			from = append(from, money.Money{Currency: money.Currency(amount.Currency), AmountMinor: amount.AmountMinor})
-		}
-		legs = append(legs, domainconversion.Leg{
-			PersonID: personID,
-			From:     from,
-			To:       money.Money{Currency: money.Currency(record.To.Currency), AmountMinor: record.To.AmountMinor},
-		})
-	}
-
-	return legs, nil
 }
 
 func pgtypeUUID(value uuid.UUID) pgtype.UUID {

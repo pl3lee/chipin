@@ -46,7 +46,7 @@ func (fixedGateway) GetRates(_ context.Context, base money.Currency) (domainfx.R
 	case "USD":
 		return domainfx.Rates{Base: "USD", Date: "2026-11-19", Quotes: map[money.Currency]string{"CAD": "1.5"}}, nil
 	case "EUR":
-		return domainfx.Rates{Base: "EUR", Date: "2026-11-18", Quotes: map[money.Currency]string{"CAD": "1"}}, nil
+		return domainfx.Rates{Base: "EUR", Date: "2026-11-18", Quotes: map[money.Currency]string{"CAD": "1", "USD": "1.5"}}, nil
 	default:
 		return domainfx.Rates{}, domainfx.ErrRateNotFound
 	}

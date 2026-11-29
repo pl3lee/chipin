@@ -111,6 +111,13 @@ func TestUserRepositoryResolveGoogleAccountClaimsPlaceholder(t *testing.T) {
 	})
 	require.NoError(t, err)
 
+	conversionID := uuid.MustParse("019f77a3-0002-7000-8000-000000000004")
+	_, err = pool.Exec(t.Context(), `
+		INSERT INTO currency_conversions (id, person_low_id, person_high_id, currency, rates_date, legs, created_by_user_id, created_at)
+		VALUES ($1, LEAST($2::uuid, $3::uuid), GREATEST($2::uuid, $3::uuid), 'CAD', '2026-07-19', '[]'::jsonb, $4, $5)
+	`, conversionID, placeholderID, creatorID, creatorID, now)
+	require.NoError(t, err)
+
 	resolved, err := repository.ResolveGoogleAccount(t.Context(), domainuser.User{
 		ID:            uuid.MustParse("019f77a3-0002-7000-8000-000000000003"),
 		GoogleSubject: "google-grandma",
@@ -132,6 +139,13 @@ func TestUserRepositoryResolveGoogleAccountClaimsPlaceholder(t *testing.T) {
 		UpdatedAt:       now.Add(time.Hour),
 	}, resolved))
 	require.Equal(t, 1, countUsersBy(t, pool, "email", "grandma@example.com"))
+
+	var conversionRows int
+	require.NoError(t, pool.QueryRow(t.Context(), `
+		SELECT count(*) FROM currency_conversions
+		WHERE person_low_id = LEAST($1::uuid, $2::uuid) AND person_high_id = GREATEST($1::uuid, $2::uuid)
+	`, placeholderID, creatorID).Scan(&conversionRows))
+	require.Equal(t, 1, conversionRows, "the claim keeps the placeholder's id, so its conversion stays")
 }
 
 func TestUserRepositoryResolveGoogleAccountDoesNotReuseAMembersEmail(t *testing.T) {

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainconversion "github.com/pl3lee/chipin/api/internal/domain/conversion"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
@@ -572,6 +573,21 @@ func (r *GroupRepositoryImpl) ClaimPlaceholder(ctx context.Context, input domain
 		}); err != nil {
 			return err
 		}
+		if err := queries.DeleteClaimedConversions(ctx, sqlc.DeleteClaimedConversionsParams{
+			PlaceholderID: pgtypeUUID(input.PlaceholderID),
+			ClaimerID:     pgtypeUUID(input.ClaimerID),
+		}); err != nil {
+			return err
+		}
+		if err := queries.ReassignClaimedConversions(ctx, sqlc.ReassignClaimedConversionsParams{
+			ClaimerID:     pgtypeUUID(input.ClaimerID),
+			PlaceholderID: pgtypeUUID(input.PlaceholderID),
+		}); err != nil {
+			return err
+		}
+		if err := reassignConversionLegs(ctx, queries, input.ClaimerID, input.PlaceholderID); err != nil {
+			return err
+		}
 
 		deleted, err := queries.DeletePlaceholderUser(ctx, pgtypeUUID(input.PlaceholderID))
 		if err != nil {
@@ -607,6 +623,34 @@ func (r *GroupRepositoryImpl) ClaimPlaceholder(ctx context.Context, input domain
 	}
 
 	return claimed, nil
+}
+
+// reassignConversionLegs names the claimer in every conversion snapshot that
+// mentions the placeholder, so the detail, its undo and its restore keep
+// showing the people who hold the balances.
+func reassignConversionLegs(ctx context.Context, queries *sqlc.Queries, claimerID, placeholderID uuid.UUID) error {
+	rows, err := queries.ListConversionLegsForPerson(ctx, placeholderID.String())
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		legs, unmarshalErr := domainconversion.UnmarshalLegs(row.Legs)
+		if unmarshalErr != nil {
+			return unmarshalErr
+		}
+		snapshot, marshalErr := domainconversion.MarshalLegs(domainconversion.RenameLegsPerson(legs, placeholderID, claimerID))
+		if marshalErr != nil {
+			return marshalErr
+		}
+		if err := queries.SetConversionLegs(ctx, sqlc.SetConversionLegsParams{
+			Legs: snapshot,
+			ID:   row.ID,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (r *GroupRepositoryImpl) IsMember(ctx context.Context, groupID, userID uuid.UUID) (bool, error) {

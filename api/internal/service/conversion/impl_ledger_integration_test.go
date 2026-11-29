@@ -15,14 +15,18 @@ import (
 	domainbalance "github.com/pl3lee/chipin/api/internal/domain/balance"
 	domainconversion "github.com/pl3lee/chipin/api/internal/domain/conversion"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/ledger"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
+	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
 	"github.com/stretchr/testify/require"
 )
 
 var (
+	placeholderID   = uuid.MustParse("0195df03-b401-7000-8000-0000000c0014")
 	cyID            = uuid.MustParse("0195df03-b401-7000-8000-0000000c0011")
 	pairwiseGroupID = uuid.MustParse("0195df03-b401-7000-8000-0000000c0012")
 	filterGroupID   = uuid.MustParse("0195df03-b401-7000-8000-0000000c0013")
@@ -86,6 +90,38 @@ func TestCreateZeroesTheDirectPairwiseDebt(t *testing.T) {
 	entries, err := fixture.entries.ListEntriesForPerson(context.Background(), alexID)
 	require.NoError(t, err)
 	require.Equal(t, map[money.Currency]int64{"CAD": -1500}, directBalances(t, alexID, beaID, entries))
+}
+
+// TestCreateLeavesTheOtherFriendInTheirCurrency covers two direct balances:
+// converting the one with bea moves only the edges the friend balance between
+// alex and bea shows, so cy keeps theirs in euros.
+func TestCreateLeavesTheOtherFriendInTheirCurrency(t *testing.T) {
+	t.Parallel()
+
+	fixture := newFixture(t)
+	insertUser(t, fixture.pool, domainuser.User{ID: cyID, Email: "cy@example.com", Name: "Cy"})
+	insertFriendship(t, fixture.pool, alexID, beaID)
+	insertFriendship(t, fixture.pool, alexID, cyID)
+	insertExpense(t, fixture.pool, uuid.Nil, "EUR", 400,
+		map[uuid.UUID]int64{alexID: 400}, map[uuid.UUID]int64{alexID: 200, beaID: 200})
+	insertExpense(t, fixture.pool, uuid.Nil, "EUR", 300,
+		map[uuid.UUID]int64{alexID: 300}, map[uuid.UUID]int64{alexID: 100, beaID: 100, cyID: 100})
+	ctx := context.Background()
+
+	preview, err := fixture.service.Preview(ctx, conversionservice.Input{
+		Actor: fixture.alex, PersonID: beaID, Currency: "USD",
+	})
+	require.NoError(t, err)
+	created, err := fixture.service.Create(ctx, conversionservice.Input{
+		Actor: fixture.alex, PersonID: beaID, Currency: "USD",
+	})
+	require.NoError(t, err)
+	require.Equal(t, preview.Legs, created.Legs, "the write plans what the preview showed")
+
+	entries, err := fixture.entries.ListEntriesForPerson(ctx, alexID)
+	require.NoError(t, err)
+	require.Equal(t, map[money.Currency]int64{"USD": 450}, directBalances(t, alexID, beaID, entries))
+	require.Equal(t, map[money.Currency]int64{"EUR": 100}, directBalances(t, alexID, cyID, entries))
 }
 
 // TestConcurrentConversionsOfOneScopeDoNotDoubleCount runs two conversions of
@@ -172,6 +208,49 @@ func TestConcurrentDirectConversionsDoNotDoubleCount(t *testing.T) {
 	require.Equal(t, map[money.Currency]int64{"CAD": -1500}, directBalances(t, alexID, beaID, entries))
 }
 
+// TestClaimPlaceholderKeepsADirectConversion covers claiming the name-only
+// placeholder of a direct conversion: the conversion, its legs and the ledger
+// effect move to the claimer as they were.
+func TestClaimPlaceholderKeepsADirectConversion(t *testing.T) {
+	t.Parallel()
+
+	fixture := newFixture(t)
+	ctx := context.Background()
+	insertUser(t, fixture.pool, domainuser.User{ID: cyID, Email: "cy@example.com", Name: "Cy"})
+	insertPlaceholder(t, fixture.pool, placeholderID, "Grandma")
+	insertGroupMember(t, fixture.pool, groupID, placeholderID)
+	insertFriendship(t, fixture.pool, alexID, placeholderID)
+	insertExpense(t, fixture.pool, uuid.Nil, "USD", 1000,
+		map[uuid.UUID]int64{alexID: 1000}, map[uuid.UUID]int64{placeholderID: 1000})
+
+	created, err := fixture.service.Create(ctx, conversionservice.Input{
+		Actor: fixture.alex, PersonID: placeholderID, Currency: "CAD",
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(-1500), legOf(created, placeholderID).To.AmountMinor)
+
+	groups := grouprepo.NewGroupRepository(fixture.queries, repositorydb.NewPgxTransactor(fixture.pool), fixture.activities)
+	_, err = groups.ClaimPlaceholder(ctx, domaingroup.Claim{
+		GroupID: groupID, ClaimerID: cyID, PlaceholderID: placeholderID, ActorUserID: cyID, ClaimedAt: createdAt,
+	})
+	require.NoError(t, err)
+
+	stored, err := fixture.service.Get(ctx, conversionservice.GetInput{Actor: fixture.alex, ConversionID: created.ID})
+	require.NoError(t, err)
+	require.Len(t, stored.Legs, 2)
+	require.Equal(t, int64(-1500), legOf(stored, cyID).To.AmountMinor)
+	require.Equal(t, int64(1500), legOf(stored, alexID).To.AmountMinor)
+
+	var legCount int
+	require.NoError(t, fixture.pool.QueryRow(ctx,
+		"SELECT count(*) FROM expenses WHERE conversion_id = $1 AND deleted_at IS NULL", created.ID).Scan(&legCount))
+	require.Equal(t, 2, legCount, "the conversion keeps its legs")
+
+	entries, err := fixture.entries.ListEntriesForPerson(ctx, alexID)
+	require.NoError(t, err)
+	require.Equal(t, map[money.Currency]int64{"CAD": 1500}, directBalances(t, alexID, cyID, entries))
+}
+
 // TestListExpensesFindsAConversionFromAnyLeg covers a person filter on a
 // conversion: alex holds USD +10 and EUR -10 at a 1:1 rate, so their converted
 // value is zero and they appear in the source legs but not the target leg.
@@ -208,6 +287,22 @@ func insertUser(t *testing.T, pool *pgxpool.Pool, person domainuser.User) {
 	_, err := pool.Exec(context.Background(),
 		"INSERT INTO users (id, google_subject, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1, $2, $3, $4, '', 'USD', $5, $5)",
 		person.ID, "google:"+person.Email, person.Email, person.Name, createdAt)
+	require.NoError(t, err)
+}
+
+func insertPlaceholder(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, name string) {
+	t.Helper()
+
+	_, err := pool.Exec(context.Background(),
+		"INSERT INTO users (id, name, created_at, updated_at) VALUES ($1, $2, $3, $3)", id, name, createdAt)
+	require.NoError(t, err)
+}
+
+func insertGroupMember(t *testing.T, pool *pgxpool.Pool, group, person uuid.UUID) {
+	t.Helper()
+
+	_, err := pool.Exec(context.Background(),
+		"INSERT INTO group_members (group_id, user_id, joined_at) VALUES ($1, $2, $3)", group, person, createdAt)
 	require.NoError(t, err)
 }
 
