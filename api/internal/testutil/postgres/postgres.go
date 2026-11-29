@@ -20,9 +20,9 @@ func NewPool(t testing.TB) *pgxpool.Pool {
 		DriverName: "pgx",
 		Host:       envOrDefault("TEST_POSTGRES_HOST", "localhost"),
 		Port:       envOrDefault("TEST_POSTGRES_PORT", "55432"),
-		User:       envOrDefault("TEST_POSTGRES_USER", "money_tracker"),
-		Password:   envOrDefault("TEST_POSTGRES_PASSWORD", "money_tracker"),
-		Database:   envOrDefault("TEST_POSTGRES_DATABASE", "money_tracker"),
+		User:       envOrDefault("TEST_POSTGRES_USER", "chipin"),
+		Password:   envOrDefault("TEST_POSTGRES_PASSWORD", "chipin"),
+		Database:   envOrDefault("TEST_POSTGRES_DATABASE", "chipin"),
 		Options:    envOrDefault("TEST_POSTGRES_OPTIONS", "sslmode=disable"),
 	}
 

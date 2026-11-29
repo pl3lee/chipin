@@ -14,7 +14,7 @@ This file is the contract between the API, the web app and the MCP server. The s
   sent as `null`, so a client reads `undefined`/absent.
 - IDs are UUIDv7.
 - Every list endpoint that can grow uses cursor pagination (`cursor`, `limit`, response
-  `next_cursor`), like money-tracker.
+  `next_cursor`).
 
 ## Access rules
 
@@ -160,7 +160,7 @@ registration or any API key (both are non-browser).
 
 ## REST API
 
-Ported from money-tracker unchanged in behavior (renamed for ChipIn):
+Auth, API keys and agent registration:
 `GET /healthz`, `GET /v1/auth/google/start`, `GET /v1/auth/google/callback`,
 `POST /v1/auth/logout`, API keys under `/v1/auth/api-keys`, agent registration
 (`/auth.md`, `/.well-known/*`, `/agent/identity`, `/agent/identity/claim`, `/oauth2/token`,

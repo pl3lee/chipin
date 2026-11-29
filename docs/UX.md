@@ -173,7 +173,7 @@ placeholders: "Are you one of these people?" choice list + "No, I'm new". Then l
 
 ### Agent claim `/claim`
 
-Ported from money-tracker: enter the six-digit code, see what the agent will be able to do,
+Enter the six-digit code, see what the agent will be able to do,
 confirm.
 
 ## Interaction rules
