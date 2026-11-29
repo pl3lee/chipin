@@ -58,6 +58,14 @@ jobs:
           for currency in CAD EUR THB TWD USD; do
             grep -q "\"currency\":\"$currency\"" <<<"$balances"
           done
+          # TWD comes from the FX fallback, so this fails when the harness
+          # points FX_FALLBACK_BASE_URL at a prefix the gateway cannot extend.
+          rates="$(curl -fsS http://127.0.0.1:15173/v1/fx/rates?base=USD)"
+          echo "$rates"
+          grep -q '"TWD":"32"' <<<"$rates"
+          twd="$(curl -fsS http://127.0.0.1:15173/v1/fx/rates?base=TWD)"
+          echo "$twd"
+          grep -q '"base":"TWD"' <<<"$twd"
 
       - name: Stop the stack
         if: always()

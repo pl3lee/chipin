@@ -150,7 +150,7 @@ start_api() {
 			DATABASE_URL="$E2E_DATABASE_URL" \
 			REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
 			FX_BASE_URL="$E2E_FX_URL" \
-			FX_FALLBACK_BASE_URL="$E2E_FX_URL" \
+			FX_FALLBACK_BASE_URL="$E2E_FX_URL/v1/currencies" \
 			E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \
 			UPLOAD_DIR="$RUN_DIR/uploads" \
 			"$BIN_DIR/api"
@@ -175,7 +175,7 @@ start_invited_api() {
 			DATABASE_URL="$E2E_DATABASE_URL" \
 			REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
 			FX_BASE_URL="$E2E_FX_URL" \
-			FX_FALLBACK_BASE_URL="$E2E_FX_URL" \
+			FX_FALLBACK_BASE_URL="$E2E_FX_URL/v1/currencies" \
 			E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \
 			UPLOAD_DIR="$RUN_DIR/uploads-invited" \
 			"$BIN_DIR/api"

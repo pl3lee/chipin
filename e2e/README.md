@@ -180,9 +180,11 @@ It answers both provider shapes the API reads:
 - `GET /v1/currencies/twd.min.json` — the fawazahmed0 currency-api shape with lowercase codes,
   TWD present.
 
-`e2e/up.sh` sets both `FX_BASE_URL` and `FX_FALLBACK_BASE_URL` to the stub. A build that only
-reads `FX_BASE_URL` treats TWD as unavailable: the raw `totals` still list TWD, but `converted`
-is null on the total and on a row that holds TWD, while every other currency still converts.
+`e2e/up.sh` sets `FX_BASE_URL` to the stub and `FX_FALLBACK_BASE_URL` to `$E2E_FX_URL/v1/currencies`:
+the gateway appends `/<base>.min.json` to each fallback prefix, so the prefix must include the
+provider's path. With both set, TWD converts like every other currency: Priya Nair's JPY and TWD
+row converts to USD 3000, and the balances totals to USD 42466 owed, 116652 owed by me and -74186
+net. Drop the fallback and TWD stays raw while `converted` is null on the total and on that row.
 
 ## Continuous integration
 
