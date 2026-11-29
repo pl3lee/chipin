@@ -492,9 +492,18 @@ export const expenseEditorReducer = (
         },
         action.memberIds
       )
+      const cleared = hasWeights
+        ? {
+            ...next,
+            participants: next.participants.map((participant) => ({
+              ...participant,
+              value: "",
+            })),
+          }
+        : next
       return markDirty({
-        ...next,
-        participants: prefillValues(next, method, weights),
+        ...cleared,
+        participants: prefillValues(cleared, method, weights),
       })
     }
     case "setDescription":

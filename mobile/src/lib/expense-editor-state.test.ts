@@ -525,6 +525,22 @@ describe("participants", () => {
     expect(state.payers).toEqual([{ amount: "", personId: me.id }])
     expect(state.participants.map((p) => p.personId)).toEqual([me.id, sam.id])
   })
+  it("replaces kept shares with the newly selected group's weights", () => {
+    const first = expenseEditorReducer(stateFor(), {
+      groupId: "g-1",
+      memberIds: [me.id, sam.id],
+      type: "setGroup",
+      weights: { [me.id]: "2", [sam.id]: "1" },
+    })
+    const second = expenseEditorReducer(first, {
+      groupId: "g-2",
+      memberIds: [me.id, sam.id],
+      type: "setGroup",
+      weights: { [me.id]: "1", [sam.id]: "3" },
+    })
+
+    expect(second.participants.map((p) => p.value)).toEqual(["1", "3"])
+  })
 })
 
 describe("remainingToAssign", () => {

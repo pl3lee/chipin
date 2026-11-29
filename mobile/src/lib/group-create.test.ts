@@ -82,6 +82,31 @@ describe("createWeightPayload", () => {
     ])
   })
 
+  it("matches a member the server resolved by email to that draft's weight", () => {
+    expect(
+      createWeightPayload(
+        [
+          { id: "p-me", name: "Alex" },
+          { email: "robert@example.com", id: "p-rob", name: "Robert" },
+        ],
+        [
+          { key: "me", type: "me" },
+          {
+            email: " Robert@Example.com",
+            key: "bob",
+            name: "Bob",
+            type: "new",
+          },
+        ],
+        "p-me",
+        new Map([["bob", 3]])
+      )
+    ).toEqual([
+      { person_id: "p-me", weight: 1 },
+      { person_id: "p-rob", weight: 3 },
+    ])
+  })
+
   it("falls back to one for anything it cannot match", () => {
     expect(createWeightPayload(created, [], "p-me", new Map())).toEqual(
       created.map((member) => ({ person_id: member.id, weight: 1 }))

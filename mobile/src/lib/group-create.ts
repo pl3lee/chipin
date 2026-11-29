@@ -31,40 +31,58 @@ export const memberPayload = (
   })
 
 export const createWeightPayload = (
-  members: readonly { id: string; name: string }[],
+  members: readonly { email?: string | null; id: string; name: string }[],
   drafts: readonly DraftMember[],
   meId: string,
   weights: ReadonlyMap<string, number>
 ): DefaultWeightBody[] => {
   const byPersonId = new Map<string, DraftMember>()
+  const byEmail = new Map<string, DraftMember>()
   const byName = new Map<string, DraftMember[]>()
   for (const draft of drafts) {
     if (draft.type === "person") {
       byPersonId.set(draft.personId, draft)
     }
     if (draft.type === "new") {
+      const email = normalizeEmail(draft.email)
+      if (email) {
+        byEmail.set(email, draft)
+      }
       const key = normalizeName(draft.name)
       byName.set(key, [...(byName.get(key) ?? []), draft])
     }
   }
   const meDraft = drafts.find((draft) => draft.type === "me")
+  const used = new Set<string>()
+  const weightFor = (personId: string, draft: DraftMember) => {
+    used.add(draft.key)
+    return { person_id: personId, weight: weights.get(draft.key) ?? 1 }
+  }
 
   return members.map((member) => {
     const direct = byPersonId.get(member.id)
     if (direct) {
-      return { person_id: member.id, weight: weights.get(direct.key) ?? 1 }
+      return weightFor(member.id, direct)
     }
 
     if (meDraft && member.id === meId) {
-      return { person_id: member.id, weight: weights.get(meDraft.key) ?? 1 }
+      return weightFor(member.id, meDraft)
     }
 
-    const queue = byName.get(normalizeName(member.name))
-    const matched = queue?.shift()
+    const byMemberEmail = byEmail.get(normalizeEmail(member.email ?? ""))
+    if (byMemberEmail && !used.has(byMemberEmail.key)) {
+      return weightFor(member.id, byMemberEmail)
+    }
+
+    const matched = byName
+      .get(normalizeName(member.name))
+      ?.find((draft) => !used.has(draft.key))
     if (matched) {
-      return { person_id: member.id, weight: weights.get(matched.key) ?? 1 }
+      return weightFor(member.id, matched)
     }
 
     return { person_id: member.id, weight: 1 }
   })
 }
+
+const normalizeEmail = (email: string) => email.trim().toLowerCase()
