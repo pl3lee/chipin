@@ -29,6 +29,17 @@ product as the web app in `web/`.
   sheet, agent connections (create, rename and revoke API keys) with MCP snippets,
   plus the server address, changing the server and signing out.
 
+### Platform differences
+
+Features ship on web and mobile together (see [`AGENTS.md`](../AGENTS.md)). These are the
+deliberate exceptions:
+
+- **Theme switch** — web only. The app follows the system light or dark setting.
+- **Group charts** — web only. The app shows a category list, because it has no chart
+  library.
+- **Agent claim page** — web only. An agent's sign-in link opens in a browser.
+- **Receipt camera and share sheet** — mobile only. The web app uploads files and copies links.
+
 ## Requirements
 
 - Node 22 and pnpm 10

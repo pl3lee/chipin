@@ -1,0 +1,17 @@
+# ChipIn agent guide
+
+Read [`CONTEXT.md`](CONTEXT.md) for the domain language, [`docs/SPEC.md`](docs/SPEC.md) for the
+API contract, and [`docs/UX.md`](docs/UX.md) for the screen rules before you change behaviour.
+
+## Ship every feature on web and mobile
+
+ChipIn has two clients on one API: the web app in `web/` and the Expo app in `mobile/`. A
+user-facing feature ships on both in the same change: the API and `docs/SPEC.md` first, then
+each client after it regenerates its Orval client with `pnpm --filter <web|mobile> api:generate`.
+Build the mobile version natively (stacks, sheets, share sheet, pickers), not as a copy of the web
+layout.
+
+A feature stays on one platform only when it cannot work or has no purpose on the other, for
+example the camera on web or an OAuth consent page on mobile. Record each such exception, with its
+reason, in "Platform differences" in [`mobile/README.md`](mobile/README.md) and in the PR
+description.
