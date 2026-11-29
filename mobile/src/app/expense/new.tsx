@@ -44,7 +44,7 @@ export default function NewExpenseScreen() {
   const [today] = useState(() => todayISO())
 
   const meQuery = useGetV1Me()
-  const groupsQuery = useGetV1Groups({ include_archived: false })
+  const groupsQuery = useGetV1Groups({ include_archived: true })
   const categoriesQuery = useGetV1Categories()
   const duplicateQuery = useGetV1ExpensesByExpenseId(duplicateOfId ?? "", {
     query: { enabled: duplicateOfId !== null },
