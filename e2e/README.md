@@ -21,7 +21,8 @@ and Redis from Homebrew instead.
 | PostgreSQL 17 | `docker run` container `chipin-e2e-postgres-<postgres port>` | `brew install postgresql@17`, cluster in `e2e/.run/pgdata` |
 | Redis 7 | `docker run` container `chipin-e2e-redis-<redis port>` | `brew install redis`, process with data in `e2e/.run/redis-data` |
 | fake FX server | `e2e/fx-stub`, built with Go | same |
-| API | `go build ./cmd/api`, run with `LOCAL_AUTH_BYPASS=true` | same |
+| API | `go build ./cmd/api`, run with `APP_ENV=test` and `LOCAL_AUTH_BYPASS=true` | same |
+| invite-only API | a second process of the same build on `E2E_INVITED_API_PORT`, `SIGNUP_MODE=invited` | same |
 | web app | `react-router build` + `react-router-serve`, bound to `0.0.0.0` | same |
 
 The API runs migrations with `make migrate-up` and then seeds with the `cmd/seed` binary and
@@ -32,9 +33,9 @@ http.
 PIDs, logs and build output live in `e2e/.run/` (git-ignored):
 
 ```
-e2e/.run/api.pid, web.pid, fx.pid, redis.pid
+e2e/.run/api.pid, api-invited.pid, web.pid, fx.pid, redis.pid
 e2e/.run/bin/           built api, seed and fx-stub binaries
-e2e/.run/logs/          api.log, web.log, fx.log, migrate.log, seed.log, web-build.log, ...
+e2e/.run/logs/          api.log, api-invited.log, web.log, fx.log, migrate.log, seed.log, web-build.log, ...
 ```
 
 `e2e/down.sh` stops the processes by PID and removes its two Docker containers on Linux. The container names end in their port, so two stacks with different ports can run on one machine. It does
@@ -60,14 +61,30 @@ wants the same names.
 | `E2E_REDIS_CONTAINER` | `chipin-e2e-redis-<redis port>` | Docker container name on Linux |
 | `E2E_SESSION_SECRET` | `chipin-e2e-session-secret` | fixed web cookie secret |
 | `E2E_AUTH_SECRET` | `chipin-e2e-auth-secret` | fixed API `E2E_AUTH_SECRET` for the test sign-in path |
+| `E2E_INVITED_API_PORT` | `18081` | invite-only API listen port (`127.0.0.1`) |
+| `E2E_INVITED_EMAIL` | `invited@example.com` | the one email `SIGNUP_ALLOWED_EMAILS` lets through on that API |
 
 `e2e/lib.sh` also exports the URLs a suite needs: `E2E_WEB_URL`, `E2E_API_URL`,
-`E2E_FX_URL` and `E2E_ANDROID_WEB_URL`.
+`E2E_INVITED_API_URL`, `E2E_FX_URL` and `E2E_ANDROID_WEB_URL`.
 
-The API runs with `APP_ENV=development` and `LOCAL_AUTH_BYPASS=true`, so a request without
+The API runs with `APP_ENV=test` and `LOCAL_AUTH_BYPASS=true`, so a request without
 credentials is `dev@chipin.local` ("Dev User", default currency USD) and the web app signs that
 person in without Google. The flag is refused when `APP_ENV=production`, so it cannot leak into a
-deployed API.
+deployed API. `APP_ENV=test` turns on the test-only sign-in below; nothing else reads it.
+
+## Test sign-in and the invite-only API
+
+`POST /test/auth/session` with the `X-Test-Auth-Secret: $E2E_AUTH_SECRET` header and
+`{"email","name"}` creates or reuses an account for that email and returns
+`{user_id, email, name, session_token}`. It exists only when `APP_ENV=test` and
+`E2E_AUTH_SECRET` is set, and a test suite uses it for multi-user flows: a second member's activity,
+another person joining an invite, or someone leaving a group.
+
+The invite-only API is a second process of the same build on `E2E_INVITED_API_PORT`. It shares
+the database and Redis, runs with `SIGNUP_MODE=invited`, and sets
+`SIGNUP_ALLOWED_EMAILS=$E2E_INVITED_EMAIL`, so a suite can check both "this server is invite-only"
+and the allow-list without a second PostgreSQL. Add `E2E_INVITED_API_URL` to a suite that needs it;
+it answers the same routes as the main API, including the test sign-in.
 
 ## How each suite uses it
 
@@ -76,6 +93,9 @@ deployed API.
 | web Playwright, Chromium and WebKit | `http://127.0.0.1:15173` |
 | Maestro on an Android emulator | `http://10.0.2.2:15173` |
 | Maestro on an iOS simulator | `http://127.0.0.1:15173` |
+
+The web suite lives in [`web/e2e`](../web/e2e/README.md); its README lists every flow it covers,
+the browser projects it runs and the flows it leaves out on purpose.
 
 `10.0.2.2` is the Android emulator's name for the host loopback; enter it on the app's connect
 screen. Both clients validate the server with `GET <origin>/auth/mobile/discovery`, which answers:

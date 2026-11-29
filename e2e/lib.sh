@@ -23,6 +23,8 @@ E2E_REDIS_CONTAINER="${E2E_REDIS_CONTAINER:-chipin-e2e-redis-${E2E_REDIS_PORT}}"
 
 E2E_SESSION_SECRET="${E2E_SESSION_SECRET:-chipin-e2e-session-secret}"
 E2E_AUTH_SECRET="${E2E_AUTH_SECRET:-chipin-e2e-auth-secret}"
+# The only email the invite-only API lets through without an existing account.
+E2E_INVITED_EMAIL="${E2E_INVITED_EMAIL:-invited@example.com}"
 
 E2E_API_URL="http://127.0.0.1:${E2E_API_PORT}"
 E2E_INVITED_API_URL="http://127.0.0.1:${E2E_INVITED_API_PORT}"

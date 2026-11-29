@@ -169,6 +169,7 @@ start_invited_api() {
 		exec env \
 			APP_ENV=test \
 			SIGNUP_MODE=invited \
+			SIGNUP_ALLOWED_EMAILS="$E2E_INVITED_EMAIL" \
 			LOCAL_AUTH_BYPASS=true \
 			APP_ADDR="127.0.0.1:${E2E_INVITED_API_PORT}" \
 			DATABASE_URL="$E2E_DATABASE_URL" \
