@@ -241,6 +241,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
                   <div className="min-w-0 flex-1">
                     {apiKey.isEditing ? (
                       <Input
+                        aria-label="API key name"
                         autoComplete="off"
                         disabled={snapshot.isMutating}
                         onChange={(event) =>
@@ -306,6 +307,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
                     <TableCell className="whitespace-normal">
                       {apiKey.isEditing ? (
                         <Input
+                          aria-label="API key name"
                           autoComplete="off"
                           className="min-w-40"
                           disabled={snapshot.isMutating}
