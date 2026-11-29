@@ -66,10 +66,13 @@ log "restoring the database"
 docker compose up -d --wait db
 docker compose exec -T db pg_restore -U chipin -d chipin --clean --if-exists --no-owner --no-privileges < "$tmp_dir/db.dump"
 
+# Clear and extract in a one-off api container so the receipts keep the
+# root:root 0640 owner and mode the API wrote them with; the deploy user
+# cannot write those files itself.
 log "replacing data/uploads"
-rm -rf data/uploads
-mkdir -p data
-tar -xzf "$tmp_dir/uploads.tar.gz" -C data
+docker compose run --rm --no-deps -T --entrypoint sh api -c \
+  'mkdir -p /data/uploads && find /data/uploads -mindepth 1 -delete && tar -xzf - -C /data/uploads' \
+  < "$tmp_dir/uploads.tar.gz"
 
 log "starting the stack"
 docker compose up -d --wait

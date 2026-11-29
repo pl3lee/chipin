@@ -66,8 +66,12 @@ s3_uri() {
 log "dumping the database to $dump_name"
 docker compose exec -T db pg_dump -U chipin -d chipin --format=custom > "$tmp_dir/$dump_name"
 
+# The API container runs as root and writes receipts with mode 0640, so the
+# deploy user cannot read data/uploads. Archive through a one-off api
+# container, which sees the same bind mount as root; tar stores the owner and
+# mode, and restore.sh puts them back the same way.
 log "archiving the uploads to $uploads_name"
-tar -czf "$tmp_dir/$uploads_name" -C data uploads
+docker compose run --rm --no-deps -T --entrypoint tar api -C /data/uploads -czf - . > "$tmp_dir/$uploads_name"
 
 log "uploading $(s3_uri "$dump_name")"
 aws s3 cp "$tmp_dir/$dump_name" "$(s3_uri "$dump_name")" --only-show-errors

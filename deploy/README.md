@@ -363,17 +363,22 @@ cd ~/chipin
 The SHA is the commit on `main`; it is also the image tag in the GHCR package.
 `deploy.sh` runs with `set -euo pipefail` from its own folder and:
 
-1. saves the currently deployed SHA to `rollback/previous-sha`,
-2. writes the new SHA into `.env` and appends a line to `logs/deploys.log`,
-3. runs `docker compose pull`, then `docker compose up -d --wait`;
-   `migrate` applies the goose migrations and must exit 0 before `api`
-   starts,
-4. checks `http://127.0.0.1:8082/healthz` and `http://127.0.0.1:3020/`.
+1. reads the running SHA from `rollback/current-sha` and, when the target
+   differs from it, saves it to `rollback/previous-sha` (the SHA
+   `rollback.sh` deploys),
+2. backs up `.env`, writes the new SHA into it, and appends a line to
+   `logs/deploys.log`,
+3. runs `docker compose pull`, then `docker compose up -d --wait`; `migrate`
+   applies the goose migrations and must exit 0 before `api` starts,
+4. checks `http://127.0.0.1:8082/healthz` and `http://127.0.0.1:3020/`, and
+   only then records the SHA in `rollback/current-sha`.
 
-If either check fails, it prints `docker compose ps` and the last 200 log lines
-and exits non-zero. It never uses `sudo`. After a deploy, open
-`https://getchipin.app` and sign in; `/healthz` is private, so it is not the
-public health check.
+If any step fails, it puts the saved `.env` back, leaves `current-sha` on the
+SHA that is still running, and exits non-zero; a start or health failure also
+prints `docker compose ps` and the last 200 log lines. A retry therefore
+starts from the state the failed attempt began in. It never uses `sudo`. After
+a deploy, open `https://getchipin.app` and sign in; `/healthz` is private, so
+it is not the public health check.
 
 ### Rollback
 
@@ -384,8 +389,10 @@ cd ~/chipin
 
 `rollback.sh` deploys the SHA saved in `rollback/previous-sha` through the
 same path, so it pulls that image, runs its migrations and waits for health.
-Migrations are forward-only: a rollback that has to undo a schema change also
-needs the backup from before the release, restored with `restore.sh`.
+A failed deploy never moves `current-sha` or `previous-sha`, so after one,
+`./rollback.sh` still returns to the last healthy commit. Migrations are
+forward-only: a rollback that has to undo a schema change also needs the backup
+from before the release, restored with `restore.sh`.
 
 ### Backup and restore
 
@@ -399,7 +406,13 @@ objects under `s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/`:
 
 Temporary files are removed on exit, every line is logged with a UTC timestamp
 to `logs/backup.log`, and any failure (`pg_dump`, `tar`, `aws s3 cp`) exits
-non-zero. Run one by hand after setting up `.env.backup`:
+non-zero.
+
+The API container runs as root and writes receipts with mode 0640, so the
+deploy user cannot read `data/uploads`. Both scripts stream the tar through a
+one-off `api` container instead (`docker compose run --rm --no-deps`): the
+archive and the restored files keep the owner and mode the API wrote them
+with. Run one by hand after setting up `.env.backup`:
 
 ```sh
 cd ~/chipin
@@ -448,13 +461,14 @@ rehearsal after every schema change.
 ### Data, logs and ports
 
 - `data/postgres`, `data/redis` and `data/uploads` are bind mounts, so
-  `docker compose down -v` does not delete them. `deploy.sh` creates them as
-  the deploy user on the first run, which is also what lets `restore.sh`
-  replace the uploads folder without `sudo`. Back up the database and the
-  uploads (that is what `backup.sh` does) before deleting either.
+  `docker compose down -v` does not delete them. `deploy.sh` creates them on
+  the first run as the deploy user; the receipts inside are written by the API
+  container as root. Back up the database and the uploads (that is what
+  `backup.sh` does) before deleting either.
 - Redis holds sessions and rate-limit counters only; it can be emptied.
-- `logs/` holds `deploys.log` and `backup.log`; `rollback/` holds the
-  previous SHA.
+- `logs/` holds `deploys.log` and `backup.log`; `rollback/` holds
+  `current-sha` (what is running) and `previous-sha` (what `rollback.sh`
+  returns to).
 - Only `web` and `api` publish a port, and both are bound to
   `127.0.0.1`, so the host Caddy is the only way in.
 - The memory limits add up to 800 MB across the five services, which leaves
@@ -466,7 +480,9 @@ rehearsal after every schema change.
 
 - `deploy.sh` fails at `docker compose pull`: that SHA has no published
   image yet. Check `.github/workflows/publish-images.yml` on `main`; if the
-  packages are private, run `docker login ghcr.io` on the droplet.
+  packages are private, run `docker login ghcr.io` on the droplet. The failed
+  deploy has already put `.env` back, so fix the cause and deploy again, or
+  run `./rollback.sh` to return to `previous-sha`.
 - `migrate` exits non-zero: read `docker compose logs migrate`. Usually a
   migration needs a fix and a new commit; a wrong `POSTGRES_PASSWORD` (not
   matching `DATABASE_URL`) fails earlier, at `db`.
