@@ -444,9 +444,10 @@ function SettleUpForm({
             <Pressable
               accessibilityRole="button"
               hitSlop={8}
-              onPress={() =>
+              onPress={() => {
                 setAmount(fromMinor(selected.amount_minor, selected.currency))
-              }
+                setCurrency(selected.currency)
+              }}
               style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
             >
               <AppText tone="muted" variant="small">
