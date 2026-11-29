@@ -124,6 +124,7 @@ describe("converted amounts", () => {
     expect(
       expenseConvertedAmount({
         currency: "CAD",
+        my_effect_minor: 2105,
         my_share_minor: 2105,
         rates_date: "2026-11-27",
         total_minor: 4210,

@@ -133,27 +133,68 @@ describe("conversionSourceText", () => {
 })
 
 describe("expenseConvertedAmount", () => {
-  const convertedExpense: ConvertedExpense = {
+  // €90.00 paid at 1.5: the row shows "You lent €60.00", so it converts €60.00.
+  const paidNinetyOwesThirty: ConvertedExpense = {
     currency: "CAD",
-    my_share_minor: 4021,
+    my_effect_minor: 9000,
+    my_share_minor: 4500,
     rates_date: "2026-11-27",
-    total_minor: 8400,
+    total_minor: 13500,
   }
 
-  it("uses my share when the row reports my effect", () => {
+  it("converts the effect the row shows, not my share", () => {
     expect(
       expenseConvertedAmount(
-        expense({ converted: convertedExpense, my_effect_minor: -2000 })
+        expense({
+          converted: paidNinetyOwesThirty,
+          my_effect_minor: 6000,
+          total_minor: 9000,
+        })
       )
-    ).toEqual({ amountMinor: 4021, currency: "CAD" })
+    ).toEqual({ amountMinor: 9000, currency: "CAD" })
+  })
+
+  it("converts the whole bill when I paid it all for someone else", () => {
+    expect(
+      expenseConvertedAmount(
+        expense({
+          converted: {
+            ...paidNinetyOwesThirty,
+            my_effect_minor: 13500,
+            my_share_minor: 0,
+          },
+          my_effect_minor: 9000,
+          total_minor: 9000,
+        })
+      )
+    ).toEqual({ amountMinor: 13500, currency: "CAD" })
+  })
+
+  it("keeps the row's label in charge of the sign", () => {
+    expect(
+      expenseConvertedAmount(
+        expense({
+          converted: {
+            ...paidNinetyOwesThirty,
+            my_effect_minor: -4500,
+            my_share_minor: 4500,
+          },
+          my_effect_minor: -3000,
+          total_minor: 9000,
+        })
+      )
+    ).toEqual({ amountMinor: 4500, currency: "CAD" })
   })
 
   it("uses the total when the row reports the total", () => {
     expect(
       expenseConvertedAmount(
-        expense({ converted: convertedExpense, my_effect_minor: 0 })
+        expense({
+          converted: { ...paidNinetyOwesThirty, my_effect_minor: 0 },
+          my_effect_minor: 0,
+        })
       )
-    ).toEqual({ amountMinor: 8400, currency: "CAD" })
+    ).toEqual({ amountMinor: 13500, currency: "CAD" })
   })
 
   it("shows nothing without conversion or for a conversion row", () => {
@@ -161,7 +202,7 @@ describe("expenseConvertedAmount", () => {
     expect(
       expenseConvertedAmount(
         expense({
-          converted: convertedExpense,
+          converted: paidNinetyOwesThirty,
           conversion_id: "c1",
           kind: "conversion",
         })
@@ -175,6 +216,7 @@ describe("convertedExpenseLine", () => {
     expect(
       convertedExpenseLine({
         currency: "CAD",
+        my_effect_minor: 4379,
         my_share_minor: 4021,
         rates_date: "2026-11-27",
         total_minor: 8400,

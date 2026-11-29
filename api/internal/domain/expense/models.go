@@ -125,13 +125,15 @@ type Item struct {
 	People      []domainuser.User
 }
 
-// Converted is an expense total and my share of it in the viewer's default
-// currency, converted at the quote date the FX gateway returned.
+// Converted is an expense total, my share of it and my effect on it in the
+// viewer's default currency, converted at the quote date the FX gateway
+// returned.
 type Converted struct {
-	Currency     domainmoney.Currency
-	TotalMinor   int64
-	MyShareMinor int64
-	RatesDate    string
+	Currency      domainmoney.Currency
+	TotalMinor    int64
+	MyShareMinor  int64
+	MyEffectMinor int64
+	RatesDate     string
 }
 
 type Expense struct {

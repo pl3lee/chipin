@@ -33,14 +33,15 @@ type Item struct {
 	PersonIDs   []string `json:"person_ids"`
 }
 
-// ConvertedExpense is an expense's total and my share of it in my default
-// currency, converted at the FX quote date. It is approximate: it uses the
-// latest cached rates, not the rate on the expense date.
+// ConvertedExpense is an expense's total, my share of it and my effect on it
+// in my default currency, converted at the FX quote date. It is approximate: it
+// uses the latest cached rates, not the rate on the expense date.
 type ConvertedExpense struct {
-	Currency     string `json:"currency"`
-	TotalMinor   int64  `json:"total_minor"`
-	MyShareMinor int64  `json:"my_share_minor"`
-	RatesDate    string `json:"rates_date"`
+	Currency      string `json:"currency"`
+	TotalMinor    int64  `json:"total_minor"`
+	MyShareMinor  int64  `json:"my_share_minor"`
+	MyEffectMinor int64  `json:"my_effect_minor"`
+	RatesDate     string `json:"rates_date"`
 }
 
 type Expense struct {
@@ -275,10 +276,11 @@ func newConvertedExpense(converted *domainexpense.Converted) *ConvertedExpense {
 	}
 
 	return &ConvertedExpense{
-		Currency:     converted.Currency.String(),
-		TotalMinor:   converted.TotalMinor,
-		MyShareMinor: converted.MyShareMinor,
-		RatesDate:    converted.RatesDate,
+		Currency:      converted.Currency.String(),
+		TotalMinor:    converted.TotalMinor,
+		MyShareMinor:  converted.MyShareMinor,
+		MyEffectMinor: converted.MyEffectMinor,
+		RatesDate:     converted.RatesDate,
 	}
 }
 

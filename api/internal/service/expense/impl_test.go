@@ -760,10 +760,11 @@ func TestGetExpenseConvertsIntoTheDefaultCurrency(t *testing.T) {
 	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), gateway)
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008101")
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{
-		ID:         expenseID,
-		Kind:       domainexpense.KindExpense,
-		Currency:   domainmoney.Currency("EUR"),
-		TotalMinor: 1000,
+		ID:            expenseID,
+		Kind:          domainexpense.KindExpense,
+		Currency:      domainmoney.Currency("EUR"),
+		TotalMinor:    1000,
+		MyEffectMinor: 600,
 		Shares: []domainexpense.Share{
 			{Person: alex, OwedMinor: 400},
 			{Person: sam, OwedMinor: 600},
@@ -776,7 +777,7 @@ func TestGetExpenseConvertsIntoTheDefaultCurrency(t *testing.T) {
 	found, err := service.GetExpense(context.Background(), expenseservice.GetExpenseInput{Actor: alex, ExpenseID: expenseID})
 	require.NoError(t, err)
 	require.Equal(t, &domainexpense.Converted{
-		Currency: "USD", TotalMinor: 1100, MyShareMinor: 440, RatesDate: "2026-11-19",
+		Currency: "USD", TotalMinor: 1100, MyShareMinor: 440, MyEffectMinor: 660, RatesDate: "2026-11-19",
 	}, found.Converted)
 }
 

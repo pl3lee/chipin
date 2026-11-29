@@ -577,6 +577,10 @@
           "currency": {
             "type": "string"
           },
+          "my_effect_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
           "my_share_minor": {
             "format": "int64",
             "type": "integer"
@@ -593,6 +597,7 @@
           "currency",
           "total_minor",
           "my_share_minor",
+          "my_effect_minor",
           "rates_date"
         ],
         "type": "object"

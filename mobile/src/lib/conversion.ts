@@ -61,7 +61,8 @@ export const conversionSourceText = (leg: LegBody): string =>
     .map((money) => formatMoney(money.amount_minor, money.currency))
     .join(" · ")
 
-// A row shows my share when it reports my effect, and the total otherwise.
+// A row shows my effect when it reports one, the total otherwise. The effect is
+// a magnitude under a "you lent" or "you borrowed" label.
 export const expenseConvertedAmount = (
   expense: Expense
 ): ConvertedAmount | null => {
@@ -74,7 +75,7 @@ export const expenseConvertedAmount = (
     amountMinor:
       expense.my_effect_minor === 0
         ? converted.total_minor
-        : converted.my_share_minor,
+        : Math.abs(converted.my_effect_minor),
     currency: converted.currency,
   }
 }

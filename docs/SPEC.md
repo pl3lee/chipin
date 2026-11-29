@@ -248,11 +248,12 @@ repeat, recurring_schedule_id, receipt_url, comment_count, my_effect_minor, conv
 rates_date, converted, created_by: Person, updated_by: Person, created_at, updated_at, deleted_at }`.
 `my_effect_minor` = my paid − my owed (positive: I lent; negative: I borrowed; 0: not involved).
 
-`converted` = `{ currency, total_minor, my_share_minor, rates_date }`: the total and my owed
-share in my default currency, with the latest cached rates (my share is the sum of my owed shares;
-the label is approximate because the rate is not the expense date's). It is left out when the
-expense is already in my default currency or rates are unavailable; a read never fails because of
-FX.
+`converted` = `{ currency, total_minor, my_share_minor, my_effect_minor, rates_date }`: the total,
+my owed share and my effect in my default currency, with the latest cached rates. `my_share_minor`
+is the sum of my owed shares, `my_effect_minor` is the expense's `my_effect_minor` converted (it
+keeps that sign), and a row can show the converted value of the figure it shows. The label is
+approximate because the rate is not the expense date's. It is left out when the expense is
+already in my default currency or rates are unavailable; a read never fails because of FX.
 
 `kind` is `expense`, `payment` or `conversion`. A conversion's ledger rows all carry the
 `conversion_id` of the conversion and its `rates_date`; lists show one item per conversion, the

@@ -661,15 +661,23 @@ func (s *ExpenseServiceImpl) withConverted(
 	if err != nil {
 		return expense
 	}
+	myEffect, err := cache.Convert(ctx, expense.MyEffectMinor, expense.Currency, defaultCurrency)
+	if err != nil {
+		return expense
+	}
 	ratesDate := total.RatesDate
 	if myShare.RatesDate > ratesDate {
 		ratesDate = myShare.RatesDate
 	}
+	if myEffect.RatesDate > ratesDate {
+		ratesDate = myEffect.RatesDate
+	}
 	expense.Converted = &domainexpense.Converted{
-		Currency:     defaultCurrency,
-		TotalMinor:   total.AmountMinor,
-		MyShareMinor: myShare.AmountMinor,
-		RatesDate:    ratesDate,
+		Currency:      defaultCurrency,
+		TotalMinor:    total.AmountMinor,
+		MyShareMinor:  myShare.AmountMinor,
+		MyEffectMinor: myEffect.AmountMinor,
+		RatesDate:     ratesDate,
 	}
 
 	return expense

@@ -10,7 +10,10 @@ import { Button } from "~/components/ui/button"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { expenseConvertedAmount } from "~/features/conversion/conversion"
 import { expenseEffect } from "~/features/expenses/expense-effect"
-import { usePostV1ExpensesByExpenseIdRestore } from "~/generated/api/client"
+import {
+  usePostV1ConversionsByConversionIdRestore,
+  usePostV1ExpensesByExpenseIdRestore,
+} from "~/generated/api/client"
 import type { Expense } from "~/generated/api/model"
 import { formatMoney } from "~/lib/money"
 import { displayName, midSentenceName } from "~/lib/person-name"
@@ -53,30 +56,45 @@ const payerNames = (expense: Expense, meId: string) => {
   return `${names[0]} and ${names.length - 1} others`
 }
 
-function RestoreExpense({ expenseId }: { expenseId: string }) {
+type RestoreTarget =
+  | { conversionId: string; kind: "conversion" }
+  | { expenseId: string; kind: "expense" }
+
+// The expense restore endpoint rejects a conversion leg, so a conversion row
+// restores its conversion.
+function Restore({ target }: { target: RestoreTarget }) {
   const queryClient = useQueryClient()
-  const restore = usePostV1ExpensesByExpenseIdRestore()
+  const expenseRestore = usePostV1ExpensesByExpenseIdRestore()
+  const conversionRestore = usePostV1ConversionsByConversionIdRestore()
+  const conversion = target.kind === "conversion"
+
+  const callbacks = {
+    onError: (error: Error) =>
+      toast.error(
+        error.message !== ""
+          ? error.message
+          : `ChipIn couldn't restore that ${conversion ? "conversion" : "expense"}.`
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries()
+      toast.success(conversion ? "Conversion restored" : "Expense restored")
+    },
+  }
 
   return (
     <Button
-      disabled={restore.isPending}
+      disabled={
+        conversion ? conversionRestore.isPending : expenseRestore.isPending
+      }
       onClick={() => {
-        restore.mutate(
-          { expenseId },
-          {
-            onError: (error) => {
-              toast.error(
-                error instanceof Error && error.message !== ""
-                  ? error.message
-                  : "ChipIn couldn't restore that expense."
-              )
-            },
-            onSuccess: async () => {
-              await queryClient.invalidateQueries()
-              toast.success("Expense restored")
-            },
-          }
-        )
+        if (target.kind === "conversion") {
+          conversionRestore.mutate(
+            { conversionId: target.conversionId },
+            callbacks
+          )
+          return
+        }
+        expenseRestore.mutate({ expenseId: target.expenseId }, callbacks)
       }}
       size="xs"
       variant="outline"
@@ -109,7 +127,20 @@ export function ExpenseRow({
 
   if (expense.kind === "conversion") {
     return (
-      <RowFrame deleted={deleted} expenseId={expense.id} href={href}>
+      <RowFrame
+        deleted={deleted}
+        href={href}
+        restore={
+          expense.conversion_id ? (
+            <Restore
+              target={{
+                conversionId: expense.conversion_id,
+                kind: "conversion",
+              }}
+            />
+          ) : null
+        }
+      >
         <ArrowLeftRight className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           <span
@@ -135,7 +166,13 @@ export function ExpenseRow({
     const receiver = expense.shares?.[0]
 
     return (
-      <RowFrame deleted={deleted} expenseId={expense.id} href={href}>
+      <RowFrame
+        deleted={deleted}
+        href={href}
+        restore={
+          <Restore target={{ expenseId: expense.id, kind: "expense" }} />
+        }
+      >
         <HandCoins className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate text-sm">
           <span className="font-medium">{displayName(from?.person, meId)}</span>{" "}
@@ -158,7 +195,11 @@ export function ExpenseRow({
   const effect = expenseEffect(expense, meId)
 
   return (
-    <RowFrame deleted={deleted} expenseId={expense.id} href={href}>
+    <RowFrame
+      deleted={deleted}
+      href={href}
+      restore={<Restore target={{ expenseId: expense.id, kind: "expense" }} />}
+    >
       <CategoryIcon category={expense.category} />
       <span className="min-w-0 flex-1">
         <span
@@ -209,13 +250,13 @@ export function ExpenseRow({
 function RowFrame({
   children,
   deleted,
-  expenseId,
   href,
+  restore,
 }: {
   children: ReactNode
   deleted: boolean
-  expenseId: string
   href: string
+  restore: ReactNode
 }) {
   if (!deleted) {
     return (
@@ -231,7 +272,7 @@ function RowFrame({
         {children}
       </Link>
       <span className="shrink-0 text-muted-foreground text-xs">deleted</span>
-      <RestoreExpense expenseId={expenseId} />
+      {restore}
     </div>
   )
 }
