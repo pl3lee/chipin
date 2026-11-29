@@ -109,7 +109,10 @@ tags: [groups]
     direction: DOWN
 - tapOn: "Search people to add to the group"
 - inputText: "Bea"
-- tapOn: "Add Bea"
+- extendedWaitUntil:
+    visible: "new placeholder"
+    timeout: 20000
+- tapOn: "new placeholder"
 - hideKeyboard
 - extendedWaitUntil:
     visible: "Bea"

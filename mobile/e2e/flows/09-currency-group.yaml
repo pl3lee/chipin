@@ -27,6 +27,7 @@ tags: [currency]
 - tapOn: "EUR"
 - tapOn: "Amount in EUR"
 - inputText: "40"
+- pressKey: Enter
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "Lisbon print shop"

@@ -62,20 +62,13 @@ jobs:
 
       # Expo builds a Swift package from source with a 6.2 tools manifest, so the
       # image's default Xcode is too old for it.
+      # Expo's Swift package needs a 6.2 tools manifest, which rules out Xcode 16.
+      # The newest Xcode is stricter still, so prefer the earliest 26.x on the image.
       - name: Select the newest Xcode
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | head -1)
+          sudo xcode-select -s "${xcode:-$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)}"
           xcodebuild -version
-
-      # expo-modules-jsi 58.0.24 builds its Swift package in Swift 6 language
-      # mode, which Xcode 26.3's compiler rejects ("sending 'slot' risks causing
-      # data races"). Drop it to Swift 5 for the build until Expo ships a fix:
-      # https://github.com/expo/expo/issues (expo-modules-jsi, Xcode 26.3).
-      - name: Relax expo-modules-jsi to Swift 5
-        run: |
-          manifest=$(find node_modules/.pnpm -path '*expo-modules-jsi/apple/Package.swift' -print -quit)
-          perl -pi -e 's/swiftLanguageModes: \[\.v6\]/swiftLanguageModes: [.v5]/' "$manifest"
-          grep -n swiftLanguageModes: "$manifest"
 
       - name: Generate the native project
         working-directory: mobile
