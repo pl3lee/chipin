@@ -18,3 +18,8 @@ appId: app.chipin.mobile
 - extendedWaitUntil:
     visible: "Home"
     timeout: 30000
+# Home renders before its balances arrive on a slow simulator, so every flow
+# waits for the headline rather than racing it.
+- extendedWaitUntil:
+    visible: ".*Overall.*"
+    timeout: 45000
