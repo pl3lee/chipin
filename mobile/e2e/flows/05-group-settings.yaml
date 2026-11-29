@@ -3,7 +3,7 @@ name: Group settings - rename, kind, currency, split, members, invite, archive
 tags: [groups]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Groups'
+- tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
     visible: "Lisbon trip"
     timeout: 45000

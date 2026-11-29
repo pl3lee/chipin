@@ -3,7 +3,7 @@ name: A currency the first rates provider does not publish converts through the 
 tags: [currency]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Friends'
+- tapOn: '(.*, )?Friends(, tab.*)?'
 - extendedWaitUntil:
     visible: "Priya Nair"
     timeout: 45000

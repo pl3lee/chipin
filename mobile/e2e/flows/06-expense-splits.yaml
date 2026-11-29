@@ -3,7 +3,7 @@ name: Add an expense with each of the six split methods
 tags: [expenses]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Groups'
+- tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
     visible: "Lisbon trip"
     timeout: 45000

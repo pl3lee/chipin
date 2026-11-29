@@ -20,7 +20,7 @@ tags: [join]
 
 # Pasting the token by hand lands on the same screen.
 - runFlow: ../subflows/back.yaml
-- tapOn: '(.*, )?Groups'
+- tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
     visible: "Lisbon trip"
     timeout: 45000

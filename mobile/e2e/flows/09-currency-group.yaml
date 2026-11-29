@@ -5,7 +5,7 @@ tags: [currency]
 - runFlow: ../subflows/boot.yaml
 
 # A group with balances in two currencies first: one expense in EUR in a USD group.
-- tapOn: '(.*, )?Groups'
+- tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
     visible: "Lisbon trip"
     timeout: 45000
@@ -116,7 +116,7 @@ tags: [currency]
 - extendedWaitUntil:
     visible: "Groups"
     timeout: 20000
-- tapOn: '(.*, )?Activity'
+- tapOn: '(.*, )?Activity(, tab.*)?'
 - extendedWaitUntil:
     visible: "Activity"
     timeout: 20000

@@ -11,7 +11,7 @@ tags: [dark]
 - takeScreenshot: dark-home
 
 # A group in dark appearance.
-- tapOn: '(.*, )?Groups'
+- tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
     visible: "Lisbon trip"
     timeout: 45000

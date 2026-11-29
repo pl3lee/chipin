@@ -3,7 +3,7 @@ name: Convert a friend's direct balance
 tags: [currency]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Friends'
+- tapOn: '(.*, )?Friends(, tab.*)?'
 - extendedWaitUntil:
     visible: "Alex Chen"
     timeout: 45000

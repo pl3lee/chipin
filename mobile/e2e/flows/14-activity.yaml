@@ -3,7 +3,7 @@ name: Activity - the feed by day, and a row opens the expense it is about
 tags: [activity]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Activity'
+- tapOn: '(.*, )?Activity(, tab.*)?'
 
 # The feed is grouped by day and lists what happened in each group.
 - extendedWaitUntil:
