@@ -23,7 +23,7 @@ jobs:
   ios:
     name: iOS simulator
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       MAESTRO_VERSION: 2.6.1
       E2E_MOBILE_FLOW_TIMEOUT: 420
@@ -55,13 +55,6 @@ jobs:
           key: pods-${{ runner.os }}-${{ hashFiles('mobile/package.json') }}
           restore-keys: pods-${{ runner.os }}-
 
-      - name: Cache the Xcode build
-        uses: actions/cache@v4
-        with:
-          path: mobile/.derived-data
-          key: derived-${{ runner.os }}-${{ hashFiles('mobile/ios/Podfile.lock', 'mobile/package.json') }}
-          restore-keys: derived-${{ runner.os }}-
-
       - name: Start the stack
         run: |
           started=$(date +%s)
@@ -83,8 +76,10 @@ jobs:
         working-directory: mobile
         run: npx expo prebuild --clean --platform ios
 
+      # No DerivedData cache: a partial restore makes the next build slower
+      # than a cold one, and CocoaPods is the expensive half anyway.
       - name: Build the app for the simulator
-        timeout-minutes: 30
+        timeout-minutes: 45
         working-directory: mobile/ios
         run: |
           started=$(date +%s)
@@ -134,6 +129,7 @@ jobs:
 
       - name: Collect the app log
         if: always()
+        timeout-minutes: 5
         run: |
           xcrun simctl spawn "${MAESTRO_UDID}" log show --last 20m --style compact > ios-app.log 2>/dev/null || true
 
@@ -269,9 +265,11 @@ jobs:
             echo "SUITE_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
             exit "${status:-0}"
 
+      # adb blocks forever once the emulator-runner has torn the device down.
       - name: Collect the device log
         if: always()
-        run: adb logcat -d > android-logcat.log || true
+        timeout-minutes: 3
+        run: timeout 60 adb logcat -d > android-logcat.log || true
 
       - name: Record the timings
         if: always()

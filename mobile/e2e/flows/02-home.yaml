@@ -4,11 +4,11 @@ tags: [home]
 ---
 - runFlow: ../subflows/boot.yaml
 
-# The headline names the net position. TWD has no rate in this stack, so the
-# sentence lists each currency the position is held in rather than one total.
-- assertVisible: '.*Overall, you.re owed CA\$200\.00.*'
-- assertVisible: '.*you owe \$1,106\.52.*'
-- assertVisible: '.*you owe \$1,166\.52.*'
+# TWD has no rate at the primary provider, so the fallback provider's rate is
+# what lets the headline show one total instead of a sentence per currency.
+- assertVisible: '.*Overall, you owe \$741\.86.*'
+- assertVisible: '.*You owe \$1,166\.52 · you.re owed \$424\.66.*'
+- assertVisible: '.*Converted at rates of Jan 15, 2026.*'
 
 # Every friend with a balance, largest first, in each currency they hold.
 - assertVisible: "Alex Chen"
@@ -18,7 +18,8 @@ tags: [home]
 - assertVisible: '.*CA\$200\.00.*'
 - assertVisible: '.*127\.73.*'
 - assertVisible: '.*780\.31.*'
-- assertVisible: '.*600\.00.*'
+- assertVisible: '.*THB.600\.00.*'
+- assertVisible: '.*NT\$480\.00.*'
 
 # A row says which groups the balance came from.
 - assertVisible: '.*via Maple Street.*'

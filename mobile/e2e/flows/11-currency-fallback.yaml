@@ -1,0 +1,37 @@
+appId: app.chipin.mobile
+name: A currency the first rates provider does not publish converts through the fallback
+tags: [currency]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: ".*, Friends"
+- extendedWaitUntil:
+    visible: "Priya Nair"
+    timeout: 45000
+- tapOn: "Priya Nair"
+- extendedWaitUntil:
+    visible: "Priya Nair"
+    timeout: 20000
+
+# Priya's balance is held in yen and Taiwan dollars; the first provider has no
+# Taiwan dollar rate, so this only converts when the fallback is wired up.
+- assertVisible: '.*¥2,400.*'
+- assertVisible: '.*NT\$480\.00.*'
+
+- tapOn: "More actions"
+- tapOn: "Convert direct balance to one currency"
+- extendedWaitUntil:
+    visible: "Convert balances"
+    timeout: 20000
+- assertVisible: "After converting"
+- assertVisible: "becomes"
+- tapOn: "Convert to USD"
+- extendedWaitUntil:
+    visible: "Balances are in USD"
+    timeout: 20000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Priya Nair"
+    timeout: 20000
+
+# ¥2,400 plus NT$480.00 is $30.00 at the stub's rates.
+- assertVisible: '.*\$30\.00.*'
