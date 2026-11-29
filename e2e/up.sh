@@ -30,31 +30,31 @@ detect_platform() {
 }
 
 start_docker_datastores() {
-	docker rm -f chipin-e2e-postgres chipin-e2e-redis >/dev/null 2>&1 || true
+	docker rm -f "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" >/dev/null 2>&1 || true
 	log "starting postgres and redis in docker"
-	docker run -d --name chipin-e2e-postgres \
+	docker run -d --name "$E2E_POSTGRES_CONTAINER" \
 		-e "POSTGRES_DB=${E2E_POSTGRES_DB}" \
 		-e "POSTGRES_USER=${E2E_POSTGRES_USER}" \
 		-e "POSTGRES_PASSWORD=${E2E_POSTGRES_PASSWORD}" \
 		-p "127.0.0.1:${E2E_POSTGRES_PORT}:5432" \
 		postgres:17 >/dev/null
-	docker run -d --name chipin-e2e-redis \
+	docker run -d --name "$E2E_REDIS_CONTAINER" \
 		-p "127.0.0.1:${E2E_REDIS_PORT}:6379" \
 		redis:7 redis-server --save '' --appendonly no >/dev/null
 
 	local deadline=$(( $(date +%s) + 60 ))
-	until docker exec chipin-e2e-postgres pg_isready -U "$E2E_POSTGRES_USER" -d "$E2E_POSTGRES_DB" >/dev/null 2>&1; do
+	until docker exec "$E2E_POSTGRES_CONTAINER" pg_isready -U "$E2E_POSTGRES_USER" -d "$E2E_POSTGRES_DB" >/dev/null 2>&1; do
 		if [ "$(date +%s)" -ge "$deadline" ]; then
-			docker logs --tail 30 chipin-e2e-postgres >&2 || true
+			docker logs --tail 30 "$E2E_POSTGRES_CONTAINER" >&2 || true
 			fail_with_log "postgres did not become ready"
 		fi
 		sleep 1
 	done
 
 	deadline=$(( $(date +%s) + 30 ))
-	until [ "$(docker exec chipin-e2e-redis redis-cli ping 2>/dev/null)" = "PONG" ]; do
+	until [ "$(docker exec "$E2E_REDIS_CONTAINER" redis-cli ping 2>/dev/null)" = "PONG" ]; do
 		if [ "$(date +%s)" -ge "$deadline" ]; then
-			docker logs --tail 30 chipin-e2e-redis >&2 || true
+			docker logs --tail 30 "$E2E_REDIS_CONTAINER" >&2 || true
 			fail_with_log "redis did not become ready"
 		fi
 		sleep 1

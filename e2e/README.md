@@ -18,8 +18,8 @@ and Redis from Homebrew instead.
 
 | Part | Linux | macOS |
 | --- | --- | --- |
-| PostgreSQL 17 | `docker run` container `chipin-e2e-postgres` | `brew install postgresql@17`, cluster in `e2e/.run/pgdata` |
-| Redis 7 | `docker run` container `chipin-e2e-redis` | `brew install redis`, process with data in `e2e/.run/redis-data` |
+| PostgreSQL 17 | `docker run` container `chipin-e2e-postgres-<postgres port>` | `brew install postgresql@17`, cluster in `e2e/.run/pgdata` |
+| Redis 7 | `docker run` container `chipin-e2e-redis-<redis port>` | `brew install redis`, process with data in `e2e/.run/redis-data` |
 | fake FX server | `e2e/fx-stub`, built with Go | same |
 | API | `go build ./cmd/api`, run with `LOCAL_AUTH_BYPASS=true` | same |
 | web app | `react-router build` + `react-router-serve`, bound to `0.0.0.0` | same |
@@ -37,7 +37,7 @@ e2e/.run/bin/           built api, seed and fx-stub binaries
 e2e/.run/logs/          api.log, web.log, fx.log, migrate.log, seed.log, web-build.log, ...
 ```
 
-`e2e/down.sh` stops the processes by PID and removes the two Docker containers on Linux. It does
+`e2e/down.sh` stops the processes by PID and removes its two Docker containers on Linux. The container names end in their port, so two stacks with different ports can run on one machine. It does
 not delete the logs or the build output. Nothing else in Docker is touched, and the script never
 starts or stops anything on ports 8080, 5180 or 8081, nor the `chipin-app` Compose project.
 
@@ -56,6 +56,8 @@ wants the same names.
 | `E2E_REDIS_PORT` | `16399` | Redis port (`127.0.0.1`) |
 | `E2E_RUN_DIR` | `e2e/.run` | PIDs, logs and build output |
 | `E2E_DATABASE_URL` | `postgres://chipin:chipin@127.0.0.1:<postgres port>/chipin?sslmode=disable` | database the API and the seed use |
+| `E2E_POSTGRES_CONTAINER` | `chipin-e2e-postgres-<postgres port>` | Docker container name on Linux |
+| `E2E_REDIS_CONTAINER` | `chipin-e2e-redis-<redis port>` | Docker container name on Linux |
 | `E2E_SESSION_SECRET` | `chipin-e2e-session-secret` | fixed web cookie secret |
 | `E2E_AUTH_SECRET` | `chipin-e2e-auth-secret` | fixed API `E2E_AUTH_SECRET` for the test sign-in path |
 

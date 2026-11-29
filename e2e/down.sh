@@ -8,7 +8,7 @@ stop_datastores() {
 	case "$platform" in
 		Linux)
 			if command -v docker >/dev/null 2>&1; then
-				docker rm -f chipin-e2e-postgres chipin-e2e-redis >/dev/null 2>&1 || true
+				docker rm -f "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" >/dev/null 2>&1 || true
 			fi
 			;;
 		Darwin)

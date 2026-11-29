@@ -4,7 +4,7 @@
 // It writes through the services, so every row it creates has the activity,
 // members and ledger entries the app would produce. Without -reset it refuses
 // to run a second time; -reset first deletes the dev user's groups, direct
-// expenses and placeholders.
+// expenses and placeholders and restores their name and default currency.
 package main
 
 import (
@@ -38,7 +38,7 @@ import (
 )
 
 func main() {
-	reset := flag.Bool("reset", false, "delete the dev user's groups, direct expenses and placeholders before seeding")
+	reset := flag.Bool("reset", false, "delete the dev user's groups, direct expenses and placeholders and restore their name and default currency before seeding")
 	flag.Parse()
 
 	ctx := context.Background()
@@ -76,6 +76,13 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool)
 	if reset {
 		if err := resetDevData(ctx, pool, dev.ID); err != nil {
 			return err
+		}
+		dev.Name = authservice.LocalBypassName
+		dev.DefaultCurrency = domainuser.DefaultCurrency
+		dev.UpdatedAt = time.Now().UTC()
+		dev, err = userRepository.UpdateUser(ctx, dev)
+		if err != nil {
+			return fmt.Errorf("reset dev profile: %w", err)
 		}
 	}
 
