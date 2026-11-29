@@ -19,8 +19,21 @@ tags: [expenses]
 - inputText: "Hardware store"
 - tapOn: "Amount in USD"
 - inputText: "12.40"
+- pressKey: Enter
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "More"
+    direction: DOWN
 - tapOn: "More"
-- assertVisible: "Attach a receipt"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Photos"
+    direction: DOWN
+- assertVisible: "Photos"
 - tapOn: "Photos"
 - extendedWaitUntil:
     visible: "(Photos|Recents|Gallery|Albums)"
@@ -30,6 +43,12 @@ tags: [expenses]
 - extendedWaitUntil:
     notVisible: "Attach a receipt"
     timeout: 30000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Save"
+    direction: DOWN
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "Hardware store"

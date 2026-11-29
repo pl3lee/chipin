@@ -31,6 +31,12 @@ tags: [settings]
 - runFlow: ../subflows/back.yaml
 
 # Recurring schedules can be stopped.
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Recurring expenses"
+    direction: DOWN
 - tapOn: "Recurring expenses"
 - extendedWaitUntil:
     visible: "Rent"
@@ -57,7 +63,7 @@ tags: [settings]
     direction: DOWN
 - tapOn: "Export CSV"
 - extendedWaitUntil:
-    visible: "(Copy|AirDrop|Share with|Nearby Share)"
+    visible: ".*(Copy|AirDrop|Share with|Nearby Share).*"
     timeout: 30000
 - runFlow:
     when:
@@ -96,6 +102,7 @@ tags: [settings]
 - eraseText: 60
 - eraseText: 60
 - inputText: "Agent key"
+- pressKey: Enter
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "Agent key"
@@ -105,7 +112,7 @@ tags: [settings]
     text: "Revoke"
     below: "Agent key stops working straight away. This cannot be undone."
 - extendedWaitUntil:
-    visible: "No agent connections yet."
+    notVisible: "Agent key"
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 

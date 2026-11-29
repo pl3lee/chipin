@@ -27,5 +27,5 @@ tags: [dark]
 - extendedWaitUntil:
     visible: "Uber to the airport"
     timeout: 20000
-- assertVisible: "Payers"
+- assertVisible: "Paid by"
 - takeScreenshot: dark-expense

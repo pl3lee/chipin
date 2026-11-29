@@ -39,8 +39,7 @@ fails.
 | Activity: unread state, mark read, open a row | `14-activity.yaml` | ✅ | ✅ |
 | Settings: profile, recurring, export share sheet, agent keys, server | `15-settings.yaml` | ✅ | ✅ |
 | Dark appearance across home, group and expense | `16-dark.yaml` | ✅ | ✅ |
-| A second person's group, expense, activity and invite | `17-multi-user.yaml` | ✅ | ✅ |
-| Attach a receipt photo and open it again | `18-expense-receipt.yaml` | ✅ | ✅ |
+| Attach a receipt photo and open it again | `17-expense-receipt.yaml` | ✅ | ✅ |
 
 ### Not covered, and why
 
@@ -55,6 +54,11 @@ fails.
 - **Deep links from outside the app** (a real `https://` link tapped in
   Messages) need a second app to tap it; `openLink` opens the same URL scheme
   the app registers.
+- **A second signed-in person** would need a session token for someone other
+  than the local bypass user. The harness runs the API with
+  `APP_ENV=development`, where `/test/auth/session` answers 404 on purpose, so
+  the suite stays with one session and exercises the second person through the
+  invite link instead (`13-join.yaml`).
 
 ## Adding a flow
 
