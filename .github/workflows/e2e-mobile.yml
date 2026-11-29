@@ -60,6 +60,13 @@ jobs:
           e2e/up.sh
           echo "STACK_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
 
+      # Expo builds a Swift package from source with a 6.2 tools manifest, so the
+      # image's default Xcode is too old for it.
+      - name: Select the newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+
       - name: Generate the native project
         working-directory: mobile
         run: npx expo prebuild --clean --platform ios
