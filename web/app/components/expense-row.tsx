@@ -60,8 +60,6 @@ type RestoreTarget =
   | { conversionId: string; kind: "conversion" }
   | { expenseId: string; kind: "expense" }
 
-// The expense restore endpoint rejects a conversion leg, so a conversion row
-// restores its conversion.
 function Restore({ target }: { target: RestoreTarget }) {
   const queryClient = useQueryClient()
   const expenseRestore = usePostV1ExpensesByExpenseIdRestore()

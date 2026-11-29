@@ -7,7 +7,6 @@ import { AppText } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
 import {
   approximateMoney,
-  conversionTitle,
   expenseConvertedAmount,
   ratesSentence,
 } from "@/lib/conversion"
@@ -70,7 +69,7 @@ export function ExpenseRow({
   const converted = ledger ? undefined : expense.converted
   const convertedAmount = expenseConvertedAmount(expense)
   const title = conversion
-    ? conversionTitle(expense.currency)
+    ? expense.description
     : ledger
       ? paymentLine(expense, meId)
       : expense.description.trim() || "Expense"
