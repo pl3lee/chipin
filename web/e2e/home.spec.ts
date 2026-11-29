@@ -1,0 +1,152 @@
+import { expect, test } from "@playwright/test"
+
+import { isMobileViewport, openApp } from "./support/app"
+import { resetSeed, signInAs } from "./support/harness"
+
+test.beforeAll(async () => {
+  await resetSeed()
+})
+
+test.describe("home", () => {
+  test("shows the net position, one row per person and the settle-up suggestion", async ({
+    page,
+  }) => {
+    await openApp(page)
+
+    const headline = page.getByRole("heading", { level: 1 })
+    await expect(headline).toContainText("Overall, you're owed CA$200.00")
+    await expect(headline).toContainText("you owe $1,106.52")
+
+    const rows = page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: "Settle up" }) })
+    await expect(rows).toHaveCount(4)
+
+    await expect(
+      page.getByRole("link", {
+        name: /Alex Chen.*owes you CA\$200\.00 owes you €127\.73 you owe \$780\.31.* via Maple Street, Lisbon trip/,
+      })
+    ).toBeVisible()
+    await expect(
+      page
+        .getByRole("listitem")
+        .filter({ hasText: "Alex Chen" })
+        .getByRole("button", { name: "Settle up" })
+    ).toBeVisible()
+
+    await expect(
+      page.getByRole("link", {
+        name: /Sam Rivera.*owes you ฿600\.00 you owe \$386\.21.* via Sunday suppers/,
+      })
+    ).toBeVisible()
+    await expect(
+      page.getByRole("link", {
+        name: /Priya Nair.*owes you ¥2,400 owes you NT\$480\.00/,
+      })
+    ).toBeVisible()
+    await expect(
+      page.getByRole("link", { name: /Jordan Blake.*owes you \$60\.00/ })
+    ).toBeVisible()
+  })
+
+  test("opens the friend page from a person row", async ({ page }) => {
+    await openApp(page)
+
+    await page
+      .getByRole("link", { name: /Alex Chen/ })
+      .first()
+      .click()
+
+    await expect(page).toHaveURL(/\/app\/friends\//)
+    await expect(page.getByRole("heading", { name: "Alex Chen" })).toBeVisible()
+  })
+
+  test("opens settle up for one person from the row suggestion", async ({
+    page,
+  }) => {
+    await openApp(page)
+
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "Alex Chen" })
+      .getByRole("button", { name: "Settle up" })
+      .click()
+
+    const dialog = page.getByRole("dialog", { name: "Settle up" })
+    await expect(dialog).toBeVisible()
+    await dialog
+      .getByRole("button", { name: /You owe Alex Chen \$780\.31 Maple Street/ })
+      .click()
+
+    await expect(
+      dialog.getByRole("combobox", { name: "To" }).locator("option:checked")
+    ).toHaveText("Alex Chen")
+    await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue(
+      "780.31"
+    )
+    await expect(
+      dialog.getByRole("combobox", { name: "Currency" })
+    ).toHaveValue("USD")
+  })
+
+  test("shows and hides the settled friends", async ({ page }) => {
+    await openApp(page)
+
+    const show = page.getByRole("button", {
+      name: /^Show \d+ settled friend/,
+    })
+    await expect(show).toBeVisible()
+    await show.click()
+
+    await expect(
+      page.getByRole("button", { name: "Hide settled friends" })
+    ).toBeVisible()
+    await expect(page.getByRole("link", { name: "Grandma" })).toBeVisible()
+
+    await page.getByRole("button", { name: "Hide settled friends" }).click()
+    await expect(show).toBeVisible()
+  })
+
+  test("shows the first-run actions for a person with no data", async ({
+    browser,
+  }) => {
+    const second = await signInAs(
+      browser,
+      "e2e-empty@example.com",
+      "Empty User"
+    )
+    await openApp(second.page)
+    await expect(
+      second.page.getByText(
+        "Add a group or an expense and ChipIn keeps track of who owes whom."
+      )
+    ).toBeVisible()
+    await expect(
+      second.page.getByRole("button", { name: "New group" })
+    ).toBeVisible()
+    await expect(
+      second.page.getByRole("link", { name: "Import a Splitwise CSV" })
+    ).toBeVisible()
+    await second.context.close()
+  })
+
+  test("@mobile shows the net position and the bottom navigation on a phone", async ({
+    page,
+  }) => {
+    await openApp(page)
+
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "Overall, you're owed CA$200.00"
+    )
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "Alex Chen" })
+    ).toBeVisible()
+
+    if (isMobileViewport(page)) {
+      const tabs = page.getByRole("navigation", { name: "Main" })
+      await expect(tabs).toBeVisible()
+      await expect(tabs.getByRole("link", { name: "Groups" })).toBeVisible()
+      await expect(tabs.getByRole("link", { name: "Activity" })).toBeVisible()
+    }
+  })
+})
