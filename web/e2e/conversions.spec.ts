@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
 import { expectToast, groupPath, openApp, seededGroup } from "./support/app"
+import { todayIso } from "./support/dates"
 import { apiFetch, apiJson, devApi, resetSeed } from "./support/harness"
 
 test.beforeAll(async () => {
@@ -39,7 +40,7 @@ const addForeignBalance = async () => {
   await post("/v1/expenses", {
     category: "dining",
     currency: "CAD",
-    date: "2026-11-01",
+    date: todayIso(),
     description: "E2E CAD dinner",
     group_id: group.id,
     payers: [{ paid_minor: 10000, person_id: alex.id }],

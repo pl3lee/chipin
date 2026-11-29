@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { expectToast, openApp, seededGroup } from "./support/app"
+import { todayIso } from "./support/dates"
 import { apiFetch, apiJson, devApi, resetSeed } from "./support/harness"
 
 test.beforeAll(async () => {
@@ -60,7 +61,7 @@ test.describe("search", () => {
       body: JSON.stringify({
         category: "dining",
         currency: "USD",
-        date: "2026-11-27",
+        date: todayIso(),
         description: "E2E deleted dinner",
         group_id: group.id,
         payers: [{ paid_minor: 2000, person_id: me.id }],

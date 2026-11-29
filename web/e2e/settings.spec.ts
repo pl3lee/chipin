@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { expectToast, openApp } from "./support/app"
+import { nextMonthStartLabel } from "./support/dates"
 import { devApi, resetSeed } from "./support/harness"
 
 test.beforeAll(async () => {
@@ -39,7 +40,9 @@ test.describe("settings", () => {
   test("stops a recurring expense", async ({ page }) => {
     await openSettings(page, "recurring")
     await expect(page.getByText("Rent").first()).toBeVisible()
-    await expect(page.getByText("monthly · next on Dec 1, 2026")).toBeVisible()
+    await expect(
+      page.getByText(`monthly · next on ${nextMonthStartLabel(new Date())}`)
+    ).toBeVisible()
     await page.getByRole("button", { name: "Stop" }).first().click()
 
     await expectToast(page, 'Stopped repeating "Rent".')
