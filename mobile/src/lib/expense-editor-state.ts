@@ -887,7 +887,11 @@ export const buildExpenseInput = (state: ExpenseEditorState): Input => {
 
 export const nextExpenseState = (
   state: ExpenseEditorState,
-  options: { meId: string; date: string }
+  options: {
+    meId: string
+    date: string
+    weights?: Readonly<Record<string, string | null>>
+  }
 ): ExpenseEditorState => {
   const base = createEditorState({
     currency: state.currency,
@@ -906,7 +910,11 @@ export const nextExpenseState = (
       ]
   const carried = expenseEditorReducer(
     { ...base, multiplePayers: state.multiplePayers, payers },
-    { type: "setSplitMethod", method: state.splitMethod }
+    {
+      type: "setSplitMethod",
+      method: state.splitMethod,
+      weights: options.weights,
+    }
   )
   return {
     ...carried,

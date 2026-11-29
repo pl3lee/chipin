@@ -55,14 +55,14 @@ export const createWeightPayload = (
       return { person_id: member.id, weight: weights.get(direct.key) ?? 1 }
     }
 
+    if (meDraft && member.id === meId) {
+      return { person_id: member.id, weight: weights.get(meDraft.key) ?? 1 }
+    }
+
     const queue = byName.get(normalizeName(member.name))
     const matched = queue?.shift()
     if (matched) {
       return { person_id: member.id, weight: weights.get(matched.key) ?? 1 }
-    }
-
-    if (meDraft && member.id === meId) {
-      return { person_id: member.id, weight: weights.get(meDraft.key) ?? 1 }
     }
 
     return { person_id: member.id, weight: 1 }

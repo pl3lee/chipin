@@ -648,6 +648,18 @@ describe("nextExpenseState", () => {
     expect(next.splitMethod).toBe("percent")
     expect(next.participants.map((p) => p.value)).toEqual(["50", "50"])
   })
+  it("reapplies the group's default weights to a shares split", () => {
+    const next = nextExpenseState(
+      { ...stateFor(), description: "Rent", splitMethod: "shares" },
+      {
+        date: "2026-11-20",
+        meId: me.id,
+        weights: { [me.id]: "2", [sam.id]: "1" },
+      }
+    )
+
+    expect(next.participants.map((p) => p.value)).toEqual(["2", "1"])
+  })
 })
 
 describe("helpers", () => {

@@ -314,7 +314,18 @@ export function ExpenseEditorForm({
       if (mode === "another") {
         dispatch({
           type: "load",
-          state: nextExpenseState(state, { date: today, meId: me.id }),
+          state: nextExpenseState(state, {
+            date: today,
+            meId: me.id,
+            weights: activeGroup
+              ? groupDefaultSplit(
+                  activeGroup.members.map((member) => ({
+                    personId: member.id,
+                    weight: member.weight,
+                  }))
+                ).weights
+              : undefined,
+          }),
         })
         setSaveError(null)
         setMoreOpen(false)

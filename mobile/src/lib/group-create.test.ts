@@ -58,6 +58,30 @@ describe("createWeightPayload", () => {
     ])
   })
 
+  it("keeps the creator's weight when a placeholder has the creator's name", () => {
+    const sameName: DraftMember[] = [
+      { key: "me", type: "me" },
+      { email: "", key: "alex2", name: "Alex", type: "new" },
+    ]
+    expect(
+      createWeightPayload(
+        [
+          { id: "p-me", name: "Alex" },
+          { id: "p-alex2", name: "Alex" },
+        ],
+        sameName,
+        "p-me",
+        new Map([
+          ["me", 2],
+          ["alex2", 1],
+        ])
+      )
+    ).toEqual([
+      { person_id: "p-me", weight: 2 },
+      { person_id: "p-alex2", weight: 1 },
+    ])
+  })
+
   it("falls back to one for anything it cannot match", () => {
     expect(createWeightPayload(created, [], "p-me", new Map())).toEqual(
       created.map((member) => ({ person_id: member.id, weight: 1 }))
