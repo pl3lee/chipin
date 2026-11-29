@@ -303,16 +303,17 @@ function ExpenseDetail({
         action: {
           label: "Undo",
           onClick: () => {
-            restoreExpense.mutate(
-              { expenseId: id },
-              {
-                onError: (error) => toast.error(failureMessage(error)),
-                onSuccess: async () => {
-                  await queryClient.invalidateQueries()
-                  toast.success("Expense restored")
-                },
+            // The sheet is closed by the time this runs, which would drop
+            // mutate() callbacks along with the unmounted observer.
+            void (async () => {
+              try {
+                await restoreExpense.mutateAsync({ expenseId: id })
+                await queryClient.invalidateQueries()
+                toast.success("Expense restored")
+              } catch (error) {
+                toast.error(failureMessage(error))
               }
-            )
+            })()
           },
         },
       })
