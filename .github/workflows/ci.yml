@@ -198,3 +198,18 @@ jobs:
 
       - name: Validate Caddyfile
         run: docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: Validate the production Compose configuration
+        run: |
+          cp deploy/production/.env.example deploy/production/.env
+          cp deploy/production/.env.api.example deploy/production/.env.api
+          cp deploy/production/.env.web.example deploy/production/.env.web
+          docker compose -f deploy/production/docker-compose.yml config --quiet
+
+      - name: Validate the production Caddyfile
+        run: docker run --rm -v "$PWD/deploy/production/Caddyfile.chipin:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: Check the production scripts
+        run: |
+          bash -n deploy/production/*.sh
+          shellcheck deploy/production/*.sh

@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# DESTRUCTIVE: replace the database and the uploads of the production stack
+# with objects from S3.
+#
+#   ./restore.sh <dump-s3-uri> <uploads-s3-uri>
+#
+# Every row in the database and every file under data/uploads is replaced by
+# the given objects; anything written after the backup is lost. api and web are
+# stopped for the restore and started again afterwards. Reads the AWS settings
+# from .env.backup.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+readonly backup_env=.env.backup
+
+usage() {
+  echo "usage: $0 <dump-s3-uri> <uploads-s3-uri>" >&2
+  echo "example: $0 s3://bucket/chipin/chipin-20261129T040015Z.dump s3://bucket/chipin/chipin-uploads-20261129T040015Z.tar.gz" >&2
+  exit 2
+}
+
+log() {
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
+}
+
+die() {
+  log "ERROR: $*" >&2
+  exit 1
+}
+
+require() {
+  local name="$1"
+  [[ -n "${!name:-}" ]] || die "$name is empty in $backup_env"
+}
+
+[[ $# -eq 2 ]] || usage
+dump_uri="$1"
+uploads_uri="$2"
+
+[[ -f "$backup_env" ]] || die "$backup_env is missing; copy .env.backup.example to .env.backup"
+
+set -a
+# .env.backup only exists on the server, so shellcheck cannot follow it.
+# shellcheck disable=SC1091
+. ./.env.backup
+set +a
+
+require AWS_ACCESS_KEY_ID
+require AWS_SECRET_ACCESS_KEY
+require AWS_DEFAULT_REGION
+
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"' EXIT
+
+log "downloading $dump_uri"
+aws s3 cp "$dump_uri" "$tmp_dir/db.dump" --only-show-errors
+
+log "downloading $uploads_uri"
+aws s3 cp "$uploads_uri" "$tmp_dir/uploads.tar.gz" --only-show-errors
+
+log "stopping api and web"
+docker compose stop api web
+
+log "restoring the database"
+docker compose up -d --wait db
+docker compose exec -T db pg_restore -U chipin -d chipin --clean --if-exists --no-owner --no-privileges < "$tmp_dir/db.dump"
+
+log "replacing data/uploads"
+rm -rf data/uploads
+mkdir -p data
+tar -xzf "$tmp_dir/uploads.tar.gz" -C data
+
+log "starting the stack"
+docker compose up -d --wait
+
+log "restore finished"

@@ -1,0 +1,60 @@
+# Caddy site block for the production ChipIn stack on getchipin.app.
+#
+# The host-level Caddy (a systemd service, not a container) imports this file
+# from its main Caddyfile and proxies to the Compose stack's loopback ports.
+# The file must be readable by the user the Caddy service runs as.
+#
+# Cloudflare proxies both records, so Cloudflare terminates TLS and the
+# Cloudflare SSL/TLS mode must be Full (strict). Caddy still issues its own
+# certificate for the origin: TLS-ALPN-01 cannot reach this host through the
+# proxy, but HTTP-01 can, because Cloudflare forwards
+# /.well-known/acme-challenge/ to the origin.
+getchipin.app {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+
+	encode zstd gzip
+
+	# Caddy's reverse_proxy already sets X-Forwarded-For, X-Forwarded-Host and
+	# X-Forwarded-Proto; only the public Host has to be restored, so anything
+	# that builds a URL from the request agrees with PUBLIC_APP_ORIGIN.
+	@mcp path /mcp /mcp/*
+	handle @mcp {
+		reverse_proxy 127.0.0.1:8082 {
+			header_up Host {host}
+			# MCP speaks Streamable HTTP over server-sent events, so never buffer.
+			flush_interval -1
+		}
+	}
+
+	# The Google OAuth client only allows the web app's
+	# /api/auth/google/callback redirect URI; the handler lives on the API
+	# under /v1.
+	@google_callback path /api/auth/google/callback
+	handle @google_callback {
+		rewrite * /v1/auth/google/callback
+		reverse_proxy 127.0.0.1:8082 {
+			header_up Host {host}
+		}
+	}
+
+	# Everything else is the web app, which proxies /v1/*, /auth.md,
+	# /.well-known/*, /agent/*, /oauth2/*, docs and openapi to the API.
+	handle {
+		header {
+			Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "strict-origin-when-cross-origin"
+		}
+		reverse_proxy 127.0.0.1:3020 {
+			header_up Host {host}
+		}
+	}
+}
+
+www.getchipin.app {
+	redir https://getchipin.app{uri} permanent
+}

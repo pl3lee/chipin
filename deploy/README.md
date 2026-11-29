@@ -252,3 +252,227 @@ server that signs in with Google. Leave it off on a deployed instance: any
   `APP_ENV=production` stop it at startup.
 - The site loads but every API call is 502: `API_ORIGIN` in `.env.web` must be
   `http://api:8080` and the `api` container must be healthy.
+
+## Production (getchipin.app)
+
+The production site on `getchipin.app` runs the bundle in
+[`production/`](production/). It is not built on the server: CI builds the two
+images and pushes them to GHCR, the droplet only pulls a commit SHA. TLS is
+terminated by the host's Caddy (a systemd service, not a container), and the
+Compose project keeps its state in `./data` so backups are plain files.
+
+| Service | Image | Host port | Memory limit |
+| --- | --- | --- | --- |
+| `web` | `ghcr.io/pl3lee/chipin-web:<sha>` | `127.0.0.1:3020` | 192 MB |
+| `api` | `ghcr.io/pl3lee/chipin-api:<sha>` | `127.0.0.1:8082` | 160 MB |
+| `db` | `postgres:17-alpine` | private | 256 MB |
+| `redis` | `redis:7-alpine` | private | 64 MB |
+| `migrate` | `ghcr.io/pl3lee/chipin-api:<sha>` | one-shot | 128 MB |
+
+There is no proxy and no Cloudflare Tunnel container here: the host Caddy
+proxies `getchipin.app` to the two loopback ports. Every service logs with the
+`json-file` driver, capped at 10 MB per file and 3 files per service.
+
+### First-time setup
+
+1. Create the app folder and copy `deploy/production/` into it from a checkout
+   of this repository:
+
+   ```sh
+   mkdir -p ~/chipin
+   cp -r deploy/production/. ~/chipin/
+   cd ~/chipin
+   ```
+
+2. Create the environment files from the templates and replace every
+   `CHANGE_ME`:
+
+   ```sh
+   cp .env.example .env
+   cp .env.api.example .env.api
+   cp .env.web.example .env.web
+   cp .env.backup.example .env.backup
+
+   openssl rand -hex 24      # POSTGRES_PASSWORD, also inside DATABASE_URL
+   openssl rand -base64 32   # SESSION_COOKIE_SECRET
+   ```
+
+   `deploy.sh` rewrites `CHIPIN_SHA` on every deploy, so the template value is
+   fine until the first deploy. Keep `LOCAL_AUTH_BYPASS=false`,
+   `MOBILE_EXPO_GO_REDIRECTS=false` and `SESSION_COOKIE_SECURE=true`: the API
+   refuses to start with the local bypass on in production, and the session
+   cookie is `Secure` because the site is HTTPS only.
+
+3. Pull the images. The GHCR packages can stay private: log in once on the
+   droplet with a token that has `read:packages`, then `deploy.sh` can pull.
+   Skip this step while the packages are public.
+
+   ```sh
+   echo "$GHCR_TOKEN" | docker login ghcr.io -u pl3lee --password-stdin
+   ```
+
+4. Import the site into the host's Caddyfile, which already terminates TLS for
+   every name that host serves:
+
+   ```
+   import /home/deploy/chipin/Caddyfile.chipin
+   ```
+
+   Use the real home directory, and keep the file readable by the user the
+   Caddy service runs as. Reload Caddy after adding the line:
+
+   ```sh
+   sudo systemctl reload caddy
+   ```
+
+   `Caddyfile.chipin` sends `/mcp` to the API with buffering disabled,
+   rewrites `/api/auth/google/callback` to `/v1/auth/google/callback` on the
+   API, and sends everything else to the web app on `127.0.0.1:3020`. It adds
+   HSTS, `X-Content-Type-Options` and `Referrer-Policy` to the web responses,
+   and redirects `www.getchipin.app` to `https://getchipin.app`.
+
+5. DNS and TLS. In Cloudflare, add proxied A records for `getchipin.app` and
+   `www.getchipin.app` pointing at the droplet, and set the SSL/TLS mode to
+   **Full (strict)**. `.app` is on the HSTS preload list, so browsers only ever
+   connect over HTTPS, and Full (strict) makes Cloudflare validate the
+   certificate Caddy issues for the origin. Caddy gets that certificate with
+   HTTP-01: TLS-ALPN-01 cannot reach the origin through the Cloudflare proxy, so
+   `Caddyfile.chipin` disables it, and Cloudflare forwards
+   `/.well-known/acme-challenge/` to Caddy for the challenge to succeed.
+
+6. Schedule the nightly backup (cron, 04:15 UTC):
+
+   ```
+   15 4 * * * cd /home/deploy/chipin && ./backup.sh >> logs/backup.cron.log 2>&1
+   ```
+
+   Adjust the path to the app folder. `backup.sh` also appends UTC-timestamped
+   lines to `logs/backup.log`.
+
+### Deploy
+
+Images are published by `.github/workflows/publish-images.yml` on every push
+to `main` (and by a manual `workflow_dispatch`), tagged with the full commit
+SHA and `main`. Deploy a commit by its SHA:
+
+```sh
+cd ~/chipin
+./deploy.sh 4f0c2d9a1b8e7c6d5f4a3b2c1d0e9f8a7b6c5d4e
+```
+
+The SHA is the commit on `main`; it is also the image tag in the GHCR package.
+`deploy.sh` runs with `set -euo pipefail` from its own folder and:
+
+1. saves the currently deployed SHA to `rollback/previous-sha`,
+2. writes the new SHA into `.env` and appends a line to `logs/deploys.log`,
+3. runs `docker compose pull`, then `docker compose up -d --wait`;
+   `migrate` applies the goose migrations and must exit 0 before `api`
+   starts,
+4. checks `http://127.0.0.1:8082/healthz` and `http://127.0.0.1:3020/`.
+
+If either check fails, it prints `docker compose ps` and the last 200 log lines
+and exits non-zero. It never uses `sudo`. After a deploy, open
+`https://getchipin.app` and sign in; `/healthz` is private, so it is not the
+public health check.
+
+### Rollback
+
+```sh
+cd ~/chipin
+./rollback.sh
+```
+
+`rollback.sh` deploys the SHA saved in `rollback/previous-sha` through the
+same path, so it pulls that image, runs its migrations and waits for health.
+Migrations are forward-only: a rollback that has to undo a schema change also
+needs the backup from before the release, restored with `restore.sh`.
+
+### Backup and restore
+
+`backup.sh` reads the AWS settings from `.env.backup` and uploads two
+objects under `s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/`:
+
+| Object | Contents |
+| --- | --- |
+| `chipin-<UTC timestamp>.dump` | `pg_dump --format=custom` of the database |
+| `chipin-uploads-<timestamp>.tar.gz` | `data/uploads` (receipts) |
+
+Temporary files are removed on exit, every line is logged with a UTC timestamp
+to `logs/backup.log`, and any failure (`pg_dump`, `tar`, `aws s3 cp`) exits
+non-zero. Run one by hand after setting up `.env.backup`:
+
+```sh
+cd ~/chipin
+./backup.sh
+
+# the AWS CLI reads the same file for these one-off commands
+set -a; . ./.env.backup; set +a
+aws s3 ls "s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/"
+```
+
+`restore.sh` is destructive: it replaces every row in the database and every
+file under `data/uploads`, so anything written after the backup is gone. It
+stops `api` and `web`, downloads both objects, restores the database with
+`pg_restore --clean --if-exists`, replaces `data/uploads`, and starts the
+stack again:
+
+```sh
+cd ~/chipin
+./restore.sh \
+  s3://my-bucket/chipin/chipin-20261129T040015Z.dump \
+  s3://my-bucket/chipin/chipin-uploads-20261129T040015Z.tar.gz
+```
+
+If it fails partway, `api` and `web` stay stopped: read the error, fix the
+cause, and run the same command again.
+
+Test a restore before trusting the backups. Check that the dump lists the
+schema and compare row counts without touching production (the AWS CLI needs
+the settings from `.env.backup`):
+
+```sh
+set -a; . ./.env.backup; set +a
+aws s3 cp s3://my-bucket/chipin/chipin-20261129T040015Z.dump /tmp/chipin.dump
+docker compose exec -T db pg_restore --list < /tmp/chipin.dump | head
+
+# full rehearsal into a scratch database in the running container
+docker compose exec -T db createdb -U chipin chipin_restore_test
+docker compose exec -T db pg_restore -U chipin -d chipin_restore_test --no-owner < /tmp/chipin.dump
+docker compose exec -T db psql -U chipin -d chipin_restore_test -c 'select count(*) from users;'
+docker compose exec -T db dropdb -U chipin chipin_restore_test
+```
+
+The count must match the production database at backup time. Repeat the
+rehearsal after every schema change.
+
+### Data, logs and ports
+
+- `data/postgres`, `data/redis` and `data/uploads` are bind mounts, so
+  `docker compose down -v` does not delete them. `deploy.sh` creates them as
+  the deploy user on the first run, which is also what lets `restore.sh`
+  replace the uploads folder without `sudo`. Back up the database and the
+  uploads (that is what `backup.sh` does) before deleting either.
+- Redis holds sessions and rate-limit counters only; it can be emptied.
+- `logs/` holds `deploys.log` and `backup.log`; `rollback/` holds the
+  previous SHA.
+- Only `web` and `api` publish a port, and both are bound to
+  `127.0.0.1`, so the host Caddy is the only way in.
+- The memory limits add up to 800 MB across the five services, which leaves
+  room on a 1 vCPU / 2 GB host for Caddy and the rest of the machine. Raise
+  them only with the host's other usage in mind; `docker stats` shows the
+  actual numbers.
+
+### Production troubleshooting
+
+- `deploy.sh` fails at `docker compose pull`: that SHA has no published
+  image yet. Check `.github/workflows/publish-images.yml` on `main`; if the
+  packages are private, run `docker login ghcr.io` on the droplet.
+- `migrate` exits non-zero: read `docker compose logs migrate`. Usually a
+  migration needs a fix and a new commit; a wrong `POSTGRES_PASSWORD` (not
+  matching `DATABASE_URL`) fails earlier, at `db`.
+- The site loads over HTTP but not HTTPS, or Caddy logs a challenge failure:
+  the Cloudflare records must be proxied, port 80 must reach the droplet, and
+  the SSL mode must be Full (strict). `journalctl -u caddy -n 50` shows the
+  ACME attempt.
+- Backups fail with `AccessDenied`: the S3 user needs `s3:PutObject` on the
+  bucket and prefix in `.env.backup`, and `s3:GetObject` for restore.

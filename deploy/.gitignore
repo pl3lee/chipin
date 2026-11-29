@@ -2,3 +2,18 @@
 !.env.example
 !.env.api.example
 !.env.web.example
+
+# The production bundle keeps real environment files on the server; only the
+# templates are committed.
+production/.env
+production/.env.*
+!production/.env.example
+!production/.env.api.example
+!production/.env.web.example
+!production/.env.backup.example
+
+# Runtime state that lives next to the Compose file (databases, uploads, logs
+# and the rollback pin), for both bundles.
+data/
+logs/
+rollback/

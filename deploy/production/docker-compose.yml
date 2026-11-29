@@ -1,0 +1,105 @@
+# Production stack for getchipin.app. Images are built by
+# .github/workflows/publish-images.yml and pulled from GHCR; nothing is built
+# on the host. See "Production (getchipin.app)" in ../README.md.
+name: chipin
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      POSTGRES_DB: chipin
+      POSTGRES_USER: chipin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/production/.env}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chipin -d chipin"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: 64m
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # One-shot schema migration. api starts only after this exits 0, so a new
+  # release either migrates or never serves traffic.
+  migrate:
+    image: ghcr.io/pl3lee/chipin-api:${CHIPIN_SHA:?set CHIPIN_SHA in deploy/production/.env}
+    restart: "no"
+    mem_limit: 128m
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env.api
+    command:
+      - sh
+      - -c
+      - 'goose -dir /app/migrations postgres "$$DATABASE_URL" up'
+    logging: *logging
+
+  api:
+    image: ghcr.io/pl3lee/chipin-api:${CHIPIN_SHA:?set CHIPIN_SHA in deploy/production/.env}
+    restart: unless-stopped
+    mem_limit: 160m
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env.api
+    environment:
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - ./data/uploads:/data/uploads
+    ports:
+      - "127.0.0.1:8082:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  web:
+    image: ghcr.io/pl3lee/chipin-web:${CHIPIN_SHA:?set CHIPIN_SHA in deploy/production/.env}
+    restart: unless-stopped
+    mem_limit: 192m
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file:
+      - .env.web
+    ports:
+      - "127.0.0.1:3020:3000"
+    healthcheck:
+      test:
+        - "CMD"
+        - "node"
+        - "-e"
+        - "fetch('http://127.0.0.1:3000/', { redirect: 'manual' }).then((response) => process.exit(response.status === 200 || response.status === 302 ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
