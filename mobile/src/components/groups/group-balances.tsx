@@ -3,11 +3,15 @@ import { useState } from "react"
 import { Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
+import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
 import { AppText, type TextTone } from "@/components/text"
 import { usePostV1Reminders } from "@/generated/api/client"
-import type { GroupBalancesResponseBody } from "@/generated/api/model"
+import type {
+  ConvertedBalancesBody,
+  GroupBalancesResponseBody,
+} from "@/generated/api/model"
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { groupDebts } from "@/lib/group-debts"
 import { groupErrorMessage } from "@/lib/group-error"
@@ -19,9 +23,11 @@ const settledWords = (isMe: boolean) =>
   isMe ? "are settled up" : "is settled up"
 
 function MemberBalances({
+  converted,
   isMe,
   totals,
 }: {
+  converted?: ConvertedBalancesBody | null
   isMe: boolean
   totals: readonly CurrencyAmount[]
 }) {
@@ -34,7 +40,7 @@ function MemberBalances({
   }
 
   return (
-    <View style={{ alignItems: "flex-end" }}>
+    <View style={{ alignItems: "flex-end", gap: 2 }}>
       {totals.map((total) => {
         const positive = total.amountMinor > 0
         const words = isMe
@@ -59,6 +65,7 @@ function MemberBalances({
           </AppText>
         )
       })}
+      <ConvertedAmount converted={converted} />
     </View>
   )
 }
@@ -140,6 +147,7 @@ export function GroupBalances({
                     {displayName(member.person, meId)}
                   </AppText>
                   <MemberBalances
+                    converted={member.converted}
                     isMe={isMe}
                     totals={outstandingBalances(member.balances)}
                   />

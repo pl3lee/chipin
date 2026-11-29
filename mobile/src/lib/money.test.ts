@@ -63,6 +63,12 @@ describe("fromMinor", () => {
 })
 
 describe("formatMoney", () => {
+  it("keeps the dollar currencies apart with their own symbol", () => {
+    expect(formatMoney(12345, "USD")).toBe("$123.45")
+    expect(formatMoney(12345, "CAD")).toBe("CA$123.45")
+    expect(formatMoney(12345, "EUR")).toBe("€123.45")
+  })
+
   it("formats with the currency exponent", () => {
     expect(formatMoney(123456, "USD", { currencyDisplay: "code" })).toBe(
       "USD\u00a01,234.56"

@@ -1,4 +1,5 @@
 import type {
+  ConvertedBalancesBody,
   ConvertedTotalBody,
   CurrencyTotalBody,
   FriendBalanceBody,
@@ -15,8 +16,10 @@ export type HomeFigure = {
   owedMinor: number
 }
 
+export type HomeConvertedFigure = HomeFigure & { ratesDate: string }
+
 export type HomeFigures = {
-  converted: HomeFigure | null
+  converted: HomeConvertedFigure | null
   mixedCurrencies: boolean
   rows: HomeFigure[]
 }
@@ -33,6 +36,7 @@ export type HomeGroup = {
 
 export type HomePerson = {
   balances: HomePersonBalance[]
+  converted: ConvertedBalancesBody | null
   person: Person
   via: string[]
 }
@@ -72,8 +76,12 @@ export const homeFigures = (
 ): HomeFigures => {
   const rows = (balances?.totals ?? []).map(toFigure).filter(hasAmount)
 
+  const converted = balances?.converted
+
   return {
-    converted: balances?.converted ? toFigure(balances.converted) : null,
+    converted: converted
+      ? { ...toFigure(converted), ratesDate: converted.rates_date }
+      : null,
     mixedCurrencies: rows.length > 1,
     rows,
   }
@@ -156,6 +164,7 @@ export const homePeople = (
 
     active.push({
       balances,
+      converted: friend.converted ?? null,
       person: friend.person,
       via: via.get(friend.person.id) ?? [],
     })

@@ -221,7 +221,11 @@ func (h Handler) deleteConversion(ctx context.Context, input *DeleteConversionIn
 	if parseErr != nil {
 		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "conversion not found")
 	}
-	if _, deleteErr := h.service.Delete(ctx, conversionservice.DeleteInput{Actor: authenticated.User, ConversionID: conversionID}); deleteErr != nil {
+	if _, deleteErr := h.service.Delete(ctx, conversionservice.DeleteInput{
+		Actor:        authenticated.User,
+		ViaAgent:     authenticated.ViaAgent(),
+		ConversionID: conversionID,
+	}); deleteErr != nil {
 		return nil, mapError(ctx, deleteErr)
 	}
 
@@ -240,7 +244,11 @@ func (h Handler) restoreConversion(ctx context.Context, input *RestoreConversion
 	if parseErr != nil {
 		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "conversion not found")
 	}
-	restored, restoreErr := h.service.Restore(ctx, conversionservice.DeleteInput{Actor: authenticated.User, ConversionID: conversionID})
+	restored, restoreErr := h.service.Restore(ctx, conversionservice.DeleteInput{
+		Actor:        authenticated.User,
+		ViaAgent:     authenticated.ViaAgent(),
+		ConversionID: conversionID,
+	})
 	if restoreErr != nil {
 		return nil, mapError(ctx, restoreErr)
 	}

@@ -128,6 +128,40 @@ describe("describeActivity", () => {
     )
   })
 
+  it("says which group was converted into which currency", () => {
+    const payload = { currency: "CAD", total_minor: 186400 }
+    expect(sentence(activity("currency_converted", { ...trip, payload }))).toBe(
+      "Sam Rivera converted Lisbon trip balances to CAD"
+    )
+    expect(
+      describeActivity(
+        activity("currency_converted", { ...trip, payload }),
+        meId
+      )
+        .filter((segment) => segment.emphasis)
+        .map((segment) => segment.text)
+    ).toEqual(["Sam Rivera", "Lisbon trip", "CAD"])
+  })
+
+  it("has no group to name for a direct conversion", () => {
+    expect(
+      sentence(activity("currency_converted", { payload: { currency: "CAD" } }))
+    ).toBe("Sam Rivera converted balances to CAD")
+  })
+
+  it("reads an undone and a restored conversion", () => {
+    const payload = { currency: "CAD" }
+    expect(sentence(activity("conversion_deleted", { ...trip, payload }))).toBe(
+      "Sam Rivera undid the conversion of Lisbon trip balances to CAD"
+    )
+    expect(
+      sentence(activity("conversion_restored", { ...trip, payload }))
+    ).toBe("Sam Rivera restored the conversion of Lisbon trip balances to CAD")
+    expect(
+      sentence(activity("conversion_deleted", { payload: { currency: "CAD" } }))
+    ).toBe("Sam Rivera undid the conversion of balances to CAD")
+  })
+
   it("names the group when a payment has no amount", () => {
     expect(
       sentence(
@@ -256,6 +290,18 @@ describe("activityEffect", () => {
         "USD"
       )
     ).toMatchObject({ amountMinor: 1000, label: "you received" })
+  })
+
+  it("never shows a lent or borrowed effect for a conversion", () => {
+    const effectFor = (kind: string) =>
+      activityEffect(
+        activity(kind, { my_effect_minor: 1864, payload: { currency: "CAD" } }),
+        "USD"
+      )
+
+    expect(effectFor("currency_converted")).toBeNull()
+    expect(effectFor("conversion_deleted")).toBeNull()
+    expect(effectFor("conversion_restored")).toBeNull()
   })
 
   it("hides the effect of a deleted expense", () => {

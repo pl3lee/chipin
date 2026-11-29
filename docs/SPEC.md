@@ -129,8 +129,9 @@ gas/petrol/fuel→fuel, rent→rent, hydro/electric/water bill→utilities. Unkn
 ## Activity kinds (`internal/domain/activity`)
 
 `expense_created`, `expense_updated`, `expense_deleted`, `expense_restored`, `comment_added`,
-`payment_recorded`, `payment_updated`, `currency_converted`, `group_created`, `group_updated`,
-`member_added`, `member_removed`, `member_joined`, `placeholder_claimed`, `reminder_sent`.
+`payment_recorded`, `payment_updated`, `currency_converted`, `conversion_deleted`,
+`conversion_restored`, `group_created`, `group_updated`, `member_added`, `member_removed`,
+`member_joined`, `placeholder_claimed`, `reminder_sent`.
 
 Payload (one Go struct, all fields optional, stored as JSONB):
 `expense_description`, `total_minor`, `currency`, `changed_fields []string`, `comment_body`,
@@ -138,10 +139,11 @@ Payload (one Go struct, all fields optional, stored as JSONB):
 
 Recipients: for expense/payment/comment kinds, the union of payers and participants before and
 after the change, plus all current group members for group expenses. For group kinds, current
-group members. For `currency_converted`, everyone whose balance the conversion changed; its
-`expense_id` is the conversion's primary ledger row and its payload carries the target
-`currency` and the converted `total_minor` moved into it. For reminders, the reminded person. The
-actor is a recipient with `read_at` set.
+group members. For `currency_converted`, `conversion_deleted` and `conversion_restored`, everyone
+whose balance the conversion changed; their `expense_id` is the conversion's primary ledger row
+and their payload carries the target `currency` (with the converted `total_minor` moved into it for
+`currency_converted`). For reminders, the reminded person. The actor is a recipient with
+`read_at` set.
 `via_agent` is true when the request authenticated with an API key issued through agent
 registration or any API key (both are non-browser).
 
@@ -311,8 +313,9 @@ Validation errors return 422 with Huma's error model; the `detail` names the rul
   deleted_at, legs }` (201). Access follows recording a payment: a current group member, or one of
   the two people of a direct friendship.
 - `GET /v1/conversions/{id}` → the same body. `DELETE /v1/conversions/{id}` soft deletes every
-  ledger leg (undo; 204). `POST /v1/conversions/{id}/restore` brings them back and returns the
-  conversion.
+  ledger leg (undo; 204) and records `conversion_deleted`. `POST /v1/conversions/{id}/restore`
+  brings them back, records `conversion_restored` and returns the conversion; restoring one that
+  is not deleted changes nothing and records nothing.
 - Lists that return expenses and payments (a group's or friend's expense list, `GET /v1/expenses`)
   show a conversion as one item, as described under Expenses. The export
   `GET /v1/export/expenses.csv` writes every leg as a `Payment` row so the CSV still round-trips

@@ -4,6 +4,7 @@ import { Alert, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
+import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -19,6 +20,7 @@ import {
   useGetV1SettleUp,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
+import { ratesSentence } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
 import {
   type HomeFigures,
@@ -120,15 +122,21 @@ function Summary({ entries }: { entries: HomeSummaryEntry[] }) {
   )
 }
 
-function Approximate({ currency }: { currency: string }) {
+function Approximate({
+  currency,
+  ratesDate,
+}: {
+  currency: string
+  ratesDate: string
+}) {
+  const sentence = ratesSentence(ratesDate)
+
   return (
     <Pressable
-      accessibilityLabel={`Converted to ${currency} at today's rates`}
+      accessibilityLabel={sentence}
       accessibilityRole="button"
       hitSlop={8}
-      onPress={() =>
-        Alert.alert(`Converted to ${currency}`, "At today's rates.")
-      }
+      onPress={() => Alert.alert(`Converted to ${currency}`, sentence)}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
       <AppText tone="muted" variant="small">
@@ -192,6 +200,7 @@ function PersonRow({
               />
             </AppText>
           ))}
+          <ConvertedAmount converted={entry.converted} />
           {entry.via.length > 0 ? (
             <AppText tone="muted" variant="caption">
               via {entry.via.join(", ")}
@@ -331,7 +340,10 @@ export default function HomeScreen() {
               <Headline figures={figures} standing={standing} />
             </View>
             {figures.converted && figures.mixedCurrencies ? (
-              <Approximate currency={figures.converted.currency} />
+              <Approximate
+                currency={figures.converted.currency}
+                ratesDate={figures.converted.ratesDate}
+              />
             ) : null}
           </View>
           <Summary entries={summary} />

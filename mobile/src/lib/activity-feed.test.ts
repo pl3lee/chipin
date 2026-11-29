@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { ActivityBody, Person } from "@/generated/api/model"
 
+import { activityEffect, describeActivity } from "./activity"
 import { activityTarget, unreadActivityIds } from "./activity-feed"
 
 const person = (id: string): Person => ({
@@ -73,5 +74,72 @@ describe("activityTarget", () => {
         "me"
       )
     ).toBeNull()
+  })
+
+  it("opens the conversion behind a converted, undone or restored one", () => {
+    for (const kind of [
+      "currency_converted",
+      "conversion_deleted",
+      "conversion_restored",
+    ]) {
+      expect(
+        activityTarget(
+          activity({ expense_id: "e1", group_id: "g1", kind }),
+          "me"
+        )
+      ).toEqual({ id: "e1", kind: "conversion" })
+    }
+  })
+})
+
+describe("conversion activity copy", () => {
+  const sentence = (activity: ActivityBody) =>
+    describeActivity(activity, "me")
+      .map((segment) => segment.text)
+      .join("")
+
+  const conversion = (kind: string, groupName: string): ActivityBody =>
+    activity({
+      actor: person("Billy"),
+      expense_id: "e1",
+      group_id: groupName === "" ? null : "g1",
+      group_name: groupName,
+      kind,
+      my_effect_minor: -1833,
+      payload: { currency: "CAD", expense_description: "Converted to CAD" },
+    })
+
+  it("names the conversion, the balances it moved and the currency", () => {
+    expect(sentence(conversion("currency_converted", "Lisbon trip"))).toBe(
+      "Billy converted Lisbon trip balances to CAD"
+    )
+  })
+
+  it("says a conversion was undone", () => {
+    expect(sentence(conversion("conversion_deleted", "Lisbon trip"))).toBe(
+      "Billy undid the conversion of Lisbon trip balances to CAD"
+    )
+  })
+
+  it("says a conversion was restored", () => {
+    expect(sentence(conversion("conversion_restored", "Lisbon trip"))).toBe(
+      "Billy restored the conversion of Lisbon trip balances to CAD"
+    )
+  })
+
+  it("names a direct balance when no group is involved", () => {
+    expect(sentence(conversion("conversion_deleted", ""))).toBe(
+      "Billy undid the conversion of the direct balance to CAD"
+    )
+  })
+
+  it("never reports a lending or borrowing effect for a conversion", () => {
+    for (const kind of [
+      "currency_converted",
+      "conversion_deleted",
+      "conversion_restored",
+    ]) {
+      expect(activityEffect(conversion(kind, "Lisbon trip"), "USD")).toBeNull()
+    }
   })
 })

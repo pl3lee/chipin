@@ -107,6 +107,9 @@ function RootNavigator() {
             guard={session.origin !== null && session.token !== null}
           >
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="convert" />
+            <Stack.Screen name="conversion/[id]" />
+            <Stack.Screen name="conversion/expense/[expenseId]" />
             <Stack.Screen name="expense/new" />
             <Stack.Screen name="expense/[id]/index" />
             <Stack.Screen name="expense/[id]/edit" />

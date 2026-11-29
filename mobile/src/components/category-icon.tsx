@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react-native"
 import {
+  ArrowLeftRight,
   Baby,
   BedDouble,
   Car,
@@ -47,6 +48,7 @@ type Section =
 
 const ICONS: Record<string, LucideIcon> = {
   activities: Ticket,
+  conversion: ArrowLeftRight,
   baby: Baby,
   bed: BedDouble,
   car: Car,
@@ -83,6 +85,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 const SECTIONS: Record<string, Section> = {
   activities: "travel",
+  conversion: "other",
   baby: "life",
   childcare: "life",
   clothing: "life",

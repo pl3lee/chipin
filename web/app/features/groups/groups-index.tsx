@@ -6,12 +6,18 @@ import { EmptyState } from "~/components/empty-state"
 import { Money } from "~/components/money"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
+import { ApproxAmount } from "~/features/conversion/approx-amount"
+import type { ConvertedAmount } from "~/features/conversion/conversion"
 import type { ShellMe } from "~/features/shell/shell-data"
 import { useGetV1Balances, useGetV1Groups } from "~/generated/api/client"
 import { pluralize } from "~/lib/plural"
 
 import { CreateGroupDialog } from "./create-group-dialog"
-import { type CurrencyTotal, myGroupNet } from "./group-balance"
+import {
+  type CurrencyTotal,
+  myGroupConverted,
+  myGroupNet,
+} from "./group-balance"
 import { GroupKindIcon } from "./group-kind-icon"
 
 export type GroupsIndexProps = {
@@ -19,7 +25,13 @@ export type GroupsIndexProps = {
   me: ShellMe
 }
 
-function GroupBalance({ totals }: { totals: CurrencyTotal[] }) {
+function GroupBalance({
+  converted,
+  totals,
+}: {
+  converted: ConvertedAmount | null
+  totals: CurrencyTotal[]
+}) {
   if (totals.length === 0) {
     return <span className="text-muted-foreground text-sm">Settled up</span>
   }
@@ -39,14 +51,17 @@ function GroupBalance({ totals }: { totals: CurrencyTotal[] }) {
           />
         </span>
       ))}
+      <ApproxAmount converted={converted} />
     </span>
   )
 }
 
 function GroupRow({
+  converted,
   group,
   totals,
 }: {
+  converted: ConvertedAmount | null
   group: {
     id: string
     kind: string
@@ -69,7 +84,7 @@ function GroupRow({
           {pluralize(members.length, "person", "people")}
         </span>
       </span>
-      <GroupBalance totals={totals} />
+      <GroupBalance converted={converted} totals={totals} />
     </Link>
   )
 }
@@ -111,6 +126,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
   }
 
   const totalsFor = (groupId: string) => myGroupNet(balances, groupId)
+  const convertedFor = (groupId: string) => myGroupConverted(balances, groupId)
 
   return (
     <div className="py-5 lg:py-8">
@@ -160,6 +176,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
           <div className="divide-y divide-border">
             {active.map((group) => (
               <GroupRow
+                converted={convertedFor(group.id)}
                 group={group}
                 key={group.id}
                 totals={totalsFor(group.id)}
@@ -181,6 +198,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
               <div className="mt-2 divide-y divide-border">
                 {archived.map((group) => (
                   <GroupRow
+                    converted={convertedFor(group.id)}
                     group={group}
                     key={group.id}
                     totals={totalsFor(group.id)}

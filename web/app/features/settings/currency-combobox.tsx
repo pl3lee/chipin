@@ -19,12 +19,14 @@ import {
 
 export type CurrencyComboboxProps = {
   disabled?: boolean
+  label?: string
   onChange: (code: string) => void
   value: string
 }
 
 export function CurrencyCombobox({
   disabled,
+  label = "Default currency",
   onChange,
   value,
 }: CurrencyComboboxProps) {
@@ -49,7 +51,7 @@ export function CurrencyCombobox({
       value={selected}
     >
       <ComboboxInput
-        aria-label="Default currency"
+        aria-label={label}
         className="w-full"
         placeholder="Currency"
         showClear={false}

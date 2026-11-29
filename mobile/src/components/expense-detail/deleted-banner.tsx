@@ -6,9 +6,11 @@ import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 export function DeletedBanner({
+  message = "This expense is in the bin.",
   onRestore,
   restoring,
 }: {
+  message?: string
   onRestore: () => void
   restoring: boolean
 }) {
@@ -27,7 +29,7 @@ export function DeletedBanner({
       }}
     >
       <AppText style={{ flex: 1 }} tone="owe" variant="small">
-        This expense is in the bin.
+        {message}
       </AppText>
       <Button
         disabled={restoring}

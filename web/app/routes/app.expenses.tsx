@@ -49,6 +49,7 @@ const KINDS = [
   { label: "Everything", value: "" },
   { label: "Expenses", value: "expense" },
   { label: "Payments", value: "payment" },
+  { label: "Conversions", value: "conversion" },
 ] as const
 
 const filterLabelClassName = "block text-muted-foreground text-xs"

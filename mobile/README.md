@@ -18,7 +18,13 @@ product as the web app in `web/`.
   through the share sheet, archive and delete.
 - **Expenses** — add and edit with any of the six split methods, multiple payers,
   itemized lines, notes, a receipt photo or PDF, comments and history, and delete
-  with undo. Search filters by group, person, category, kind and dates.
+  with undo. Search filters by group, person, category, kind (expenses, payments,
+  conversions) and dates.
+- **Currency** — converted totals (`≈ CA$12.34` with the rates date) on balances,
+  friends and groups, and an approximate converted amount on expenses in another
+  currency. Preview, confirm and undo a conversion of a group's balances or a
+  friend's direct balance to one currency; the recorded conversion shows in the
+  expense list and in activity, and opens its own detail with undo and restore.
 - **People** — friends with their balances, why a balance exists, settle up with a
   suggestion or a manual payment, reminders, add and remove friends, and joining a
   group from an invite link or token.

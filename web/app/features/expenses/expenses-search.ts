@@ -22,7 +22,7 @@ export const EMPTY_EXPENSES_FILTERS: ExpensesFilters = {
   q: "",
 }
 
-const KINDS = ["expense", "payment"] as const
+const KINDS = ["expense", "payment", "conversion"] as const
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 const isDateValue = (value: string) => {
@@ -120,6 +120,7 @@ export type ExpenseFilterNames = {
 }
 
 const KIND_LABELS: Readonly<Record<string, string>> = {
+  conversion: "Conversions",
   expense: "Expenses",
   payment: "Payments",
 }

@@ -1,4 +1,13 @@
-import type { GroupTotalBody, MoneyBody, Person } from "~/generated/api/model"
+import {
+  type ConvertedAmount,
+  toConvertedAmount,
+} from "~/features/conversion/conversion"
+import type {
+  GroupBalanceBody,
+  GroupTotalBody,
+  MoneyBody,
+  Person,
+} from "~/generated/api/model"
 
 export type CurrencyTotal = {
   amountMinor: number
@@ -38,6 +47,14 @@ export const myGroupNet = (
 ): CurrencyTotal[] =>
   toCurrencyTotals(
     groups?.find((group) => group.group_id === groupId)?.balances
+  )
+
+export const myGroupConverted = (
+  groups: readonly GroupBalanceBody[] | null | undefined,
+  groupId: string
+): ConvertedAmount | null =>
+  toConvertedAmount(
+    groups?.find((group) => group.group_id === groupId)?.converted
   )
 
 export const spentByCurrency = (

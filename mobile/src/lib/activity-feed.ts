@@ -1,6 +1,13 @@
 import type { ActivityBody } from "@/generated/api/model"
 
+const CONVERSION_KINDS = new Set([
+  "conversion_deleted",
+  "conversion_restored",
+  "currency_converted",
+])
+
 export type ActivityTarget =
+  | { id: string; kind: "conversion" }
   | { id: string; kind: "expense" }
   | { id: string; kind: "friend" }
   | { id: string; kind: "group" }
@@ -14,6 +21,9 @@ export const activityTarget = (
   activity: ActivityBody,
   meId: string
 ): ActivityTarget | null => {
+  if (CONVERSION_KINDS.has(activity.kind) && activity.expense_id) {
+    return { id: activity.expense_id, kind: "conversion" }
+  }
   if (activity.expense_id) {
     return { id: activity.expense_id, kind: "expense" }
   }

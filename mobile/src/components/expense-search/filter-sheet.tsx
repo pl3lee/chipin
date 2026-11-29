@@ -20,6 +20,7 @@ import {
   EMPTY_EXPENSE_SEARCH_FILTERS,
   type ExpenseSearchFilters,
   hasExpenseFilters,
+  isKind,
 } from "@/lib/expense-search"
 import { useTheme } from "@/theme/use-theme"
 
@@ -41,6 +42,7 @@ const KIND_OPTIONS: readonly ExpenseFilterChoice[] = [
   { id: "", label: "Everything" },
   { id: "expense", label: "Expenses" },
   { id: "payment", label: "Payments" },
+  { id: "conversion", label: "Conversions" },
 ]
 
 const PICKER_TITLES: Record<PickerKind, string> = {
@@ -181,7 +183,7 @@ export function ExpenseFilterSheet({
         update({ groupId: id })
         break
       case "kind":
-        update({ kind: id === "expense" || id === "payment" ? id : "" })
+        update({ kind: isKind(id) ? id : "" })
         break
       case "person":
         update({ personId: id })

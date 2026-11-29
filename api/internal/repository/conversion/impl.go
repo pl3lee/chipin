@@ -105,7 +105,7 @@ func (r *ConversionRepositoryImpl) GetConversion(ctx context.Context, conversion
 
 // SetConversionDeleted soft deletes or restores a conversion's legs with the
 // conversion itself, so the ledger and the record always agree.
-func (r *ConversionRepositoryImpl) SetConversionDeleted(ctx context.Context, input domainconversion.Deletion) (domainconversion.Conversion, error) {
+func (r *ConversionRepositoryImpl) SetConversionDeleted(ctx context.Context, input domainconversion.Deletion, record domainactivity.NewActivity) (domainconversion.Conversion, error) {
 	var stored domainconversion.Conversion
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
@@ -129,6 +129,9 @@ func (r *ConversionRepositoryImpl) SetConversionDeleted(ctx context.Context, inp
 			ConversionID: pgtypeUUID(input.ConversionID),
 		}); err != nil {
 			return err
+		}
+		if _, err := r.activities.RecordTx(ctx, queries, record); err != nil {
+			return fmt.Errorf("record conversion activity: %w", err)
 		}
 		stored, err = toDomain(row)
 		return err
@@ -241,9 +244,9 @@ func toDomain(row sqlc.CurrencyConversion) (domainconversion.Conversion, error) 
 }
 
 type legRecord struct {
-	PersonID string            `json:"person_id"`
-	From     []legMoneyRecord  `json:"from"`
-	To       legMoneyRecord    `json:"to"`
+	PersonID string           `json:"person_id"`
+	From     []legMoneyRecord `json:"from"`
+	To       legMoneyRecord   `json:"to"`
 }
 
 type legMoneyRecord struct {

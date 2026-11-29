@@ -1,18 +1,25 @@
 import { Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
+import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { AppText } from "@/components/text"
-import type { MoneyBody, Person } from "@/generated/api/model"
+import type {
+  ConvertedBalancesBody,
+  MoneyBody,
+  Person,
+} from "@/generated/api/model"
 
 import { BalanceLabel } from "./balance-label"
 
 export function PersonRow({
   balances,
+  converted,
   email,
   onPress,
   person,
 }: {
   balances: readonly MoneyBody[]
+  converted?: ConvertedBalancesBody | null
   email: string | null
   onPress: () => void
   person: Person
@@ -58,6 +65,7 @@ export function PersonRow({
             />
           ))
         )}
+        <ConvertedAmount converted={converted} />
       </View>
     </Pressable>
   )

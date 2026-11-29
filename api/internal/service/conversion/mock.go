@@ -708,8 +708,8 @@ func (_c *ConversionRepositoryMock_GetConversion_Call) RunAndReturn(run func(ctx
 }
 
 // SetConversionDeleted provides a mock function for the type ConversionRepositoryMock
-func (_mock *ConversionRepositoryMock) SetConversionDeleted(ctx context.Context, input conversion.Deletion) (conversion.Conversion, error) {
-	ret := _mock.Called(ctx, input)
+func (_mock *ConversionRepositoryMock) SetConversionDeleted(ctx context.Context, input conversion.Deletion, record activity.NewActivity) (conversion.Conversion, error) {
+	ret := _mock.Called(ctx, input, record)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SetConversionDeleted")
@@ -717,16 +717,16 @@ func (_mock *ConversionRepositoryMock) SetConversionDeleted(ctx context.Context,
 
 	var r0 conversion.Conversion
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, conversion.Deletion) (conversion.Conversion, error)); ok {
-		return returnFunc(ctx, input)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, conversion.Deletion, activity.NewActivity) (conversion.Conversion, error)); ok {
+		return returnFunc(ctx, input, record)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, conversion.Deletion) conversion.Conversion); ok {
-		r0 = returnFunc(ctx, input)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, conversion.Deletion, activity.NewActivity) conversion.Conversion); ok {
+		r0 = returnFunc(ctx, input, record)
 	} else {
 		r0 = ret.Get(0).(conversion.Conversion)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, conversion.Deletion) error); ok {
-		r1 = returnFunc(ctx, input)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, conversion.Deletion, activity.NewActivity) error); ok {
+		r1 = returnFunc(ctx, input, record)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -741,11 +741,12 @@ type ConversionRepositoryMock_SetConversionDeleted_Call struct {
 // SetConversionDeleted is a helper method to define mock.On call
 //   - ctx context.Context
 //   - input conversion.Deletion
-func (_e *ConversionRepositoryMock_Expecter) SetConversionDeleted(ctx any, input any) *ConversionRepositoryMock_SetConversionDeleted_Call {
-	return &ConversionRepositoryMock_SetConversionDeleted_Call{Call: _e.mock.On("SetConversionDeleted", ctx, input)}
+//   - record activity.NewActivity
+func (_e *ConversionRepositoryMock_Expecter) SetConversionDeleted(ctx any, input any, record any) *ConversionRepositoryMock_SetConversionDeleted_Call {
+	return &ConversionRepositoryMock_SetConversionDeleted_Call{Call: _e.mock.On("SetConversionDeleted", ctx, input, record)}
 }
 
-func (_c *ConversionRepositoryMock_SetConversionDeleted_Call) Run(run func(ctx context.Context, input conversion.Deletion)) *ConversionRepositoryMock_SetConversionDeleted_Call {
+func (_c *ConversionRepositoryMock_SetConversionDeleted_Call) Run(run func(ctx context.Context, input conversion.Deletion, record activity.NewActivity)) *ConversionRepositoryMock_SetConversionDeleted_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -755,9 +756,14 @@ func (_c *ConversionRepositoryMock_SetConversionDeleted_Call) Run(run func(ctx c
 		if args[1] != nil {
 			arg1 = args[1].(conversion.Deletion)
 		}
+		var arg2 activity.NewActivity
+		if args[2] != nil {
+			arg2 = args[2].(activity.NewActivity)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -768,7 +774,7 @@ func (_c *ConversionRepositoryMock_SetConversionDeleted_Call) Return(conversion1
 	return _c
 }
 
-func (_c *ConversionRepositoryMock_SetConversionDeleted_Call) RunAndReturn(run func(ctx context.Context, input conversion.Deletion) (conversion.Conversion, error)) *ConversionRepositoryMock_SetConversionDeleted_Call {
+func (_c *ConversionRepositoryMock_SetConversionDeleted_Call) RunAndReturn(run func(ctx context.Context, input conversion.Deletion, record activity.NewActivity) (conversion.Conversion, error)) *ConversionRepositoryMock_SetConversionDeleted_Call {
 	_c.Call.Return(run)
 	return _c
 }

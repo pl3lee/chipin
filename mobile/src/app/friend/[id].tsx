@@ -6,6 +6,7 @@ import { Alert, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
+import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
@@ -25,8 +26,10 @@ import {
   usePostV1Reminders,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
+import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
 import { friendBalanceClaims, friendBalanceLines } from "@/lib/friend-balance"
+import { DEFAULT_CURRENCY } from "@/lib/money"
 import { useTheme } from "@/theme/use-theme"
 
 export default function FriendScreen() {
@@ -130,6 +133,10 @@ export default function FriendScreen() {
   }
 
   const person = body?.person
+  const canConvertDirect = shouldOfferConversion(
+    body?.direct,
+    me?.default_currency ?? DEFAULT_CURRENCY
+  )
   const claims = friendBalanceClaims(body?.balances)
   const lines = body ? friendBalanceLines(body) : []
   const firstName = person
@@ -209,6 +216,7 @@ export default function FriendScreen() {
                       </AppText>
                     ))}
               </AppText>
+              <ConvertedAmount converted={body?.converted} />
               {person.email ? (
                 <AppText tone="muted" variant="caption">
                   {person.email}
@@ -220,28 +228,27 @@ export default function FriendScreen() {
           {lines.length > 0 ? (
             <View style={{ gap: 4 }}>
               {lines.map((line) => (
-                <AppText
-                  key={line.groupId ?? "direct"}
-                  tone="muted"
-                  variant="small"
-                >
-                  {line.groupName ?? "Direct"}:{" "}
-                  {line.balances.map((balance, index) => (
-                    <AppText
-                      key={balance.currency}
-                      tone="muted"
-                      variant="small"
-                    >
-                      {index > 0 ? " · " : ""}
-                      {balance.amount_minor > 0 ? "owes you " : "you owe "}
-                      <Money
-                        amountMinor={Math.abs(balance.amount_minor)}
-                        currency={balance.currency}
-                        tone={balance.amount_minor > 0 ? "owed" : "owe"}
-                      />
-                    </AppText>
-                  ))}
-                </AppText>
+                <View key={line.groupId ?? "direct"} style={{ gap: 1 }}>
+                  <AppText tone="muted" variant="small">
+                    {line.groupName ?? "Direct"}:{" "}
+                    {line.balances.map((balance, index) => (
+                      <AppText
+                        key={balance.currency}
+                        tone="muted"
+                        variant="small"
+                      >
+                        {index > 0 ? " · " : ""}
+                        {balance.amount_minor > 0 ? "owes you " : "you owe "}
+                        <Money
+                          amountMinor={Math.abs(balance.amount_minor)}
+                          currency={balance.currency}
+                          tone={balance.amount_minor > 0 ? "owed" : "owe"}
+                        />
+                      </AppText>
+                    ))}
+                  </AppText>
+                  <ConvertedAmount converted={line.converted} />
+                </View>
               ))}
             </View>
           ) : null}
@@ -341,6 +348,36 @@ export default function FriendScreen() {
                 {firstName ? `Add expense with ${firstName}` : "Add expense"}
               </AppText>
             </Pressable>
+            {canConvertDirect ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setMoreOpen(false)
+                  router.push({
+                    pathname: "/convert",
+                    params: { personId: person.id },
+                  })
+                }}
+                style={({ pressed }) => ({
+                  alignItems: "center",
+                  borderBottomColor: colors.border,
+                  borderBottomWidth: 1,
+                  flexDirection: "row",
+                  gap: 12,
+                  minHeight: 52,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Ionicons
+                  color={colors.muted}
+                  name="swap-horizontal-outline"
+                  size={20}
+                />
+                <AppText style={{ flex: 1 }}>
+                  Convert direct balance to one currency
+                </AppText>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: remindMutation.isPending }}

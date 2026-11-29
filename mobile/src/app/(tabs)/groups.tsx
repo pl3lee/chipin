@@ -3,6 +3,7 @@ import { useState } from "react"
 import { Pressable, View } from "react-native"
 
 import { Button } from "@/components/button"
+import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { GroupKindIcon } from "@/components/groups/group-kind-icon"
@@ -12,7 +13,7 @@ import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { useGetV1Balances, useGetV1Groups } from "@/generated/api/client"
-import type { GroupBody } from "@/generated/api/model"
+import type { ConvertedBalancesBody, GroupBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
@@ -21,10 +22,12 @@ import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 const GroupRow = ({
+  converted,
   group,
   net,
   onPress,
 }: {
+  converted?: ConvertedBalancesBody | null
   group: GroupBody
   net: readonly CurrencyAmount[]
   onPress: () => void
@@ -75,6 +78,7 @@ const GroupRow = ({
               />
             </AppText>
           ))}
+          <ConvertedAmount converted={converted} />
         </View>
       )}
     </Pressable>
@@ -94,10 +98,11 @@ export default function GroupsScreen() {
   const active = groups.filter((group) => !group.archived_at)
   const archived = groups.filter((group) => group.archived_at)
 
+  const lineFor = (groupId: string) =>
+    groupBalances.find((entry) => entry.group_id === groupId)
+
   const netFor = (groupId: string) =>
-    outstandingBalances(
-      groupBalances.find((entry) => entry.group_id === groupId)?.balances
-    )
+    outstandingBalances(lineFor(groupId)?.balances)
 
   const refresh = () => {
     void Promise.all([groupsQuery.refetch(), balancesQuery.refetch()])
@@ -157,6 +162,7 @@ export default function GroupsScreen() {
                 <View style={{ backgroundColor: colors.border, height: 1 }} />
               ) : null}
               <GroupRow
+                converted={lineFor(group.id)?.converted}
                 group={group}
                 net={netFor(group.id)}
                 onPress={() => router.push(`/group/${group.id}`)}
@@ -199,6 +205,7 @@ export default function GroupsScreen() {
                     />
                   ) : null}
                   <GroupRow
+                    converted={lineFor(group.id)?.converted}
                     group={group}
                     net={netFor(group.id)}
                     onPress={() => router.push(`/group/${group.id}`)}

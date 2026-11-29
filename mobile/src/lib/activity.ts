@@ -1,7 +1,7 @@
 import type { ActivityBody } from "@/generated/api/model"
-import { dayKey, formatDayLabel } from "@/lib/date"
-import { formatMoney } from "@/lib/money"
-import { displayName, midSentenceName } from "@/lib/person"
+import { dayKey, formatDayLabel } from "./date"
+import { formatMoney } from "./money"
+import { displayName, midSentenceName } from "./person"
 
 export type ActivitySegment = {
   emphasis?: boolean
@@ -37,6 +37,30 @@ const withGroup = (segments: ActivitySegment[], activity: ActivityBody) =>
 
 const actorSegments = (activity: ActivityBody, meId: string) =>
   isMe(activity, meId) ? plain("You") : strong(actorName(activity, meId))
+
+const isConversion = (kind: string) =>
+  kind === "currency_converted" ||
+  kind === "conversion_deleted" ||
+  kind === "conversion_restored"
+
+const conversionSegments = (
+  actor: ActivitySegment,
+  activity: ActivityBody,
+  verb: string
+): ActivitySegment[] => {
+  const currency = activity.payload.currency
+
+  return [
+    actor,
+    plain(` ${verb} `),
+    strong(
+      activity.group_name
+        ? `${activity.group_name} balances`
+        : "the direct balance"
+    ),
+    ...(currency ? [plain(" to "), strong(currency)] : []),
+  ]
+}
 
 const paymentAmount = (activity: ActivityBody) => {
   const { total_minor: totalMinor, currency } = activity.payload
@@ -105,6 +129,12 @@ const segmentsFor = (
         activity
       )
     }
+    case "currency_converted":
+      return conversionSegments(actor, activity, "converted")
+    case "conversion_deleted":
+      return conversionSegments(actor, activity, "undid the conversion of")
+    case "conversion_restored":
+      return conversionSegments(actor, activity, "restored the conversion of")
     case "payment_updated": {
       const amount = paymentAmount(activity)
       return withGroup(
@@ -202,7 +232,11 @@ export const activityEffect = (
   activity: ActivityBody,
   defaultCurrency: string
 ): ActivityEffect | null => {
-  if (activity.my_effect_minor === 0 || activity.kind === "expense_deleted") {
+  if (
+    activity.my_effect_minor === 0 ||
+    activity.kind === "expense_deleted" ||
+    isConversion(activity.kind)
+  ) {
     return null
   }
 

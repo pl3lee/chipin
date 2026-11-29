@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import {
   ArrowLeft,
+  ArrowLeftRight,
   BellRing,
   CalendarPlus,
   HandCoins,
@@ -36,9 +37,16 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Skeleton } from "~/components/ui/skeleton"
+import { ApproxAmount } from "~/features/conversion/approx-amount"
+import {
+  holdsConvertibleBalance,
+  toConvertedAmount,
+} from "~/features/conversion/conversion"
+import { ConvertDialog } from "~/features/conversion/convert-dialog"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
+import { useMe } from "~/features/shell/use-me"
 import {
   useDeleteV1FriendsByPersonId,
   useGetV1FriendsByPersonIdBalance,
@@ -110,6 +118,12 @@ function WhyLines({ lines }: { lines: FriendBalanceLine[] }) {
               />
             </span>
           ))}
+          {line.converted ? (
+            <>
+              {" · "}
+              <ApproxAmount converted={line.converted} />
+            </>
+          ) : null}
         </p>
       ))}
     </div>
@@ -118,6 +132,7 @@ function WhyLines({ lines }: { lines: FriendBalanceLine[] }) {
 
 export function FriendView() {
   const { personId } = useParams<{ personId: string }>()
+  const me = useMe()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const balanceQuery = useGetV1FriendsByPersonIdBalance(personId ?? "")
@@ -128,6 +143,7 @@ export function FriendView() {
   const [editOpen, setEditOpen] = useState(false)
   const [removeOpen, setRemoveOpen] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
+  const [convertOpen, setConvertOpen] = useState(false)
 
   const body = successData(balanceQuery.data?.data)
 
@@ -242,6 +258,10 @@ export function FriendView() {
               {person.name}
             </h1>
             <BalanceSentence claims={claims} name={firstName} />
+            <ApproxAmount
+              className="mt-1 block"
+              converted={toConvertedAmount(body.converted)}
+            />
             <WhyLines lines={lines} />
           </div>
         </div>
@@ -270,6 +290,15 @@ export function FriendView() {
                 <CalendarPlus />
                 Add expense with {firstName}
               </DropdownMenuItem>
+              {holdsConvertibleBalance(
+                [{ balances: body.direct }],
+                me.defaultCurrency
+              ) ? (
+                <DropdownMenuItem onClick={() => setConvertOpen(true)}>
+                  <ArrowLeftRight />
+                  Convert direct balance to one currency
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem
                 disabled={remindMutation.isPending}
                 onClick={() => void remind()}
@@ -310,6 +339,14 @@ export function FriendView() {
           person={person}
         />
       )}
+
+      <ConvertDialog
+        defaultCurrency={me.defaultCurrency}
+        meId={me.id}
+        onClose={() => setConvertOpen(false)}
+        open={convertOpen}
+        scope={{ name: person.name, personId: person.id }}
+      />
 
       <AlertDialog
         onOpenChange={(open) => {

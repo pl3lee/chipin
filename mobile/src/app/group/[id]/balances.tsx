@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { View } from "react-native"
 
+import { Button } from "@/components/button"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { GroupBalances } from "@/components/groups/group-balances"
@@ -15,6 +16,7 @@ import {
   useGetV1Me,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
+import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
 import { isNotFoundError } from "@/lib/group-error"
 
@@ -41,6 +43,12 @@ export default function GroupBalancesScreen() {
   }
 
   const isLoading = groupQuery.isLoading || balancesQuery.isLoading
+  const canConvert =
+    group !== null &&
+    shouldOfferConversion(
+      (balances?.members ?? []).flatMap((member) => member.balances ?? []),
+      group.default_currency
+    )
 
   return (
     <Screen
@@ -80,6 +88,19 @@ export default function GroupBalancesScreen() {
               )
             }
           />
+
+          {canConvert ? (
+            <Button
+              label="Convert balances to one currency"
+              onPress={() =>
+                router.push({
+                  pathname: "/convert",
+                  params: { groupId: group.id },
+                })
+              }
+              variant="secondary"
+            />
+          ) : null}
 
           <View style={{ gap: 10 }}>
             <AppText variant="heading">Totals</AppText>

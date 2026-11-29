@@ -1,3 +1,7 @@
+import {
+  type ConvertedAmount,
+  toConvertedAmount,
+} from "~/features/conversion/conversion"
 import type { ShellGroup } from "~/features/shell/shell-data"
 import type {
   ConvertedTotalBody,
@@ -28,6 +32,7 @@ export type HomeBalances = {
 
 export type HomePerson = {
   balances: MoneyBody[]
+  converted: ConvertedAmount | null
   person: Person
   via: string[]
 }
@@ -142,6 +147,7 @@ export const homePeople = (
 
     active.push({
       balances,
+      converted: toConvertedAmount(friend.converted),
       person: friend.person,
       via: via.get(friend.person.id) ?? [],
     })

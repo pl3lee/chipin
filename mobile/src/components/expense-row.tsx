@@ -5,6 +5,12 @@ import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
+import {
+  approximateMoney,
+  conversionTitle,
+  expenseConvertedAmount,
+  ratesSentence,
+} from "@/lib/conversion"
 import { formatShortDate } from "@/lib/date"
 import { expenseEffect } from "@/lib/expense-effect"
 import { formatMoney } from "@/lib/money"
@@ -58,23 +64,38 @@ export function ExpenseRow({
   showGroup?: boolean
 }) {
   const router = useRouter()
-  const payment = expense.kind === "payment"
-  const effect = payment ? null : expenseEffect(expense, meId)
-  const title = payment
-    ? paymentLine(expense, meId)
-    : expense.description.trim() || "Expense"
+  const conversion = expense.kind === "conversion"
+  const ledger = conversion || expense.kind === "payment"
+  const effect = ledger ? null : expenseEffect(expense, meId)
+  const converted = ledger ? undefined : expense.converted
+  const convertedAmount = expenseConvertedAmount(expense)
+  const title = conversion
+    ? conversionTitle(expense.currency)
+    : ledger
+      ? paymentLine(expense, meId)
+      : expense.description.trim() || "Expense"
   const group =
     showGroup && expense.group_name !== "" ? ` · ${expense.group_name}` : ""
-  const detail = payment
+  const detail = ledger
     ? `${formatShortDate(expense.date)}${group}`
     : `${payerLine(expense, meId)} · ${formatShortDate(expense.date)}${group}`
+  const icon = conversion ? "conversion" : ledger ? "payment" : expense.category
+  const open = () => {
+    if (conversion && expense.conversion_id) {
+      router.push(`/conversion/${expense.conversion_id}`)
+      return
+    }
+    router.push(`/expense/${expense.id}`)
+  }
 
   return (
     <Pressable
       accessible
-      accessibilityHint="Opens the expense"
+      accessibilityHint={
+        conversion ? "Opens the conversion" : "Opens the expense"
+      }
       accessibilityRole="button"
-      onPress={() => router.push(`/expense/${expense.id}`)}
+      onPress={open}
       style={({ pressed }) => ({
         alignItems: "center",
         flexDirection: "row",
@@ -84,12 +105,12 @@ export function ExpenseRow({
         paddingVertical: 14,
       })}
     >
-      <CategoryIcon category={payment ? "payment" : expense.category} />
+      <CategoryIcon category={icon} />
       <View style={{ flex: 1, gap: 3 }}>
         <AppText
           numberOfLines={2}
-          style={payment ? { fontFamily: "Geist_500Medium" } : undefined}
-          variant={payment ? "small" : "heading"}
+          style={ledger ? { fontFamily: "Geist_500Medium" } : undefined}
+          variant={ledger ? "small" : "heading"}
         >
           {title}
         </AppText>
@@ -97,24 +118,38 @@ export function ExpenseRow({
           {detail}
         </AppText>
       </View>
-      {effect ? (
-        effect.tone === "muted" ? (
-          <AppText tone="muted" variant="caption">
-            {effect.label}
-          </AppText>
-        ) : (
-          <View style={{ alignItems: "flex-end", gap: 2 }}>
+      {effect === null && convertedAmount === null ? null : (
+        <View style={{ alignItems: "flex-end", gap: 2 }}>
+          {effect === null ? null : effect.tone === "muted" ? (
             <AppText tone="muted" variant="caption">
               {effect.label}
             </AppText>
-            <Money
-              amountMinor={Math.abs(expense.my_effect_minor)}
-              currency={expense.currency}
-              tone={effect.tone}
-            />
-          </View>
-        )
-      ) : null}
+          ) : (
+            <>
+              <AppText tone="muted" variant="caption">
+                {effect.label}
+              </AppText>
+              <Money
+                amountMinor={Math.abs(expense.my_effect_minor)}
+                currency={expense.currency}
+                tone={effect.tone}
+              />
+            </>
+          )}
+          {convertedAmount ? (
+            <AppText
+              accessibilityLabel={ratesSentence(converted?.rates_date ?? "")}
+              tone="muted"
+              variant="caption"
+            >
+              {approximateMoney(
+                convertedAmount.amountMinor,
+                convertedAmount.currency
+              )}
+            </AppText>
+          ) : null}
+        </View>
+      )}
     </Pressable>
   )
 }

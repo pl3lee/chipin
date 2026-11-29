@@ -1,4 +1,5 @@
 import type {
+  ConvertedBalancesBody,
   FriendBalanceResponseBody,
   MoneyBody,
 } from "@/generated/api/model"
@@ -11,6 +12,7 @@ export type FriendBalanceClaim = {
 
 export type FriendBalanceLine = {
   balances: MoneyBody[]
+  converted: ConvertedBalancesBody | null
   groupId: string | null
   groupName: string | null
 }
@@ -43,6 +45,7 @@ export const friendBalanceLines = (
 ): FriendBalanceLine[] => {
   const groupLines = (body.groups ?? []).map((group) => ({
     balances: outstandingMoney(group.balances),
+    converted: group.converted ?? null,
     groupId: group.group_id,
     groupName: group.group_name,
   }))
@@ -50,6 +53,6 @@ export const friendBalanceLines = (
 
   return [
     ...groupLines.filter((line) => line.balances.length > 0),
-    { balances: direct, groupId: null, groupName: null },
+    { balances: direct, converted: null, groupId: null, groupName: null },
   ].filter((line) => line.balances.length > 0)
 }

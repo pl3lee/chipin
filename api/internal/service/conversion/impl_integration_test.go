@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainbalance "github.com/pl3lee/chipin/api/internal/domain/balance"
 	domainconversion "github.com/pl3lee/chipin/api/internal/domain/conversion"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
@@ -52,11 +53,12 @@ func (fixedGateway) GetRates(_ context.Context, base money.Currency) (domainfx.R
 }
 
 type fixture struct {
-	service  *conversionservice.ConversionServiceImpl
-	entries  *ledgerentriesrepo.LedgerEntryRepositoryImpl
-	expenses *expenserepo.ExpenseRepositoryImpl
-	queries  *sqlc.Queries
-	alex     domainuser.User
+	service    *conversionservice.ConversionServiceImpl
+	entries    *ledgerentriesrepo.LedgerEntryRepositoryImpl
+	expenses   *expenserepo.ExpenseRepositoryImpl
+	activities *activityrepo.ActivityRepositoryImpl
+	queries    *sqlc.Queries
+	alex       domainuser.User
 }
 
 func newFixture(t *testing.T) fixture {
@@ -75,11 +77,12 @@ func newFixture(t *testing.T) fixture {
 	seed(t, pool, ctx)
 
 	return fixture{
-		service:  service,
-		entries:  entries,
-		expenses: expenses,
-		queries:  queries,
-		alex:     domainuser.User{ID: alexID, Name: "Alex", DefaultCurrency: "USD"},
+		service:    service,
+		entries:    entries,
+		expenses:   expenses,
+		activities: activities,
+		queries:    queries,
+		alex:       domainuser.User{ID: alexID, Name: "Alex", DefaultCurrency: "USD"},
 	}
 }
 
@@ -181,12 +184,8 @@ func TestCreateDeleteAndRestoreMoveTheLedger(t *testing.T) {
 		"USD": {alexID: 0, beaID: 0},
 	}, nets(t, fixture))
 
-	unreadForBea, err := fixture.queries.CountUnreadActivities(ctx, pgUUID(beaID))
-	require.NoError(t, err)
-	require.Equal(t, int64(1), unreadForBea)
-	unreadForAlex, err := fixture.queries.CountUnreadActivities(ctx, pgUUID(alexID))
-	require.NoError(t, err)
-	require.Equal(t, int64(0), unreadForAlex)
+	require.Equal(t, int64(1), unreadCount(t, fixture, beaID))
+	require.Equal(t, int64(0), unreadCount(t, fixture, alexID))
 
 	found, err := fixture.service.Get(ctx, conversionservice.GetInput{Actor: fixture.alex, ConversionID: created.ID})
 	require.NoError(t, err)
@@ -196,14 +195,17 @@ func TestCreateDeleteAndRestoreMoveTheLedger(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed.Expenses, 3)
 	conversions := 0
+	primaryID := uuid.Nil
 	for _, expense := range listed.Expenses {
 		if expense.IsConversion() {
 			conversions++
+			primaryID = expense.ID
 			require.Equal(t, created.ID, expense.ConversionID)
 			require.Equal(t, domainexpense.KindConversion, expense.Kind)
 		}
 	}
 	require.Equal(t, 1, conversions)
+	requireActivity(t, feed(t, fixture, beaID), domainactivity.KindCurrencyConverted, primaryID)
 
 	expanded, err := fixture.expenses.ListExpenses(ctx, domainexpense.ListQuery{ActorUserID: alexID, GroupID: groupID, IncludeConversionLegs: true, Limit: 50})
 	require.NoError(t, err)
@@ -216,6 +218,9 @@ func TestCreateDeleteAndRestoreMoveTheLedger(t *testing.T) {
 		"EUR": {alexID: 400, beaID: -400},
 		"USD": {alexID: 500, beaID: -500},
 	}, nets(t, fixture))
+	require.Equal(t, int64(2), unreadCount(t, fixture, beaID))
+	require.Equal(t, int64(0), unreadCount(t, fixture, alexID))
+	requireActivity(t, feed(t, fixture, beaID), domainactivity.KindConversionDeleted, primaryID)
 
 	restored, err := fixture.service.Restore(ctx, conversionservice.DeleteInput{Actor: fixture.alex, ConversionID: created.ID})
 	require.NoError(t, err)
@@ -225,6 +230,43 @@ func TestCreateDeleteAndRestoreMoveTheLedger(t *testing.T) {
 		"EUR": {alexID: 0, beaID: 0},
 		"USD": {alexID: 0, beaID: 0},
 	}, nets(t, fixture))
+	require.Equal(t, int64(3), unreadCount(t, fixture, beaID))
+	require.Equal(t, int64(0), unreadCount(t, fixture, alexID))
+	requireActivity(t, feed(t, fixture, beaID), domainactivity.KindConversionRestored, primaryID)
+
+	_, err = fixture.service.Restore(ctx, conversionservice.DeleteInput{Actor: fixture.alex, ConversionID: created.ID})
+	require.NoError(t, err)
+	require.Len(t, feed(t, fixture, beaID), 3)
+}
+
+func unreadCount(t *testing.T, fixture fixture, personID uuid.UUID) int64 {
+	t.Helper()
+
+	count, err := fixture.queries.CountUnreadActivities(context.Background(), pgUUID(personID))
+	require.NoError(t, err)
+
+	return count
+}
+
+func feed(t *testing.T, fixture fixture, personID uuid.UUID) []domainactivity.FeedItem {
+	t.Helper()
+
+	page, err := fixture.activities.ListFeed(context.Background(), domainactivity.FeedQuery{UserID: personID, Limit: 10})
+	require.NoError(t, err)
+
+	return page.Items
+}
+
+// requireActivity checks the newest feed item is one conversion activity, so the
+// feed keeps the undo and the restore next to the conversion itself.
+func requireActivity(t *testing.T, items []domainactivity.FeedItem, kind domainactivity.Kind, primaryID uuid.UUID) {
+	t.Helper()
+
+	require.NotEmpty(t, items)
+	require.Equal(t, kind, items[0].Kind)
+	require.Equal(t, primaryID, items[0].ExpenseID)
+	require.Equal(t, "CAD", items[0].Payload.Currency)
+	require.Equal(t, "Converted to CAD", items[0].Payload.ExpenseDescription)
 }
 
 func pgUUID(value uuid.UUID) pgtype.UUID {

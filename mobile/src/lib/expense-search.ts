@@ -6,7 +6,7 @@ import type {
 
 import { formatShortDate } from "./date"
 
-export type ExpenseKind = "" | "expense" | "payment"
+export type ExpenseKind = "" | "conversion" | "expense" | "payment"
 
 export type ExpenseSearchFilters = {
   category: string
@@ -53,8 +53,8 @@ const stringParam = (params: ExpenseSearchRouteParams, key: string): string => {
   return (first ?? "").trim()
 }
 
-const isKind = (value: string): value is Exclude<ExpenseKind, ""> =>
-  value === "expense" || value === "payment"
+export const isKind = (value: string): value is Exclude<ExpenseKind, ""> =>
+  value === "conversion" || value === "expense" || value === "payment"
 
 export const parseExpenseSearchParams = (
   params: ExpenseSearchRouteParams
@@ -118,6 +118,7 @@ export type ExpenseFilterNames = {
 }
 
 const KIND_LABELS: Readonly<Record<Exclude<ExpenseKind, "">, string>> = {
+  conversion: "Conversions",
   expense: "Expenses",
   payment: "Payments",
 }

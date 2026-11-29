@@ -12,7 +12,7 @@ import { PersonRow } from "@/components/people/person-row"
 import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { useGetV1Balances, useGetV1Friends } from "@/generated/api/client"
-import type { MoneyBody } from "@/generated/api/model"
+import type { FriendBalanceBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { outstandingMoney } from "@/lib/friend-balance"
@@ -26,10 +26,10 @@ export default function FriendsScreen() {
   const balancesQuery = useGetV1Balances()
 
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
-  const balancesByPerson = new Map<string, readonly MoneyBody[]>(
+  const balancesByPerson = new Map<string, FriendBalanceBody>(
     (successData(balancesQuery.data?.data)?.friends ?? []).map((line) => [
       line.person.id,
-      line.balances ?? [],
+      line,
     ])
   )
   const error = friendsQuery.error
@@ -83,7 +83,10 @@ export default function FriendsScreen() {
             <View key={friend.id}>
               {index > 0 ? <Divider /> : null}
               <PersonRow
-                balances={outstandingMoney(balancesByPerson.get(friend.id))}
+                balances={outstandingMoney(
+                  balancesByPerson.get(friend.id)?.balances
+                )}
+                converted={balancesByPerson.get(friend.id)?.converted}
                 email={friend.email}
                 onPress={() => router.push(`/friend/${friend.id}`)}
                 person={friend}

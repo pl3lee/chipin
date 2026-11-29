@@ -30,7 +30,7 @@ type LedgerEntryRepository interface {
 type ConversionRepository interface {
 	CreateConversion(ctx context.Context, conversion domainconversion.Conversion, legs []domainexpense.Expense, record domainactivity.NewActivity) (domainconversion.Conversion, error)
 	GetConversion(ctx context.Context, conversionID uuid.UUID) (domainconversion.Conversion, error)
-	SetConversionDeleted(ctx context.Context, input domainconversion.Deletion) (domainconversion.Conversion, error)
+	SetConversionDeleted(ctx context.Context, input domainconversion.Deletion, record domainactivity.NewActivity) (domainconversion.Conversion, error)
 }
 
 type FXGateway interface {
@@ -81,5 +81,6 @@ type GetInput struct {
 
 type DeleteInput struct {
 	Actor        domainuser.User
+	ViaAgent     bool
 	ConversionID uuid.UUID
 }

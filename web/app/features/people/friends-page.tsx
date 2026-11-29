@@ -7,6 +7,8 @@ import { EmptyState } from "~/components/empty-state"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
+import { ApproxAmount } from "~/features/conversion/approx-amount"
+import { toConvertedAmount } from "~/features/conversion/conversion"
 import { outstandingBalances } from "~/features/friend/friend"
 import { AddFriendDialog } from "~/features/people/add-friend-dialog"
 import { useGetV1Balances, useGetV1Friends } from "~/generated/api/client"
@@ -19,7 +21,7 @@ export function FriendsPage() {
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const balances = successData(balancesQuery.data?.data)?.friends ?? []
   const balancesByPerson = new Map(
-    balances.map((line) => [line.person.id, line.balances ?? []])
+    balances.map((line) => [line.person.id, line])
   )
 
   return (
@@ -64,9 +66,8 @@ export function FriendsPage() {
       ) : (
         <ul className="mt-6 border-border border-t">
           {friends.map((friend) => {
-            const active = outstandingBalances(
-              balancesByPerson.get(friend.id) ?? []
-            )
+            const line = balancesByPerson.get(friend.id)
+            const active = outstandingBalances(line?.balances)
 
             return (
               <li className="border-border/70 border-b" key={friend.id}>
@@ -101,6 +102,9 @@ export function FriendsPage() {
                         />
                       ))
                     )}
+                    <ApproxAmount
+                      converted={toConvertedAmount(line?.converted)}
+                    />
                   </span>
                 </Link>
               </li>

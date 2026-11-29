@@ -105,6 +105,7 @@ describe("homeFigures", () => {
       netMinor: -95179,
       oweMinor: 116652,
       owedMinor: 21473,
+      ratesDate: "2026-11-26",
     })
     expect(figures.rows.map((row) => row.currency)).toEqual(["USD", "EUR"])
     expect(figures.mixedCurrencies).toBe(true)

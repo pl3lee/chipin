@@ -89,6 +89,38 @@ export type FormatMoneyOptions = {
   signDisplay?: Intl.NumberFormatOptions["signDisplay"]
 }
 
+type CurrencyDisplay = "narrowSymbol" | "symbol"
+
+const displayCache = new Map<string, CurrencyDisplay>()
+
+const currencyPart = (currencyCode: string, display: CurrencyDisplay) =>
+  new Intl.NumberFormat("en-US", {
+    currency: currencyCode,
+    currencyDisplay: display,
+    style: "currency",
+  })
+    .formatToParts(0)
+    .find((part) => part.type === "currency")?.value ?? currencyCode
+
+// Dollar currencies other than the US one share the narrow "$", which is
+// ambiguous next to an amount in USD, so they use their "CA$"-style symbol.
+const defaultCurrencyDisplay = (currencyCode: string): CurrencyDisplay => {
+  const cached = displayCache.get(currencyCode)
+  if (cached) {
+    return cached
+  }
+
+  const display =
+    currencyCode !== DEFAULT_CURRENCY &&
+    currencyPart(currencyCode, "narrowSymbol") ===
+      currencyPart(DEFAULT_CURRENCY, "narrowSymbol")
+      ? "symbol"
+      : "narrowSymbol"
+  displayCache.set(currencyCode, display)
+
+  return display
+}
+
 export const formatMoney = (
   amountMinor: number,
   currency: string,
@@ -99,7 +131,8 @@ export const formatMoney = (
 
   return new Intl.NumberFormat(options.locale ?? "en-US", {
     currency: currencyCode,
-    currencyDisplay: options.currencyDisplay ?? "narrowSymbol",
+    currencyDisplay:
+      options.currencyDisplay ?? defaultCurrencyDisplay(currencyCode),
     maximumFractionDigits: exponent,
     minimumFractionDigits: exponent,
     signDisplay: options.signDisplay ?? "auto",

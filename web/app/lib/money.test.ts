@@ -83,4 +83,10 @@ describe("formatMoney", () => {
   it("accepts a sign display option", () => {
     expect(formatMoney(1234, "USD", { signDisplay: "always" })).toBe("+$12.34")
   })
+
+  it("spells out a dollar currency that is not USD", () => {
+    expect(formatMoney(1234, "USD")).toBe("$12.34")
+    expect(formatMoney(1234, "CAD")).toBe("CA$12.34")
+    expect(formatMoney(1234, "EUR")).toBe("€12.34")
+  })
 })

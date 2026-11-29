@@ -27,6 +27,11 @@ import {
   SheetTitle,
 } from "~/components/ui/sheet"
 import { Skeleton } from "~/components/ui/skeleton"
+import {
+  convertedAtRates,
+  ratesDateLabel,
+} from "~/features/conversion/conversion"
+import { ConversionDetail } from "~/features/conversion/conversion-detail"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
 import { SPLIT_METHOD_SENTENCE } from "~/features/expense-editor/editor-state"
 import { useOptionalSettleUp } from "~/features/settle-up/settle-up-context"
@@ -181,6 +186,12 @@ export function ExpenseDetailSheet({
               Close
             </Button>
           </div>
+        ) : expense.kind === "conversion" && expense.conversion_id ? (
+          <ConversionDetail
+            conversionId={expense.conversion_id}
+            meId={me?.id ?? ""}
+            onClose={onClose}
+          />
         ) : (
           <ExpenseDetail
             expense={expense}
@@ -353,6 +364,32 @@ function ExpenseDetail({
             </span>
           ) : null}
         </div>
+        {!isPayment && expense.converted ? (
+          <p
+            className="flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground text-sm"
+            title={convertedAtRates(expense.converted.rates_date)}
+          >
+            <span aria-hidden>≈</span>
+            <Money
+              amountMinor={expense.converted.total_minor}
+              currency={expense.converted.currency}
+              tone="muted"
+            />
+            <span>total</span>
+            <span aria-hidden>·</span>
+            <span>your share</span>
+            <span aria-hidden>≈</span>
+            <Money
+              amountMinor={expense.converted.my_share_minor}
+              currency={expense.converted.currency}
+              tone="muted"
+            />
+            <span className="sr-only">
+              , converted at rates of{" "}
+              {ratesDateLabel(expense.converted.rates_date)}
+            </span>
+          </p>
+        ) : null}
         {deleted ? (
           <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
             <span className="text-destructive">

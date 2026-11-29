@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip"
+import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { CreateGroupDialog } from "~/features/groups/create-group-dialog"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
@@ -177,6 +178,7 @@ function PersonRow({ entry }: { entry: HomePerson }) {
               </span>
             ))}
           </span>
+          <ApproxAmount className="mt-0.5 block" converted={entry.converted} />
           {entry.via.length > 0 ? (
             <span className="mt-0.5 block text-muted-foreground text-xs">
               via {entry.via.join(", ")}

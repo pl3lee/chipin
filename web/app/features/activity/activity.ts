@@ -23,6 +23,12 @@ export type ActivityEffect = {
   label: "you borrowed" | "you lent" | "you paid" | "you received"
 }
 
+const CONVERSION_KINDS: ReadonlySet<string> = new Set([
+  "conversion_deleted",
+  "conversion_restored",
+  "currency_converted",
+])
+
 const plain = (text: string): ActivitySegment => ({ text })
 const strong = (text: string): ActivitySegment => ({ emphasis: true, text })
 
@@ -52,6 +58,16 @@ const withGroup = (segments: ActivitySegment[], activity: ActivityBody) => {
 
 const actorSegments = (activity: ActivityBody, meId: string) =>
   isMe(activity, meId) ? plain("You") : strong(actorName(activity, meId))
+
+const conversionScope = (activity: ActivityBody): ActivitySegment[] => {
+  const group = groupName(activity)
+  const target = activity.payload.currency
+
+  return [
+    ...(group ? [strong(group), plain(" balances")] : [plain("balances")]),
+    ...(target ? [plain(" to "), strong(target)] : []),
+  ]
+}
 
 const paymentAmount = (payload: ActivityPayloadBody) => {
   if (payload.total_minor === undefined || !payload.currency) {
@@ -182,6 +198,20 @@ const activitySegments = (
         ],
         activity
       )
+    case "currency_converted":
+      return [actor, plain(" converted "), ...conversionScope(activity)]
+    case "conversion_deleted":
+      return [
+        actor,
+        plain(" undid the conversion of "),
+        ...conversionScope(activity),
+      ]
+    case "conversion_restored":
+      return [
+        actor,
+        plain(" restored the conversion of "),
+        ...conversionScope(activity),
+      ]
     case "reminder_sent":
       return [
         actor,
@@ -213,7 +243,12 @@ export const activityEffect = (
     return null
   }
 
-  if (activity.kind === "expense_deleted") {
+  // A conversion moves balances instead of spending, so it has no effect to
+  // report.
+  if (
+    activity.kind === "expense_deleted" ||
+    CONVERSION_KINDS.has(activity.kind)
+  ) {
     return null
   }
 

@@ -134,6 +134,10 @@ export default function ActivityScreen() {
     if (!target) {
       return
     }
+    if (target.kind === "conversion") {
+      router.push(`/conversion/expense/${target.id}`)
+      return
+    }
     if (target.kind === "expense") {
       router.push(`/expense/${target.id}`)
       return

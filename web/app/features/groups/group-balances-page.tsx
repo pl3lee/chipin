@@ -27,7 +27,9 @@ export function GroupBalancesPage() {
       <div className="mt-6 grid gap-8">
         <GroupBalances
           balances={balances}
+          defaultCurrency={group.default_currency}
           groupId={groupId}
+          groupName={group.name}
           meId={me.id}
           onRecordPayment={(personId) => settleUp.open({ groupId, personId })}
         />

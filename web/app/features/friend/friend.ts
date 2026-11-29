@@ -1,3 +1,7 @@
+import {
+  type ConvertedAmount,
+  toConvertedAmount,
+} from "~/features/conversion/conversion"
 import type {
   FriendBalanceResponseBody,
   MoneyBody,
@@ -5,6 +9,7 @@ import type {
 
 export type FriendBalanceLine = {
   balances: MoneyBody[]
+  converted: ConvertedAmount | null
   groupId: string | null
   groupName: string | null
 }
@@ -44,6 +49,7 @@ export const friendBalanceLines = (
 ): FriendBalanceLine[] => {
   const lines = (body.groups ?? []).map((group) => ({
     balances: outstandingBalances(group.balances),
+    converted: toConvertedAmount(group.converted),
     groupId: group.group_id,
     groupName: group.group_name,
   }))
@@ -51,6 +57,6 @@ export const friendBalanceLines = (
 
   return [
     ...lines.filter((line) => line.balances.length > 0),
-    { balances: direct, groupId: null, groupName: null },
+    { balances: direct, converted: null, groupId: null, groupName: null },
   ].filter((line) => line.balances.length > 0)
 }

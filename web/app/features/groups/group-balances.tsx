@@ -1,11 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Bell, HandCoins } from "lucide-react"
+import { ArrowLeftRight, Bell, HandCoins } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
+import { ApproxAmount } from "~/features/conversion/approx-amount"
+import {
+  type ConvertedAmount,
+  holdsConvertibleBalance,
+  toConvertedAmount,
+} from "~/features/conversion/conversion"
+import { ConvertDialog } from "~/features/conversion/convert-dialog"
 import { usePostV1Reminders } from "~/generated/api/client"
 import type { GroupBalancesResponseBody } from "~/generated/api/model"
 import { displayName } from "~/lib/person-name"
@@ -20,15 +27,19 @@ import { groupErrorMessage } from "./group-error"
 
 export type GroupBalancesProps = {
   balances: GroupBalancesResponseBody | null
+  defaultCurrency: string
   groupId: string
+  groupName: string
   meId: string
   onRecordPayment: (personId: string) => void
 }
 
 function MemberBalances({
+  converted,
   isMe,
   totals,
 }: {
+  converted: ConvertedAmount | null
   isMe: boolean
   totals: CurrencyTotal[]
 }) {
@@ -64,6 +75,7 @@ function MemberBalances({
           </span>
         )
       })}
+      <ApproxAmount converted={converted} />
     </span>
   )
 }
@@ -146,13 +158,16 @@ function DebtRow({
 
 export function GroupBalances({
   balances,
+  defaultCurrency,
   groupId,
+  groupName,
   meId,
   onRecordPayment,
 }: GroupBalancesProps) {
   const queryClient = useQueryClient()
   const remindMutation = usePostV1Reminders()
   const [remindingId, setRemindingId] = useState<string | null>(null)
+  const [convertOpen, setConvertOpen] = useState(false)
   const members = balances?.members ?? []
   const debts = toDebtLines(balances?.debts)
   const simplified = balances?.simplified ?? true
@@ -175,9 +190,21 @@ export function GroupBalances({
   return (
     <div className="grid gap-8">
       <section>
-        <h2 className="font-heading font-semibold text-lg tracking-tight">
-          Balances
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading font-semibold text-lg tracking-tight">
+            Balances
+          </h2>
+          {holdsConvertibleBalance(members, defaultCurrency) ? (
+            <Button
+              onClick={() => setConvertOpen(true)}
+              size="sm"
+              variant="outline"
+            >
+              <ArrowLeftRight />
+              Convert balances to one currency
+            </Button>
+          ) : null}
+        </div>
         <ul className="mt-2 divide-y divide-dashed divide-border">
           {members.map((member) => {
             const isMe = member.person.id === meId
@@ -197,6 +224,7 @@ export function GroupBalances({
                   {displayName(member.person, meId)}
                 </span>
                 <MemberBalances
+                  converted={toConvertedAmount(member.converted)}
                   isMe={isMe}
                   totals={memberNet(members, member.person.id)}
                 />
@@ -236,6 +264,14 @@ export function GroupBalances({
           </ul>
         )}
       </section>
+
+      <ConvertDialog
+        defaultCurrency={defaultCurrency}
+        meId={meId}
+        onClose={() => setConvertOpen(false)}
+        open={convertOpen}
+        scope={{ groupId, name: groupName }}
+      />
     </div>
   )
 }

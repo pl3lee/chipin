@@ -115,13 +115,17 @@ func (s *ConversionServiceImpl) Delete(ctx context.Context, input DeleteInput) (
 		return Conversion{}, domainconversion.ErrConversionDeleted
 	}
 	now := s.now()
+	record, err := deletionActivity(input, stored, domainactivity.KindConversionDeleted, now)
+	if err != nil {
+		return Conversion{}, err
+	}
 	updated, err := s.conversionRepository.SetConversionDeleted(ctx, domainconversion.Deletion{
 		ActorUserID:  input.Actor.ID,
 		ConversionID: stored.ID,
 		Deleted:      true,
 		DeletedAt:    now,
 		UpdatedAt:    now,
-	})
+	}, record)
 	if err != nil {
 		return Conversion{}, fmt.Errorf("delete conversion: %w", err)
 	}
@@ -137,11 +141,16 @@ func (s *ConversionServiceImpl) Restore(ctx context.Context, input DeleteInput) 
 	if stored.DeletedAt.IsZero() {
 		return s.present(ctx, stored)
 	}
+	now := s.now()
+	record, err := deletionActivity(input, stored, domainactivity.KindConversionRestored, now)
+	if err != nil {
+		return Conversion{}, err
+	}
 	updated, err := s.conversionRepository.SetConversionDeleted(ctx, domainconversion.Deletion{
 		ActorUserID:  input.Actor.ID,
 		ConversionID: stored.ID,
-		UpdatedAt:    s.now(),
-	})
+		UpdatedAt:    now,
+	}, record)
 	if err != nil {
 		return Conversion{}, fmt.Errorf("restore conversion: %w", err)
 	}
@@ -359,7 +368,7 @@ func conversionLegs(
 	conversionID uuid.UUID,
 	now time.Time,
 ) ([]domainexpense.Expense, uuid.UUID, error) {
-	description := fmt.Sprintf("Converted to %s", planned.Target)
+	description := conversionDescription(planned.Target)
 	legs := make([]domainexpense.Expense, 0, len(planned.Entries))
 	primaryID := uuid.Nil
 	for _, entry := range planned.Entries {
@@ -439,7 +448,7 @@ func conversionActivity(
 		recipients = append(recipients, leg.PersonID)
 	}
 	payload := domainactivity.Payload{
-		ExpenseDescription: fmt.Sprintf("Converted to %s", planned.Target),
+		ExpenseDescription: conversionDescription(planned.Target),
 		Currency:           planned.Target.String(),
 	}
 	if total := convertedTotal(planned); total != 0 {
@@ -457,6 +466,43 @@ func conversionActivity(
 		Recipients:  recipients,
 		CreatedAt:   now,
 	}
+}
+
+// deletionActivity announces an undo or a restore to everyone whose balance the
+// conversion moved, like the conversion itself does.
+func deletionActivity(
+	input DeleteInput,
+	stored domainconversion.Conversion,
+	kind domainactivity.Kind,
+	now time.Time,
+) (domainactivity.NewActivity, error) {
+	activityID, err := uuid.NewV7()
+	if err != nil {
+		return domainactivity.NewActivity{}, fmt.Errorf("new activity id: %w", err)
+	}
+	recipients := make([]uuid.UUID, 0, len(stored.Legs))
+	for _, leg := range stored.Legs {
+		recipients = append(recipients, leg.PersonID)
+	}
+
+	return domainactivity.NewActivity{
+		ID:          activityID,
+		ActorUserID: input.Actor.ID,
+		ViaAgent:    input.ViaAgent,
+		Kind:        kind,
+		GroupID:     stored.GroupID,
+		ExpenseID:   stored.PrimaryExpenseID,
+		Payload: domainactivity.Payload{
+			ExpenseDescription: conversionDescription(stored.Target),
+			Currency:           stored.Target.String(),
+		},
+		Recipients: recipients,
+		CreatedAt:  now,
+	}, nil
+}
+
+func conversionDescription(target money.Currency) string {
+	return fmt.Sprintf("Converted to %s", target)
 }
 
 func convertedTotal(planned domainconversion.Result) int64 {

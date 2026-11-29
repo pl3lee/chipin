@@ -1,0 +1,150 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { useRouter } from "expo-router"
+import { Alert, View } from "react-native"
+
+import { Button } from "@/components/button"
+import { ConversionLegs } from "@/components/conversion/conversion-legs"
+import { EmptyState } from "@/components/empty-state"
+import { ErrorNotice } from "@/components/error-notice"
+import { DeletedBanner } from "@/components/expense-detail/deleted-banner"
+import { ScreenHeader } from "@/components/header"
+import { Screen } from "@/components/screen"
+import { SkeletonList } from "@/components/skeleton"
+import { AppText } from "@/components/text"
+import {
+  useDeleteV1ConversionsByConversionId,
+  useGetV1ConversionsByConversionId,
+  useGetV1GroupsByGroupId,
+  useGetV1Me,
+  usePostV1ConversionsByConversionIdRestore,
+} from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
+import { conversionTitle, ratesLabel } from "@/lib/conversion"
+import { formatShortDate, formatTime } from "@/lib/date"
+import { describeError } from "@/lib/errors"
+import { displayName } from "@/lib/person"
+
+export function ConversionDetail({ conversionId }: { conversionId: string }) {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const meQuery = useGetV1Me()
+  const conversionQuery = useGetV1ConversionsByConversionId(conversionId)
+  const conversion = successData(conversionQuery.data?.data)
+  const groupQuery = useGetV1GroupsByGroupId(conversion?.group_id ?? "")
+  const group = successData(groupQuery.data?.data)
+  const remove = useDeleteV1ConversionsByConversionId()
+  const restore = usePostV1ConversionsByConversionIdRestore()
+
+  const me = successData(meQuery.data?.data)
+  const meId = me?.id ?? ""
+  const legs = conversion?.legs ?? []
+  const deleted = conversion !== null && conversion.deleted_at !== null
+  const other = legs.find((leg) => leg.person.id !== meId)?.person
+  const scope =
+    conversion?.group_id != null
+      ? group?.name
+      : conversion
+        ? `Direct with ${displayName(other, meId)}`
+        : undefined
+
+  const close = () => {
+    if (router.canGoBack()) {
+      router.back()
+      return
+    }
+    router.replace("/(tabs)")
+  }
+
+  const refresh = () => {
+    void Promise.all([conversionQuery.refetch(), meQuery.refetch()])
+  }
+
+  const undo = async () => {
+    try {
+      await remove.mutateAsync({ conversionId })
+      await queryClient.invalidateQueries()
+    } catch (caught) {
+      Alert.alert("Could not undo the conversion", describeError(caught))
+    }
+  }
+
+  const confirmUndo = () => {
+    Alert.alert(
+      "Undo this conversion?",
+      "Every balance goes back to the currencies it was in.",
+      [
+        { style: "cancel", text: "Keep it" },
+        { onPress: () => void undo(), style: "destructive", text: "Undo" },
+      ]
+    )
+  }
+
+  const bringBack = async () => {
+    try {
+      await restore.mutateAsync({ conversionId })
+      await queryClient.invalidateQueries()
+    } catch (caught) {
+      Alert.alert("Could not restore the conversion", describeError(caught))
+    }
+  }
+
+  return (
+    <Screen onRefresh={refresh} refreshing={conversionQuery.isFetching}>
+      <ScreenHeader
+        onBack={close}
+        subtitle={scope ?? undefined}
+        title={conversion ? conversionTitle(conversion.currency) : "Conversion"}
+      />
+
+      {conversionQuery.isLoading ? <SkeletonList rows={3} /> : null}
+
+      {!conversionQuery.isLoading && conversionQuery.error ? (
+        <ErrorNotice
+          message={describeError(conversionQuery.error)}
+          onRetry={refresh}
+        />
+      ) : null}
+
+      {!conversionQuery.isLoading && !conversion && !conversionQuery.error ? (
+        <EmptyState
+          actionLabel="Go back"
+          body="It may have been removed, or you no longer have access."
+          onAction={close}
+          title="Conversion not found."
+        />
+      ) : null}
+
+      {conversion ? (
+        <>
+          <View style={{ gap: 8 }}>
+            <ConversionLegs legs={legs} meId={meId} />
+            <AppText tone="muted" variant="small">
+              {ratesLabel(conversion.rates_date)}
+            </AppText>
+          </View>
+
+          <AppText tone="muted" variant="caption">
+            {displayName(conversion.created_by, meId, "Someone")} converted on{" "}
+            {formatShortDate(conversion.created_at)} at{" "}
+            {formatTime(conversion.created_at)}
+          </AppText>
+
+          {deleted ? (
+            <DeletedBanner
+              message="This conversion was undone."
+              onRestore={() => void bringBack()}
+              restoring={restore.isPending}
+            />
+          ) : (
+            <Button
+              label="Undo conversion"
+              loading={remove.isPending}
+              onPress={confirmUndo}
+              variant="destructive"
+            />
+          )}
+        </>
+      ) : null}
+    </Screen>
+  )
+}

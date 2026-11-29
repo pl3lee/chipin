@@ -89,6 +89,30 @@ export type FormatMoneyOptions = {
   signDisplay?: Intl.NumberFormatOptions["signDisplay"]
 }
 
+const NARROW_DOLLAR = "$"
+
+// Intl gives every dollar currency the narrow symbol "$", so a converted CAD
+// amount would read as USD; those currencies use their full symbol (CA$, A$)
+// while everything else keeps the narrow one (€, £, ฿).
+const defaultCurrencyDisplay = (
+  currencyCode: string,
+  locale: string
+): Intl.NumberFormatOptions["currencyDisplay"] => {
+  if (currencyCode === DEFAULT_CURRENCY) {
+    return "narrowSymbol"
+  }
+
+  const narrow = new Intl.NumberFormat(locale, {
+    currency: currencyCode,
+    currencyDisplay: "narrowSymbol",
+    style: "currency",
+  })
+    .formatToParts(0)
+    .find((part) => part.type === "currency")?.value
+
+  return narrow === NARROW_DOLLAR ? "symbol" : "narrowSymbol"
+}
+
 export const formatMoney = (
   amountMinor: number,
   currency: string,
@@ -96,10 +120,12 @@ export const formatMoney = (
 ): string => {
   const exponent = minorExponent(currency)
   const currencyCode = normalizeCurrency(currency)
+  const locale = options.locale ?? "en-US"
 
-  return new Intl.NumberFormat(options.locale ?? "en-US", {
+  return new Intl.NumberFormat(locale, {
     currency: currencyCode,
-    currencyDisplay: options.currencyDisplay ?? "narrowSymbol",
+    currencyDisplay:
+      options.currencyDisplay ?? defaultCurrencyDisplay(currencyCode, locale),
     maximumFractionDigits: exponent,
     minimumFractionDigits: exponent,
     signDisplay: options.signDisplay ?? "auto",

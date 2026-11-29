@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { HandCoins, Repeat, RotateCcw } from "lucide-react"
+import { ArrowLeftRight, HandCoins, Repeat, RotateCcw } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link, useLocation } from "react-router"
 import { toast } from "sonner"
@@ -7,6 +7,8 @@ import { toast } from "sonner"
 import { CategoryIcon } from "~/components/category-icon"
 import { Money } from "~/components/money"
 import { Button } from "~/components/ui/button"
+import { ApproxAmount } from "~/features/conversion/approx-amount"
+import { expenseConvertedAmount } from "~/features/conversion/conversion"
 import { expenseEffect } from "~/features/expenses/expense-effect"
 import { usePostV1ExpensesByExpenseIdRestore } from "~/generated/api/client"
 import type { Expense } from "~/generated/api/model"
@@ -105,6 +107,29 @@ export function ExpenseRow({
     .filter(Boolean)
     .join(" · ")
 
+  if (expense.kind === "conversion") {
+    return (
+      <RowFrame deleted={deleted} expenseId={expense.id} href={href}>
+        <ArrowLeftRight className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span
+            className={cn(
+              "block truncate font-medium text-sm",
+              deleted && "text-muted-foreground line-through"
+            )}
+          >
+            {expense.description}
+          </span>
+          <span className="block truncate text-muted-foreground text-xs">
+            {context}
+          </span>
+        </span>
+      </RowFrame>
+    )
+  }
+
+  const converted = expenseConvertedAmount(expense.converted)
+
   if (expense.kind === "payment") {
     const [from, to] = expense.payers ?? []
     const receiver = expense.shares?.[0]
@@ -121,6 +146,9 @@ export function ExpenseRow({
           <span className="font-mono">
             {formatMoney(expense.total_minor, expense.currency)}
           </span>
+          {converted ? (
+            <ApproxAmount className="ml-1" converted={converted} />
+          ) : null}
           <span className="text-muted-foreground"> · {context}</span>
         </span>
       </RowFrame>
@@ -149,7 +177,12 @@ export function ExpenseRow({
         </span>
         <span className="block truncate text-muted-foreground text-xs">
           {payerNames(expense, meId)} paid{" "}
-          {formatMoney(expense.total_minor, expense.currency)} · {context}
+          {formatMoney(expense.total_minor, expense.currency)}
+          {converted ? (
+            <ApproxAmount className="ml-1" converted={converted} />
+          ) : null}
+          {" · "}
+          {context}
         </span>
       </span>
       {deleted || effect === null ? null : effect.tone === "muted" ? (
