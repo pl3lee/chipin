@@ -3,7 +3,7 @@ name: Settings - profile, recurring, export share sheet, agent keys, server
 tags: [settings]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: ".*, Settings"
+- tapOn: '(.*, )?Settings'
 - extendedWaitUntil:
     visible: "Dev User"
     timeout: 45000

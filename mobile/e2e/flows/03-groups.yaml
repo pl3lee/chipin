@@ -3,7 +3,7 @@ name: Groups list, create a group and delete it
 tags: [groups]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: ".*, Groups"
+- tapOn: '(.*, )?Groups'
 - extendedWaitUntil:
     visible: "Lisbon trip"
     timeout: 45000
@@ -29,8 +29,11 @@ tags: [groups]
 - assertVisible: "Travel, holidays and weekends away"
 - tapOn: "Search people to add to the group"
 - inputText: "Zoe"
-- tapOn: "Add Zoe"
-- assertVisible: "New placeholder"
+- extendedWaitUntil:
+    visible: "new placeholder"
+    timeout: 20000
+- tapOn: "new placeholder"
+- assertVisible: "Remove Zoe"
 - hideKeyboard
 - scrollUntilVisible:
     centerElement: true

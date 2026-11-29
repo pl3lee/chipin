@@ -42,7 +42,7 @@ tags: [connect]
 - assertVisible: "Overall.*"
 
 # Sign out, then sign in again with Continue.
-- tapOn: ".*, Settings"
+- tapOn: '(.*, )?Settings'
 - extendedWaitUntil:
     visible: "Dev User"
     timeout: 45000

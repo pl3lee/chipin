@@ -1,7 +1,7 @@
 appId: app.chipin.mobile
 ---
 # Settings → Change server, which signs out and forgets the origin.
-- tapOn: ".*, Settings"
+- tapOn: '(.*, )?Settings'
 - scrollUntilVisible:
     element:
       text: "Change server"

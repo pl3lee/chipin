@@ -3,7 +3,7 @@ name: Attach a receipt photo to an expense and open it again
 tags: [expenses]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: ".*, Groups"
+- tapOn: '(.*, )?Groups'
 - extendedWaitUntil:
     visible: "Lisbon trip"
     timeout: 45000

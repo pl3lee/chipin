@@ -3,7 +3,7 @@ name: Friends - add, detail, settle up by suggestion and manually, remind, remov
 tags: [people]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: ".*, Friends"
+- tapOn: '(.*, )?Friends'
 - extendedWaitUntil:
     visible: "Alex Chen"
     timeout: 45000
