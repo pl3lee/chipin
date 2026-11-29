@@ -166,6 +166,19 @@ Auth, API keys and agent registration:
 (`/auth.md`, `/.well-known/*`, `/agent/identity`, `/agent/identity/claim`, `/oauth2/token`,
 `/oauth2/revoke`). API key prefix `cik_`.
 
+### Server information
+
+- `GET /v1/server` (public, no auth, cacheable: `Cache-Control: public, max-age=300`) →
+  `{ "service": "chipin", "api_version": 1, "signup_mode": "open" | "invited",
+  "auth_providers": ["google"] }`. A client calls it before it trusts an address: a 200 whose
+  body parses with `service` `chipin` is a ChipIn server (a captive portal or a proxy also
+  answers 200, so the body decides), an `api_version` below the client's minimum means the
+  server is too old for it, and `signup_mode` says before sign-in whether a new account can be
+  created there. `api_version` is an integer that moves only when a client written for the
+  previous version can no longer work; a client accepts a server that reports a newer one.
+  `auth_providers` lists the sign-in methods the server offers, in display order. Today every
+  server offers `google`; a build that adds Apple or the reviewer login appends its entry.
+
 `Person` shape used everywhere:
 `{ "id", "name", "email" (nullable), "avatar_url", "is_placeholder" }`.
 `Money` shape: `{ "currency": "USD", "amount_minor": 1234 }`.

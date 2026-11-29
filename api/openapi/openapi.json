@@ -2604,6 +2604,50 @@
         ],
         "type": "object"
       },
+      "ServerInfoBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ServerInfoBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "api_version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "auth_providers": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "service": {
+            "type": "string"
+          },
+          "signup_mode": {
+            "enum": [
+              "open",
+              "invited"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "api_version",
+          "signup_mode",
+          "auth_providers"
+        ],
+        "type": "object"
+      },
       "SettleUpResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -7480,6 +7524,54 @@
             "description": "Error"
           }
         }
+      }
+    },
+    "/v1/server": {
+      "get": {
+        "operationId": "get-v1-server",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": {
+                      "api_version": 1,
+                      "auth_providers": [
+                        "google"
+                      ],
+                      "service": "chipin",
+                      "signup_mode": "open"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ServerInfoBody"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get v1 server"
       }
     },
     "/v1/settle-up": {

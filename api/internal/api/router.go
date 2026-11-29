@@ -29,6 +29,7 @@ import (
 	peopleapi "github.com/pl3lee/chipin/api/internal/api/people"
 	recurringapi "github.com/pl3lee/chipin/api/internal/api/recurring"
 	remindersapi "github.com/pl3lee/chipin/api/internal/api/reminders"
+	serverapi "github.com/pl3lee/chipin/api/internal/api/server"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
 	mcpserver "github.com/pl3lee/chipin/api/internal/mcp"
@@ -57,6 +58,7 @@ type Dependencies struct {
 
 func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	healthapi.RegisterRoutes(api)
+	serverapi.RegisterRoutes(api, cfg)
 	authapi.RegisterRoutesWithConfig(api, cfg, deps.AuthService)
 	apikeyapi.RegisterRoutes(api, deps.AuthService)
 	meapi.RegisterRoutes(api, deps.AuthService)

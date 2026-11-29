@@ -93,6 +93,7 @@ import type {
   RotateInviteResponseBody,
   SendReminderOutputBody,
   SendReminderRequestBody,
+  ServerInfoBody,
   SettleUpResponseBody,
   SignupResponseBody,
   UnreadCountResponseBody,
@@ -7185,6 +7186,126 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(mutationOptions, queryClient);
     }
     
+/**
+ * @summary Get v1 server
+ */
+export type getV1ServerResponse200 = {
+  data: ServerInfoBody
+  status: 200
+}
+
+export type getV1ServerResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1ServerResponseSuccess = (getV1ServerResponse200) & {
+  headers: Headers;
+};
+export type getV1ServerResponseError = (getV1ServerResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1ServerResponse = (getV1ServerResponseSuccess | getV1ServerResponseError)
+
+export const getGetV1ServerUrl = () => {
+
+
+  
+
+  return `/v1/server`
+}
+
+export const getV1Server = async ( options?: RequestInit): Promise<getV1ServerResponse> => {
+  
+  return customFetch<getV1ServerResponse>(getGetV1ServerUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1ServerQueryKey = () => {
+    return [
+    `/v1/server`
+    ] as const;
+    }
+
+    
+export const getGetV1ServerQueryOptions = <TData = Awaited<ReturnType<typeof getV1Server>>, TError = ErrorType<ErrorModel>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Server>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1ServerQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1Server>>> = ({ signal }) => getV1Server({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1Server>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1ServerQueryResult = NonNullable<Awaited<ReturnType<typeof getV1Server>>>
+export type GetV1ServerQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1Server<TData = Awaited<ReturnType<typeof getV1Server>>, TError = ErrorType<ErrorModel>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Server>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1Server>>,
+          TError,
+          Awaited<ReturnType<typeof getV1Server>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1Server<TData = Awaited<ReturnType<typeof getV1Server>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Server>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1Server>>,
+          TError,
+          Awaited<ReturnType<typeof getV1Server>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1Server<TData = Awaited<ReturnType<typeof getV1Server>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Server>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 server
+ */
+
+export function useGetV1Server<TData = Awaited<ReturnType<typeof getV1Server>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Server>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1ServerQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
 /**
  * @summary Get v1 settle up
  */
