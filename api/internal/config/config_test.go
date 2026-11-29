@@ -27,6 +27,30 @@ func TestLoadDefaultsToOpenSignup(t *testing.T) {
 	require.Empty(t, cfg.SignupAllowedEmails)
 }
 
+func TestLoadDefaultsTheFXFallbackSources(t *testing.T) {
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Equal(t, []string{
+		"https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies",
+		"https://latest.currency-api.pages.dev/v1/currencies",
+	}, cfg.FXFallbackBaseURLs)
+}
+
+func TestLoadDisablesTheFXFallbackWhenTheSettingIsEmpty(t *testing.T) {
+	t.Setenv("FX_FALLBACK_BASE_URL", "")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Empty(t, cfg.FXFallbackBaseURLs)
+}
+
+func TestLoadRejectsAnInvalidFXFallbackURL(t *testing.T) {
+	t.Setenv("FX_FALLBACK_BASE_URL", "https://cdn.example.com/v1/currencies,not-a-url")
+
+	_, err := Load()
+	require.Error(t, err)
+}
+
 func TestLoadRejectsInvalidSignupSettings(t *testing.T) {
 	t.Setenv("SIGNUP_MODE", "closed")
 	t.Setenv("SIGNUP_ALLOWED_EMAILS", "")

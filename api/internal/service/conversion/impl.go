@@ -2,7 +2,6 @@ package conversion
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -274,7 +273,10 @@ func (s *ConversionServiceImpl) plan(ctx context.Context, cache *rates.Cache, lo
 	for _, currency := range sourceCurrencies(debts, target) {
 		table, rateErr := cache.Table(ctx, currency)
 		if rateErr != nil {
-			return domainconversion.Result{}, fmt.Errorf("%w: %s to %s: %v", domainconversion.ErrRatesUnavailable, currency, target, rateErr)
+			return domainconversion.Result{}, fmt.Errorf("plan %s to %s: %w", currency, target, rateErr)
+		}
+		if _, ok := table.Quotes[target]; !ok {
+			return domainconversion.Result{}, fmt.Errorf("plan %s to %s: %w", currency, target, domainfx.NoRateError{Currency: target})
 		}
 		tables[currency] = table
 	}
@@ -284,10 +286,7 @@ func (s *ConversionServiceImpl) plan(ctx context.Context, cache *rates.Cache, lo
 	}
 	planned, err := domainconversion.Plan(debts, balances, target, tables)
 	if err != nil {
-		if errors.Is(err, domainfx.ErrRateNotFound) || errors.Is(err, domainfx.ErrInvalidRate) {
-			return domainconversion.Result{}, fmt.Errorf("%w: %v", domainconversion.ErrRatesUnavailable, err)
-		}
-		return domainconversion.Result{}, err
+		return domainconversion.Result{}, fmt.Errorf("plan conversion: %w", err)
 	}
 
 	return planned, nil

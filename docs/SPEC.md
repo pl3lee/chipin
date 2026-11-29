@@ -253,7 +253,9 @@ my owed share and my effect in my default currency, with the latest cached rates
 is the sum of my owed shares, `my_effect_minor` is the expense's `my_effect_minor` converted (it
 keeps that sign), and a row can show the converted value of the figure it shows. The label is
 approximate because the rate is not the expense date's. It is left out when the expense is
-already in my default currency or rates are unavailable; a read never fails because of FX.
+already in my default currency, when rates are unavailable, or when no source publishes its
+currency's rate; a read never fails because of FX, and one currency without a rate leaves the
+other rows' converted figures alone.
 
 `kind` is `expense`, `payment` or `conversion`. A conversion's ledger rows all carry the
 `conversion_id` of the conversion and its `rates_date`; lists show one item per conversion, the
@@ -299,7 +301,8 @@ Validation errors return 422 with Huma's error model; the `detail` names the rul
 - A row's `converted` is `{ currency, amount_minor, rates_date }`: the row's balance in my
   default currency, signed like the row's balances. It is present only when the row has a non-zero
   balance in at least one currency other than my default and the rates are available. One rates
-  fetch per currency per request serves every row.
+  fetch per currency per request serves every row, and a currency no source publishes costs its
+  own rows their figure without emptying the others'.
 - `GET /v1/groups/{id}/balances` → `{ members: [{ person, balances: [Money], converted }],
   debts: [{ from: Person, to: Person, currency, amount_minor }], simplified }`.
 - `GET /v1/friends/{person_id}/balance` → `{ person, balances: [Money], converted, groups:
@@ -316,15 +319,28 @@ Validation errors return 422 with Huma's error model; the `detail` names the rul
 - `GET /v1/groups/{id}/totals?date_from&date_to` → `{ totals: [{ currency, spent_minor,
   members: [{ person, paid_minor, share_minor }] }] }` (payments excluded).
 - `GET /v1/fx/rates?base=USD` → `{ base, date, rates: { "EUR": "0.9213" } }`. Gateway uses
-  `https://api.frankfurter.dev/v1/latest?base=…`, cached in Redis for 12 hours.
+  `https://api.frankfurter.dev/v1/latest?base=…`, cached in Redis for 12 hours. Frankfurter
+  publishes only the ECB currencies (it answers 404 for a base it does not know, such as TWD), so
+  `FX_FALLBACK_BASE_URL` names the sources that fill the rest, tried in order:
+  `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/…` and its
+  documented mirror `https://latest.currency-api.pages.dev/v1/currencies/…`. Their quotes are kept
+  exact, filtered to the codes ChipIn accepts, and cached under their own key for 12 hours. The
+  primary source wins where both publish a rate; the fallback answers only for the currencies
+  Frankfurter does not have. A Frankfurter outage is never served from the fallback: for the
+  currencies it publishes, an outage stays a temporary failure.
 
 ### Currency conversion endpoints
 
 - `GET /v1/conversions/preview?group_id|person_id&currency=CAD` → `{ currency, rates_date,
   legs: [{ person, from: [Money], to: Money }] }`: what each person's balance becomes, without
   writing. `from` is their net in each converted currency, `to` their resulting balance in the
-  target. 422 when the scope has no balance in a currency other than the target, 422 when rates
-  are unavailable, 404 for a group I am not in or a person I am not friends with.
+  target. 422 when the scope has no balance in a currency other than the target, 404 for a group I
+  am not in or a person I am not friends with. A rate no source publishes is a 422 whose detail
+  names the currency, because retrying never helps:
+  `"ChipIn has no exchange rate for TWD, so it cannot convert these balances."` A gateway that
+  cannot be reached is also a 422, with `"Exchange rates are unavailable right now. Try again
+  later."` A balance read never fails because of either: the rows held in a currency without a
+  rate lose their `converted` figure and every other row keeps theirs.
 - `POST /v1/conversions` `{ group_id? , person_id?, currency }` (exactly one of group_id and
   person_id) → `{ id, scope, group_id, currency, rates_date, created_by: Person, created_at,
   deleted_at, legs }` (201). Access follows recording a payment: a current group member, or one of

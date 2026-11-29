@@ -4,6 +4,7 @@ package rates
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
@@ -14,22 +15,31 @@ type Gateway interface {
 	GetRates(ctx context.Context, base money.Currency) (domainfx.Rates, error)
 }
 
-// Cache is the rate tables one request uses. A failed fetch makes every later
-// call fail fast, so a dead gateway costs one call, not one per row.
+// Cache is the rate tables one request uses. A currency no source publishes is
+// remembered on its own, so it costs one call and leaves every other currency
+// convertible; a gateway outage makes every later call fail fast.
 type Cache struct {
 	gateway Gateway
 	tables  map[money.Currency]domainfx.Rates
+	missing map[money.Currency]struct{}
 	failed  bool
 }
 
 func NewCache(gateway Gateway) *Cache {
-	return &Cache{gateway: gateway, tables: make(map[money.Currency]domainfx.Rates)}
+	return &Cache{
+		gateway: gateway,
+		tables:  make(map[money.Currency]domainfx.Rates),
+		missing: make(map[money.Currency]struct{}),
+	}
 }
 
 // Table returns one base currency's table, fetched at most once per request.
 func (c *Cache) Table(ctx context.Context, base money.Currency) (domainfx.Rates, error) {
 	if table, ok := c.tables[base]; ok {
 		return table, nil
+	}
+	if _, ok := c.missing[base]; ok {
+		return domainfx.Rates{}, domainfx.NoRateError{Currency: base}
 	}
 	if c.gateway == nil {
 		return domainfx.Rates{}, domainfx.ErrRatesUnavailable
@@ -39,6 +49,11 @@ func (c *Cache) Table(ctx context.Context, base money.Currency) (domainfx.Rates,
 	}
 	table, err := c.gateway.GetRates(ctx, base)
 	if err != nil {
+		var noRate domainfx.NoRateError
+		if errors.As(err, &noRate) {
+			c.missing[base] = struct{}{}
+			return domainfx.Rates{}, err
+		}
 		c.failed = true
 		return domainfx.Rates{}, fmt.Errorf("get %s rates: %w", base, err)
 	}

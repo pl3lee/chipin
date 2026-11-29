@@ -96,6 +96,50 @@ func TestRatesConvert(t *testing.T) {
 	}
 }
 
+func TestRatesMerged(t *testing.T) {
+	t.Parallel()
+
+	primary, err := fx.NewRates("CAD", "2026-11-27", map[money.Currency]string{"THB": "23.819"})
+	if err != nil {
+		t.Fatalf("NewRates() error = %v", err)
+	}
+	fallback, err := fx.NewRates("CAD", "2026-11-29", map[money.Currency]string{"THB": "23.8415713", "TWD": "23.14351508"})
+	if err != nil {
+		t.Fatalf("NewRates() error = %v", err)
+	}
+	otherBase, err := fx.NewRates("TWD", "2026-11-29", map[money.Currency]string{"CAD": "0.0425"})
+	if err != nil {
+		t.Fatalf("NewRates() error = %v", err)
+	}
+
+	tests := []struct {
+		name  string
+		other fx.Rates
+		want  fx.Rates
+	}{
+		{
+			name:  "keeps the primary quote and takes the missing one",
+			other: fallback,
+			want:  fx.Rates{Base: "CAD", Date: "2026-11-29", Quotes: map[money.Currency]string{"THB": "23.819", "TWD": "23.14351508"}},
+		},
+		{
+			name:  "ignores a table on another base",
+			other: otherBase,
+			want:  primary,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if diff := cmp.Diff(tt.want, primary.Merged(tt.other)); diff != "" {
+				t.Fatalf("Rates.Merged() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestNewRatesRejectsInvalidInput(t *testing.T) {
 	t.Parallel()
 

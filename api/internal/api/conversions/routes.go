@@ -5,6 +5,7 @@ package conversions
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -354,6 +355,7 @@ func optional(raw *string) string {
 }
 
 func mapError(ctx context.Context, err error) error {
+	var noRate domainfx.NoRateError
 	switch {
 	case errors.Is(err, domainconversion.ErrConversionNotFound):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "conversion not found")
@@ -365,11 +367,14 @@ func mapError(ctx context.Context, err error) error {
 		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, "this conversion is deleted; restore it first")
 	case errors.Is(err, domainconversion.ErrNothingToConvert):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "nothing to convert: every balance in this scope is already in the target currency")
+	case errors.As(err, &noRate):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, fmt.Sprintf("ChipIn has no exchange rate for %s, so it cannot convert these balances.", noRate.Currency))
+	case errors.Is(err, domainfx.ErrRateNotFound):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "ChipIn has no exchange rate for one of these currencies, so it cannot convert these balances.")
 	case errors.Is(err, domainconversion.ErrRatesUnavailable),
 		errors.Is(err, domainfx.ErrRatesUnavailable),
-		errors.Is(err, domainfx.ErrRateNotFound),
 		errors.Is(err, domainfx.ErrInvalidRate):
-		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "exchange rates for this conversion are unavailable right now; try again later")
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "Exchange rates are unavailable right now. Try again later.")
 	case errors.Is(err, domainconversion.ErrInvalidTarget):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "currency must be a three-letter ISO 4217 currency code")
 	case errors.Is(err, domainconversion.ErrInvalidScope):

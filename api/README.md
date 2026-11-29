@@ -44,6 +44,7 @@ default comes from `internal/config`:
 | `GOOGLE_AUTH_FAILURE_REDIRECT` | `http://localhost:5173/auth/callback` | Where a failed sign-in lands |
 | `UPLOAD_DIR` | `./data/uploads` | Receipt storage directory |
 | `FX_BASE_URL` | `https://api.frankfurter.dev` | Exchange-rate gateway root; rates are cached in Redis for 12 hours |
+| `FX_FALLBACK_BASE_URL` | `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies,https://latest.currency-api.pages.dev/v1/currencies` | Comma-separated sources tried in order for the currencies Frankfurter does not publish; empty switches the fallback off |
 | `AGENT_AUTH_REGISTRATION_TTL` | `24h` | Outer agent registration claim window |
 | `SIGNUP_MODE` | `open` | `open` lets any Google account sign up; `invited` only lets in people already added, people who follow an invite link, and the allow list |
 | `SIGNUP_ALLOWED_EMAILS` | empty | Comma-separated exact emails and `@domain` entries that may sign up when `SIGNUP_MODE=invited`; an invalid entry stops startup |
@@ -53,7 +54,10 @@ default comes from `internal/config`:
 
 When `OTEL_ENABLED=true`, the API installs OpenTelemetry providers and instruments the PostgreSQL
 and Redis clients. `FX_BASE_URL` is the exchange-rate gateway root; the API calls
-`<FX_BASE_URL>/v1/latest?base=...` and caches rates in Redis for 12 hours.
+`<FX_BASE_URL>/v1/latest?base=...` and caches rates in Redis for 12 hours. Frankfurter publishes
+only the ECB currencies, so `FX_FALLBACK_BASE_URL` lists the sources that answer for a base or a
+quote it does not have, called as `<URL>/<base>.min.json`; their tables are cached for 12 hours
+too. An empty value turns them off and leaves Frankfurter alone.
 
 ## Local Google OAuth
 

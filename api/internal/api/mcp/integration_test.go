@@ -110,7 +110,7 @@ func newServer(t *testing.T) *server {
 	peopleRepository := peoplerepo.NewPeopleRepository(queries)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
 	ledgerEntryRepository := ledgerentriesrepo.NewLedgerEntryRepository(queries)
-	fxGateway := fxgateway.NewFXGateway(cfg.FXBaseURL, redisClient, nil)
+	fxGateway := fxgateway.NewFXGateway(cfg.FXBaseURL, cfg.FXFallbackBaseURLs, redisClient, nil)
 	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, fxGateway)
 	insightsService := insightsservice.NewInsightsService(ledgerEntryRepository, fxGateway)
 	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)

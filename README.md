@@ -20,7 +20,8 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 - Receipt images and PDFs attached to an expense.
 - Comments on expenses, with comment counts and history.
 - Recurring expenses (weekly, biweekly, monthly, yearly) created by a background loop.
-- Multi-currency expenses with FX rates from Frankfurter: a converted total in your default
+- Multi-currency expenses with FX rates from Frankfurter, plus the fawazahmed0 currency-api for
+  the currencies Frankfurter does not publish (TWD and friends): a converted total in your default
   currency, a converted figure next to every multi-currency friend, group and member balance, and a
   recorded, undoable "convert balances to currency" action.
 - Simplified group debts, or pairwise debts when simplification is off.

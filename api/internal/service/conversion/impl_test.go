@@ -151,6 +151,61 @@ func TestPreviewDirectScopeKeepsTheOtherFriendsBalancesOut(t *testing.T) {
 	}, output.Legs)
 }
 
+func TestPreviewNamesTheCurrencyNoSourcePublishes(t *testing.T) {
+	t.Parallel()
+
+	service, entries, _, gateway := newTestService(t)
+	entries.EXPECT().GetGroup(mock.Anything, groupID).Return(domaingroup.Group{ID: groupID, Name: "Flat"}, nil)
+	entries.EXPECT().ListGroupMembers(mock.Anything, groupID).Return([]domainuser.User{alex, bea}, nil)
+	entries.EXPECT().ListEntriesByGroup(mock.Anything, groupID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-000000030006", groupID, "TWD",
+			[]split.Payer{payer(alexID, 1000)}, []split.Share{share(beaID, 1000)}),
+	}, nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("TWD")).
+		Return(domainfx.Rates{}, domainfx.NoRateError{Currency: "TWD"}).Once()
+
+	_, err := service.Preview(context.Background(), Input{Actor: alex, GroupID: groupID, Currency: "CAD"})
+	var noRate domainfx.NoRateError
+	require.ErrorAs(t, err, &noRate)
+	require.Equal(t, money.Currency("TWD"), noRate.Currency)
+}
+
+func TestPreviewNamesTheTargetCurrencyTheTableHasNoQuoteFor(t *testing.T) {
+	t.Parallel()
+
+	service, entries, _, gateway := newTestService(t)
+	entries.EXPECT().GetGroup(mock.Anything, groupID).Return(domaingroup.Group{ID: groupID, Name: "Flat"}, nil)
+	entries.EXPECT().ListGroupMembers(mock.Anything, groupID).Return([]domainuser.User{alex, bea}, nil)
+	entries.EXPECT().ListEntriesByGroup(mock.Anything, groupID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-000000030007", groupID, "USD",
+			[]split.Payer{payer(alexID, 1000)}, []split.Share{share(beaID, 1000)}),
+	}, nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("USD")).
+		Return(domainfx.Rates{Base: "USD", Date: "2026-11-19", Quotes: map[money.Currency]string{"EUR": "0.9213"}}, nil).Once()
+
+	_, err := service.Preview(context.Background(), Input{Actor: alex, GroupID: groupID, Currency: "CAD"})
+	var noRate domainfx.NoRateError
+	require.ErrorAs(t, err, &noRate)
+	require.Equal(t, money.Currency("CAD"), noRate.Currency)
+}
+
+func TestPreviewReportsAGatewayOutage(t *testing.T) {
+	t.Parallel()
+
+	service, entries, _, gateway := newTestService(t)
+	entries.EXPECT().GetGroup(mock.Anything, groupID).Return(domaingroup.Group{ID: groupID, Name: "Flat"}, nil)
+	entries.EXPECT().ListGroupMembers(mock.Anything, groupID).Return([]domainuser.User{alex, bea}, nil)
+	entries.EXPECT().ListEntriesByGroup(mock.Anything, groupID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-000000030008", groupID, "USD",
+			[]split.Payer{payer(alexID, 1000)}, []split.Share{share(beaID, 1000)}),
+	}, nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("USD")).
+		Return(domainfx.Rates{}, domainfx.ErrRatesUnavailable).Once()
+
+	_, err := service.Preview(context.Background(), Input{Actor: alex, GroupID: groupID, Currency: "CAD"})
+	require.ErrorIs(t, err, domainfx.ErrRatesUnavailable)
+}
+
 func TestPreviewRejectsAnEmptyScope(t *testing.T) {
 	t.Parallel()
 

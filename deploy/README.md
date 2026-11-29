@@ -74,6 +74,7 @@ cp .env.web.example .env.web
 | `GOOGLE_AUTH_FAILURE_REDIRECT` | `https://chipin.example.com/auth/callback` |
 | `UPLOAD_DIR` | `/data/uploads` (the `uploads` volume) |
 | `FX_BASE_URL` | `https://api.frankfurter.dev` |
+| `FX_FALLBACK_BASE_URL` | comma-separated rate sources tried in order, `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies,https://latest.currency-api.pages.dev/v1/currencies` by default. They supply the currencies Frankfurter does not publish, such as TWD. Empty switches the fallback off |
 | `SIGNUP_MODE` | `open`, or `invited` for a private server (recommended) |
 | `SIGNUP_ALLOWED_EMAILS` | empty, or comma-separated exact emails and `@domain` entries |
 | `LOCAL_AUTH_BYPASS` | `false` (must stay false when `APP_ENV=production`) |

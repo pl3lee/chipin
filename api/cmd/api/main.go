@@ -143,7 +143,7 @@ func run(ctx context.Context, cfg config.Config) error {
 
 	peopleRepository := peoplerepo.NewPeopleRepository(queries)
 	ledgerEntryRepository := ledgerentriesrepo.NewLedgerEntryRepository(queries)
-	fxGateway := fxgateway.NewFXGateway(cfg.FXBaseURL, redisClient, nil)
+	fxGateway := fxgateway.NewFXGateway(cfg.FXBaseURL, cfg.FXFallbackBaseURLs, redisClient, nil)
 	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, fxGateway)
 	insightsService := insightsservice.NewInsightsService(ledgerEntryRepository, fxGateway)
 	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)

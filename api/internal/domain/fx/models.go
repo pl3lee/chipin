@@ -49,6 +49,30 @@ func NewRates(base money.Currency, date string, quotes map[money.Currency]string
 	return Rates{Base: base, Date: date, Quotes: validated}, nil
 }
 
+// Merged returns the table with every quote of other that r lacks, so the
+// primary source's rates win and the fallback only fills what it does not
+// publish. A table on another base is ignored, and the date is the later of the
+// two, which is the latest table the merge uses.
+func (r Rates) Merged(other Rates) Rates {
+	if other.Base != r.Base {
+		return r
+	}
+	merged := Rates{Base: r.Base, Date: r.Date, Quotes: make(map[money.Currency]string, len(r.Quotes)+len(other.Quotes))}
+	for currency, quote := range r.Quotes {
+		merged.Quotes[currency] = quote
+	}
+	for currency, quote := range other.Quotes {
+		if _, ok := merged.Quotes[currency]; ok {
+			continue
+		}
+		merged.Quotes[currency] = quote
+	}
+	if other.Date > merged.Date {
+		merged.Date = other.Date
+	}
+	return merged
+}
+
 // Convert converts amountMinor from the table's base currency into target,
 // multiplying by the exact rate and rounding half away from zero to the
 // target currency's exponent.

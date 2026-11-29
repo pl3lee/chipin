@@ -2,8 +2,10 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -25,6 +27,7 @@ type Config struct {
 	GoogleAuthFailureRedirect string
 	UploadDir                 string
 	FXBaseURL                 string
+	FXFallbackBaseURLs        []string
 	AgentAuthRegistrationTTL  time.Duration
 	E2EAuthSecret             string
 	LocalAuthBypass           bool
@@ -71,6 +74,11 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("parse SIGNUP_ALLOWED_EMAILS: %w", err)
 	}
 
+	fxFallbackBaseURLs, err := parseBaseURLs("FX_FALLBACK_BASE_URL", getEnvAllowEmpty("FX_FALLBACK_BASE_URL", defaultFXFallbackBaseURLs))
+	if err != nil {
+		return Config{}, err
+	}
+
 	postgresDSN := getEnv("DATABASE_URL", "")
 	if postgresDSN == "" {
 		postgresDSN = fmt.Sprintf(
@@ -99,6 +107,7 @@ func Load() (Config, error) {
 		GoogleAuthFailureRedirect: getEnv("GOOGLE_AUTH_FAILURE_REDIRECT", "http://localhost:5173/auth/callback"),
 		UploadDir:                 getEnv("UPLOAD_DIR", "./data/uploads"),
 		FXBaseURL:                 getEnv("FX_BASE_URL", "https://api.frankfurter.dev"),
+		FXFallbackBaseURLs:        fxFallbackBaseURLs,
 		AgentAuthRegistrationTTL:  agentAuthRegistrationTTL,
 		E2EAuthSecret:             getEnv("E2E_AUTH_SECRET", ""),
 		LocalAuthBypass:           localAuthBypass,
@@ -108,8 +117,38 @@ func Load() (Config, error) {
 	}, nil
 }
 
+// FX fallback sources: the jsDelivr CDN first, then its documented mirror. The
+// key is emptied to switch the fallback off.
+const defaultFXFallbackBaseURLs = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies,https://latest.currency-api.pages.dev/v1/currencies"
+
+func parseBaseURLs(key string, raw string) ([]string, error) {
+	urls := make([]string, 0, 2)
+	for _, entry := range strings.Split(raw, ",") {
+		trimmed := strings.TrimRight(strings.TrimSpace(entry), "/")
+		if trimmed == "" {
+			continue
+		}
+		parsed, err := url.Parse(trimmed)
+		if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return nil, fmt.Errorf("%s must be comma-separated absolute http(s) URLs: %q", key, entry)
+		}
+		urls = append(urls, trimmed)
+	}
+
+	return urls, nil
+}
+
 func getEnv(key string, fallback string) string {
 	if value := os.Getenv(key); value != "" {
+		return value
+	}
+
+	return fallback
+}
+
+// getEnvAllowEmpty reads a setting that an empty value switches off.
+func getEnvAllowEmpty(key string, fallback string) string {
+	if value, ok := os.LookupEnv(key); ok {
 		return value
 	}
 
