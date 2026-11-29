@@ -66,7 +66,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: mobile/.derived-data/Build/Products/Release-iphonesimulator/ChipIn.app
-          key: ios-${{ hashFiles('mobile/package.json', 'pnpm-lock.yaml', 'mobile/app.config.ts', 'patches/**', 'mobile/src/**', 'mobile/assets/**') }}
+          key: ios-${{ hashFiles('.github/workflows/e2e-mobile.yml', 'mobile/package.json', 'pnpm-lock.yaml', 'mobile/app.config.ts', 'patches/**', 'mobile/src/**', 'mobile/assets/**') }}
 
       # Expo's Swift package asks for Swift tools 6.2, so the image's default
       # Xcode 16 is too old; `patches/expo-modules-jsi@58.0.24.patch` carries
@@ -100,7 +100,7 @@ jobs:
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ../.derived-data \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY=- \
             build
           echo "BUILD_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_STEP_SUMMARY"
 
@@ -243,7 +243,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
-          key: android-${{ hashFiles('mobile/package.json', 'pnpm-lock.yaml', 'mobile/app.config.ts', 'patches/**', 'mobile/src/**', 'mobile/assets/**') }}
+          key: android-${{ hashFiles('.github/workflows/e2e-mobile.yml', 'mobile/package.json', 'pnpm-lock.yaml', 'mobile/app.config.ts', 'patches/**', 'mobile/src/**', 'mobile/assets/**') }}
 
       - name: Install dependencies
         if: steps.apk.outputs.cache-hit != 'true'
