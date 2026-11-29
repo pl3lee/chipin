@@ -192,11 +192,12 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Recording a payment in a currency other than the default | The same form and endpoint as the covered payment; the currency selector is a plain select. |
 | Camera capture | Mobile only, recorded in `mobile/README.md` "Platform differences". |
 
-## Known data limitation
+## Converted amounts
 
-The seeded ledger has a TWD balance. The fixed FX server models Frankfurter, which does not publish
-TWD, and the API's `FX_FALLBACK_BASE_URL` is not read by the FX gateway. A request that needs the TWD
-table therefore fails that lookup, and the balance service's per-request rate cache then treats every
-later lookup in the same request as unavailable. Which rows show an `≈` converted amount can change
-from request to request, so the suite asserts converted amounts only where one currency table is
-involved (an EUR expense detail, a CAD direct balance, conversion previews).
+The FX stub answers both provider shapes the API reads: the Frankfurter shape for the currencies it
+publishes and the currency-api shape for TWD, which Frankfurter omits. The harness points
+`FX_FALLBACK_BASE_URL` at the stub's currency-api prefix, so every seeded row converts at the fixed
+`2026-01-15` rates: the dashboard reads "Overall, you owe $741.86" with $1,166.52 owed and $424.66
+owed to you, Alex Chen's row converts to about $460.65, Sam Rivera's to $371.21 and Priya Nair's JPY
+and TWD row to $30.00. The suite asserts those amounts, and `conversions.spec.ts` also checks a
+currency the stub does not publish (GBP), where the preview reports the rates as unavailable.

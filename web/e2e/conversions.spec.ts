@@ -156,7 +156,7 @@ test.describe("conversions", () => {
     await dialog.getByRole("button", { name: "Preview" }).click()
 
     await expect(dialog.getByRole("alert")).toContainText(
-      "exchange rates for this conversion are unavailable"
+      "ChipIn has no exchange rate for GBP"
     )
     await expect(
       dialog.getByRole("button", { name: "Convert to GBP" })

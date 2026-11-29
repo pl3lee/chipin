@@ -14,8 +14,10 @@ test.describe("home", () => {
     await openApp(page)
 
     const headline = page.getByRole("heading", { level: 1 })
-    await expect(headline).toContainText("Overall, you're owed CA$200.00")
-    await expect(headline).toContainText("you owe $1,106.52")
+    await expect(headline).toContainText("Overall, you owe $741.86")
+    const main = page.getByRole("main")
+    await expect(main).toContainText(/You owe\s*\$1,166\.52/)
+    await expect(main).toContainText(/you're owed\s*\$424\.66/)
 
     const rows = page
       .getByRole("listitem")
@@ -24,7 +26,7 @@ test.describe("home", () => {
 
     await expect(
       page.getByRole("link", {
-        name: /Alex Chen.*owes you CA\$200\.00 owes you €127\.73 you owe \$780\.31.* via Maple Street, Lisbon trip/,
+        name: /Alex Chen.*owes you CA\$200\.00 owes you €127\.73 you owe \$780\.31 approximately \$460\.65 converted at rates of 15 Jan 2026 via Maple Street, Lisbon trip/,
       })
     ).toBeVisible()
     await expect(
@@ -36,12 +38,12 @@ test.describe("home", () => {
 
     await expect(
       page.getByRole("link", {
-        name: /Sam Rivera.*owes you ฿600\.00 you owe \$386\.21.* via Sunday suppers/,
+        name: /Sam Rivera.*owes you ฿600\.00 you owe \$386\.21 approximately \$371\.21 converted at rates of 15 Jan 2026 via Sunday suppers/,
       })
     ).toBeVisible()
     await expect(
       page.getByRole("link", {
-        name: /Priya Nair.*owes you ¥2,400 owes you NT\$480\.00/,
+        name: /Priya Nair.*owes you ¥2,400 owes you NT\$480\.00 approximately \$30\.00 converted at rates of 15 Jan 2026/,
       })
     ).toBeVisible()
     await expect(
@@ -136,7 +138,7 @@ test.describe("home", () => {
     await openApp(page)
 
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "Overall, you're owed CA$200.00"
+      "Overall, you owe $741.86"
     )
     await expect(
       page.getByRole("listitem").filter({ hasText: "Alex Chen" })

@@ -30,7 +30,7 @@ test.describe("mobile", () => {
 
     await tabs.getByRole("link", { name: "Home" }).click()
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "Overall, you're owed"
+      "Overall, you owe $741.86"
     )
   })
 
