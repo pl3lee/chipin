@@ -520,8 +520,14 @@ export const expenseEditorReducer = (
       return markDirty({ ...state, notes: action.value })
     case "setRepeat":
       return markDirty({ ...state, repeat: action.repeat })
-    case "setPeople":
-      return markDirty(reconcile(state, action.personIds))
+    case "setPeople": {
+      const next = reconcile(state, action.personIds)
+      return markDirty(
+        state.splitMethod === "equal" || state.splitMethod === "itemized"
+          ? next
+          : { ...next, participants: prefillValues(next, state.splitMethod) }
+      )
+    }
     case "removePerson":
       return markDirty(
         reconcile(

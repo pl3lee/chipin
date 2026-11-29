@@ -541,6 +541,18 @@ describe("participants", () => {
 
     expect(second.participants.map((p) => p.value)).toEqual(["1", "3"])
   })
+  it("gives a person added to a shares split one share", () => {
+    const shares = expenseEditorReducer(stateFor(), {
+      method: "shares",
+      type: "setSplitMethod",
+    })
+    const next = expenseEditorReducer(shares, {
+      personIds: [me.id, sam.id, "p-ann"],
+      type: "setPeople",
+    })
+
+    expect(next.participants.map((p) => p.value)).toEqual(["1", "1", "1"])
+  })
 })
 
 describe("remainingToAssign", () => {
