@@ -141,7 +141,14 @@ flow_env=(
 	-e "CSV_PATH=$SUITE_DIR/fixtures/splitwise.csv"
 )
 
-if [ "$#" -gt 0 ]; then
+if [ -n "${E2E_MOBILE_FLOWS:-}" ]; then
+	# A comma-separated list keeps a CI debugging run short.
+	flows=()
+	IFS=',' read -r -a wanted <<<"$E2E_MOBILE_FLOWS"
+	for name in "${wanted[@]}"; do
+		flows+=("$SUITE_DIR/flows/${name%.yaml}.yaml")
+	done
+elif [ "$#" -gt 0 ]; then
 	flows=("$@")
 else
 	flows=()
@@ -207,7 +214,7 @@ for flow in "${flows[@]}"; do
 	while :; do
 		started_at=$(date +%s)
 		if run_with_timeout "$FLOW_TIMEOUT" bash -c \
-			'"$@" 2>&1 | tee "$0"' \
+			'set -o pipefail; "$@" 2>&1 | tee "$0"' \
 			"$out/maestro.log" "$MAESTRO" test "$flow" \
 			"${DEVICE_ARGS[@]}" \
 			"${flow_env[@]}" \

@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      flows:
+        description: Comma-separated flow names, empty runs the whole suite
+        required: false
+        type: string
 
 concurrency:
   group: e2e-mobile-${{ github.ref }}
@@ -17,11 +22,13 @@ concurrency:
 jobs:
   ios:
     name: iOS simulator
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     env:
-      MAESTRO_VERSION: 2.13.0
+      MAESTRO_VERSION: 2.6.1
       E2E_MOBILE_FLOW_TIMEOUT: 420
+      E2E_MOBILE_FLOWS: ${{ inputs.flows }}
+      MAESTRO_CLI_NO_ANALYTICS: "1"
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -64,9 +71,12 @@ jobs:
       # Expo's Swift package asks for Swift tools 6.2, so the image's default
       # Xcode 16 is too old for it. `patches/expo-modules-jsi@58.0.24.patch`
       # carries the upstream fix for the concurrency error Xcode 26 reports.
-      - name: Select the newest Xcode
+      # Expo builds SDK 58 in its own CI with this Xcode, and macOS 26 is the
+      # image that carries it.
+      - name: Select Xcode
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          sudo xcodebuild -runFirstLaunch
           xcodebuild -version
 
       - name: Generate the native project
@@ -89,14 +99,24 @@ jobs:
             build
           echo "BUILD_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
 
+      # The installer can exit green without a binary, so this checks it.
       - name: Install Maestro
         run: |
-          curl -Ls "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          for attempt in 1 2 3; do
+            curl -Ls "https://get.maestro.mobile.dev" | MAESTRO_VERSION="$MAESTRO_VERSION" bash
+            if "$HOME/.maestro/bin/maestro" --version; then
+              echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+              exit 0
+            fi
+            [ "$attempt" = 3 ] && exit 1
+            rm -rf "$HOME/.maestro"
+            sleep 10
+          done
 
       - name: Boot a simulator and install the app
         run: |
-          device="$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')"
+          xcrun simctl erase all
+          device="$(xcrun simctl list devices available | grep -E "iPhone 1[6-9]|iPhone 2[0-9]" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')"
           echo "MAESTRO_UDID=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device" || true
           xcrun simctl bootstatus "$device"
@@ -150,8 +170,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      MAESTRO_VERSION: 2.13.0
+      # Maestro 2.5 and later replace TCP port forwarding with a direct adb
+      # socket that does not reach the emulator in CI, which is what hung the
+      # suite; Expo pins 2.4.0 on Android for the same reason.
+      MAESTRO_VERSION: 2.4.0
       E2E_MOBILE_FLOW_TIMEOUT: 420
+      E2E_MOBILE_FLOWS: ${{ inputs.flows }}
+      MAESTRO_CLI_NO_ANALYTICS: "1"
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -206,23 +231,37 @@ jobs:
 
       - name: Install Maestro
         run: |
-          curl -Ls "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          for attempt in 1 2 3; do
+            curl -Ls "https://get.maestro.mobile.dev" | MAESTRO_VERSION="$MAESTRO_VERSION" bash
+            if "$HOME/.maestro/bin/maestro" --version; then
+              echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+              exit 0
+            fi
+            [ "$attempt" = 3 ] && exit 1
+            rm -rf "$HOME/.maestro"
+            sleep 10
+          done
 
       - name: Run the Maestro suite on the emulator
         timeout-minutes: 45
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
-          api-level: 34
+          api-level: 36
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_7_pro
+          disk-size: 6G
           ram-size: 4096
           disable-animations: true
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell input keyevent 3
             adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
             adb push mobile/e2e/fixtures/splitwise.csv /sdcard/Download/splitwise.csv
+            adb push mobile/e2e/fixtures/receipt.png /sdcard/Pictures/receipt.png
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/receipt.png
             adb logcat -c
             started=$(date +%s)
             mobile/e2e/run.sh android || status=$?
