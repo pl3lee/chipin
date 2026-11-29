@@ -1717,6 +1717,25 @@ components:
         - owed_minor
         - value
       type: object
+    SignupResponseBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SignupResponseBody.json
+          format: uri
+          readOnly: true
+          type: string
+        mode:
+          description: Who may create an account on this server.
+          enum:
+            - open
+            - invited
+          type: string
+      required:
+        - mode
+      type: object
     SplitInput:
       additionalProperties: false
       properties:
@@ -2367,6 +2386,28 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Post v1 auth logout
+  /v1/auth/signup:
+    get:
+      operationId: get-v1-auth-signup
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  summary: Example response
+                  value:
+                    mode: open
+              schema:
+                $ref: "#/components/schemas/SignupResponseBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get v1 auth signup
   /v1/balances:
     get:
       operationId: get-v1-balances

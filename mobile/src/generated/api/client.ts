@@ -90,6 +90,7 @@ import type {
   SendReminderOutputBody,
   SendReminderRequestBody,
   SettleUpResponseBody,
+  SignupResponseBody,
   UnreadCountResponseBody,
   UpdateGroupRequestBody,
   UpdateMeRequestBody,
@@ -1522,6 +1523,126 @@ export const usePostV1AuthLogout = <TError = ErrorType<ErrorModel>,
       return useMutation(mutationOptions, queryClient);
     }
     
+/**
+ * @summary Get v1 auth signup
+ */
+export type getV1AuthSignupResponse200 = {
+  data: SignupResponseBody
+  status: 200
+}
+
+export type getV1AuthSignupResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1AuthSignupResponseSuccess = (getV1AuthSignupResponse200) & {
+  headers: Headers;
+};
+export type getV1AuthSignupResponseError = (getV1AuthSignupResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1AuthSignupResponse = (getV1AuthSignupResponseSuccess | getV1AuthSignupResponseError)
+
+export const getGetV1AuthSignupUrl = () => {
+
+
+  
+
+  return `/v1/auth/signup`
+}
+
+export const getV1AuthSignup = async ( options?: RequestInit): Promise<getV1AuthSignupResponse> => {
+  
+  return customFetch<getV1AuthSignupResponse>(getGetV1AuthSignupUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1AuthSignupQueryKey = () => {
+    return [
+    `/v1/auth/signup`
+    ] as const;
+    }
+
+    
+export const getGetV1AuthSignupQueryOptions = <TData = Awaited<ReturnType<typeof getV1AuthSignup>>, TError = ErrorType<ErrorModel>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthSignup>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1AuthSignupQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1AuthSignup>>> = ({ signal }) => getV1AuthSignup({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1AuthSignup>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1AuthSignupQueryResult = NonNullable<Awaited<ReturnType<typeof getV1AuthSignup>>>
+export type GetV1AuthSignupQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1AuthSignup<TData = Awaited<ReturnType<typeof getV1AuthSignup>>, TError = ErrorType<ErrorModel>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthSignup>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1AuthSignup>>,
+          TError,
+          Awaited<ReturnType<typeof getV1AuthSignup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1AuthSignup<TData = Awaited<ReturnType<typeof getV1AuthSignup>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthSignup>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1AuthSignup>>,
+          TError,
+          Awaited<ReturnType<typeof getV1AuthSignup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1AuthSignup<TData = Awaited<ReturnType<typeof getV1AuthSignup>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthSignup>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 auth signup
+ */
+
+export function useGetV1AuthSignup<TData = Awaited<ReturnType<typeof getV1AuthSignup>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthSignup>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1AuthSignupQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
 /**
  * @summary Get v1 balances
  */

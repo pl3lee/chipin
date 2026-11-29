@@ -102,7 +102,6 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 
 	humaAPI := humachi.New(router, apiConfig)
 	RegisterRoutes(humaAPI, cfg, deps)
-	authapi.RegisterSignupRoute(router, cfg)
 	agentauthapi.RegisterAgentRoutes(router, agentauthapi.NewAgentHandler(deps.AgentAuthService, cfg.PublicAppOrigin, agentauthapi.SupportedScopes))
 	mcpapi.RegisterRoutes(router, deps.AuthService, mcpserver.Services{
 		People:   deps.FriendsService,

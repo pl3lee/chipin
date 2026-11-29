@@ -2,12 +2,10 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/go-chi/chi/v5"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -68,6 +66,14 @@ type TestSessionOutput struct {
 	Body TestSessionResponseBody
 }
 
+type SignupResponseBody struct {
+	Mode domainuser.SignupMode `json:"mode" enum:"open,invited" doc:"Who may create an account on this server."`
+}
+
+type SignupOutput struct {
+	Body SignupResponseBody
+}
+
 func RegisterRoutes(api huma.API, authService sharedapi.AuthService) {
 	RegisterRoutesWithConfig(api, config.Config{}, authService)
 }
@@ -84,6 +90,9 @@ func registerRoutes(api huma.API, h Handler) {
 		Response: map[string]any{"status": "ok"},
 	}))
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/test/auth/session", Hidden: true}, h.testSession)
+	huma.Get(api, "/v1/auth/signup", h.signup, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
+		Response: map[string]any{"mode": "open"},
+	}))
 }
 
 func newHandler(cfg config.Config, authService sharedapi.AuthService) Handler {
@@ -155,26 +164,12 @@ func (h Handler) testSession(ctx context.Context, input *TestSessionInput) (*Tes
 	}}, nil
 }
 
+// signup tells the web app, before anyone is signed in, whether this server
+// makes accounts for everyone or only for invited people.
+func (h Handler) signup(_ context.Context, _ *struct{}) (*SignupOutput, error) {
+	return &SignupOutput{Body: SignupResponseBody{Mode: h.config.SignupMode.Resolved()}}, nil
+}
+
 func (h Handler) redirect(target string) *RedirectOutput {
 	return &RedirectOutput{Location: target}
-}
-
-type SignupResponseBody struct {
-	Mode domainuser.SignupMode `json:"mode"`
-}
-
-// RegisterSignupRoute answers the web app's mobile discovery document, which
-// needs the sign-up rule before anyone is signed in.
-func RegisterSignupRoute(router chi.Router, cfg config.Config) {
-	router.Get("/v1/auth/signup", func(w http.ResponseWriter, _ *http.Request) {
-		body, err := json.Marshal(SignupResponseBody{Mode: cfg.SignupMode.Resolved()})
-		if err != nil {
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			return
-		}
-
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(body)
-	})
 }

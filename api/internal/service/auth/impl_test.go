@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -316,6 +317,39 @@ func TestAuthServiceImpl_CreateTestSessionInvitedOnly(t *testing.T) {
 
 	_, err = service.CreateTestSession(ctx, CreateTestSessionInput{Email: "stranger@example.com"})
 	require.ErrorIs(t, err, domainuser.ErrSignupClosed)
+}
+
+func TestAuthServiceImpl_LoginWithGoogleInviteLookupFailureIsNotSignupClosed(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 7, 19, 12, 0, 0, 0, time.UTC)
+
+	userRepository := NewUserRepositoryMock(t)
+	userRepository.EXPECT().GetUserByGoogleSubject(mock.Anything, mock.Anything).
+		Return(domainuser.User{}, domainuser.ErrUserNotFound)
+	userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).
+		Return(domainuser.User{}, domainuser.ErrUserNotFound)
+
+	inviteRepository := NewInviteRepositoryMock(t)
+	inviteRepository.EXPECT().GetGroupByInviteToken(mock.Anything, "invite-token").
+		Return(domaingroup.Group{}, errors.New("invite lookup unavailable"))
+
+	service := &AuthServiceImpl{
+		userRepository:   userRepository,
+		inviteRepository: inviteRepository,
+		signupPolicy:     domainuser.SignupPolicy{Mode: domainuser.SignupModeInvited},
+		sessionTTL:       24 * time.Hour,
+		now:              func() time.Time { return now },
+	}
+
+	_, err := service.LoginWithGoogle(ctx, LoginWithGoogleInput{
+		GoogleSubject: "google-friend",
+		Email:         "friend@example.com",
+		InviteToken:   "invite-token",
+	})
+	require.Error(t, err)
+	require.NotErrorIs(t, err, domainuser.ErrSignupClosed)
 }
 
 func TestAuthServiceImpl_CreateTestSession(t *testing.T) {

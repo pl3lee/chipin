@@ -155,6 +155,8 @@ export * from './sendReminderRequestBody';
 export * from './settleUpResponseBody';
 export * from './settleUpResponseBodySuggestions';
 export * from './share';
+export * from './signupResponseBody';
+export * from './signupResponseBodyMode';
 export * from './splitInput';
 export * from './splitInputItems';
 export * from './splitInputParticipants';

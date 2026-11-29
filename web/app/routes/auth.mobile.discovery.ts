@@ -1,4 +1,7 @@
+import type { SignupResponseBody } from "~/generated/api/model"
 import { env } from "~/lib/env.server"
+
+type SignupMode = SignupResponseBody["mode"]
 
 type DiscoveryBody = {
   service: "chipin"
@@ -6,14 +9,8 @@ type DiscoveryBody = {
   signup: SignupMode
 }
 
-type SignupMode = "open" | "invited"
-
-type SignupBody = {
-  mode?: unknown
-}
-
 const readSignupMode = async (): Promise<SignupMode> => {
-  let body: SignupBody
+  let body: SignupResponseBody
   try {
     const response = await fetch(`${env.apiOrigin}/v1/auth/signup`, {
       headers: { Accept: "application/json" },
@@ -21,10 +18,8 @@ const readSignupMode = async (): Promise<SignupMode> => {
     if (!response.ok) {
       return "open"
     }
-    body = (await response.json()) as SignupBody
+    body = (await response.json()) as SignupResponseBody
   } catch {
-    // A server older than the sign-up rule has no such route and lets anyone
-    // sign up.
     return "open"
   }
 

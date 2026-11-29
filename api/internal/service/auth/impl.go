@@ -296,7 +296,12 @@ func (s *AuthServiceImpl) authorizeSignup(ctx context.Context, googleSubject, em
 	if exists || s.signupPolicy.AllowsNewAccount(email) {
 		return nil
 	}
-	if s.inviteIsCurrent(ctx, inviteToken) {
+
+	fromInvite, err := s.inviteIsCurrent(ctx, inviteToken)
+	if err != nil {
+		return err
+	}
+	if fromInvite {
 		return nil
 	}
 
@@ -327,23 +332,21 @@ func (s *AuthServiceImpl) accountExists(ctx context.Context, googleSubject, emai
 	return false, nil
 }
 
-func (s *AuthServiceImpl) inviteIsCurrent(ctx context.Context, inviteToken string) bool {
+func (s *AuthServiceImpl) inviteIsCurrent(ctx context.Context, inviteToken string) (bool, error) {
 	tokenValue := strings.TrimSpace(inviteToken)
 	if tokenValue == "" || s.inviteRepository == nil {
-		return false
+		return false, nil
 	}
 
 	group, err := s.inviteRepository.GetGroupByInviteToken(ctx, tokenValue)
 	if err == nil {
-		return !group.IsArchived()
+		return !group.IsArchived(), nil
 	}
 	if errors.Is(err, domaingroup.ErrInviteNotFound) || errors.Is(err, domaingroup.ErrGroupNotFound) {
-		return false
+		return false, nil
 	}
 
-	slog.WarnContext(ctx, "check invite token failed", "error", err.Error())
-
-	return false
+	return false, fmt.Errorf("check invite token: %w", err)
 }
 
 func (s *AuthServiceImpl) resolveGoogleAccount(ctx context.Context, candidate domainuser.User) (domainuser.User, error) {
