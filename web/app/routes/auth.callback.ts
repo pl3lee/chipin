@@ -8,10 +8,20 @@ import {
 import { clearOAuthState, getOAuthState } from "~/lib/oauth-state.server"
 import { clearSession, setSessionToken } from "~/lib/session.server"
 
-type SignInFailureCode = "google_auth_failed" | "signup_closed"
+type SignInFailureCode =
+  | "google_auth_failed"
+  | "apple_auth_failed"
+  | "signup_closed"
 
-const failureCode = (value: string | null): SignInFailureCode =>
-  value === "signup_closed" ? "signup_closed" : "google_auth_failed"
+const failureCode = (value: string | null): SignInFailureCode => {
+  if (value === "signup_closed") {
+    return "signup_closed"
+  }
+  if (value === "apple_auth_failed") {
+    return "apple_auth_failed"
+  }
+  return "google_auth_failed"
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const requestUrl = new URL(request.url)

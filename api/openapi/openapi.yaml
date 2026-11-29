@@ -2556,29 +2556,6 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Patch v1 auth API keys by API key ID
-  /v1/auth/apple/callback:
-    post:
-      requestBody:
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              contentMediaType: application/octet-stream
-              format: binary
-              type: string
-        required: true
-      responses:
-        "303":
-          description: See Other
-          headers:
-            Location:
-              schema:
-                type: string
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
   /v1/auth/apple/mobile:
     post:
       requestBody:

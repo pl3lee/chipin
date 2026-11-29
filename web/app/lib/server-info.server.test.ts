@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { offersAuthProvider, readServerInfo } from "./server-info.server"
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    headers: { "Content-Type": "application/json" },
+    status,
+  })
+
+const stubFetch = (response: Response | Error) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      response instanceof Error
+        ? Promise.reject(response)
+        : Promise.resolve(response)
+    )
+  )
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe("readServerInfo", () => {
+  it("reads the providers the server offers", async () => {
+    stubFetch(
+      jsonResponse({
+        api_version: 1,
+        auth_providers: ["google", "apple", "carrier-pigeon"],
+        service: "chipin",
+        signup_mode: "invited",
+      })
+    )
+
+    const serverInfo = await readServerInfo()
+
+    expect(serverInfo).toEqual({
+      authProviders: ["google", "apple"],
+      service: "chipin",
+      signupMode: "invited",
+    })
+    expect(offersAuthProvider(serverInfo, "apple")).toBe(true)
+  })
+
+  it("hides Apple on a server that only signs people in with Google", async () => {
+    stubFetch(
+      jsonResponse({
+        api_version: 1,
+        auth_providers: ["google"],
+        service: "chipin",
+        signup_mode: "open",
+      })
+    )
+
+    const serverInfo = await readServerInfo()
+
+    expect(offersAuthProvider(serverInfo, "apple")).toBe(false)
+    expect(offersAuthProvider(serverInfo, "google")).toBe(true)
+  })
+
+  it("falls back to Google when the server has no /v1/server", async () => {
+    stubFetch(jsonResponse({ detail: "not found" }, 404))
+
+    expect(await readServerInfo()).toEqual({
+      authProviders: ["google"],
+      service: "chipin",
+      signupMode: "open",
+    })
+  })
+
+  it("falls back to Google when the API cannot be reached", async () => {
+    stubFetch(new Error("connection refused"))
+
+    expect((await readServerInfo()).authProviders).toEqual(["google"])
+  })
+})
