@@ -3,16 +3,20 @@ package auth
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
+	"net/url"
 
 	"github.com/danielgtaylor/huma/v2"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainappleidentity "github.com/pl3lee/chipin/api/internal/domain/appleidentity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 )
 
 type Handler struct {
+	appleSignIn  appleSignInProtocol
 	authService  sharedapi.AuthService
 	config       config.Config
 	googleSignIn googleSignInProtocol
@@ -33,6 +37,37 @@ type LogoutOutput struct {
 type GoogleStartInput struct {
 	WebState string `query:"web_state"`
 	Invite   string `query:"invite"`
+}
+
+type AppleStartInput struct {
+	WebState string `query:"web_state"`
+	Invite   string `query:"invite"`
+}
+
+// AppleCallbackInput is Apple's form_post callback. Apple posts it as
+// application/x-www-form-urlencoded, which is not JSON, so the handler reads the
+// body itself.
+type AppleCallbackInput struct {
+	RawBody []byte `contentType:"application/x-www-form-urlencoded" doc:"Apple's form_post authorization response."`
+}
+
+type AppleMobileSignInRequestBody struct {
+	IdentityToken     string `json:"identity_token" doc:"The identity token of the Apple credential."`
+	AuthorizationCode string `json:"authorization_code" doc:"The authorization code of the same credential."`
+	Nonce             string `json:"nonce" doc:"The raw nonce the app generated; Apple's token carries its SHA-256."`
+	Name              string `json:"name,omitempty" doc:"The person's name, which Apple shares on the first authorization only."`
+}
+
+type AppleMobileSignInInput struct {
+	Body AppleMobileSignInRequestBody
+}
+
+type AppleMobileSignInResponseBody struct {
+	SessionToken string `json:"session_token"`
+}
+
+type AppleMobileSignInOutput struct {
+	Body AppleMobileSignInResponseBody
 }
 
 type GoogleCallbackInput struct {
@@ -86,6 +121,9 @@ func RegisterRoutesWithConfig(api huma.API, cfg config.Config, authService share
 func registerRoutes(api huma.API, h Handler) {
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/v1/auth/google/start", DefaultStatus: http.StatusFound}, h.googleStart)
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/v1/auth/google/callback", DefaultStatus: http.StatusFound}, h.googleCallback)
+	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/v1/auth/apple/start", DefaultStatus: http.StatusFound}, h.appleStart)
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/callback", DefaultStatus: http.StatusSeeOther}, h.appleCallback)
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/mobile", DefaultStatus: http.StatusOK}, h.appleMobileSignIn)
 	huma.Post(api, "/v1/auth/logout", h.logout, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{"status": "ok"},
 	}))
@@ -97,6 +135,7 @@ func registerRoutes(api huma.API, h Handler) {
 
 func newHandler(cfg config.Config, authService sharedapi.AuthService) Handler {
 	return Handler{
+		appleSignIn:  newAppleSignIn(cfg, authService),
 		authService:  authService,
 		config:       cfg,
 		googleSignIn: newGoogleSignIn(cfg, authService),
@@ -132,6 +171,50 @@ func (h Handler) googleCallback(ctx context.Context, input *GoogleCallbackInput)
 		Code:       input.Code,
 		OAuthError: input.OAuthError,
 	})), nil
+}
+
+func (h Handler) appleStart(_ context.Context, input *AppleStartInput) (*RedirectOutput, error) {
+	return h.redirect(h.appleSignIn.Begin(appleSignInStart{
+		WebState: input.WebState,
+		Invite:   input.Invite,
+	})), nil
+}
+
+func (h Handler) appleCallback(ctx context.Context, input *AppleCallbackInput) (*RedirectOutput, error) {
+	form, err := url.ParseQuery(string(input.RawBody))
+	if err != nil {
+		slog.Warn("apple sign-in callback body is not a form", "error", err.Error())
+		return h.redirect(h.appleSignIn.Complete(ctx, appleSignInCallback{})), nil
+	}
+
+	return h.redirect(h.appleSignIn.Complete(ctx, appleSignInCallback{
+		State:         form.Get("state"),
+		Code:          form.Get("code"),
+		IdentityToken: form.Get("id_token"),
+		User:          form.Get("user"),
+		Error:         form.Get("error"),
+	})), nil
+}
+
+func (h Handler) appleMobileSignIn(ctx context.Context, input *AppleMobileSignInInput) (*AppleMobileSignInOutput, error) {
+	result, err := h.appleSignIn.CompleteMobile(ctx, appleMobileSignInRequest{
+		IdentityToken:     input.Body.IdentityToken,
+		AuthorizationCode: input.Body.AuthorizationCode,
+		Nonce:             input.Body.Nonce,
+		Name:              input.Body.Name,
+	})
+	switch {
+	case err == nil:
+	case errors.Is(err, domainuser.ErrSignupClosed):
+		return nil, sharedapi.Forbidden(sharedapi.ErrorKeySignupClosed, "this server is invite-only")
+	case errors.Is(err, domainappleidentity.ErrInvalidAppleSubject), errors.Is(err, domainuser.ErrInvalidEmail):
+		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "invalid apple sign-in")
+	default:
+		slog.Warn("apple app sign-in failed", "error", err.Error())
+		return nil, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCredentials, "invalid apple sign-in")
+	}
+
+	return &AppleMobileSignInOutput{Body: AppleMobileSignInResponseBody(result)}, nil
 }
 
 func (h Handler) testSession(ctx context.Context, input *TestSessionInput) (*TestSessionOutput, error) {

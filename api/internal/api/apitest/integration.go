@@ -16,12 +16,14 @@ import (
 	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
+	appleidentityrepo "github.com/pl3lee/chipin/api/internal/repository/appleidentity"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
@@ -64,7 +66,23 @@ func (s *Server) Pool() *pgxpool.Pool {
 }
 
 type ServerOptions struct {
+	Apple           AppleOptions
 	LocalAuthBypass bool
+	SignupMode      domainuser.SignupMode
+}
+
+// AppleOptions points the server at a fake Apple identity service, so a test
+// can drive the whole Sign in with Apple flow without Apple.
+type AppleOptions struct {
+	BaseURL         string
+	BundleID        string
+	FailureRedirect string
+	KeyID           string
+	PrivateKey      string
+	RedirectURL     string
+	ServicesID      string
+	SuccessRedirect string
+	TeamID          string
 }
 
 type ServerOption func(*ServerOptions)
@@ -72,6 +90,18 @@ type ServerOption func(*ServerOptions)
 func WithLocalAuthBypass() ServerOption {
 	return func(options *ServerOptions) {
 		options.LocalAuthBypass = true
+	}
+}
+
+func WithSignupMode(mode domainuser.SignupMode) ServerOption {
+	return func(options *ServerOptions) {
+		options.SignupMode = mode
+	}
+}
+
+func WithApple(apple AppleOptions) ServerOption {
+	return func(options *ServerOptions) {
+		options.Apple = apple
 	}
 }
 
@@ -106,21 +136,43 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	t.Cleanup(func() { _ = redisClient.Close() })
 
 	cfg := config.Config{
-		AppEnv:          "test",
-		SessionTTL:      24 * time.Hour,
-		E2EAuthSecret:   IntegrationSecret,
-		LocalAuthBypass: options.LocalAuthBypass,
-		UploadDir:       t.TempDir(),
+		AppEnv:                    "test",
+		SessionTTL:                24 * time.Hour,
+		E2EAuthSecret:             IntegrationSecret,
+		LocalAuthBypass:           options.LocalAuthBypass,
+		SignupMode:                options.SignupMode,
+		AppleBaseURL:              options.Apple.BaseURL,
+		AppleBundleID:             options.Apple.BundleID,
+		AppleKeyID:                options.Apple.KeyID,
+		ApplePrivateKey:           options.Apple.PrivateKey,
+		AppleRedirectURL:          options.Apple.RedirectURL,
+		AppleServicesID:           options.Apple.ServicesID,
+		AppleTeamID:               options.Apple.TeamID,
+		GoogleAuthSuccessRedirect: options.Apple.SuccessRedirect,
+		GoogleAuthFailureRedirect: options.Apple.FailureRedirect,
+		UploadDir:                 t.TempDir(),
 	}
 	transactor := repositorydb.NewPgxTransactor(pool)
 	userRepository := userrepo.NewUserRepository(queries, transactor)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
 	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
+	appleIdentityRepository := appleidentityrepo.NewAppleIdentityRepository(queries, transactor)
+	appleClient := applegateway.NewClient(applegateway.Config{
+		BaseURL:       cfg.AppleBaseURL,
+		BundleID:      cfg.AppleBundleID,
+		KeyID:         cfg.AppleKeyID,
+		PrivateKeyPEM: cfg.ApplePrivateKey,
+		RedirectURL:   cfg.AppleRedirectURL,
+		ServicesID:    cfg.AppleServicesID,
+		TeamID:        cfg.AppleTeamID,
+	})
 	authSvc := authservice.NewAuthService(
 		userRepository,
 		apiKeyRepository,
 		sessionRepository,
 		nil,
+		appleIdentityRepository,
+		appleClient,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
 	)

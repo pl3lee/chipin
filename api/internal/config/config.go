@@ -25,6 +25,13 @@ type Config struct {
 	GoogleRedirectURL         string
 	GoogleAuthSuccessRedirect string
 	GoogleAuthFailureRedirect string
+	AppleBaseURL              string
+	AppleBundleID             string
+	AppleKeyID                string
+	ApplePrivateKey           string
+	AppleRedirectURL          string
+	AppleServicesID           string
+	AppleTeamID               string
 	UploadDir                 string
 	FXBaseURL                 string
 	FXFallbackBaseURLs        []string
@@ -105,15 +112,24 @@ func Load() (Config, error) {
 		GoogleRedirectURL:         getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/v1/auth/google/callback"),
 		GoogleAuthSuccessRedirect: getEnv("GOOGLE_AUTH_SUCCESS_REDIRECT", "http://localhost:5173/auth/callback"),
 		GoogleAuthFailureRedirect: getEnv("GOOGLE_AUTH_FAILURE_REDIRECT", "http://localhost:5173/auth/callback"),
-		UploadDir:                 getEnv("UPLOAD_DIR", "./data/uploads"),
-		FXBaseURL:                 getEnv("FX_BASE_URL", "https://api.frankfurter.dev"),
-		FXFallbackBaseURLs:        fxFallbackBaseURLs,
-		AgentAuthRegistrationTTL:  agentAuthRegistrationTTL,
-		E2EAuthSecret:             getEnv("E2E_AUTH_SECRET", ""),
-		LocalAuthBypass:           localAuthBypass,
-		OtelEnabled:               otelEnabled,
-		SignupMode:                signupMode,
-		SignupAllowedEmails:       signupAllowedEmails,
+		// Sign in with Apple stays off unless the team, key, private key,
+		// services ID and return URL are all set; the bundle ID is the app's.
+		AppleBaseURL:             getEnv("APPLE_BASE_URL", "https://appleid.apple.com"),
+		AppleBundleID:            getEnv("APPLE_BUNDLE_ID", "app.chipin.mobile"),
+		AppleKeyID:               getEnv("APPLE_KEY_ID", ""),
+		ApplePrivateKey:          getEnv("APPLE_PRIVATE_KEY", ""),
+		AppleRedirectURL:         getEnv("APPLE_REDIRECT_URL", ""),
+		AppleServicesID:          getEnv("APPLE_SERVICES_ID", ""),
+		AppleTeamID:              getEnv("APPLE_TEAM_ID", ""),
+		UploadDir:                getEnv("UPLOAD_DIR", "./data/uploads"),
+		FXBaseURL:                getEnv("FX_BASE_URL", "https://api.frankfurter.dev"),
+		FXFallbackBaseURLs:       fxFallbackBaseURLs,
+		AgentAuthRegistrationTTL: agentAuthRegistrationTTL,
+		E2EAuthSecret:            getEnv("E2E_AUTH_SECRET", ""),
+		LocalAuthBypass:          localAuthBypass,
+		OtelEnabled:              otelEnabled,
+		SignupMode:               signupMode,
+		SignupAllowedEmails:      signupAllowedEmails,
 	}, nil
 }
 

@@ -95,6 +95,8 @@ func newServer(t *testing.T) *server {
 		apiKeyRepository,
 		sessionRepository,
 		nil,
+		nil,
+		nil,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
 	)

@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
+	domainappleidentity "github.com/pl3lee/chipin/api/internal/domain/appleidentity"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -20,6 +21,20 @@ type UserRepository interface {
 
 type InviteRepository interface {
 	GetGroupByInviteToken(ctx context.Context, inviteToken string) (domaingroup.Group, error)
+}
+
+// AppleIdentityRepository stores the Sign in with Apple identities of a person
+// and the person each identity signs in.
+type AppleIdentityRepository interface {
+	GetUserByAppleSubject(ctx context.Context, input domainappleidentity.Identity) (domainuser.User, error)
+	ListAppleIdentitiesByUser(ctx context.Context, input domainappleidentity.Identity) ([]domainappleidentity.Identity, error)
+	ResolveAppleAccount(ctx context.Context, input domainappleidentity.ResolveInput) (domainappleidentity.Resolved, error)
+}
+
+// AppleTokenRevoker trades a stored Apple refresh token for the end of this
+// server's access to the person's Apple account.
+type AppleTokenRevoker interface {
+	RevokeRefreshToken(ctx context.Context, clientID string, refreshToken string) error
 }
 
 type APIKeyRepository interface {
@@ -56,10 +71,36 @@ type LoginWithGoogleInput struct {
 	InviteToken string
 }
 
-type LoginWithGoogleOutput struct {
+// LoginOutput is what every provider sign-in ends with: the person, their
+// session, and the token the client stores.
+type LoginOutput struct {
 	User         domainuser.User
 	Session      domainsession.Session
 	SessionToken string
+}
+
+type LoginWithGoogleOutput = LoginOutput
+
+type LoginWithAppleOutput = LoginOutput
+
+// LoginWithAppleInput is a verified Sign in with Apple authorization. Apple
+// sends the person's name only on the first authorization, and marks the address
+// it shares as private when the person hid it.
+type LoginWithAppleInput struct {
+	AppleSubject   string
+	Email          string
+	EmailVerified  bool
+	IsPrivateEmail bool
+	Name           string
+	ClientID       string
+	RefreshToken   string
+	// InviteToken is the group invite the sign-in followed, if any.
+	InviteToken string
+}
+
+// RevokeAppleIdentitiesInput is the person whose Apple access to cut.
+type RevokeAppleIdentitiesInput struct {
+	UserID uuid.UUID
 }
 
 type CreateTestSessionInput struct {
