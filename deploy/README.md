@@ -406,7 +406,10 @@ objects under `s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/`:
 
 Temporary files are removed on exit, every line is logged with a UTC timestamp
 to `logs/backup.log`, and any failure (`pg_dump`, `tar`, `aws s3 cp`) exits
-non-zero.
+non-zero. `backup.sh` pauses the `api` container while it dumps the database
+and archives the uploads, so the two objects describe the same moment, and
+unpauses it before the upload; the site answers 502 for those few seconds, and
+a failed backup unpauses it too.
 
 The API container runs as root and writes receipts with mode 0640, so the
 deploy user cannot read `data/uploads`. Both scripts stream the tar through a

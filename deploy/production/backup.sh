@@ -45,8 +45,19 @@ require BACKUP_S3_BUCKET
 [[ -d data/uploads ]] || die "data/uploads is missing; start the stack before backing it up"
 
 tmp_dir="$(mktemp -d)"
+api_paused=0
+
+unpause_api() {
+  if (( api_paused == 0 )); then
+    return 0
+  fi
+  docker compose unpause api
+  api_paused=0
+}
+
 cleanup() {
   local status=$?
+  unpause_api || log "WARN: api is still paused; run: docker compose unpause api"
   rm -rf "$tmp_dir"
   if (( status != 0 )); then
     log "FAILED: backup exited with status $status"
@@ -63,6 +74,11 @@ s3_uri() {
   printf 's3://%s/%s%s\n' "$BACKUP_S3_BUCKET" "$prefix" "$1"
 }
 
+# Pause the API so the database dump and the uploads archive agree.
+log "pausing api"
+docker compose pause api
+api_paused=1
+
 log "dumping the database to $dump_name"
 docker compose exec -T db pg_dump -U chipin -d chipin --format=custom > "$tmp_dir/$dump_name"
 
@@ -72,6 +88,9 @@ docker compose exec -T db pg_dump -U chipin -d chipin --format=custom > "$tmp_di
 # mode, and restore.sh puts them back the same way.
 log "archiving the uploads to $uploads_name"
 docker compose run --rm --no-deps -T --entrypoint tar api -C /data/uploads -czf - . > "$tmp_dir/$uploads_name"
+
+log "resuming api"
+unpause_api
 
 log "uploading $(s3_uri "$dump_name")"
 aws s3 cp "$tmp_dir/$dump_name" "$(s3_uri "$dump_name")" --only-show-errors
