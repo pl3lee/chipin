@@ -22,6 +22,7 @@ stop_datastores() {
 
 stop_process fx
 stop_process web
+stop_process api-invited
 stop_process api
 stop_datastores "$(cat "$RUN_DIR/platform" 2>/dev/null || uname -s)"
 log "stack stopped"

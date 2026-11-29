@@ -138,10 +138,13 @@ start_api() {
 	( cd "$ROOT_DIR/api" && go build -o "$BIN_DIR/api" ./cmd/api ) > "$LOG_DIR/api-build.log" 2>&1 ||
 		fail_with_log "building the API failed" "$LOG_DIR/api-build.log"
 
+	# APP_ENV=test enables POST /test/auth/session, the hidden route the suites
+	# use to sign a second person in; LOCAL_AUTH_BYPASS still applies because
+	# only APP_ENV=production refuses it.
 	(
 		cd "$ROOT_DIR/api"
 		exec env \
-			APP_ENV=development \
+			APP_ENV=test \
 			LOCAL_AUTH_BYPASS=true \
 			APP_ADDR="127.0.0.1:${E2E_API_PORT}" \
 			DATABASE_URL="$E2E_DATABASE_URL" \
@@ -154,6 +157,31 @@ start_api() {
 	) >> "$LOG_DIR/api.log" 2>&1 &
 	write_pid api "$!"
 	wait_for_http "${E2E_API_URL}/healthz" "API" 60 || fail_with_log "the API did not answer" "$LOG_DIR/api.log"
+}
+
+# The invite-only spec needs a server whose SIGNUP_MODE is invited. A second
+# process on the same database and Redis is cheaper than a second stack: it
+# shares the seeded people and only answers the sign-up questions.
+start_invited_api() {
+	log "starting the invite-only API on port ${E2E_INVITED_API_PORT}"
+	(
+		cd "$ROOT_DIR/api"
+		exec env \
+			APP_ENV=test \
+			SIGNUP_MODE=invited \
+			LOCAL_AUTH_BYPASS=true \
+			APP_ADDR="127.0.0.1:${E2E_INVITED_API_PORT}" \
+			DATABASE_URL="$E2E_DATABASE_URL" \
+			REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
+			FX_BASE_URL="$E2E_FX_URL" \
+			FX_FALLBACK_BASE_URL="$E2E_FX_URL" \
+			E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \
+			UPLOAD_DIR="$RUN_DIR/uploads-invited" \
+			"$BIN_DIR/api"
+	) >> "$LOG_DIR/api-invited.log" 2>&1 &
+	write_pid api-invited "$!"
+	wait_for_http "${E2E_INVITED_API_URL}/healthz" "invite-only API" 60 ||
+		fail_with_log "the invite-only API did not answer" "$LOG_DIR/api-invited.log"
 }
 
 start_web() {
@@ -232,6 +260,7 @@ main() {
 	run_migrations
 	seed_data
 	start_api
+	start_invited_api
 	start_web
 
 	local discovery
@@ -240,6 +269,7 @@ main() {
 	log "stack ready"
 	log "web     $E2E_WEB_URL (Android emulator: $E2E_ANDROID_WEB_URL)"
 	log "api     $E2E_API_URL"
+	log "invited $E2E_INVITED_API_URL"
 	log "fx      $E2E_FX_URL"
 	log "logs    $LOG_DIR"
 	log "stop    $E2E_DIR/down.sh"
