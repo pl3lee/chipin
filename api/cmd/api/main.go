@@ -152,7 +152,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway)
-	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository)
+	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, fxGateway)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 	exchangeService := csvexchangeservice.NewExchangeService(expenseRepository, groupService)

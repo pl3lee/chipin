@@ -10,7 +10,6 @@ import (
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainbalance "github.com/pl3lee/chipin/api/internal/domain/balance"
 	domainconversion "github.com/pl3lee/chipin/api/internal/domain/conversion"
-	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
@@ -28,7 +27,10 @@ type LedgerEntryRepository interface {
 }
 
 type ConversionRepository interface {
-	CreateConversion(ctx context.Context, conversion domainconversion.Conversion, legs []domainexpense.Expense, record domainactivity.NewActivity) (domainconversion.Conversion, error)
+	// CreateConversion runs build inside one transaction that holds the scope's
+	// conversion lock, so the balances build reads cannot move under it, then
+	// stores what build returns.
+	CreateConversion(ctx context.Context, scope domainconversion.ScopeRef, build domainconversion.BuildFunc) (domainconversion.Conversion, error)
 	GetConversion(ctx context.Context, conversionID uuid.UUID) (domainconversion.Conversion, error)
 	SetConversionDeleted(ctx context.Context, input domainconversion.Deletion, record domainactivity.NewActivity) (domainconversion.Conversion, error)
 }

@@ -1,3 +1,8 @@
+-- name: LockConversionScope :exec
+-- Serializes conversions of one scope so two of them cannot both move the same
+-- balances. The lock is held until the transaction ends.
+SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg(scope_key)::text, 0));
+
 -- name: CreateConversion :one
 INSERT INTO currency_conversions (
     id,

@@ -9,24 +9,39 @@ import (
 
 	"github.com/google/uuid"
 	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
+	"github.com/pl3lee/chipin/api/internal/domain/ledger"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	"github.com/pl3lee/chipin/api/internal/domain/split"
 )
 
-// Plan converts every net in nets other than the target currency into target.
-// rates holds one table per converted currency, based on that currency, as the
-// FX gateway quotes them. Each converted currency gets one entry that zeroes its
-// nets and the target gets one entry that hands every person the converted value
-// of their net, its rounding fixed by largest remainder and lower person id so
-// it stays zero-sum. A currency without a rate returns fx.ErrRateNotFound;
-// nothing to convert returns ErrNothingToConvert.
-func Plan(nets map[money.Currency]map[uuid.UUID]int64, target money.Currency, rates map[money.Currency]domainfx.Rates) (Result, error) {
+// Plan moves a scope's balances into target. debts is the pairwise view the
+// balance code shows for the scope, so each converted currency gets one entry
+// per debt that reverses it: the person who owes pays its amount and the person
+// who is owed takes it, which zeroes the nets and every pair at once.
+// targetBalances holds each person's existing balance in target, which the
+// converted value is added to. rates holds one table per converted currency,
+// based on that currency, as the FX gateway quotes them.
+//
+// The target currency gets one entry that hands every person the converted
+// value of their net, its rounding fixed by largest remainder and lower person
+// id so it stays zero-sum. A currency without a rate returns
+// fx.ErrRateNotFound; nothing to convert returns ErrNothingToConvert.
+func Plan(
+	debts []ledger.Debt,
+	targetBalances map[uuid.UUID]int64,
+	target money.Currency,
+	rates map[money.Currency]domainfx.Rates,
+) (Result, error) {
 	if !target.Valid() {
 		return Result{}, fmt.Errorf("%w: %q", ErrInvalidTarget, target)
 	}
-	sources := make([]money.Currency, 0, len(nets))
-	for currency, byPerson := range nets {
-		if currency != target && hasAmount(byPerson) {
+	byCurrency, err := debtsByCurrency(debts)
+	if err != nil {
+		return Result{}, err
+	}
+	sources := make([]money.Currency, 0, len(byCurrency))
+	for currency := range byCurrency {
+		if currency != target {
 			sources = append(sources, currency)
 		}
 	}
@@ -42,6 +57,7 @@ func Plan(nets map[money.Currency]map[uuid.UUID]int64, target money.Currency, ra
 		Table:  Table{Base: target, Quotes: make(map[money.Currency]string, len(sources))},
 	}
 	exact := make(map[uuid.UUID]*big.Rat)
+	sourceNets := make(map[money.Currency]map[uuid.UUID]int64, len(sources))
 	for _, currency := range sources {
 		table, ok := rates[currency]
 		if !ok || table.Base != currency {
@@ -55,11 +71,23 @@ func Plan(nets map[money.Currency]map[uuid.UUID]int64, target money.Currency, ra
 		if table.Date > result.Table.Date {
 			result.Table.Date = table.Date
 		}
-		entry, err := zeroingEntry(currency, nets[currency], table, target, exact)
-		if err != nil {
-			return Result{}, err
+		nets := make(map[uuid.UUID]int64, 2*len(byCurrency[currency]))
+		for _, debt := range byCurrency[currency] {
+			value, convertErr := table.Exact(debt.amount, target)
+			if convertErr != nil {
+				return Result{}, fmt.Errorf("convert %s %s: %w", currency, target, convertErr)
+			}
+			accumulate(exact, debt.from, new(big.Rat).Neg(value))
+			accumulate(exact, debt.to, value)
+			nets[debt.from] -= debt.amount
+			nets[debt.to] += debt.amount
+			result.Entries = append(result.Entries, Entry{
+				Currency: currency,
+				Payers:   []split.Payer{{PersonID: split.PersonID(debt.from.String()), PaidMinor: debt.amount}},
+				Shares:   []split.Share{{PersonID: split.PersonID(debt.to.String()), OwedMinor: debt.amount}},
+			})
 		}
-		result.Entries = append(result.Entries, entry)
+		sourceNets[currency] = nets
 	}
 
 	converted, err := fixRounding(exact)
@@ -69,50 +97,54 @@ func Plan(nets map[money.Currency]map[uuid.UUID]int64, target money.Currency, ra
 	if entry := convertedEntry(target, converted); entry != nil {
 		result.Entries = append(result.Entries, *entry)
 	}
-	result.Legs = buildLegs(nets, sources, target, converted)
+	result.Legs = buildLegs(sourceNets, sources, targetBalances, target, converted)
 
 	return result, nil
 }
 
-// zeroingEntry zeroes one currency's nets: the people with a negative net pay
-// it, the people with a positive net owe it. It also accumulates each person's
-// exact net in the target currency's minor units.
-func zeroingEntry(
-	currency money.Currency,
-	nets map[uuid.UUID]int64,
-	table domainfx.Rates,
-	target money.Currency,
-	exact map[uuid.UUID]*big.Rat,
-) (Entry, error) {
-	entry := Entry{Currency: currency}
-	for _, person := range sortedPeople(nets) {
-		net := nets[person]
-		if net == 0 {
+// pairDebt is one pairwise debt of the scope in a person's id space.
+type pairDebt struct {
+	from   uuid.UUID
+	to     uuid.UUID
+	amount int64
+}
+
+// debtsByCurrency groups the scope's debts by currency, each currency's debts
+// sorted by payer and then payee.
+func debtsByCurrency(debts []ledger.Debt) (map[money.Currency][]pairDebt, error) {
+	grouped := make(map[money.Currency][]pairDebt)
+	for _, item := range debts {
+		if item.AmountMinor <= 0 || item.From == item.To {
 			continue
 		}
-		value, err := table.Exact(net, target)
+		from, err := uuid.Parse(string(item.From))
 		if err != nil {
-			return Entry{}, fmt.Errorf("convert %s %s: %w", currency, target, err)
+			return nil, fmt.Errorf("parse debt person id: %w", err)
 		}
-		if accumulated, ok := exact[person]; ok {
-			accumulated.Add(accumulated, value)
-		} else {
-			exact[person] = value
+		to, err := uuid.Parse(string(item.To))
+		if err != nil {
+			return nil, fmt.Errorf("parse debt person id: %w", err)
 		}
-		if net < 0 {
-			entry.Payers = append(entry.Payers, split.Payer{
-				PersonID:  split.PersonID(person.String()),
-				PaidMinor: -net,
-			})
-			continue
-		}
-		entry.Shares = append(entry.Shares, split.Share{
-			PersonID:  split.PersonID(person.String()),
-			OwedMinor: net,
+		grouped[item.Currency] = append(grouped[item.Currency], pairDebt{from: from, to: to, amount: item.AmountMinor})
+	}
+	for _, currencyDebts := range grouped {
+		slices.SortFunc(currencyDebts, func(a, b pairDebt) int {
+			if c := strings.Compare(a.from.String(), b.from.String()); c != 0 {
+				return c
+			}
+			return strings.Compare(a.to.String(), b.to.String())
 		})
 	}
 
-	return entry, nil
+	return grouped, nil
+}
+
+func accumulate(exact map[uuid.UUID]*big.Rat, person uuid.UUID, value *big.Rat) {
+	if accumulated, ok := exact[person]; ok {
+		accumulated.Add(accumulated, value)
+		return
+	}
+	exact[person] = value
 }
 
 // fixRounding rounds every exact target value half away from zero, then moves
@@ -204,8 +236,9 @@ func convertedEntry(currency money.Currency, converted map[uuid.UUID]int64) *Ent
 }
 
 func buildLegs(
-	nets map[money.Currency]map[uuid.UUID]int64,
+	sourceNets map[money.Currency]map[uuid.UUID]int64,
 	sources []money.Currency,
+	targetBalances map[uuid.UUID]int64,
 	target money.Currency,
 	converted map[uuid.UUID]int64,
 ) []Leg {
@@ -213,14 +246,17 @@ func buildLegs(
 	for _, person := range sortedPeople(converted) {
 		from := make([]money.Money, 0, len(sources))
 		for _, currency := range sources {
-			if amount := nets[currency][person]; amount != 0 {
+			if amount := sourceNets[currency][person]; amount != 0 {
 				from = append(from, money.Money{Currency: currency, AmountMinor: amount})
 			}
+		}
+		if len(from) == 0 {
+			continue
 		}
 		legs = append(legs, Leg{
 			PersonID: person,
 			From:     from,
-			To:       money.Money{Currency: target, AmountMinor: nets[target][person] + converted[person]},
+			To:       money.Money{Currency: target, AmountMinor: targetBalances[person] + converted[person]},
 		})
 	}
 
@@ -242,14 +278,4 @@ func sortedPeople(amounts map[uuid.UUID]int64) []uuid.UUID {
 	})
 
 	return people
-}
-
-func hasAmount(amounts map[uuid.UUID]int64) bool {
-	for _, amount := range amounts {
-		if amount != 0 {
-			return true
-		}
-	}
-
-	return false
 }

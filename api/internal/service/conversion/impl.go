@@ -40,11 +40,15 @@ func NewConversionService(entryRepository LedgerEntryRepository, conversionRepos
 }
 
 func (s *ConversionServiceImpl) Preview(ctx context.Context, input Input) (PreviewOutput, error) {
-	loaded, err := s.loadScope(ctx, input.Actor, input.GroupID, input.PersonID)
+	loaded, err := s.scope(ctx, s.entryRepository, input.Actor, input.GroupID, input.PersonID)
 	if err != nil {
 		return PreviewOutput{}, err
 	}
-	planned, err := s.plan(ctx, rates.NewCache(s.fxGateway), loaded, input.Currency)
+	entries, err := s.readScope(ctx, s.entryRepository, loaded, input.Actor)
+	if err != nil {
+		return PreviewOutput{}, err
+	}
+	planned, err := s.plan(ctx, rates.NewCache(s.fxGateway), loaded, entries, input.Currency)
 	if err != nil {
 		return PreviewOutput{}, err
 	}
@@ -58,43 +62,66 @@ func (s *ConversionServiceImpl) Preview(ctx context.Context, input Input) (Previ
 
 func (s *ConversionServiceImpl) Create(ctx context.Context, input Input) (Conversion, error) {
 	now := s.now()
-	loaded, err := s.loadScope(ctx, input.Actor, input.GroupID, input.PersonID)
+	loaded, err := s.scope(ctx, s.entryRepository, input.Actor, input.GroupID, input.PersonID)
 	if err != nil {
 		return Conversion{}, err
 	}
-	planned, err := s.plan(ctx, rates.NewCache(s.fxGateway), loaded, input.Currency)
-	if err != nil {
-		return Conversion{}, err
-	}
-	conversionID, err := uuid.NewV7()
-	if err != nil {
-		return Conversion{}, fmt.Errorf("new conversion id: %w", err)
-	}
-	activityID, err := uuid.NewV7()
-	if err != nil {
-		return Conversion{}, fmt.Errorf("new activity id: %w", err)
-	}
-	entries, primaryID, err := conversionLegs(loaded, planned, input.Actor, conversionID, now)
-	if err != nil {
-		return Conversion{}, err
-	}
-	stored, err := s.conversionRepository.CreateConversion(ctx, domainconversion.Conversion{
-		ID:               conversionID,
-		Scope:            loaded.kind,
-		GroupID:          loaded.groupID,
-		PersonIDs:        loaded.personIDs,
-		Target:           planned.Target,
-		Table:            planned.Table,
-		PrimaryExpenseID: primaryID,
-		Legs:             planned.Legs,
-		CreatedBy:        input.Actor,
-		CreatedAt:        now,
-	}, entries, conversionActivity(activityID, input, loaded, planned, primaryID, now))
+	stored, err := s.conversionRepository.CreateConversion(ctx, loaded.ref, func(ctx context.Context, reader domainconversion.LedgerReader) (domainconversion.Record, error) {
+		entries, readErr := s.readScope(ctx, reader, loaded, input.Actor)
+		if readErr != nil {
+			return domainconversion.Record{}, readErr
+		}
+		return s.build(ctx, input, loaded, entries, now)
+	})
 	if err != nil {
 		return Conversion{}, err
 	}
 
 	return s.present(ctx, stored)
+}
+
+// build plans the conversion from the entries its transaction read and packs
+// the record it stores.
+func (s *ConversionServiceImpl) build(
+	ctx context.Context,
+	input Input,
+	loaded scope,
+	entries []domainbalance.Entry,
+	now time.Time,
+) (domainconversion.Record, error) {
+	planned, err := s.plan(ctx, rates.NewCache(s.fxGateway), loaded, entries, input.Currency)
+	if err != nil {
+		return domainconversion.Record{}, err
+	}
+	conversionID, err := uuid.NewV7()
+	if err != nil {
+		return domainconversion.Record{}, fmt.Errorf("new conversion id: %w", err)
+	}
+	activityID, err := uuid.NewV7()
+	if err != nil {
+		return domainconversion.Record{}, fmt.Errorf("new activity id: %w", err)
+	}
+	legs, primaryID, err := conversionLegs(loaded.ref, planned, input.Actor, conversionID, now)
+	if err != nil {
+		return domainconversion.Record{}, err
+	}
+
+	return domainconversion.Record{
+		Conversion: domainconversion.Conversion{
+			ID:               conversionID,
+			Scope:            loaded.ref.Kind,
+			GroupID:          loaded.ref.GroupID,
+			PersonIDs:        loaded.ref.PersonIDs,
+			Target:           planned.Target,
+			Table:            planned.Table,
+			PrimaryExpenseID: primaryID,
+			Legs:             planned.Legs,
+			CreatedBy:        input.Actor,
+			CreatedAt:        now,
+		},
+		Legs:     legs,
+		Activity: conversionActivity(activityID, input, loaded.ref, planned, primaryID, now),
+	}, nil
 }
 
 func (s *ConversionServiceImpl) Get(ctx context.Context, input GetInput) (Conversion, error) {
@@ -159,99 +186,103 @@ func (s *ConversionServiceImpl) Restore(ctx context.Context, input DeleteInput) 
 }
 
 // scope is one conversion's view of the ledger: the group or the friend pair,
-// the people allowed to act on it and every net it moves.
+// the rule its group balances follow and the people allowed to act on it.
 type scope struct {
-	kind      domainconversion.Scope
-	groupID   uuid.UUID
-	personIDs []uuid.UUID
-	nets      map[money.Currency]map[uuid.UUID]int64
+	ref      domainconversion.ScopeRef
+	simplify bool
 }
 
-func (s *ConversionServiceImpl) loadScope(ctx context.Context, actor domainuser.User, groupID, personID uuid.UUID) (scope, error) {
+// scope authorizes the actor on the group or the friend pair and returns what
+// the conversion covers. It only reads membership, so it can run before the
+// transaction that locks the scope.
+func (s *ConversionServiceImpl) scope(ctx context.Context, reader LedgerEntryRepository, actor domainuser.User, groupID, personID uuid.UUID) (scope, error) {
 	switch {
 	case groupID != uuid.Nil && personID != uuid.Nil:
 		return scope{}, domainconversion.ErrInvalidScope
 	case groupID != uuid.Nil:
-		return s.groupScope(ctx, actor, groupID)
+		return s.groupScope(ctx, reader, actor, groupID)
 	case personID != uuid.Nil:
-		return s.directScope(ctx, actor, personID)
+		return s.directScope(ctx, reader, actor, personID)
 	default:
 		return scope{}, domainconversion.ErrInvalidScope
 	}
 }
 
-func (s *ConversionServiceImpl) groupScope(ctx context.Context, actor domainuser.User, groupID uuid.UUID) (scope, error) {
-	if _, err := s.entryRepository.GetGroup(ctx, groupID); err != nil {
+func (s *ConversionServiceImpl) groupScope(ctx context.Context, reader LedgerEntryRepository, actor domainuser.User, groupID uuid.UUID) (scope, error) {
+	group, err := reader.GetGroup(ctx, groupID)
+	if err != nil {
 		return scope{}, fmt.Errorf("get group: %w", err)
 	}
-	members, err := s.entryRepository.ListGroupMembers(ctx, groupID)
+	members, err := reader.ListGroupMembers(ctx, groupID)
 	if err != nil {
 		return scope{}, fmt.Errorf("list group members: %w", err)
 	}
 	if !containsPerson(members, actor.ID) {
 		return scope{}, fmt.Errorf("convert group: %w", domaingroup.ErrGroupNotFound)
 	}
-	entries, err := s.entryRepository.ListEntriesByGroup(ctx, groupID)
-	if err != nil {
-		return scope{}, fmt.Errorf("list group entries: %w", err)
-	}
-	nets, err := groupNets(entries)
-	if err != nil {
-		return scope{}, err
-	}
 
-	return scope{kind: domainconversion.ScopeGroup, groupID: groupID, nets: nets}, nil
+	return scope{
+		ref:      domainconversion.ScopeRef{Kind: domainconversion.ScopeGroup, GroupID: groupID},
+		simplify: group.SimplifyDebts,
+	}, nil
 }
 
-func (s *ConversionServiceImpl) directScope(ctx context.Context, actor domainuser.User, personID uuid.UUID) (scope, error) {
-	if _, err := s.entryRepository.GetPerson(ctx, personID); err != nil {
+func (s *ConversionServiceImpl) directScope(ctx context.Context, reader LedgerEntryRepository, actor domainuser.User, personID uuid.UUID) (scope, error) {
+	if _, err := reader.GetPerson(ctx, personID); err != nil {
 		return scope{}, fmt.Errorf("get person: %w", err)
 	}
-	friends, err := s.entryRepository.ListFriends(ctx, actor.ID)
+	friends, err := reader.ListFriends(ctx, actor.ID)
 	if err != nil {
 		return scope{}, fmt.Errorf("list friends: %w", err)
 	}
 	if !containsPerson(friends, personID) {
 		return scope{}, fmt.Errorf("convert with friend: %w", domainuser.ErrUserNotFound)
 	}
-	entries, err := s.entryRepository.ListEntriesForPerson(ctx, actor.ID)
-	if err != nil {
-		return scope{}, fmt.Errorf("list entries for person: %w", err)
-	}
-	direct := make([]domainbalance.Entry, 0, len(entries))
-	for _, entry := range entries {
-		if entry.GroupID == uuid.Nil {
-			direct = append(direct, entry)
-		}
-	}
 	personIDs := []uuid.UUID{actor.ID, personID}
 	slices.SortFunc(personIDs, func(a, b uuid.UUID) int {
 		return strings.Compare(a.String(), b.String())
 	})
 
-	return scope{
-		kind:      domainconversion.ScopeDirect,
-		personIDs: personIDs,
-		nets:      directNets(actor.ID, personID, direct),
-	}, nil
+	return scope{ref: domainconversion.ScopeRef{Kind: domainconversion.ScopeDirect, PersonIDs: personIDs}}, nil
 }
 
-func (s *ConversionServiceImpl) plan(ctx context.Context, cache *rates.Cache, loaded scope, target money.Currency) (domainconversion.Result, error) {
+// readScope reads the entries the conversion covers: every group entry, or the
+// actor's direct entries.
+func (s *ConversionServiceImpl) readScope(ctx context.Context, reader domainconversion.LedgerReader, loaded scope, actor domainuser.User) ([]domainbalance.Entry, error) {
+	if loaded.ref.Kind == domainconversion.ScopeGroup {
+		entries, err := reader.ListEntriesByGroup(ctx, loaded.ref.GroupID)
+		if err != nil {
+			return nil, fmt.Errorf("list group entries: %w", err)
+		}
+		return entries, nil
+	}
+	entries, err := reader.ListEntriesForPerson(ctx, actor.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list entries for person: %w", err)
+	}
+
+	return entries, nil
+}
+
+func (s *ConversionServiceImpl) plan(ctx context.Context, cache *rates.Cache, loaded scope, entries []domainbalance.Entry, target money.Currency) (domainconversion.Result, error) {
 	if !target.Valid() {
 		return domainconversion.Result{}, fmt.Errorf("%w: %q", domainconversion.ErrInvalidTarget, target)
 	}
-	tables := make(map[money.Currency]domainfx.Rates, len(loaded.nets))
-	for currency, byPerson := range loaded.nets {
-		if currency == target || !hasAmount(byPerson) {
-			continue
-		}
-		table, err := cache.Table(ctx, currency)
-		if err != nil {
-			return domainconversion.Result{}, fmt.Errorf("%w: %s to %s: %v", domainconversion.ErrRatesUnavailable, currency, target, err)
+	scoped := scopeEntries(loaded, entries)
+	debts := scopeDebts(loaded, scoped)
+	tables := make(map[money.Currency]domainfx.Rates)
+	for _, currency := range sourceCurrencies(debts, target) {
+		table, rateErr := cache.Table(ctx, currency)
+		if rateErr != nil {
+			return domainconversion.Result{}, fmt.Errorf("%w: %s to %s: %v", domainconversion.ErrRatesUnavailable, currency, target, rateErr)
 		}
 		tables[currency] = table
 	}
-	planned, err := domainconversion.Plan(loaded.nets, target, tables)
+	balances, err := targetBalances(scoped, target)
+	if err != nil {
+		return domainconversion.Result{}, err
+	}
+	planned, err := domainconversion.Plan(debts, balances, target, tables)
 	if err != nil {
 		if errors.Is(err, domainfx.ErrRateNotFound) || errors.Is(err, domainfx.ErrInvalidRate) {
 			return domainconversion.Result{}, fmt.Errorf("%w: %v", domainconversion.ErrRatesUnavailable, err)
@@ -362,7 +393,7 @@ func (s *ConversionServiceImpl) person(ctx context.Context, personID uuid.UUID) 
 // stores. The target currency's row is the one lists show; without one the
 // first converted currency's row stands in.
 func conversionLegs(
-	loaded scope,
+	ref domainconversion.ScopeRef,
 	planned domainconversion.Result,
 	actor domainuser.User,
 	conversionID uuid.UUID,
@@ -406,7 +437,7 @@ func conversionLegs(
 		legs = append(legs, domainexpense.Expense{
 			ID:           legID,
 			Kind:         domainexpense.KindConversion,
-			GroupID:      loaded.groupID,
+			GroupID:      ref.GroupID,
 			Description:  description,
 			Category:     domaincategory.General,
 			Currency:     entry.Currency,
@@ -438,7 +469,7 @@ func conversionLegs(
 func conversionActivity(
 	activityID uuid.UUID,
 	input Input,
-	loaded scope,
+	ref domainconversion.ScopeRef,
 	planned domainconversion.Result,
 	primaryID uuid.UUID,
 	now time.Time,
@@ -460,7 +491,7 @@ func conversionActivity(
 		ActorUserID: input.Actor.ID,
 		ViaAgent:    input.ViaAgent,
 		Kind:        domainactivity.KindCurrencyConverted,
-		GroupID:     loaded.groupID,
+		GroupID:     ref.GroupID,
 		ExpenseID:   primaryID,
 		Payload:     payload,
 		Recipients:  recipients,
@@ -520,55 +551,65 @@ func convertedTotal(planned domainconversion.Result) int64 {
 	return 0
 }
 
-func groupNets(entries []domainbalance.Entry) (map[money.Currency]map[uuid.UUID]int64, error) {
-	nets := make(map[money.Currency]map[uuid.UUID]int64)
-	for currency, byPerson := range ledger.Nets(ledgerEntries(entries)) {
-		people := make(map[uuid.UUID]int64, len(byPerson))
-		for person, amount := range byPerson {
-			personID, err := uuid.Parse(string(person))
-			if err != nil {
-				return nil, fmt.Errorf("parse net person id: %w", err)
-			}
-			people[personID] += amount
-		}
-		nets[currency] = people
-	}
-
-	return nets, nil
-}
-
-// directNets is the pair's balance per currency from their direct entries only:
-// what one owes the other, mirrored so the two nets add up to zero.
-func directNets(me, other uuid.UUID, entries []domainbalance.Entry) map[money.Currency]map[uuid.UUID]int64 {
-	nets := make(map[money.Currency]map[uuid.UUID]int64)
-	otherID := ledger.PersonID(other.String())
-	for _, balance := range ledger.FriendBalances(ledger.PersonID(me.String()), ledgerEntries(entries), nil) {
-		if balance.PersonID != otherID || balance.DirectMinor == 0 {
+// scopeEntries keeps the entries the scope covers: a group keeps its own, a
+// direct friendship keeps the group-less ones.
+func scopeEntries(loaded scope, entries []domainbalance.Entry) []ledger.Entry {
+	scoped := make([]ledger.Entry, 0, len(entries))
+	for _, entry := range entries {
+		if loaded.ref.Kind == domainconversion.ScopeDirect && entry.GroupID != uuid.Nil {
 			continue
 		}
-		nets[balance.Currency] = map[uuid.UUID]int64{me: balance.DirectMinor, other: -balance.DirectMinor}
+		scoped = append(scoped, entry.LedgerEntry())
 	}
 
-	return nets
+	return scoped
 }
 
-func ledgerEntries(entries []domainbalance.Entry) []ledger.Entry {
-	converted := make([]ledger.Entry, 0, len(entries))
+// scopeDebts is the pairwise view the balance code shows for the scope, so a
+// conversion reverses exactly the debts people see.
+func scopeDebts(loaded scope, entries []ledger.Entry) []ledger.Debt {
+	if loaded.ref.Kind == domainconversion.ScopeGroup {
+		return ledger.GroupDebts(entries, loaded.simplify)
+	}
+	edges := make([]ledger.Debt, 0, len(entries))
 	for _, entry := range entries {
-		converted = append(converted, entry.LedgerEntry())
+		edges = append(edges, ledger.PairwiseEdges(entry)...)
 	}
 
-	return converted
+	return ledger.NetDebts(edges)
 }
 
-func hasAmount(amounts map[uuid.UUID]int64) bool {
-	for _, amount := range amounts {
-		if amount != 0 {
-			return true
+func sourceCurrencies(debts []ledger.Debt, target money.Currency) []money.Currency {
+	seen := make(map[money.Currency]struct{}, len(debts))
+	currencies := make([]money.Currency, 0, len(debts))
+	for _, debt := range debts {
+		if debt.Currency == target || debt.AmountMinor == 0 {
+			continue
 		}
+		if _, ok := seen[debt.Currency]; ok {
+			continue
+		}
+		seen[debt.Currency] = struct{}{}
+		currencies = append(currencies, debt.Currency)
+	}
+	slices.SortFunc(currencies, func(a, b money.Currency) int {
+		return strings.Compare(a.String(), b.String())
+	})
+
+	return currencies
+}
+
+func targetBalances(entries []ledger.Entry, target money.Currency) (map[uuid.UUID]int64, error) {
+	balances := make(map[uuid.UUID]int64)
+	for person, amount := range ledger.Nets(entries)[target] {
+		personID, err := uuid.Parse(string(person))
+		if err != nil {
+			return nil, fmt.Errorf("parse net person id: %w", err)
+		}
+		balances[personID] = amount
 	}
 
-	return false
+	return balances, nil
 }
 
 func containsPerson(people []domainuser.User, personID uuid.UUID) bool {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/pl3lee/chipin/api/internal/domain/fx"
+	"github.com/pl3lee/chipin/api/internal/domain/ledger"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	"github.com/pl3lee/chipin/api/internal/domain/split"
 	"github.com/stretchr/testify/require"
@@ -25,13 +26,19 @@ func eurTable(quote string) fx.Rates {
 	return fx.Rates{Base: "EUR", Date: "2026-11-18", Quotes: map[money.Currency]string{"CAD": quote}}
 }
 
+func debt(from, to uuid.UUID, currency money.Currency, amount int64) ledger.Debt {
+	return ledger.Debt{
+		From:        ledger.PersonID(from.String()),
+		To:          ledger.PersonID(to.String()),
+		Currency:    currency,
+		AmountMinor: amount,
+	}
+}
+
 func TestPlanMovesEveryNetIntoTheTargetCurrency(t *testing.T) {
 	t.Parallel()
 
-	nets := map[money.Currency]map[uuid.UUID]int64{
-		"USD": {alexID: -1000, beaID: 1000},
-	}
-	planned, err := Plan(nets, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("1.35")})
+	planned, err := Plan([]ledger.Debt{debt(alexID, beaID, "USD", 1000)}, nil, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("1.35")})
 	require.NoError(t, err)
 
 	require.Equal(t, money.Currency("CAD"), planned.Target)
@@ -58,14 +65,51 @@ func TestPlanMovesEveryNetIntoTheTargetCurrency(t *testing.T) {
 	}, planned.Legs)
 }
 
+// TestPlanReversesEveryPairwiseDebt covers the unsimplified case, where a
+// person's balance does not say who owes whom: alex owes bea USD 10 and bea
+// owes cy USD 10, so bea's net is zero and the source entries have to reverse
+// both debts instead of pairing the nets.
+func TestPlanReversesEveryPairwiseDebt(t *testing.T) {
+	t.Parallel()
+
+	planned, err := Plan([]ledger.Debt{
+		debt(alexID, beaID, "USD", 1000),
+		debt(beaID, cyID, "USD", 1000),
+	}, nil, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("1.5")})
+	require.NoError(t, err)
+
+	require.Equal(t, []Entry{
+		{
+			Currency: "USD",
+			Payers:   []split.Payer{{PersonID: split.PersonID(alexID.String()), PaidMinor: 1000}},
+			Shares:   []split.Share{{PersonID: split.PersonID(beaID.String()), OwedMinor: 1000}},
+		},
+		{
+			Currency: "USD",
+			Payers:   []split.Payer{{PersonID: split.PersonID(beaID.String()), PaidMinor: 1000}},
+			Shares:   []split.Share{{PersonID: split.PersonID(cyID.String()), OwedMinor: 1000}},
+		},
+		{
+			Currency: "CAD",
+			Payers:   []split.Payer{{PersonID: split.PersonID(cyID.String()), PaidMinor: 1500}},
+			Shares:   []split.Share{{PersonID: split.PersonID(alexID.String()), OwedMinor: 1500}},
+		},
+	}, planned.Entries)
+	require.Equal(t, []Leg{
+		{PersonID: alexID, From: []money.Money{{Currency: "USD", AmountMinor: -1000}}, To: money.Money{Currency: "CAD", AmountMinor: -1500}},
+		{PersonID: cyID, From: []money.Money{{Currency: "USD", AmountMinor: 1000}}, To: money.Money{Currency: "CAD", AmountMinor: 1500}},
+	}, planned.Legs, "bea is in both source pairs but owes nothing either way")
+}
+
 func TestPlanKeepsTheExistingTargetBalance(t *testing.T) {
 	t.Parallel()
 
-	nets := map[money.Currency]map[uuid.UUID]int64{
-		"USD": {alexID: -1000, beaID: 1000},
-		"CAD": {alexID: 500, beaID: -500},
-	}
-	planned, err := Plan(nets, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("1.35")})
+	planned, err := Plan(
+		[]ledger.Debt{debt(alexID, beaID, "USD", 1000)},
+		map[uuid.UUID]int64{alexID: 500, beaID: -500},
+		"CAD",
+		map[money.Currency]fx.Rates{"USD": usdTable("1.35")},
+	)
 	require.NoError(t, err)
 	require.Len(t, planned.Entries, 2)
 	require.Equal(t, money.Money{Currency: "CAD", AmountMinor: -850}, planned.Legs[0].To)
@@ -75,11 +119,10 @@ func TestPlanKeepsTheExistingTargetBalance(t *testing.T) {
 func TestPlanConvertsEverySourceCurrency(t *testing.T) {
 	t.Parallel()
 
-	nets := map[money.Currency]map[uuid.UUID]int64{
-		"EUR": {alexID: 2000, beaID: -2000},
-		"USD": {alexID: -1000, cyID: 1000},
-	}
-	planned, err := Plan(nets, "CAD", map[money.Currency]fx.Rates{
+	planned, err := Plan([]ledger.Debt{
+		debt(beaID, alexID, "EUR", 2000),
+		debt(alexID, cyID, "USD", 1000),
+	}, nil, "CAD", map[money.Currency]fx.Rates{
 		"EUR": eurTable("1.5"),
 		"USD": usdTable("1.35"),
 	})
@@ -108,18 +151,19 @@ func TestPlanConvertsEverySourceCurrency(t *testing.T) {
 func TestPlanFixesRoundingWithTheLargestRemainder(t *testing.T) {
 	t.Parallel()
 
-	nets := map[money.Currency]map[uuid.UUID]int64{
-		"USD": {alexID: -1, beaID: -1, cyID: -1, deeID: 3},
-	}
-	planned, err := Plan(nets, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("0.25")})
+	planned, err := Plan([]ledger.Debt{
+		debt(alexID, deeID, "USD", 1),
+		debt(beaID, deeID, "USD", 1),
+		debt(cyID, deeID, "USD", 1),
+	}, nil, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("0.25")})
 	require.NoError(t, err)
-	require.Len(t, planned.Entries, 2)
+	require.Len(t, planned.Entries, 4)
 
 	converted := make(map[uuid.UUID]int64)
-	for _, entry := range planned.Entries[1].Payers {
+	for _, entry := range planned.Entries[3].Payers {
 		converted[uuid.MustParse(string(entry.PersonID))] += entry.PaidMinor
 	}
-	for _, entry := range planned.Entries[1].Shares {
+	for _, entry := range planned.Entries[3].Shares {
 		converted[uuid.MustParse(string(entry.PersonID))] -= entry.OwedMinor
 	}
 	var sum int64
@@ -136,10 +180,7 @@ func TestPlanFixesRoundingWithTheLargestRemainder(t *testing.T) {
 func TestPlanRoundsHalfAwayFromZero(t *testing.T) {
 	t.Parallel()
 
-	nets := map[money.Currency]map[uuid.UUID]int64{
-		"USD": {alexID: -2, beaID: 2},
-	}
-	planned, err := Plan(nets, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("0.25")})
+	planned, err := Plan([]ledger.Debt{debt(alexID, beaID, "USD", 2)}, nil, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("0.25")})
 	require.NoError(t, err)
 	require.Equal(t, money.Money{Currency: "CAD", AmountMinor: 1}, planned.Legs[1].To)
 	require.Equal(t, money.Money{Currency: "CAD", AmountMinor: -1}, planned.Legs[0].To)
@@ -148,39 +189,35 @@ func TestPlanRoundsHalfAwayFromZero(t *testing.T) {
 func TestPlanRejectsNothingToConvert(t *testing.T) {
 	t.Parallel()
 
-	_, err := Plan(map[money.Currency]map[uuid.UUID]int64{"CAD": {alexID: 500, beaID: -500}}, "CAD", nil)
+	_, err := Plan(nil, nil, "CAD", nil)
 	require.ErrorIs(t, err, ErrNothingToConvert)
 
-	_, err = Plan(map[money.Currency]map[uuid.UUID]int64{"USD": {alexID: 0}}, "CAD", nil)
+	_, err = Plan([]ledger.Debt{debt(alexID, beaID, "CAD", 500)}, nil, "CAD", nil)
 	require.ErrorIs(t, err, ErrNothingToConvert)
 }
 
 func TestPlanRequiresEveryRate(t *testing.T) {
 	t.Parallel()
 
-	nets := map[money.Currency]map[uuid.UUID]int64{
-		"USD": {alexID: -1000, beaID: 1000},
-	}
-	_, err := Plan(nets, "CAD", nil)
+	debts := []ledger.Debt{debt(alexID, beaID, "USD", 1000)}
+	_, err := Plan(debts, nil, "CAD", nil)
 	require.ErrorIs(t, err, fx.ErrRateNotFound)
 
-	_, err = Plan(nets, "CAD", map[money.Currency]fx.Rates{"USD": {Base: "USD", Date: "2026-11-19", Quotes: map[money.Currency]string{}}})
+	_, err = Plan(debts, nil, "CAD", map[money.Currency]fx.Rates{"USD": {Base: "USD", Date: "2026-11-19", Quotes: map[money.Currency]string{}}})
 	require.ErrorIs(t, err, fx.ErrRateNotFound)
 }
 
 func TestPlanRejectsAnInvalidTarget(t *testing.T) {
 	t.Parallel()
 
-	nets := map[money.Currency]map[uuid.UUID]int64{"USD": {alexID: -1, beaID: 1}}
-	_, err := Plan(nets, "cad", map[money.Currency]fx.Rates{"USD": usdTable("1.35")})
+	_, err := Plan([]ledger.Debt{debt(alexID, beaID, "USD", 1)}, nil, "cad", map[money.Currency]fx.Rates{"USD": usdTable("1.35")})
 	require.ErrorIs(t, err, ErrInvalidTarget)
 }
 
 func TestPlanKeepsTheProvidersQuote(t *testing.T) {
 	t.Parallel()
 
-	nets := map[money.Currency]map[uuid.UUID]int64{"USD": {alexID: -3, beaID: 3}}
-	planned, err := Plan(nets, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("0.3333")})
+	planned, err := Plan([]ledger.Debt{debt(alexID, beaID, "USD", 3)}, nil, "CAD", map[money.Currency]fx.Rates{"USD": usdTable("0.3333")})
 	require.NoError(t, err)
 	require.Equal(t, "0.3333", planned.Table.Quotes["USD"])
 }

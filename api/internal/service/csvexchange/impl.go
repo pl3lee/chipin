@@ -16,6 +16,7 @@ import (
 	domaincategory "github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	"github.com/pl3lee/chipin/api/internal/domain/ledger"
 	domainmoney "github.com/pl3lee/chipin/api/internal/domain/money"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	"github.com/pl3lee/chipin/api/internal/domain/splitwisecsv"
@@ -631,29 +632,66 @@ func peopleNames(people []domainuser.User) []string {
 func exportRows(entries []domainexpense.Expense, people []domainuser.User) []splitwisecsv.Row {
 	rows := make([]splitwisecsv.Row, 0, len(entries))
 	for _, entry := range entries {
-		net := make(map[uuid.UUID]int64, len(people))
-		for _, payer := range entry.Payers {
-			net[payer.Person.ID] += payer.PaidMinor
+		if entry.IsConversion() {
+			rows = append(rows, conversionRows(entry, people)...)
+			continue
 		}
-		for _, share := range entry.Shares {
-			net[share.Person.ID] -= share.OwedMinor
-		}
-		nets := make([]string, 0, len(people))
-		for _, person := range people {
-			nets = append(nets, domainmoney.FormatDecimal(net[person.ID], entry.Currency))
-		}
-		rows = append(rows, splitwisecsv.Row{
+		row := splitwisecsv.Row{
 			Date:        entry.Date,
 			Description: entry.Description,
 			Category:    exportCategory(entry),
 			Cost:        domainmoney.FormatDecimal(entry.TotalMinor, entry.Currency),
 			Currency:    entry.Currency.String(),
-			Nets:        nets,
-			IsPayment:   entry.IsPayment() || entry.IsConversion(),
+			Nets:        netColumns(entryNets(entry), people, entry.Currency),
+			IsPayment:   entry.IsPayment(),
+		}
+		rows = append(rows, row)
+	}
+
+	return rows
+}
+
+// conversionRows writes one conversion leg as the pairwise payments behind it: a
+// payment row carries one sender and one receiver, so a leg with several of
+// either becomes several rows whose nets still add up to the leg's nets.
+func conversionRows(entry domainexpense.Expense, people []domainuser.User) []splitwisecsv.Row {
+	debts := ledger.SimplifyDebts(entryNets(entry), entry.Currency)
+	rows := make([]splitwisecsv.Row, 0, len(debts))
+	for _, debt := range debts {
+		pair := map[ledger.PersonID]int64{debt.From: -debt.AmountMinor, debt.To: debt.AmountMinor}
+		rows = append(rows, splitwisecsv.Row{
+			Date:        entry.Date,
+			Description: entry.Description,
+			Category:    exportCategory(entry),
+			Cost:        domainmoney.FormatDecimal(debt.AmountMinor, entry.Currency),
+			Currency:    entry.Currency.String(),
+			Nets:        netColumns(pair, people, entry.Currency),
+			IsPayment:   true,
 		})
 	}
 
 	return rows
+}
+
+func entryNets(entry domainexpense.Expense) map[ledger.PersonID]int64 {
+	nets := make(map[ledger.PersonID]int64, len(entry.Payers)+len(entry.Shares))
+	for _, payer := range entry.Payers {
+		nets[ledger.PersonID(payer.Person.ID.String())] += payer.PaidMinor
+	}
+	for _, share := range entry.Shares {
+		nets[ledger.PersonID(share.Person.ID.String())] -= share.OwedMinor
+	}
+
+	return nets
+}
+
+func netColumns(nets map[ledger.PersonID]int64, people []domainuser.User, currency domainmoney.Currency) []string {
+	columns := make([]string, 0, len(people))
+	for _, person := range people {
+		columns = append(columns, domainmoney.FormatDecimal(nets[ledger.PersonID(person.ID.String())], currency))
+	}
+
+	return columns
 }
 
 func exportCategory(entry domainexpense.Expense) string {

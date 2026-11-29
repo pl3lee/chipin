@@ -158,6 +158,58 @@ func TestExportGroup(t *testing.T) {
 	}
 }
 
+// TestExportWritesAConversionLegAsPairwisePayments covers a converted leg that
+// spans several people: a payment row carries one sender and one receiver, so
+// the export writes the pairs behind the leg instead.
+func TestExportWritesAConversionLegAsPairwisePayments(t *testing.T) {
+	t.Parallel()
+
+	service, expenses, groups := newTestService(t)
+	expectGroup(t, groups, me(), lisbonGroup())
+	converted := domainexpense.Expense{
+		ID:          uuid.MustParse("0195df03-b401-7000-8000-00000000c0cc"),
+		Kind:        domainexpense.KindConversion,
+		GroupID:     groupID,
+		Description: "Converted to CAD",
+		Category:    domaincategory.General,
+		Currency:    "CAD",
+		TotalMinor:  9000,
+		SplitMethod: domainsplit.MethodExact,
+		Date:        listExpense,
+		Payers: []domainexpense.Payer{
+			{Person: me(), PaidMinor: 9000},
+		},
+		Shares: []domainexpense.Share{
+			{Person: alex(), OwedMinor: 3000},
+			{Person: grandma(), OwedMinor: 6000},
+		},
+		CreatedBy: me(),
+		UpdatedBy: me(),
+		CreatedAt: createdAt,
+		UpdatedAt: createdAt,
+	}
+	expenses.EXPECT().ListExpenses(mock.Anything, domainexpense.ListQuery{
+		ActorUserID:           meID,
+		GroupID:               groupID,
+		IncludeConversionLegs: true,
+		Limit:                 exportPageSize,
+	}).Return(domainexpense.Page{Expenses: []domainexpense.Expense{converted}}, nil)
+
+	exported, err := service.Export(testCtx, ExportInput{Actor: me(), GroupID: groupID})
+	require.NoError(t, err)
+
+	want := ExportOutput{
+		Filename: "chipin-lisbon-trip-2026-11-26.csv",
+		Content: []byte(`Date,Description,Category,Cost,Currency,Alex Chen,Dev User,Grandma
+2026-11-20,Converted to CAD,Payment,60.00,CAD,0.00,60.00,-60.00
+2026-11-20,Converted to CAD,Payment,30.00,CAD,-30.00,30.00,0.00
+`),
+	}
+	if diff := cmp.Diff(want, exported); diff != "" {
+		t.Errorf("Export() mismatch (-want +got):\n%s", diff)
+	}
+}
+
 func TestExportAllPagesThroughEveryEntry(t *testing.T) {
 	t.Parallel()
 

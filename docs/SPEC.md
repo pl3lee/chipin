@@ -87,13 +87,16 @@ These definitions make the friend view, group view and dashboard agree.
 
 A conversion is a recorded, undoable action that moves a scope's balances into one currency. Two
 scopes: a group (every member's net in that group) and a direct friendship (`person_id`, the direct
-balance with that friend, group entries excluded). The scope's nets per currency come from the
-ledger; the target currency and the FX gateway's rates (base = each converted currency, quoted into
-the target) drive `Plan`:
+balance with that friend, group entries excluded). `Plan` reads a scope the way the balance view
+does: a simplified group's settle-up debts, another group's netted pairwise expense edges, and the
+netted direct edges of a friendship. Those debts, the target currency and the FX gateway's rates
+(base = each converted currency, quoted into the target) drive the plan:
 
-- For every converted currency c (any currency with a non-zero net other than the target), one
-  zero-sum entry in c: the people with a negative net pay `|net|`, the people with a positive net
-  owe `net`.
+- For every converted currency c (any currency with a debt other than the target), one zero-sum
+  entry in c per pairwise debt: the person who owes pays the amount and the person who is owed takes
+  it, so the entry reverses that debt. A conversion therefore leaves no pairwise debt behind in a
+  source currency, in the group balances, in the friend balances that come from the group and in
+  settle-up, whether the group simplifies debts or keeps every pair.
 - One entry in the target: every person's exact converted value (`net × rate`, in target minor
   units) is rounded half away from zero, then single minor units move so the entry is zero-sum
   again: units leave the most over-rounded people first and reach the most under-rounded people
@@ -101,6 +104,12 @@ the target) drive `Plan`:
 - Every person in the scope with a non-zero converted-currency net appears once with their balance
   per converted currency (`from`) and their resulting balance in the target currency (`to`), which
   includes any balance they already had in that currency.
+
+The write reads the scope's balances and plans inside one transaction that holds an advisory lock on
+the scope (the group id, or the two people of a friendship, in either order), so two conversions of
+one scope cannot both move the same balances. A request carries no preview, so the write always
+plans from the read it locked; a second conversion of an already settled scope finds nothing to
+convert (422). Undo and restore take the same lock.
 
 Stored as ledger entries of `kind = 'conversion'` (one row per entry) in the `expenses` table,
 linked by `conversion_id` to a `currency_conversions` row: id, group or the person pair, target
@@ -247,8 +256,9 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
 `conversion` returns the one collapsed item.
 
 - `GET /v1/expenses?group_id&person_id&q&category&kind&date_from&date_to&include_deleted&cursor&limit`
-  → `{ expenses: [Expense], next_cursor }`. `person_id` = entries involving both me and them.
-  `q` matches description and notes (ILIKE).
+  → `{ expenses: [Expense], next_cursor }`. `person_id` = entries involving both me and them; a
+  conversion matches when the person is in any of its legs, not only the target leg the list
+  collapses to. `q` matches description and notes (ILIKE).
 - `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
 - `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (changing `repeat` updates or
   stops the schedule), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore`.
@@ -318,8 +328,9 @@ Validation errors return 422 with Huma's error model; the `detail` names the rul
   is not deleted changes nothing and records nothing.
 - Lists that return expenses and payments (a group's or friend's expense list, `GET /v1/expenses`)
   show a conversion as one item, as described under Expenses. The export
-  `GET /v1/export/expenses.csv` writes every leg as a `Payment` row so the CSV still round-trips
-  balances; conversions never appear as costs.
+  `GET /v1/export/expenses.csv` writes every conversion leg as pairwise `Payment` rows, one sender
+  and one receiver each, splitting the leg so every person's net for it still holds and the CSV
+  round-trips balances; conversions never appear as costs.
 
 ### Activity
 

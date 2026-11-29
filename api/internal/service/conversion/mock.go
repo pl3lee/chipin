@@ -11,7 +11,6 @@ import (
 	"github.com/pl3lee/chipin/api/internal/domain/activity"
 	"github.com/pl3lee/chipin/api/internal/domain/balance"
 	"github.com/pl3lee/chipin/api/internal/domain/conversion"
-	"github.com/pl3lee/chipin/api/internal/domain/expense"
 	"github.com/pl3lee/chipin/api/internal/domain/fx"
 	"github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
@@ -564,8 +563,8 @@ func (_m *ConversionRepositoryMock) EXPECT() *ConversionRepositoryMock_Expecter 
 }
 
 // CreateConversion provides a mock function for the type ConversionRepositoryMock
-func (_mock *ConversionRepositoryMock) CreateConversion(ctx context.Context, conversion1 conversion.Conversion, legs []expense.Expense, record activity.NewActivity) (conversion.Conversion, error) {
-	ret := _mock.Called(ctx, conversion1, legs, record)
+func (_mock *ConversionRepositoryMock) CreateConversion(ctx context.Context, scope conversion.ScopeRef, build conversion.BuildFunc) (conversion.Conversion, error) {
+	ret := _mock.Called(ctx, scope, build)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateConversion")
@@ -573,16 +572,16 @@ func (_mock *ConversionRepositoryMock) CreateConversion(ctx context.Context, con
 
 	var r0 conversion.Conversion
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, conversion.Conversion, []expense.Expense, activity.NewActivity) (conversion.Conversion, error)); ok {
-		return returnFunc(ctx, conversion1, legs, record)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, conversion.ScopeRef, conversion.BuildFunc) (conversion.Conversion, error)); ok {
+		return returnFunc(ctx, scope, build)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, conversion.Conversion, []expense.Expense, activity.NewActivity) conversion.Conversion); ok {
-		r0 = returnFunc(ctx, conversion1, legs, record)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, conversion.ScopeRef, conversion.BuildFunc) conversion.Conversion); ok {
+		r0 = returnFunc(ctx, scope, build)
 	} else {
 		r0 = ret.Get(0).(conversion.Conversion)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, conversion.Conversion, []expense.Expense, activity.NewActivity) error); ok {
-		r1 = returnFunc(ctx, conversion1, legs, record)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, conversion.ScopeRef, conversion.BuildFunc) error); ok {
+		r1 = returnFunc(ctx, scope, build)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -596,47 +595,41 @@ type ConversionRepositoryMock_CreateConversion_Call struct {
 
 // CreateConversion is a helper method to define mock.On call
 //   - ctx context.Context
-//   - conversion1 conversion.Conversion
-//   - legs []expense.Expense
-//   - record activity.NewActivity
-func (_e *ConversionRepositoryMock_Expecter) CreateConversion(ctx any, conversion1 any, legs any, record any) *ConversionRepositoryMock_CreateConversion_Call {
-	return &ConversionRepositoryMock_CreateConversion_Call{Call: _e.mock.On("CreateConversion", ctx, conversion1, legs, record)}
+//   - scope conversion.ScopeRef
+//   - build conversion.BuildFunc
+func (_e *ConversionRepositoryMock_Expecter) CreateConversion(ctx any, scope any, build any) *ConversionRepositoryMock_CreateConversion_Call {
+	return &ConversionRepositoryMock_CreateConversion_Call{Call: _e.mock.On("CreateConversion", ctx, scope, build)}
 }
 
-func (_c *ConversionRepositoryMock_CreateConversion_Call) Run(run func(ctx context.Context, conversion1 conversion.Conversion, legs []expense.Expense, record activity.NewActivity)) *ConversionRepositoryMock_CreateConversion_Call {
+func (_c *ConversionRepositoryMock_CreateConversion_Call) Run(run func(ctx context.Context, scope conversion.ScopeRef, build conversion.BuildFunc)) *ConversionRepositoryMock_CreateConversion_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 conversion.Conversion
+		var arg1 conversion.ScopeRef
 		if args[1] != nil {
-			arg1 = args[1].(conversion.Conversion)
+			arg1 = args[1].(conversion.ScopeRef)
 		}
-		var arg2 []expense.Expense
+		var arg2 conversion.BuildFunc
 		if args[2] != nil {
-			arg2 = args[2].([]expense.Expense)
-		}
-		var arg3 activity.NewActivity
-		if args[3] != nil {
-			arg3 = args[3].(activity.NewActivity)
+			arg2 = args[2].(conversion.BuildFunc)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *ConversionRepositoryMock_CreateConversion_Call) Return(conversion11 conversion.Conversion, err error) *ConversionRepositoryMock_CreateConversion_Call {
-	_c.Call.Return(conversion11, err)
+func (_c *ConversionRepositoryMock_CreateConversion_Call) Return(conversion1 conversion.Conversion, err error) *ConversionRepositoryMock_CreateConversion_Call {
+	_c.Call.Return(conversion1, err)
 	return _c
 }
 
-func (_c *ConversionRepositoryMock_CreateConversion_Call) RunAndReturn(run func(ctx context.Context, conversion1 conversion.Conversion, legs []expense.Expense, record activity.NewActivity) (conversion.Conversion, error)) *ConversionRepositoryMock_CreateConversion_Call {
+func (_c *ConversionRepositoryMock_CreateConversion_Call) RunAndReturn(run func(ctx context.Context, scope conversion.ScopeRef, build conversion.BuildFunc) (conversion.Conversion, error)) *ConversionRepositoryMock_CreateConversion_Call {
 	_c.Call.Return(run)
 	return _c
 }

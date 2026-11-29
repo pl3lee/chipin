@@ -156,7 +156,7 @@ func TestConvertRejectsNothingToConvert(t *testing.T) {
 	require.ErrorIs(t, err, domainconversion.ErrNothingToConvert)
 }
 
-func TestCreateRecordsOneLegPerCurrency(t *testing.T) {
+func TestCreateRecordsOneLegPerPairwiseDebt(t *testing.T) {
 	t.Parallel()
 
 	service, entries, conversions, gateway := newTestService(t)
@@ -170,13 +170,14 @@ func TestCreateRecordsOneLegPerCurrency(t *testing.T) {
 	var storedConversion domainconversion.Conversion
 	var storedLegs []domainexpense.Expense
 	var storedActivity domainactivity.NewActivity
-	conversions.EXPECT().CreateConversion(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, conversion domainconversion.Conversion, legs []domainexpense.Expense, record domainactivity.NewActivity) (domainconversion.Conversion, error) {
-			storedConversion = conversion
-			storedLegs = legs
-			storedActivity = record
+	conversions.EXPECT().CreateConversion(mock.Anything, domainconversion.ScopeRef{Kind: domainconversion.ScopeGroup, GroupID: groupID}, mock.Anything).
+		RunAndReturn(func(ctx context.Context, _ domainconversion.ScopeRef, build domainconversion.BuildFunc) (domainconversion.Conversion, error) {
+			record, buildErr := build(ctx, entries)
+			storedConversion = record.Conversion
+			storedLegs = record.Legs
+			storedActivity = record.Activity
 
-			return conversion, nil
+			return record.Conversion, buildErr
 		})
 	entries.EXPECT().ListPersons(mock.Anything, mock.Anything).Return([]domainuser.User{alex, bea}, nil)
 
@@ -207,4 +208,3 @@ func sortedRecipients(recipients []uuid.UUID) []uuid.UUID {
 
 	return sorted
 }
-

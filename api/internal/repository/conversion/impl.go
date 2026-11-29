@@ -20,37 +20,52 @@ import (
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
+	"github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 )
 
 type ConversionRepositoryImpl struct {
 	queries    *sqlc.Queries
 	transactor repositorydb.Transactor
 	activities *activityrepo.ActivityRepositoryImpl
+	entries    *ledgerentries.LedgerEntryRepositoryImpl
 }
 
-func NewConversionRepository(queries *sqlc.Queries, transactor repositorydb.Transactor, activities *activityrepo.ActivityRepositoryImpl) *ConversionRepositoryImpl {
-	return &ConversionRepositoryImpl{queries: queries, transactor: transactor, activities: activities}
+func NewConversionRepository(
+	queries *sqlc.Queries,
+	transactor repositorydb.Transactor,
+	activities *activityrepo.ActivityRepositoryImpl,
+	entries *ledgerentries.LedgerEntryRepositoryImpl,
+) *ConversionRepositoryImpl {
+	return &ConversionRepositoryImpl{queries: queries, transactor: transactor, activities: activities, entries: entries}
 }
 
-// CreateConversion stores the conversion, its legs and the activity that
-// announces it in one transaction.
+// CreateConversion runs build inside one transaction that holds the scope's
+// conversion lock, so the balances it reads cannot move between the read and the
+// write, then stores the conversion, its legs and its activity.
 func (r *ConversionRepositoryImpl) CreateConversion(
 	ctx context.Context,
-	conversion domainconversion.Conversion,
-	legs []domainexpense.Expense,
-	record domainactivity.NewActivity,
+	scope domainconversion.ScopeRef,
+	build domainconversion.BuildFunc,
 ) (domainconversion.Conversion, error) {
-	stored := conversion
-	rates, err := json.Marshal(conversion.Table.Quotes)
-	if err != nil {
-		return domainconversion.Conversion{}, fmt.Errorf("marshal conversion rates: %w", err)
-	}
-	snapshot, err := marshalLegs(conversion.Legs)
-	if err != nil {
-		return domainconversion.Conversion{}, err
-	}
+	var stored domainconversion.Conversion
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		if err := queries.LockConversionScope(ctx, scope.LockKey()); err != nil {
+			return err
+		}
+		record, buildErr := build(ctx, r.entries.WithQueries(queries))
+		if buildErr != nil {
+			return buildErr
+		}
+		conversion := record.Conversion
+		rates, marshalErr := json.Marshal(conversion.Table.Quotes)
+		if marshalErr != nil {
+			return fmt.Errorf("marshal conversion rates: %w", marshalErr)
+		}
+		snapshot, marshalErr := marshalLegs(conversion.Legs)
+		if marshalErr != nil {
+			return marshalErr
+		}
 		row, createErr := queries.CreateConversion(ctx, sqlc.CreateConversionParams{
 			ID:              pgtypeUUID(conversion.ID),
 			GroupID:         pgtypeUUID(conversion.GroupID),
@@ -66,7 +81,7 @@ func (r *ConversionRepositoryImpl) CreateConversion(
 		if createErr != nil {
 			return createErr
 		}
-		for _, leg := range legs {
+		for _, leg := range record.Legs {
 			if insertErr := insertLeg(ctx, queries, leg); insertErr != nil {
 				return insertErr
 			}
@@ -77,12 +92,13 @@ func (r *ConversionRepositoryImpl) CreateConversion(
 		}); err != nil {
 			return err
 		}
-		if _, err := r.activities.RecordTx(ctx, queries, record); err != nil {
+		if _, err := r.activities.RecordTx(ctx, queries, record.Activity); err != nil {
 			return fmt.Errorf("record conversion activity: %w", err)
 		}
-		stored, err = toDomain(row)
-		stored.PrimaryExpenseID = conversion.PrimaryExpenseID
-		return err
+		created, convertErr := toDomain(row)
+		created.PrimaryExpenseID = conversion.PrimaryExpenseID
+		stored = created
+		return convertErr
 	})
 	if txErr != nil {
 		return domainconversion.Conversion{}, fmt.Errorf("create conversion: %w", txErr)
@@ -109,6 +125,16 @@ func (r *ConversionRepositoryImpl) SetConversionDeleted(ctx context.Context, inp
 	var stored domainconversion.Conversion
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		existing, err := queries.GetConversion(ctx, pgtypeUUID(input.ConversionID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainconversion.ErrConversionNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if err := queries.LockConversionScope(ctx, storedScope(existing).LockKey()); err != nil {
+			return err
+		}
 		deletedAt := pgtype.Timestamptz{}
 		if input.Deleted {
 			deletedAt = pgtypeTimestamptz(input.DeletedAt)
@@ -186,6 +212,19 @@ func insertLeg(ctx context.Context, queries *sqlc.Queries, leg domainexpense.Exp
 	}
 
 	return nil
+}
+
+// storedScope is the scope a stored conversion locked when it was written, so
+// undoing or restoring it serializes with a conversion of the same scope.
+func storedScope(row sqlc.CurrencyConversion) domainconversion.ScopeRef {
+	if !row.GroupID.Valid {
+		return domainconversion.ScopeRef{
+			Kind:      domainconversion.ScopeDirect,
+			PersonIDs: []uuid.UUID{uuidFromPgtype(row.PersonLowID), uuidFromPgtype(row.PersonHighID)},
+		}
+	}
+
+	return domainconversion.ScopeRef{Kind: domainconversion.ScopeGroup, GroupID: uuidFromPgtype(row.GroupID)}
 }
 
 func lowPerson(conversion domainconversion.Conversion) uuid.UUID {

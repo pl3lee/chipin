@@ -106,6 +106,17 @@ func (q *Queries) GetConversion(ctx context.Context, id pgtype.UUID) (CurrencyCo
 	return i, err
 }
 
+const lockConversionScope = `-- name: LockConversionScope :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// Serializes conversions of one scope so two of them cannot both move the same
+// balances. The lock is held until the transaction ends.
+func (q *Queries) LockConversionScope(ctx context.Context, scopeKey string) error {
+	_, err := q.db.Exec(ctx, lockConversionScope, scopeKey)
+	return err
+}
+
 const setConversionDeleted = `-- name: SetConversionDeleted :one
 UPDATE currency_conversions
 SET deleted_at = $1

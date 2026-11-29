@@ -58,6 +58,7 @@ type fixture struct {
 	expenses   *expenserepo.ExpenseRepositoryImpl
 	activities *activityrepo.ActivityRepositoryImpl
 	queries    *sqlc.Queries
+	pool       *pgxpool.Pool
 	alex       domainuser.User
 }
 
@@ -70,7 +71,7 @@ func newFixture(t *testing.T) fixture {
 	transactor := repositorydb.NewPgxTransactor(pool)
 	activities := activityrepo.NewActivityRepository(queries, transactor)
 	entries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
-	conversions := conversionrepo.NewConversionRepository(queries, transactor, activities)
+	conversions := conversionrepo.NewConversionRepository(queries, transactor, activities, entries)
 	expenses := expenserepo.NewExpenseRepository(queries, transactor, activities)
 	service := conversionservice.NewConversionService(entries, conversions, fixedGateway{})
 
@@ -82,6 +83,7 @@ func newFixture(t *testing.T) fixture {
 		expenses:   expenses,
 		activities: activities,
 		queries:    queries,
+		pool:       pool,
 		alex:       domainuser.User{ID: alexID, Name: "Alex", DefaultCurrency: "USD"},
 	}
 }

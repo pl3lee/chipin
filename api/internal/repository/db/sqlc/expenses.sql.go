@@ -1143,6 +1143,27 @@ WHERE ($2::boolean OR e.deleted_at IS NULL)
           SELECT 1 FROM expense_shares s
           WHERE s.expense_id = e.id AND s.user_id = $6::uuid
       )
+      -- A conversion matches on any of its legs, not only the primary row the
+      -- list collapses to.
+      OR (
+          e.conversion_id IS NOT NULL
+          AND (
+              EXISTS (
+                  SELECT 1
+                  FROM expenses leg
+                  JOIN expense_payers leg_payer ON leg_payer.expense_id = leg.id
+                  WHERE leg.conversion_id = e.conversion_id
+                    AND leg_payer.user_id = $6::uuid
+              )
+              OR EXISTS (
+                  SELECT 1
+                  FROM expenses leg
+                  JOIN expense_shares leg_share ON leg_share.expense_id = leg.id
+                  WHERE leg.conversion_id = e.conversion_id
+                    AND leg_share.user_id = $6::uuid
+              )
+          )
+      )
   )
   AND (
       NOT $7::boolean

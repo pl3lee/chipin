@@ -13,11 +13,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	"github.com/pl3lee/chipin/api/internal/domain/fx"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	"github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
+	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
@@ -28,6 +30,7 @@ import (
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
+	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
 	csvexchangeservice "github.com/pl3lee/chipin/api/internal/service/csvexchange"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
@@ -36,13 +39,24 @@ import (
 )
 
 type roundTrip struct {
-	ctx            context.Context
-	dev            domainuser.User
-	groupService   *groupservice.GroupServiceImpl
-	expenseService *expenseservice.ExpenseServiceImpl
-	balanceService *balanceservice.BalanceServiceImpl
-	exchange       *csvexchangeservice.ExchangeServiceImpl
-	people         map[string]uuid.UUID
+	ctx               context.Context
+	dev               domainuser.User
+	groupService      *groupservice.GroupServiceImpl
+	expenseService    *expenseservice.ExpenseServiceImpl
+	conversionService *conversionservice.ConversionServiceImpl
+	balanceService    *balanceservice.BalanceServiceImpl
+	exchange          *csvexchangeservice.ExchangeServiceImpl
+	people            map[string]uuid.UUID
+}
+
+type conversionGateway struct{}
+
+func (conversionGateway) GetRates(_ context.Context, base money.Currency) (fx.Rates, error) {
+	if base != "EUR" {
+		return fx.Rates{}, fx.ErrRateNotFound
+	}
+
+	return fx.Rates{Base: "EUR", Date: "2026-09-01", Quotes: map[money.Currency]string{"CAD": "1.5"}}, nil
 }
 
 func newRoundTrip(t *testing.T) *roundTrip {
@@ -64,15 +78,18 @@ func newRoundTrip(t *testing.T) *roundTrip {
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(t.TempDir()), nil)
+	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
+	conversionService := conversionservice.NewConversionService(ledgerEntries, conversionRepository, conversionGateway{})
 
 	return &roundTrip{
-		ctx:            context.Background(),
-		dev:            dev,
-		groupService:   groupService,
-		expenseService: expenseService,
-		balanceService: balanceService,
-		exchange:       csvexchangeservice.NewExchangeService(expenseRepository, groupService),
-		people:         map[string]uuid.UUID{dev.Name: dev.ID},
+		ctx:               context.Background(),
+		dev:               dev,
+		groupService:      groupService,
+		expenseService:    expenseService,
+		conversionService: conversionService,
+		balanceService:    balanceService,
+		exchange:          csvexchangeservice.NewExchangeService(expenseRepository, groupService),
+		people:            map[string]uuid.UUID{dev.Name: dev.ID},
 	}
 }
 
@@ -105,6 +122,83 @@ func TestImportRoundTripKeepsGroupNets(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, 9, preview.RowCount)
+
+	target, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User:            trip.dev,
+		Name:            "Lisbon trip copy",
+		Kind:            "trip",
+		DefaultCurrency: "EUR",
+	})
+	require.NoError(t, err)
+
+	mapping := make([]csvexchangeservice.ColumnMapping, 0, len(preview.PeopleColumns))
+	for _, column := range preview.PeopleColumns {
+		if column == trip.dev.Name {
+			mapping = append(mapping, csvexchangeservice.ColumnMapping{Column: column, PersonID: trip.dev.ID})
+			continue
+		}
+		mapping = append(mapping, csvexchangeservice.ColumnMapping{Column: column, CreatePlaceholderName: column})
+	}
+	imported, err := trip.exchange.Import(trip.ctx, csvexchangeservice.ImportInput{
+		Actor:    trip.dev,
+		GroupID:  target.Group.ID,
+		File:     bytes.NewReader(exported.Content),
+		FileName: exported.Filename,
+		Mapping:  mapping,
+	})
+	require.NoError(t, err)
+	require.Equal(t, preview.RowCount, imported.ImportedCount)
+
+	require.Empty(t, cmp.Diff(trip.groupNets(t, source.Group.ID), trip.groupNets(t, target.Group.ID)))
+}
+
+// TestImportRoundTripsAThreePersonConversion exports a group after a
+// three-person conversion and imports it back: a conversion leg spans several
+// payers and receivers, so the export has to write it as rows a payment can
+// carry, and the balances have to come out the same.
+func TestImportRoundTripsAThreePersonConversion(t *testing.T) {
+	t.Parallel()
+
+	trip := newRoundTrip(t)
+	source, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User:            trip.dev,
+		Name:            "Lisbon trip",
+		Kind:            "trip",
+		DefaultCurrency: "EUR",
+		Members:         []groupservice.MemberSpec{{Name: "Sam Rivera"}, {Name: "Alex Chen"}},
+	})
+	require.NoError(t, err)
+	for _, member := range source.Group.Members {
+		trip.people[member.User.Name] = member.User.ID
+	}
+
+	_, err = trip.expenseService.CreateExpense(trip.ctx, expenseservice.CreateExpenseInput{
+		Actor: trip.dev,
+		Expense: domainexpense.Input{
+			Kind: domainexpense.KindExpense, GroupID: source.Group.ID, Description: "Airbnb in Alfama",
+			Category: category.Lodging, Currency: money.Currency("EUR"), TotalMinor: 9000,
+			Date:   time.Date(2026, time.September, 2, 0, 0, 0, 0, time.UTC),
+			Payers: []domainexpense.Payer{{Person: trip.dev, PaidMinor: 9000}},
+			Split: domainexpense.SplitInput{Method: split.MethodEqual, Participants: []domainexpense.Participant{
+				{PersonID: trip.people[trip.dev.Name]}, {PersonID: trip.people["Sam Rivera"]}, {PersonID: trip.people["Alex Chen"]},
+			}},
+		},
+	})
+	require.NoError(t, err)
+	converted, err := trip.conversionService.Create(trip.ctx, conversionservice.Input{
+		Actor: trip.dev, GroupID: source.Group.ID, Currency: "CAD",
+	})
+	require.NoError(t, err)
+	require.Len(t, converted.Legs, 3)
+
+	exported, err := trip.exchange.Export(trip.ctx, csvexchangeservice.ExportInput{Actor: trip.dev, GroupID: source.Group.ID})
+	require.NoError(t, err)
+	preview, err := trip.exchange.PreviewImport(trip.ctx, csvexchangeservice.PreviewImportInput{
+		Actor:   trip.dev,
+		GroupID: source.Group.ID,
+		File:    bytes.NewReader(exported.Content),
+	})
+	require.NoError(t, err)
 
 	target, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
 		User:            trip.dev,

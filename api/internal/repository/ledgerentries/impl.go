@@ -26,6 +26,11 @@ func NewLedgerEntryRepository(queries *sqlc.Queries) *LedgerEntryRepositoryImpl 
 	return &LedgerEntryRepositoryImpl{queries: queries}
 }
 
+// WithQueries reads inside the caller's transaction instead of the pool.
+func (r *LedgerEntryRepositoryImpl) WithQueries(queries *sqlc.Queries) *LedgerEntryRepositoryImpl {
+	return &LedgerEntryRepositoryImpl{queries: queries}
+}
+
 func (r *LedgerEntryRepositoryImpl) ListEntriesByGroup(ctx context.Context, groupID uuid.UUID) ([]domainbalance.Entry, error) {
 	rows, err := r.queries.LedgerListEntriesByGroup(ctx, pgtypeUUID(groupID))
 	if err != nil {
