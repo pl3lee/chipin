@@ -316,10 +316,10 @@ func (s *AuthServiceImpl) accountExists(ctx context.Context, googleSubject, emai
 		return false, nil
 	}
 
-	_, emailErr := s.userRepository.GetUserByEmail(ctx, domainuser.User{Email: email})
+	byEmail, emailErr := s.userRepository.GetUserByEmail(ctx, domainuser.User{Email: email})
 	switch {
 	case emailErr == nil:
-		return true, nil
+		return byEmail.IsPlaceholder(), nil
 	case !errors.Is(emailErr, domainuser.ErrUserNotFound):
 		return false, fmt.Errorf("find person by email: %w", emailErr)
 	}
@@ -333,9 +333,9 @@ func (s *AuthServiceImpl) inviteIsCurrent(ctx context.Context, inviteToken strin
 		return false
 	}
 
-	_, err := s.inviteRepository.GetGroupByInviteToken(ctx, tokenValue)
+	group, err := s.inviteRepository.GetGroupByInviteToken(ctx, tokenValue)
 	if err == nil {
-		return true
+		return !group.IsArchived()
 	}
 	if errors.Is(err, domaingroup.ErrInviteNotFound) || errors.Is(err, domaingroup.ErrGroupNotFound) {
 		return false

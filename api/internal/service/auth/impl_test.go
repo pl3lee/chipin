@@ -230,6 +230,27 @@ func TestAuthServiceImpl_LoginWithGoogleInvitedOnly(t *testing.T) {
 			wantErr: domainuser.ErrSignupClosed,
 		},
 		{
+			name:  "another account's email is refused",
+			input: LoginWithGoogleInput{GoogleSubject: "google-newcomer", Email: "member@example.com"},
+			setup: func(userRepository *UserRepositoryMock, _ *InviteRepositoryMock, _ *SessionRepositoryMock) {
+				userRepository.EXPECT().GetUserByGoogleSubject(mock.Anything, mock.Anything).
+					Return(domainuser.User{}, domainuser.ErrUserNotFound)
+				userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).
+					Return(domainuser.User{ID: personID, Email: "member@example.com", GoogleSubject: "google-member"}, nil)
+			},
+			wantErr: domainuser.ErrSignupClosed,
+		},
+		{
+			name:  "an archived group's invite is refused",
+			input: LoginWithGoogleInput{GoogleSubject: "google-stranger", Email: "stranger@example.com", InviteToken: "archived-token"},
+			setup: func(userRepository *UserRepositoryMock, inviteRepository *InviteRepositoryMock, _ *SessionRepositoryMock) {
+				noSuchPerson(userRepository)
+				inviteRepository.EXPECT().GetGroupByInviteToken(mock.Anything, "archived-token").
+					Return(domaingroup.Group{ArchivedAt: &now}, nil)
+			},
+			wantErr: domainuser.ErrSignupClosed,
+		},
+		{
 			name:  "an expired invite is refused",
 			input: LoginWithGoogleInput{GoogleSubject: "google-stranger", Email: "stranger@example.com", InviteToken: "rotated-token"},
 			setup: func(userRepository *UserRepositoryMock, inviteRepository *InviteRepositoryMock, _ *SessionRepositoryMock) {
