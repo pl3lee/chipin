@@ -1,0 +1,179 @@
+# ChipIn end-to-end harness
+
+One command starts the whole ChipIn stack for the end-to-end suites: PostgreSQL, Redis, a fake FX
+server, the Go API and the production build of the web app. The Playwright, Maestro and other
+suites in this directory use it; this file is the contract they rely on.
+
+```bash
+e2e/up.sh      # build and start everything, wait until discovery answers, exit 0
+e2e/reset.sh   # re-seed the data between tests or files
+e2e/down.sh    # stop everything
+```
+
+`e2e/up.sh` is idempotent: when a stack from an earlier run is up, it stops that stack first. Both
+scripts run in bash on Linux with Docker and on macos-15, which has no Docker and gets PostgreSQL
+and Redis from Homebrew instead.
+
+## What it starts
+
+| Part | Linux | macOS |
+| --- | --- | --- |
+| PostgreSQL 17 | `docker run` container `chipin-e2e-postgres` | `brew install postgresql@17`, cluster in `e2e/.run/pgdata` |
+| Redis 7 | `docker run` container `chipin-e2e-redis` | `brew install redis`, process with data in `e2e/.run/redis-data` |
+| fake FX server | `e2e/fx-stub`, built with Go | same |
+| API | `go build ./cmd/api`, run with `LOCAL_AUTH_BYPASS=true` | same |
+| web app | `react-router build` + `react-router-serve`, bound to `0.0.0.0` | same |
+
+The API runs migrations with `make migrate-up` and then seeds with the `cmd/seed` binary and
+`-reset`. The web app runs its production build with `API_ORIGIN` pointing at the API, a fixed
+`SESSION_COOKIE_SECRET`, and `SESSION_COOKIE_SECURE=false` so the session cookie works over plain
+http.
+
+PIDs, logs and build output live in `e2e/.run/` (git-ignored):
+
+```
+e2e/.run/api.pid, web.pid, fx.pid, redis.pid
+e2e/.run/bin/           built api, seed and fx-stub binaries
+e2e/.run/logs/          api.log, web.log, fx.log, migrate.log, seed.log, web-build.log, ...
+```
+
+`e2e/down.sh` stops the processes by PID and removes the two Docker containers on Linux. It does
+not delete the logs or the build output. Nothing else in Docker is touched, and the script never
+starts or stops anything on ports 8080, 5180 or 8081, nor the `chipin-app` Compose project.
+
+## Ports and environment
+
+Every value is an environment variable with a default that does not clash with the usual local
+development stack. `e2e/lib.sh` holds the defaults and the helpers; source it from a suite that
+wants the same names.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `E2E_API_PORT` | `18080` | API listen port (`127.0.0.1`) |
+| `E2E_WEB_PORT` | `15173` | web app port, bound to `0.0.0.0` |
+| `E2E_FX_PORT` | `18090` | fake FX server (`127.0.0.1`) |
+| `E2E_POSTGRES_PORT` | `15442` | PostgreSQL port (`127.0.0.1`) |
+| `E2E_REDIS_PORT` | `16399` | Redis port (`127.0.0.1`) |
+| `E2E_RUN_DIR` | `e2e/.run` | PIDs, logs and build output |
+| `E2E_DATABASE_URL` | `postgres://chipin:chipin@127.0.0.1:<postgres port>/chipin?sslmode=disable` | database the API and the seed use |
+| `E2E_SESSION_SECRET` | `chipin-e2e-session-secret` | fixed web cookie secret |
+| `E2E_AUTH_SECRET` | `chipin-e2e-auth-secret` | fixed API `E2E_AUTH_SECRET` for the test sign-in path |
+
+`e2e/lib.sh` also exports the URLs a suite needs: `E2E_WEB_URL`, `E2E_API_URL`,
+`E2E_FX_URL` and `E2E_ANDROID_WEB_URL`.
+
+The API runs with `APP_ENV=development` and `LOCAL_AUTH_BYPASS=true`, so a request without
+credentials is `dev@chipin.local` ("Dev User", default currency USD) and the web app signs that
+person in without Google. The flag is refused when `APP_ENV=production`, so it cannot leak into a
+deployed API.
+
+## How each suite uses it
+
+| Suite | Origin to use |
+| --- | --- |
+| web Playwright, Chromium and WebKit | `http://127.0.0.1:15173` |
+| Maestro on an Android emulator | `http://10.0.2.2:15173` |
+| Maestro on an iOS simulator | `http://127.0.0.1:15173` |
+
+`10.0.2.2` is the Android emulator's name for the host loopback; enter it on the app's connect
+screen. Both clients validate the server with `GET <origin>/auth/mobile/discovery`, which answers:
+
+```json
+{"service":"chipin","signIn":"local-bypass","signup":"open"}
+```
+
+The mobile app then takes its session from an anonymous `/v1/me` and stores it. Suites that need
+the API through the web BFF use the same origin: `/v1/me`, `/v1/balances`, `/v1/groups` and the
+rest are proxied to the API.
+
+A suite waits for readiness by requesting `/auth/mobile/discovery` on the web origin;
+`e2e/up.sh` only exits once that responds with `signIn` `local-bypass`. Call `e2e/reset.sh`
+before a test or a file that changes data: it deletes the dev user's groups, direct expenses and
+placeholders, then seeds them again. Resetting does not restart the API or the web app, so a
+browser needs a reload to drop cached queries.
+
+## Seeded data
+
+The seed is deterministic: fixed names, amounts and split methods. Dates are relative to today
+(UTC), so the data stays recent, and the FX quote date is the fixed `2026-01-15`. Every run
+creates the same ledger apart from row identifiers and timestamps. `e2e/reset.sh` reproduces it
+exactly.
+
+Signed-in person: **Dev User** (`dev@chipin.local`, default currency USD). Everyone else is a
+placeholder who has not signed in: Sam Rivera, Alex Chen, Priya Nair, Jordan Blake and Grandma.
+
+| Group | Kind | Currency | Simplify debts | Members |
+| --- | --- | --- | --- | --- |
+| Lisbon trip | trip | EUR | on (the create default) | Dev, Sam, Alex, Priya, Jordan |
+| Maple Street | home | USD | off, weights 60/40 | Dev, Alex |
+| Sunday suppers | other | USD | on (the create default) | Dev, Sam, Priya, Jordan, Grandma |
+
+The 55 expenses cover every split method, multiple payers, itemized receipts, comments, a deleted
+expense and a monthly `Rent` schedule (USD 2,400.00 on the first of the month), plus two payments
+(Priya to Dev EUR 45.00, Dev to Alex USD 120.00). Five direct friend expenses give the balances
+their currencies:
+
+| Direct expense | Currency | Total | With |
+| --- | --- | --- | --- |
+| Concert tickets | USD | 120.00 | Jordan Blake |
+| Ramen in Tokyo | JPY | 4,800 | Priya Nair |
+| Cottage deposit | CAD | 400.00 | Alex Chen |
+| Bangkok night market | THB | 1,200.00 | Sam Rivera |
+| Taipei night market | TWD | 960.00 | Priya Nair |
+
+`GET /v1/balances` therefore answers these totals, in minor units:
+
+| Currency | owed_to_me_minor | i_owe_minor | net_minor |
+| --- | --- | --- | --- |
+| CAD | 20000 | 0 | 20000 |
+| EUR | 12773 | 0 | 12773 |
+| JPY | 2400 | 0 | 2400 |
+| THB | 60000 | 0 | 60000 |
+| TWD | 48000 | 0 | 48000 |
+| USD | 6000 | 116652 | -110652 |
+
+Friend balances: Alex Chen CAD 20000 + EUR 12773 + USD -78031, Sam Rivera THB 60000 + USD -38621,
+Priya Nair JPY 2400 + TWD 48000, Jordan Blake USD 6000, and Grandma nothing (a group placeholder
+with no expenses). Group balances: Lisbon trip EUR 12773, Maple Street USD -78031, Sunday suppers
+USD -38621.
+
+### Fake FX server
+
+`e2e/fx-stub` is a small Go program in its own module with no dependencies. It serves fixed rates
+dated `2026-01-15` and no network is needed:
+
+| 1 USD | EUR | CAD | THB | TWD | JPY |
+| --- | --- | --- | --- | --- | --- |
+| | 0.8 | 1.25 | 40 | 32 | 160 |
+
+Every pair of these divides into a decimal that terminates, so a converted total is exact and
+predictable: at the default currency USD, `converted.rates_date` is `2026-01-15`, Alex Chen's
+balance converts to USD -46065 and Sam Rivera's to USD -37121, and the Lisbon trip group balance
+EUR 12773 converts to USD 15966.
+
+It answers both provider shapes the API reads:
+
+- `GET /v1/latest?base=USD` — the Frankfurter shape, uppercase codes, no TWD. `base=TWD` answers
+  404 `{"message":"not found"}`, which is what Frankfurter does because it does not publish TWD.
+- `GET /v1/currencies/twd.min.json` — the fawazahmed0 currency-api shape with lowercase codes,
+  TWD present.
+
+`e2e/up.sh` sets both `FX_BASE_URL` and `FX_FALLBACK_BASE_URL` to the stub. A build that only
+reads `FX_BASE_URL` treats TWD as unavailable: the raw `totals` still list TWD, but `converted`
+is null on the total and on a row that holds TWD, while every other currency still converts.
+
+## Continuous integration
+
+`.github/workflows/e2e.yml` has one job for now, `harness`, which runs on `ubuntu-latest` and
+`macos-15` for pull requests and pushes to `main` (and by hand with `workflow_dispatch`). It
+installs Go from `api/go.mod`, pnpm and Node 22, runs `e2e/up.sh`, curls discovery, `/v1/me` and
+`/v1/balances` through the web port, and always runs `e2e/down.sh`. Later suites add their own
+jobs to that file.
+
+## Writing a suite
+
+- Start the stack with `e2e/up.sh` (the workflow does it once per job).
+- Point the client at the origin for its platform from the table above.
+- Reset with `e2e/reset.sh` between tests or files that change data.
+- Keep the default ports; they are free on GitHub runners and do not clash with local development.
+- Read logs under `e2e/.run/logs/` when a step fails; `e2e/down.sh` leaves them in place.

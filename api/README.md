@@ -241,9 +241,10 @@ npx @modelcontextprotocol/inspector --cli http://localhost:18191/mcp --transport
 ## Development data
 
 `make seed` fills a migrated database with believable data for `dev@chipin.local`: the Lisbon
-trip, Maple Street and Sunday suppers groups, 52 expenses plus two payments covering every split
-method, multiple payers, an itemized dinner, USD and JPY direct splits, a deleted expense, a
-monthly rent schedule and comments, all written through the services so the activity feed matches.
+trip, Maple Street and Sunday suppers groups, 55 expenses plus two payments covering every split
+method, multiple payers, an itemized dinner, direct splits in USD, JPY, CAD, THB and TWD, a
+deleted expense, a monthly rent schedule and comments, all written through the services so the
+activity feed matches.
 
 ```bash
 POSTGRES_DSN='postgres://chipin:chipin@localhost:54329/chipin?sslmode=disable' make migrate-up

@@ -1,0 +1,76 @@
+# Shared environment for the end-to-end harness. Source this file from the
+# scripts, or from a test suite that needs the same URLs and ports.
+
+E2E_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$E2E_DIR/.." && pwd)"
+RUN_DIR="${E2E_RUN_DIR:-$E2E_DIR/.run}"
+LOG_DIR="$RUN_DIR/logs"
+BIN_DIR="$RUN_DIR/bin"
+
+E2E_API_PORT="${E2E_API_PORT:-18080}"
+E2E_WEB_PORT="${E2E_WEB_PORT:-15173}"
+E2E_FX_PORT="${E2E_FX_PORT:-18090}"
+E2E_POSTGRES_PORT="${E2E_POSTGRES_PORT:-15442}"
+E2E_REDIS_PORT="${E2E_REDIS_PORT:-16399}"
+
+E2E_POSTGRES_USER="${E2E_POSTGRES_USER:-chipin}"
+E2E_POSTGRES_PASSWORD="${E2E_POSTGRES_PASSWORD:-chipin}"
+E2E_POSTGRES_DB="${E2E_POSTGRES_DB:-chipin}"
+E2E_DATABASE_URL="${E2E_DATABASE_URL:-postgres://${E2E_POSTGRES_USER}:${E2E_POSTGRES_PASSWORD}@127.0.0.1:${E2E_POSTGRES_PORT}/${E2E_POSTGRES_DB}?sslmode=disable}"
+
+E2E_SESSION_SECRET="${E2E_SESSION_SECRET:-chipin-e2e-session-secret}"
+E2E_AUTH_SECRET="${E2E_AUTH_SECRET:-chipin-e2e-auth-secret}"
+
+E2E_API_URL="http://127.0.0.1:${E2E_API_PORT}"
+E2E_WEB_URL="http://127.0.0.1:${E2E_WEB_PORT}"
+E2E_FX_URL="http://127.0.0.1:${E2E_FX_PORT}"
+E2E_ANDROID_WEB_URL="http://10.0.2.2:${E2E_WEB_PORT}"
+
+log() {
+	printf '[e2e] %s\n' "$*" >&2
+}
+
+wait_for_http() {
+	local url="$1" name="$2" timeout="${3:-60}" deadline
+	deadline=$(( $(date +%s) + timeout ))
+	while ! curl -fsS --max-time 2 --output /dev/null "$url" 2>/dev/null; do
+		if [ "$(date +%s)" -ge "$deadline" ]; then
+			log "$name did not answer $url within ${timeout}s"
+			return 1
+		fi
+		sleep 1
+	done
+}
+
+write_pid() {
+	printf '%s\n' "$2" > "$RUN_DIR/$1.pid"
+}
+
+stop_process() {
+	local name="$1" file="$RUN_DIR/$1.pid" pid
+	if [ ! -f "$file" ]; then
+		return 0
+	fi
+	pid="$(cat "$file")"
+	rm -f "$file"
+	if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+		return 0
+	fi
+	log "stopping $name (pid $pid)"
+	kill -TERM "$pid" 2>/dev/null || true
+	for _ in $(seq 1 100); do
+		if ! kill -0 "$pid" 2>/dev/null; then
+			return 0
+		fi
+		sleep 0.1
+	done
+	kill -KILL "$pid" 2>/dev/null || true
+}
+
+postgres_bin() {
+	printf '%s/bin' "$(brew --prefix postgresql@17)"
+}
+
+redis_bin() {
+	printf '%s/bin' "$(brew --prefix redis)"
+}

@@ -425,6 +425,21 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(devName, priyaName),
 			notes: "Direct split with Priya from the Tokyo trip.",
 		},
+		{
+			daysAgo: 20, description: "Cottage deposit", category: domaincategory.Lodging, currency: domainmoney.Currency("CAD"), total: 40000,
+			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(devName, alexName),
+			notes: "Direct split with Alex for the lake cottage.",
+		},
+		{
+			daysAgo: 15, description: "Bangkok night market", category: domaincategory.Dining, currency: domainmoney.Currency("THB"), total: 120000,
+			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(devName, samName),
+			notes: "Direct split with Sam from the Bangkok trip.",
+		},
+		{
+			daysAgo: 10, description: "Taipei night market", category: domaincategory.Dining, currency: domainmoney.Currency("TWD"), total: 96000,
+			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(devName, priyaName),
+			notes: "Direct split with Priya from the Taipei trip.",
+		},
 	}
 }
 

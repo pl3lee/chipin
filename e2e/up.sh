@@ -1,0 +1,248 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+
+require_command() {
+	if ! command -v "$1" >/dev/null 2>&1; then
+		log "missing required command: $1"
+		exit 1
+	fi
+}
+
+fail_with_log() {
+	log "$1"
+	if [ -n "${2:-}" ] && [ -f "$2" ]; then
+		tail -n 30 "$2" >&2 || true
+	fi
+	exit 1
+}
+
+detect_platform() {
+	case "$(uname -s)" in
+		Linux) printf 'Linux' ;;
+		Darwin) printf 'Darwin' ;;
+		*)
+			log "unsupported platform: $(uname -s)"
+			exit 1
+			;;
+	esac
+}
+
+start_docker_datastores() {
+	docker rm -f chipin-e2e-postgres chipin-e2e-redis >/dev/null 2>&1 || true
+	log "starting postgres and redis in docker"
+	docker run -d --name chipin-e2e-postgres \
+		-e "POSTGRES_DB=${E2E_POSTGRES_DB}" \
+		-e "POSTGRES_USER=${E2E_POSTGRES_USER}" \
+		-e "POSTGRES_PASSWORD=${E2E_POSTGRES_PASSWORD}" \
+		-p "127.0.0.1:${E2E_POSTGRES_PORT}:5432" \
+		postgres:17 >/dev/null
+	docker run -d --name chipin-e2e-redis \
+		-p "127.0.0.1:${E2E_REDIS_PORT}:6379" \
+		redis:7 redis-server --save '' --appendonly no >/dev/null
+
+	local deadline=$(( $(date +%s) + 60 ))
+	until docker exec chipin-e2e-postgres pg_isready -U "$E2E_POSTGRES_USER" -d "$E2E_POSTGRES_DB" >/dev/null 2>&1; do
+		if [ "$(date +%s)" -ge "$deadline" ]; then
+			docker logs --tail 30 chipin-e2e-postgres >&2 || true
+			fail_with_log "postgres did not become ready"
+		fi
+		sleep 1
+	done
+
+	deadline=$(( $(date +%s) + 30 ))
+	until [ "$(docker exec chipin-e2e-redis redis-cli ping 2>/dev/null)" = "PONG" ]; do
+		if [ "$(date +%s)" -ge "$deadline" ]; then
+			docker logs --tail 30 chipin-e2e-redis >&2 || true
+			fail_with_log "redis did not become ready"
+		fi
+		sleep 1
+	done
+}
+
+# macos-15 runners have no Docker, so postgres and redis come from Homebrew and
+# run out of e2e/.run.
+start_brew_datastores() {
+	export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+
+	if ! brew list --versions postgresql@17 >/dev/null 2>&1; then
+		log "installing postgresql@17 with Homebrew"
+		brew install postgresql@17 > "$LOG_DIR/brew-install.log" 2>&1 ||
+			fail_with_log "brew install postgresql@17 failed" "$LOG_DIR/brew-install.log"
+	fi
+	if ! brew list --versions redis >/dev/null 2>&1; then
+		log "installing redis with Homebrew"
+		brew install redis >> "$LOG_DIR/brew-install.log" 2>&1 ||
+			fail_with_log "brew install redis failed" "$LOG_DIR/brew-install.log"
+	fi
+
+	rm -rf "$RUN_DIR/pgdata" "$RUN_DIR/redis-data"
+	mkdir -p "$RUN_DIR/pgdata" "$RUN_DIR/redis-data"
+
+	log "starting postgres on port ${E2E_POSTGRES_PORT}"
+	"$(postgres_bin)/initdb" -D "$RUN_DIR/pgdata" -U "$E2E_POSTGRES_USER" --auth=trust \
+		--encoding=UTF8 --locale=C > "$LOG_DIR/initdb.log" 2>&1 ||
+		fail_with_log "initdb failed" "$LOG_DIR/initdb.log"
+	"$(postgres_bin)/pg_ctl" -D "$RUN_DIR/pgdata" -l "$LOG_DIR/postgres.log" \
+		-o "-p ${E2E_POSTGRES_PORT} -h 127.0.0.1 -k ${RUN_DIR}" -w -t 60 start \
+		>> "$LOG_DIR/initdb.log" 2>&1 ||
+		fail_with_log "postgres did not start" "$LOG_DIR/postgres.log"
+	"$(postgres_bin)/createdb" -h 127.0.0.1 -p "$E2E_POSTGRES_PORT" -U "$E2E_POSTGRES_USER" \
+		"$E2E_POSTGRES_DB" || fail_with_log "createdb failed" "$LOG_DIR/postgres.log"
+
+	log "starting redis on port ${E2E_REDIS_PORT}"
+	"$(redis_bin)/redis-server" --port "$E2E_REDIS_PORT" --bind 127.0.0.1 \
+		--dir "$RUN_DIR/redis-data" --save '' --appendonly no \
+		>> "$LOG_DIR/redis.log" 2>&1 &
+	write_pid redis "$!"
+
+	local deadline=$(( $(date +%s) + 30 ))
+	until [ "$("$(redis_bin)/redis-cli" -h 127.0.0.1 -p "$E2E_REDIS_PORT" ping 2>/dev/null)" = "PONG" ]; do
+		if [ "$(date +%s)" -ge "$deadline" ]; then
+			fail_with_log "redis did not become ready" "$LOG_DIR/redis.log"
+		fi
+		sleep 1
+	done
+}
+
+start_fx_stub() {
+	log "building the fake FX server"
+	( cd "$E2E_DIR/fx-stub" && go build -o "$BIN_DIR/fx-stub" . ) > "$LOG_DIR/fx-build.log" 2>&1 ||
+		fail_with_log "building the fake FX server failed" "$LOG_DIR/fx-build.log"
+
+	"$BIN_DIR/fx-stub" -addr "127.0.0.1:${E2E_FX_PORT}" >> "$LOG_DIR/fx.log" 2>&1 &
+	write_pid fx "$!"
+	wait_for_http "${E2E_FX_URL}/v1/latest?base=USD" "fake FX server" 30 ||
+		fail_with_log "the fake FX server did not answer" "$LOG_DIR/fx.log"
+}
+
+run_migrations() {
+	log "running migrations"
+	( cd "$ROOT_DIR/api" && make migrate-up POSTGRES_DSN="$E2E_DATABASE_URL" ) > "$LOG_DIR/migrate.log" 2>&1 ||
+		fail_with_log "migrations failed" "$LOG_DIR/migrate.log"
+}
+
+seed_data() {
+	log "seeding data"
+	( cd "$ROOT_DIR/api" && go build -o "$BIN_DIR/seed" ./cmd/seed ) > "$LOG_DIR/seed-build.log" 2>&1 ||
+		fail_with_log "building the seed command failed" "$LOG_DIR/seed-build.log"
+	(
+		cd "$ROOT_DIR/api"
+		env LOCAL_AUTH_BYPASS=true DATABASE_URL="$E2E_DATABASE_URL" "$BIN_DIR/seed" -reset
+	) > "$LOG_DIR/seed.log" 2>&1 || fail_with_log "seeding failed" "$LOG_DIR/seed.log"
+}
+
+start_api() {
+	log "building and starting the API on port ${E2E_API_PORT}"
+	( cd "$ROOT_DIR/api" && go build -o "$BIN_DIR/api" ./cmd/api ) > "$LOG_DIR/api-build.log" 2>&1 ||
+		fail_with_log "building the API failed" "$LOG_DIR/api-build.log"
+
+	(
+		cd "$ROOT_DIR/api"
+		exec env \
+			APP_ENV=development \
+			LOCAL_AUTH_BYPASS=true \
+			APP_ADDR="127.0.0.1:${E2E_API_PORT}" \
+			DATABASE_URL="$E2E_DATABASE_URL" \
+			REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
+			FX_BASE_URL="$E2E_FX_URL" \
+			FX_FALLBACK_BASE_URL="$E2E_FX_URL" \
+			E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \
+			UPLOAD_DIR="$RUN_DIR/uploads" \
+			"$BIN_DIR/api"
+	) >> "$LOG_DIR/api.log" 2>&1 &
+	write_pid api "$!"
+	wait_for_http "${E2E_API_URL}/healthz" "API" 60 || fail_with_log "the API did not answer" "$LOG_DIR/api.log"
+}
+
+start_web() {
+	if [ ! -d "$ROOT_DIR/node_modules/.pnpm" ]; then
+		log "installing JavaScript dependencies"
+		( cd "$ROOT_DIR" && pnpm install --frozen-lockfile ) > "$LOG_DIR/pnpm-install.log" 2>&1 ||
+			fail_with_log "pnpm install failed" "$LOG_DIR/pnpm-install.log"
+	fi
+
+	log "building the web app"
+	( cd "$ROOT_DIR" && pnpm --filter web build ) > "$LOG_DIR/web-build.log" 2>&1 ||
+		fail_with_log "building the web app failed" "$LOG_DIR/web-build.log"
+
+	log "starting the web app on port ${E2E_WEB_PORT}"
+	(
+		cd "$ROOT_DIR/web"
+		exec env \
+			NODE_ENV=production \
+			HOST=0.0.0.0 \
+			PORT="$E2E_WEB_PORT" \
+			API_ORIGIN="$E2E_API_URL" \
+			LOCAL_AUTH_BYPASS=true \
+			SESSION_COOKIE_SECRET="$E2E_SESSION_SECRET" \
+			SESSION_COOKIE_SECURE=false \
+			node_modules/.bin/react-router-serve build/server/index.js
+	) >> "$LOG_DIR/web.log" 2>&1 &
+	write_pid web "$!"
+}
+
+verify_discovery() {
+	local deadline=$(( $(date +%s) + 120 )) body
+	while :; do
+		body="$(curl -fsS --max-time 2 "${E2E_WEB_URL}/auth/mobile/discovery" 2>/dev/null || true)"
+		if [[ "$body" == *'"service":"chipin"'* && "$body" == *'"signIn":"local-bypass"'* ]]; then
+			break
+		fi
+		if [ "$(date +%s)" -ge "$deadline" ]; then
+			log "discovery did not answer with signIn=local-bypass: ${body:-<no response>}"
+			tail -n 30 "$LOG_DIR/web.log" >&2 || true
+			exit 1
+		fi
+		sleep 1
+	done
+	printf '%s\n' "$body"
+}
+
+main() {
+	local platform
+	platform="$(detect_platform)"
+
+	require_command curl
+	require_command go
+	require_command node
+	require_command pnpm
+	if [ "$platform" = "Linux" ]; then
+		require_command docker
+	else
+		require_command brew
+	fi
+
+	mkdir -p "$LOG_DIR" "$BIN_DIR"
+	printf '%s\n' "$platform" > "$RUN_DIR/platform"
+
+	if [ -f "$RUN_DIR/api.pid" ] || [ -f "$RUN_DIR/web.pid" ] || [ -f "$RUN_DIR/fx.pid" ]; then
+		log "stopping the stack from a previous run"
+		"$E2E_DIR/down.sh"
+	fi
+
+	if [ "$platform" = "Linux" ]; then
+		start_docker_datastores
+	else
+		start_brew_datastores
+	fi
+
+	start_fx_stub
+	run_migrations
+	seed_data
+	start_api
+	start_web
+
+	local discovery
+	discovery="$(verify_discovery)"
+	log "discovery: $discovery"
+	log "stack ready"
+	log "web     $E2E_WEB_URL (Android emulator: $E2E_ANDROID_WEB_URL)"
+	log "api     $E2E_API_URL"
+	log "fx      $E2E_FX_URL"
+	log "logs    $LOG_DIR"
+	log "stop    $E2E_DIR/down.sh"
+}
+
+main "$@"

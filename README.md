@@ -63,6 +63,7 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 | `mobile/src` | Expo Router screens, session and server-URL handling, generated API client |
 | `deploy` | Self-hosting Compose project, Caddy and environment templates |
 | `docs` | Product and UX specification |
+| `e2e` | End-to-end harness: one script that starts the API, the web build, PostgreSQL, Redis and a fake FX server |
 
 ## Getting started
 
@@ -107,9 +108,9 @@ Prerequisites: Go 1.26, Node 22 with pnpm 10, and Docker with Compose.
 6. Open <http://localhost:5173>.
 
 `make seed-reset` deletes the local dev user's groups, direct expenses and placeholders, then
-seeds three groups, 52 expenses (including direct splits in USD and JPY), two payments, comments,
-a deleted expense and a monthly rent schedule. `make seed` is the same seed without the reset and
-does nothing once the dev user has groups.
+seeds three groups, 55 expenses (including direct splits in USD, JPY, CAD, THB and TWD), two
+payments, comments, a deleted expense and a monthly rent schedule. `make seed` is the same seed
+without the reset and does nothing once the dev user has groups.
 
 ### Local auth bypass
 
@@ -180,6 +181,8 @@ server, set `SIGNUP_MODE=invited` so only people you add, invite or allow by ema
 - [`api/README.md`](api/README.md) covers API development; [`web/README.md`](web/README.md) covers
   the web app; [`mobile/README.md`](mobile/README.md) covers the Expo app, server setup and EAS
   builds.
+- [`e2e/README.md`](e2e/README.md) documents the end-to-end harness: `e2e/up.sh` starts the whole
+  stack, and the web and mobile suites reach it at the ports and addresses it lists.
 
 ## License
 
