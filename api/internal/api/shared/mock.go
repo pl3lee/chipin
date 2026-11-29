@@ -378,6 +378,72 @@ func (_c *AuthServiceMock_ListAPIKeys_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// LoginWithApple provides a mock function for the type AuthServiceMock
+func (_mock *AuthServiceMock) LoginWithApple(ctx context.Context, input auth.LoginWithAppleInput) (auth.LoginWithAppleOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LoginWithApple")
+	}
+
+	var r0 auth.LoginWithAppleOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.LoginWithAppleInput) (auth.LoginWithAppleOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.LoginWithAppleInput) auth.LoginWithAppleOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(auth.LoginWithAppleOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, auth.LoginWithAppleInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AuthServiceMock_LoginWithApple_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LoginWithApple'
+type AuthServiceMock_LoginWithApple_Call struct {
+	*mock.Call
+}
+
+// LoginWithApple is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input auth.LoginWithAppleInput
+func (_e *AuthServiceMock_Expecter) LoginWithApple(ctx any, input any) *AuthServiceMock_LoginWithApple_Call {
+	return &AuthServiceMock_LoginWithApple_Call{Call: _e.mock.On("LoginWithApple", ctx, input)}
+}
+
+func (_c *AuthServiceMock_LoginWithApple_Call) Run(run func(ctx context.Context, input auth.LoginWithAppleInput)) *AuthServiceMock_LoginWithApple_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 auth.LoginWithAppleInput
+		if args[1] != nil {
+			arg1 = args[1].(auth.LoginWithAppleInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AuthServiceMock_LoginWithApple_Call) Return(loginWithAppleOutput auth.LoginWithAppleOutput, err error) *AuthServiceMock_LoginWithApple_Call {
+	_c.Call.Return(loginWithAppleOutput, err)
+	return _c
+}
+
+func (_c *AuthServiceMock_LoginWithApple_Call) RunAndReturn(run func(ctx context.Context, input auth.LoginWithAppleInput) (auth.LoginWithAppleOutput, error)) *AuthServiceMock_LoginWithApple_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LoginWithGoogle provides a mock function for the type AuthServiceMock
 func (_mock *AuthServiceMock) LoginWithGoogle(ctx context.Context, input auth.LoginWithGoogleInput) (auth.LoginWithGoogleOutput, error) {
 	ret := _mock.Called(ctx, input)

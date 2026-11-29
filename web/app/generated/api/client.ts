@@ -28,6 +28,8 @@ import type {
   APIKeyResponseBody,
   AcceptInviteRequestBody,
   AddFriendRequestBody,
+  AppleMobileSignInRequestBody,
+  AppleMobileSignInResponseBody,
   BalancesResponseBody,
   ClaimViewResponseBody,
   CommentBody,
@@ -45,6 +47,7 @@ import type {
   ExpenseHistoryResponseBody,
   FriendBalanceResponseBody,
   GetV1ActivityParams,
+  GetV1AuthAppleStartParams,
   GetV1AuthGoogleCallbackParams,
   GetV1AuthGoogleStartParams,
   GetV1ConversionsPreviewParams,
@@ -1200,6 +1203,295 @@ export const usePatchV1AuthApiKeysByApiKeyId = <TError = ErrorType<ErrorModel>,
       return useMutation(mutationOptions, queryClient);
     }
     
+export type postV1AuthAppleCallbackResponse303 = {
+  data: void
+  status: 303
+}
+
+export type postV1AuthAppleCallbackResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 303>
+}
+    
+;
+export type postV1AuthAppleCallbackResponseError = (postV1AuthAppleCallbackResponse303 | postV1AuthAppleCallbackResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1AuthAppleCallbackResponse = (postV1AuthAppleCallbackResponseError)
+
+export const getPostV1AuthAppleCallbackUrl = () => {
+
+
+  
+
+  return `/v1/auth/apple/callback`
+}
+
+export const postV1AuthAppleCallback = async (postV1AuthAppleCallbackBody: Blob, options?: RequestInit): Promise<postV1AuthAppleCallbackResponse> => {
+    const formUrlEncoded = new URLSearchParams();
+formUrlEncoded.append('data', postV1AuthAppleCallbackBody)
+
+  return customFetch<postV1AuthAppleCallbackResponse>(getPostV1AuthAppleCallbackUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...options?.headers },
+    body: 
+      formUrlEncoded,
+  }
+);}
+
+
+
+
+export const getPostV1AuthAppleCallbackMutationOptions = <TError = ErrorType<void | ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthAppleCallback>>, TError,{data: BodyType<Blob>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1AuthAppleCallback>>, TError,{data: BodyType<Blob>}, TContext> => {
+
+const mutationKey = ['postV1AuthAppleCallback'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1AuthAppleCallback>>, {data: BodyType<Blob>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1AuthAppleCallback(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1AuthAppleCallbackMutationResult = NonNullable<Awaited<ReturnType<typeof postV1AuthAppleCallback>>>
+    export type PostV1AuthAppleCallbackMutationBody = BodyType<Blob>
+    export type PostV1AuthAppleCallbackMutationError = ErrorType<void | ErrorModel>
+
+    export const usePostV1AuthAppleCallback = <TError = ErrorType<void | ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthAppleCallback>>, TError,{data: BodyType<Blob>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1AuthAppleCallback>>,
+        TError,
+        {data: BodyType<Blob>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1AuthAppleCallbackMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+export type postV1AuthAppleMobileResponse200 = {
+  data: AppleMobileSignInResponseBody
+  status: 200
+}
+
+export type postV1AuthAppleMobileResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type postV1AuthAppleMobileResponseSuccess = (postV1AuthAppleMobileResponse200) & {
+  headers: Headers;
+};
+export type postV1AuthAppleMobileResponseError = (postV1AuthAppleMobileResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1AuthAppleMobileResponse = (postV1AuthAppleMobileResponseSuccess | postV1AuthAppleMobileResponseError)
+
+export const getPostV1AuthAppleMobileUrl = () => {
+
+
+  
+
+  return `/v1/auth/apple/mobile`
+}
+
+export const postV1AuthAppleMobile = async (appleMobileSignInRequestBody: NonReadonly<AppleMobileSignInRequestBody>, options?: RequestInit): Promise<postV1AuthAppleMobileResponse> => {
+  
+  return customFetch<postV1AuthAppleMobileResponse>(getPostV1AuthAppleMobileUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      appleMobileSignInRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1AuthAppleMobileMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthAppleMobile>>, TError,{data: BodyType<NonReadonly<AppleMobileSignInRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1AuthAppleMobile>>, TError,{data: BodyType<NonReadonly<AppleMobileSignInRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1AuthAppleMobile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1AuthAppleMobile>>, {data: BodyType<NonReadonly<AppleMobileSignInRequestBody>>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1AuthAppleMobile(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1AuthAppleMobileMutationResult = NonNullable<Awaited<ReturnType<typeof postV1AuthAppleMobile>>>
+    export type PostV1AuthAppleMobileMutationBody = BodyType<NonReadonly<AppleMobileSignInRequestBody>>
+    export type PostV1AuthAppleMobileMutationError = ErrorType<ErrorModel>
+
+    export const usePostV1AuthAppleMobile = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthAppleMobile>>, TError,{data: BodyType<NonReadonly<AppleMobileSignInRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1AuthAppleMobile>>,
+        TError,
+        {data: BodyType<NonReadonly<AppleMobileSignInRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1AuthAppleMobileMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+export type getV1AuthAppleStartResponse302 = {
+  data: void
+  status: 302
+}
+
+export type getV1AuthAppleStartResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 302>
+}
+    
+;
+export type getV1AuthAppleStartResponseError = (getV1AuthAppleStartResponse302 | getV1AuthAppleStartResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1AuthAppleStartResponse = (getV1AuthAppleStartResponseError)
+
+export const getGetV1AuthAppleStartUrl = (params?: GetV1AuthAppleStartParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/auth/apple/start?${stringifiedParams}` : `/v1/auth/apple/start`
+}
+
+export const getV1AuthAppleStart = async (params?: GetV1AuthAppleStartParams, options?: RequestInit): Promise<getV1AuthAppleStartResponse> => {
+  
+  return customFetch<getV1AuthAppleStartResponse>(getGetV1AuthAppleStartUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1AuthAppleStartQueryKey = (params?: GetV1AuthAppleStartParams,) => {
+    return [
+    `/v1/auth/apple/start`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetV1AuthAppleStartQueryOptions = <TData = Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError = ErrorType<void | ErrorModel>>(params?: GetV1AuthAppleStartParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1AuthAppleStartQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1AuthAppleStart>>> = ({ signal }) => getV1AuthAppleStart(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1AuthAppleStartQueryResult = NonNullable<Awaited<ReturnType<typeof getV1AuthAppleStart>>>
+export type GetV1AuthAppleStartQueryError = ErrorType<void | ErrorModel>
+
+
+export function useGetV1AuthAppleStart<TData = Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError = ErrorType<void | ErrorModel>>(
+ params: undefined |  GetV1AuthAppleStartParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1AuthAppleStart>>,
+          TError,
+          Awaited<ReturnType<typeof getV1AuthAppleStart>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1AuthAppleStart<TData = Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError = ErrorType<void | ErrorModel>>(
+ params?: GetV1AuthAppleStartParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1AuthAppleStart>>,
+          TError,
+          Awaited<ReturnType<typeof getV1AuthAppleStart>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1AuthAppleStart<TData = Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError = ErrorType<void | ErrorModel>>(
+ params?: GetV1AuthAppleStartParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetV1AuthAppleStart<TData = Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError = ErrorType<void | ErrorModel>>(
+ params?: GetV1AuthAppleStartParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthAppleStart>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1AuthAppleStartQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
 export type getV1AuthGoogleCallbackResponse302 = {
   data: void
   status: 302

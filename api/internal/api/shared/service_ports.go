@@ -9,6 +9,7 @@ import (
 
 type AuthService interface {
 	LoginWithGoogle(ctx context.Context, input authservice.LoginWithGoogleInput) (authservice.LoginWithGoogleOutput, error)
+	LoginWithApple(ctx context.Context, input authservice.LoginWithAppleInput) (authservice.LoginWithAppleOutput, error)
 	CreateTestSession(ctx context.Context, input authservice.CreateTestSessionInput) (authservice.CreateTestSessionOutput, error)
 	CreateAPIKey(ctx context.Context, input authservice.CreateAPIKeyInput) (authservice.CreateAPIKeyOutput, error)
 	ListAPIKeys(ctx context.Context, input authservice.ListAPIKeysInput) (authservice.ListAPIKeysOutput, error)

@@ -5,9 +5,12 @@ import (
 	"time"
 )
 
-// oauthState is what one Google sign-in carries from start to callback.
+// oauthState is what one sign-in carries from start to callback: the group
+// invite it followed, the web app's return state, and the nonce that binds an
+// Apple identity token to this request.
 type oauthState struct {
 	invite   string
+	nonce    string
 	webState string
 }
 

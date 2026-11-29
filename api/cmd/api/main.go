@@ -14,12 +14,14 @@ import (
 	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	"github.com/pl3lee/chipin/api/internal/observability"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
+	appleidentityrepo "github.com/pl3lee/chipin/api/internal/repository/appleidentity"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
@@ -113,11 +115,28 @@ func run(ctx context.Context, cfg config.Config) error {
 	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
 	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
+	appleIdentityRepository := appleidentityrepo.NewAppleIdentityRepository(queries, transactor)
+	appleClient := applegateway.NewClient(applegateway.Config{
+		BaseURL:       cfg.AppleBaseURL,
+		BundleID:      cfg.AppleBundleID,
+		KeyID:         cfg.AppleKeyID,
+		PrivateKeyPEM: cfg.ApplePrivateKey,
+		RedirectURL:   cfg.AppleRedirectURL,
+		ServicesID:    cfg.AppleServicesID,
+		TeamID:        cfg.AppleTeamID,
+	})
+	if appleClient.Configured() {
+		slog.Info("apple sign-in enabled", "services_id", cfg.AppleServicesID)
+	} else if appleClient.ConfigError() != nil {
+		slog.Warn("apple sign-in disabled by an unusable private key", "error", appleClient.ConfigError())
+	}
 	authSvc := authservice.NewAuthService(
 		userRepository,
 		apiKeyRepository,
 		sessionRepository,
 		groupRepository,
+		appleIdentityRepository,
+		appleClient,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
 	)
