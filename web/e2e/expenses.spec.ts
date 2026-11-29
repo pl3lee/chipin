@@ -255,7 +255,10 @@ test.describe("expenses", () => {
       .fill("Great value.")
     await detail.getByRole("button", { name: "Send comment" }).click()
 
-    await expect(detail.getByText("Great value.")).toBeVisible()
+    // The optimistic comment and the confirmed one can both be on screen for a
+    // frame, so match either copy; the delete button below proves the server
+    // accepted it.
+    await expect(detail.getByText("Great value.").first()).toBeVisible()
     await expect(
       detail.getByRole("heading", { name: /Comments/ })
     ).toContainText("3")
