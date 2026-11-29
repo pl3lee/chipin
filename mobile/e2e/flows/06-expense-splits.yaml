@@ -1,0 +1,245 @@
+appId: app.chipin.mobile
+name: Add an expense with each of the six split methods
+tags: [expenses]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: ".*, Groups"
+- extendedWaitUntil:
+    visible: "Lisbon trip"
+    timeout: 45000
+- tapOn: "Sunday suppers"
+- extendedWaitUntil:
+    visible: "Add expense"
+    timeout: 30000
+
+# 1/6 Equal: the default split, with a preview of each share.
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "What was it for?"
+    timeout: 30000
+- tapOn: "Description"
+- inputText: "Split equal"
+- tapOn: "Amount in USD"
+- inputText: "100"
+- pressKey: Enter
+- tapOn: '\s+equally'
+- extendedWaitUntil:
+    visible: "Equally"
+    timeout: 30000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Split equally between 5 people"
+    direction: DOWN
+# Leaving someone out changes the share count, and putting them back restores it.
+- tapOn: "Split with Jordan Blake"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Split equally between 4 people"
+    direction: UP
+- tapOn: "Split with Jordan Blake"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Split equally between 5 people"
+    direction: UP
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: "50%, 80%"
+          end: "50%, 20%"
+          duration: 300
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Split equal"
+    timeout: 30000
+
+# 2/6 Exact amounts, prefilled with the equal share.
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "What was it for?"
+    timeout: 30000
+- tapOn: "Description"
+- inputText: "Split exact"
+- tapOn: "Amount in USD"
+- inputText: "100"
+- pressKey: Enter
+- tapOn: '\s+equally'
+- extendedWaitUntil:
+    visible: "Equally"
+    timeout: 30000
+- tapOn: "Exact"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "All assigned"
+    direction: DOWN
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: "50%, 80%"
+          end: "50%, 20%"
+          duration: 300
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Split exact"
+    timeout: 30000
+
+# 3/6 Percentages, one participant excluded.
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "What was it for?"
+    timeout: 30000
+- tapOn: "Description"
+- inputText: "Split percent"
+- tapOn: "Amount in USD"
+- inputText: "100"
+- pressKey: Enter
+- tapOn: '\s+equally'
+- extendedWaitUntil:
+    visible: "Equally"
+    timeout: 30000
+- tapOn: "Percent"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "All assigned"
+    direction: DOWN
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: "50%, 80%"
+          end: "50%, 20%"
+          duration: 300
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Split percent"
+    timeout: 30000
+
+# 4/6 Shares, as weights of one each.
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "What was it for?"
+    timeout: 30000
+- tapOn: "Description"
+- inputText: "Split shares"
+- tapOn: "Amount in USD"
+- inputText: "100"
+- pressKey: Enter
+- tapOn: '\s+equally'
+- extendedWaitUntil:
+    visible: "Equally"
+    timeout: 30000
+- tapOn: "Shares"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Total weight 5"
+    direction: DOWN
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: "50%, 80%"
+          end: "50%, 20%"
+          duration: 300
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Split shares"
+    timeout: 30000
+
+# 5/6 Adjustment: an equal base with per-person amounts on top.
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "What was it for?"
+    timeout: 30000
+- tapOn: "Description"
+- inputText: "Split adjust"
+- tapOn: "Amount in USD"
+- inputText: "100"
+- pressKey: Enter
+- tapOn: '\s+equally'
+- extendedWaitUntil:
+    visible: "Equally"
+    timeout: 30000
+- tapOn: "Adjust"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: ".*split equally, adjustments on top"
+    direction: DOWN
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: "50%, 80%"
+          end: "50%, 20%"
+          duration: 300
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Split adjust"
+    timeout: 30000
+
+# 6/6 Itemized: one line for everyone, with extras spread over it.
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "What was it for?"
+    timeout: 30000
+- tapOn: "Description"
+- inputText: "Split itemized"
+- pressKey: Enter
+- tapOn: '\s+equally'
+- extendedWaitUntil:
+    visible: "Equally"
+    timeout: 30000
+- tapOn: "Itemize"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Add item"
+    direction: DOWN
+- tapOn: "Add item"
+- tapOn: "Item amount"
+- inputText: "100"
+- pressKey: Enter
+- tapOn: "Item name"
+- inputText: "Pizza"
+- pressKey: Enter
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Tax, tip and fees"
+    direction: DOWN
+- tapOn: "Tax, tip and fees"
+- inputText: "10"
+- pressKey: Enter
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Extras spread over the items"
+    direction: DOWN
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: "50%, 80%"
+          end: "50%, 20%"
+          duration: 300
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Split itemized"
+    timeout: 30000

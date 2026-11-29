@@ -1,0 +1,8 @@
+appId: app.chipin.mobile
+---
+# The connect screen: type the harness origin and wait for the home screen.
+- tapOn:
+    id: "Server address"
+- eraseText: 60
+- inputText: "${SERVER_URL}"
+- tapOn: "Connect"

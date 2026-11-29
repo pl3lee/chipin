@@ -1,0 +1,74 @@
+appId: app.chipin.mobile
+name: Connect, sign out and back in, change server
+tags: [connect]
+---
+# Start from a device that knows no server, whatever an earlier flow left.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "(Connect to your server|This server signs you in for local development.|Home)"
+    timeout: 30000
+- runFlow:
+    when:
+      notVisible: "Connect to your server"
+    file: ../subflows/forget-server.yaml
+
+- assertVisible: "Connect to your server"
+- assertVisible: "ChipIn runs on your own server. Enter its address."
+- assertVisible: "For example chipin.example.com"
+
+# A server that does not answer keeps the person on this screen with a reason.
+- tapOn:
+    id: "Server address"
+- inputText: "http://127.0.0.1:1"
+- tapOn: "Connect"
+- extendedWaitUntil:
+    visible: "Can't reach that server. Check the address and that the server is running."
+    timeout: 30000
+
+# The harness origin is plain http, so the screen says so before connecting.
+- tapOn:
+    id: "Server address"
+- eraseText: 60
+- eraseText: 60
+- inputText: "${SERVER_URL}"
+- assertVisible: "Traffic to this server is not encrypted."
+- tapOn: "Connect"
+
+# A local-bypass server signs in without a screen and lands on Home.
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 30000
+- assertVisible: "Overall.*"
+
+# Sign out, then sign in again with Continue.
+- tapOn: ".*, Settings"
+- extendedWaitUntil:
+    visible: "Dev User"
+    timeout: 45000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Sign out"
+    direction: DOWN
+- tapOn: "Sign out"
+- tapOn:
+    text: "Sign out"
+    below: "You can sign in again with the same server."
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 20000
+- assertVisible: "This server signs you in for local development."
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 30000
+
+# Change server forgets the origin and comes back to the connect screen.
+- runFlow: ../subflows/forget-server.yaml
+- assertVisible: "Connect to your server"
+- runFlow: ../subflows/connect.yaml
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 30000

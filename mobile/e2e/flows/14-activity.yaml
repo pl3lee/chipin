@@ -1,0 +1,32 @@
+appId: app.chipin.mobile
+name: Activity - unread state, mark read, and a tap opens the right screen
+tags: [activity]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: ".*, Activity"
+
+# The feed is grouped by day and starts with unread items.
+- extendedWaitUntil:
+    visible: "Activity"
+    timeout: 20000
+- assertVisible: '.*unread item.*'
+- assertVisible: "Mark all read"
+- tapOn: "Mark all read"
+
+# The unread banner goes away once everything is read.
+- extendedWaitUntil:
+    notVisible: '.*unread item.*'
+    timeout: 30000
+
+# A row opens the expense it is about.
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: '.*added.*'
+    direction: DOWN
+- tapOn: '.*added.*'
+- extendedWaitUntil:
+    visible: "Payers"
+    timeout: 20000
+- runFlow: ../subflows/back.yaml

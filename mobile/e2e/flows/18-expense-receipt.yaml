@@ -1,0 +1,40 @@
+appId: app.chipin.mobile
+name: Attach a receipt photo to an expense and open it again
+tags: [expenses]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: ".*, Groups"
+- extendedWaitUntil:
+    visible: "Lisbon trip"
+    timeout: 45000
+- tapOn: "Maple Street"
+- extendedWaitUntil:
+    visible: "Maple Street"
+    timeout: 20000
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "Add expense"
+    timeout: 20000
+- tapOn: "Description"
+- inputText: "Hardware store"
+- tapOn: "Amount in USD"
+- inputText: "12.40"
+- tapOn: "More"
+- assertVisible: "Attach a receipt"
+- tapOn: "Photos"
+- extendedWaitUntil:
+    visible: "(Photos|Recents|Gallery|Albums)"
+    timeout: 30000
+- tapOn:
+    point: "25%,30%"
+- extendedWaitUntil:
+    notVisible: "Attach a receipt"
+    timeout: 30000
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Hardware store"
+    timeout: 30000
+- tapOn: "Hardware store"
+- extendedWaitUntil:
+    visible: "Receipt"
+    timeout: 30000

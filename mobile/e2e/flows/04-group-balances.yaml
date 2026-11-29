@@ -1,0 +1,72 @@
+appId: app.chipin.mobile
+name: Group detail, balances, simplified and unsimplified debts, totals
+tags: [groups]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: ".*, Groups"
+- extendedWaitUntil:
+    visible: "Lisbon trip"
+    timeout: 45000
+- tapOn: "Lisbon trip"
+
+- extendedWaitUntil:
+    visible: "Lisbon trip"
+    timeout: 20000
+- assertVisible: "Trip · 5 people"
+- assertVisible: '.*Alex Chen owes you €127.73.*'
+- assertVisible: "Add expense"
+- assertVisible: "Settle up"
+- assertVisible: "Search"
+
+# Totals on the group screen, all time so the range never depends on today.
+- assertVisible: "Totals"
+- tapOn: "All time"
+- extendedWaitUntil:
+    visible: '.*Spent .*'
+    timeout: 20000
+
+# Balances and totals: every member, the debts note and the charts.
+- tapOn: "More group actions"
+- tapOn: "Balances & totals"
+- extendedWaitUntil:
+    visible: "Netted across the group, so the fewest payments settle everyone."
+    timeout: 20000
+- assertVisible: '.*are owed €127\.73.*'
+- assertVisible: '.*is owed €680\.83.*'
+- assertVisible: '.*≈ \$851\.04.*'
+- assertVisible: '.*≈ -\$334\.40.*'
+- assertVisible: "Debts"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Your share by category"
+    direction: DOWN
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Your share by month"
+    direction: DOWN
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Add expense"
+    timeout: 30000
+
+# Maple Street keeps its own debts, so the screen explains the other rule.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 30000
+- tapOn: "Maple Street"
+- extendedWaitUntil:
+    visible: "Maple Street"
+    timeout: 20000
+- tapOn: "More group actions"
+- tapOn: "Balances & totals"
+- extendedWaitUntil:
+    visible: "Each expense creates a debt back to whoever paid it."
+    timeout: 20000
+- assertVisible: '.*owe \$780\.31.*'
+- assertVisible: '.*Each expense creates a debt back.*'
+- assertNotVisible: "Convert balances to one currency"

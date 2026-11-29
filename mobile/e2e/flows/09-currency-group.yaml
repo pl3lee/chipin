@@ -1,0 +1,122 @@
+appId: app.chipin.mobile
+name: Convert a group's balances, the alert with undo, the conversion row and detail
+tags: [currency]
+---
+- runFlow: ../subflows/boot.yaml
+
+# A group with balances in two currencies first: one expense in EUR in a USD group.
+- tapOn: ".*, Groups"
+- extendedWaitUntil:
+    visible: "Lisbon trip"
+    timeout: 45000
+- tapOn: "Maple Street"
+- extendedWaitUntil:
+    visible: "Maple Street"
+    timeout: 20000
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "Add expense"
+    timeout: 20000
+- tapOn: "Description"
+- inputText: "Lisbon print shop"
+- tapOn:
+    text: "Currency: USD US Dollar"
+- extendedWaitUntil:
+    visible: "Search currencies"
+    timeout: 20000
+- tapOn: "EUR"
+- tapOn: "Amount in EUR"
+- inputText: "40"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Lisbon print shop"
+    timeout: 20000
+
+# Converting the group's balances: preview, then confirm.
+- tapOn: "More group actions"
+- tapOn: "Balances & totals"
+- extendedWaitUntil:
+    visible: "Convert balances to one currency"
+    timeout: 20000
+- tapOn: "Convert balances to one currency"
+- extendedWaitUntil:
+    visible: "Convert balances"
+    timeout: 20000
+- assertVisible: "Convert to: USD US Dollar"
+- assertVisible: "After converting"
+- assertVisible: '.*Rates of Jan 15, 2026.*'
+- assertVisible: "becomes"
+- tapOn: "Convert to USD"
+
+# The confirmation offers an undo, which puts the balances back.
+- extendedWaitUntil:
+    visible: "Balances are in USD"
+    timeout: 20000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Convert balances to one currency"
+    timeout: 20000
+
+# Converting again and keeping it leaves a row in the group's expense list.
+- tapOn: "Convert balances to one currency"
+- extendedWaitUntil:
+    visible: "After converting"
+    timeout: 20000
+- tapOn: "Convert to USD"
+- extendedWaitUntil:
+    visible: "Balances are in USD"
+    timeout: 20000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Maple Street"
+    timeout: 20000
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Maple Street"
+    timeout: 20000
+- tapOn: "More group actions"
+- tapOn: "Balances & totals"
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Maple Street"
+    timeout: 20000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Converted to USD"
+    direction: DOWN
+- tapOn: "Converted to USD"
+
+# The conversion detail explains the legs and can be undone and restored.
+- extendedWaitUntil:
+    visible: "Converted to USD"
+    timeout: 20000
+- assertVisible: "Rates of Jan 15, 2026"
+- assertVisible: "becomes"
+- tapOn: "Undo conversion"
+- tapOn:
+    text: "Undo"
+    below: "Every balance goes back to the currencies it was in."
+- extendedWaitUntil:
+    visible: "This conversion was undone."
+    timeout: 20000
+- tapOn: "Restore"
+- extendedWaitUntil:
+    notVisible: "This conversion was undone."
+    timeout: 20000
+
+# The conversion also shows up in activity.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Maple Street"
+    timeout: 20000
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Groups"
+    timeout: 20000
+- tapOn: ".*, Activity"
+- extendedWaitUntil:
+    visible: "Activity"
+    timeout: 20000
+- assertVisible: '.*converted.*'

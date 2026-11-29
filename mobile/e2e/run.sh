@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# Runs the Maestro flows in flows/ against the e2e harness. One file at a time,
+# with the database reseeded before each file, so no flow depends on the order
+# it ran in or on what an earlier flow left behind.
+set -euo pipefail
+
+usage() {
+	printf 'usage: run.sh <android|ios> [flow.yaml ...]\n' >&2
+	exit 2
+}
+
+PLATFORM="${1:-}"
+if [ "$#" -gt 0 ]; then
+	shift
+fi
+case "$PLATFORM" in
+	android | ios) ;;
+	*) usage ;;
+esac
+
+SUITE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SUITE_DIR/../.." && pwd)"
+# shellcheck source=../../e2e/lib.sh
+source "$ROOT_DIR/e2e/lib.sh"
+
+RUN_DIR="${E2E_MOBILE_RUN_DIR:-$SUITE_DIR/.run}"
+MAESTRO="${MAESTRO_BIN:-maestro}"
+mkdir -p "$RUN_DIR"
+
+export MAESTRO_CLI_NO_ANALYTICS=1
+export MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+
+# The device reaches the host at a different address on each platform.
+case "$PLATFORM" in
+	android) SERVER_URL="http://10.0.2.2:${E2E_WEB_PORT}" ;;
+	ios) SERVER_URL="http://127.0.0.1:${E2E_WEB_PORT}" ;;
+esac
+
+DEVICE_ARGS=()
+if [ -n "${MAESTRO_UDID:-}" ]; then
+	DEVICE_ARGS=(--udid "$MAESTRO_UDID")
+fi
+
+# The invite token of a seeded group, so flows can open a real invite link.
+invite_token_for() {
+	local name="$1" groups
+	groups="$(curl -fsS --max-time 5 "$E2E_API_URL/v1/groups" 2>/dev/null)" || return 0
+	printf '%s' "$groups" | python3 -c '
+import json, re, sys
+want = sys.argv[1]
+try:
+    groups = json.load(sys.stdin).get("groups", [])
+except Exception:
+    sys.exit(0)
+for group in groups:
+    if group.get("name") == want:
+        match = re.search(r"/join/([A-Za-z0-9_-]+)", group.get("invite_url", ""))
+        if match:
+            print(match.group(1))
+        break
+' "$name"
+}
+
+appearance="light"
+
+# adb lists a device before Android is ready for input, and a Maestro run that
+# starts in that window dies with an adb transport error on its first command.
+wait_for_device() {
+	local serial_args=()
+	if [ -n "${ANDROID_SERIAL:-}" ]; then
+		serial_args=(-s "$ANDROID_SERIAL")
+	fi
+	adb reconnect offline >/dev/null 2>&1 || true
+	adb wait-for-device
+	for _ in $(seq 1 60); do
+		if [ "$(adb "${serial_args[@]}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
+			return 0
+		fi
+		sleep 2
+	done
+	log "the device never finished booting"
+	return 1
+}
+
+set_appearance() {
+	local want="$1"
+	[ "$want" = "$appearance" ] && return 0
+	appearance="$want"
+	if [ "$PLATFORM" = android ]; then
+		local serial_args=()
+		if [ -n "${ANDROID_SERIAL:-}" ]; then
+			serial_args=(-s "$ANDROID_SERIAL")
+		fi
+		adb wait-for-device
+		adb "${serial_args[@]}" shell cmd uimode night "$([ "$want" = dark ] && echo yes || echo no)" >/dev/null
+	else
+		xcrun simctl ui "${MAESTRO_UDID:-booted}" appearance "$want" >/dev/null
+	fi
+	sleep 2
+}
+
+# Environment every flow can read. Flows never hard-code a port or a token.
+flow_env=(
+	-e "PLATFORM=$PLATFORM"
+	-e "SERVER_URL=$SERVER_URL"
+	-e "API_URL=$E2E_API_URL"
+	-e "TEST_AUTH_SECRET=$E2E_AUTH_SECRET"
+	-e "SECOND_EMAIL=sam@example.com"
+	-e "SECOND_NAME=Sam Rivera"
+	-e "RECEIPT_PATH=$SUITE_DIR/fixtures/receipt.png"
+	-e "CSV_PATH=$SUITE_DIR/fixtures/splitwise.csv"
+)
+
+if [ "$#" -gt 0 ]; then
+	flows=("$@")
+else
+	flows=()
+	while IFS= read -r flow; do
+		flows+=("$flow")
+	done < <(find "$SUITE_DIR/flows" -maxdepth 1 -name '*.yaml' | sort)
+fi
+
+failures=()
+passed=()
+
+for flow in "${flows[@]}"; do
+	name="$(basename "$flow" .yaml)"
+	out="$RUN_DIR/$name"
+	rm -rf "$out"
+	mkdir -p "$out"
+
+	if [[ "$name" == *dark* ]]; then
+		set_appearance dark
+	else
+		set_appearance light
+	fi
+
+	log "resetting the data for $name"
+	"$ROOT_DIR/e2e/reset.sh" >>"$out/reset.log" 2>&1 || {
+		tail -n 20 "$out/reset.log" >&2 || true
+		failures+=("$name (reset failed)")
+		continue
+	}
+
+	# A flow can read values discovered by a setup script, such as an invite token.
+	INVITE_TOKEN="$(invite_token_for "Sunday suppers")"
+	export INVITE_TOKEN
+	export E2E_MOBILE_FLOW_DIR="$out"
+
+	# A flow that needs extra server state keeps its seeding script beside it.
+	setup="$SUITE_DIR/setup/$name.sh"
+	if [ -x "$setup" ]; then
+		log "seeding $name"
+		"$setup" >>"$out/setup.log" 2>&1 || {
+			tail -n 20 "$out/setup.log" >&2 || true
+			failures+=("$name (setup failed)")
+			continue
+		}
+	fi
+
+	if [ -f "$out/setup.env" ]; then
+		# shellcheck disable=SC1090
+		source "$out/setup.env"
+	fi
+
+	extra_env=()
+	if [ -n "${INVITE_TOKEN:-}" ]; then
+		extra_env+=(-e "INVITE_TOKEN=$INVITE_TOKEN")
+	fi
+
+	if [ "$PLATFORM" = android ]; then
+		wait_for_device
+	fi
+
+	log "running $name"
+	attempt=1
+	while :; do
+		started_at=$(date +%s)
+		if "$MAESTRO" test "$flow" \
+			"${DEVICE_ARGS[@]}" \
+			"${flow_env[@]}" \
+			"${extra_env[@]}" \
+			--test-output-dir "$out/maestro" \
+			--debug-output "$out/debug" \
+			--format JUNIT \
+			--output "$out/junit.xml" 2>&1 | tee "$out/maestro.log"; then
+			passed+=("$name")
+			break
+		fi
+
+		# A loaded machine can drop the emulator from adb for a moment, which
+		# fails the flow before its first step. Retries are only safe when the
+		# flow never got going, so retry runs that died early.
+		elapsed=$(( $(date +%s) - started_at ))
+		if [ "$attempt" -lt 3 ] && [ "$elapsed" -lt 30 ]; then
+			attempt=$((attempt + 1))
+			log "the run died after ${elapsed}s; retrying $name"
+			if [ "$PLATFORM" = android ]; then
+				wait_for_device || true
+			fi
+			continue
+		fi
+
+		failures+=("$name")
+		break
+	done
+done
+
+set_appearance light
+
+printf '\n=== %s: %d passed, %d failed ===\n' "$PLATFORM" "${#passed[@]}" "${#failures[@]}"
+for name in "${passed[@]}"; do
+	printf '  ok    %s\n' "$name"
+done
+for name in "${failures[@]}"; do
+	printf '  FAIL  %s\n' "$name"
+done
+if [ "${#failures[@]}" -gt 0 ]; then
+	exit 1
+fi

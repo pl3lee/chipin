@@ -1,0 +1,172 @@
+appId: app.chipin.mobile
+name: Group settings - rename, kind, currency, split, members, invite, archive
+tags: [groups]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: ".*, Groups"
+- extendedWaitUntil:
+    visible: "Lisbon trip"
+    timeout: 45000
+- tapOn: "Sunday suppers"
+- extendedWaitUntil:
+    visible: "Sunday suppers"
+    timeout: 20000
+- tapOn: "More group actions"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Group details"
+    timeout: 20000
+
+# Rename the group, change its kind and its default currency.
+- tapOn:
+    id: "Name"
+- eraseText: 60
+- eraseText: 60
+- inputText: "Sunday dinners"
+- hideKeyboard
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Save changes"
+    direction: DOWN
+- tapOn: "Save changes"
+- extendedWaitUntil:
+    visible: "Group updated."
+    timeout: 20000
+- tapOn: "Couple"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Save changes"
+    direction: DOWN
+- tapOn: "Save changes"
+- extendedWaitUntil:
+    visible: "Group updated."
+    timeout: 20000
+- tapOn: "Default currency: USD US Dollar"
+- extendedWaitUntil:
+    visible: "Search currencies"
+    timeout: 20000
+- tapOn: "EUR"
+- assertVisible: "Default currency: EUR Euro"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Save changes"
+    direction: DOWN
+- tapOn: "Save changes"
+- extendedWaitUntil:
+    visible: "Group updated."
+    timeout: 20000
+
+# The default split: a weight per member, saved for every new expense.
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Default weight for Sam Rivera"
+    direction: DOWN
+- tapOn: "Default weight for Sam Rivera"
+- eraseText: 3
+- inputText: "2"
+- hideKeyboard
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Save weights"
+    direction: DOWN
+- tapOn: "Save weights"
+- extendedWaitUntil:
+    visible: "Default split weights saved."
+    timeout: 20000
+
+# Simplify debts is a switch with the rule explained under it.
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Simplify debts"
+    direction: UP
+- tapOn: "Simplify debts"
+- extendedWaitUntil:
+    visible: "Each expense creates a debt back to whoever paid it, so you may see more, smaller transfers."
+    timeout: 20000
+- tapOn: "Simplify debts"
+- extendedWaitUntil:
+    visible: "ChipIn nets everyone's balances across the group, so the debts list shows the fewest payments that settle everyone."
+    timeout: 20000
+
+# Members: add a placeholder, then remove it again.
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Search people to add to the group"
+    direction: DOWN
+- tapOn: "Search people to add to the group"
+- inputText: "Bea"
+- tapOn: "Add Bea"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Bea"
+    timeout: 20000
+- tapOn: "Remove Bea"
+- tapOn:
+    text: "Remove"
+    below: "They lose access to this group's expenses. Their past expenses stay on the ledger."
+- extendedWaitUntil:
+    notVisible: "Bea"
+    timeout: 20000
+
+# The invite link can be copied, and it opens the platform share sheet.
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Invite link"
+    direction: DOWN
+- tapOn: "Copy"
+- extendedWaitUntil:
+    visible: "Invite link copied."
+    timeout: 20000
+- tapOn: "Share"
+- assertVisible: "(Copy|AirDrop|Share with|Nearby Share)"
+- runFlow:
+    when:
+      true: ${PLATFORM == "android"}
+    commands:
+      - pressKey: BACK
+- runFlow:
+    when:
+      true: ${PLATFORM == "ios"}
+    commands:
+      - tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Rotate link"
+    timeout: 20000
+
+# Archiving hides the group without losing anything.
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Archive group"
+    direction: DOWN
+- tapOn: "Archive group"
+- extendedWaitUntil:
+    visible: "This group is archived"
+    timeout: 20000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Unarchive group"
+    direction: DOWN
+- tapOn: "Unarchive group"
+- extendedWaitUntil:
+    notVisible: "This group is archived"
+    timeout: 20000

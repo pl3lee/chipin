@@ -1,0 +1,47 @@
+appId: app.chipin.mobile
+name: Convert a friend's direct balance
+tags: [currency]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: ".*, Friends"
+- extendedWaitUntil:
+    visible: "Alex Chen"
+    timeout: 45000
+- tapOn: "Alex Chen"
+- extendedWaitUntil:
+    visible: "Alex Chen"
+    timeout: 20000
+- assertVisible: '.*CA\$200.00.*'
+- assertVisible: '.*€127.73.*'
+
+# The direct balance converts to the default currency of the person converting.
+- tapOn: "More actions"
+- tapOn: "Convert direct balance to one currency"
+- extendedWaitUntil:
+    visible: "Convert balances"
+    timeout: 20000
+- assertVisible: "After converting"
+- assertVisible: "becomes"
+- tapOn: "Convert to USD"
+- extendedWaitUntil:
+    visible: "Balances are in USD"
+    timeout: 20000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Alex Chen"
+    timeout: 20000
+
+# The balances and the rows that held them now read in USD.
+- assertVisible: '.*\$460\.65.*'
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: '.*Converted to USD.*'
+    direction: DOWN
+- tapOn: '.*Converted to USD.*'
+- extendedWaitUntil:
+    visible: "Converted to USD"
+    timeout: 20000
+- assertVisible: "Direct with Alex Chen"
+- assertVisible: "Rates of Jan 15, 2026"

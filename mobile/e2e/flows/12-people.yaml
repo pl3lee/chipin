@@ -1,0 +1,124 @@
+appId: app.chipin.mobile
+name: Friends - add, detail, settle up by suggestion and manually, remind, remove
+tags: [people]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: ".*, Friends"
+- extendedWaitUntil:
+    visible: "Alex Chen"
+    timeout: 45000
+
+- extendedWaitUntil:
+    visible: "Alex Chen"
+    timeout: 20000
+- assertVisible: "Sam Rivera"
+- assertVisible: "Priya Nair"
+- assertVisible: "Jordan Blake"
+- assertVisible: "Grandma"
+- assertVisible: "settled up"
+
+# A friend added by email is a real person, not a placeholder.
+- tapOn: "Add friend"
+- extendedWaitUntil:
+    visible: "Add a friend"
+    timeout: 20000
+- tapOn:
+    id: "Name"
+- inputText: "Quinn Park"
+- tapOn:
+    id: "Email (optional)"
+- inputText: "quinn@example.com"
+- tapOn: "Add friend"
+- extendedWaitUntil:
+    visible: "Friend added"
+    timeout: 20000
+- tapOn: "OK"
+- extendedWaitUntil:
+    visible: "Quinn Park"
+    timeout: 20000
+
+# A friend added by name only is a placeholder who can claim their account later.
+- tapOn: "Add friend"
+- extendedWaitUntil:
+    visible: "Add a friend"
+    timeout: 20000
+- tapOn:
+    id: "Name"
+- inputText: "Nana"
+- tapOn: "Add friend"
+- extendedWaitUntil:
+    visible: "Friend added"
+    timeout: 20000
+- tapOn: "OK"
+- extendedWaitUntil:
+    visible: "Nana"
+    timeout: 20000
+
+# The friend detail explains the balance and shares no expenses yet.
+- tapOn: "Quinn Park"
+- extendedWaitUntil:
+    visible: "No expenses with Quinn yet."
+    timeout: 20000
+- assertVisible: "You're all settled up with Quinn."
+- runFlow: ../subflows/back.yaml
+
+# Reminders go through the friend's menu.
+- tapOn: "Sam Rivera"
+- extendedWaitUntil:
+    visible: "Sam Rivera"
+    timeout: 20000
+- tapOn: "More actions"
+- tapOn: "Remind"
+- extendedWaitUntil:
+    visible: "Reminder sent"
+    timeout: 20000
+- tapOn: "OK"
+
+# Settle up from the suggestion, then record a manual payment.
+- tapOn: "Settle up"
+- extendedWaitUntil:
+    visible: "You owe Sam Rivera"
+    timeout: 20000
+- tapOn: "You owe Sam Rivera"
+- assertVisible: "Record payment"
+- assertVisible: "Amount"
+- tapOn: "Record payment"
+- extendedWaitUntil:
+    visible: "Sam Rivera"
+    timeout: 20000
+- tapOn: "Settle up"
+- extendedWaitUntil:
+    visible: "Record a manual payment"
+    timeout: 20000
+- tapOn: "Record a manual payment"
+- tapOn: "To: Choose a person"
+- tapOn: "Sam Rivera"
+- tapOn:
+    id: "Amount"
+- inputText: "15"
+- tapOn: "Record payment"
+- extendedWaitUntil:
+    visible: "Sam Rivera"
+    timeout: 20000
+
+# Removing a friend keeps every shared expense.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Friends"
+    timeout: 20000
+- tapOn: "Nana"
+- extendedWaitUntil:
+    visible: "Nana"
+    timeout: 20000
+- tapOn: "More actions"
+- tapOn: "Remove friend"
+- tapOn:
+    text: "Remove friend"
+    below: "This removes the friendship. Shared groups and every expense stay exactly where they are."
+- extendedWaitUntil:
+    visible: "Removed"
+    timeout: 20000
+- tapOn: "OK"
+- extendedWaitUntil:
+    notVisible: "Nana"
+    timeout: 20000

@@ -1,0 +1,36 @@
+appId: app.chipin.mobile
+name: Join a group from an invite link and by pasting a token
+tags: [join]
+---
+- runFlow: ../subflows/boot.yaml
+
+# A deep link opens the invite in the app. Dev is already in this group, so the
+# screen says so and offers the group instead of a second join.
+- openLink: "chipin://join/${INVITE_TOKEN}"
+- extendedWaitUntil:
+    visible: 'Join .*'
+    timeout: 30000
+- assertVisible: "You are already a member of Sunday suppers."
+- assertVisible: "Open Sunday suppers"
+- tapOn: "Open Sunday suppers"
+- extendedWaitUntil:
+    visible: "Sunday suppers"
+    timeout: 20000
+- assertVisible: "Add expense"
+
+# Pasting the token by hand lands on the same screen.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Groups"
+    timeout: 20000
+- tapOn: "Join a group"
+- extendedWaitUntil:
+    visible: "Paste the invite link."
+    timeout: 20000
+- tapOn:
+    id: "Invite link or token"
+- inputText: "${INVITE_TOKEN}"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "You are already a member of Sunday suppers."
+    timeout: 20000

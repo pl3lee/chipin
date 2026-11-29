@@ -1,0 +1,15 @@
+appId: app.chipin.mobile
+---
+# Settings → Change server, which signs out and forgets the origin.
+- tapOn: ".*, Settings"
+- scrollUntilVisible:
+    element:
+      text: "Change server"
+    direction: DOWN
+- tapOn: "Change server"
+- tapOn:
+    text: "Change server"
+    below: "You will be signed out and this device will forget the server."
+- extendedWaitUntil:
+    visible: "Connect to your server"
+    timeout: 20000

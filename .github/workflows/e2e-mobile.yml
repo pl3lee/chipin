@@ -1,0 +1,258 @@
+name: e2e-mobile
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+# The mobile app talks to the same harness the web suite uses: one API, one web
+# origin and a fake FX server, all on the host. Each job builds a native app
+# bundle (no Metro, no Expo Go) and drives it with Maestro.
+
+jobs:
+  ios:
+    name: iOS simulator
+    runs-on: macos-15
+    timeout-minutes: 150
+    env:
+      MAESTRO_VERSION: 2.13.0
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ./api/go.mod
+          cache-dependency-path: ./api/go.sum
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('mobile/package.json') }}
+          restore-keys: pods-${{ runner.os }}-
+
+      - name: Cache the Xcode build
+        uses: actions/cache@v4
+        with:
+          path: mobile/.derived-data
+          key: derived-${{ runner.os }}-${{ hashFiles('mobile/ios/Podfile.lock', 'mobile/package.json') }}
+          restore-keys: derived-${{ runner.os }}-
+
+      - name: Start the stack
+        run: |
+          started=$(date +%s)
+          e2e/up.sh
+          echo "STACK_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
+
+      - name: Generate the native project
+        working-directory: mobile
+        run: npx expo prebuild --clean --platform ios
+
+      - name: Build the app for the simulator
+        working-directory: mobile/ios
+        run: |
+          started=$(date +%s)
+          xcodebuild \
+            -workspace ChipIn.xcworkspace \
+            -scheme ChipIn \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ../.derived-data \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          echo "BUILD_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Boot a simulator and install the app
+        run: |
+          device="$(xcrun simctl list devices available --json | python3 -c '
+import json, sys
+devices = json.load(sys.stdin)["devices"]
+for runtime, entries in sorted(devices.items(), reverse=True):
+    if "iOS" not in runtime:
+        continue
+    for entry in entries:
+        if entry["name"].startswith("iPhone"):
+            print(entry["udid"])
+            raise SystemExit
+')"
+          echo "MAESTRO_UDID=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device"
+          xcrun simctl install "$device" mobile/.derived-data/Build/Products/Release-iphonesimulator/ChipIn.app
+          xcrun simctl addmedia "$device" mobile/e2e/fixtures/receipt.png
+          open -a Simulator || true
+
+      - name: Run the Maestro suite
+        run: |
+          started=$(date +%s)
+          mobile/e2e/run.sh ios || status=$?
+          echo "SUITE_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
+          exit "${status:-0}"
+
+      - name: Collect the app log
+        if: always()
+        run: |
+          xcrun simctl spawn "${MAESTRO_UDID}" log show --last 20m --style compact > ios-app.log 2>/dev/null || true
+
+      - name: Record the timings
+        if: always()
+        run: |
+          {
+            echo "### iOS simulator"
+            echo ""
+            echo "| step | seconds |"
+            echo "| --- | --- |"
+            echo "| stack | ${STACK_SECONDS:-?} |"
+            echo "| xcodebuild | ${BUILD_SECONDS:-?} |"
+            echo "| maestro | ${SUITE_SECONDS:-?} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-ios
+          path: |
+            mobile/e2e/.run
+            e2e/.run/logs
+            ios-app.log
+          if-no-files-found: ignore
+
+      - name: Stop the stack
+        if: always()
+        run: e2e/down.sh
+
+  android:
+    name: Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      MAESTRO_VERSION: 2.13.0
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ./api/go.mod
+          cache-dependency-path: ./api/go.sum
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Start the stack
+        run: |
+          started=$(date +%s)
+          e2e/up.sh
+          echo "STACK_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
+
+      - name: Generate the native project
+        working-directory: mobile
+        run: npx expo prebuild --clean --platform android
+
+      - name: Build the release APK
+        working-directory: mobile/android
+        run: |
+          started=$(date +%s)
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --console=plain
+          echo "BUILD_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run the Maestro suite on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
+            adb push mobile/e2e/fixtures/splitwise.csv /sdcard/Download/splitwise.csv
+            adb logcat -c
+            started=$(date +%s)
+            mobile/e2e/run.sh android || status=$?
+            echo "SUITE_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
+            exit "${status:-0}"
+
+      - name: Collect the device log
+        if: always()
+        run: adb logcat -d > android-logcat.log || true
+
+      - name: Record the timings
+        if: always()
+        run: |
+          {
+            echo "### Android emulator"
+            echo ""
+            echo "| step | seconds |"
+            echo "| --- | --- |"
+            echo "| stack | ${STACK_SECONDS:-?} |"
+            echo "| gradle | ${BUILD_SECONDS:-?} |"
+            echo "| maestro | ${SUITE_SECONDS:-?} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-android
+          path: |
+            mobile/e2e/.run
+            e2e/.run/logs
+            android-logcat.log
+          if-no-files-found: ignore
+
+      - name: Stop the stack
+        if: always()
+        run: e2e/down.sh

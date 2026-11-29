@@ -1,0 +1,13 @@
+appId: app.chipin.mobile
+---
+# Leaves a screen through its header. A scrolled list can push the header out of
+# view, so bring it back first.
+- runFlow:
+    when:
+      notVisible: "Back"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Back"
+          direction: UP
+- tapOn: "Back"

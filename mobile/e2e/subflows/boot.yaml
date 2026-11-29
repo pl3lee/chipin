@@ -1,0 +1,20 @@
+appId: app.chipin.mobile
+---
+# Opens the app in a known state: connected, signed in and on Home.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "(Connect to your server|This server signs you in for local development.|Home)"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Connect to your server"
+    file: connect.yaml
+- runFlow:
+    when:
+      visible: "This server signs you in for local development."
+    commands:
+      - tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 30000

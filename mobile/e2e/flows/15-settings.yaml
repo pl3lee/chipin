@@ -1,0 +1,116 @@
+appId: app.chipin.mobile
+name: Settings - profile, recurring, export share sheet, agent keys, server
+tags: [settings]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: ".*, Settings"
+- extendedWaitUntil:
+    visible: "Dev User"
+    timeout: 45000
+
+# Profile: the name and the default currency every new expense starts in.
+- tapOn: "Dev User"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 20000
+- tapOn:
+    id: "Name"
+- eraseText: 60
+- eraseText: 60
+- inputText: "Dev Person"
+- tapOn: "Default currency: USD US Dollar"
+- extendedWaitUntil:
+    visible: "Search currencies"
+    timeout: 20000
+- inputText: "EUR"
+- tapOn: "EUR"
+- tapOn: "Save changes"
+- extendedWaitUntil:
+    visible: "Profile updated."
+    timeout: 20000
+- runFlow: ../subflows/back.yaml
+
+# Recurring schedules can be stopped.
+- tapOn: "Recurring expenses"
+- extendedWaitUntil:
+    visible: "Rent"
+    timeout: 20000
+- tapOn: "Stop repeating Rent"
+- tapOn:
+    text: "Stop"
+    below: '"Rent" stays. It just stops repeating.'
+- extendedWaitUntil:
+    visible: 'Stopped repeating "Rent".'
+    timeout: 20000
+- runFlow: ../subflows/back.yaml
+
+# Export opens the platform share sheet with the CSV.
+- tapOn: "Import & export"
+- extendedWaitUntil:
+    visible: "Export"
+    timeout: 20000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Export CSV"
+    direction: DOWN
+- tapOn: "Export CSV"
+- extendedWaitUntil:
+    visible: "(Copy|AirDrop|Share with|Nearby Share)"
+    timeout: 30000
+- runFlow:
+    when:
+      true: ${PLATFORM == "android"}
+    commands:
+      - pressKey: BACK
+- runFlow:
+    when:
+      true: ${PLATFORM == "ios"}
+    commands:
+      - tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Export"
+    timeout: 20000
+- runFlow: ../subflows/back.yaml
+
+# Agent connections: create a key, rename it, revoke it.
+- tapOn: "Agents & API keys"
+- extendedWaitUntil:
+    visible: "Agent connections"
+    timeout: 20000
+- tapOn:
+    id: "New key name"
+- inputText: "Claude Code"
+- tapOn: "Create key"
+- extendedWaitUntil:
+    visible: "Save this API key now"
+    timeout: 20000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Claude Code"
+    timeout: 20000
+- tapOn: "Rename Claude Code"
+- tapOn:
+    id: "Name for Claude Code"
+- eraseText: 60
+- eraseText: 60
+- inputText: "Agent key"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Agent key"
+    timeout: 20000
+- tapOn: "Revoke Agent key"
+- tapOn:
+    text: "Revoke"
+    below: "Agent key stops working straight away. This cannot be undone."
+- extendedWaitUntil:
+    visible: "No agent connections yet."
+    timeout: 20000
+- runFlow: ../subflows/back.yaml
+
+# The server line shows the origin the app is connected to.
+- extendedWaitUntil:
+    visible: "Change server"
+    timeout: 20000
+- assertVisible: '.*:\d+.*'

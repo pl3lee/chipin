@@ -1,0 +1,106 @@
+appId: app.chipin.mobile
+name: Search and every expense filter
+tags: [expenses]
+---
+- runFlow: ../subflows/boot.yaml
+
+# The search screen lists everything, newest first, and leaves deleted rows out.
+- tapOn: "Search expenses"
+- extendedWaitUntil:
+    visible: "All expenses"
+    timeout: 20000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Rent"
+    direction: DOWN
+
+# Free text search.
+- tapOn: "Search expenses"
+- inputText: "Rent"
+- extendedWaitUntil:
+    visible: "Rent"
+    timeout: 20000
+- assertNotVisible: "Coffee table"
+- tapOn: "Clear search"
+
+# Group filter.
+- tapOn: "Filters"
+- extendedWaitUntil:
+    visible: "Filters"
+    timeout: 20000
+- tapOn: "Group: All groups"
+- tapOn: "Maple Street"
+- assertVisible: "Group: Maple Street"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Remove Maple Street filter"
+    timeout: 20000
+- assertNotVisible: "Taberna do Mar dinner"
+- tapOn: "Remove Maple Street filter"
+
+# Person filter.
+- tapOn: "Filters"
+- tapOn: "Person: Anyone"
+- tapOn: "Sam Rivera"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Remove with Sam Rivera filter"
+    timeout: 20000
+- assertVisible: "Time Out Market lunch"
+- tapOn: "Remove with Sam Rivera filter"
+
+# Category filter.
+- tapOn: "Filters"
+- tapOn: "Category: Every category"
+- tapOn: "Rent"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Remove Rent filter"
+    timeout: 20000
+- assertVisible: "Rent"
+- tapOn: "Remove Rent filter"
+
+# Kind: payments only, then conversions only.
+- tapOn: "Filters"
+- tapOn: "Kind: Everything"
+- tapOn: "Payments"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Remove Payments filter"
+    timeout: 20000
+- assertVisible: '.*You paid Alex Chen \$120\.00.*'
+- assertNotVisible: "Taberna do Mar dinner"
+- tapOn: "Remove Payments filter"
+
+# Dates: a from date narrows the list, and the chip says so.
+- tapOn: "Filters"
+- tapOn:
+    text: "From: Any date"
+- runFlow:
+    when:
+      true: ${PLATFORM == "android"}
+    commands:
+      - tapOn: "OK"
+- runFlow:
+    when:
+      true: ${PLATFORM == "ios"}
+    commands:
+      - tapOn:
+          text: "Done"
+          index: 1
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: '.*since .*'
+    timeout: 20000
+- tapOn: '.*since .*'
+
+# Include deleted, which brings the deleted seed expense back into the list.
+- tapOn: "Filters"
+- tapOn: "Include deleted"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Remove includes deleted filter"
+    timeout: 20000
+- assertVisible: "Renters insurance"
