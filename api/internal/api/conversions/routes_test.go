@@ -72,7 +72,12 @@ func TestConversionsRoutes_CreateNamesTheCurrencyWithoutARate(t *testing.T) {
 		map[string]string{"group_id": "019d37b7-0001-7aaa-8aaa-000000000002", "currency": "CAD"}, &body,
 		apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
-	require.Equal(t, "ChipIn has no exchange rate for TWD, so it cannot convert these balances.", body.Detail)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "ChipIn has no exchange rate for TWD, so it cannot convert these balances.",
+		Key:    sharedapi.ErrorKeyInvalidCurrency,
+	}, body))
 }
 
 func TestConversionsRoutes_PreviewReportsATemporaryOutage(t *testing.T) {
@@ -105,5 +110,10 @@ func TestConversionsRoutes_PreviewKeepsTheOtherRateErrors(t *testing.T) {
 	var body sharedapi.ErrorModel
 	resp := apitest.DoJSON(t, handler, http.MethodGet, previewPath, nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusInternalServerError, resp.StatusCode)
-	require.Equal(t, "Internal Server Error", body.Detail)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusInternalServerError,
+		Title:  "Internal Server Error",
+		Detail: "Internal Server Error",
+		Key:    sharedapi.ErrorKeyInternalError,
+	}, body))
 }
