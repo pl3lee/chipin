@@ -5,4 +5,9 @@ appId: app.chipin.mobile
     id: "Server address"
 - eraseText: 60
 - inputText: "${SERVER_URL}"
-- tapOn: "Connect"
+# Enter dismisses the keyboard, which otherwise sits over the button on iOS;
+# where it submits by itself the tap below is skipped.
+- pressKey: Enter
+- tapOn:
+    text: "Connect"
+    optional: true
