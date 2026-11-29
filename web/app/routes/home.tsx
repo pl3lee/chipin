@@ -2,10 +2,12 @@ import { ArrowRight, Server, ShieldCheck, Sparkles } from "lucide-react"
 import type { LoaderFunctionArgs } from "react-router"
 import { data, redirect, useLoaderData } from "react-router"
 
+import { AppleSignInButton } from "~/components/apple-sign-in-button"
 import { Money } from "~/components/money"
 import { buttonVariants } from "~/components/ui/button"
 import { LegalLinks } from "~/features/legal/legal-links"
 import { getOptionalUser } from "~/lib/auth.server"
+import { offersAuthProvider, readServerInfo } from "~/lib/server-info.server"
 import { cn } from "~/lib/utils"
 
 export const meta = () => [
@@ -25,15 +27,37 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
 
   const requestUrl = new URL(request.url)
-  const error = requestUrl.searchParams.get("error")
-  const authError: SignInError =
-    error === "google_auth_failed" || error === "signup_closed" ? error : null
-  return data({ authError }, { headers: result.headers })
+  const serverInfo = await readServerInfo()
+
+  return data(
+    {
+      appleEnabled: offersAuthProvider(serverInfo, "apple"),
+      authError: signInError(requestUrl.searchParams.get("error")),
+    },
+    { headers: result.headers }
+  )
 }
 
-type SignInError = "google_auth_failed" | "signup_closed" | null
+type SignInError =
+  | "apple_auth_failed"
+  | "google_auth_failed"
+  | "signup_closed"
+  | null
+
+const signInError = (value: string | null): SignInError => {
+  if (
+    value === "apple_auth_failed" ||
+    value === "google_auth_failed" ||
+    value === "signup_closed"
+  ) {
+    return value
+  }
+
+  return null
+}
 
 const signInErrorMessages: Record<Exclude<SignInError, null>, string> = {
+  apple_auth_failed: "Apple sign-in did not complete. Please try again.",
   google_auth_failed: "Google sign-in did not complete. Please try again.",
   signup_closed:
     "This server is invite-only. Ask someone who uses it to add you by your email, or to send you an invite link.",
@@ -78,7 +102,7 @@ const barcodeLines = [
 ]
 
 export default function Home() {
-  const { authError } = useLoaderData<typeof loader>()
+  const { appleEnabled, authError } = useLoaderData<typeof loader>()
 
   return (
     <main className="min-h-svh bg-background text-foreground">
@@ -119,20 +143,23 @@ export default function Home() {
               </div>
             )}
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <a
-                className={cn(
-                  buttonVariants({ className: "group", size: "lg" }),
-                  "justify-between"
-                )}
-                href="/auth/google/start"
-              >
-                Continue with Google
-                <ArrowRight className="transition-transform duration-150 group-hover:translate-x-0.5" />
-              </a>
-              <p className="text-muted-foreground text-xs leading-relaxed sm:max-w-48">
-                Sign in with Google. Placeholders can be claimed later.
-              </p>
+            <div className="mt-8 flex flex-col gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <a
+                  className={cn(
+                    buttonVariants({ className: "group", size: "lg" }),
+                    "justify-between"
+                  )}
+                  href="/auth/google/start"
+                >
+                  Continue with Google
+                  <ArrowRight className="transition-transform duration-150 group-hover:translate-x-0.5" />
+                </a>
+                <p className="text-muted-foreground text-xs leading-relaxed sm:max-w-48">
+                  Sign in with Google. Placeholders can be claimed later.
+                </p>
+              </div>
+              {appleEnabled && <AppleSignInButton className="self-start" />}
             </div>
 
             <ul className="mt-12 grid gap-6 sm:grid-cols-3">

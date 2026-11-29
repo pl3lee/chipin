@@ -24,6 +24,7 @@ export default [
   ]),
   route("join/:token", "routes/join.$token.tsx"),
   route("auth/google/start", "routes/auth.google.start.ts"),
+  route("auth/apple/start", "routes/auth.apple.start.ts"),
   route("auth/callback", "routes/auth.callback.ts"),
   route("auth/logout", "routes/auth.logout.ts"),
   route("auth/delete-account", "routes/auth.delete-account.ts"),

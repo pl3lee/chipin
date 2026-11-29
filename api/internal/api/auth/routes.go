@@ -122,7 +122,9 @@ func registerRoutes(api huma.API, h Handler) {
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/v1/auth/google/start", DefaultStatus: http.StatusFound}, h.googleStart)
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/v1/auth/google/callback", DefaultStatus: http.StatusFound}, h.googleCallback)
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/v1/auth/apple/start", DefaultStatus: http.StatusFound}, h.appleStart)
-	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/callback", DefaultStatus: http.StatusSeeOther}, h.appleCallback)
+	// Apple posts the authorization response here as a form, which no client
+	// needs to repeat, so the operation stays out of the generated clients.
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/callback", DefaultStatus: http.StatusSeeOther, Hidden: true}, h.appleCallback)
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/mobile", DefaultStatus: http.StatusOK}, h.appleMobileSignIn)
 	huma.Post(api, "/v1/auth/logout", h.logout, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{"status": "ok"},

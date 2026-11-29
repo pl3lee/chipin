@@ -1,0 +1,75 @@
+import { env } from "~/lib/env.server"
+
+// AuthProvider is a sign-in method this server offers, from GET /v1/server.
+export type AuthProvider = "apple" | "google"
+
+export type ServerInfo = {
+  authProviders: AuthProvider[]
+  service: "chipin"
+  signupMode: "invited" | "open"
+}
+
+// An older API without /v1/server still signs people in with Google, so that is
+// the only provider a failed lookup claims.
+const FALLBACK_SERVER_INFO: ServerInfo = {
+  authProviders: ["google"],
+  service: "chipin",
+  signupMode: "open",
+}
+
+const authProvider = (value: string): AuthProvider | null => {
+  if (value === "google" || value === "apple") {
+    return value
+  }
+
+  return null
+}
+
+const parseServerInfo = (data: unknown): ServerInfo | null => {
+  if (typeof data !== "object" || data === null) {
+    return null
+  }
+
+  const record = data as {
+    auth_providers?: unknown
+    service?: unknown
+    signup_mode?: unknown
+  }
+  if (record.service !== "chipin" || !Array.isArray(record.auth_providers)) {
+    return null
+  }
+
+  const authProviders = record.auth_providers.flatMap((entry) =>
+    typeof entry === "string"
+      ? [authProvider(entry)].filter(
+          (provider): provider is AuthProvider => provider !== null
+        )
+      : []
+  )
+
+  return {
+    authProviders,
+    service: "chipin",
+    signupMode: record.signup_mode === "invited" ? "invited" : "open",
+  }
+}
+
+export const readServerInfo = async (): Promise<ServerInfo> => {
+  try {
+    const response = await fetch(`${env.apiOrigin}/v1/server`, {
+      headers: { Accept: "application/json" },
+    })
+    if (!response.ok) {
+      return FALLBACK_SERVER_INFO
+    }
+
+    return parseServerInfo(await response.json()) ?? FALLBACK_SERVER_INFO
+  } catch {
+    return FALLBACK_SERVER_INFO
+  }
+}
+
+export const offersAuthProvider = (
+  serverInfo: ServerInfo,
+  provider: AuthProvider
+): boolean => serverInfo.authProviders.includes(provider)
