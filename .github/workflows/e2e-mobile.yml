@@ -18,9 +18,10 @@ jobs:
   ios:
     name: iOS simulator
     runs-on: macos-15
-    timeout-minutes: 150
+    timeout-minutes: 60
     env:
       MAESTRO_VERSION: 2.13.0
+      E2E_MOBILE_FLOW_TIMEOUT: 420
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -60,14 +61,12 @@ jobs:
           e2e/up.sh
           echo "STACK_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
 
-      # Expo builds a Swift package from source with a 6.2 tools manifest, so the
-      # image's default Xcode is too old for it.
-      # Expo's Swift package needs a 6.2 tools manifest, which rules out Xcode 16.
-      # The newest Xcode is stricter still, so prefer the earliest 26.x on the image.
+      # Expo's Swift package asks for Swift tools 6.2, so the image's default
+      # Xcode 16 is too old for it. `patches/expo-modules-jsi@58.0.24.patch`
+      # carries the upstream fix for the concurrency error Xcode 26 reports.
       - name: Select the newest Xcode
         run: |
-          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | head -1)
-          sudo xcode-select -s "${xcode:-$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)}"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
 
       - name: Generate the native project
@@ -75,6 +74,7 @@ jobs:
         run: npx expo prebuild --clean --platform ios
 
       - name: Build the app for the simulator
+        timeout-minutes: 30
         working-directory: mobile/ios
         run: |
           started=$(date +%s)
@@ -105,6 +105,7 @@ jobs:
           open -a Simulator || true
 
       - name: Run the Maestro suite
+        timeout-minutes: 40
         run: |
           started=$(date +%s)
           mobile/e2e/run.sh ios || status=$?
@@ -130,7 +131,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the failures
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: maestro-ios
@@ -147,9 +148,10 @@ jobs:
   android:
     name: Android emulator
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 75
     env:
       MAESTRO_VERSION: 2.13.0
+      E2E_MOBILE_FLOW_TIMEOUT: 420
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -195,6 +197,7 @@ jobs:
         run: npx expo prebuild --clean --platform android
 
       - name: Build the release APK
+        timeout-minutes: 25
         working-directory: mobile/android
         run: |
           started=$(date +%s)
@@ -207,6 +210,7 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Run the Maestro suite on the emulator
+        timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -243,7 +247,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the failures
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: maestro-android

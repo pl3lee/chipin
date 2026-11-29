@@ -63,6 +63,36 @@ for group in groups:
 
 appearance="light"
 
+# A flow that wedges the device or a dialog it cannot see past would otherwise
+# hold the whole job open. The slowest flow here takes about three minutes.
+FLOW_TIMEOUT="${E2E_MOBILE_FLOW_TIMEOUT:-420}"
+
+# Runs the command in its own process group and stops the whole group when it
+# runs past the timeout, so a stuck Maestro driver cannot outlive the flow.
+run_with_timeout() {
+	local seconds="$1"
+	shift
+	set -m
+	"$@" &
+	local pid=$!
+	set +m
+	(
+		sleep "$seconds"
+		if kill -0 "$pid" 2>/dev/null; then
+			log "the run passed ${seconds}s; stopping it"
+			kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+			sleep 15
+			kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+		fi
+	) &
+	local watchdog=$!
+	local status=0
+	wait "$pid" || status=$?
+	kill "$watchdog" 2>/dev/null || true
+	wait "$watchdog" 2>/dev/null || true
+	return "$status"
+}
+
 # adb lists a device before Android is ready for input, and a Maestro run that
 # starts in that window dies with an adb transport error on its first command.
 wait_for_device() {
@@ -176,14 +206,16 @@ for flow in "${flows[@]}"; do
 	attempt=1
 	while :; do
 		started_at=$(date +%s)
-		if "$MAESTRO" test "$flow" \
+		if run_with_timeout "$FLOW_TIMEOUT" bash -c \
+			'"$@" 2>&1 | tee "$0"' \
+			"$out/maestro.log" "$MAESTRO" test "$flow" \
 			"${DEVICE_ARGS[@]}" \
 			"${flow_env[@]}" \
 			"${extra_env[@]}" \
 			--test-output-dir "$out/maestro" \
 			--debug-output "$out/debug" \
 			--format JUNIT \
-			--output "$out/junit.xml" 2>&1 | tee "$out/maestro.log"; then
+			--output "$out/junit.xml"; then
 			passed+=("$name")
 			break
 		fi
