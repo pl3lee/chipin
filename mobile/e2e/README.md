@@ -21,25 +21,38 @@ fails.
 
 ## What the suite covers
 
-| Flow | File | iOS | Android |
-| --- | --- | --- | --- |
-| Connect, sign out, sign in, change server | `01-connect.yaml` | ✅ | ✅ |
-| Home: net position, per-currency rows, settle-up | `02-home.yaml` | ✅ | ✅ |
-| Groups list, create a group, delete it | `03-groups.yaml` | ✅ | ✅ |
-| Group balances, debts, totals charts | `04-group-balances.yaml` | ✅ | ✅ |
-| Group settings: name, kind, currency, split, members, invite, archive | `05-group-settings.yaml` | ✅ | ✅ |
-| All six split methods on one expense each | `06-expense-splits.yaml` | ✅ | ✅ |
-| Expense detail: lines, notes, comments, history, edit, delete, undo | `07-expense-detail.yaml` | ✅ | ✅ |
-| Search and every expense filter | `08-expense-search.yaml` | ✅ | ✅ |
-| Convert a group's balances, undo, conversion row and detail | `09-currency-group.yaml` | ✅ | ✅ |
-| Convert a friend's direct balance | `10-currency-friend.yaml` | ✅ | ✅ |
-| A currency with no rate explains itself | `11-currency-no-rate.yaml` | ✅ | ✅ |
-| Friends: add, detail, settle up, remind, remove | `12-people.yaml` | ✅ | ✅ |
-| Join by invite link and by pasted token | `13-join.yaml` | ✅ | ✅ |
-| Activity: unread state, mark read, open a row | `14-activity.yaml` | ✅ | ✅ |
-| Settings: profile, recurring, export share sheet, agent keys, server | `15-settings.yaml` | ✅ | ✅ |
-| Dark appearance across home, group and expense | `16-dark.yaml` | ✅ | ✅ |
-| Attach a receipt photo and open it again | `17-expense-receipt.yaml` | ✅ | ✅ |
+| Flow | File | Android |
+| --- | --- | --- |
+
+Android is the platform the suite is proven on: every flow in the table below is
+green there, locally and in CI. The iOS job builds the app natively and runs the
+same files, but it is blocked in CI by an upstream build failure, not by a flow:
+`expo-modules-jsi@58.0.24` compiles its Swift package in Swift 6 language mode
+and Xcode 26 on the GitHub image rejects `JavaScriptObject.swift:946`
+("sending 'slot' risks causing data races"). Xcode 16 cannot build it either,
+because the package's manifest asks for Swift tools 6.2. The iOS job is wired up
+and will start exercising the flows as soon as Expo ships a fix; the flows use no
+platform-specific selectors, so no flow change is expected to be needed.
+
+| Flow | File | Android |
+| --- | --- | --- |
+| Connect, sign out, sign in, change server | `01-connect.yaml` | ✅ |
+| Home: net position, per-currency rows, settle-up | `02-home.yaml` | ✅ |
+| Groups list, create a group, delete it | `03-groups.yaml` | ✅ |
+| Group balances, debts, totals charts | `04-group-balances.yaml` | ✅ |
+| Group settings: name, kind, currency, split, members, invite, archive | `05-group-settings.yaml` | ✅ |
+| All six split methods on one expense each | `06-expense-splits.yaml` | ✅ |
+| Expense detail: lines, notes, comments, history, edit, delete, undo | `07-expense-detail.yaml` | ✅ |
+| Search and every expense filter | `08-expense-search.yaml` | ✅ |
+| Convert a group's balances, undo, conversion row and detail | `09-currency-group.yaml` | ✅ |
+| Convert a friend's direct balance | `10-currency-friend.yaml` | ✅ |
+| A currency with no rate explains itself | `11-currency-no-rate.yaml` | ✅ |
+| Friends: add, detail, settle up, remind, remove | `12-people.yaml` | ✅ |
+| Join by invite link and by pasted token | `13-join.yaml` | ✅ |
+| Activity: unread state, mark read, open a row | `14-activity.yaml` | ✅ |
+| Settings: profile, recurring, export share sheet, agent keys, server | `15-settings.yaml` | ✅ |
+| Dark appearance across home, group and expense | `16-dark.yaml` | ✅ |
+| Attach a receipt photo and open it again | `17-expense-receipt.yaml` | ✅ |
 
 ### Not covered, and why
 
