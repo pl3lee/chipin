@@ -8,6 +8,11 @@ import {
 import { clearOAuthState, getOAuthState } from "~/lib/oauth-state.server"
 import { clearSession, setSessionToken } from "~/lib/session.server"
 
+type SignInFailureCode = "google_auth_failed" | "signup_closed"
+
+const failureCode = (value: string | null): SignInFailureCode =>
+  value === "signup_closed" ? "signup_closed" : "google_auth_failed"
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const requestUrl = new URL(request.url)
   const error = requestUrl.searchParams.get("error")
@@ -29,17 +34,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }
     headers.append("Set-Cookie", await clearOAuthState())
 
+    const code = failureCode(error)
+
     if (handoff) {
       return redirect(
         appendRedirectParams(handoff.redirectUri, [
-          ["error", "google_auth_failed"],
+          ["error", code],
           ["state", handoff.appState],
         ]),
         { headers }
       )
     }
 
-    return redirect("/?error=google_auth_failed", { headers })
+    return redirect(`/?error=${code}`, { headers })
   }
 
   const headers = new Headers()

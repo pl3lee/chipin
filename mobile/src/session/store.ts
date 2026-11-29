@@ -1,26 +1,32 @@
 import * as SecureStore from "expo-secure-store"
-import type { DiscoveryMode } from "./api"
+import type { Discovery, DiscoveryMode, SignupMode } from "./api"
 import { DiscoveryError, discoverServer, fetchLocalBypassToken } from "./api"
 
 const ORIGIN_KEY = "chipin.origin"
 const TOKEN_KEY = "chipin.sessionToken"
 const MODE_KEY = "chipin.signInMode"
+const SIGNUP_KEY = "chipin.signupMode"
+const PENDING_INVITE_KEY = "chipin.pendingInvite"
 
 export type SessionPhase = "loading" | "ready" | "needs-sign-in"
 
 export type SessionState = {
   message: string | null
   origin: string | null
+  pendingInvite: string | null
   phase: SessionPhase
   signIn: DiscoveryMode | null
+  signup: SignupMode
   token: string | null
 }
 
 let state: SessionState = {
   message: null,
   origin: null,
+  pendingInvite: null,
   phase: "loading",
   signIn: null,
+  signup: "open",
   token: null,
 }
 
@@ -66,39 +72,53 @@ export const clearToken = async (): Promise<void> => {
   update({ token: null })
 }
 
+export const keepPendingInvite = (invite: string): void => {
+  update({ pendingInvite: invite })
+  SecureStore.setItemAsync(PENDING_INVITE_KEY, invite).catch(() => undefined)
+}
+
+export const clearPendingInvite = async (): Promise<void> => {
+  update({ pendingInvite: null })
+  await SecureStore.deleteItemAsync(PENDING_INVITE_KEY).catch(() => undefined)
+}
+
 export const adoptServer = async (
   origin: string,
-  signIn: DiscoveryMode,
+  discovery: Discovery,
   token: string
 ): Promise<void> => {
   await Promise.all([
     SecureStore.setItemAsync(ORIGIN_KEY, origin),
-    SecureStore.setItemAsync(MODE_KEY, signIn),
+    SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
+    SecureStore.setItemAsync(SIGNUP_KEY, discovery.signup),
     SecureStore.setItemAsync(TOKEN_KEY, token),
   ])
   update({
     message: null,
     origin,
     phase: "ready",
-    signIn,
+    signIn: discovery.signIn,
+    signup: discovery.signup,
     token,
   })
 }
 
 export const adoptServerForSignIn = async (
   origin: string,
-  signIn: DiscoveryMode
+  discovery: Discovery
 ): Promise<void> => {
   await Promise.all([
     SecureStore.setItemAsync(ORIGIN_KEY, origin),
-    SecureStore.setItemAsync(MODE_KEY, signIn),
+    SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
+    SecureStore.setItemAsync(SIGNUP_KEY, discovery.signup),
     SecureStore.deleteItemAsync(TOKEN_KEY),
   ])
   update({
     message: null,
     origin,
     phase: "needs-sign-in",
-    signIn,
+    signIn: discovery.signIn,
+    signup: discovery.signup,
     token: null,
   })
 }
@@ -108,12 +128,16 @@ export const clearServer = async (): Promise<void> => {
     SecureStore.deleteItemAsync(ORIGIN_KEY),
     SecureStore.deleteItemAsync(TOKEN_KEY),
     SecureStore.deleteItemAsync(MODE_KEY),
+    SecureStore.deleteItemAsync(SIGNUP_KEY),
+    SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
   ])
   update({
     message: null,
     origin: null,
+    pendingInvite: null,
     phase: "ready",
     signIn: null,
+    signup: "open",
     token: null,
   })
 }
@@ -144,20 +168,28 @@ export const bootstrapLocalSession = async (origin: string): Promise<void> => {
 
 let hydratePromise: Promise<void> | null = null
 
-const readStoredSession = async (): Promise<{
+type StoredSession = {
   mode: DiscoveryMode | null
   origin: string | null
+  pendingInvite: string | null
+  signup: SignupMode
   token: string | null
-}> => {
-  const [origin, token, mode] = await Promise.all([
+}
+
+const readStoredSession = async (): Promise<StoredSession> => {
+  const [origin, token, mode, signup, pendingInvite] = await Promise.all([
     SecureStore.getItemAsync(ORIGIN_KEY),
     SecureStore.getItemAsync(TOKEN_KEY),
     SecureStore.getItemAsync(MODE_KEY),
+    SecureStore.getItemAsync(SIGNUP_KEY),
+    SecureStore.getItemAsync(PENDING_INVITE_KEY),
   ])
 
   return {
     mode: mode === "google" || mode === "local-bypass" ? mode : null,
     origin,
+    pendingInvite,
+    signup: signup === "invited" ? "invited" : "open",
     token,
   }
 }
@@ -165,11 +197,7 @@ const readStoredSession = async (): Promise<{
 const hydrate = async (): Promise<void> => {
   update({ message: null, phase: "loading" })
 
-  let stored: {
-    mode: DiscoveryMode | null
-    origin: string | null
-    token: string | null
-  }
+  let stored: StoredSession
   try {
     stored = await readStoredSession()
   } catch {
@@ -182,7 +210,13 @@ const hydrate = async (): Promise<void> => {
     return
   }
 
-  update({ origin: stored.origin, signIn: stored.mode, token: stored.token })
+  update({
+    origin: stored.origin,
+    pendingInvite: state.pendingInvite ?? stored.pendingInvite,
+    signIn: stored.mode,
+    signup: stored.signup,
+    token: stored.token,
+  })
 
   if (stored.token) {
     markReady()
@@ -192,9 +226,13 @@ const hydrate = async (): Promise<void> => {
   let mode = stored.mode
   if (!mode) {
     try {
-      mode = (await discoverServer(stored.origin)).signIn
-      await SecureStore.setItemAsync(MODE_KEY, mode)
-      update({ signIn: mode })
+      const discovery = await discoverServer(stored.origin)
+      mode = discovery.signIn
+      await Promise.all([
+        SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
+        SecureStore.setItemAsync(SIGNUP_KEY, discovery.signup),
+      ])
+      update({ signIn: discovery.signIn, signup: discovery.signup })
     } catch (error) {
       markNeedsSignIn({ message: describeSessionError(error) })
       return

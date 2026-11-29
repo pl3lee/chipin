@@ -24,13 +24,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
 
   const requestUrl = new URL(request.url)
+  const error = requestUrl.searchParams.get("error")
+  const authError: SignInError =
+    error === "google_auth_failed" || error === "signup_closed" ? error : null
 
-  return data(
-    {
-      authError: requestUrl.searchParams.get("error") === "google_auth_failed",
-    },
-    { headers: result.headers }
-  )
+  return data({ authError }, { headers: result.headers })
+}
+
+type SignInError = "google_auth_failed" | "signup_closed" | null
+
+const signInErrorMessages: Record<Exclude<SignInError, null>, string> = {
+  google_auth_failed: "Google sign-in did not complete. Please try again.",
+  signup_closed:
+    "This server is invite-only. Ask someone who uses it to add you by your email, or to send you an invite link.",
 }
 
 const proofPoints = [
@@ -109,7 +115,7 @@ export default function Home() {
                 className="mt-6 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-destructive text-sm"
                 role="alert"
               >
-                Google sign-in did not complete. Please try again.
+                {signInErrorMessages[authError]}
               </div>
             )}
 

@@ -20,6 +20,13 @@ This file is the contract between the API, the web app and the MCP server. The s
 - A direct expense (no group) is visible to its payers and participants.
 - Anyone who can see an expense can edit, delete, restore and comment on it.
 - Placeholders cannot sign in, so they never act; members act on their behalf.
+- Sign-up follows `SIGNUP_MODE`. `open` (the default) creates an account for any Google
+  sign-in. `invited` is for a private server: a sign-in that would create an account succeeds only
+  when the verified Google email already belongs to a person (a placeholder is claimed, or an
+  existing account signs in), the sign-in carries a current group invite token, or the email or its
+  domain is in `SIGNUP_ALLOWED_EMAILS`. Otherwise the sign-in fails with `signup_closed`.
+  `LOCAL_AUTH_BYPASS` is unaffected. Agent registration never creates a person, so it needs no
+  rule of its own.
 - A member can be removed from a group (or leave) only when their net balance in that group is
   zero in every currency. A friend can be removed only when the direct and group balances with
   them are zero; removing a friend removes only the explicit friendship, not shared groups.

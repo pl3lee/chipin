@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
 type Config struct {
@@ -28,6 +29,8 @@ type Config struct {
 	E2EAuthSecret             string
 	LocalAuthBypass           bool
 	OtelEnabled               bool
+	SignupMode                domainuser.SignupMode
+	SignupAllowedEmails       domainuser.SignupAllowlist
 }
 
 func Load() (Config, error) {
@@ -56,6 +59,16 @@ func Load() (Config, error) {
 	agentAuthRegistrationTTL, err := time.ParseDuration(getEnv("AGENT_AUTH_REGISTRATION_TTL", "24h"))
 	if err != nil {
 		return Config{}, err
+	}
+
+	signupMode, err := domainuser.ParseSignupMode(getEnv("SIGNUP_MODE", string(domainuser.SignupModeOpen)))
+	if err != nil {
+		return Config{}, fmt.Errorf("parse SIGNUP_MODE: %w", err)
+	}
+
+	signupAllowedEmails, err := domainuser.ParseSignupAllowlist(getEnv("SIGNUP_ALLOWED_EMAILS", ""))
+	if err != nil {
+		return Config{}, fmt.Errorf("parse SIGNUP_ALLOWED_EMAILS: %w", err)
 	}
 
 	postgresDSN := getEnv("DATABASE_URL", "")
@@ -90,6 +103,8 @@ func Load() (Config, error) {
 		E2EAuthSecret:             getEnv("E2E_AUTH_SECRET", ""),
 		LocalAuthBypass:           localAuthBypass,
 		OtelEnabled:               otelEnabled,
+		SignupMode:                signupMode,
+		SignupAllowedEmails:       signupAllowedEmails,
 	}, nil
 }
 

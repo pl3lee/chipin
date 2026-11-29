@@ -57,7 +57,7 @@ receive the handoff code.
 | `/auth/google/start` | `routes/auth.google.start.ts` — starts Google sign-in |
 | `/auth/callback` | `routes/auth.callback.ts` — stores the session |
 | `/auth/logout` | `routes/auth.logout.ts` — clears the session |
-| `/auth/mobile/discovery` | `routes/auth.mobile.discovery.ts` — tells the mobile app whether the server signs in with Google |
+| `/auth/mobile/discovery` | `routes/auth.mobile.discovery.ts` — tells the mobile app whether the server signs in with Google, and whether it is invite-only |
 | `/auth/mobile/start` | `routes/auth.mobile.start.ts` — starts Google sign-in for the mobile app (PKCE) |
 | `/auth/mobile/token` | `routes/auth.mobile.token.ts` — redeems the mobile app's one-time handoff code |
 | `/claim` | `routes/claim.tsx` — agent registration claim page |

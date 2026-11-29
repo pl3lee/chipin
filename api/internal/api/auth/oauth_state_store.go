@@ -5,6 +5,12 @@ import (
 	"time"
 )
 
+// oauthState is what one Google sign-in carries from start to callback.
+type oauthState struct {
+	invite   string
+	webState string
+}
+
 type oauthStateStore struct {
 	ttl    time.Duration
 	mu     sync.Mutex
@@ -14,7 +20,7 @@ type oauthStateStore struct {
 
 type oauthStateValue struct {
 	expiresAt time.Time
-	webState  string
+	state     oauthState
 }
 
 func newOAuthStateStore(ttl time.Duration) *oauthStateStore {
@@ -25,26 +31,25 @@ func newOAuthStateStore(ttl time.Duration) *oauthStateStore {
 	}
 }
 
-func (s *oauthStateStore) Store(state, webState string) {
+func (s *oauthStateStore) Store(state string, value oauthState) {
 	if state == "" {
 		return
 	}
 
 	now := s.now()
-	expiresAt := now.Add(s.ttl)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pruneLocked(now)
 	s.values[state] = oauthStateValue{
-		expiresAt: expiresAt,
-		webState:  webState,
+		expiresAt: now.Add(s.ttl),
+		state:     value,
 	}
 }
 
-func (s *oauthStateStore) Consume(state string) (string, bool) {
+func (s *oauthStateStore) Consume(state string) (oauthState, bool) {
 	if state == "" {
-		return "", false
+		return oauthState{}, false
 	}
 
 	now := s.now()
@@ -56,11 +61,11 @@ func (s *oauthStateStore) Consume(state string) (string, bool) {
 	value, ok := s.values[state]
 	if !ok || !value.expiresAt.After(now) {
 		delete(s.values, state)
-		return "", false
+		return oauthState{}, false
 	}
 
 	delete(s.values, state)
-	return value.webState, true
+	return value.state, true
 }
 
 func (s *oauthStateStore) pruneLocked(now time.Time) {

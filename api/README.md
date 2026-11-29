@@ -45,6 +45,8 @@ default comes from `internal/config`:
 | `UPLOAD_DIR` | `./data/uploads` | Receipt storage directory |
 | `FX_BASE_URL` | `https://api.frankfurter.dev` | Exchange-rate gateway root; rates are cached in Redis for 12 hours |
 | `AGENT_AUTH_REGISTRATION_TTL` | `24h` | Outer agent registration claim window |
+| `SIGNUP_MODE` | `open` | `open` lets any Google account sign up; `invited` only lets in people already added, people who follow an invite link, and the allow list |
+| `SIGNUP_ALLOWED_EMAILS` | empty | Comma-separated exact emails and `@domain` entries that may sign up when `SIGNUP_MODE=invited`; an invalid entry stops startup |
 | `E2E_AUTH_SECRET` | empty | Enables the end-to-end test sign-in path |
 | `LOCAL_AUTH_BYPASS` | `false` | Skip Google sign-in as the local stand-in user |
 | `OTEL_ENABLED` | `false` | Enable OpenTelemetry and instrument PostgreSQL and Redis |
@@ -64,6 +66,12 @@ Use these local callback URLs in your Google OAuth app settings:
 Signing in resolves the person in this order: the member already linked to that Google subject;
 else the placeholder with that email (claimed in place, keeping every expense and balance); else a
 new member.
+
+With `SIGNUP_MODE=invited`, a sign-in that would reach that last step is refused with
+`signup_closed` unless it carries a current group invite token or the verified email (or its
+`@domain`) is in `SIGNUP_ALLOWED_EMAILS`. Existing members and placeholders always sign in, and
+`LOCAL_AUTH_BYPASS` is unaffected. An invalid `SIGNUP_MODE` or allow-list entry stops the API at
+startup.
 
 ## Local Auth Bypass
 

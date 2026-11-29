@@ -8,6 +8,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
+	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/stretchr/testify/assert"
@@ -148,6 +149,152 @@ func TestAuthServiceImpl_LoginWithGoogle(t *testing.T) {
 			tt.assertion(t, out, err)
 		})
 	}
+}
+
+func TestAuthServiceImpl_LoginWithGoogleInvitedOnly(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 7, 19, 12, 0, 0, 0, time.UTC)
+	sessionTTL := 24 * time.Hour
+	personID := uuid.MustParse("0195df03-b401-7000-8000-000000000010")
+
+	allowedEmails, err := domainuser.ParseSignupAllowlist("@home.example.com")
+	require.NoError(t, err)
+	signupPolicy := domainuser.SignupPolicy{Mode: domainuser.SignupModeInvited, AllowedEmails: allowedEmails}
+
+	allowSignIn := func(userRepository *UserRepositoryMock, sessionRepository *SessionRepositoryMock) {
+		userRepository.EXPECT().ResolveGoogleAccount(mock.Anything, mock.Anything).
+			Return(domainuser.User{ID: personID}, nil)
+		sessionRepository.EXPECT().CreateSession(mock.Anything, mock.Anything).
+			RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) {
+				return input, nil
+			})
+	}
+	noSuchPerson := func(userRepository *UserRepositoryMock) {
+		userRepository.EXPECT().GetUserByGoogleSubject(mock.Anything, mock.Anything).
+			Return(domainuser.User{}, domainuser.ErrUserNotFound)
+		userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).
+			Return(domainuser.User{}, domainuser.ErrUserNotFound)
+	}
+
+	tests := []struct {
+		name    string
+		input   LoginWithGoogleInput
+		setup   func(*UserRepositoryMock, *InviteRepositoryMock, *SessionRepositoryMock)
+		wantErr error
+	}{
+		{
+			name:  "a placeholder with the email may sign up",
+			input: LoginWithGoogleInput{GoogleSubject: "google-grandma", Email: "grandma@example.com", Name: "Grandma"},
+			setup: func(userRepository *UserRepositoryMock, _ *InviteRepositoryMock, sessionRepository *SessionRepositoryMock) {
+				userRepository.EXPECT().GetUserByGoogleSubject(mock.Anything, mock.Anything).
+					Return(domainuser.User{}, domainuser.ErrUserNotFound)
+				userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).
+					Return(domainuser.User{ID: personID, Email: "grandma@example.com"}, nil)
+				allowSignIn(userRepository, sessionRepository)
+			},
+		},
+		{
+			name:  "a current invite may sign up",
+			input: LoginWithGoogleInput{GoogleSubject: "google-friend", Email: "friend@example.com", InviteToken: "invite-token"},
+			setup: func(userRepository *UserRepositoryMock, inviteRepository *InviteRepositoryMock, sessionRepository *SessionRepositoryMock) {
+				noSuchPerson(userRepository)
+				inviteRepository.EXPECT().GetGroupByInviteToken(mock.Anything, "invite-token").Return(domaingroup.Group{}, nil)
+				allowSignIn(userRepository, sessionRepository)
+			},
+		},
+		{
+			name:  "an allowed domain may sign up",
+			input: LoginWithGoogleInput{GoogleSubject: "google-neighbour", Email: "neighbour@home.example.com"},
+			setup: func(userRepository *UserRepositoryMock, _ *InviteRepositoryMock, sessionRepository *SessionRepositoryMock) {
+				noSuchPerson(userRepository)
+				allowSignIn(userRepository, sessionRepository)
+			},
+		},
+		{
+			name:  "an existing account always signs in",
+			input: LoginWithGoogleInput{GoogleSubject: "google-existing", Email: "stranger@example.com"},
+			setup: func(userRepository *UserRepositoryMock, _ *InviteRepositoryMock, sessionRepository *SessionRepositoryMock) {
+				userRepository.EXPECT().GetUserByGoogleSubject(mock.Anything, mock.Anything).
+					Return(domainuser.User{ID: personID, GoogleSubject: "google-existing"}, nil)
+				allowSignIn(userRepository, sessionRepository)
+			},
+		},
+		{
+			name:  "a stranger without an invite is refused",
+			input: LoginWithGoogleInput{GoogleSubject: "google-stranger", Email: "stranger@example.com"},
+			setup: func(userRepository *UserRepositoryMock, _ *InviteRepositoryMock, _ *SessionRepositoryMock) {
+				noSuchPerson(userRepository)
+			},
+			wantErr: domainuser.ErrSignupClosed,
+		},
+		{
+			name:  "an expired invite is refused",
+			input: LoginWithGoogleInput{GoogleSubject: "google-stranger", Email: "stranger@example.com", InviteToken: "rotated-token"},
+			setup: func(userRepository *UserRepositoryMock, inviteRepository *InviteRepositoryMock, _ *SessionRepositoryMock) {
+				noSuchPerson(userRepository)
+				inviteRepository.EXPECT().GetGroupByInviteToken(mock.Anything, "rotated-token").
+					Return(domaingroup.Group{}, domaingroup.ErrInviteNotFound)
+			},
+			wantErr: domainuser.ErrSignupClosed,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userRepository := NewUserRepositoryMock(t)
+			inviteRepository := NewInviteRepositoryMock(t)
+			sessionRepository := NewSessionRepositoryMock(t)
+			tt.setup(userRepository, inviteRepository, sessionRepository)
+
+			service := &AuthServiceImpl{
+				userRepository:    userRepository,
+				sessionRepository: sessionRepository,
+				inviteRepository:  inviteRepository,
+				signupPolicy:      signupPolicy,
+				sessionTTL:        sessionTTL,
+				now:               func() time.Time { return now },
+			}
+
+			out, err := service.LoginWithGoogle(ctx, tt.input)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				require.Empty(t, out.SessionToken)
+				return
+			}
+
+			require.NoError(t, err)
+			require.NotEmpty(t, out.SessionToken)
+		})
+	}
+}
+
+func TestAuthServiceImpl_CreateTestSessionInvitedOnly(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 7, 19, 12, 0, 0, 0, time.UTC)
+
+	allowedEmails, err := domainuser.ParseSignupAllowlist("e2e@example.com")
+	require.NoError(t, err)
+
+	userRepository := NewUserRepositoryMock(t)
+	userRepository.EXPECT().GetUserByGoogleSubject(mock.Anything, mock.Anything).
+		Return(domainuser.User{}, domainuser.ErrUserNotFound)
+	userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).
+		Return(domainuser.User{}, domainuser.ErrUserNotFound)
+
+	service := &AuthServiceImpl{
+		userRepository: userRepository,
+		signupPolicy:   domainuser.SignupPolicy{Mode: domainuser.SignupModeInvited, AllowedEmails: allowedEmails},
+		now:            func() time.Time { return now },
+	}
+
+	_, err = service.CreateTestSession(ctx, CreateTestSessionInput{Email: "stranger@example.com"})
+	require.ErrorIs(t, err, domainuser.ErrSignupClosed)
 }
 
 func TestAuthServiceImpl_CreateTestSession(t *testing.T) {

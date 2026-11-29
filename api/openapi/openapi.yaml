@@ -2321,6 +2321,11 @@ paths:
           name: web_state
           schema:
             type: string
+        - explode: false
+          in: query
+          name: invite
+          schema:
+            type: string
       responses:
         "302":
           description: Found

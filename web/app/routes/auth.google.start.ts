@@ -22,8 +22,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     requestUrl.searchParams.get("return_to")
   )
   const nextParams = new URLSearchParams(requestUrl.search)
+  const invite = requestUrl.searchParams.get("invite")
   nextParams.delete("return_to")
+  nextParams.delete("invite")
   nextParams.set("web_state", value)
+  if (invite) {
+    nextParams.set("invite", invite)
+  }
   const nextSearch = nextParams.toString()
 
   return redirect(

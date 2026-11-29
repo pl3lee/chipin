@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { inviteToken } from "./group-invite"
+import { inviteToken, inviteTokenFromUrl } from "./group-invite"
 
 describe("inviteToken", () => {
   it("reads a bare token", () => {
@@ -24,5 +24,20 @@ describe("inviteToken", () => {
     expect(inviteToken("https://chipin.example.com/app/groups")).toBeNull()
     expect(inviteToken("https://chipin.example.com/join/")).toBeNull()
     expect(inviteToken("hello world")).toBeNull()
+  })
+})
+
+describe("inviteTokenFromUrl", () => {
+  it("reads the token out of an invite link", () => {
+    expect(inviteTokenFromUrl("https://chipin.example.com/join/abc123")).toBe(
+      "abc123"
+    )
+    expect(inviteTokenFromUrl("chipin://join/abc123")).toBe("abc123")
+  })
+
+  it("treats a server address as an address, not an invite", () => {
+    expect(inviteTokenFromUrl("localhost")).toBeNull()
+    expect(inviteTokenFromUrl("chipin.example.com")).toBeNull()
+    expect(inviteTokenFromUrl("http://10.0.2.2:5173")).toBeNull()
   })
 })

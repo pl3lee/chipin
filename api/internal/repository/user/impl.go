@@ -116,6 +116,19 @@ func (r *UserRepositoryImpl) GetUserByEmail(ctx context.Context, input domainuse
 	return toDomainUser(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt), nil
 }
 
+func (r *UserRepositoryImpl) GetUserByGoogleSubject(ctx context.Context, input domainuser.User) (domainuser.User, error) {
+	row, err := r.queries.GetUserByGoogleSubject(ctx, pgtypeText(input.NormalizedGoogleSubject()))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainuser.User{}, fmt.Errorf("get user by google subject: %w", domainuser.ErrUserNotFound)
+		}
+
+		return domainuser.User{}, fmt.Errorf("get user by google subject: %w", err)
+	}
+
+	return toDomainUser(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt), nil
+}
+
 func (r *UserRepositoryImpl) GetUserByID(ctx context.Context, input domainuser.User) (domainuser.User, error) {
 	row, err := r.queries.GetUserByID(ctx, pgtypeUUID(input.ID))
 	if err != nil {

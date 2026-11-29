@@ -28,6 +28,21 @@ afterEach(() => {
 })
 
 describe("auth/google/start without LOCAL_AUTH_BYPASS", () => {
+  it("carries a group invite into the API's Google flow", async () => {
+    const loader = await loadLoader("false")
+    const response = (await loader({
+      request: new Request(
+        "http://localhost:5179/auth/google/start?return_to=%2Fjoin%2Finvite-token&invite=invite-token"
+      ),
+    } as never)) as Response
+
+    const location = response.headers.get("Location") ?? ""
+    const search = new URL(location, "http://localhost:5179").searchParams
+    expect(location.startsWith("/v1/auth/google/start?")).toBe(true)
+    expect(search.get("invite")).toBe("invite-token")
+    expect(response.headers.get("Set-Cookie")).toContain("chipin_oauth_state")
+  })
+
   it("sends the caller through the API's Google flow", async () => {
     const response = await redirectFrom(
       "false",

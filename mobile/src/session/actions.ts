@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import * as Linking from "expo-linking"
 import * as WebBrowser from "expo-web-browser"
 
+import { inviteTokenFromUrl } from "@/lib/group-invite"
 import { normalizeServerUrl } from "@/lib/server-url"
 
 import {
@@ -19,10 +20,14 @@ import {
   clearToken,
   describeSessionError,
   getSession,
+  keepPendingInvite,
   markNeedsSignIn,
   markReady,
   persistToken,
 } from "./store"
+
+const SIGNUP_CLOSED_MESSAGE =
+  "This server is invite-only. Ask someone who uses it to add you by your email, or to send you an invite link."
 
 const singleParam = (value: string | string[] | undefined): string | null => {
   if (typeof value === "string") {
@@ -80,14 +85,18 @@ export const createSessionActions = ({
   const connect = async (input: string) => {
     const { origin } = normalizeServerUrl(input)
     const discovery = await discoverServer(origin)
+    const invite = inviteTokenFromUrl(input)
+    if (invite) {
+      keepPendingInvite(invite)
+    }
 
     if (discovery.signIn === "local-bypass") {
       const token = await fetchLocalBypassToken(origin)
-      await adoptServer(origin, discovery.signIn, token)
+      await adoptServer(origin, discovery, token)
       return
     }
 
-    await adoptServerForSignIn(origin, discovery.signIn)
+    await adoptServerForSignIn(origin, discovery)
   }
 
   const continueLocal = async () => {
@@ -101,10 +110,10 @@ export const createSessionActions = ({
       const discovery = await discoverServer(origin)
       if (discovery.signIn === "local-bypass") {
         const token = await fetchLocalBypassToken(origin)
-        await adoptServer(origin, discovery.signIn, token)
+        await adoptServer(origin, discovery, token)
         return
       }
-      await adoptServerForSignIn(origin, discovery.signIn)
+      await adoptServerForSignIn(origin, discovery)
     } catch (error) {
       markNeedsSignIn({ message: describeSessionError(error) })
     }
@@ -112,6 +121,7 @@ export const createSessionActions = ({
 
   const signInWithGoogle = async () => {
     const origin = requireOrigin()
+    const { pendingInvite } = getSession()
     const redirectUri = Linking.createURL("auth")
     const { verifier, challenge } = await createPkcePair()
     const expectedState = createState()
@@ -121,6 +131,9 @@ export const createSessionActions = ({
     startUrl.searchParams.set("state", expectedState)
     startUrl.searchParams.set("code_challenge", challenge)
     startUrl.searchParams.set("code_challenge_method", "S256")
+    if (pendingInvite) {
+      startUrl.searchParams.set("invite", pendingInvite)
+    }
 
     const result = await WebBrowser.openAuthSessionAsync(
       startUrl.toString(),
@@ -141,6 +154,9 @@ export const createSessionActions = ({
     }
 
     const authError = singleParam(params.error)
+    if (authError === "signup_closed") {
+      throw new Error(SIGNUP_CLOSED_MESSAGE)
+    }
     if (authError !== null) {
       throw new Error("Google sign-in failed. Try again.")
     }

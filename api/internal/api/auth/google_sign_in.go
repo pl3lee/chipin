@@ -7,14 +7,25 @@ import (
 	"errors"
 	"log/slog"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 )
 
 const googleOAuthStateTTL = 10 * time.Minute
+
+// inviteTokenPattern is a group invite token (32 random bytes in base64url) with
+// room to spare, so an unrelated query parameter is dropped at the door.
+var inviteTokenPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,86}$`)
+
+const (
+	googleAuthFailedErrorCode = "google_auth_failed"
+	signupClosedErrorCode     = "signup_closed"
+)
 
 type googleSignInCallback struct {
 	State      string
@@ -22,8 +33,13 @@ type googleSignInCallback struct {
 	OAuthError string
 }
 
+type googleSignInStart struct {
+	WebState string
+	Invite   string
+}
+
 type googleSignInProtocol interface {
-	Begin(webState string) string
+	Begin(start googleSignInStart) string
 	Complete(ctx context.Context, callback googleSignInCallback) string
 }
 
@@ -32,8 +48,8 @@ type googleLogin interface {
 }
 
 type googleStateStore interface {
-	Store(state, webState string)
-	Consume(state string) (string, bool)
+	Store(state string, value oauthState)
+	Consume(state string) (oauthState, bool)
 }
 
 type googleSignIn struct {
@@ -56,24 +72,27 @@ func newGoogleSignIn(cfg config.Config, login googleLogin) *googleSignIn {
 	}
 }
 
-func (s *googleSignIn) Begin(webState string) string {
+func (s *googleSignIn) Begin(start googleSignInStart) string {
 	if !s.provider.Configured() {
 		slog.Warn("google sign-in start missing oauth config")
-		return s.failureURL()
+		return s.failureURL(googleAuthFailedErrorCode)
 	}
 
 	state, err := s.generateState()
 	if err != nil || state == "" {
 		slog.Warn("google sign-in start failed to generate state", "error", err)
-		return s.failureURL()
+		return s.failureURL(googleAuthFailedErrorCode)
 	}
 
-	s.stateStore.Store(state, webState)
+	s.stateStore.Store(state, oauthState{
+		invite:   inviteTokenFromRequest(start.Invite),
+		webState: start.WebState,
+	})
 	return s.provider.AuthorizationURL(state)
 }
 
 func (s *googleSignIn) Complete(ctx context.Context, callback googleSignInCallback) string {
-	webState, ok := s.stateStore.Consume(callback.State)
+	storedState, ok := s.stateStore.Consume(callback.State)
 	if !ok {
 		slog.Warn(
 			"google sign-in callback rejected state",
@@ -81,26 +100,26 @@ func (s *googleSignIn) Complete(ctx context.Context, callback googleSignInCallba
 			"has_code", callback.Code != "",
 			"oauth_error", callback.OAuthError,
 		)
-		return s.failureURL()
+		return s.failureURL(googleAuthFailedErrorCode)
 	}
 
 	if callback.OAuthError != "" {
 		slog.Warn("google sign-in provider denied callback", "oauth_error", callback.OAuthError)
-		return s.failureURL()
+		return s.failureURL(googleAuthFailedErrorCode)
 	}
 	if !s.provider.Configured() || strings.TrimSpace(callback.Code) == "" {
 		slog.Warn("google sign-in callback missing provider configuration or code")
-		return s.failureURL()
+		return s.failureURL(googleAuthFailedErrorCode)
 	}
 
 	identity, err := s.provider.ExchangeIdentity(ctx, callback.Code)
 	if err != nil {
 		slog.Warn("google sign-in identity exchange failed", "error", err)
-		return s.failureURL()
+		return s.failureURL(googleAuthFailedErrorCode)
 	}
 	if strings.TrimSpace(identity.Subject) == "" {
 		slog.Warn("google sign-in callback returned incomplete identity")
-		return s.failureURL()
+		return s.failureURL(googleAuthFailedErrorCode)
 	}
 
 	loginResult, err := s.login.LoginWithGoogle(ctx, authservice.LoginWithGoogleInput{
@@ -108,25 +127,39 @@ func (s *googleSignIn) Complete(ctx context.Context, callback googleSignInCallba
 		Email:         identity.Email,
 		Name:          identity.Name,
 		AvatarURL:     identity.AvatarURL,
+		InviteToken:   storedState.invite,
 	})
 	if err != nil {
+		if errors.Is(err, domainuser.ErrSignupClosed) {
+			slog.Info("google sign-in refused a new account on an invite-only server")
+			return s.failureURL(signupClosedErrorCode)
+		}
 		slog.Warn("google sign-in application login failed", "error", err)
-		return s.failureURL()
+		return s.failureURL(googleAuthFailedErrorCode)
 	}
 	if strings.TrimSpace(loginResult.SessionToken) == "" {
 		slog.Warn("google sign-in application login returned empty session token")
-		return s.failureURL()
+		return s.failureURL(googleAuthFailedErrorCode)
 	}
 
 	target := s.successRedirect
-	if webState != "" {
-		target = appendRedirectQuery(target, "state", webState)
+	if storedState.webState != "" {
+		target = appendRedirectQuery(target, "state", storedState.webState)
 	}
 	return appendRedirectQuery(target, "sessionToken", loginResult.SessionToken)
 }
 
-func (s *googleSignIn) failureURL() string {
-	return appendRedirectQuery(s.failureRedirect, "error", "google_auth_failed")
+func (s *googleSignIn) failureURL(errorCode string) string {
+	return appendRedirectQuery(s.failureRedirect, "error", errorCode)
+}
+
+func inviteTokenFromRequest(value string) string {
+	candidate := strings.TrimSpace(value)
+	if !inviteTokenPattern.MatchString(candidate) {
+		return ""
+	}
+
+	return candidate
 }
 
 func randomToken(size int) (string, error) {

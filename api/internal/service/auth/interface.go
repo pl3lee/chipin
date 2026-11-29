@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
+	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
@@ -12,7 +13,13 @@ import (
 type UserRepository interface {
 	ResolveGoogleAccount(ctx context.Context, input domainuser.User) (domainuser.User, error)
 	GetUserByID(ctx context.Context, input domainuser.User) (domainuser.User, error)
+	GetUserByEmail(ctx context.Context, input domainuser.User) (domainuser.User, error)
+	GetUserByGoogleSubject(ctx context.Context, input domainuser.User) (domainuser.User, error)
 	UpdateUser(ctx context.Context, input domainuser.User) (domainuser.User, error)
+}
+
+type InviteRepository interface {
+	GetGroupByInviteToken(ctx context.Context, inviteToken string) (domaingroup.Group, error)
 }
 
 type APIKeyRepository interface {
@@ -45,6 +52,8 @@ type LoginWithGoogleInput struct {
 	Email         string
 	Name          string
 	AvatarURL     string
+	// InviteToken is the group invite the sign-in followed, if any.
+	InviteToken string
 }
 
 type LoginWithGoogleOutput struct {

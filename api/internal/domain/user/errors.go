@@ -9,4 +9,10 @@ var (
 	ErrInvalidCurrency      = errors.New("invalid currency")
 	ErrUserNotFound         = errors.New("user not found")
 	ErrUserAlreadyExists    = errors.New("user already exists")
+
+	// ErrSignupClosed refuses a sign-in that would create an account on an
+	// invite-only server.
+	ErrSignupClosed         = errors.New("signup closed")
+	ErrInvalidSignupMode    = errors.New("invalid signup mode")
+	ErrInvalidSignupAllowed = errors.New("invalid signup allowed emails entry")
 )

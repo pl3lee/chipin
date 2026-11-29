@@ -21,6 +21,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
+	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
@@ -89,7 +90,14 @@ func newServer(t *testing.T) *server {
 	userRepository := userrepo.NewUserRepository(queries, transactor)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
 	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
-	authSvc := authservice.NewAuthService(userRepository, apiKeyRepository, sessionRepository, cfg.SessionTTL)
+	authSvc := authservice.NewAuthService(
+		userRepository,
+		apiKeyRepository,
+		sessionRepository,
+		nil,
+		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
+		cfg.SessionTTL,
+	)
 	agentAuthRepository := agentauthrepo.NewAgentAuthRepository(queries, transactor)
 	agentAuthSvc := agentauthservice.NewAgentAuthService(
 		agentAuthRepository,

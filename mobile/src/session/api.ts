@@ -1,8 +1,11 @@
 export type DiscoveryMode = "google" | "local-bypass"
 
+export type SignupMode = "open" | "invited"
+
 export type Discovery = {
   service: "chipin"
   signIn: DiscoveryMode
+  signup: SignupMode
 }
 
 export type DiscoveryErrorKind = "network" | "not-chipin"
@@ -54,7 +57,11 @@ const parseDiscovery = (data: unknown): Discovery | null => {
     return null
   }
 
-  const record = data as { service?: unknown; signIn?: unknown }
+  const record = data as {
+    service?: unknown
+    signIn?: unknown
+    signup?: unknown
+  }
   if (
     record.service !== "chipin" ||
     (record.signIn !== "google" && record.signIn !== "local-bypass")
@@ -62,7 +69,11 @@ const parseDiscovery = (data: unknown): Discovery | null => {
     return null
   }
 
-  return { service: "chipin", signIn: record.signIn }
+  return {
+    service: "chipin",
+    signIn: record.signIn,
+    signup: record.signup === "invited" ? "invited" : "open",
+  }
 }
 
 export const discoverServer = async (origin: string): Promise<Discovery> => {

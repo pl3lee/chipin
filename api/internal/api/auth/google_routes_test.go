@@ -11,14 +11,14 @@ import (
 )
 
 type googleSignInProtocolStub struct {
-	beginInput     string
+	beginInput     googleSignInStart
 	beginTarget    string
 	completeInput  googleSignInCallback
 	completeTarget string
 }
 
-func (s *googleSignInProtocolStub) Begin(webState string) string {
-	s.beginInput = webState
+func (s *googleSignInProtocolStub) Begin(start googleSignInStart) string {
+	s.beginInput = start
 	return s.beginTarget
 }
 
@@ -37,10 +37,10 @@ func TestGoogleRoutesDelegateToGoogleSignInProtocol(t *testing.T) {
 	_, api := humatest.New(t)
 	registerRoutes(api, Handler{googleSignIn: protocol})
 
-	startResponse := api.Get("/v1/auth/google/start?web_state=" + url.QueryEscape("return / dashboard"))
+	startResponse := api.Get("/v1/auth/google/start?web_state=" + url.QueryEscape("return / dashboard") + "&invite=invite-token")
 	require.Equal(t, http.StatusFound, startResponse.Code)
 	require.Equal(t, protocol.beginTarget, startResponse.Header().Get("Location"))
-	require.Equal(t, "return / dashboard", protocol.beginInput)
+	require.Equal(t, googleSignInStart{WebState: "return / dashboard", Invite: "invite-token"}, protocol.beginInput)
 
 	callbackResponse := api.Get("/v1/auth/google/callback?state=oauth-state&code=authorization-code&error=access_denied")
 	require.Equal(t, http.StatusFound, callbackResponse.Code)

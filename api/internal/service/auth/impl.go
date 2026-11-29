@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
+	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/pl3lee/chipin/api/internal/token"
@@ -20,6 +22,8 @@ type AuthServiceImpl struct {
 	userRepository    UserRepository
 	apiKeyRepository  APIKeyRepository
 	sessionRepository SessionRepository
+	inviteRepository  InviteRepository
+	signupPolicy      domainuser.SignupPolicy
 	sessionTTL        time.Duration
 	now               func() time.Time
 }
@@ -28,12 +32,16 @@ func NewAuthService(
 	userRepository UserRepository,
 	apiKeyRepository APIKeyRepository,
 	sessionRepository SessionRepository,
+	inviteRepository InviteRepository,
+	signupPolicy domainuser.SignupPolicy,
 	sessionTTL time.Duration,
 ) *AuthServiceImpl {
 	return &AuthServiceImpl{
 		userRepository:    userRepository,
 		apiKeyRepository:  apiKeyRepository,
 		sessionRepository: sessionRepository,
+		inviteRepository:  inviteRepository,
+		signupPolicy:      signupPolicy,
 		sessionTTL:        sessionTTL,
 		now:               func() time.Time { return time.Now().UTC() },
 	}
@@ -49,6 +57,10 @@ func (s *AuthServiceImpl) LoginWithGoogle(ctx context.Context, input LoginWithGo
 	// arrive without one; the account is then resolved by subject alone.
 	if email != "" && !strings.Contains(email, "@") {
 		return LoginWithGoogleOutput{}, fmt.Errorf("validate email: %w", domainuser.ErrInvalidEmail)
+	}
+
+	if err := s.authorizeSignup(ctx, googleSubject, email, input.InviteToken); err != nil {
+		return LoginWithGoogleOutput{}, fmt.Errorf("authorize signup: %w", err)
 	}
 
 	userValue, err := s.resolveGoogleAccount(ctx, domainuser.User{
@@ -81,6 +93,10 @@ func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTes
 	}
 
 	googleSubject := fmt.Sprintf("test:%s", email)
+	if err := s.authorizeSignup(ctx, googleSubject, email, ""); err != nil {
+		return CreateTestSessionOutput{}, fmt.Errorf("authorize signup: %w", err)
+	}
+
 	userValue, err := s.resolveGoogleAccount(ctx, domainuser.User{
 		GoogleSubject: googleSubject,
 		Email:         email,
@@ -264,6 +280,70 @@ func (s *AuthServiceImpl) recordAPIKeyUse(ctx context.Context, apiKeyValue domai
 	if err := s.apiKeyRepository.TouchAPIKeyLastUsed(ctx, domainapikey.APIKey{ID: apiKeyValue.ID, LastUsedAt: &now}); err != nil {
 		slog.WarnContext(ctx, "record api key use failed", "api_key_id", apiKeyValue.ID.String(), "error", err.Error())
 	}
+}
+
+// authorizeSignup enforces SIGNUP_MODE=invited: a sign-in that would create an
+// account needs an existing person, a current invite, or an allowed email.
+func (s *AuthServiceImpl) authorizeSignup(ctx context.Context, googleSubject, email, inviteToken string) error {
+	if s.signupPolicy.Mode.Resolved() != domainuser.SignupModeInvited {
+		return nil
+	}
+
+	exists, err := s.accountExists(ctx, googleSubject, email)
+	if err != nil {
+		return err
+	}
+	if exists || s.signupPolicy.AllowsNewAccount(email) {
+		return nil
+	}
+	if s.inviteIsCurrent(ctx, inviteToken) {
+		return nil
+	}
+
+	return domainuser.ErrSignupClosed
+}
+
+func (s *AuthServiceImpl) accountExists(ctx context.Context, googleSubject, email string) (bool, error) {
+	_, subjectErr := s.userRepository.GetUserByGoogleSubject(ctx, domainuser.User{GoogleSubject: googleSubject})
+	switch {
+	case subjectErr == nil:
+		return true, nil
+	case !errors.Is(subjectErr, domainuser.ErrUserNotFound):
+		return false, fmt.Errorf("find person by google subject: %w", subjectErr)
+	}
+
+	if strings.TrimSpace(email) == "" {
+		return false, nil
+	}
+
+	_, emailErr := s.userRepository.GetUserByEmail(ctx, domainuser.User{Email: email})
+	switch {
+	case emailErr == nil:
+		return true, nil
+	case !errors.Is(emailErr, domainuser.ErrUserNotFound):
+		return false, fmt.Errorf("find person by email: %w", emailErr)
+	}
+
+	return false, nil
+}
+
+func (s *AuthServiceImpl) inviteIsCurrent(ctx context.Context, inviteToken string) bool {
+	tokenValue := strings.TrimSpace(inviteToken)
+	if tokenValue == "" || s.inviteRepository == nil {
+		return false
+	}
+
+	_, err := s.inviteRepository.GetGroupByInviteToken(ctx, tokenValue)
+	if err == nil {
+		return true
+	}
+	if errors.Is(err, domaingroup.ErrInviteNotFound) || errors.Is(err, domaingroup.ErrGroupNotFound) {
+		return false
+	}
+
+	slog.WarnContext(ctx, "check invite token failed", "error", err.Error())
+
+	return false
 }
 
 func (s *AuthServiceImpl) resolveGoogleAccount(ctx context.Context, candidate domainuser.User) (domainuser.User, error) {

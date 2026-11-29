@@ -2,10 +2,12 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/go-chi/chi/v5"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -32,6 +34,7 @@ type LogoutOutput struct {
 
 type GoogleStartInput struct {
 	WebState string `query:"web_state"`
+	Invite   string `query:"invite"`
 }
 
 type GoogleCallbackInput struct {
@@ -108,7 +111,10 @@ func (h Handler) logout(ctx context.Context, input *LogoutInput) (*LogoutOutput,
 }
 
 func (h Handler) googleStart(_ context.Context, input *GoogleStartInput) (*RedirectOutput, error) {
-	return h.redirect(h.googleSignIn.Begin(input.WebState)), nil
+	return h.redirect(h.googleSignIn.Begin(googleSignInStart{
+		WebState: input.WebState,
+		Invite:   input.Invite,
+	})), nil
 }
 
 func (h Handler) googleCallback(ctx context.Context, input *GoogleCallbackInput) (*RedirectOutput, error) {
@@ -135,6 +141,9 @@ func (h Handler) testSession(ctx context.Context, input *TestSessionInput) (*Tes
 		if errors.Is(createErr, domainuser.ErrInvalidEmail) {
 			return nil, sharedapi.BadRequest(sharedapi.ErrorKeyInvalidEmail, "invalid email")
 		}
+		if errors.Is(createErr, domainuser.ErrSignupClosed) {
+			return nil, sharedapi.Forbidden(sharedapi.ErrorKeySignupClosed, "this server is invite-only")
+		}
 		return nil, sharedapi.InternalError(ctx, createErr)
 	}
 
@@ -148,4 +157,24 @@ func (h Handler) testSession(ctx context.Context, input *TestSessionInput) (*Tes
 
 func (h Handler) redirect(target string) *RedirectOutput {
 	return &RedirectOutput{Location: target}
+}
+
+type SignupResponseBody struct {
+	Mode domainuser.SignupMode `json:"mode"`
+}
+
+// RegisterSignupRoute answers the web app's mobile discovery document, which
+// needs the sign-up rule before anyone is signed in.
+func RegisterSignupRoute(router chi.Router, cfg config.Config) {
+	router.Get("/v1/auth/signup", func(w http.ResponseWriter, _ *http.Request) {
+		body, err := json.Marshal(SignupResponseBody{Mode: cfg.SignupMode.Resolved()})
+		if err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	})
 }

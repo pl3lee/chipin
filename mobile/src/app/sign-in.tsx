@@ -43,6 +43,11 @@ export default function SignInScreen() {
       <View style={{ gap: 8 }}>
         <AppText variant="display">Sign in</AppText>
         <AppText tone="muted">to {serverHost(origin)}</AppText>
+        {session.signup === "invited" ? (
+          <AppText tone="muted" variant="small">
+            Invite-only server
+          </AppText>
+        ) : null}
       </View>
 
       {isLocal ? (

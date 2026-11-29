@@ -166,7 +166,8 @@ resource metadata, so an agent can register itself.
 
 The Compose project in [`deploy/`](deploy/README.md) runs Postgres, Redis, the API, the web app and
 Caddy, with an optional Cloudflare Tunnel profile. See [`deploy/README.md`](deploy/README.md) for the
-Google OAuth client, environment files, backups, upgrades and the MCP endpoint.
+Google OAuth client, environment files, backups, upgrades and the MCP endpoint. For a private
+server, set `SIGNUP_MODE=invited` so only people you add, invite or allow by email get an account.
 
 ## Documentation
 

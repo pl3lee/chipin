@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"github.com/pl3lee/chipin/api/internal/domain/api_key"
+	"github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/session"
 	"github.com/pl3lee/chipin/api/internal/domain/user"
 	mock "github.com/stretchr/testify/mock"
@@ -47,6 +48,138 @@ type UserRepositoryMock_Expecter struct {
 
 func (_m *UserRepositoryMock) EXPECT() *UserRepositoryMock_Expecter {
 	return &UserRepositoryMock_Expecter{mock: &_m.Mock}
+}
+
+// GetUserByEmail provides a mock function for the type UserRepositoryMock
+func (_mock *UserRepositoryMock) GetUserByEmail(ctx context.Context, input user.User) (user.User, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetUserByEmail")
+	}
+
+	var r0 user.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) (user.User, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) user.User); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(user.User)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, user.User) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// UserRepositoryMock_GetUserByEmail_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetUserByEmail'
+type UserRepositoryMock_GetUserByEmail_Call struct {
+	*mock.Call
+}
+
+// GetUserByEmail is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input user.User
+func (_e *UserRepositoryMock_Expecter) GetUserByEmail(ctx any, input any) *UserRepositoryMock_GetUserByEmail_Call {
+	return &UserRepositoryMock_GetUserByEmail_Call{Call: _e.mock.On("GetUserByEmail", ctx, input)}
+}
+
+func (_c *UserRepositoryMock_GetUserByEmail_Call) Run(run func(ctx context.Context, input user.User)) *UserRepositoryMock_GetUserByEmail_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 user.User
+		if args[1] != nil {
+			arg1 = args[1].(user.User)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *UserRepositoryMock_GetUserByEmail_Call) Return(user1 user.User, err error) *UserRepositoryMock_GetUserByEmail_Call {
+	_c.Call.Return(user1, err)
+	return _c
+}
+
+func (_c *UserRepositoryMock_GetUserByEmail_Call) RunAndReturn(run func(ctx context.Context, input user.User) (user.User, error)) *UserRepositoryMock_GetUserByEmail_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetUserByGoogleSubject provides a mock function for the type UserRepositoryMock
+func (_mock *UserRepositoryMock) GetUserByGoogleSubject(ctx context.Context, input user.User) (user.User, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetUserByGoogleSubject")
+	}
+
+	var r0 user.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) (user.User, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) user.User); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(user.User)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, user.User) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// UserRepositoryMock_GetUserByGoogleSubject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetUserByGoogleSubject'
+type UserRepositoryMock_GetUserByGoogleSubject_Call struct {
+	*mock.Call
+}
+
+// GetUserByGoogleSubject is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input user.User
+func (_e *UserRepositoryMock_Expecter) GetUserByGoogleSubject(ctx any, input any) *UserRepositoryMock_GetUserByGoogleSubject_Call {
+	return &UserRepositoryMock_GetUserByGoogleSubject_Call{Call: _e.mock.On("GetUserByGoogleSubject", ctx, input)}
+}
+
+func (_c *UserRepositoryMock_GetUserByGoogleSubject_Call) Run(run func(ctx context.Context, input user.User)) *UserRepositoryMock_GetUserByGoogleSubject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 user.User
+		if args[1] != nil {
+			arg1 = args[1].(user.User)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *UserRepositoryMock_GetUserByGoogleSubject_Call) Return(user1 user.User, err error) *UserRepositoryMock_GetUserByGoogleSubject_Call {
+	_c.Call.Return(user1, err)
+	return _c
+}
+
+func (_c *UserRepositoryMock_GetUserByGoogleSubject_Call) RunAndReturn(run func(ctx context.Context, input user.User) (user.User, error)) *UserRepositoryMock_GetUserByGoogleSubject_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // GetUserByID provides a mock function for the type UserRepositoryMock
@@ -243,6 +376,108 @@ func (_c *UserRepositoryMock_UpdateUser_Call) Return(user1 user.User, err error)
 }
 
 func (_c *UserRepositoryMock_UpdateUser_Call) RunAndReturn(run func(ctx context.Context, input user.User) (user.User, error)) *UserRepositoryMock_UpdateUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NewInviteRepositoryMock creates a new instance of InviteRepositoryMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func NewInviteRepositoryMock(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *InviteRepositoryMock {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
+	mock := &InviteRepositoryMock{}
+	mock.Mock.Test(t)
+
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
+
+	return mock
+}
+
+// InviteRepositoryMock is an autogenerated mock type for the InviteRepository type
+type InviteRepositoryMock struct {
+	mock.Mock
+}
+
+type InviteRepositoryMock_Expecter struct {
+	mock *mock.Mock
+}
+
+func (_m *InviteRepositoryMock) EXPECT() *InviteRepositoryMock_Expecter {
+	return &InviteRepositoryMock_Expecter{mock: &_m.Mock}
+}
+
+// GetGroupByInviteToken provides a mock function for the type InviteRepositoryMock
+func (_mock *InviteRepositoryMock) GetGroupByInviteToken(ctx context.Context, inviteToken string) (group.Group, error) {
+	ret := _mock.Called(ctx, inviteToken)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetGroupByInviteToken")
+	}
+
+	var r0 group.Group
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (group.Group, error)); ok {
+		return returnFunc(ctx, inviteToken)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) group.Group); ok {
+		r0 = returnFunc(ctx, inviteToken)
+	} else {
+		r0 = ret.Get(0).(group.Group)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, inviteToken)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// InviteRepositoryMock_GetGroupByInviteToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetGroupByInviteToken'
+type InviteRepositoryMock_GetGroupByInviteToken_Call struct {
+	*mock.Call
+}
+
+// GetGroupByInviteToken is a helper method to define mock.On call
+//   - ctx context.Context
+//   - inviteToken string
+func (_e *InviteRepositoryMock_Expecter) GetGroupByInviteToken(ctx any, inviteToken any) *InviteRepositoryMock_GetGroupByInviteToken_Call {
+	return &InviteRepositoryMock_GetGroupByInviteToken_Call{Call: _e.mock.On("GetGroupByInviteToken", ctx, inviteToken)}
+}
+
+func (_c *InviteRepositoryMock_GetGroupByInviteToken_Call) Run(run func(ctx context.Context, inviteToken string)) *InviteRepositoryMock_GetGroupByInviteToken_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *InviteRepositoryMock_GetGroupByInviteToken_Call) Return(group1 group.Group, err error) *InviteRepositoryMock_GetGroupByInviteToken_Call {
+	_c.Call.Return(group1, err)
+	return _c
+}
+
+func (_c *InviteRepositoryMock_GetGroupByInviteToken_Call) RunAndReturn(run func(ctx context.Context, inviteToken string) (group.Group, error)) *InviteRepositoryMock_GetGroupByInviteToken_Call {
 	_c.Call.Return(run)
 	return _c
 }

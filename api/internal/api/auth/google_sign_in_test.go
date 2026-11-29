@@ -3,10 +3,12 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"testing"
 	"time"
 
+	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	"github.com/stretchr/testify/require"
 )
@@ -67,7 +69,7 @@ func TestGoogleSignInCompletesTheOneTimeProtocol(t *testing.T) {
 
 	require.Equal(t,
 		"https://accounts.example.test/authorize?state=oauth-state",
-		signIn.Begin("return / dashboard"),
+		signIn.Begin(googleSignInStart{WebState: "return / dashboard"}),
 	)
 	require.Equal(t, []string{"oauth-state"}, provider.authorizationStates)
 
@@ -95,7 +97,7 @@ func TestGoogleSignInSignsInAnIdentityWithoutAVerifiedEmail(t *testing.T) {
 	provider := &googleProviderStub{configured: true, identity: googleIdentity{Subject: "google-subject", Name: "Person"}}
 	login := &googleLoginStub{output: authservice.LoginWithGoogleOutput{SessionToken: "session-token"}}
 	signIn := testGoogleSignIn(provider, login, newOAuthStateStore(time.Minute))
-	require.NotEmpty(t, signIn.Begin("web-state"))
+	require.NotEmpty(t, signIn.Begin(googleSignInStart{WebState: "web-state"}))
 
 	target := signIn.Complete(t.Context(), googleSignInCallback{State: "oauth-state", Code: "authorization-code"})
 	parsedTarget, err := url.Parse(target)
@@ -112,7 +114,7 @@ func TestGoogleSignInRejectsExpiredStateBeforeProviderContact(t *testing.T) {
 	store.now = func() time.Time { return now }
 	provider := &googleProviderStub{configured: true}
 	signIn := testGoogleSignIn(provider, &googleLoginStub{}, store)
-	require.NotEmpty(t, signIn.Begin("web-state"))
+	require.NotEmpty(t, signIn.Begin(googleSignInStart{WebState: "web-state"}))
 
 	now = now.Add(time.Minute)
 	requireFailureRedirect(t, signIn.Complete(t.Context(), googleSignInCallback{State: "oauth-state", Code: "code"}))
@@ -124,7 +126,7 @@ func TestGoogleSignInConsumesStateBeforeProviderDenial(t *testing.T) {
 
 	provider := &googleProviderStub{configured: true}
 	signIn := testGoogleSignIn(provider, &googleLoginStub{}, newOAuthStateStore(time.Minute))
-	require.NotEmpty(t, signIn.Begin("web-state"))
+	require.NotEmpty(t, signIn.Begin(googleSignInStart{WebState: "web-state"}))
 
 	requireFailureRedirect(t, signIn.Complete(t.Context(), googleSignInCallback{State: "oauth-state", OAuthError: "access_denied"}))
 	requireFailureRedirect(t, signIn.Complete(t.Context(), googleSignInCallback{State: "oauth-state", Code: "replay"}))
@@ -166,7 +168,7 @@ func TestGoogleSignInFailsClosedAtEveryProtocolBoundary(t *testing.T) {
 				tt.configure(provider, login)
 			}
 			signIn := testGoogleSignIn(provider, login, newOAuthStateStore(time.Minute))
-			require.NotEmpty(t, signIn.Begin("web-state"))
+			require.NotEmpty(t, signIn.Begin(googleSignInStart{WebState: "web-state"}))
 
 			requireFailureRedirect(t, signIn.Complete(t.Context(), tt.callback))
 			require.Len(t, provider.exchangeCodes, tt.wantCalls)
@@ -195,7 +197,7 @@ func TestGoogleSignInBeginRequiresConfigurationAndState(t *testing.T) {
 			signIn := testGoogleSignIn(provider, &googleLoginStub{}, newOAuthStateStore(time.Minute))
 			signIn.generateState = tt.generateState
 
-			requireFailureRedirect(t, signIn.Begin("web-state"))
+			requireFailureRedirect(t, signIn.Begin(googleSignInStart{WebState: "web-state"}))
 			require.Empty(t, provider.authorizationStates)
 		})
 	}
@@ -210,6 +212,50 @@ func testGoogleSignIn(provider googleIdentityProvider, login googleLogin, store 
 		stateStore:      store,
 		successRedirect: "https://app.example.test/auth/callback",
 	}
+}
+
+func TestGoogleSignInCarriesTheInviteTokenThroughTheState(t *testing.T) {
+	t.Parallel()
+
+	provider := &googleProviderStub{
+		configured: true,
+		identity:   googleIdentity{Subject: "google-subject", Email: "person@example.com"},
+	}
+	login := &googleLoginStub{output: authservice.LoginWithGoogleOutput{SessionToken: "session-token"}}
+	signIn := testGoogleSignIn(provider, login, newOAuthStateStore(time.Minute))
+
+	require.NotEmpty(t, signIn.Begin(googleSignInStart{WebState: "web-state", Invite: "invite-token"}))
+	target := signIn.Complete(t.Context(), googleSignInCallback{State: "oauth-state", Code: "code"})
+
+	parsedTarget, err := url.Parse(target)
+	require.NoError(t, err)
+	require.Equal(t, "session-token", parsedTarget.Query().Get("sessionToken"))
+	require.Equal(t, "invite-token", login.inputs[0].InviteToken)
+
+	signIn.stateStore = newOAuthStateStore(time.Minute)
+	require.NotEmpty(t, signIn.Begin(googleSignInStart{WebState: "web-state", Invite: "not a token!"}))
+	signIn.Complete(t.Context(), googleSignInCallback{State: "oauth-state", Code: "code"})
+
+	require.Empty(t, login.inputs[1].InviteToken)
+}
+
+func TestGoogleSignInSendsASignupClosedPersonBackToSignIn(t *testing.T) {
+	t.Parallel()
+
+	provider := &googleProviderStub{
+		configured: true,
+		identity:   googleIdentity{Subject: "google-subject", Email: "person@example.com"},
+	}
+	login := &googleLoginStub{err: fmt.Errorf("authorize signup: %w", domainuser.ErrSignupClosed)}
+	signIn := testGoogleSignIn(provider, login, newOAuthStateStore(time.Minute))
+
+	require.NotEmpty(t, signIn.Begin(googleSignInStart{WebState: "web-state"}))
+	target := signIn.Complete(t.Context(), googleSignInCallback{State: "oauth-state", Code: "code"})
+
+	parsedTarget, err := url.Parse(target)
+	require.NoError(t, err)
+	require.Equal(t, "signup_closed", parsedTarget.Query().Get("error"))
+	require.Empty(t, parsedTarget.Query().Get("sessionToken"))
 }
 
 func requireFailureRedirect(t *testing.T, target string) {

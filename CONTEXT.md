@@ -16,6 +16,12 @@ placeholder's email claims it. A name-only placeholder in a group can be claimed
 group's invite link ("I am Grandma"). Claiming keeps every expense and balance.
 _Avoid_: ghost, guest, dummy user
 
+**Invite-Only Server**:
+A self-hosted ChipIn server that only lets in people it already knows: an existing account, a
+placeholder someone added by that email, someone who followed a group invite link, or an email on
+the server's allow list. The alternative is an open server, where any Google account signs up.
+_Avoid_: private instance, closed beta
+
 **Friend**:
 A person you share a group or an expense with, or added directly. Friendship is symmetric and
 created automatically when two people first share an expense or a group.

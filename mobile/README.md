@@ -135,6 +135,13 @@ and clears all cached query data.
   Builds using the `chipin` scheme need no flag, and local-bypass servers never
   use the Google redirect at all.
 
+  When discovery says `"signup": "invited"`, the sign-in screen shows one
+  muted line, "Invite-only server". An invite link opened while signed out
+  (`chipin://join/<token>`) is kept: the start URL carries it as
+  `invite=<token>` so the server's sign-up rule accepts the new account, and
+  the app opens the join screen once the session exists. A handoff that comes
+  back with `error=signup_closed` shows the invite-only message on this screen.
+
 Any 401 from the API deletes the token and returns to sign-in while keeping the
 server address.
 

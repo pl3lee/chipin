@@ -33,6 +33,12 @@ credentials → OAuth client ID → Web application**.
 There is no other sign-in method: every member signs in with Google. People
 added before they sign in are placeholders and claim their account later.
 
+`SIGNUP_MODE=invited` makes the server invite-only: a sign-in only creates an
+account for someone who was already added by that email, someone who followed a
+group invite link, or an email (or `@domain`) in `SIGNUP_ALLOWED_EMAILS`.
+Existing accounts always sign in. Use it for a private server; the default
+`open` keeps today's behaviour, where any Google account can sign up.
+
 ## 2. The three environment files
 
 ```sh
@@ -68,6 +74,8 @@ cp .env.web.example .env.web
 | `GOOGLE_AUTH_FAILURE_REDIRECT` | `https://chipin.example.com/auth/callback` |
 | `UPLOAD_DIR` | `/data/uploads` (the `uploads` volume) |
 | `FX_BASE_URL` | `https://api.frankfurter.dev` |
+| `SIGNUP_MODE` | `open`, or `invited` for a private server (recommended) |
+| `SIGNUP_ALLOWED_EMAILS` | empty, or comma-separated exact emails and `@domain` entries |
 | `LOCAL_AUTH_BYPASS` | `false` (must stay false when `APP_ENV=production`) |
 | `E2E_AUTH_SECRET` | empty (only for end-to-end tests) |
 | `OTEL_ENABLED` | `false` |
@@ -209,9 +217,9 @@ app, so a native app that knows only the server origin signs in through it:
 
 | Route | Purpose |
 | --- | --- |
-| `GET /auth/mobile/discovery` | `{"service":"chipin","signIn":"google"}`, or `local-bypass` when `LOCAL_AUTH_BYPASS` is on |
-| `GET /auth/mobile/start?redirect_uri=<uri>&state=<appState>&code_challenge=<challenge>&code_challenge_method=S256` | starts Google sign-in; `redirect_uri` must use the `chipin:` scheme, or `exp:`/`exps:` when `MOBILE_EXPO_GO_REDIRECTS=true` |
-| `GET /auth/callback` | with a mobile handoff in the state cookie, redirects to `redirect_uri` with a one-time `code` and the app's `state`, or with `error=google_auth_failed`, and never touches the web session cookie |
+| `GET /auth/mobile/discovery` | `{"service":"chipin","signIn":"google","signup":"open"}`, with `local-bypass` when `LOCAL_AUTH_BYPASS` is on and `invited` when `SIGNUP_MODE=invited` |
+| `GET /auth/mobile/start?redirect_uri=<uri>&state=<appState>&code_challenge=<challenge>&code_challenge_method=S256&invite=<token>` | starts Google sign-in; `redirect_uri` must use the `chipin:` scheme, or `exp:`/`exps:` when `MOBILE_EXPO_GO_REDIRECTS=true`; `invite` is optional and lets an invite the app holds carry through |
+| `GET /auth/callback` | with a mobile handoff in the state cookie, redirects to `redirect_uri` with a one-time `code` and the app's `state`, or with `error=google_auth_failed` (or `error=signup_closed` on an invite-only server), and never touches the web session cookie |
 | `POST /auth/mobile/token` | `{"code","code_verifier"}` → `{"sessionToken"}`; the code is sealed with AES-256-GCM, expires after 120 s and is bound to the PKCE challenge |
 
 The app then calls `<origin>/v1/...` with `Authorization: Bearer <sessionToken>`.

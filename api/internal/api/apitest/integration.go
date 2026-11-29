@@ -14,6 +14,7 @@ import (
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
@@ -87,7 +88,14 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	userRepository := userrepo.NewUserRepository(queries, transactor)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
 	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
-	authSvc := authservice.NewAuthService(userRepository, apiKeyRepository, sessionRepository, cfg.SessionTTL)
+	authSvc := authservice.NewAuthService(
+		userRepository,
+		apiKeyRepository,
+		sessionRepository,
+		nil,
+		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
+		cfg.SessionTTL,
+	)
 
 	var localSession api.LocalSessionCreator
 	if cfg.LocalAuthBypass {

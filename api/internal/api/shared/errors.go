@@ -32,6 +32,8 @@ const (
 	ErrorKeyInvalidAPIKeyName ErrorKey = "invalid_api_key_name"
 	ErrorKeyAPIKeyNotFound    ErrorKey = "api_key_not_found"
 
+	ErrorKeySignupClosed ErrorKey = "signup_closed"
+
 	ErrorKeyClaimAttemptNotFound ErrorKey = "claim_attempt_not_found"
 	ErrorKeyClaimExpired         ErrorKey = "claim_expired"
 	ErrorKeyClaimAlreadyInFlight ErrorKey = "claimed_or_in_flight"
@@ -89,6 +91,10 @@ func Unauthorized(key ErrorKey, detail string) huma.StatusError {
 
 func NotFound(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusNotFound, key, detail)
+}
+
+func Forbidden(key ErrorKey, detail string) huma.StatusError {
+	return newError(http.StatusForbidden, key, detail)
 }
 
 func Conflict(key ErrorKey, detail string) huma.StatusError {

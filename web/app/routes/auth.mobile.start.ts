@@ -50,9 +50,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     redirectUri: redirectUri.value,
   })
 
-  const nextSearch = new URLSearchParams({ web_state: value }).toString()
+  const nextParams = new URLSearchParams({ web_state: value })
+  const invite = requestUrl.searchParams.get("invite")
+  if (invite) {
+    nextParams.set("invite", invite)
+  }
 
-  return redirect(`/v1/auth/google/start?${nextSearch}`, {
+  return redirect(`/v1/auth/google/start?${nextParams.toString()}`, {
     headers: {
       "Set-Cookie": cookie,
     },

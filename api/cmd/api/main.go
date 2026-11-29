@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
@@ -108,7 +109,16 @@ func run(ctx context.Context, cfg config.Config) error {
 	userRepository := userrepo.NewUserRepository(queries, transactor)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
 	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
-	authSvc := authservice.NewAuthService(userRepository, apiKeyRepository, sessionRepository, cfg.SessionTTL)
+	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
+	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
+	authSvc := authservice.NewAuthService(
+		userRepository,
+		apiKeyRepository,
+		sessionRepository,
+		groupRepository,
+		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
+		cfg.SessionTTL,
+	)
 	var localSession api.LocalSessionCreator
 	if cfg.LocalAuthBypass {
 		localBypassSvc := authservice.NewLocalBypassService(userRepository, sessionRepository, cfg.SessionTTL)
@@ -129,9 +139,7 @@ func run(ctx context.Context, cfg config.Config) error {
 		cfg.AgentAuthRegistrationTTL,
 	)
 
-	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
 	peopleRepository := peoplerepo.NewPeopleRepository(queries)
-	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
 	ledgerEntryRepository := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	fxGateway := fxgateway.NewFXGateway(cfg.FXBaseURL, redisClient, nil)
 	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, fxGateway)
