@@ -441,6 +441,162 @@
         ],
         "type": "object"
       },
+      "ConversionMoney": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount_minor"
+        ],
+        "type": "object"
+      },
+      "ConversionResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ConversionResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "created_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/LegBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rates_date": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "group_id",
+          "currency",
+          "rates_date",
+          "created_by",
+          "created_at",
+          "deleted_at",
+          "legs"
+        ],
+        "type": "object"
+      },
+      "ConvertBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ConvertBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "group_id": {
+            "type": "string"
+          },
+          "person_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency"
+        ],
+        "type": "object"
+      },
+      "ConvertedBalancesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "rates_date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount_minor",
+          "rates_date"
+        ],
+        "type": "object"
+      },
+      "ConvertedExpense": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "my_share_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rates_date": {
+            "type": "string"
+          },
+          "total_minor": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currency",
+          "total_minor",
+          "my_share_minor",
+          "rates_date"
+        ],
+        "type": "object"
+      },
       "ConvertedTotalBody": {
         "additionalProperties": false,
         "properties": {
@@ -735,6 +891,15 @@
             "format": "int64",
             "type": "integer"
           },
+          "conversion_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "converted": {
+            "$ref": "#/components/schemas/ConvertedExpense"
+          },
           "created_at": {
             "type": "string"
           },
@@ -800,6 +965,12 @@
               "null"
             ]
           },
+          "rates_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "receipt_url": {
             "type": [
               "string",
@@ -856,6 +1027,8 @@
           "items",
           "repeat",
           "recurring_schedule_id",
+          "conversion_id",
+          "rates_date",
           "receipt_url",
           "comment_count",
           "my_effect_minor",
@@ -906,6 +1079,9 @@
               "null"
             ]
           },
+          "converted": {
+            "$ref": "#/components/schemas/ConvertedBalancesBody"
+          },
           "person": {
             "$ref": "#/components/schemas/Person"
           }
@@ -936,6 +1112,9 @@
               "array",
               "null"
             ]
+          },
+          "converted": {
+            "$ref": "#/components/schemas/ConvertedBalancesBody"
           },
           "direct": {
             "items": {
@@ -979,6 +1158,9 @@
               "null"
             ]
           },
+          "converted": {
+            "$ref": "#/components/schemas/ConvertedBalancesBody"
+          },
           "group_id": {
             "type": "string"
           }
@@ -1000,6 +1182,9 @@
               "array",
               "null"
             ]
+          },
+          "converted": {
+            "$ref": "#/components/schemas/ConvertedBalancesBody"
           },
           "group_id": {
             "type": "string"
@@ -1550,6 +1735,32 @@
         ],
         "type": "object"
       },
+      "LegBody": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "items": {
+              "$ref": "#/components/schemas/ConversionMoney"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "person": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "to": {
+            "$ref": "#/components/schemas/ConversionMoney"
+          }
+        },
+        "required": [
+          "person",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
       "ListAPIKeysResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -1923,6 +2134,9 @@
               "null"
             ]
           },
+          "converted": {
+            "$ref": "#/components/schemas/ConvertedBalancesBody"
+          },
           "person": {
             "$ref": "#/components/schemas/Person"
           }
@@ -2184,6 +2398,41 @@
         "required": [
           "group",
           "claimable"
+        ],
+        "type": "object"
+      },
+      "PreviewResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PreviewResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/LegBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rates_date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "rates_date",
+          "legs"
         ],
         "type": "object"
       },
@@ -3517,6 +3766,11 @@
                               "currency": "USD"
                             }
                           ],
+                          "converted": {
+                            "amount_minor": 4210,
+                            "currency": "USD",
+                            "rates_date": "2026-11-19"
+                          },
                           "person": {
                             "avatar_url": "",
                             "email": "sam@example.com",
@@ -3534,6 +3788,11 @@
                               "currency": "USD"
                             }
                           ],
+                          "converted": {
+                            "amount_minor": 4210,
+                            "currency": "USD",
+                            "rates_date": "2026-11-19"
+                          },
                           "group_id": "019d37b7-0001-7aaa-8aaa-000000000001"
                         }
                       ],
@@ -3636,6 +3895,311 @@
           }
         },
         "summary": "Get v1 categories"
+      }
+    },
+    "/v1/conversions": {
+      "post": {
+        "operationId": "post-v1-conversions",
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "cik_live_example",
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversionResponseBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Post v1 conversions"
+      }
+    },
+    "/v1/conversions/preview": {
+      "get": {
+        "operationId": "get-v1-conversions-preview",
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "cik_live_example",
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "019d37b7-0001-7aaa-8aaa-000000000002",
+            "explode": false,
+            "in": "query",
+            "name": "group_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "person_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "CAD",
+            "explode": false,
+            "in": "query",
+            "name": "currency",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": {
+                      "currency": "CAD",
+                      "legs": [
+                        {
+                          "from": [
+                            {
+                              "amount_minor": 4210,
+                              "currency": "USD"
+                            }
+                          ],
+                          "person": {
+                            "avatar_url": "",
+                            "email": "sam@example.com",
+                            "id": "019d37b7-0001-7aaa-8aaa-000000000001",
+                            "is_placeholder": false,
+                            "name": "Sam Chen"
+                          },
+                          "to": {
+                            "amount_minor": 5684,
+                            "currency": "CAD"
+                          }
+                        }
+                      ],
+                      "rates_date": "2026-11-19"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get v1 conversions preview"
+      }
+    },
+    "/v1/conversions/{conversionId}": {
+      "delete": {
+        "operationId": "delete-v1-conversions-by-conversion-id",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete v1 conversions by conversion ID"
+      },
+      "get": {
+        "operationId": "get-v1-conversions-by-conversion-id",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversionResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get v1 conversions by conversion ID"
+      }
+    },
+    "/v1/conversions/{conversionId}/restore": {
+      "post": {
+        "operationId": "post-v1-conversions-by-conversion-id-restore",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversionResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Post v1 conversions by conversion ID restore"
       }
     },
     "/v1/expenses": {
@@ -4797,6 +5361,11 @@
                           "currency": "USD"
                         }
                       ],
+                      "converted": {
+                        "amount_minor": 4210,
+                        "currency": "USD",
+                        "rates_date": "2026-11-19"
+                      },
                       "direct": [
                         {
                           "amount_minor": 4210,
@@ -4811,6 +5380,11 @@
                               "currency": "USD"
                             }
                           ],
+                          "converted": {
+                            "amount_minor": 4210,
+                            "currency": "USD",
+                            "rates_date": "2026-11-19"
+                          },
                           "group_id": "019d37b7-0001-7aaa-8aaa-000000000001",
                           "group_name": "Lisbon trip"
                         }
@@ -5474,6 +6048,11 @@
                               "currency": "USD"
                             }
                           ],
+                          "converted": {
+                            "amount_minor": 4210,
+                            "currency": "USD",
+                            "rates_date": "2026-11-19"
+                          },
                           "person": {
                             "avatar_url": "",
                             "email": "sam@example.com",

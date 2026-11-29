@@ -205,10 +205,11 @@ func (s *ExchangeServiceImpl) listEntries(ctx context.Context, actorID uuid.UUID
 	var cursor *domainexpense.Cursor
 	for {
 		page, err := s.expenses.ListExpenses(ctx, domainexpense.ListQuery{
-			ActorUserID: actorID,
-			GroupID:     groupID,
-			Limit:       exportPageSize,
-			Cursor:      cursor,
+			ActorUserID:           actorID,
+			GroupID:               groupID,
+			IncludeConversionLegs: true,
+			Limit:                 exportPageSize,
+			Cursor:                cursor,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("list expenses: %w", err)
@@ -648,7 +649,7 @@ func exportRows(entries []domainexpense.Expense, people []domainuser.User) []spl
 			Cost:        domainmoney.FormatDecimal(entry.TotalMinor, entry.Currency),
 			Currency:    entry.Currency.String(),
 			Nets:        nets,
-			IsPayment:   entry.IsPayment(),
+			IsPayment:   entry.IsPayment() || entry.IsConversion(),
 		})
 	}
 
@@ -656,7 +657,7 @@ func exportRows(entries []domainexpense.Expense, people []domainuser.User) []spl
 }
 
 func exportCategory(entry domainexpense.Expense) string {
-	if entry.IsPayment() || entry.Category == domaincategory.Payment {
+	if entry.IsPayment() || entry.IsConversion() || entry.Category == domaincategory.Payment {
 		return paymentLabel
 	}
 	if found, ok := domaincategory.ByID(entry.Category); ok {

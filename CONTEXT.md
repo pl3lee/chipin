@@ -40,6 +40,18 @@ Money one person sent another to settle up. Stored as a ledger entry of kind `pa
 both balances toward zero.
 _Avoid_: settlement transaction, transfer record
 
+**Converted Amount**:
+A balance or expense figure restated in one currency with the latest cached FX rates. It is
+approximate, uses the rates of the quote date it reports, and is left out when rates are
+unavailable.
+
+**Currency Conversion**:
+A recorded action that moves every balance in a group, or the direct balance with one friend, into
+a single currency at the FX rates of the day. Every old currency's net becomes zero and each person
+holds the converted value in the target currency. Its ledger legs move balances the way a payment
+does, so a conversion is never spending, and it can be undone.
+_Avoid_: exchange, FX payment, currency swap
+
 **Split Method**:
 How the total is divided among participants: `equal`, `exact` (amounts), `percent`, `shares`
 (weights), `adjustment` (equal plus or minus per-person amounts), `itemized` (lines assigned to

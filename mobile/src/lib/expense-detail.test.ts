@@ -29,6 +29,7 @@ const alex = person("alex", "Alex Chen")
 const expense = (overrides: Partial<Expense> = {}): Expense => ({
   category: "dining",
   comment_count: 0,
+  conversion_id: null,
   created_at: "2024-11-20T18:30:00Z",
   created_by: me,
   currency: "USD",
@@ -44,6 +45,7 @@ const expense = (overrides: Partial<Expense> = {}): Expense => ({
   my_effect_minor: 1200,
   notes: "",
   payers: [],
+  rates_date: null,
   receipt_url: null,
   recurring_schedule_id: null,
   repeat: "none",

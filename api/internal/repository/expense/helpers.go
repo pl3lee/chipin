@@ -131,6 +131,8 @@ type expenseRecord struct {
 	ReceiptContentType  pgtype.Text
 	RecurringScheduleID pgtype.UUID
 	Repeat              string
+	ConversionID        pgtype.UUID
+	RatesDate           string
 	CreatedByUserID     pgtype.UUID
 	UpdatedByUserID     pgtype.UUID
 	CreatedAt           pgtype.Timestamptz
@@ -148,6 +150,7 @@ func recordFromGetRow(row sqlc.GetExpenseForActorRow) expenseRecord {
 		SplitMethod: row.SplitMethod, ExtrasMinor: row.ExtrasMinor, ExpenseDate: row.ExpenseDate,
 		Notes: row.Notes, ReceiptPath: row.ReceiptPath, ReceiptContentType: row.ReceiptContentType,
 		RecurringScheduleID: row.RecurringScheduleID, Repeat: row.Repeat,
+		ConversionID: row.ConversionID, RatesDate: row.RatesDate,
 		CreatedByUserID: row.CreatedByUserID, UpdatedByUserID: row.UpdatedByUserID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt,
 		GroupName: row.GroupName, CommentCount: row.CommentCount, MyEffectMinor: row.MyEffectMinor,
@@ -161,6 +164,7 @@ func recordFromListRow(row sqlc.ListExpensesRow) expenseRecord {
 		SplitMethod: row.SplitMethod, ExtrasMinor: row.ExtrasMinor, ExpenseDate: row.ExpenseDate,
 		Notes: row.Notes, ReceiptPath: row.ReceiptPath, ReceiptContentType: row.ReceiptContentType,
 		RecurringScheduleID: row.RecurringScheduleID, Repeat: row.Repeat,
+		ConversionID: row.ConversionID, RatesDate: row.RatesDate,
 		CreatedByUserID: row.CreatedByUserID, UpdatedByUserID: row.UpdatedByUserID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt,
 		GroupName: row.GroupName, CommentCount: row.CommentCount, MyEffectMinor: row.MyEffectMinor,
@@ -174,6 +178,7 @@ func recordFromIDsRow(row sqlc.ListExpenseRowsForActorByIDsRow) expenseRecord {
 		SplitMethod: row.SplitMethod, ExtrasMinor: row.ExtrasMinor, ExpenseDate: row.ExpenseDate,
 		Notes: row.Notes, ReceiptPath: row.ReceiptPath, ReceiptContentType: row.ReceiptContentType,
 		RecurringScheduleID: row.RecurringScheduleID, Repeat: row.Repeat,
+		ConversionID: row.ConversionID, RatesDate: row.RatesDate,
 		CreatedByUserID: row.CreatedByUserID, UpdatedByUserID: row.UpdatedByUserID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt,
 		GroupName: row.GroupName, CommentCount: row.CommentCount, MyEffectMinor: row.MyEffectMinor,
@@ -187,6 +192,7 @@ func recordFromExpenseRow(row sqlc.Expense) expenseRecord {
 		SplitMethod: row.SplitMethod, ExtrasMinor: row.ExtrasMinor, ExpenseDate: row.ExpenseDate,
 		Notes: row.Notes, ReceiptPath: row.ReceiptPath, ReceiptContentType: row.ReceiptContentType,
 		RecurringScheduleID: row.RecurringScheduleID, Repeat: "none",
+		ConversionID: row.ConversionID,
 		CreatedByUserID: row.CreatedByUserID, UpdatedByUserID: row.UpdatedByUserID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt,
 	}

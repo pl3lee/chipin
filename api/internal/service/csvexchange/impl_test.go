@@ -138,9 +138,10 @@ func TestExportGroup(t *testing.T) {
 	service, expenses, groups := newTestService(t)
 	expectGroup(t, groups, me(), lisbonGroup())
 	expenses.EXPECT().ListExpenses(mock.Anything, domainexpense.ListQuery{
-		ActorUserID: meID,
-		GroupID:     groupID,
-		Limit:       exportPageSize,
+		ActorUserID:           meID,
+		GroupID:               groupID,
+		IncludeConversionLegs: true,
+		Limit:                 exportPageSize,
 	}).Return(domainexpense.Page{Expenses: []domainexpense.Expense{samplePayment(), sampleExpense()}}, nil)
 
 	exported, err := service.Export(testCtx, ExportInput{Actor: me(), GroupID: groupID})
@@ -166,13 +167,15 @@ func TestExportAllPagesThroughEveryEntry(t *testing.T) {
 	older.Date = listExpense.AddDate(0, 0, -3)
 	newer := samplePayment()
 	expenses.EXPECT().ListExpenses(mock.Anything, domainexpense.ListQuery{
-		ActorUserID: meID,
-		Limit:       exportPageSize,
+		ActorUserID:           meID,
+		IncludeConversionLegs: true,
+		Limit:                 exportPageSize,
 	}).Return(domainexpense.Page{Expenses: []domainexpense.Expense{newer}, NextCursor: &domainexpense.Cursor{ID: newer.ID}}, nil)
 	expenses.EXPECT().ListExpenses(mock.Anything, domainexpense.ListQuery{
-		ActorUserID: meID,
-		Limit:       exportPageSize,
-		Cursor:      &domainexpense.Cursor{ID: newer.ID},
+		ActorUserID:           meID,
+		IncludeConversionLegs: true,
+		Limit:                 exportPageSize,
+		Cursor:                &domainexpense.Cursor{ID: newer.ID},
 	}).Return(domainexpense.Page{Expenses: []domainexpense.Expense{older}}, nil)
 
 	exported, err := service.Export(testCtx, ExportInput{Actor: me()})

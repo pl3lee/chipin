@@ -177,6 +177,9 @@ plus the raw routes that live outside Huma:
   `GET /v1/expenses/{expenseId}/history`,
   `GET|PUT|DELETE /v1/expenses/{expenseId}/receipt`
 - Payments: `POST /v1/payments`, `PUT /v1/payments/{expenseId}`
+- Currency conversions: `GET /v1/conversions/preview`, `POST /v1/conversions`,
+  `GET|DELETE /v1/conversions/{conversionId}`,
+  `POST /v1/conversions/{conversionId}/restore`
 - Recurring: `GET /v1/recurring`, `DELETE /v1/recurring/{scheduleId}`
 - Categories: `GET /v1/categories`
 - Balances and settle up: `GET /v1/balances`, `GET /v1/settle-up`,
@@ -215,11 +218,11 @@ Accept: application/json, text/event-stream
 - Amounts are decimal strings such as `"84.20"`; people, groups and categories accept an id, an
   exact case-insensitive name, an email, or `"me"`. Ambiguous references fail with the candidates
   and misspelt ones with the closest names.
-- The 21 tools are `whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`,
+- The 22 tools are `whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`,
   `list_friends`, `add_friend`, `get_balances`, `explain_balance`, `get_group_balances`,
   `list_expenses`, `get_expense`, `add_expense`, `update_expense`, `delete_expense`,
-  `restore_expense`, `record_payment`, `settle_up_suggestions`, `add_comment`, `list_activity`
-  and `list_categories`.
+  `restore_expense`, `record_payment`, `settle_up_suggestions`, `convert_balances`,
+  `add_comment`, `list_activity` and `list_categories`.
 - `add_expense` and `update_expense` default to the caller paying the full amount, an equal split
   over the group members (or the caller and the people named for a direct expense), the group
   currency, today's date and the guessed category. `dry_run: true` returns the computed shares and

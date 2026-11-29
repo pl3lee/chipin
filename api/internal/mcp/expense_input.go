@@ -325,6 +325,9 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 	if err != nil {
 		return domainexpense.Input{}, err
 	}
+	if existing.IsConversion() {
+		return domainexpense.Input{}, fmt.Errorf("expense_id %q is part of a currency conversion: undo the conversion instead of editing its ledger entry", in.ExpenseID)
+	}
 	if existing.IsPayment() {
 		return domainexpense.Input{}, fmt.Errorf("expense_id %q is a recorded payment: delete it with delete_expense and record the corrected payment with record_payment", in.ExpenseID)
 	}

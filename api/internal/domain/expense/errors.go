@@ -29,6 +29,7 @@ var (
 	ErrCommentNotAuthor   = errors.New("only the comment author can delete a comment")
 	ErrInvalidComment     = errors.New("comment")
 	ErrNotExpense         = errors.New("expense is a payment")
+	ErrConversionLeg      = errors.New("entry belongs to a currency conversion")
 	ErrReceiptNotFound    = errors.New("receipt not found")
 	ErrReceiptUnsupported = errors.New("receipt file type is not supported")
 	ErrReceiptTooLarge    = errors.New("receipt file is too large")

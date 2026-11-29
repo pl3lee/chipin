@@ -14,6 +14,7 @@ import (
 	authapi "github.com/pl3lee/chipin/api/internal/api/auth"
 	balancesapi "github.com/pl3lee/chipin/api/internal/api/balances"
 	categoriesapi "github.com/pl3lee/chipin/api/internal/api/categories"
+	conversionsapi "github.com/pl3lee/chipin/api/internal/api/conversions"
 	csvexchangeapi "github.com/pl3lee/chipin/api/internal/api/csvexchange"
 	expensesapi "github.com/pl3lee/chipin/api/internal/api/expenses"
 	friendsapi "github.com/pl3lee/chipin/api/internal/api/friends"
@@ -48,6 +49,7 @@ type Dependencies struct {
 	InsightsService  insightsapi.Service
 	ExpenseService   expensesapi.ExpenseService
 	PaymentService   paymentsapi.PaymentService
+	ConversionService conversionsapi.Service
 	RecurringService recurringapi.RecurringService
 	CSVService       csvexchangeapi.Service
 	LocalSession     LocalSessionCreator
@@ -68,6 +70,7 @@ func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	balancesapi.RegisterRoutes(api, deps.BalanceService, deps.AuthService)
 	expensesapi.RegisterRoutes(api, deps.AuthService, deps.ExpenseService)
 	paymentsapi.RegisterRoutes(api, deps.AuthService, deps.PaymentService)
+	conversionsapi.RegisterRoutes(api, deps.ConversionService, deps.AuthService)
 	recurringapi.RegisterRoutes(api, deps.AuthService, deps.RecurringService)
 	categoriesapi.RegisterRoutes(api, deps.AuthService)
 	fxapi.RegisterRoutes(api, deps.FXService, deps.AuthService)
@@ -104,12 +107,13 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 	RegisterRoutes(humaAPI, cfg, deps)
 	agentauthapi.RegisterAgentRoutes(router, agentauthapi.NewAgentHandler(deps.AgentAuthService, cfg.PublicAppOrigin, agentauthapi.SupportedScopes))
 	mcpapi.RegisterRoutes(router, deps.AuthService, mcpserver.Services{
-		People:   deps.FriendsService,
-		Groups:   deps.GroupService,
-		Balances: deps.BalanceService,
-		Expenses: deps.ExpenseService,
-		Payments: deps.PaymentService,
-		Activity: deps.ActivityService,
+		People:      deps.FriendsService,
+		Groups:      deps.GroupService,
+		Balances:    deps.BalanceService,
+		Expenses:    deps.ExpenseService,
+		Payments:    deps.PaymentService,
+		Conversions: deps.ConversionService,
+		Activity:    deps.ActivityService,
 	})
 	return router
 }

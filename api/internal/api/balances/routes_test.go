@@ -127,8 +127,9 @@ func TestBalancesRoutes_GroupBalances(t *testing.T) {
 	authSvc := authenticate(t)
 	service := balancesapi.NewServiceMock(t)
 	service.EXPECT().GetGroupBalances(mock.Anything, balanceservice.GroupBalancesInput{
-		GroupID:  groupID,
-		ViewerID: meID,
+		GroupID:         groupID,
+		ViewerID:        meID,
+		DefaultCurrency: "EUR",
 	}).Return(balanceservice.GroupBalancesOutput{
 		Members: []balanceservice.MemberBalances{
 			{Person: member(meID, "Alex"), Balances: []money.Money{{Currency: "USD", AmountMinor: 4210}}},
@@ -186,8 +187,9 @@ func TestBalancesRoutes_FriendBalance(t *testing.T) {
 	authSvc := authenticate(t)
 	service := balancesapi.NewServiceMock(t)
 	service.EXPECT().GetFriendBalance(mock.Anything, balanceservice.FriendBalanceInput{
-		Me:    meID,
-		Other: beaID,
+		Me:              meID,
+		Other:           beaID,
+		DefaultCurrency: "EUR",
 	}).Return(balanceservice.FriendBalanceOutput{
 		Person:   member(beaID, "Bea"),
 		Balances: []money.Money{{Currency: "USD", AmountMinor: 1500}},

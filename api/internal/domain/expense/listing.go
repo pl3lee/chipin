@@ -27,8 +27,11 @@ type ListQuery struct {
 	FromDate       time.Time
 	ToDate         time.Time
 	IncludeDeleted bool
-	Limit          int
-	Cursor         *Cursor
+	// IncludeConversionLegs returns every leg of a conversion instead of the
+	// one leg its lists show. The CSV export needs them all to round-trip.
+	IncludeConversionLegs bool
+	Limit                  int
+	Cursor                 *Cursor
 }
 
 type Page struct {

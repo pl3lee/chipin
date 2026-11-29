@@ -53,11 +53,11 @@ import (
 
 const (
 	testAuthSecret = "mcp-integration-secret"
-	wantToolCount  = 21
+	wantToolCount  = 22
 )
 
 var wantTools = []string{
-	"add_comment", "add_expense", "add_friend", "add_group_member", "create_group",
+	"add_comment", "add_expense", "add_friend", "add_group_member", "convert_balances", "create_group",
 	"delete_expense", "explain_balance", "get_balances", "get_expense", "get_group",
 	"get_group_balances", "list_activity", "list_categories", "list_expenses", "list_friends",
 	"list_groups", "record_payment", "restore_expense", "settle_up_suggestions",
@@ -118,7 +118,7 @@ func newServer(t *testing.T) *server {
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir))
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 
 	handler := api.New(cfg, api.Dependencies{

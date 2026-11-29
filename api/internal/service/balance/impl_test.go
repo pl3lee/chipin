@@ -16,6 +16,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	"github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	"github.com/pl3lee/chipin/api/internal/service/rates"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
@@ -117,12 +118,20 @@ func TestGetBalances(t *testing.T) {
 		},
 		Friends: []PersonBalances{
 			{Person: testUser(beaID, "Bea"), Balances: []money.Money{{Currency: "USD", AmountMinor: 2000}}},
-			{Person: testUser(cyID, "Cy"), Balances: []money.Money{{Currency: "EUR", AmountMinor: 4000}}},
+			{
+				Person:    testUser(cyID, "Cy"),
+				Balances:  []money.Money{{Currency: "EUR", AmountMinor: 4000}},
+				Converted: &ConvertedBalances{Currency: "USD", AmountMinor: 4400, RatesDate: "2026-11-19"},
+			},
 			{Person: testUser(deeID, "Dee"), Balances: []money.Money{}},
 		},
 		Groups: []GroupPosition{
 			{GroupID: flatID, Balances: []money.Money{{Currency: "USD", AmountMinor: 5000}}},
-			{GroupID: lisbonID, Balances: []money.Money{{Currency: "EUR", AmountMinor: 4000}}},
+			{
+				GroupID:   lisbonID,
+				Balances:  []money.Money{{Currency: "EUR", AmountMinor: 4000}},
+				Converted: &ConvertedBalances{Currency: "USD", AmountMinor: 4400, RatesDate: "2026-11-19"},
+			},
 		},
 	}
 	require.Empty(t, cmp.Diff(expected, output))
@@ -173,7 +182,7 @@ func TestGetGroupBalances(t *testing.T) {
 		testUser(meID, "Alex"), testUser(beaID, "Bea"), testUser(cyID, "Cy"),
 	}, nil)
 
-	output, err := service.GetGroupBalances(context.Background(), GroupBalancesInput{GroupID: flatID, ViewerID: meID})
+	output, err := service.GetGroupBalances(context.Background(), GroupBalancesInput{GroupID: flatID, ViewerID: meID, DefaultCurrency: "USD"})
 	require.NoError(t, err)
 
 	expected := GroupBalancesOutput{
@@ -206,7 +215,7 @@ func TestGetGroupBalancesKeepsPairwiseDebtsWhenNotSimplified(t *testing.T) {
 		testUser(meID, "Alex"), testUser(beaID, "Bea"), testUser(cyID, "Cy"),
 	}, nil)
 
-	output, err := service.GetGroupBalances(context.Background(), GroupBalancesInput{GroupID: lisbonID, ViewerID: meID})
+	output, err := service.GetGroupBalances(context.Background(), GroupBalancesInput{GroupID: lisbonID, ViewerID: meID, DefaultCurrency: "EUR"})
 	require.NoError(t, err)
 
 	expected := GroupBalancesOutput{
@@ -232,7 +241,7 @@ func TestGetGroupBalancesHidesGroupsTheViewerIsNotIn(t *testing.T) {
 	repository.EXPECT().ListEntriesByGroup(mock.Anything, flatID).Return(nil, nil)
 	repository.EXPECT().ListGroupMembers(mock.Anything, flatID).Return([]domainuser.User{testUser(beaID, "Bea")}, nil)
 
-	_, err := service.GetGroupBalances(context.Background(), GroupBalancesInput{GroupID: flatID, ViewerID: meID})
+	_, err := service.GetGroupBalances(context.Background(), GroupBalancesInput{GroupID: flatID, ViewerID: meID, DefaultCurrency: "USD"})
 	require.ErrorIs(t, err, domaingroup.ErrGroupNotFound)
 }
 
@@ -250,7 +259,7 @@ func TestGetFriendBalance(t *testing.T) {
 	}, nil)
 	repository.EXPECT().ListGroupsForPerson(mock.Anything, meID).Return(groupFixture(), nil)
 
-	output, err := service.GetFriendBalance(context.Background(), FriendBalanceInput{Me: meID, Other: beaID})
+	output, err := service.GetFriendBalance(context.Background(), FriendBalanceInput{Me: meID, Other: beaID, DefaultCurrency: "USD"})
 	require.NoError(t, err)
 
 	expected := FriendBalanceOutput{
@@ -271,7 +280,7 @@ func TestGetFriendBalanceRequiresAFriend(t *testing.T) {
 	repository.EXPECT().GetPerson(mock.Anything, deeID).Return(testUser(deeID, "Dee"), nil)
 	repository.EXPECT().ListFriends(mock.Anything, meID).Return([]domainuser.User{testUser(beaID, "Bea")}, nil)
 
-	_, err := service.GetFriendBalance(context.Background(), FriendBalanceInput{Me: meID, Other: deeID})
+	_, err := service.GetFriendBalance(context.Background(), FriendBalanceInput{Me: meID, Other: deeID, DefaultCurrency: "USD"})
 	require.ErrorIs(t, err, domainuser.ErrUserNotFound)
 }
 
@@ -454,3 +463,81 @@ func TestSettledChecks(t *testing.T) {
 		require.True(t, errors.Is(err, domaingroup.ErrGroupNotFound))
 	})
 }
+
+func TestConvertedRowNeedsAnotherCurrency(t *testing.T) {
+	t.Parallel()
+
+	service, _, gateway := newTestService(t)
+	cache := rates.NewCache(gateway)
+
+	require.Nil(t, convertedRow(context.Background(), cache, "USD", nil))
+	require.Nil(t, convertedRow(context.Background(), cache, "USD", []money.Money{{Currency: "USD", AmountMinor: 500}}))
+	require.Nil(t, convertedRow(context.Background(), cache, "", []money.Money{{Currency: "EUR", AmountMinor: 500}}))
+	require.Nil(t, convertedRow(context.Background(), rates.NewCache(nil), "USD", []money.Money{{Currency: "EUR", AmountMinor: 500}}))
+
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("EUR")).Return(domainfx.Rates{
+		Base: "EUR", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "1.1"},
+	}, nil).Once()
+	converted := convertedRow(context.Background(), cache, "USD", []money.Money{
+		{Currency: "EUR", AmountMinor: 3000},
+		{Currency: "USD", AmountMinor: 1000},
+	})
+	require.Equal(t, &ConvertedBalances{Currency: "USD", AmountMinor: 4300, RatesDate: "2026-11-19"}, converted)
+	require.NotNil(t, service)
+}
+
+func TestConvertedRowIsNullWhenRatesFail(t *testing.T) {
+	t.Parallel()
+
+	_, _, gateway := newTestService(t)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("EUR")).Return(domainfx.Rates{}, domainfx.ErrRatesUnavailable)
+
+	converted := convertedRow(context.Background(), rates.NewCache(gateway), "USD", []money.Money{{Currency: "EUR", AmountMinor: 3000}})
+	require.Nil(t, converted)
+}
+
+func TestGetBalancesFetchesEachRateTableOnce(t *testing.T) {
+	t.Parallel()
+
+	service, repository, gateway := newTestService(t)
+	repository.EXPECT().ListEntriesForPerson(mock.Anything, meID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-000000030081", flatID, domainexpense.KindExpense, "EUR", testDate,
+			[]split.Payer{payer(meID, 2000)}, []split.Share{share(meID, 1000), share(beaID, 500), share(cyID, 500)}),
+	}, nil)
+	repository.EXPECT().ListGroupsForPerson(mock.Anything, meID).Return([]domaingroup.Group{groupFixture()[0]}, nil)
+	repository.EXPECT().ListFriends(mock.Anything, meID).Return([]domainuser.User{
+		testUser(beaID, "Bea"), testUser(cyID, "Cy"),
+	}, nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("EUR")).Return(domainfx.Rates{
+		Base: "EUR", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "1.1"},
+	}, nil).Once()
+
+	output, err := service.GetBalances(context.Background(), BalancesInput{Me: meID, DefaultCurrency: "USD"})
+	require.NoError(t, err)
+	require.Equal(t, &ConvertedBalances{Currency: "USD", AmountMinor: 550, RatesDate: "2026-11-19"}, output.Friends[0].Converted)
+	require.Equal(t, &ConvertedBalances{Currency: "USD", AmountMinor: 550, RatesDate: "2026-11-19"}, output.Friends[1].Converted)
+	require.Equal(t, &ConvertedBalances{Currency: "USD", AmountMinor: 1100, RatesDate: "2026-11-19"}, output.Groups[0].Converted)
+}
+
+func TestGetFriendBalanceConvertsTheGroupLines(t *testing.T) {
+	t.Parallel()
+
+	service, repository, gateway := newTestService(t)
+	repository.EXPECT().GetPerson(mock.Anything, beaID).Return(testUser(beaID, "Bea"), nil)
+	repository.EXPECT().ListFriends(mock.Anything, meID).Return([]domainuser.User{testUser(beaID, "Bea")}, nil)
+	repository.EXPECT().ListEntriesForPerson(mock.Anything, meID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-000000030091", lisbonID, domainexpense.KindExpense, "EUR", testDate,
+			[]split.Payer{payer(meID, 2000)}, []split.Share{share(meID, 1000), share(beaID, 1000)}),
+	}, nil)
+	repository.EXPECT().ListGroupsForPerson(mock.Anything, meID).Return(groupFixture(), nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("EUR")).Return(domainfx.Rates{
+		Base: "EUR", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "1.1"},
+	}, nil).Once()
+
+	output, err := service.GetFriendBalance(context.Background(), FriendBalanceInput{Me: meID, Other: beaID, DefaultCurrency: "USD"})
+	require.NoError(t, err)
+	require.Equal(t, &ConvertedBalances{Currency: "USD", AmountMinor: 1100, RatesDate: "2026-11-19"}, output.Converted)
+	require.Len(t, output.Groups, 1)
+	require.Equal(t, &ConvertedBalances{Currency: "USD", AmountMinor: 1100, RatesDate: "2026-11-19"}, output.Groups[0].Converted)
+}
+

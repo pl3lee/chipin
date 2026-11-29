@@ -26,14 +26,23 @@ type ConvertedTotalBody struct {
 	RatesDate     string `json:"rates_date"`
 }
 
+// ConvertedBalancesBody is a row's balance in the viewer's default currency.
+type ConvertedBalancesBody struct {
+	Currency    string `json:"currency"`
+	AmountMinor int64  `json:"amount_minor"`
+	RatesDate   string `json:"rates_date"`
+}
+
 type FriendBalanceBody struct {
-	Person   persontransport.Person `json:"person"`
-	Balances []MoneyBody            `json:"balances"`
+	Person    persontransport.Person `json:"person"`
+	Balances  []MoneyBody            `json:"balances"`
+	Converted *ConvertedBalancesBody `json:"converted,omitempty"`
 }
 
 type GroupBalanceBody struct {
-	GroupID  string      `json:"group_id"`
-	Balances []MoneyBody `json:"balances"`
+	GroupID   string                 `json:"group_id"`
+	Balances  []MoneyBody            `json:"balances"`
+	Converted *ConvertedBalancesBody `json:"converted,omitempty"`
 }
 
 type BalancesResponseBody struct {
@@ -44,8 +53,9 @@ type BalancesResponseBody struct {
 }
 
 type MemberBalancesBody struct {
-	Person   persontransport.Person `json:"person"`
-	Balances []MoneyBody            `json:"balances"`
+	Person    persontransport.Person `json:"person"`
+	Balances  []MoneyBody            `json:"balances"`
+	Converted *ConvertedBalancesBody `json:"converted,omitempty"`
 }
 
 type DebtBody struct {
@@ -62,16 +72,18 @@ type GroupBalancesResponseBody struct {
 }
 
 type GroupBalanceLineBody struct {
-	GroupID   string      `json:"group_id"`
-	GroupName string      `json:"group_name"`
-	Balances  []MoneyBody `json:"balances"`
+	GroupID   string                 `json:"group_id"`
+	GroupName string                 `json:"group_name"`
+	Balances  []MoneyBody            `json:"balances"`
+	Converted *ConvertedBalancesBody `json:"converted,omitempty"`
 }
 
 type FriendBalanceResponseBody struct {
-	Person   persontransport.Person `json:"person"`
-	Balances []MoneyBody            `json:"balances"`
-	Groups   []GroupBalanceLineBody `json:"groups"`
-	Direct   []MoneyBody            `json:"direct"`
+	Person    persontransport.Person `json:"person"`
+	Balances  []MoneyBody            `json:"balances"`
+	Converted *ConvertedBalancesBody `json:"converted,omitempty"`
+	Groups    []GroupBalanceLineBody `json:"groups"`
+	Direct    []MoneyBody            `json:"direct"`
 }
 
 type SuggestionBody struct {
@@ -84,6 +96,18 @@ type SuggestionBody struct {
 
 type SettleUpResponseBody struct {
 	Suggestions []SuggestionBody `json:"suggestions"`
+}
+
+func newConvertedBalances(converted *balanceservice.ConvertedBalances) *ConvertedBalancesBody {
+	if converted == nil {
+		return nil
+	}
+
+	return &ConvertedBalancesBody{
+		Currency:    converted.Currency.String(),
+		AmountMinor: converted.AmountMinor,
+		RatesDate:   converted.RatesDate,
+	}
 }
 
 func newMoneyBalances(balances []money.Money) []MoneyBody {
@@ -119,16 +143,18 @@ func newBalancesResponseBody(output balanceservice.BalancesOutput) BalancesRespo
 	friends := make([]FriendBalanceBody, 0, len(output.Friends))
 	for _, friend := range output.Friends {
 		friends = append(friends, FriendBalanceBody{
-			Person:   persontransport.New(friend.Person),
-			Balances: newMoneyBalances(friend.Balances),
+			Person:    persontransport.New(friend.Person),
+			Balances:  newMoneyBalances(friend.Balances),
+			Converted: newConvertedBalances(friend.Converted),
 		})
 	}
 
 	groups := make([]GroupBalanceBody, 0, len(output.Groups))
 	for _, group := range output.Groups {
 		groups = append(groups, GroupBalanceBody{
-			GroupID:  group.GroupID.String(),
-			Balances: newMoneyBalances(group.Balances),
+			GroupID:   group.GroupID.String(),
+			Balances:  newMoneyBalances(group.Balances),
+			Converted: newConvertedBalances(group.Converted),
 		})
 	}
 
@@ -144,8 +170,9 @@ func newGroupBalancesResponseBody(output balanceservice.GroupBalancesOutput) Gro
 	members := make([]MemberBalancesBody, 0, len(output.Members))
 	for _, member := range output.Members {
 		members = append(members, MemberBalancesBody{
-			Person:   persontransport.New(member.Person),
-			Balances: newMoneyBalances(member.Balances),
+			Person:    persontransport.New(member.Person),
+			Balances:  newMoneyBalances(member.Balances),
+			Converted: newConvertedBalances(member.Converted),
 		})
 	}
 	debts := make([]DebtBody, 0, len(output.Debts))
@@ -168,14 +195,16 @@ func newFriendBalanceResponseBody(output balanceservice.FriendBalanceOutput) Fri
 			GroupID:   group.GroupID.String(),
 			GroupName: group.GroupName,
 			Balances:  newMoneyBalances(group.Balances),
+			Converted: newConvertedBalances(group.Converted),
 		})
 	}
 
 	return FriendBalanceResponseBody{
-		Person:   persontransport.New(output.Person),
-		Balances: newMoneyBalances(output.Balances),
-		Groups:   groups,
-		Direct:   newMoneyBalances(output.Direct),
+		Person:    persontransport.New(output.Person),
+		Balances:  newMoneyBalances(output.Balances),
+		Converted: newConvertedBalances(output.Converted),
+		Groups:    groups,
+		Direct:    newMoneyBalances(output.Direct),
 	}
 }
 

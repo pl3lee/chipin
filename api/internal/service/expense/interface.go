@@ -7,6 +7,8 @@ import (
 	"github.com/google/uuid"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
+	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 )
@@ -30,6 +32,10 @@ type ScheduleRepository interface {
 	CreateSchedule(ctx context.Context, input domainexpense.ScheduleInput) (domainexpense.Schedule, error)
 	GetActiveScheduleByTemplate(ctx context.Context, templateExpenseID uuid.UUID) (domainexpense.Schedule, error)
 	StopSchedule(ctx context.Context, input domainexpense.ScheduleStop) (domainexpense.Schedule, error)
+}
+
+type FXGateway interface {
+	GetRates(ctx context.Context, base money.Currency) (domainfx.Rates, error)
 }
 
 type ReceiptStore interface {

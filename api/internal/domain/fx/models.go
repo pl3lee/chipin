@@ -70,16 +70,43 @@ func (r Rates) Convert(amountMinor int64, target money.Currency) (int64, error) 
 // Convert multiplies amountMinor by rate and rounds half away from zero to the
 // target currency's exponent. The rate must be positive.
 func Convert(amountMinor int64, from, to money.Currency, rate *big.Rat) (int64, error) {
+	value, err := Exact(amountMinor, from, to, rate)
+	if err != nil {
+		return 0, err
+	}
+	return Round(value)
+}
+
+// Exact converts amountMinor into target minor units as an exact rational,
+// without rounding.
+func (r Rates) Exact(amountMinor int64, target money.Currency) (*big.Rat, error) {
+	if r.Base == target {
+		return new(big.Rat).SetInt64(amountMinor), nil
+	}
+	quote, ok := r.Quotes[target]
+	if !ok {
+		return nil, fmt.Errorf("%w: %s to %s", ErrRateNotFound, r.Base, target)
+	}
+	rate, err := ParseRate(quote)
+	if err != nil {
+		return nil, err
+	}
+	return Exact(amountMinor, r.Base, target, rate)
+}
+
+// Exact multiplies amountMinor by rate into the target currency's minor units
+// as an exact rational. The rate must be positive.
+func Exact(amountMinor int64, from, to money.Currency, rate *big.Rat) (*big.Rat, error) {
 	if !from.Valid() || !to.Valid() {
-		return 0, fmt.Errorf("%w: %q to %q", money.ErrInvalidCurrency, from, to)
+		return nil, fmt.Errorf("%w: %q to %q", money.ErrInvalidCurrency, from, to)
 	}
 	if rate == nil || rate.Sign() <= 0 {
-		return 0, fmt.Errorf("%w: rate must be positive", ErrInvalidRate)
-	}
-	if from == to {
-		return amountMinor, nil
+		return nil, fmt.Errorf("%w: rate must be positive", ErrInvalidRate)
 	}
 	value := new(big.Rat).SetInt64(amountMinor)
+	if from == to {
+		return value, nil
+	}
 	value.Mul(value, rate)
 	shift := money.Exponent(to) - money.Exponent(from)
 	if shift > 0 {
@@ -88,6 +115,11 @@ func Convert(amountMinor int64, from, to money.Currency, rate *big.Rat) (int64, 
 	if shift < 0 {
 		value.Quo(value, new(big.Rat).SetInt(pow10(-shift)))
 	}
+	return value, nil
+}
+
+// Round rounds an exact minor-unit value half away from zero.
+func Round(value *big.Rat) (int64, error) {
 	return roundHalfAwayFromZero(value)
 }
 

@@ -9,6 +9,7 @@ import (
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
+	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
@@ -49,16 +50,21 @@ type PaymentService interface {
 	CreatePayment(ctx context.Context, input expenseservice.CreatePaymentInput) (domainexpense.Expense, error)
 }
 
+type ConversionService interface {
+	Create(ctx context.Context, input conversionservice.Input) (conversionservice.Conversion, error)
+}
+
 type ActivityService interface {
 	List(ctx context.Context, input activityservice.ListInput) (activityservice.ListOutput, error)
 }
 
 // Services are the services every tool calls. Tools never go through HTTP.
 type Services struct {
-	People   PeopleService
-	Groups   GroupService
-	Balances BalanceService
-	Expenses ExpenseService
-	Payments PaymentService
-	Activity ActivityService
+	People      PeopleService
+	Groups      GroupService
+	Balances    BalanceService
+	Expenses    ExpenseService
+	Payments    PaymentService
+	Conversions ConversionService
+	Activity    ActivityService
 }

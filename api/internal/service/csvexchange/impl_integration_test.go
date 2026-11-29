@@ -63,7 +63,7 @@ func newRoundTrip(t *testing.T) *roundTrip {
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(t.TempDir()))
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(t.TempDir()), nil)
 
 	return &roundTrip{
 		ctx:            context.Background(),

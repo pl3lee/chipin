@@ -26,6 +26,7 @@ INSERT INTO expenses (
     expense_date,
     notes,
     recurring_schedule_id,
+    conversion_id,
     created_by_user_id,
     updated_by_user_id,
     created_at,
@@ -46,9 +47,10 @@ INSERT INTO expenses (
     $13,
     $14,
     $15,
-    $16
+    $16,
+    $17
 )
-RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id
 `
 
 type CreateExpenseParams struct {
@@ -64,6 +66,7 @@ type CreateExpenseParams struct {
 	ExpenseDate         time.Time          `json:"expense_date"`
 	Notes               string             `json:"notes"`
 	RecurringScheduleID pgtype.UUID        `json:"recurring_schedule_id"`
+	ConversionID        pgtype.UUID        `json:"conversion_id"`
 	CreatedByUserID     pgtype.UUID        `json:"created_by_user_id"`
 	UpdatedByUserID     pgtype.UUID        `json:"updated_by_user_id"`
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
@@ -84,6 +87,7 @@ func (q *Queries) CreateExpense(ctx context.Context, arg CreateExpenseParams) (E
 		arg.ExpenseDate,
 		arg.Notes,
 		arg.RecurringScheduleID,
+		arg.ConversionID,
 		arg.CreatedByUserID,
 		arg.UpdatedByUserID,
 		arg.CreatedAt,
@@ -110,6 +114,7 @@ func (q *Queries) CreateExpense(ctx context.Context, arg CreateExpenseParams) (E
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ConversionID,
 	)
 	return i, err
 }
@@ -372,6 +377,8 @@ SELECT
     e.created_at,
     e.updated_at,
     e.deleted_at,
+    e.conversion_id,
+    COALESCE(cc.rates_date, '')::text AS rates_date,
     COALESCE(g.name, '') AS group_name,
     (
         SELECT COUNT(*)
@@ -390,6 +397,7 @@ SELECT
     )::bigint AS my_effect_minor
 FROM expenses e
 LEFT JOIN groups g ON g.id = e.group_id
+LEFT JOIN currency_conversions cc ON cc.id = e.conversion_id
 LEFT JOIN recurring_schedules schedule
     ON schedule.template_expense_id = e.id AND schedule.stopped_at IS NULL
 WHERE e.id = $2
@@ -447,6 +455,8 @@ type GetExpenseForActorRow struct {
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt           pgtype.Timestamptz `json:"deleted_at"`
+	ConversionID        pgtype.UUID        `json:"conversion_id"`
+	RatesDate           string             `json:"rates_date"`
 	GroupName           string             `json:"group_name"`
 	CommentCount        int64              `json:"comment_count"`
 	MyEffectMinor       int64              `json:"my_effect_minor"`
@@ -476,6 +486,8 @@ func (q *Queries) GetExpenseForActor(ctx context.Context, arg GetExpenseForActor
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ConversionID,
+		&i.RatesDate,
 		&i.GroupName,
 		&i.CommentCount,
 		&i.MyEffectMinor,
@@ -484,7 +496,7 @@ func (q *Queries) GetExpenseForActor(ctx context.Context, arg GetExpenseForActor
 }
 
 const getExpenseRow = `-- name: GetExpenseRow :one
-SELECT id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at FROM expenses WHERE id = $1
+SELECT id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id FROM expenses WHERE id = $1
 `
 
 func (q *Queries) GetExpenseRow(ctx context.Context, id pgtype.UUID) (Expense, error) {
@@ -510,6 +522,7 @@ func (q *Queries) GetExpenseRow(ctx context.Context, id pgtype.UUID) (Expense, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ConversionID,
 	)
 	return i, err
 }
@@ -850,6 +863,8 @@ SELECT
     e.created_at,
     e.updated_at,
     e.deleted_at,
+    e.conversion_id,
+    COALESCE(cc.rates_date, '')::text AS rates_date,
     COALESCE(g.name, '') AS group_name,
     (
         SELECT COUNT(*)
@@ -868,6 +883,7 @@ SELECT
     )::bigint AS my_effect_minor
 FROM expenses e
 LEFT JOIN groups g ON g.id = e.group_id
+LEFT JOIN currency_conversions cc ON cc.id = e.conversion_id
 LEFT JOIN recurring_schedules schedule
     ON schedule.template_expense_id = e.id AND schedule.stopped_at IS NULL
 WHERE e.id = ANY($2::uuid[])
@@ -925,6 +941,8 @@ type ListExpenseRowsForActorByIDsRow struct {
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt           pgtype.Timestamptz `json:"deleted_at"`
+	ConversionID        pgtype.UUID        `json:"conversion_id"`
+	RatesDate           string             `json:"rates_date"`
 	GroupName           string             `json:"group_name"`
 	CommentCount        int64              `json:"comment_count"`
 	MyEffectMinor       int64              `json:"my_effect_minor"`
@@ -960,6 +978,8 @@ func (q *Queries) ListExpenseRowsForActorByIDs(ctx context.Context, arg ListExpe
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.ConversionID,
+			&i.RatesDate,
 			&i.GroupName,
 			&i.CommentCount,
 			&i.MyEffectMinor,
@@ -1064,6 +1084,8 @@ SELECT
     e.created_at,
     e.updated_at,
     e.deleted_at,
+    e.conversion_id,
+    COALESCE(cc.rates_date, '')::text AS rates_date,
     COALESCE(g.name, '') AS group_name,
     (
         SELECT COUNT(*)
@@ -1082,6 +1104,7 @@ SELECT
     )::bigint AS my_effect_minor
 FROM expenses e
 LEFT JOIN groups g ON g.id = e.group_id
+LEFT JOIN currency_conversions cc ON cc.id = e.conversion_id
 LEFT JOIN recurring_schedules schedule
     ON schedule.template_expense_id = e.id AND schedule.stopped_at IS NULL
 WHERE ($2::boolean OR e.deleted_at IS NULL)
@@ -1126,49 +1149,55 @@ WHERE ($2::boolean OR e.deleted_at IS NULL)
       OR e.description ILIKE '%' || $8::text || '%'
       OR e.notes ILIKE '%' || $8::text || '%'
   )
-  AND (NOT $9::boolean OR e.category = $10::text)
-  AND (NOT $11::boolean OR e.kind = $12::text)
-  AND (NOT $13::boolean OR e.expense_date >= $14::date)
-  AND (NOT $15::boolean OR e.expense_date <= $16::date)
   AND (
-      NOT $17::boolean
-      OR e.expense_date < $18::date
+      $9::boolean
+      OR e.conversion_id IS NULL
+      OR e.id = cc.primary_expense_id
+  )
+  AND (NOT $10::boolean OR e.category = $11::text)
+  AND (NOT $12::boolean OR e.kind = $13::text)
+  AND (NOT $14::boolean OR e.expense_date >= $15::date)
+  AND (NOT $16::boolean OR e.expense_date <= $17::date)
+  AND (
+      NOT $18::boolean
+      OR e.expense_date < $19::date
       OR (
-          e.expense_date = $18::date
-          AND e.created_at < $19::timestamptz
+          e.expense_date = $19::date
+          AND e.created_at < $20::timestamptz
       )
       OR (
-          e.expense_date = $18::date
-          AND e.created_at = $19::timestamptz
-          AND e.id < $20::uuid
+          e.expense_date = $19::date
+          AND e.created_at = $20::timestamptz
+          AND e.id < $21::uuid
       )
   )
 ORDER BY e.expense_date DESC, e.created_at DESC, e.id DESC
-LIMIT $21
+LIMIT $22
 `
 
 type ListExpensesParams struct {
-	ActorUserID     pgtype.UUID        `json:"actor_user_id"`
-	IncludeDeleted  bool               `json:"include_deleted"`
-	GroupIDApplied  bool               `json:"group_id_applied"`
-	GroupID         pgtype.UUID        `json:"group_id"`
-	PersonIDApplied bool               `json:"person_id_applied"`
-	PersonID        pgtype.UUID        `json:"person_id"`
-	SearchApplied   bool               `json:"search_applied"`
-	SearchText      string             `json:"search_text"`
-	CategoryApplied bool               `json:"category_applied"`
-	Category        string             `json:"category"`
-	KindApplied     bool               `json:"kind_applied"`
-	Kind            string             `json:"kind"`
-	FromDateApplied bool               `json:"from_date_applied"`
-	FromDate        time.Time          `json:"from_date"`
-	ToDateApplied   bool               `json:"to_date_applied"`
-	ToDate          time.Time          `json:"to_date"`
-	CursorApplied   bool               `json:"cursor_applied"`
-	CursorDate      time.Time          `json:"cursor_date"`
-	CursorCreatedAt pgtype.Timestamptz `json:"cursor_created_at"`
-	CursorID        pgtype.UUID        `json:"cursor_id"`
-	LimitCount      int32              `json:"limit_count"`
+	ActorUserID           pgtype.UUID        `json:"actor_user_id"`
+	IncludeDeleted        bool               `json:"include_deleted"`
+	GroupIDApplied        bool               `json:"group_id_applied"`
+	GroupID               pgtype.UUID        `json:"group_id"`
+	PersonIDApplied       bool               `json:"person_id_applied"`
+	PersonID              pgtype.UUID        `json:"person_id"`
+	SearchApplied         bool               `json:"search_applied"`
+	SearchText            string             `json:"search_text"`
+	IncludeConversionLegs bool               `json:"include_conversion_legs"`
+	CategoryApplied       bool               `json:"category_applied"`
+	Category              string             `json:"category"`
+	KindApplied           bool               `json:"kind_applied"`
+	Kind                  string             `json:"kind"`
+	FromDateApplied       bool               `json:"from_date_applied"`
+	FromDate              time.Time          `json:"from_date"`
+	ToDateApplied         bool               `json:"to_date_applied"`
+	ToDate                time.Time          `json:"to_date"`
+	CursorApplied         bool               `json:"cursor_applied"`
+	CursorDate            time.Time          `json:"cursor_date"`
+	CursorCreatedAt       pgtype.Timestamptz `json:"cursor_created_at"`
+	CursorID              pgtype.UUID        `json:"cursor_id"`
+	LimitCount            int32              `json:"limit_count"`
 }
 
 type ListExpensesRow struct {
@@ -1192,6 +1221,8 @@ type ListExpensesRow struct {
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt           pgtype.Timestamptz `json:"deleted_at"`
+	ConversionID        pgtype.UUID        `json:"conversion_id"`
+	RatesDate           string             `json:"rates_date"`
 	GroupName           string             `json:"group_name"`
 	CommentCount        int64              `json:"comment_count"`
 	MyEffectMinor       int64              `json:"my_effect_minor"`
@@ -1207,6 +1238,7 @@ func (q *Queries) ListExpenses(ctx context.Context, arg ListExpensesParams) ([]L
 		arg.PersonID,
 		arg.SearchApplied,
 		arg.SearchText,
+		arg.IncludeConversionLegs,
 		arg.CategoryApplied,
 		arg.Category,
 		arg.KindApplied,
@@ -1249,6 +1281,8 @@ func (q *Queries) ListExpenses(ctx context.Context, arg ListExpensesParams) ([]L
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.ConversionID,
+			&i.RatesDate,
 			&i.GroupName,
 			&i.CommentCount,
 			&i.MyEffectMinor,
@@ -1269,7 +1303,7 @@ SET deleted_at = $1,
     updated_by_user_id = $2,
     updated_at = $3
 WHERE id = $4
-RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id
 `
 
 type SetExpenseDeletedParams struct {
@@ -1307,6 +1341,7 @@ func (q *Queries) SetExpenseDeleted(ctx context.Context, arg SetExpenseDeletedPa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ConversionID,
 	)
 	return i, err
 }
@@ -1318,7 +1353,7 @@ SET receipt_path = $1,
     updated_by_user_id = $3,
     updated_at = $4
 WHERE id = $5
-RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id
 `
 
 type SetExpenseReceiptParams struct {
@@ -1358,6 +1393,7 @@ func (q *Queries) SetExpenseReceipt(ctx context.Context, arg SetExpenseReceiptPa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ConversionID,
 	)
 	return i, err
 }
@@ -1392,7 +1428,7 @@ SET group_id = $1,
     updated_by_user_id = $10,
     updated_at = $11
 WHERE id = $12
-RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id
 `
 
 type UpdateExpenseParams struct {
@@ -1446,6 +1482,7 @@ func (q *Queries) UpdateExpense(ctx context.Context, arg UpdateExpenseParams) (E
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ConversionID,
 	)
 	return i, err
 }

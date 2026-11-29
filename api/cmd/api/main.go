@@ -24,6 +24,7 @@ import (
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
+	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
@@ -34,6 +35,7 @@ import (
 	agentauthservice "github.com/pl3lee/chipin/api/internal/service/agent_auth"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
+	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
 	csvexchangeservice "github.com/pl3lee/chipin/api/internal/service/csvexchange"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
@@ -149,7 +151,9 @@ func run(ctx context.Context, cfg config.Config) error {
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir))
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway)
+	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository)
+	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, fxGateway)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 	exchangeService := csvexchangeservice.NewExchangeService(expenseRepository, groupService)
 	workerCtx, stopWorkers := context.WithCancel(ctx)
@@ -169,8 +173,9 @@ func run(ctx context.Context, cfg config.Config) error {
 		FXService:        fxGateway,
 		InsightsService:  insightsService,
 		ExpenseService:   expenseService,
-		PaymentService:   expenseService,
-		RecurringService: recurringService,
+		PaymentService:    expenseService,
+		ConversionService: conversionService,
+		RecurringService:  recurringService,
 		CSVService:       exchangeService,
 		LocalSession:     localSession,
 	})

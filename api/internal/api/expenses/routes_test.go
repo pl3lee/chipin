@@ -242,7 +242,7 @@ func TestListExpensesRejectsInvalidQuery(t *testing.T) {
 		{name: "group id", path: "/v1/expenses?group_id=nope", detail: "group_id must be a uuid"},
 		{name: "person id", path: "/v1/expenses?person_id=nope", detail: "person_id must be a uuid"},
 		{name: "category", path: "/v1/expenses?category=pizza", detail: "category is not a known category"},
-		{name: "kind", path: "/v1/expenses?kind=refund", detail: "kind must be expense or payment"},
+		{name: "kind", path: "/v1/expenses?kind=refund", detail: "kind must be expense, payment or conversion"},
 		{name: "date from", path: "/v1/expenses?date_from=20-11-2026", detail: "date_from must be a date in YYYY-MM-DD"},
 		{name: "cursor", path: "/v1/expenses?cursor=not-a-cursor", detail: "cursor is invalid"},
 	}

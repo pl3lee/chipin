@@ -5,9 +5,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { MemberBalancesBodyBalances } from './memberBalancesBodyBalances';
+import type { ConvertedBalancesBody } from './convertedBalancesBody';
 import type { Person } from './person';
 
 export interface MemberBalancesBody {
   balances: MemberBalancesBodyBalances;
+  converted?: ConvertedBalancesBody;
   person: Person;
 }

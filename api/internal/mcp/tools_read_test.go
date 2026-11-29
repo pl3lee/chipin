@@ -187,7 +187,7 @@ func TestExplainBalance(t *testing.T) {
 	m := newMocks(t)
 	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
 		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{testSam()}}, nil)
-	m.balances.EXPECT().GetFriendBalance(mock.Anything, balanceservice.FriendBalanceInput{Me: testActorID, Other: testSamID}).
+	m.balances.EXPECT().GetFriendBalance(mock.Anything, balanceservice.FriendBalanceInput{Me: testActorID, Other: testSamID, DefaultCurrency: "USD"}).
 		Return(balanceservice.FriendBalanceOutput{
 			Person:   testSam(),
 			Balances: []money.Money{{Currency: "USD", AmountMinor: 4210}},
@@ -217,7 +217,7 @@ func TestGetGroupBalances(t *testing.T) {
 	m := newMocks(t)
 	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
 		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
-	m.balances.EXPECT().GetGroupBalances(mock.Anything, balanceservice.GroupBalancesInput{GroupID: testGroupID, ViewerID: testActorID}).
+	m.balances.EXPECT().GetGroupBalances(mock.Anything, balanceservice.GroupBalancesInput{GroupID: testGroupID, ViewerID: testActorID, DefaultCurrency: "USD"}).
 		Return(balanceservice.GroupBalancesOutput{
 			Simplified: true,
 			Members: []balanceservice.MemberBalances{

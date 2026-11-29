@@ -13,8 +13,10 @@ import (
 	"github.com/google/uuid"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
+	"github.com/pl3lee/chipin/api/internal/service/rates"
 )
 
 const (
@@ -26,10 +28,11 @@ type ExpenseServiceImpl struct {
 	repository ExpenseRepository
 	schedules  ScheduleRepository
 	receipts   ReceiptStore
+	fxGateway  FXGateway
 }
 
-func NewExpenseService(repository ExpenseRepository, schedules ScheduleRepository, receipts ReceiptStore) *ExpenseServiceImpl {
-	return &ExpenseServiceImpl{repository: repository, schedules: schedules, receipts: receipts}
+func NewExpenseService(repository ExpenseRepository, schedules ScheduleRepository, receipts ReceiptStore, fxGateway FXGateway) *ExpenseServiceImpl {
+	return &ExpenseServiceImpl{repository: repository, schedules: schedules, receipts: receipts, fxGateway: fxGateway}
 }
 
 type CreateExpenseInput struct {
@@ -152,7 +155,7 @@ func (s *ExpenseServiceImpl) CreateExpense(ctx context.Context, input CreateExpe
 		return domainexpense.Expense{}, fmt.Errorf("create expense: %w", err)
 	}
 
-	return created, nil
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, created), nil
 }
 
 func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpenseInput) (domainexpense.Expense, error) {
@@ -160,6 +163,9 @@ func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpe
 	existing, err := s.loadMutable(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
+	}
+	if existing.IsConversion() {
+		return domainexpense.Expense{}, domainexpense.ErrConversionLeg
 	}
 	if existing.IsPayment() {
 		return domainexpense.Expense{}, domainexpense.ErrNotExpense
@@ -185,20 +191,21 @@ func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpe
 	if syncErr != nil {
 		return domainexpense.Expense{}, syncErr
 	}
+	cache := rates.NewCache(s.fxGateway)
 	if changed {
-		return s.load(ctx, input.Actor.ID, updated.ID, false)
+		return s.withLoadedConverted(ctx, cache, input.Actor, updated.ID)
 	}
 	if updated.Repeat != prepared.expense.Repeat {
-		return s.load(ctx, input.Actor.ID, updated.ID, false)
+		return s.withLoadedConverted(ctx, cache, input.Actor, updated.ID)
 	}
 
-	return updated, nil
+	return s.withConverted(ctx, cache, input.Actor, updated), nil
 }
 
 // GetExpense reads one expense, including a soft-deleted one so the detail
 // sheet can offer Restore.
 func (s *ExpenseServiceImpl) GetExpense(ctx context.Context, input GetExpenseInput) (domainexpense.Expense, error) {
-	return s.load(ctx, input.Actor.ID, input.ExpenseID, true)
+	return s.withLoadedConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, input.ExpenseID)
 }
 
 func (s *ExpenseServiceImpl) ListExpenses(ctx context.Context, input ListExpensesInput) (domainexpense.Page, error) {
@@ -215,6 +222,10 @@ func (s *ExpenseServiceImpl) ListExpenses(ctx context.Context, input ListExpense
 	if err != nil {
 		return domainexpense.Page{}, fmt.Errorf("list expenses: %w", err)
 	}
+	cache := rates.NewCache(s.fxGateway)
+	for index := range page.Expenses {
+		page.Expenses[index] = s.withConverted(ctx, cache, input.Actor, page.Expenses[index])
+	}
 
 	return page, nil
 }
@@ -224,6 +235,9 @@ func (s *ExpenseServiceImpl) DeleteExpense(ctx context.Context, input DeleteExpe
 	existing, err := s.loadMutable(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
+	}
+	if existing.IsConversion() {
+		return domainexpense.Expense{}, domainexpense.ErrConversionLeg
 	}
 	members, err := s.groupMembers(ctx, existing.GroupID)
 	if err != nil {
@@ -247,7 +261,7 @@ func (s *ExpenseServiceImpl) DeleteExpense(ctx context.Context, input DeleteExpe
 		return domainexpense.Expense{}, fmt.Errorf("delete expense: %w", err)
 	}
 
-	return deleted, nil
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, deleted), nil
 }
 
 func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreExpenseInput) (domainexpense.Expense, error) {
@@ -255,6 +269,9 @@ func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreEx
 	existing, err := s.load(ctx, input.Actor.ID, input.ExpenseID, true)
 	if err != nil {
 		return domainexpense.Expense{}, err
+	}
+	if existing.IsConversion() {
+		return domainexpense.Expense{}, domainexpense.ErrConversionLeg
 	}
 	if !existing.Deleted() {
 		return existing, nil
@@ -277,7 +294,7 @@ func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreEx
 		return domainexpense.Expense{}, fmt.Errorf("restore expense: %w", err)
 	}
 
-	return restored, nil
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, restored), nil
 }
 
 func (s *ExpenseServiceImpl) PreviewExpense(ctx context.Context, input PreviewExpenseInput) (PreviewExpenseOutput, error) {
@@ -312,7 +329,7 @@ func (s *ExpenseServiceImpl) CreatePayment(ctx context.Context, input CreatePaym
 		return domainexpense.Expense{}, fmt.Errorf("create payment: %w", err)
 	}
 
-	return created, nil
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, created), nil
 }
 
 func (s *ExpenseServiceImpl) UpdatePayment(ctx context.Context, input UpdatePaymentInput) (domainexpense.Expense, error) {
@@ -346,7 +363,7 @@ func (s *ExpenseServiceImpl) UpdatePayment(ctx context.Context, input UpdatePaym
 		return domainexpense.Expense{}, fmt.Errorf("update payment: %w", err)
 	}
 
-	return updated, nil
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated), nil
 }
 
 func (s *ExpenseServiceImpl) ListComments(ctx context.Context, input ListCommentsInput) ([]domainexpense.Comment, error) {
@@ -447,7 +464,7 @@ func (s *ExpenseServiceImpl) SetReceipt(ctx context.Context, input SetReceiptInp
 		_ = s.receipts.Delete(ctx, existing.ReceiptPath)
 	}
 
-	return updated, nil
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated), nil
 }
 
 func (s *ExpenseServiceImpl) OpenReceipt(ctx context.Context, input OpenReceiptInput) (ReceiptFile, error) {
@@ -486,7 +503,7 @@ func (s *ExpenseServiceImpl) DeleteReceipt(ctx context.Context, input DeleteRece
 		return domainexpense.Expense{}, receiptError(err)
 	}
 
-	return updated, nil
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated), nil
 }
 
 func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User, input domainexpense.Input, now time.Time, existing *domainexpense.Expense) (preparedExpense, error) {
@@ -621,6 +638,66 @@ func (s *ExpenseServiceImpl) loadMutable(ctx context.Context, actorID uuid.UUID,
 	}
 
 	return existing, nil
+}
+
+// withConverted fills in the expense's figures in the viewer's default currency
+// when the expense is in another currency and rates are available. A missing or
+// broken rate table leaves the figures empty instead of failing the read.
+func (s *ExpenseServiceImpl) withConverted(
+	ctx context.Context,
+	cache *rates.Cache,
+	actor domainuser.User,
+	expense domainexpense.Expense,
+) domainexpense.Expense {
+	defaultCurrency := money.Currency(actor.NormalizedDefaultCurrency())
+	if expense.Currency == defaultCurrency {
+		return expense
+	}
+	total, err := cache.Convert(ctx, expense.TotalMinor, expense.Currency, defaultCurrency)
+	if err != nil {
+		return expense
+	}
+	myShare, err := cache.Convert(ctx, myShareMinor(expense, actor.ID), expense.Currency, defaultCurrency)
+	if err != nil {
+		return expense
+	}
+	ratesDate := total.RatesDate
+	if myShare.RatesDate > ratesDate {
+		ratesDate = myShare.RatesDate
+	}
+	expense.Converted = &domainexpense.Converted{
+		Currency:     defaultCurrency,
+		TotalMinor:   total.AmountMinor,
+		MyShareMinor: myShare.AmountMinor,
+		RatesDate:    ratesDate,
+	}
+
+	return expense
+}
+
+func (s *ExpenseServiceImpl) withLoadedConverted(
+	ctx context.Context,
+	cache *rates.Cache,
+	actor domainuser.User,
+	expenseID uuid.UUID,
+) (domainexpense.Expense, error) {
+	expense, err := s.load(ctx, actor.ID, expenseID, true)
+	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+
+	return s.withConverted(ctx, cache, actor, expense), nil
+}
+
+func myShareMinor(expense domainexpense.Expense, actorID uuid.UUID) int64 {
+	var owed int64
+	for _, share := range expense.Shares {
+		if share.Person.ID == actorID {
+			owed += share.OwedMinor
+		}
+	}
+
+	return owed
 }
 
 func (s *ExpenseServiceImpl) load(ctx context.Context, actorID uuid.UUID, expenseID uuid.UUID, includeDeleted bool) (domainexpense.Expense, error) {

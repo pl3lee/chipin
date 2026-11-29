@@ -26,12 +26,13 @@ const PaymentDescription = "Payment"
 type Kind string
 
 const (
-	KindExpense Kind = "expense"
-	KindPayment Kind = "payment"
+	KindExpense    Kind = "expense"
+	KindPayment    Kind = "payment"
+	KindConversion Kind = "conversion"
 )
 
 func (k Kind) Valid() bool {
-	return k == KindExpense || k == KindPayment
+	return k == KindExpense || k == KindPayment || k == KindConversion
 }
 
 func ParseKind(raw string) (Kind, error) {
@@ -124,6 +125,15 @@ type Item struct {
 	People      []domainuser.User
 }
 
+// Converted is an expense total and my share of it in the viewer's default
+// currency, converted at the quote date the FX gateway returned.
+type Converted struct {
+	Currency     domainmoney.Currency
+	TotalMinor   int64
+	MyShareMinor int64
+	RatesDate    string
+}
+
 type Expense struct {
 	ID                  uuid.UUID
 	Kind                Kind
@@ -140,6 +150,9 @@ type Expense struct {
 	ReceiptPath         string
 	ReceiptContentType  string
 	RecurringScheduleID uuid.UUID
+	ConversionID        uuid.UUID
+	ConversionRatesDate string
+	Converted           *Converted
 	Repeat              Repeat
 	CommentCount        int
 	MyEffectMinor       int64
@@ -159,6 +172,10 @@ func (e Expense) HasReceipt() bool {
 
 func (e Expense) IsPayment() bool {
 	return e.Kind == KindPayment
+}
+
+func (e Expense) IsConversion() bool {
+	return e.Kind == KindConversion
 }
 
 func (e Expense) Deleted() bool {

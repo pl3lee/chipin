@@ -66,6 +66,21 @@ type ApiKey struct {
 	RevokedAt  pgtype.Timestamptz `json:"revoked_at"`
 }
 
+type CurrencyConversion struct {
+	ID               pgtype.UUID        `json:"id"`
+	GroupID          pgtype.UUID        `json:"group_id"`
+	PersonLowID      pgtype.UUID        `json:"person_low_id"`
+	PersonHighID     pgtype.UUID        `json:"person_high_id"`
+	Currency         string             `json:"currency"`
+	Rates            []byte             `json:"rates"`
+	RatesDate        string             `json:"rates_date"`
+	Legs             []byte             `json:"legs"`
+	PrimaryExpenseID pgtype.UUID        `json:"primary_expense_id"`
+	CreatedByUserID  pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	DeletedAt        pgtype.Timestamptz `json:"deleted_at"`
+}
+
 type Expense struct {
 	ID                  pgtype.UUID        `json:"id"`
 	GroupID             pgtype.UUID        `json:"group_id"`
@@ -86,6 +101,7 @@ type Expense struct {
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt           pgtype.Timestamptz `json:"deleted_at"`
+	ConversionID        pgtype.UUID        `json:"conversion_id"`
 }
 
 type ExpenseComment struct {

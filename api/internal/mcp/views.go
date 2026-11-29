@@ -12,6 +12,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
+	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
 )
 
 type PersonView struct {
@@ -149,14 +150,23 @@ type ConvertedTotalView struct {
 	RatesDate string `json:"rates_date"`
 }
 
+// ConvertedBalancesView is a row's balance in the caller's default currency.
+type ConvertedBalancesView struct {
+	Currency  string `json:"currency"`
+	Amount    string `json:"amount"`
+	RatesDate string `json:"rates_date"`
+}
+
 type FriendBalanceView struct {
-	Person   PersonView  `json:"person"`
-	Balances []MoneyView `json:"balances"`
+	Person    PersonView             `json:"person"`
+	Balances  []MoneyView            `json:"balances"`
+	Converted *ConvertedBalancesView `json:"converted"`
 }
 
 type GroupBalanceView struct {
-	GroupID  string      `json:"group_id"`
-	Balances []MoneyView `json:"balances"`
+	GroupID   string                 `json:"group_id"`
+	Balances  []MoneyView            `json:"balances"`
+	Converted *ConvertedBalancesView `json:"converted"`
 }
 
 type BalancesView struct {
@@ -167,8 +177,9 @@ type BalancesView struct {
 }
 
 type MemberBalanceView struct {
-	Person   PersonView  `json:"person"`
-	Balances []MoneyView `json:"balances"`
+	Person    PersonView             `json:"person"`
+	Balances  []MoneyView            `json:"balances"`
+	Converted *ConvertedBalancesView `json:"converted"`
 }
 
 type DebtView struct {
@@ -188,16 +199,18 @@ type GroupBalancesView struct {
 }
 
 type GroupBalanceLineView struct {
-	GroupID   string      `json:"group_id"`
-	GroupName string      `json:"group_name"`
-	Balances  []MoneyView `json:"balances"`
+	GroupID   string                 `json:"group_id"`
+	GroupName string                 `json:"group_name"`
+	Balances  []MoneyView            `json:"balances"`
+	Converted *ConvertedBalancesView `json:"converted"`
 }
 
 type FriendBalanceDetailView struct {
-	Person   PersonView             `json:"person"`
-	Balances []MoneyView            `json:"balances"`
-	Groups   []GroupBalanceLineView `json:"groups"`
-	Direct   []MoneyView            `json:"direct"`
+	Person    PersonView             `json:"person"`
+	Balances  []MoneyView            `json:"balances"`
+	Converted *ConvertedBalancesView `json:"converted"`
+	Groups    []GroupBalanceLineView `json:"groups"`
+	Direct    []MoneyView            `json:"direct"`
 }
 
 type SuggestionView struct {
@@ -210,6 +223,24 @@ type SuggestionView struct {
 
 type SettleUpView struct {
 	Suggestions []SuggestionView `json:"suggestions"`
+}
+
+type ConversionLegView struct {
+	Person PersonView  `json:"person"`
+	From   []MoneyView `json:"from"`
+	To     MoneyView   `json:"to"`
+}
+
+type ConversionView struct {
+	ID        string              `json:"id"`
+	Scope     string              `json:"scope"`
+	GroupID   *string             `json:"group_id"`
+	Currency  string              `json:"currency"`
+	RatesDate string              `json:"rates_date"`
+	CreatedBy PersonView          `json:"created_by"`
+	CreatedAt string              `json:"created_at"`
+	DeletedAt *string             `json:"deleted_at"`
+	Legs      []ConversionLegView `json:"legs"`
 }
 
 func newPersonView(user domainuser.User) PersonView {
@@ -441,14 +472,16 @@ func newBalancesView(result balanceservice.BalancesOutput) BalancesView {
 	}
 	for _, friend := range result.Friends {
 		view.Friends = append(view.Friends, FriendBalanceView{
-			Person:   newPersonView(friend.Person),
-			Balances: newMoneyViews(friend.Balances),
+			Person:    newPersonView(friend.Person),
+			Balances:  newMoneyViews(friend.Balances),
+			Converted: newConvertedBalancesView(friend.Converted),
 		})
 	}
 	for _, group := range result.Groups {
 		view.Groups = append(view.Groups, GroupBalanceView{
-			GroupID:  group.GroupID.String(),
-			Balances: newMoneyViews(group.Balances),
+			GroupID:   group.GroupID.String(),
+			Balances:  newMoneyViews(group.Balances),
+			Converted: newConvertedBalancesView(group.Converted),
 		})
 	}
 
@@ -465,8 +498,9 @@ func newGroupBalancesView(result balanceservice.GroupBalancesOutput, groupID, gr
 	}
 	for _, member := range result.Members {
 		view.Members = append(view.Members, MemberBalanceView{
-			Person:   newPersonView(member.Person),
-			Balances: newMoneyViews(member.Balances),
+			Person:    newPersonView(member.Person),
+			Balances:  newMoneyViews(member.Balances),
+			Converted: newConvertedBalancesView(member.Converted),
 		})
 	}
 	for _, debt := range result.Debts {
@@ -483,16 +517,18 @@ func newGroupBalancesView(result balanceservice.GroupBalancesOutput, groupID, gr
 
 func newFriendBalanceDetailView(result balanceservice.FriendBalanceOutput) FriendBalanceDetailView {
 	view := FriendBalanceDetailView{
-		Person:   newPersonView(result.Person),
-		Balances: newMoneyViews(result.Balances),
-		Groups:   make([]GroupBalanceLineView, 0, len(result.Groups)),
-		Direct:   newMoneyViews(result.Direct),
+		Person:    newPersonView(result.Person),
+		Balances:  newMoneyViews(result.Balances),
+		Converted: newConvertedBalancesView(result.Converted),
+		Groups:    make([]GroupBalanceLineView, 0, len(result.Groups)),
+		Direct:    newMoneyViews(result.Direct),
 	}
 	for _, group := range result.Groups {
 		view.Groups = append(view.Groups, GroupBalanceLineView{
 			GroupID:   group.GroupID.String(),
 			GroupName: group.GroupName,
 			Balances:  newMoneyViews(group.Balances),
+			Converted: newConvertedBalancesView(group.Converted),
 		})
 	}
 
@@ -516,6 +552,41 @@ func newSettleUpView(result balanceservice.SettleUpOutput) SettleUpView {
 	}
 
 	return view
+}
+
+func newConvertedBalancesView(converted *balanceservice.ConvertedBalances) *ConvertedBalancesView {
+	if converted == nil {
+		return nil
+	}
+
+	return &ConvertedBalancesView{
+		Currency:  converted.Currency.String(),
+		Amount:    decimalAmount(converted.AmountMinor, converted.Currency),
+		RatesDate: converted.RatesDate,
+	}
+}
+
+func newConversionView(conversion conversionservice.Conversion) ConversionView {
+	legs := make([]ConversionLegView, 0, len(conversion.Legs))
+	for _, leg := range conversion.Legs {
+		legs = append(legs, ConversionLegView{
+			Person: newPersonView(leg.Person),
+			From:   newMoneyViews(leg.From),
+			To:     MoneyView{Currency: leg.To.Currency.String(), Amount: decimalAmount(leg.To.AmountMinor, leg.To.Currency)},
+		})
+	}
+
+	return ConversionView{
+		ID:        conversion.ID.String(),
+		Scope:     string(conversion.Scope),
+		GroupID:   optionalUUIDString(conversion.GroupID),
+		Currency:  conversion.Currency.String(),
+		RatesDate: conversion.RatesDate,
+		CreatedBy: newPersonView(conversion.CreatedBy),
+		CreatedAt: formatTimestamp(conversion.CreatedAt),
+		DeletedAt: optionalTimestamp(conversion.DeletedAt),
+		Legs:      legs,
+	}
 }
 
 func optionalUUIDString(value uuid.UUID) *string {

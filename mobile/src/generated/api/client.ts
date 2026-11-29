@@ -34,6 +34,8 @@ import type {
   CommentRequestBody,
   CompleteClaimRequestBody,
   CompleteClaimResponseBody,
+  ConversionResponseBody,
+  ConvertBody,
   CreateAPIKeyResponseBody,
   CreateGroupRequestBody,
   DeleteAPIKeyOutputBody,
@@ -45,6 +47,7 @@ import type {
   GetV1ActivityParams,
   GetV1AuthGoogleCallbackParams,
   GetV1AuthGoogleStartParams,
+  GetV1ConversionsPreviewParams,
   GetV1ExpensesParams,
   GetV1ExportExpensesCsvParams,
   GetV1FxRatesParams,
@@ -82,6 +85,7 @@ import type {
   PostV1GroupsByGroupIdImportPreviewBody,
   PreviewExpenseResponseBody,
   PreviewInviteResponseBody,
+  PreviewResponseBody,
   PutV1ExpensesByExpenseIdReceiptBody,
   RatesResponseBody,
   RemoveFriendOutputBody,
@@ -1883,6 +1887,524 @@ export function useGetV1Categories<TData = Awaited<ReturnType<typeof getV1Catego
 
 
 
+/**
+ * @summary Post v1 conversions
+ */
+export type postV1ConversionsResponse201 = {
+  data: ConversionResponseBody
+  status: 201
+}
+
+export type postV1ConversionsResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 201>
+}
+    
+export type postV1ConversionsResponseSuccess = (postV1ConversionsResponse201) & {
+  headers: Headers;
+};
+export type postV1ConversionsResponseError = (postV1ConversionsResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1ConversionsResponse = (postV1ConversionsResponseSuccess | postV1ConversionsResponseError)
+
+export const getPostV1ConversionsUrl = () => {
+
+
+  
+
+  return `/v1/conversions`
+}
+
+export const postV1Conversions = async (convertBody: NonReadonly<ConvertBody>, options?: RequestInit): Promise<postV1ConversionsResponse> => {
+  
+  return customFetch<postV1ConversionsResponse>(getPostV1ConversionsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      convertBody,)
+  }
+);}
+
+
+
+
+export const getPostV1ConversionsMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1Conversions>>, TError,{data: BodyType<NonReadonly<ConvertBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1Conversions>>, TError,{data: BodyType<NonReadonly<ConvertBody>>}, TContext> => {
+
+const mutationKey = ['postV1Conversions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1Conversions>>, {data: BodyType<NonReadonly<ConvertBody>>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1Conversions(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1ConversionsMutationResult = NonNullable<Awaited<ReturnType<typeof postV1Conversions>>>
+    export type PostV1ConversionsMutationBody = BodyType<NonReadonly<ConvertBody>>
+    export type PostV1ConversionsMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 conversions
+ */
+export const usePostV1Conversions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1Conversions>>, TError,{data: BodyType<NonReadonly<ConvertBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1Conversions>>,
+        TError,
+        {data: BodyType<NonReadonly<ConvertBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1ConversionsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Get v1 conversions preview
+ */
+export type getV1ConversionsPreviewResponse200 = {
+  data: PreviewResponseBody
+  status: 200
+}
+
+export type getV1ConversionsPreviewResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1ConversionsPreviewResponseSuccess = (getV1ConversionsPreviewResponse200) & {
+  headers: Headers;
+};
+export type getV1ConversionsPreviewResponseError = (getV1ConversionsPreviewResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1ConversionsPreviewResponse = (getV1ConversionsPreviewResponseSuccess | getV1ConversionsPreviewResponseError)
+
+export const getGetV1ConversionsPreviewUrl = (params?: GetV1ConversionsPreviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/conversions/preview?${stringifiedParams}` : `/v1/conversions/preview`
+}
+
+export const getV1ConversionsPreview = async (params?: GetV1ConversionsPreviewParams, options?: RequestInit): Promise<getV1ConversionsPreviewResponse> => {
+  
+  return customFetch<getV1ConversionsPreviewResponse>(getGetV1ConversionsPreviewUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1ConversionsPreviewQueryKey = (params?: GetV1ConversionsPreviewParams,) => {
+    return [
+    `/v1/conversions/preview`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetV1ConversionsPreviewQueryOptions = <TData = Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError = ErrorType<ErrorModel>>(params?: GetV1ConversionsPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1ConversionsPreviewQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1ConversionsPreview>>> = ({ signal }) => getV1ConversionsPreview(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1ConversionsPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof getV1ConversionsPreview>>>
+export type GetV1ConversionsPreviewQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1ConversionsPreview<TData = Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError = ErrorType<ErrorModel>>(
+ params: undefined |  GetV1ConversionsPreviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1ConversionsPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getV1ConversionsPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1ConversionsPreview<TData = Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError = ErrorType<ErrorModel>>(
+ params?: GetV1ConversionsPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1ConversionsPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getV1ConversionsPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1ConversionsPreview<TData = Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError = ErrorType<ErrorModel>>(
+ params?: GetV1ConversionsPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 conversions preview
+ */
+
+export function useGetV1ConversionsPreview<TData = Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError = ErrorType<ErrorModel>>(
+ params?: GetV1ConversionsPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsPreview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1ConversionsPreviewQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+/**
+ * @summary Delete v1 conversions by conversion ID
+ */
+export type deleteV1ConversionsByConversionIdResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteV1ConversionsByConversionIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type deleteV1ConversionsByConversionIdResponseSuccess = (deleteV1ConversionsByConversionIdResponse204) & {
+  headers: Headers;
+};
+export type deleteV1ConversionsByConversionIdResponseError = (deleteV1ConversionsByConversionIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1ConversionsByConversionIdResponse = (deleteV1ConversionsByConversionIdResponseSuccess | deleteV1ConversionsByConversionIdResponseError)
+
+export const getDeleteV1ConversionsByConversionIdUrl = (conversionId: string,) => {
+
+
+  
+
+  return `/v1/conversions/${conversionId}`
+}
+
+export const deleteV1ConversionsByConversionId = async (conversionId: string, options?: RequestInit): Promise<deleteV1ConversionsByConversionIdResponse> => {
+  
+  return customFetch<deleteV1ConversionsByConversionIdResponse>(getDeleteV1ConversionsByConversionIdUrl(conversionId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getDeleteV1ConversionsByConversionIdMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1ConversionsByConversionId>>, TError,{conversionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1ConversionsByConversionId>>, TError,{conversionId: string}, TContext> => {
+
+const mutationKey = ['deleteV1ConversionsByConversionId'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1ConversionsByConversionId>>, {conversionId: string}> = (props) => {
+          const {conversionId} = props ?? {};
+
+          return  deleteV1ConversionsByConversionId(conversionId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1ConversionsByConversionIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1ConversionsByConversionId>>>
+    
+    export type DeleteV1ConversionsByConversionIdMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Delete v1 conversions by conversion ID
+ */
+export const useDeleteV1ConversionsByConversionId = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1ConversionsByConversionId>>, TError,{conversionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1ConversionsByConversionId>>,
+        TError,
+        {conversionId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteV1ConversionsByConversionIdMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Get v1 conversions by conversion ID
+ */
+export type getV1ConversionsByConversionIdResponse200 = {
+  data: ConversionResponseBody
+  status: 200
+}
+
+export type getV1ConversionsByConversionIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1ConversionsByConversionIdResponseSuccess = (getV1ConversionsByConversionIdResponse200) & {
+  headers: Headers;
+};
+export type getV1ConversionsByConversionIdResponseError = (getV1ConversionsByConversionIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1ConversionsByConversionIdResponse = (getV1ConversionsByConversionIdResponseSuccess | getV1ConversionsByConversionIdResponseError)
+
+export const getGetV1ConversionsByConversionIdUrl = (conversionId: string,) => {
+
+
+  
+
+  return `/v1/conversions/${conversionId}`
+}
+
+export const getV1ConversionsByConversionId = async (conversionId: string, options?: RequestInit): Promise<getV1ConversionsByConversionIdResponse> => {
+  
+  return customFetch<getV1ConversionsByConversionIdResponse>(getGetV1ConversionsByConversionIdUrl(conversionId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1ConversionsByConversionIdQueryKey = (conversionId?: string,) => {
+    return [
+    `/v1/conversions/${conversionId}`
+    ] as const;
+    }
+
+    
+export const getGetV1ConversionsByConversionIdQueryOptions = <TData = Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError = ErrorType<ErrorModel>>(conversionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1ConversionsByConversionIdQueryKey(conversionId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1ConversionsByConversionId>>> = ({ signal }) => getV1ConversionsByConversionId(conversionId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(conversionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1ConversionsByConversionIdQueryResult = NonNullable<Awaited<ReturnType<typeof getV1ConversionsByConversionId>>>
+export type GetV1ConversionsByConversionIdQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1ConversionsByConversionId<TData = Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError = ErrorType<ErrorModel>>(
+ conversionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1ConversionsByConversionId>>,
+          TError,
+          Awaited<ReturnType<typeof getV1ConversionsByConversionId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1ConversionsByConversionId<TData = Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError = ErrorType<ErrorModel>>(
+ conversionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1ConversionsByConversionId>>,
+          TError,
+          Awaited<ReturnType<typeof getV1ConversionsByConversionId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1ConversionsByConversionId<TData = Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError = ErrorType<ErrorModel>>(
+ conversionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 conversions by conversion ID
+ */
+
+export function useGetV1ConversionsByConversionId<TData = Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError = ErrorType<ErrorModel>>(
+ conversionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1ConversionsByConversionId>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1ConversionsByConversionIdQueryOptions(conversionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+/**
+ * @summary Post v1 conversions by conversion ID restore
+ */
+export type postV1ConversionsByConversionIdRestoreResponse200 = {
+  data: ConversionResponseBody
+  status: 200
+}
+
+export type postV1ConversionsByConversionIdRestoreResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type postV1ConversionsByConversionIdRestoreResponseSuccess = (postV1ConversionsByConversionIdRestoreResponse200) & {
+  headers: Headers;
+};
+export type postV1ConversionsByConversionIdRestoreResponseError = (postV1ConversionsByConversionIdRestoreResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1ConversionsByConversionIdRestoreResponse = (postV1ConversionsByConversionIdRestoreResponseSuccess | postV1ConversionsByConversionIdRestoreResponseError)
+
+export const getPostV1ConversionsByConversionIdRestoreUrl = (conversionId: string,) => {
+
+
+  
+
+  return `/v1/conversions/${conversionId}/restore`
+}
+
+export const postV1ConversionsByConversionIdRestore = async (conversionId: string, options?: RequestInit): Promise<postV1ConversionsByConversionIdRestoreResponse> => {
+  
+  return customFetch<postV1ConversionsByConversionIdRestoreResponse>(getPostV1ConversionsByConversionIdRestoreUrl(conversionId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getPostV1ConversionsByConversionIdRestoreMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ConversionsByConversionIdRestore>>, TError,{conversionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1ConversionsByConversionIdRestore>>, TError,{conversionId: string}, TContext> => {
+
+const mutationKey = ['postV1ConversionsByConversionIdRestore'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1ConversionsByConversionIdRestore>>, {conversionId: string}> = (props) => {
+          const {conversionId} = props ?? {};
+
+          return  postV1ConversionsByConversionIdRestore(conversionId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1ConversionsByConversionIdRestoreMutationResult = NonNullable<Awaited<ReturnType<typeof postV1ConversionsByConversionIdRestore>>>
+    
+    export type PostV1ConversionsByConversionIdRestoreMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 conversions by conversion ID restore
+ */
+export const usePostV1ConversionsByConversionIdRestore = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ConversionsByConversionIdRestore>>, TError,{conversionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1ConversionsByConversionIdRestore>>,
+        TError,
+        {conversionId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1ConversionsByConversionIdRestoreMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
 /**
  * @summary Get v1 expenses
  */

@@ -60,7 +60,7 @@ func parseListQuery(input *ListExpensesInput) (domainexpense.ListQuery, error) {
 	if strings.TrimSpace(input.Kind) != "" {
 		kind, err := domainexpense.ParseKind(input.Kind)
 		if err != nil {
-			return domainexpense.ListQuery{}, fmt.Errorf("kind must be expense or payment")
+			return domainexpense.ListQuery{}, fmt.Errorf("kind must be expense, payment or conversion")
 		}
 		query.Kind = kind
 	}

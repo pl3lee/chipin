@@ -51,14 +51,24 @@ type ConvertedTotal struct {
 	RatesDate     string
 }
 
+// ConvertedBalances is a row's balance in the viewer's default currency,
+// converted at RatesDate with the FX gateway.
+type ConvertedBalances struct {
+	Currency    money.Currency
+	AmountMinor int64
+	RatesDate   string
+}
+
 type PersonBalances struct {
-	Person   domainuser.User
-	Balances []money.Money
+	Person    domainuser.User
+	Balances  []money.Money
+	Converted *ConvertedBalances
 }
 
 type GroupPosition struct {
-	GroupID  uuid.UUID
-	Balances []money.Money
+	GroupID   uuid.UUID
+	Balances  []money.Money
+	Converted *ConvertedBalances
 }
 
 type BalancesOutput struct {
@@ -69,13 +79,15 @@ type BalancesOutput struct {
 }
 
 type GroupBalancesInput struct {
-	GroupID  uuid.UUID
-	ViewerID uuid.UUID
+	GroupID         uuid.UUID
+	ViewerID        uuid.UUID
+	DefaultCurrency money.Currency
 }
 
 type MemberBalances struct {
-	Person   domainuser.User
-	Balances []money.Money
+	Person    domainuser.User
+	Balances  []money.Money
+	Converted *ConvertedBalances
 }
 
 type Debt struct {
@@ -92,21 +104,24 @@ type GroupBalancesOutput struct {
 }
 
 type FriendBalanceInput struct {
-	Me    uuid.UUID
-	Other uuid.UUID
+	Me              uuid.UUID
+	Other           uuid.UUID
+	DefaultCurrency money.Currency
 }
 
 type GroupBalanceLine struct {
 	GroupID   uuid.UUID
 	GroupName string
 	Balances  []money.Money
+	Converted *ConvertedBalances
 }
 
 type FriendBalanceOutput struct {
-	Person   domainuser.User
-	Balances []money.Money
-	Groups   []GroupBalanceLine
-	Direct   []money.Money
+	Person    domainuser.User
+	Balances  []money.Money
+	Converted *ConvertedBalances
+	Groups    []GroupBalanceLine
+	Direct    []money.Money
 }
 
 type SettleUpInput struct {

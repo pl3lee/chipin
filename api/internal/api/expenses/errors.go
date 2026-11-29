@@ -35,6 +35,8 @@ func expenseError(ctx context.Context, err error) error {
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "a person in this expense no longer exists")
 	case errors.Is(err, domainexpense.ErrNotPayment):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "this entry is not a payment")
+	case errors.Is(err, domainexpense.ErrConversionLeg):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "this entry is part of a currency conversion; undo the conversion instead")
 	case errors.Is(err, domainexpense.ErrNotExpense):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "this entry is a payment; update it through /v1/payments")
 	case errors.Is(err, domainexpense.ErrSelfPayment):

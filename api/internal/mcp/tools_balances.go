@@ -102,7 +102,11 @@ func (t *toolset) explainBalance(ctx context.Context, c *call, in explainBalance
 	if err != nil {
 		return nil, ExplainBalanceResult{}, err
 	}
-	output, err := t.services.Balances.GetFriendBalance(ctx, balanceservice.FriendBalanceInput{Me: c.actor.ID, Other: person.ID})
+	output, err := t.services.Balances.GetFriendBalance(ctx, balanceservice.FriendBalanceInput{
+		Me:              c.actor.ID,
+		Other:           person.ID,
+		DefaultCurrency: money.Currency(c.actor.NormalizedDefaultCurrency()),
+	})
 	if err != nil {
 		return nil, ExplainBalanceResult{}, err
 	}
@@ -134,8 +138,9 @@ func (t *toolset) getGroupBalances(ctx context.Context, c *call, in getGroupBala
 		return nil, GetGroupBalancesResult{}, err
 	}
 	output, err := t.services.Balances.GetGroupBalances(ctx, balanceservice.GroupBalancesInput{
-		GroupID:  group.ID,
-		ViewerID: c.actor.ID,
+		GroupID:         group.ID,
+		ViewerID:        c.actor.ID,
+		DefaultCurrency: money.Currency(c.actor.NormalizedDefaultCurrency()),
 	})
 	if err != nil {
 		return nil, GetGroupBalancesResult{}, err

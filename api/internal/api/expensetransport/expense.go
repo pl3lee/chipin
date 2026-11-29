@@ -33,6 +33,16 @@ type Item struct {
 	PersonIDs   []string `json:"person_ids"`
 }
 
+// ConvertedExpense is an expense's total and my share of it in my default
+// currency, converted at the FX quote date. It is approximate: it uses the
+// latest cached rates, not the rate on the expense date.
+type ConvertedExpense struct {
+	Currency     string `json:"currency"`
+	TotalMinor   int64  `json:"total_minor"`
+	MyShareMinor int64  `json:"my_share_minor"`
+	RatesDate    string `json:"rates_date"`
+}
+
 type Expense struct {
 	ID                  string                 `json:"id"`
 	Kind                string                 `json:"kind"`
@@ -51,6 +61,9 @@ type Expense struct {
 	Items               []Item                 `json:"items"`
 	Repeat              string                 `json:"repeat"`
 	RecurringScheduleID *string                `json:"recurring_schedule_id"`
+	ConversionID        *string                `json:"conversion_id"`
+	RatesDate           *string                `json:"rates_date"`
+	Converted           *ConvertedExpense      `json:"converted,omitempty"`
 	ReceiptURL          *string                `json:"receipt_url"`
 	CommentCount        int                    `json:"comment_count"`
 	MyEffectMinor       int64                  `json:"my_effect_minor"`
@@ -116,6 +129,9 @@ func NewExpense(expense domainexpense.Expense) Expense {
 		Items:               make([]Item, 0, len(expense.Items)),
 		Repeat:              string(expense.Repeat),
 		RecurringScheduleID: optionalUUID(expense.RecurringScheduleID),
+		ConversionID:        optionalUUID(expense.ConversionID),
+		RatesDate:           optionalString(expense.ConversionRatesDate),
+		Converted:           newConvertedExpense(expense.Converted),
 		CommentCount:        expense.CommentCount,
 		MyEffectMinor:       expense.MyEffectMinor,
 		CreatedBy:           persontransport.New(expense.CreatedBy),
@@ -251,6 +267,27 @@ func ExpenseID(raw string) (uuid.UUID, error) {
 	}
 
 	return id, nil
+}
+
+func newConvertedExpense(converted *domainexpense.Converted) *ConvertedExpense {
+	if converted == nil {
+		return nil
+	}
+
+	return &ConvertedExpense{
+		Currency:     converted.Currency.String(),
+		TotalMinor:   converted.TotalMinor,
+		MyShareMinor: converted.MyShareMinor,
+		RatesDate:    converted.RatesDate,
+	}
+}
+
+func optionalString(value string) *string {
+	if value == "" {
+		return nil
+	}
+
+	return &value
 }
 
 func optionalUUID(value uuid.UUID) *string {

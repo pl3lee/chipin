@@ -85,7 +85,7 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceservice.NewBalanceService(ledgerEntries, nil))
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir))
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil)
 
 	seeder := &seeder{
 		ctx:            ctx,

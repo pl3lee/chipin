@@ -20,8 +20,9 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 - Receipt images and PDFs attached to an expense.
 - Comments on expenses, with comment counts and history.
 - Recurring expenses (weekly, biweekly, monthly, yearly) created by a background loop.
-- Multi-currency expenses with FX rates from Frankfurter, plus a converted total in your default
-  currency.
+- Multi-currency expenses with FX rates from Frankfurter: a converted total in your default
+  currency, a converted figure next to every multi-currency friend, group and member balance, and a
+  recorded, undoable "convert balances to currency" action.
 - Simplified group debts, or pairwise debts when simplification is off.
 - Settle up, one-click payment suggestions, and reminders.
 - Activity feed with unread counts and per-expense history.
@@ -153,8 +154,8 @@ claude mcp add --transport http chipin https://<host>/mcp --header "Authorizatio
 Tools: `whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`,
 `list_friends`, `add_friend`, `get_balances`, `explain_balance`, `get_group_balances`,
 `list_expenses`, `get_expense`, `add_expense`, `update_expense`, `delete_expense`,
-`restore_expense`, `record_payment`, `settle_up_suggestions`, `add_comment`, `list_activity`
-and `list_categories`.
+`restore_expense`, `record_payment`, `settle_up_suggestions`, `convert_balances`, `add_comment`,
+`list_activity` and `list_categories`.
 
 People, groups and categories accept an id, an exact case-insensitive name, an email, or `"me"`.
 Amounts are decimal strings such as `"84.20"`. Write tools record their activity as coming from an

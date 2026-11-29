@@ -43,6 +43,12 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/api/payments:
     config: { all: true }
+  github.com/pl3lee/chipin/api/internal/api/conversions:
+    config: { all: true }
+  github.com/pl3lee/chipin/api/internal/service/conversion:
+    config: { all: true }
+  github.com/pl3lee/chipin/api/internal/service/rates:
+    config: { all: true }
   github.com/pl3lee/chipin/api/internal/api/recurring:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/expense:

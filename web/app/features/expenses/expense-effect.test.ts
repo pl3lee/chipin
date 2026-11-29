@@ -37,6 +37,7 @@ const expense = ({
 }): Expense => ({
   category: "coffee",
   comment_count: 0,
+  conversion_id: null,
   created_at: "2026-11-24T09:00:00-05:00",
   created_by: person(ME, "Dev User"),
   currency: "USD",
@@ -52,6 +53,7 @@ const expense = ({
   my_effect_minor: myEffectMinor,
   notes: "",
   payers,
+  rates_date: null,
   receipt_url: null,
   recurring_schedule_id: null,
   repeat: "none",

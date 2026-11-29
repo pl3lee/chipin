@@ -4,11 +4,14 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
+import type { ExpenseConversionId } from './expenseConversionId';
+import type { ConvertedExpense } from './convertedExpense';
 import type { Person } from './person';
 import type { ExpenseDeletedAt } from './expenseDeletedAt';
 import type { ExpenseGroupId } from './expenseGroupId';
 import type { ExpenseItems } from './expenseItems';
 import type { ExpensePayers } from './expensePayers';
+import type { ExpenseRatesDate } from './expenseRatesDate';
 import type { ExpenseReceiptUrl } from './expenseReceiptUrl';
 import type { ExpenseRecurringScheduleId } from './expenseRecurringScheduleId';
 import type { ExpenseShares } from './expenseShares';
@@ -18,6 +21,8 @@ export interface Expense {
   readonly $schema?: string;
   category: string;
   comment_count: number;
+  conversion_id: ExpenseConversionId;
+  converted?: ConvertedExpense;
   created_at: string;
   created_by: Person;
   currency: string;
@@ -33,6 +38,7 @@ export interface Expense {
   my_effect_minor: number;
   notes: string;
   payers: ExpensePayers;
+  rates_date: ExpenseRatesDate;
   receipt_url: ExpenseReceiptUrl;
   recurring_schedule_id: ExpenseRecurringScheduleId;
   repeat: string;

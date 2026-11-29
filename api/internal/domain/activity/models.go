@@ -23,6 +23,7 @@ const (
 	KindMemberJoined       Kind = "member_joined"
 	KindPlaceholderClaimed Kind = "placeholder_claimed"
 	KindReminderSent       Kind = "reminder_sent"
+	KindCurrencyConverted  Kind = "currency_converted"
 )
 
 // Payload is the typed event body stored in activities.payload as JSONB. Every
@@ -99,7 +100,8 @@ func (k Kind) Valid() bool {
 		KindMemberRemoved,
 		KindMemberJoined,
 		KindPlaceholderClaimed,
-		KindReminderSent:
+		KindReminderSent,
+		KindCurrencyConverted:
 		return true
 	default:
 		return false

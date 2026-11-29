@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FriendBalanceResponseBodyBalances } from './friendBalanceResponseBodyBalances';
+import type { ConvertedBalancesBody } from './convertedBalancesBody';
 import type { FriendBalanceResponseBodyDirect } from './friendBalanceResponseBodyDirect';
 import type { FriendBalanceResponseBodyGroups } from './friendBalanceResponseBodyGroups';
 import type { Person } from './person';
@@ -13,6 +14,7 @@ export interface FriendBalanceResponseBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   balances: FriendBalanceResponseBodyBalances;
+  converted?: ConvertedBalancesBody;
   direct: FriendBalanceResponseBodyDirect;
   groups: FriendBalanceResponseBodyGroups;
   person: Person;

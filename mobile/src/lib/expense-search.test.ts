@@ -17,6 +17,7 @@ import {
 const expense = (id: string, date: string): Expense => ({
   category: "dining",
   comment_count: 0,
+  conversion_id: null,
   created_at: `${date}T12:00:00Z`,
   created_by: {
     avatar_url: "",
@@ -38,6 +39,7 @@ const expense = (id: string, date: string): Expense => ({
   my_effect_minor: 0,
   notes: "",
   payers: [],
+  rates_date: null,
   receipt_url: null,
   recurring_schedule_id: null,
   repeat: "none",

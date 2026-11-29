@@ -15,6 +15,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/domain/ledger"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	"github.com/pl3lee/chipin/api/internal/service/rates"
 )
 
 type BalanceServiceImpl struct {
@@ -45,6 +46,7 @@ func (s *BalanceServiceImpl) GetBalances(ctx context.Context, input BalancesInpu
 		return BalancesOutput{}, fmt.Errorf("list friends: %w", err)
 	}
 
+	cache := rates.NewCache(s.fxGateway)
 	me := ledgerPersonID(input.Me)
 	friendBalances := ledger.FriendBalances(me, ledgerEntries(entries), simplifyGroups(groups))
 
@@ -76,7 +78,7 @@ func (s *BalanceServiceImpl) GetBalances(ctx context.Context, input BalancesInpu
 		total.NetMinor += friendBalance.TotalMinor
 	}
 
-	friendsOutput, err := s.buildFriendBalances(ctx, friends, amountsByPerson)
+	friendsOutput, err := s.buildFriendBalances(ctx, cache, input.DefaultCurrency, friends, amountsByPerson)
 	if err != nil {
 		return BalancesOutput{}, err
 	}
@@ -91,9 +93,11 @@ func (s *BalanceServiceImpl) GetBalances(ctx context.Context, input BalancesInpu
 	groupOutput := make([]GroupPosition, 0, len(groups))
 	for _, group := range groups {
 		nets := ledger.Nets(entriesByGroup[group.ID])
+		balances := sortedMoney(netsForPerson(nets, me))
 		groupOutput = append(groupOutput, GroupPosition{
-			GroupID:  group.ID,
-			Balances: sortedMoney(netsForPerson(nets, me)),
+			GroupID:   group.ID,
+			Balances:  balances,
+			Converted: convertedRow(ctx, cache, input.DefaultCurrency, balances),
 		})
 	}
 
@@ -105,7 +109,7 @@ func (s *BalanceServiceImpl) GetBalances(ctx context.Context, input BalancesInpu
 		return strings.Compare(a.Currency.String(), b.Currency.String())
 	})
 
-	converted := s.convertTotals(ctx, totals, input.DefaultCurrency)
+	converted := s.convertTotals(ctx, cache, totals, input.DefaultCurrency)
 
 	return BalancesOutput{
 		Totals:    totals,
@@ -117,6 +121,8 @@ func (s *BalanceServiceImpl) GetBalances(ctx context.Context, input BalancesInpu
 
 func (s *BalanceServiceImpl) buildFriendBalances(
 	ctx context.Context,
+	cache *rates.Cache,
+	defaultCurrency money.Currency,
 	friends []domainuser.User,
 	amountsByPerson map[uuid.UUID]map[money.Currency]int64,
 ) ([]PersonBalances, error) {
@@ -143,9 +149,11 @@ func (s *BalanceServiceImpl) buildFriendBalances(
 
 	output := make([]PersonBalances, 0, len(persons))
 	for personID, person := range persons {
+		balances := sortedMoney(amountsByPerson[personID])
 		output = append(output, PersonBalances{
-			Person:   person,
-			Balances: sortedMoney(amountsByPerson[personID]),
+			Person:    person,
+			Balances:  balances,
+			Converted: convertedRow(ctx, cache, defaultCurrency, balances),
 		})
 	}
 	sortPersonBalances(output)
@@ -205,11 +213,14 @@ func (s *BalanceServiceImpl) GetGroupBalances(ctx context.Context, input GroupBa
 		}
 	}
 
+	cache := rates.NewCache(s.fxGateway)
 	memberBalances := make([]MemberBalances, 0, len(members))
 	for _, member := range members {
+		balances := sortedMoney(netsForPerson(nets, ledgerPersonID(member.ID)))
 		memberBalances = append(memberBalances, MemberBalances{
-			Person:   member,
-			Balances: sortedMoney(netsForPerson(nets, ledgerPersonID(member.ID))),
+			Person:    member,
+			Balances:  balances,
+			Converted: convertedRow(ctx, cache, input.DefaultCurrency, balances),
 		})
 	}
 	debtLines := make([]Debt, 0, len(debts))
@@ -263,6 +274,7 @@ func (s *BalanceServiceImpl) GetFriendBalance(ctx context.Context, input FriendB
 		return FriendBalanceOutput{}, fmt.Errorf("list groups for person: %w", err)
 	}
 
+	cache := rates.NewCache(s.fxGateway)
 	me := ledgerPersonID(input.Me)
 	other := ledgerPersonID(input.Other)
 	totals := make(map[money.Currency]int64)
@@ -298,10 +310,12 @@ func (s *BalanceServiceImpl) GetFriendBalance(ctx context.Context, input FriendB
 		if !ok {
 			continue
 		}
+		balances := sortedMoney(amounts)
 		groupLines = append(groupLines, GroupBalanceLine{
 			GroupID:   groupID,
 			GroupName: name,
-			Balances:  sortedMoney(amounts),
+			Balances:  balances,
+			Converted: convertedRow(ctx, cache, input.DefaultCurrency, balances),
 		})
 	}
 	slices.SortFunc(groupLines, func(a, b GroupBalanceLine) int {
@@ -311,11 +325,14 @@ func (s *BalanceServiceImpl) GetFriendBalance(ctx context.Context, input FriendB
 		return strings.Compare(a.GroupID.String(), b.GroupID.String())
 	})
 
+	balances := sortedMoney(totals)
+
 	return FriendBalanceOutput{
-		Person:   person,
-		Balances: sortedMoney(totals),
-		Groups:   groupLines,
-		Direct:   sortedMoney(direct),
+		Person:    person,
+		Balances:  balances,
+		Converted: convertedRow(ctx, cache, input.DefaultCurrency, balances),
+		Groups:    groupLines,
+		Direct:    sortedMoney(direct),
 	}, nil
 }
 
@@ -511,44 +528,35 @@ func (s *BalanceServiceImpl) IsFriendSettled(ctx context.Context, me, other uuid
 	return true, nil
 }
 
-func (s *BalanceServiceImpl) convertTotals(ctx context.Context, totals []CurrencyTotal, defaultCurrency money.Currency) *ConvertedTotal {
+func (s *BalanceServiceImpl) convertTotals(ctx context.Context, cache *rates.Cache, totals []CurrencyTotal, defaultCurrency money.Currency) *ConvertedTotal {
 	converted := ConvertedTotal{Currency: defaultCurrency}
 	if len(totals) == 0 {
 		converted.RatesDate = s.now().Format(domainfx.RateDateLayout)
 		return &converted
 	}
 	ratesDate := ""
-	cache := make(map[money.Currency]domainfx.Rates, len(totals))
 	for _, total := range totals {
 		if total.Currency == defaultCurrency {
 			converted.OwedToMeMinor += total.OwedToMeMinor
 			converted.IOweMinor += total.IOweMinor
 			continue
 		}
-		rates, ok := cache[total.Currency]
-		if !ok {
-			if s.fxGateway == nil {
-				return nil
-			}
-			fetched, err := s.fxGateway.GetRates(ctx, total.Currency)
-			if err != nil {
-				return nil
-			}
-			rates = fetched
-			cache[total.Currency] = fetched
-		}
-		owed, err := rates.Convert(total.OwedToMeMinor, defaultCurrency)
+		table, err := cache.Table(ctx, total.Currency)
 		if err != nil {
 			return nil
 		}
-		owe, err := rates.Convert(total.IOweMinor, defaultCurrency)
+		owed, err := table.Convert(total.OwedToMeMinor, defaultCurrency)
+		if err != nil {
+			return nil
+		}
+		owe, err := table.Convert(total.IOweMinor, defaultCurrency)
 		if err != nil {
 			return nil
 		}
 		converted.OwedToMeMinor += owed
 		converted.IOweMinor += owe
-		if rates.Date > ratesDate {
-			ratesDate = rates.Date
+		if table.Date > ratesDate {
+			ratesDate = table.Date
 		}
 	}
 	if ratesDate == "" {
@@ -556,6 +564,40 @@ func (s *BalanceServiceImpl) convertTotals(ctx context.Context, totals []Currenc
 	}
 	converted.NetMinor = converted.OwedToMeMinor - converted.IOweMinor
 	converted.RatesDate = ratesDate
+	return &converted
+}
+
+// convertedRow is the row's balance in the default currency. It is nil when the
+// row holds nothing but the default currency, and nil when FX rates are
+// unavailable: a balance read never fails because of FX.
+func convertedRow(ctx context.Context, cache *rates.Cache, defaultCurrency money.Currency, balances []money.Money) *ConvertedBalances {
+	if !defaultCurrency.Valid() {
+		return nil
+	}
+	converted := ConvertedBalances{Currency: defaultCurrency}
+	foreign := false
+	for _, balance := range balances {
+		if balance.AmountMinor == 0 {
+			continue
+		}
+		if balance.Currency == defaultCurrency {
+			converted.AmountMinor += balance.AmountMinor
+			continue
+		}
+		foreign = true
+		result, err := cache.Convert(ctx, balance.AmountMinor, balance.Currency, defaultCurrency)
+		if err != nil {
+			return nil
+		}
+		converted.AmountMinor += result.AmountMinor
+		if result.RatesDate > converted.RatesDate {
+			converted.RatesDate = result.RatesDate
+		}
+	}
+	if !foreign {
+		return nil
+	}
+
 	return &converted
 }
 

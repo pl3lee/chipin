@@ -71,6 +71,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 	h := Handler{service: service, authService: authService}
 
 	moneyBody := map[string]any{"currency": "USD", "amount_minor": 4210}
+	convertedMoney := map[string]any{"currency": "USD", "amount_minor": 4210, "rates_date": "2026-11-19"}
 	person := map[string]any{
 		"id":             sharedapi.ExampleUserID,
 		"name":           "Sam Chen",
@@ -86,14 +87,14 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 			"converted": map[string]any{
 				"currency": "USD", "owed_to_me_minor": 4210, "i_owe_minor": 0, "net_minor": 4210, "rates_date": "2026-11-19",
 			},
-			"friends": []any{map[string]any{"person": person, "balances": []any{moneyBody}}},
-			"groups":  []any{map[string]any{"group_id": sharedapi.ExampleUserID, "balances": []any{moneyBody}}},
+			"friends": []any{map[string]any{"person": person, "balances": []any{moneyBody}, "converted": convertedMoney}},
+			"groups":  []any{map[string]any{"group_id": sharedapi.ExampleUserID, "balances": []any{moneyBody}, "converted": convertedMoney}},
 		},
 	}))
 	huma.Get(api, "/v1/groups/{groupId}/balances", h.groupBalances, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Parameters: map[string]any{"groupId": sharedapi.ExampleUserID},
 		Response: map[string]any{
-			"members": []any{map[string]any{"person": person, "balances": []any{moneyBody}}},
+			"members": []any{map[string]any{"person": person, "balances": []any{moneyBody}, "converted": convertedMoney}},
 			"debts": []any{map[string]any{
 				"from": person, "to": person, "currency": "USD", "amount_minor": 4210,
 			}},
@@ -106,9 +107,10 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 			"person":   person,
 			"balances": []any{moneyBody},
 			"groups": []any{map[string]any{
-				"group_id": sharedapi.ExampleUserID, "group_name": "Lisbon trip", "balances": []any{moneyBody},
+				"group_id": sharedapi.ExampleUserID, "group_name": "Lisbon trip", "balances": []any{moneyBody}, "converted": convertedMoney,
 			}},
-			"direct": []any{moneyBody},
+			"converted": convertedMoney,
+			"direct":    []any{moneyBody},
 		},
 	}))
 	huma.Get(api, "/v1/settle-up", h.settleUp, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
@@ -148,8 +150,9 @@ func (h Handler) groupBalances(ctx context.Context, input *GroupBalancesInput) (
 	}
 
 	result, balanceErr := h.service.GetGroupBalances(ctx, balanceservice.GroupBalancesInput{
-		GroupID:  groupID,
-		ViewerID: authenticated.User.ID,
+		GroupID:         groupID,
+		ViewerID:        authenticated.User.ID,
+		DefaultCurrency: money.Currency(authenticated.User.NormalizedDefaultCurrency()),
 	})
 	if balanceErr != nil {
 		return nil, mapError(ctx, balanceErr)
@@ -169,8 +172,9 @@ func (h Handler) friendBalance(ctx context.Context, input *FriendBalanceInput) (
 	}
 
 	result, balanceErr := h.service.GetFriendBalance(ctx, balanceservice.FriendBalanceInput{
-		Me:    authenticated.User.ID,
-		Other: personID,
+		Me:              authenticated.User.ID,
+		Other:           personID,
+		DefaultCurrency: money.Currency(authenticated.User.NormalizedDefaultCurrency()),
 	})
 	if balanceErr != nil {
 		return nil, mapError(ctx, balanceErr)

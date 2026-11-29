@@ -28,7 +28,7 @@ type Entry struct {
 }
 
 func (e Entry) IsExpense() bool {
-	return e.Kind != domainexpense.KindPayment
+	return e.Kind == domainexpense.KindExpense
 }
 
 // LedgerEntry is the entry as pure ledger math sees it, with the empty group

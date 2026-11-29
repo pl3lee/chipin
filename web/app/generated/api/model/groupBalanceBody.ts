@@ -5,8 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GroupBalanceBodyBalances } from './groupBalanceBodyBalances';
+import type { ConvertedBalancesBody } from './convertedBalancesBody';
 
 export interface GroupBalanceBody {
   balances: GroupBalanceBodyBalances;
+  converted?: ConvertedBalancesBody;
   group_id: string;
 }
