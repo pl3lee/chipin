@@ -53,9 +53,7 @@ export default function EditExpenseScreen() {
     <>
       <Stack.Screen
         options={{
-          gestureEnabled: false,
           headerShown: false,
-          presentation: "modal",
           title: "Edit expense",
         }}
       />

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Stack, useLocalSearchParams, useRouter } from "expo-router"
+import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, View } from "react-native"
 
@@ -109,56 +109,53 @@ export default function ConvertScreen() {
   }
 
   return (
-    <>
-      <Stack.Screen options={{ presentation: "modal" }} />
-      <Screen>
-        <ScreenHeader onBack={close} title="Convert balances" />
+    <Screen>
+      <ScreenHeader onBack={close} title="Convert balances" />
 
-        {loading ? (
-          <SkeletonList rows={3} />
-        ) : (
-          <CurrencyPicker
-            disabled={create.isPending}
-            label="Convert to"
-            onChange={(code) => {
-              setChosen(code)
-              setFailure(null)
-            }}
-            value={currency}
-          />
-        )}
-
-        {previewQuery.isLoading && !loading ? <SkeletonList rows={3} /> : null}
-
-        {previewQuery.error ? (
-          <AppText tone="owe" variant="small">
-            {describeError(previewQuery.error)}
-          </AppText>
-        ) : null}
-
-        {preview ? (
-          <View style={{ gap: 8 }}>
-            <AppText variant="heading">After converting</AppText>
-            <ConversionLegs legs={legs} meId={me?.id ?? ""} />
-            <AppText tone="muted" variant="small">
-              {ratesNote(preview.currency, preview.rates_date)}
-            </AppText>
-          </View>
-        ) : null}
-
-        {failure ? (
-          <AppText tone="owe" variant="small">
-            {failure}
-          </AppText>
-        ) : null}
-
-        <Button
-          disabled={preview === null || legs.length === 0}
-          label={`Convert to ${currency}`}
-          loading={create.isPending}
-          onPress={() => void confirm()}
+      {loading ? (
+        <SkeletonList rows={3} />
+      ) : (
+        <CurrencyPicker
+          disabled={create.isPending}
+          label="Convert to"
+          onChange={(code) => {
+            setChosen(code)
+            setFailure(null)
+          }}
+          value={currency}
         />
-      </Screen>
-    </>
+      )}
+
+      {previewQuery.isLoading && !loading ? <SkeletonList rows={3} /> : null}
+
+      {previewQuery.error ? (
+        <AppText tone="owe" variant="small">
+          {describeError(previewQuery.error)}
+        </AppText>
+      ) : null}
+
+      {preview ? (
+        <View style={{ gap: 8 }}>
+          <AppText variant="heading">After converting</AppText>
+          <ConversionLegs legs={legs} meId={me?.id ?? ""} />
+          <AppText tone="muted" variant="small">
+            {ratesNote(preview.currency, preview.rates_date)}
+          </AppText>
+        </View>
+      ) : null}
+
+      {failure ? (
+        <AppText tone="owe" variant="small">
+          {failure}
+        </AppText>
+      ) : null}
+
+      <Button
+        disabled={preview === null || legs.length === 0}
+        label={`Convert to ${currency}`}
+        loading={create.isPending}
+        onPress={() => void confirm()}
+      />
+    </Screen>
   )
 }

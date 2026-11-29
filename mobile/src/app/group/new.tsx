@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Stack, useRouter } from "expo-router"
+import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, Pressable, Switch, TextInput, View } from "react-native"
 
@@ -205,255 +205,252 @@ export default function NewGroupScreen() {
   }
 
   return (
-    <>
-      <Stack.Screen options={{ presentation: "modal" }} />
-      <Screen>
-        <ScreenHeader
-          right={
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => router.back()}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    <Screen>
+      <ScreenHeader
+        right={
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => router.back()}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          >
+            <AppText tone="accent" variant="heading">
+              Cancel
+            </AppText>
+          </Pressable>
+        }
+        title="New group"
+      />
+
+      <TextField
+        autoCapitalize="words"
+        autoFocus
+        error={nameError}
+        label="Name"
+        maxLength={80}
+        onChangeText={(value) => {
+          setName(value)
+          setNameError(null)
+        }}
+        placeholder="Maple Street"
+        value={name}
+      />
+
+      <View style={{ gap: 8 }}>
+        <AppText tone="muted" variant="small">
+          Kind
+        </AppText>
+        <GroupKindPicker onChange={setKind} value={kind} />
+      </View>
+
+      <View style={{ gap: 10 }}>
+        <AppText tone="muted" variant="small">
+          People
+        </AppText>
+
+        {allDrafts.map((draft, index) => {
+          const label = draftName(draft, myName)
+          const isMe = draft.type === "me"
+
+          return (
+            <View
+              key={draft.key}
+              style={{
+                borderTopColor: colors.border,
+                borderTopWidth: index === 0 ? 0 : 1,
+                gap: 8,
+                paddingTop: index === 0 ? 0 : 10,
+              }}
             >
-              <AppText tone="accent" variant="heading">
-                Cancel
-              </AppText>
-            </Pressable>
-          }
-          title="New group"
-        />
-
-        <TextField
-          autoCapitalize="words"
-          autoFocus
-          error={nameError}
-          label="Name"
-          maxLength={80}
-          onChangeText={(value) => {
-            setName(value)
-            setNameError(null)
-          }}
-          placeholder="Maple Street"
-          value={name}
-        />
-
-        <View style={{ gap: 8 }}>
-          <AppText tone="muted" variant="small">
-            Kind
-          </AppText>
-          <GroupKindPicker onChange={setKind} value={kind} />
-        </View>
-
-        <View style={{ gap: 10 }}>
-          <AppText tone="muted" variant="small">
-            People
-          </AppText>
-
-          {allDrafts.map((draft, index) => {
-            const label = draftName(draft, myName)
-            const isMe = draft.type === "me"
-
-            return (
               <View
-                key={draft.key}
-                style={{
-                  borderTopColor: colors.border,
-                  borderTopWidth: index === 0 ? 0 : 1,
-                  gap: 8,
-                  paddingTop: index === 0 ? 0 : 10,
-                }}
-              >
-                <View
-                  style={{
-                    alignItems: "center",
-                    flexDirection: "row",
-                    gap: 10,
-                  }}
-                >
-                  <Avatar
-                    id={draft.type === "me" ? (me?.id ?? "me") : draft.key}
-                    isPlaceholder={draft.type === "new"}
-                    name={label}
-                    size={32}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <AppText numberOfLines={1} variant="small">
-                      {label}
-                    </AppText>
-                    <AppText numberOfLines={1} tone="muted" variant="caption">
-                      {isMe
-                        ? "You are always a member"
-                        : draft.type === "person"
-                          ? draft.isPlaceholder
-                            ? "Placeholder"
-                            : "ChipIn member"
-                          : "New placeholder"}
-                    </AppText>
-                  </View>
-                  {isMe ? null : (
-                    <Pressable
-                      accessibilityLabel={`Remove ${label}`}
-                      accessibilityRole="button"
-                      hitSlop={8}
-                      onPress={() => removeDraft(draft.key)}
-                      style={({ pressed }) => ({
-                        opacity: pressed ? 0.6 : 1,
-                        paddingHorizontal: 8,
-                        paddingVertical: 6,
-                      })}
-                    >
-                      <AppText tone="muted" variant="small">
-                        Remove
-                      </AppText>
-                    </Pressable>
-                  )}
-                </View>
-
-                {draft.type === "new" ? (
-                  <TextField
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    label={`Email for ${draft.name} (optional)`}
-                    onChangeText={(value) =>
-                      setDrafts((current) =>
-                        current.map((entry) =>
-                          entry.key === draft.key && entry.type === "new"
-                            ? { ...entry, email: value }
-                            : entry
-                        )
-                      )
-                    }
-                    placeholder="them@example.com"
-                    value={draft.email}
-                  />
-                ) : null}
-              </View>
-            )
-          })}
-
-          <PersonSearch
-            excludeIds={drafts.flatMap((draft) =>
-              draft.type === "person" ? [draft.personId] : []
-            )}
-            inputLabel="Search people to add to the group"
-            onCreate={addPlaceholder}
-            onSelect={addPerson}
-          />
-          <AppText tone="muted" variant="caption">
-            You are always a member. New people become placeholders you can
-            invite later.
-          </AppText>
-        </View>
-
-        <CurrencyPicker onChange={setCurrency} value={selectedCurrency} />
-
-        <View style={{ gap: 10 }}>
-          <AppText tone="muted" variant="small">
-            Default split
-          </AppText>
-          <Segmented
-            onChange={setSplitMode}
-            options={[
-              { id: "equal", label: "Equal" },
-              { id: "weighted", label: "Weighted" },
-            ]}
-            value={splitMode}
-          />
-
-          {splitMode === "weighted" ? (
-            allDrafts.map((draft) => (
-              <View
-                key={draft.key}
                 style={{
                   alignItems: "center",
                   flexDirection: "row",
                   gap: 10,
                 }}
               >
-                <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
-                  {draftName(draft, myName)}
-                </AppText>
-                <AppText tone="muted" variant="caption">
-                  {formatPercent(previews.get(draft.key) ?? 0)}
-                </AppText>
-                <TextInput
-                  accessibilityLabel={`Default weight for ${draftName(draft, myName)}`}
-                  keyboardType="number-pad"
-                  maxLength={3}
-                  onChangeText={(value) =>
-                    setWeights((current) => ({
-                      ...current,
-                      [draft.key]: value,
-                    }))
-                  }
-                  selectionColor={colors.accent}
-                  style={{
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                    borderRadius: radii.control,
-                    borderWidth: 1,
-                    color: colors.ink,
-                    fontFamily: "GeistMono_400Regular",
-                    fontSize: 14,
-                    height: 40,
-                    paddingHorizontal: 8,
-                    textAlign: "right",
-                    width: 56,
-                  }}
-                  value={weights[draft.key] ?? "1"}
+                <Avatar
+                  id={draft.type === "me" ? (me?.id ?? "me") : draft.key}
+                  isPlaceholder={draft.type === "new"}
+                  name={label}
+                  size={32}
                 />
+                <View style={{ flex: 1 }}>
+                  <AppText numberOfLines={1} variant="small">
+                    {label}
+                  </AppText>
+                  <AppText numberOfLines={1} tone="muted" variant="caption">
+                    {isMe
+                      ? "You are always a member"
+                      : draft.type === "person"
+                        ? draft.isPlaceholder
+                          ? "Placeholder"
+                          : "ChipIn member"
+                        : "New placeholder"}
+                  </AppText>
+                </View>
+                {isMe ? null : (
+                  <Pressable
+                    accessibilityLabel={`Remove ${label}`}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => removeDraft(draft.key)}
+                    style={({ pressed }) => ({
+                      opacity: pressed ? 0.6 : 1,
+                      paddingHorizontal: 8,
+                      paddingVertical: 6,
+                    })}
+                  >
+                    <AppText tone="muted" variant="small">
+                      Remove
+                    </AppText>
+                  </Pressable>
+                )}
               </View>
-            ))
-          ) : (
-            <AppText tone="muted" variant="caption">
-              New expenses in this group start with equal shares.
-            </AppText>
+
+              {draft.type === "new" ? (
+                <TextField
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  label={`Email for ${draft.name} (optional)`}
+                  onChangeText={(value) =>
+                    setDrafts((current) =>
+                      current.map((entry) =>
+                        entry.key === draft.key && entry.type === "new"
+                          ? { ...entry, email: value }
+                          : entry
+                      )
+                    )
+                  }
+                  placeholder="them@example.com"
+                  value={draft.email}
+                />
+              ) : null}
+            </View>
+          )
+        })}
+
+        <PersonSearch
+          excludeIds={drafts.flatMap((draft) =>
+            draft.type === "person" ? [draft.personId] : []
           )}
+          inputLabel="Search people to add to the group"
+          onCreate={addPlaceholder}
+          onSelect={addPerson}
+        />
+        <AppText tone="muted" variant="caption">
+          You are always a member. New people become placeholders you can invite
+          later.
+        </AppText>
+      </View>
 
-          {invalidWeights ? (
-            <AppText tone="owe" variant="small">
-              Weights are positive whole numbers.
-            </AppText>
-          ) : null}
-        </View>
+      <CurrencyPicker onChange={setCurrency} value={selectedCurrency} />
 
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: 12,
-            justifyContent: "space-between",
-          }}
-        >
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="small">Simplify debts</AppText>
-            <AppText tone="muted" variant="caption">
-              Fewer transfers settle the whole group.
-            </AppText>
-          </View>
-          <Switch
-            accessibilityLabel="Simplify debts"
-            ios_backgroundColor={colors.cardAlt}
-            onValueChange={setSimplifyDebts}
-            thumbColor={simplifyDebts ? colors.accent : colors.card}
-            trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
-            value={simplifyDebts}
-          />
-        </View>
+      <View style={{ gap: 10 }}>
+        <AppText tone="muted" variant="small">
+          Default split
+        </AppText>
+        <Segmented
+          onChange={setSplitMode}
+          options={[
+            { id: "equal", label: "Equal" },
+            { id: "weighted", label: "Weighted" },
+          ]}
+          value={splitMode}
+        />
 
-        {formError ? (
+        {splitMode === "weighted" ? (
+          allDrafts.map((draft) => (
+            <View
+              key={draft.key}
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: 10,
+              }}
+            >
+              <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
+                {draftName(draft, myName)}
+              </AppText>
+              <AppText tone="muted" variant="caption">
+                {formatPercent(previews.get(draft.key) ?? 0)}
+              </AppText>
+              <TextInput
+                accessibilityLabel={`Default weight for ${draftName(draft, myName)}`}
+                keyboardType="number-pad"
+                maxLength={3}
+                onChangeText={(value) =>
+                  setWeights((current) => ({
+                    ...current,
+                    [draft.key]: value,
+                  }))
+                }
+                selectionColor={colors.accent}
+                style={{
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  borderRadius: radii.control,
+                  borderWidth: 1,
+                  color: colors.ink,
+                  fontFamily: "GeistMono_400Regular",
+                  fontSize: 14,
+                  height: 40,
+                  paddingHorizontal: 8,
+                  textAlign: "right",
+                  width: 56,
+                }}
+                value={weights[draft.key] ?? "1"}
+              />
+            </View>
+          ))
+        ) : (
+          <AppText tone="muted" variant="caption">
+            New expenses in this group start with equal shares.
+          </AppText>
+        )}
+
+        {invalidWeights ? (
           <AppText tone="owe" variant="small">
-            {formError}
+            Weights are positive whole numbers.
           </AppText>
         ) : null}
+      </View>
 
-        <Button
-          disabled={submitting || invalidWeights}
-          label={submitting ? "Creating…" : "Create group"}
-          onPress={() => void submit()}
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: 12,
+          justifyContent: "space-between",
+        }}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="small">Simplify debts</AppText>
+          <AppText tone="muted" variant="caption">
+            Fewer transfers settle the whole group.
+          </AppText>
+        </View>
+        <Switch
+          accessibilityLabel="Simplify debts"
+          ios_backgroundColor={colors.cardAlt}
+          onValueChange={setSimplifyDebts}
+          thumbColor={simplifyDebts ? colors.accent : colors.card}
+          trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
+          value={simplifyDebts}
         />
-      </Screen>
-    </>
+      </View>
+
+      {formError ? (
+        <AppText tone="owe" variant="small">
+          {formError}
+        </AppText>
+      ) : null}
+
+      <Button
+        disabled={submitting || invalidWeights}
+        label={submitting ? "Creating…" : "Create group"}
+        onPress={() => void submit()}
+      />
+    </Screen>
   )
 }

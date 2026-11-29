@@ -32,7 +32,6 @@ export default function SettleUpScreen() {
     <>
       <Stack.Screen
         options={{
-          presentation: "modal",
           title:
             single(params.paymentId) === null ? "Settle up" : "Edit payment",
         }}

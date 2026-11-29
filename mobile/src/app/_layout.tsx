@@ -107,20 +107,35 @@ function RootNavigator() {
             guard={session.origin !== null && session.token !== null}
           >
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="convert" />
+            <Stack.Screen name="convert" options={{ presentation: "modal" }} />
             <Stack.Screen name="conversion/[id]" />
             <Stack.Screen name="conversion/expense/[expenseId]" />
-            <Stack.Screen name="expense/new" />
+            <Stack.Screen
+              name="expense/new"
+              options={{ gestureEnabled: false, presentation: "modal" }}
+            />
             <Stack.Screen name="expense/[id]/index" />
-            <Stack.Screen name="expense/[id]/edit" />
+            <Stack.Screen
+              name="expense/[id]/edit"
+              options={{ gestureEnabled: false, presentation: "modal" }}
+            />
             <Stack.Screen name="expenses" />
             <Stack.Screen name="friend/[id]" />
-            <Stack.Screen name="settle-up" />
-            <Stack.Screen name="group/new" />
+            <Stack.Screen
+              name="settle-up"
+              options={{ presentation: "modal" }}
+            />
+            <Stack.Screen
+              name="group/new"
+              options={{ presentation: "modal" }}
+            />
             <Stack.Screen name="group/[id]/index" />
             <Stack.Screen name="group/[id]/balances" />
             <Stack.Screen name="group/[id]/settings" />
-            <Stack.Screen name="join/index" />
+            <Stack.Screen
+              name="join/index"
+              options={{ presentation: "modal" }}
+            />
             <Stack.Screen
               name="join/[token]"
               options={{ presentation: "card" }}

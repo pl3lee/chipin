@@ -141,9 +141,7 @@ export default function NewExpenseScreen() {
     <>
       <Stack.Screen
         options={{
-          gestureEnabled: false,
           headerShown: false,
-          presentation: "modal",
           title: duplicateOfId === null ? "Add expense" : "Duplicate expense",
         }}
       />
