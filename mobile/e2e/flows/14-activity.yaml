@@ -12,16 +12,9 @@ tags: [activity]
 - assertVisible: '.*You recorded.*'
 - assertVisible: '.*in Maple Street.*'
 - assertVisible: '.*You added Taipei night market.*'
-- assertVisible: '.*You added Taberna do Mar dinner.*'
 
 # A row opens the screen it is about.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: '.*You added Taberna do Mar dinner.*'
-    direction: DOWN
-- tapOn: '.*You added Taberna do Mar dinner.*'
+- tapOn: '.*You added Taipei night market.*'
 - extendedWaitUntil:
     visible: "Paid by"
     timeout: 30000

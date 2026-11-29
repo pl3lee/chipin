@@ -74,7 +74,7 @@ jobs:
       - name: Relax expo-modules-jsi to Swift 5
         run: |
           manifest=$(find node_modules/.pnpm -path '*expo-modules-jsi/apple/Package.swift' -print -quit)
-          sed -i 's/swiftLanguageModes: \[.v6\]/swiftLanguageModes: [.v5]/' "$manifest"
+          perl -pi -e 's/swiftLanguageModes: \[\.v6\]/swiftLanguageModes: [.v5]/' "$manifest"
           grep -n swiftLanguageModes: "$manifest"
 
       - name: Generate the native project

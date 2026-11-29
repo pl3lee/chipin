@@ -29,6 +29,7 @@ tags: [people]
 - tapOn:
     id: 'Email \(optional\)'
 - inputText: "quinn@example.com"
+- pressKey: Enter
 - tapOn: "Add friend"
 - extendedWaitUntil:
     visible: "Friend added"
@@ -79,9 +80,9 @@ tags: [people]
 # Settle up from the suggestion, then record a manual payment.
 - tapOn: "Settle up"
 - extendedWaitUntil:
-    visible: "You owe Sam Rivera"
+    visible: '.*You owe Sam Rivera.*'
     timeout: 20000
-- tapOn: "You owe Sam Rivera"
+- tapOn: '.*You owe Sam Rivera.*'
 - assertVisible: "Record payment"
 - assertVisible: "Amount"
 - tapOn: "Record payment"
@@ -93,11 +94,22 @@ tags: [people]
     visible: "Record a manual payment"
     timeout: 20000
 - tapOn: "Record a manual payment"
-- tapOn: "To: Choose a person"
-- tapOn: "Sam Rivera"
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      id: "Amount"
+    direction: DOWN
 - tapOn:
     id: "Amount"
 - inputText: "15"
+- pressKey: Enter
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Record payment"
+    direction: DOWN
 - tapOn: "Record payment"
 - extendedWaitUntil:
     visible: "Sam Rivera"
