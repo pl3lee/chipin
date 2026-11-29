@@ -48,6 +48,10 @@ deliberate exceptions:
   library.
 - **Agent claim page** — web only. An agent's sign-in link opens in a browser.
 - **Receipt camera and share sheet** — mobile only. The web app uploads files and copies links.
+- **Sign in with Apple** — iOS only. Apple's sheet is part of iOS and the entitlement ships with
+  the app, so Android shows the Google button alone and the web app uses Apple's own web flow.
+  The button appears only when `/v1/server` lists `apple` in `auth_providers`, which a server
+  does when it has the `APPLE_*` settings.
 - **Server choice** — mobile only. The web app is served by its own ChipIn server, so it has no
   address to choose and always talks to the one that served it. The app's connect screen, the
   `/v1/server` check and the default server per build have no web counterpart.

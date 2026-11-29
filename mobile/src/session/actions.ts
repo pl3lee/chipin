@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query"
+import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
 import * as WebBrowser from "expo-web-browser"
 
@@ -12,9 +13,12 @@ import {
   discoverServer,
   exchangeCodeForToken,
   fetchLocalBypassToken,
+  requestAppleSession,
   requestLogout,
+  SIGNUP_CLOSED_MESSAGE,
 } from "./api"
-import { createPkcePair, createState } from "./pkce"
+import { appleSignInRequest, isAppleSignInCancellation } from "./apple"
+import { createNonce, createPkcePair, createState } from "./pkce"
 import {
   adoptServer,
   adoptServerForSignIn,
@@ -28,9 +32,6 @@ import {
   markReady,
   persistToken,
 } from "./store"
-
-const SIGNUP_CLOSED_MESSAGE =
-  "This server is invite-only. Ask someone who uses it to add you by your email, or to send you an invite link."
 
 const singleParam = (value: string | string[] | undefined): string | null => {
   if (typeof value === "string") {
@@ -47,6 +48,7 @@ export type SessionActions = {
   connect: (input: string) => Promise<void>
   continueLocal: () => Promise<void>
   retry: () => Promise<void>
+  signInWithApple: () => Promise<void>
   signInWithGoogle: () => Promise<void>
   signOut: () => Promise<void>
 }
@@ -186,11 +188,48 @@ export const createSessionActions = ({
     markReady()
   }
 
+  // The native sheet proves the identity to Apple, and the server verifies the
+  // identity token it hands back before issuing the same session the Google
+  // handoff would.
+  const signInWithApple = async () => {
+    const origin = requireOrigin()
+    const nonce = await createNonce()
+
+    let credential: AppleAuthentication.AppleAuthenticationCredential
+    try {
+      credential = await AppleAuthentication.signInAsync({
+        nonce: nonce.hashed,
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      })
+    } catch (error) {
+      if (isAppleSignInCancellation(error)) {
+        return
+      }
+      throw error
+    }
+
+    const request = appleSignInRequest(credential, nonce.raw)
+    if (!request) {
+      throw new Error(
+        "Apple did not return a sign-in we can verify. Try again."
+      )
+    }
+
+    const token = await requestAppleSession(origin, request)
+    queryClient.clear()
+    await persistToken(token)
+    markReady()
+  }
+
   return {
     changeServer,
     connect,
     continueLocal,
     retry,
+    signInWithApple,
     signInWithGoogle,
     signOut,
   }

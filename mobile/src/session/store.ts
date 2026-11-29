@@ -6,11 +6,13 @@ const ORIGIN_KEY = "chipin.origin"
 const TOKEN_KEY = "chipin.sessionToken"
 const MODE_KEY = "chipin.signInMode"
 const SIGNUP_KEY = "chipin.signupMode"
+const PROVIDERS_KEY = "chipin.authProviders"
 const PENDING_INVITE_KEY = "chipin.pendingInvite"
 
 export type SessionPhase = "loading" | "ready" | "needs-sign-in"
 
 export type SessionState = {
+  authProviders: string[]
   message: string | null
   notice: string | null
   origin: string | null
@@ -22,6 +24,7 @@ export type SessionState = {
 }
 
 let state: SessionState = {
+  authProviders: [],
   message: null,
   notice: null,
   origin: null,
@@ -93,9 +96,14 @@ export const adoptServer = async (
     SecureStore.setItemAsync(ORIGIN_KEY, origin),
     SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
     SecureStore.setItemAsync(SIGNUP_KEY, discovery.signup),
+    SecureStore.setItemAsync(
+      PROVIDERS_KEY,
+      JSON.stringify(discovery.authProviders)
+    ),
     SecureStore.setItemAsync(TOKEN_KEY, token),
   ])
   update({
+    authProviders: discovery.authProviders,
     message: null,
     origin,
     phase: "ready",
@@ -113,9 +121,14 @@ export const adoptServerForSignIn = async (
     SecureStore.setItemAsync(ORIGIN_KEY, origin),
     SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
     SecureStore.setItemAsync(SIGNUP_KEY, discovery.signup),
+    SecureStore.setItemAsync(
+      PROVIDERS_KEY,
+      JSON.stringify(discovery.authProviders)
+    ),
     SecureStore.deleteItemAsync(TOKEN_KEY),
   ])
   update({
+    authProviders: discovery.authProviders,
     message: null,
     origin,
     phase: "needs-sign-in",
@@ -131,9 +144,11 @@ export const clearServer = async (): Promise<void> => {
     SecureStore.deleteItemAsync(TOKEN_KEY),
     SecureStore.deleteItemAsync(MODE_KEY),
     SecureStore.deleteItemAsync(SIGNUP_KEY),
+    SecureStore.deleteItemAsync(PROVIDERS_KEY),
     SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
   ])
   update({
+    authProviders: [],
     message: null,
     origin: null,
     pendingInvite: null,
@@ -182,6 +197,7 @@ export const bootstrapLocalSession = async (origin: string): Promise<void> => {
 let hydratePromise: Promise<void> | null = null
 
 type StoredSession = {
+  authProviders: string[] | null
   mode: DiscoveryMode | null
   origin: string | null
   pendingInvite: string | null
@@ -189,16 +205,36 @@ type StoredSession = {
   token: string | null
 }
 
+const readStoredProviders = (value: string | null): string[] | null => {
+  if (value === null) {
+    return null
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (entry): entry is string => typeof entry === "string" && entry !== ""
+        )
+      : null
+  } catch {
+    return null
+  }
+}
+
 const readStoredSession = async (): Promise<StoredSession> => {
-  const [origin, token, mode, signup, pendingInvite] = await Promise.all([
-    SecureStore.getItemAsync(ORIGIN_KEY),
-    SecureStore.getItemAsync(TOKEN_KEY),
-    SecureStore.getItemAsync(MODE_KEY),
-    SecureStore.getItemAsync(SIGNUP_KEY),
-    SecureStore.getItemAsync(PENDING_INVITE_KEY),
-  ])
+  const [origin, token, mode, signup, providers, pendingInvite] =
+    await Promise.all([
+      SecureStore.getItemAsync(ORIGIN_KEY),
+      SecureStore.getItemAsync(TOKEN_KEY),
+      SecureStore.getItemAsync(MODE_KEY),
+      SecureStore.getItemAsync(SIGNUP_KEY),
+      SecureStore.getItemAsync(PROVIDERS_KEY),
+      SecureStore.getItemAsync(PENDING_INVITE_KEY),
+    ])
 
   return {
+    authProviders: readStoredProviders(providers),
     mode: mode === "google" || mode === "local-bypass" ? mode : null,
     origin,
     pendingInvite,
@@ -224,6 +260,7 @@ const hydrate = async (): Promise<void> => {
   }
 
   update({
+    authProviders: stored.authProviders ?? [],
     origin: stored.origin,
     pendingInvite: state.pendingInvite ?? stored.pendingInvite,
     signIn: stored.mode,
@@ -237,15 +274,25 @@ const hydrate = async (): Promise<void> => {
   }
 
   let mode = stored.mode
-  if (!mode) {
+  // A session saved by an earlier version has no provider list yet, and the
+  // sign-in screen needs it to know whether to offer Sign in with Apple.
+  if (!mode || stored.authProviders === null) {
     try {
       const discovery = await discoverServer(stored.origin)
       mode = discovery.signIn
       await Promise.all([
         SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
         SecureStore.setItemAsync(SIGNUP_KEY, discovery.signup),
+        SecureStore.setItemAsync(
+          PROVIDERS_KEY,
+          JSON.stringify(discovery.authProviders)
+        ),
       ])
-      update({ signIn: discovery.signIn, signup: discovery.signup })
+      update({
+        authProviders: discovery.authProviders,
+        signIn: discovery.signIn,
+        signup: discovery.signup,
+      })
     } catch (error) {
       markNeedsSignIn({ message: describeSessionError(error) })
       return

@@ -2,6 +2,10 @@ import { Ionicons } from "@expo/vector-icons"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
 
+import {
+  AppleSignInButton,
+  useAppleSignInAvailable,
+} from "@/components/apple-sign-in-button"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { Screen } from "@/components/screen"
@@ -21,6 +25,8 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null)
   const origin = session.origin ?? ""
   const isLocal = session.signIn === "local-bypass"
+  const appleAvailable = useAppleSignInAvailable()
+  const showApple = appleAvailable && session.authProviders.includes("apple")
 
   const run = async (action: () => Promise<void>) => {
     if (busy) {
@@ -79,7 +85,9 @@ export default function SignInScreen() {
       ) : session.signIn === "google" ? (
         <View style={{ gap: 12 }}>
           <AppText tone="muted">
-            Sign in with the Google account you use for ChipIn.
+            {showApple
+              ? "Sign in with the Google or Apple account you use for ChipIn."
+              : "Sign in with the Google account you use for ChipIn."}
           </AppText>
           <Pressable
             accessibilityRole="button"
@@ -102,6 +110,12 @@ export default function SignInScreen() {
             <Ionicons color={colors.ink} name="logo-google" size={18} />
             <AppText variant="heading">Continue with Google</AppText>
           </Pressable>
+          {showApple ? (
+            <AppleSignInButton
+              busy={busy}
+              onPress={() => void run(actions.signInWithApple)}
+            />
+          ) : null}
         </View>
       ) : (
         <View style={{ gap: 12 }}>

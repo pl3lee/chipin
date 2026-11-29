@@ -1,9 +1,11 @@
 import type { SignupResponseBody } from "~/generated/api/model"
 import { env } from "~/lib/env.server"
+import { type AuthProvider, readServerInfo } from "~/lib/server-info.server"
 
 type SignupMode = SignupResponseBody["mode"]
 
 type DiscoveryBody = {
+  authProviders: AuthProvider[]
   service: "chipin"
   signIn: "google" | "local-bypass"
   signup: SignupMode
@@ -27,10 +29,16 @@ const readSignupMode = async (): Promise<SignupMode> => {
 }
 
 export const loader = async () => {
+  const [signup, serverInfo] = await Promise.all([
+    readSignupMode(),
+    readServerInfo(),
+  ])
+
   const body: DiscoveryBody = {
+    authProviders: serverInfo.authProviders,
     service: "chipin",
     signIn: env.localAuthBypass ? "local-bypass" : "google",
-    signup: await readSignupMode(),
+    signup,
   }
 
   return new Response(JSON.stringify(body), {

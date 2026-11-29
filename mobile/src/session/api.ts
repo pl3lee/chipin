@@ -1,10 +1,17 @@
 import type { SignupMode } from "@/lib/server-check"
 
+import type { AppleSignInRequest } from "./apple"
+import { readAppleSession } from "./apple"
+
 export type DiscoveryMode = "google" | "local-bypass"
 
 export type { SignupMode }
 
+export const SIGNUP_CLOSED_MESSAGE =
+  "This server is invite-only. Ask someone who uses it to add you by your email, or to send you an invite link."
+
 export type Discovery = {
+  authProviders: string[]
   service: "chipin"
   signIn: DiscoveryMode
   signup: SignupMode
@@ -54,12 +61,23 @@ const fetchWithTimeout = async (
   }
 }
 
+const readAuthProviders = (value: unknown): string[] => {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value.filter(
+    (entry): entry is string => typeof entry === "string" && entry !== ""
+  )
+}
+
 const parseDiscovery = (data: unknown): Discovery | null => {
   if (typeof data !== "object" || data === null) {
     return null
   }
 
   const record = data as {
+    authProviders?: unknown
     service?: unknown
     signIn?: unknown
     signup?: unknown
@@ -72,6 +90,7 @@ const parseDiscovery = (data: unknown): Discovery | null => {
   }
 
   return {
+    authProviders: readAuthProviders(record.authProviders),
     service: "chipin",
     signIn: record.signIn,
     signup: record.signup === "invited" ? "invited" : "open",
@@ -146,6 +165,37 @@ export const exchangeCodeForToken = async (
   }
 
   return data.sessionToken
+}
+
+// requestAppleSession hands the server what the native sheet returned, which
+// verifies the identity token and answers with the same kind of session the
+// Google handoff produces.
+export const requestAppleSession = async (
+  origin: string,
+  request: AppleSignInRequest
+): Promise<string> => {
+  const result = await fetchWithTimeout(`${origin}/v1/auth/apple/mobile`, {
+    body: JSON.stringify(request),
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    method: "POST",
+  })
+
+  if (!result.ok) {
+    throw result.error
+  }
+
+  const outcome = await readAppleSession(result.response)
+  switch (outcome.outcome) {
+    case "session":
+      return outcome.token
+    case "signup-closed":
+      throw new Error(SIGNUP_CLOSED_MESSAGE)
+    case "failed":
+      throw new Error("Apple sign-in failed. Try again.")
+  }
 }
 
 const extractBearerToken = (value: string | null): string | null => {
