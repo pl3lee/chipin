@@ -78,6 +78,16 @@ only the new screen has (`More group actions`, `Paid by`) after opening it.
 Each flow runs once. There is no retry: a flow that passes on a second try has a
 cause to find.
 
+### The iOS build
+
+CI compiles the native iOS app only when `ci/ios-native-key.sh` gives a new key:
+the Expo fingerprint, the lockfile, patches, plugins, app config, assets, build
+script, Xcode, the runner image and the default server. A compile uses ccache.
+With a known key, `ci/ios-repack.sh` puts the JS, assets and app config of the
+checkout into the cached app. `ci/ios-verify.sh` then fails the job unless the app
+holds the commit, assets and app config of the checkout, whichever way it was made.
+The `fresh_native` input of the workflow compiles even when the key is known.
+
 ### Not covered, and why
 
 - **Push notifications** are not sent by the harness: there is no APNs/FCM

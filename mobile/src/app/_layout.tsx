@@ -18,6 +18,7 @@ import { useEffect } from "react"
 import { useColorScheme } from "react-native"
 
 import { queryClient } from "@/api/query-client"
+import "@/lib/build-commit"
 import { LoadingScreen } from "@/components/skeleton"
 import { SessionProvider } from "@/session/provider"
 import { clearPendingInvite } from "@/session/store"

@@ -10,6 +10,11 @@ on:
         description: Comma-separated flow names, empty runs the whole suite
         required: false
         type: string
+      fresh_native:
+        description: Build the native iOS app even when a cached one matches
+        required: false
+        default: false
+        type: boolean
 
 # Runs queue instead of cancelling: a cancelled run is a wasted build.
 concurrency:
@@ -29,9 +34,8 @@ env:
   E2E_IOS_ORIGIN: http://127.0.0.1:15173
   E2E_ANDROID_ORIGIN: http://10.0.2.2:15173
 
-# The app is built once per platform and tested in shards: a JS change only
-# pays for the build when the app's inputs changed, and no job carries the whole
-# suite.
+# The app is built once per platform and tested in shards, so no job carries the
+# whole suite. On iOS a JS change goes into the native app that is already built.
 
 jobs:
   build-ios:
@@ -55,69 +59,120 @@ jobs:
           key: pods-${{ runner.os }}-${{ hashFiles('mobile/package.json') }}
           restore-keys: pods-${{ runner.os }}-
 
-      # Native inputs decide whether Xcode has to compile anything; the JS
-      # source rides along in the app key, so a JS-only change re-bundles into a
-      # warm DerivedData instead of starting from scratch.
-      - name: Cache the Xcode build directory
-        uses: actions/cache@v4
-        with:
-          path: mobile/.derived-data
-          key: derived-${{ runner.os }}-${{ hashFiles('mobile/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'mobile/app.config.ts', 'mobile/plugins/**', 'patches/**') }}
-          restore-keys: derived-${{ runner.os }}-
-
-      - name: Cache the built app
-        id: app
-        uses: actions/cache@v4
-        with:
-          path: mobile/.derived-data/Build/Products/Release-iphonesimulator/ChipIn.app
-          key: ios-${{ hashFiles('.github/workflows/e2e-mobile.yml', 'mobile/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'mobile/app.config.ts', 'mobile/plugins/**', 'patches/**', 'mobile/tsconfig.json', 'mobile/src/**', 'mobile/assets/**') }}
-
       # Expo's Swift package asks for Swift tools 6.2, so the image's default
       # Xcode 16 is too old; `patches/expo-modules-jsi@58.0.24.patch` carries
       # Expo's own fix for the concurrency error Xcode 26 reports.
       - name: Select Xcode
-        if: steps.app.outputs.cache-hit != 'true'
         run: |
           sudo xcode-select -s /Applications/Xcode_26.4.1.app
-          sudo xcodebuild -runFirstLaunch
           xcodebuild -version
 
       - name: Install dependencies
-        if: steps.app.outputs.cache-hit != 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Generate the native project
-        if: steps.app.outputs.cache-hit != 'true'
-        working-directory: mobile
-        env:
-          EXPO_PUBLIC_DEFAULT_SERVER_URL: ${{ env.E2E_IOS_ORIGIN }}
-        run: npx expo prebuild --clean --platform ios
+      - name: Name the native app and the commit
+        id: key
+        run: |
+          echo "EXPO_PUBLIC_DEFAULT_SERVER_URL=$E2E_IOS_ORIGIN" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_BUILD_COMMIT=chipin-build-commit:$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          key="$(EXPO_PUBLIC_DEFAULT_SERVER_URL="$E2E_IOS_ORIGIN" mobile/e2e/ci/ios-native-key.sh)"
+          echo "native=$key" >> "$GITHUB_OUTPUT"
+          echo "native app key: $key"
 
-      # The JS bundle embeds the same config, so the build sees the default
-      # server too, not just the native project.
-      - name: Build the app for the simulator
-        if: steps.app.outputs.cache-hit != 'true'
-        timeout-minutes: 40
-        working-directory: mobile/ios
+      - name: Restore the native app
+        id: native
+        if: inputs.fresh_native != true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: mobile/.native/ChipIn.app
+          key: ${{ steps.key.outputs.native }}
+
+      - name: Install ccache
+        if: steps.native.outputs.cache-hit != 'true'
         env:
-          EXPO_PUBLIC_DEFAULT_SERVER_URL: ${{ env.E2E_IOS_ORIGIN }}
+          CCACHE_RELEASE: 4.14.2
+          CCACHE_SHA256: cf240009630b605b775c7c5c7b7105a3b196c79f31af322c1557969aa28003fc
+        run: |
+          name="ccache-$CCACHE_RELEASE-darwin"
+          curl -fsSL -o "$RUNNER_TEMP/ccache.tar.gz" "https://github.com/ccache/ccache/releases/download/v$CCACHE_RELEASE/$name.tar.gz"
+          echo "$CCACHE_SHA256  $RUNNER_TEMP/ccache.tar.gz" | shasum -a 256 -c
+          mkdir -p "$RUNNER_TEMP/ccache-bin"
+          tar -xzf "$RUNNER_TEMP/ccache.tar.gz" -C "$RUNNER_TEMP/ccache-bin"
+          bin="$(dirname "$(find "$RUNNER_TEMP/ccache-bin" -type f -name ccache)")"
+          "$bin/ccache" --version | head -1
+          # Xcode does not pass CCACHE_* variables to the compiler wrapper, so
+          # the settings live in the file that the wrapper selects itself.
+          conf=mobile/node_modules/react-native/scripts/xcode/ccache.conf
+          cp "$conf" "$RUNNER_TEMP/ccache.conf"
+          {
+            echo
+            echo "cache_dir = $GITHUB_WORKSPACE/.ccache"
+            echo "base_dir = $GITHUB_WORKSPACE"
+            echo "hash_dir = false"
+            echo "compiler_check = content"
+            echo "max_size = 1G"
+          } >> "$RUNNER_TEMP/ccache.conf"
+          rm "$conf" && cp "$RUNNER_TEMP/ccache.conf" "$conf"
+          echo "CCACHE_CONFIGPATH=$RUNNER_TEMP/ccache.conf" >> "$GITHUB_ENV"
+          echo "USE_CCACHE=1" >> "$GITHUB_ENV"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Restore ccache
+        id: ccache
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .ccache
+          key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-ios-
+
+      - name: Build the native app
+        if: steps.native.outputs.cache-hit != 'true'
+        timeout-minutes: 40
         run: |
           started=$(date +%s)
-          xcodebuild \
-            -workspace ChipIn.xcworkspace \
-            -scheme ChipIn \
-            -configuration Release \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath ../.derived-data \
-            CODE_SIGN_IDENTITY=- \
-            ARCHS=arm64 \
-            build
-          echo "BUILD_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_STEP_SUMMARY"
+          sudo xcodebuild -runFirstLaunch
+          ccache --zero-stats
+          mobile/e2e/ci/ios-build.sh
+          echo "BUILD_SECONDS=$(( $(date +%s) - started ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p mobile/.native
+          ditto mobile/.derived-data/Build/Products/Release-iphonesimulator/ChipIn.app mobile/.native/ChipIn.app
+
+      - name: Show the ccache statistics
+        if: always() && steps.ccache.outcome == 'success'
+        run: ccache --show-stats --verbose
+
+      - name: Save ccache
+        if: always() && steps.ccache.outcome == 'success'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .ccache
+          key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save the native app
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: mobile/.native/ChipIn.app
+          key: ${{ steps.key.outputs.native }}
+
+      - name: Use the app that was just built
+        if: steps.native.outputs.cache-hit != 'true'
+        run: ditto mobile/.native/ChipIn.app "$RUNNER_TEMP/app/ChipIn.app"
+
+      - name: Put the JS of this commit into the native app
+        if: steps.native.outputs.cache-hit == 'true'
+        run: |
+          started=$(date +%s)
+          mobile/e2e/ci/ios-repack.sh mobile/.native/ChipIn.app "$RUNNER_TEMP/app/ChipIn.app"
+          echo "REPACK_SECONDS=$(( $(date +%s) - started ))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the app against the checkout
+        run: mobile/e2e/ci/ios-verify.sh "$RUNNER_TEMP/app/ChipIn.app"
 
       - name: Package the app
         run: |
-          cd mobile/.derived-data/Build/Products/Release-iphonesimulator
+          cd "$RUNNER_TEMP/app"
           ditto -c -k --sequesterRsrc --keepParent ChipIn.app "$RUNNER_TEMP/ios-app.zip"
 
       - uses: actions/upload-artifact@v4
