@@ -132,6 +132,7 @@ export function GroupBalances({
                     gap: 12,
                     paddingVertical: 10,
                   }}
+                  testID="member-balance"
                 >
                   <Avatar
                     id={member.person.id}
@@ -186,6 +187,7 @@ export function GroupBalances({
                       flexDirection: "row",
                       gap: 8,
                     }}
+                    testID="debt-line"
                   >
                     <AppText
                       numberOfLines={2}

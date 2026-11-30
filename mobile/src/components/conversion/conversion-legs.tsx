@@ -27,6 +27,7 @@ export function ConversionLegs({
               gap: 12,
               paddingVertical: 10,
             }}
+            testID="conversion-leg"
           >
             <Avatar
               id={leg.person.id}

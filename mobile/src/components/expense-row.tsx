@@ -103,6 +103,7 @@ export function ExpenseRow({
         paddingHorizontal: 14,
         paddingVertical: 14,
       })}
+      testID="expense-row"
     >
       <CategoryIcon category={icon} />
       <View style={{ flex: 1, gap: 3 }}>

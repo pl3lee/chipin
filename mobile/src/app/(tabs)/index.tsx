@@ -178,6 +178,7 @@ function PersonRow({
           gap: 12,
           opacity: pressed ? 0.65 : 1,
         })}
+        testID="balance-row"
       >
         <Avatar
           id={entry.person.id}

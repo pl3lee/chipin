@@ -48,6 +48,7 @@ const GroupRow = ({
         paddingHorizontal: 14,
         paddingVertical: 12,
       })}
+      testID="group-row"
     >
       <GroupKindIcon kind={group.kind} />
       <View style={{ flex: 1, gap: 2 }}>

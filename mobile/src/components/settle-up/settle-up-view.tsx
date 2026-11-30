@@ -348,6 +348,7 @@ function SettleUpForm({
                   paddingHorizontal: 12,
                   paddingVertical: 10,
                 })}
+                testID="suggestion-row"
               >
                 <Avatar
                   id={other.id}

@@ -119,6 +119,7 @@ export function SplitPanel({
                 minHeight: 48,
                 opacity: isIncluded ? 1 : 0.55,
               }}
+              testID="split-row"
             >
               <Pressable
                 accessibilityLabel={`Split with ${displayName(person, meId, "person")}`}

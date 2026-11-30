@@ -37,6 +37,7 @@ export function PersonRow({
         paddingHorizontal: 14,
         paddingVertical: 12,
       })}
+      testID="friend-row"
     >
       <Avatar
         id={person.id}

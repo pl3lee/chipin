@@ -15,7 +15,10 @@ export function PersonLine({
   trailing: ReactNode
 }) {
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+    <View
+      style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+      testID="person-line"
+    >
       <Avatar
         id={person.id}
         isPlaceholder={person.is_placeholder}
