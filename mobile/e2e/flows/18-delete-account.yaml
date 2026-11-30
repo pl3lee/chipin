@@ -15,6 +15,7 @@ tags: [account]
     timeout: 20000
 - tapOn:
     id: "Name"
+- runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "Wren Diaz"
 - pressKey: Enter
 - tapOn: "Add friend"

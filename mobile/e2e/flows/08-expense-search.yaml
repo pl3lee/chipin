@@ -16,6 +16,7 @@ tags: [expenses]
 
 # Free text search.
 - tapOn: "Search expenses"
+- runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "Rent"
 - pressKey: Enter
 - runFlow:

@@ -100,6 +100,7 @@ tags: [expenses]
     env:
       TARGET: "Add a comment"
 - tapOn: "Add a comment"
+- runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "Split after the trip"
 - pressKey: Enter
 - extendedWaitUntil:

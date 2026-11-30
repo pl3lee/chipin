@@ -17,6 +17,7 @@ tags: [groups]
 # Rename the group, change its kind and its default currency, in one save.
 - tapOn:
     id: "Name"
+- runFlow: ../subflows/warm-keyboard.yaml
 - eraseText: 60
 - eraseText: 60
 - inputText: "Sunday dinners"

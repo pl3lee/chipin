@@ -49,6 +49,7 @@ tags: [join]
     timeout: 20000
 - tapOn:
     id: "Invite link or token"
+- runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "${INVITE_TOKEN}"
 - pressKey: Enter
 - waitForAnimationToEnd

@@ -49,6 +49,7 @@ tags: [people]
     timeout: 20000
 - tapOn:
     id: "Name"
+- runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "Quinn Park"
 - pressKey: Enter
 - tapOn:

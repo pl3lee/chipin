@@ -65,14 +65,6 @@ tags: [join]
 - extendedWaitUntil:
     visible: "You are always a member|Name"
     timeout: 20000
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Create group"
-- runFlow:
-    file: ../subflows/top.yaml
-    env:
-      TARGET: "Cancel"
 - tapOn: "Cancel"
 - extendedWaitUntil:
     visible: "Join a group"
@@ -100,6 +92,7 @@ tags: [join]
     timeout: 20000
 - tapOn:
     id: "Invite link or token"
+- runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "${PASTE_TOKEN}"
 - pressKey: Enter
 - waitForAnimationToEnd

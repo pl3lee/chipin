@@ -27,6 +27,7 @@ tags: [connect]
 # A server that does not answer keeps the person on this screen with a reason.
 - tapOn:
     id: "Server address"
+- runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "http://127.0.0.1:1"
 - pressKey: Enter
 - tapOn:

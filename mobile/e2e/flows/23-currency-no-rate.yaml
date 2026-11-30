@@ -14,7 +14,7 @@ tags: [currency]
     visible: "Direct: owes you CA[$]200[.]00"
     timeout: 20000
 - tapOn: "More actions"
-- tapOn: "([-], )?Convert direct balance to one currency"
+- tapOn: "(., )?Convert direct balance to one currency"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
@@ -25,9 +25,10 @@ tags: [currency]
     visible: "Search currencies"
     timeout: 20000
 - tapOn: "Search currencies"
+- runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "GBP"
 - pressKey: Enter
-- tapOn: "GBP(, British Pound)?"
+- tapOn: "(GBP, )?British Pound"
 - extendedWaitUntil:
     visible: "ChipIn has no exchange rate for GBP, so it cannot convert these balances[.]"
     timeout: 20000
@@ -42,7 +43,7 @@ tags: [currency]
 
 # The undo in the confirmation puts the direct balance back.
 - tapOn: "More actions"
-- tapOn: "([-], )?Convert direct balance to one currency"
+- tapOn: "(., )?Convert direct balance to one currency"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
@@ -57,7 +58,7 @@ tags: [currency]
 
 # A kept conversion can be undone and restored from its detail screen.
 - tapOn: "More actions"
-- tapOn: "([-], )?Convert direct balance to one currency"
+- tapOn: "(., )?Convert direct balance to one currency"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000

@@ -57,7 +57,9 @@ tags: [settings]
       - extendedWaitUntil:
           visible: "splitwise(, .*|[.]csv.*)?"
           timeout: 20000
-      - tapOn: "splitwise(, .*|[.]csv.*)?"
+      - waitForAnimationToEnd
+      - tapOn:
+          id: "splitwise, csv"
 
 # The preview matches columns to members by name. One column has another name,
 # and one person is new.

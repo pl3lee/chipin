@@ -10,4 +10,5 @@ appId: app.chipin.mobile
     visible: "What was it for[?]"
     timeout: 30000
 - tapOn: "Description"
+- runFlow: warm-keyboard.yaml
 - inputText: "${TITLE}"
