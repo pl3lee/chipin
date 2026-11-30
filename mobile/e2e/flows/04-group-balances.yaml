@@ -5,12 +5,12 @@ tags: [groups]
 - runFlow: ../subflows/boot.yaml
 - tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 45000
-- tapOn: "Lisbon trip"
+- tapOn: ".*Lisbon trip.*"
 
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 20000
 - assertVisible: "Trip · 5 people"
 - assertVisible: '.*Alex Chen owes you €127.73.*'
@@ -58,9 +58,9 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "New group"
     timeout: 30000
-- tapOn: "Maple Street"
+- tapOn: ".*Maple Street.*"
 - extendedWaitUntil:
-    visible: "Maple Street"
+    visible: ".*Maple Street.*"
     timeout: 20000
 - tapOn: "More group actions"
 - tapOn: "Balances & totals"

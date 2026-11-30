@@ -5,9 +5,9 @@ tags: [expenses]
 - runFlow: ../subflows/boot.yaml
 - tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 45000
-- tapOn: "Sunday suppers"
+- tapOn: ".*Sunday suppers.*"
 - extendedWaitUntil:
     visible: "Add expense"
     timeout: 30000

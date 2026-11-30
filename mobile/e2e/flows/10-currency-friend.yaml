@@ -5,11 +5,11 @@ tags: [currency]
 - runFlow: ../subflows/boot.yaml
 - tapOn: '(.*, )?Friends(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Alex Chen"
+    visible: ".*Alex Chen.*"
     timeout: 45000
-- tapOn: "Alex Chen"
+- tapOn: ".*Alex Chen.*"
 - extendedWaitUntil:
-    visible: "Alex Chen"
+    visible: ".*Alex Chen.*"
     timeout: 20000
 - assertVisible: '.*CA\$200.00.*'
 - assertVisible: '.*€127.73.*'
@@ -28,7 +28,7 @@ tags: [currency]
     timeout: 20000
 - tapOn: "Done"
 - extendedWaitUntil:
-    visible: "Alex Chen"
+    visible: ".*Alex Chen.*"
     timeout: 20000
 
 # The balances and the rows that held them now read in USD.

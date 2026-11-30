@@ -5,11 +5,11 @@ tags: [groups]
 - runFlow: ../subflows/boot.yaml
 - tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 45000
-- tapOn: "Sunday suppers"
+- tapOn: ".*Sunday suppers.*"
 - extendedWaitUntil:
-    visible: "Sunday suppers"
+    visible: ".*Sunday suppers.*"
     timeout: 20000
 - tapOn: "More group actions"
 - tapOn: "Settings"

@@ -13,14 +13,14 @@ tags: [expenses]
     centerElement: true
     speed: 80
     element:
-      text: "Rent"
+      text: '.*Rent(,.*|$)'
     direction: DOWN
 
 # Free text search.
 - tapOn: "Search expenses"
 - inputText: "Rent"
 - extendedWaitUntil:
-    visible: "Rent"
+    visible: '.*Rent(,.*|$)'
     timeout: 20000
 - assertNotVisible: "Coffee table"
 - tapOn: "Clear search"
@@ -31,24 +31,24 @@ tags: [expenses]
     visible: "Filters"
     timeout: 20000
 - tapOn: "Group: All groups"
-- tapOn: "Maple Street"
+- tapOn: ".*Maple Street.*"
 - assertVisible: "Group: Maple Street"
 - tapOn: "Done"
 - extendedWaitUntil:
     visible: "Remove Maple Street filter"
     timeout: 20000
-- assertNotVisible: "Taberna do Mar dinner"
+- assertNotVisible: ".*Taberna do Mar dinner.*"
 - tapOn: "Remove Maple Street filter"
 
 # Person filter.
 - tapOn: "Filters"
 - tapOn: "Person: Anyone"
-- tapOn: "Sam Rivera"
+- tapOn: ".*Sam Rivera.*"
 - tapOn: "Done"
 - extendedWaitUntil:
     visible: "Remove with Sam Rivera filter"
     timeout: 20000
-- assertVisible: "Time Out Market lunch"
+- assertVisible: ".*Time Out Market lunch.*"
 - tapOn: "Remove with Sam Rivera filter"
 
 # Category filter.
@@ -59,7 +59,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Remove Rent filter"
     timeout: 20000
-- assertVisible: "Rent"
+- assertVisible: '.*Rent(,.*|$)'
 - tapOn: "Remove Rent filter"
 
 # Kind: payments only, then conversions only.
@@ -71,7 +71,7 @@ tags: [expenses]
     visible: "Remove Payments filter"
     timeout: 20000
 - assertVisible: '.*You paid Alex Chen \$120\.00.*'
-- assertNotVisible: "Taberna do Mar dinner"
+- assertNotVisible: ".*Taberna do Mar dinner.*"
 - tapOn: "Remove Payments filter"
 
 # Dates: a from date narrows the list, and the chip says so.
@@ -103,4 +103,4 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Remove includes deleted filter"
     timeout: 20000
-- assertVisible: "Renters insurance"
+- assertVisible: ".*Renters insurance.*"

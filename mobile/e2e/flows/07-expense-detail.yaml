@@ -5,27 +5,27 @@ tags: [expenses]
 - runFlow: ../subflows/boot.yaml
 - tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 45000
-- tapOn: "Lisbon trip"
+- tapOn: ".*Lisbon trip.*"
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 20000
 - scrollUntilVisible:
     centerElement: true
     speed: 80
     element:
-      text: "Taberna do Mar dinner"
+      text: ".*Taberna do Mar dinner.*"
     direction: DOWN
-- tapOn: "Taberna do Mar dinner"
+- tapOn: ".*Taberna do Mar dinner.*"
 
 # The summary, payer, shares, itemized lines and notes of one expense.
 - extendedWaitUntil:
-    visible: "Taberna do Mar dinner"
+    visible: ".*Taberna do Mar dinner.*"
     timeout: 20000
 - assertVisible: '.*€81.40.*'
 - assertVisible: "Paid by"
-- assertVisible: "Alex Chen"
+- assertVisible: ".*Alex Chen.*"
 - assertVisible: "Split"
 - assertVisible: "Items"
 - scrollUntilVisible:
@@ -79,9 +79,9 @@ tags: [expenses]
     timeout: 20000
 - tapOn: "Undo"
 - extendedWaitUntil:
-    visible: "Taberna do Mar dinner"
+    visible: ".*Taberna do Mar dinner.*"
     timeout: 20000
-- tapOn: "Taberna do Mar dinner"
+- tapOn: ".*Taberna do Mar dinner.*"
 - extendedWaitUntil:
     visible: "Paid by"
     timeout: 20000
@@ -90,17 +90,17 @@ tags: [expenses]
 
 # Two payers are listed with what each of them paid.
 - extendedWaitUntil:
-    visible: "Taberna do Mar dinner"
+    visible: ".*Taberna do Mar dinner.*"
     timeout: 20000
 - scrollUntilVisible:
     centerElement: true
     speed: 80
     element:
-      text: "Time Out Market lunch"
+      text: ".*Time Out Market lunch.*"
     direction: DOWN
-- tapOn: "Time Out Market lunch"
+- tapOn: ".*Time Out Market lunch.*"
 - extendedWaitUntil:
-    visible: "Time Out Market lunch"
+    visible: ".*Time Out Market lunch.*"
     timeout: 20000
 - assertVisible: "Paid by"
 - assertVisible: '.*€50.00.*'

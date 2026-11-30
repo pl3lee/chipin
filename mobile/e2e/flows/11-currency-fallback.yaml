@@ -5,11 +5,11 @@ tags: [currency]
 - runFlow: ../subflows/boot.yaml
 - tapOn: '(.*, )?Friends(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Priya Nair"
+    visible: ".*Priya Nair.*"
     timeout: 45000
-- tapOn: "Priya Nair"
+- tapOn: ".*Priya Nair.*"
 - extendedWaitUntil:
-    visible: "Priya Nair"
+    visible: ".*Priya Nair.*"
     timeout: 20000
 
 # Priya's balance is held in yen and Taiwan dollars; the first provider has no
@@ -30,7 +30,7 @@ tags: [currency]
     timeout: 20000
 - tapOn: "Done"
 - extendedWaitUntil:
-    visible: "Priya Nair"
+    visible: ".*Priya Nair.*"
     timeout: 20000
 
 # ¥2,400 plus NT$480.00 is $30.00 at the stub's rates.

@@ -11,10 +11,10 @@ tags: [home]
 - assertVisible: '.*Converted at rates of Jan 15, 2026.*'
 
 # Every friend with a balance, largest first, in each currency they hold.
-- assertVisible: "Alex Chen"
-- assertVisible: "Sam Rivera"
-- assertVisible: "Priya Nair"
-- assertVisible: "Jordan Blake"
+- assertVisible: ".*Alex Chen.*"
+- assertVisible: ".*Sam Rivera.*"
+- assertVisible: ".*Priya Nair.*"
+- assertVisible: ".*Jordan Blake.*"
 - assertVisible: '.*CA\$200\.00.*'
 - assertVisible: '.*127\.73.*'
 - assertVisible: '.*780\.31.*'
@@ -30,7 +30,7 @@ tags: [home]
     visible: "Settle up"
     timeout: 20000
 - assertVisible: '.*780\.31.*'
-- assertVisible: "Maple Street"
+- assertVisible: ".*Maple Street.*"
 - assertVisible: "Record a manual payment"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
@@ -38,7 +38,7 @@ tags: [home]
     timeout: 20000
 
 # A row opens the person behind it.
-- tapOn: "Alex Chen"
+- tapOn: ".*Alex Chen.*"
 - extendedWaitUntil:
     visible: "Settle up"
     timeout: 20000
@@ -57,5 +57,5 @@ tags: [home]
       text: "Show 1 settled friend"
     direction: DOWN
 - tapOn: "Show 1 settled friend"
-- assertVisible: "Grandma"
+- assertVisible: ".*Grandma.*"
 - assertVisible: "Hide settled friends"

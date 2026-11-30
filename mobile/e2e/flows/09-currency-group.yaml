@@ -7,11 +7,11 @@ tags: [currency]
 # A group with balances in two currencies first: one expense in EUR in a USD group.
 - tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 45000
-- tapOn: "Maple Street"
+- tapOn: ".*Maple Street.*"
 - extendedWaitUntil:
-    visible: "Maple Street"
+    visible: ".*Maple Street.*"
     timeout: 20000
 - tapOn: "Add expense"
 - extendedWaitUntil:
@@ -30,7 +30,7 @@ tags: [currency]
 - pressKey: Enter
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "Lisbon print shop"
+    visible: ".*Lisbon print shop.*"
     timeout: 20000
 
 # Converting the group's balances: preview, then confirm.
@@ -69,17 +69,17 @@ tags: [currency]
     timeout: 20000
 - tapOn: "Done"
 - extendedWaitUntil:
-    visible: "Maple Street"
+    visible: ".*Maple Street.*"
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Maple Street"
+    visible: ".*Maple Street.*"
     timeout: 20000
 - tapOn: "More group actions"
 - tapOn: "Balances & totals"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Maple Street"
+    visible: ".*Maple Street.*"
     timeout: 20000
 - scrollUntilVisible:
     centerElement: true
@@ -110,7 +110,7 @@ tags: [currency]
 # The conversion also shows up in activity.
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Maple Street"
+    visible: ".*Maple Street.*"
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:

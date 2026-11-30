@@ -5,11 +5,11 @@ tags: [settings]
 - runFlow: ../subflows/boot.yaml
 - tapOn: '(.*, )?Settings(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Dev User"
+    visible: ".*Dev User.*"
     timeout: 45000
 
 # Profile: the name and the default currency every new expense starts in.
-- tapOn: "Dev User"
+- tapOn: ".*Dev User.*"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 20000

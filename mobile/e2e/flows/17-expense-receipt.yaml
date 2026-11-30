@@ -5,11 +5,11 @@ tags: [expenses]
 - runFlow: ../subflows/boot.yaml
 - tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 45000
-- tapOn: "Maple Street"
+- tapOn: ".*Maple Street.*"
 - extendedWaitUntil:
-    visible: "Maple Street"
+    visible: ".*Maple Street.*"
     timeout: 20000
 - tapOn: "Add expense"
 - extendedWaitUntil:
@@ -66,9 +66,9 @@ tags: [expenses]
     direction: DOWN
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "Hardware store"
+    visible: ".*Hardware store.*"
     timeout: 30000
-- tapOn: "Hardware store"
+- tapOn: ".*Hardware store.*"
 - extendedWaitUntil:
     visible: "Receipt"
     timeout: 30000

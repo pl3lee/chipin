@@ -47,6 +47,18 @@ platform, so one slow flow does not hold the rest. Every flow runs under a
 hard timeout, and a run that passes its budget fails with its screenshots,
 hierarchies and logs uploaded.
 
+The CI build bakes the harness origin in as the app's default server
+(`EXPO_PUBLIC_DEFAULT_SERVER_URL`), so a run starts on the connect screen with
+"Continue" already pointing at the stack, the way a release build points at
+getchipin.app. A local run without that variable types the address instead;
+`subflows/connect.yaml` handles both.
+
+Android and iOS expose the same React Native views differently: a tappable row
+is one merged accessibility label on iOS ("Lisbon trip, 5 people, You are owed
+€127.73") and separate text nodes on Android. Assertions on a row therefore
+match it as a regex (`.*Lisbon trip.*`), and anything that must not drift — an
+amount, a name — stays spelled out inside that regex.
+
 ### Not covered, and why
 
 - **Push notifications** are not sent by the harness: there is no APNs/FCM

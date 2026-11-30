@@ -7,25 +7,25 @@ tags: [dark]
 # Home in dark appearance.
 - assertVisible: "Home"
 - assertVisible: '.*Overall, you.*'
-- assertVisible: "Alex Chen"
+- assertVisible: ".*Alex Chen.*"
 - takeScreenshot: dark-home
 
 # A group in dark appearance.
 - tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 45000
-- tapOn: "Lisbon trip"
+- tapOn: ".*Lisbon trip.*"
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 20000
 - assertVisible: "Add expense"
 - takeScreenshot: dark-group
 
 # An expense detail in dark appearance.
-- tapOn: "Uber to the airport"
+- tapOn: ".*Uber to the airport.*"
 - extendedWaitUntil:
-    visible: "Uber to the airport"
+    visible: ".*Uber to the airport.*"
     timeout: 20000
 - assertVisible: "Paid by"
 - takeScreenshot: dark-expense

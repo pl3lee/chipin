@@ -7,14 +7,20 @@ tags: [join]
 # A deep link opens the invite in the app. Dev is already in this group, so the
 # screen says so and offers the group instead of a second join.
 - openLink: "chipin://join/${INVITE_TOKEN}"
+# iOS asks before it hands a link to an app.
+- runFlow:
+    when:
+      visible: 'Open in .ChipIn.?'
+    commands:
+      - tapOn: "Open"
 - extendedWaitUntil:
-    visible: 'Join .*'
+    visible: ".*Join Sunday suppers.*"
     timeout: 30000
 - assertVisible: "You are already a member of Sunday suppers."
 - assertVisible: "Open Sunday suppers"
 - tapOn: "Open Sunday suppers"
 - extendedWaitUntil:
-    visible: "Sunday suppers"
+    visible: ".*Sunday suppers.*"
     timeout: 20000
 - assertVisible: "Add expense"
 
@@ -22,7 +28,7 @@ tags: [join]
 - runFlow: ../subflows/back.yaml
 - tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 45000
 - tapOn: "Join a group"
 - extendedWaitUntil:

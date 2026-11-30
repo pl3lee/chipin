@@ -5,14 +5,14 @@ tags: [groups]
 - runFlow: ../subflows/boot.yaml
 - tapOn: '(.*, )?Groups(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 45000
 
 - extendedWaitUntil:
-    visible: "Lisbon trip"
+    visible: ".*Lisbon trip.*"
     timeout: 20000
-- assertVisible: "Maple Street"
-- assertVisible: "Sunday suppers"
+- assertVisible: ".*Maple Street.*"
+- assertVisible: ".*Sunday suppers.*"
 - assertVisible: '.*€127\.73.*'
 - assertVisible: '.*\$780\.31.*'
 - assertVisible: '.*\$386\.21.*'
@@ -30,9 +30,9 @@ tags: [groups]
 - tapOn: "Search people to add to the group"
 - inputText: "Zoe"
 - extendedWaitUntil:
-    visible: "new placeholder"
+    visible: ".*new placeholder.*"
     timeout: 20000
-- tapOn: "new placeholder"
+- tapOn: ".*new placeholder.*"
 - assertVisible: "Remove Zoe"
 - hideKeyboard
 - scrollUntilVisible:
@@ -69,7 +69,7 @@ tags: [groups]
 
 # Creating a group lands on the group's own screen.
 - extendedWaitUntil:
-    visible: "Beach house"
+    visible: ".*Beach house.*"
     timeout: 30000
 - assertVisible: "Trip · 2 people"
 - assertVisible: "No expenses yet."
@@ -86,9 +86,9 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "Groups"
     timeout: 20000
-- tapOn: "Beach house"
+- tapOn: ".*Beach house.*"
 - extendedWaitUntil:
-    visible: "Beach house"
+    visible: ".*Beach house.*"
     timeout: 20000
 - tapOn: "More group actions"
 - tapOn: "Settings"
@@ -108,4 +108,4 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "Groups"
     timeout: 20000
-- assertNotVisible: "Beach house"
+- assertNotVisible: ".*Beach house.*"
