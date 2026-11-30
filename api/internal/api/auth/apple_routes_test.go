@@ -142,6 +142,26 @@ func TestAppleAppSignInMapsItsFailures(t *testing.T) {
 			},
 		},
 		{
+			name: "authorization code refused by Apple",
+			err:  applegateway.ErrInvalidGrant,
+			want: sharedapi.ErrorModel{
+				Detail: "invalid apple sign-in",
+				Key:    sharedapi.ErrorKeyInvalidCredentials,
+				Status: http.StatusUnauthorized,
+				Title:  "Unauthorized",
+			},
+		},
+		{
+			name: "provider failure",
+			err:  applegateway.ErrProviderFailure,
+			want: sharedapi.ErrorModel{
+				Detail: "Internal Server Error",
+				Key:    sharedapi.ErrorKeyInternalError,
+				Status: http.StatusInternalServerError,
+				Title:  "Internal Server Error",
+			},
+		},
+		{
 			name: "unexpected infrastructure failure",
 			err:  errors.New("database unavailable"),
 			want: sharedapi.ErrorModel{

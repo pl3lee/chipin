@@ -260,7 +260,7 @@ type tokenResponse struct {
 
 func (c *Client) exchangeCode(ctx context.Context, clientID string, redirectURI string, code string) (tokenResponse, error) {
 	if strings.TrimSpace(code) == "" {
-		return tokenResponse{}, fmt.Errorf("%w: empty authorization code", ErrProviderFailure)
+		return tokenResponse{}, fmt.Errorf("%w: empty authorization code", ErrInvalidGrant)
 	}
 
 	secret, err := c.clientSecret(clientID)
@@ -292,6 +292,9 @@ func (c *Client) exchangeCode(ctx context.Context, clientID string, redirectURI 
 	var exchanged tokenResponse
 	if unmarshalErr := json.Unmarshal(body, &exchanged); unmarshalErr != nil {
 		return tokenResponse{}, fmt.Errorf("%w: decode token response: %w", ErrProviderFailure, unmarshalErr)
+	}
+	if response.StatusCode == http.StatusBadRequest && exchanged.Error == "invalid_grant" {
+		return tokenResponse{}, fmt.Errorf("%w: token exchange returned %s %s", ErrInvalidGrant, response.Status, exchanged.Error)
 	}
 	if response.StatusCode != http.StatusOK || exchanged.Error != "" {
 		return tokenResponse{}, fmt.Errorf("%w: token exchange returned %s %s", ErrProviderFailure, response.Status, exchanged.Error)

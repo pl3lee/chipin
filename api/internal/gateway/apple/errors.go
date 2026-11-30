@@ -29,6 +29,9 @@ var (
 	ErrIdentityMismatch = errors.New("apple authorization code belongs to another identity")
 	// ErrMissingNonce refuses a sign-in that presents no nonce to check.
 	ErrMissingNonce = errors.New("missing apple sign-in nonce")
+	// ErrInvalidGrant rejects an authorization code Apple refused: it was empty,
+	// expired, already used, or issued to another authorization.
+	ErrInvalidGrant = errors.New("apple authorization code refused")
 	// ErrProviderFailure reports an error response from Apple.
 	ErrProviderFailure = errors.New("apple sign-in provider failed")
 )

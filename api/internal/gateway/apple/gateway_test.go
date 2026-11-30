@@ -227,6 +227,36 @@ func TestClientRefusesAClientSecretAppleRejects(t *testing.T) {
 	require.ErrorIs(t, err, applegateway.ErrProviderFailure)
 }
 
+func TestClientReportsARefusedAuthorizationCodeAsInvalidGrant(t *testing.T) {
+	t.Parallel()
+
+	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: testBundleID, ServicesID: testServicesID})
+	client := newTestClient(fake.URL, privateKeyPEM)
+
+	_, err := client.CompleteNativeSignIn(t.Context(), applegateway.NativeSignInInput{
+		Code:          "used-or-expired-code",
+		IdentityToken: fake.IdentityToken(applefake.Identity{Nonce: applegateway.HashNonce("raw-nonce"), Subject: "apple-subject"}),
+		RawNonce:      "raw-nonce",
+	})
+	require.ErrorIs(t, err, applegateway.ErrInvalidGrant)
+	require.Len(t, fake.TokenRequests(), 1)
+}
+
+func TestClientReportsAnEmptyAuthorizationCodeAsInvalidGrant(t *testing.T) {
+	t.Parallel()
+
+	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: testBundleID, ServicesID: testServicesID})
+	client := newTestClient(fake.URL, privateKeyPEM)
+
+	_, err := client.CompleteNativeSignIn(t.Context(), applegateway.NativeSignInInput{
+		Code:          "",
+		IdentityToken: fake.IdentityToken(applefake.Identity{Nonce: applegateway.HashNonce("raw-nonce"), Subject: "apple-subject"}),
+		RawNonce:      "raw-nonce",
+	})
+	require.ErrorIs(t, err, applegateway.ErrInvalidGrant)
+	require.Empty(t, fake.TokenRequests())
+}
+
 func TestClientRevokesRefreshTokensAtApple(t *testing.T) {
 	t.Parallel()
 

@@ -13,6 +13,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	"github.com/pl3lee/chipin/api/internal/api/me"
+	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	"github.com/pl3lee/chipin/api/internal/testutil/applefake"
@@ -244,6 +245,42 @@ func TestAppleSignIn_Integration_AppFlowRefusesADifferentNonce(t *testing.T) {
 	}, nil)
 	apitest.AssertStatus(t, response, http.StatusUnauthorized)
 	require.Empty(t, fake.TokenRequests())
+}
+
+func TestAppleSignIn_Integration_AppFlowRefusesACodeAppleRejects(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name          string
+		code          string
+		tokenRequests int
+	}{
+		{name: "used or expired code", code: "used-code", tokenRequests: 1},
+		{name: "empty code", code: "", tokenRequests: 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: integrationAppleBundleID, ServicesID: integrationAppleServicesID})
+			server := newAppleTestServer(t, fake, privateKeyPEM)
+
+			var body sharedapi.ErrorModel
+			response := server.RequestJSON(t, nil, http.MethodPost, "/v1/auth/apple/mobile", map[string]string{
+				"authorization_code": tt.code,
+				"identity_token": fake.IdentityToken(applefake.Identity{
+					Nonce:   applegateway.HashNonce("raw-nonce"),
+					Subject: "apple-subject",
+				}),
+				"nonce": "raw-nonce",
+			}, &body)
+
+			require.Equal(t, http.StatusUnauthorized, response.StatusCode)
+			require.Equal(t, sharedapi.ErrorKeyInvalidCredentials, body.Key)
+			require.Len(t, fake.TokenRequests(), tt.tokenRequests)
+		})
+	}
 }
 
 type appleMobileSignInResponse struct {

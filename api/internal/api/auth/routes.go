@@ -237,6 +237,7 @@ func isAppleCredentialFailure(err error) bool {
 		applegateway.ErrInvalidIssuer,
 		applegateway.ErrInvalidAudience,
 		applegateway.ErrExpiredToken,
+		applegateway.ErrInvalidGrant,
 		applegateway.ErrInvalidNonce,
 		applegateway.ErrIdentityMismatch,
 		applegateway.ErrMissingNonce,
