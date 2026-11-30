@@ -123,10 +123,13 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .ccache
-          key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-ios-
+          key: ccache-ios-${{ steps.key.outputs.native }}
+          restore-keys: |
+            ccache-ios-${{ steps.key.outputs.native }}-partial
+            ccache-ios-
 
       - name: Build the native app
+        id: build
         if: steps.native.outputs.cache-hit != 'true'
         timeout-minutes: 40
         run: |
@@ -143,11 +146,11 @@ jobs:
         run: ccache --show-stats --verbose
 
       - name: Save ccache
-        if: always() && steps.ccache.outcome == 'success'
+        if: always() && steps.ccache.outcome == 'success' && steps.ccache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .ccache
-          key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ccache-ios-${{ steps.key.outputs.native }}${{ steps.build.outcome != 'success' && '-partial' || '' }}
 
       - name: Use the app that was just built
         if: steps.native.outputs.cache-hit != 'true'
