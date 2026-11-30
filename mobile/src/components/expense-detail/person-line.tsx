@@ -16,6 +16,7 @@ export function PersonLine({
 }) {
   return (
     <View
+      collapsable={false}
       style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
       testID="person-line"
     >

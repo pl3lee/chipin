@@ -21,6 +21,7 @@ export function ConversionLegs({
         <View key={leg.person.id}>
           {index > 0 ? <Divider /> : null}
           <View
+            collapsable={false}
             style={{
               alignItems: "center",
               flexDirection: "row",

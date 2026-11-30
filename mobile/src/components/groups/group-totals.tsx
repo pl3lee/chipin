@@ -125,6 +125,7 @@ export function GroupTotals({
                 ) : (
                   categoryData.map((entry) => (
                     <View
+                      collapsable={false}
                       key={entry.category}
                       style={{
                         alignItems: "center",

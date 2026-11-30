@@ -33,6 +33,7 @@ export function ItemsSection({
       {items.map((item) => (
         <View key={item.id} style={{ gap: 2 }}>
           <View
+            collapsable={false}
             style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
             testID="item-line"
           >
@@ -53,6 +54,7 @@ export function ItemsSection({
         <View style={{ gap: 10, paddingTop: 2 }}>
           <Divider />
           <View
+            collapsable={false}
             style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
             testID="item-line"
           >

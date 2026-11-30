@@ -111,6 +111,7 @@ export function SplitPanel({
 
           return (
             <View
+              collapsable={false}
               key={personId}
               style={{
                 alignItems: "center",
