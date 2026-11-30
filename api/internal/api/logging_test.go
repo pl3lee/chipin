@@ -173,6 +173,59 @@ func TestRequestLoggingMiddlewareRedactsSensitiveMetadata(t *testing.T) {
 	}, record, ignoreDurationMS))
 }
 
+func TestRequestLoggingMiddlewareRedactsAppleSignInCredentials(t *testing.T) {
+	handler := newCaptureHandler()
+
+	previousDefault := slog.Default()
+	slog.SetDefault(slog.New(handler))
+	t.Cleanup(func() {
+		slog.SetDefault(previousDefault)
+	})
+
+	router := chi.NewRouter()
+	router.Use(requestLoggingMiddleware)
+	router.Post("/v1/auth/apple/mobile", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"session_token":"session-token"}`))
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/apple/mobile?nonce=raw-nonce&invite=invite-token&web_state=web-state",
+		strings.NewReader(`{"identity_token":"apple-identity-token","authorization_code":"authorization-code","nonce":"raw-nonce","name":"Ada Lovelace","invite":"invite-token"}`))
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	records := handler.Records()
+	require.Len(t, records, 1)
+
+	require.Empty(t, cmp.Diff(capturedRecord{
+		Level:   slog.LevelInfo,
+		Message: "HTTP request completed",
+		Attrs: map[string]any{
+			"method": http.MethodPost,
+			"path":   "/v1/auth/apple/mobile",
+			"query_params": map[string][]string{
+				"invite":    {redactedLogValue},
+				"nonce":     {redactedLogValue},
+				"web_state": {redactedLogValue},
+			},
+			"route": "/v1/auth/apple/mobile",
+			"request_body": map[string]any{
+				"authorization_code": redactedLogValue,
+				"identity_token":     redactedLogValue,
+				"invite":             redactedLogValue,
+				"name":               "Ada Lovelace",
+				"nonce":              redactedLogValue,
+			},
+			"response_body": map[string]any{"session_token": redactedLogValue},
+			"status":        int64(http.StatusOK),
+		},
+	}, records[0], ignoreDurationMS))
+}
+
 func TestRequestLoggingMiddlewareRedactsClaimCeremonySecrets(t *testing.T) {
 	handler := newCaptureHandler()
 
