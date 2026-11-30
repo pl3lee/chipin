@@ -82,6 +82,7 @@ type appleMobileSignInRequest struct {
 	AuthorizationCode string
 	Nonce             string
 	Name              string
+	Invite            string
 }
 
 type appleSignInResult struct {
@@ -242,6 +243,7 @@ func (s *appleSignIn) CompleteMobile(ctx context.Context, request appleMobileSig
 		Name:           strings.TrimSpace(request.Name),
 		ClientID:       identity.ClientID,
 		RefreshToken:   identity.RefreshToken,
+		InviteToken:    inviteTokenFromRequest(request.Invite),
 	})
 	if err != nil {
 		return appleSignInResult{}, fmt.Errorf("log in with apple: %w", err)

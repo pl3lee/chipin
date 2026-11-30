@@ -56,6 +56,7 @@ type AppleMobileSignInRequestBody struct {
 	AuthorizationCode string `json:"authorization_code" doc:"The authorization code of the same credential."`
 	Nonce             string `json:"nonce" doc:"The raw nonce the app generated; Apple's token carries its SHA-256."`
 	Name              string `json:"name,omitempty" doc:"The person's name, which Apple shares on the first authorization only."`
+	Invite            string `json:"invite,omitempty" doc:"The group invite the person followed, if any."`
 }
 
 type AppleMobileSignInInput struct {
@@ -204,6 +205,7 @@ func (h Handler) appleMobileSignIn(ctx context.Context, input *AppleMobileSignIn
 		AuthorizationCode: input.Body.AuthorizationCode,
 		Nonce:             input.Body.Nonce,
 		Name:              input.Body.Name,
+		Invite:            input.Body.Invite,
 	})
 	switch {
 	case err == nil:

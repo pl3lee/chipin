@@ -14,6 +14,7 @@ export type AppleCredential = {
 export type AppleSignInRequest = {
   authorization_code: string
   identity_token: string
+  invite?: string
   name?: string
   nonce: string
 }
@@ -42,7 +43,8 @@ const displayName = (fullName: AppleFullName): string | undefined => {
 // null when Apple returned a credential without the code or token to verify.
 export const appleSignInRequest = (
   credential: AppleCredential,
-  rawNonce: string
+  rawNonce: string,
+  invite?: string
 ): AppleSignInRequest | null => {
   if (!credential.identityToken || !credential.authorizationCode) {
     return null
@@ -53,6 +55,7 @@ export const appleSignInRequest = (
   return {
     authorization_code: credential.authorizationCode,
     identity_token: credential.identityToken,
+    ...(invite ? { invite } : {}),
     ...(name ? { name } : {}),
     nonce: rawNonce,
   }

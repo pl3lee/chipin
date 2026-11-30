@@ -214,6 +214,10 @@
             "description": "The identity token of the Apple credential.",
             "type": "string"
           },
+          "invite": {
+            "description": "The group invite the person followed, if any.",
+            "type": "string"
+          },
           "name": {
             "description": "The person's name, which Apple shares on the first authorization only.",
             "type": "string"

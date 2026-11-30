@@ -193,6 +193,7 @@ export const createSessionActions = ({
   // handoff would.
   const signInWithApple = async () => {
     const origin = requireOrigin()
+    const { pendingInvite } = getSession()
     const nonce = await createNonce()
 
     let credential: AppleAuthentication.AppleAuthenticationCredential
@@ -211,7 +212,11 @@ export const createSessionActions = ({
       throw error
     }
 
-    const request = appleSignInRequest(credential, nonce.raw)
+    const request = appleSignInRequest(
+      credential,
+      nonce.raw,
+      pendingInvite ?? undefined
+    )
     if (!request) {
       throw new Error(
         "Apple did not return a sign-in we can verify. Try again."
