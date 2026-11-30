@@ -160,7 +160,11 @@ func (c *Client) CompleteWebSignIn(ctx context.Context, input WebSignInInput) (I
 		return Identity{}, err
 	}
 
-	claims, err := c.verifyIdentityToken(ctx, exchanged.IDToken, c.servicesID, input.Nonce)
+	claims, err := c.verifyIdentityToken(ctx, exchanged.IDToken, identityTokenExpectation{
+		Audience:     c.servicesID,
+		Nonce:        input.Nonce,
+		RequireNonce: true,
+	})
 	if err != nil {
 		return Identity{}, err
 	}
@@ -179,7 +183,11 @@ func (c *Client) CompleteNativeSignIn(ctx context.Context, input NativeSignInInp
 		return Identity{}, ErrMissingNonce
 	}
 
-	claims, err := c.verifyIdentityToken(ctx, input.IdentityToken, c.bundleID, HashNonce(input.RawNonce))
+	claims, err := c.verifyIdentityToken(ctx, input.IdentityToken, identityTokenExpectation{
+		Audience:     c.bundleID,
+		Nonce:        HashNonce(input.RawNonce),
+		RequireNonce: true,
+	})
 	if err != nil {
 		return Identity{}, err
 	}
@@ -192,8 +200,14 @@ func (c *Client) CompleteNativeSignIn(ctx context.Context, input NativeSignInInp
 
 	// Apple returns the identity token of the code's own authorization. Checking
 	// it keeps a code from another account from becoming this identity's refresh
-	// token, which a later account deletion would then revoke.
-	exchangedClaims, err := c.verifyIdentityToken(ctx, exchanged.IDToken, c.bundleID, HashNonce(input.RawNonce))
+	// token, which a later account deletion would then revoke. Apple's token for
+	// a native code exchange carries no nonce claim, so one that does must still
+	// name this sign-in, and a missing one is accepted.
+	exchangedClaims, err := c.verifyIdentityToken(ctx, exchanged.IDToken, identityTokenExpectation{
+		Audience:     c.bundleID,
+		Nonce:        HashNonce(input.RawNonce),
+		RequireNonce: false,
+	})
 	if err != nil {
 		return Identity{}, fmt.Errorf("verify exchanged identity token: %w", err)
 	}
@@ -229,6 +243,8 @@ func (c *Client) RevokeRefreshToken(ctx context.Context, clientID string, refres
 	if err != nil {
 		return err
 	}
+	defer func() { _ = response.Body.Close() }()
+
 	if response.StatusCode != http.StatusOK {
 		return fmt.Errorf("%w: revoke returned %s", ErrProviderFailure, response.Status)
 	}

@@ -99,11 +99,34 @@ func TestClientRefusesAnAuthorizationCodeForAnotherIdentity(t *testing.T) {
 	require.Len(t, fake.TokenRequests(), 1)
 }
 
-func TestClientRefusesAnExchangedTokenWithoutThisSignInsNonce(t *testing.T) {
+func TestClientAcceptsAnExchangedTokenWithoutANonce(t *testing.T) {
 	t.Parallel()
 
 	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: testBundleID, ServicesID: testServicesID})
 	fake.ExpectCode("authorization-code", applefake.Identity{Subject: "apple-subject"})
+	client := newTestClient(fake.URL, privateKeyPEM)
+
+	identity, err := client.CompleteNativeSignIn(t.Context(), applegateway.NativeSignInInput{
+		Code: "authorization-code",
+		IdentityToken: fake.IdentityToken(applefake.Identity{
+			Nonce:   applegateway.HashNonce("raw-nonce"),
+			Subject: "apple-subject",
+		}),
+		RawNonce: "raw-nonce",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "apple-subject", identity.Subject)
+	require.Equal(t, "refresh-apple-subject", identity.RefreshToken)
+}
+
+func TestClientRefusesAnExchangedTokenWithAnotherSignInsNonce(t *testing.T) {
+	t.Parallel()
+
+	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: testBundleID, ServicesID: testServicesID})
+	fake.ExpectCode("authorization-code", applefake.Identity{
+		Nonce:   applegateway.HashNonce("other-nonce"),
+		Subject: "apple-subject",
+	})
 	client := newTestClient(fake.URL, privateKeyPEM)
 
 	_, err := client.CompleteNativeSignIn(t.Context(), applegateway.NativeSignInInput{
@@ -115,6 +138,27 @@ func TestClientRefusesAnExchangedTokenWithoutThisSignInsNonce(t *testing.T) {
 		RawNonce: "raw-nonce",
 	})
 	require.ErrorIs(t, err, applegateway.ErrInvalidNonce)
+}
+
+func TestClientIgnoresPublishedKeysItCannotVerifyWith(t *testing.T) {
+	t.Parallel()
+
+	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: testBundleID, ServicesID: testServicesID})
+	fake.PublishUnsupportedKey(t)
+	fake.ExpectCode("authorization-code", applefake.Identity{
+		Email:         "person@example.test",
+		EmailVerified: true,
+		Nonce:         "web-nonce",
+		Subject:       "apple-subject",
+	})
+	client := newTestClient(fake.URL, privateKeyPEM)
+
+	identity, err := client.CompleteWebSignIn(t.Context(), applegateway.WebSignInInput{
+		Code:  "authorization-code",
+		Nonce: "web-nonce",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "apple-subject", identity.Subject)
 }
 
 func TestClientRefusesIdentityTokensThatDoNotProveThisSignIn(t *testing.T) {
