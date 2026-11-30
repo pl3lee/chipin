@@ -155,7 +155,17 @@ func TestAppleSignIn_Integration_CreatesANewPersonForARelayAddress(t *testing.T)
 	target := completeAppleWebSignIn(t, server, url.Values{"code": {"authorization-code"}, "state": {state}})
 	person := fetchApplePerson(t, server, requireAppleSessionToken(t, target))
 	require.NotEqual(t, existing.UserID, person.ID)
-	require.False(t, person.IsPlaceholder)
+	require.NotEmpty(t, person.ID)
+	require.Empty(t, cmp.Diff(me.MeResponseBody{
+		ID:    person.ID,
+		Name:  "abc123",
+		Email: nil,
+		// The address already belongs to someone on this server, so the new
+		// person is created without one rather than taking it from them.
+		AvatarURL:       "",
+		IsPlaceholder:   false,
+		DefaultCurrency: domainuser.DefaultCurrency,
+	}, person))
 }
 
 func TestAppleSignIn_Integration_RefusesAStrangerOnAnInviteOnlyServer(t *testing.T) {
