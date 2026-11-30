@@ -100,10 +100,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/ccache.tar.gz" -C "$RUNNER_TEMP/ccache-bin"
           bin="$(dirname "$(find "$RUNNER_TEMP/ccache-bin" -type f -name ccache)")"
           "$bin/ccache" --version | head -1
-          # Xcode does not pass CCACHE_* variables to the compiler wrapper, so
-          # the settings live in the file that the wrapper selects itself.
-          conf=mobile/node_modules/react-native/scripts/xcode/ccache.conf
-          cp "$conf" "$RUNNER_TEMP/ccache.conf"
+          cp mobile/node_modules/react-native/scripts/xcode/ccache.conf "$RUNNER_TEMP/ccache.conf"
           {
             echo
             echo "cache_dir = $GITHUB_WORKSPACE/.ccache"
@@ -112,8 +109,9 @@ jobs:
             echo "compiler_check = content"
             echo "max_size = 1G"
           } >> "$RUNNER_TEMP/ccache.conf"
-          rm "$conf" && cp "$RUNNER_TEMP/ccache.conf" "$conf"
           echo "CCACHE_CONFIGPATH=$RUNNER_TEMP/ccache.conf" >> "$GITHUB_ENV"
+          # https://github.com/react/react-native/issues/55381
+          echo "CCACHE_BINARY=$bin/ccache" >> "$GITHUB_ENV"
           echo "USE_CCACHE=1" >> "$GITHUB_ENV"
           echo "$bin" >> "$GITHUB_PATH"
 
@@ -143,7 +141,10 @@ jobs:
 
       - name: Show the ccache statistics
         if: always() && steps.ccache.outcome == 'success'
-        run: ccache --show-stats --verbose
+        run: |
+          ccache --show-stats --verbose
+          ccache --print-stats | awk '/^(direct_cache_hit|preprocessed_cache_hit|cache_miss)\t/ { calls += $2 }
+            END { if (calls == 0) print "::warning::the compile did not use ccache" }'
 
       - name: Save ccache
         if: always() && steps.ccache.outcome == 'success' && steps.ccache.outputs.cache-hit != 'true'
