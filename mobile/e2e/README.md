@@ -62,6 +62,10 @@ is one merged accessibility label on iOS ("Lisbon trip, 5 people, You are owed
 the amount in the same row. A bare amount or name elsewhere on the screen does
 not satisfy it. Write `[$]` and `[.]` in those values: they are regexes.
 
+A plain line that pairs a person with an amount needs `collapsable={false}`
+beside its `testID`: React Native otherwise lifts the texts out of the view, and
+no device then reports them as its descendants.
+
 A row's name also stays in the list under a pushed screen, so wait for something
 only the new screen has (`More group actions`, `Paid by`) after opening it.
 

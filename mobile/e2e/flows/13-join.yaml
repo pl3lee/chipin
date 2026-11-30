@@ -34,7 +34,7 @@ tags: [join]
 
 # Pasting the token by hand lands on the same screen.
 - runFlow: ../subflows/back.yaml
-- tapOn: "(.*, )?Groups(, tab.*)?"
+- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
 - extendedWaitUntil:
     visible: "New group"
     timeout: 45000
@@ -50,9 +50,8 @@ tags: [join]
     id: "Invite link or token"
 - inputText: "${INVITE_TOKEN}"
 - pressKey: Enter
-- tapOn:
-    text: "Continue"
-    optional: true
+- waitForAnimationToEnd
+- tapOn: "Continue"
 - extendedWaitUntil:
     visible: "You are already a member of Sunday suppers[.]"
     timeout: 20000

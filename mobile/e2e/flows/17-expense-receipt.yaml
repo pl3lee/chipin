@@ -24,8 +24,7 @@ tags: [expenses]
     file: ../subflows/down.yaml
     env:
       TARGET: "Attach a receipt"
-- assertVisible: "Photos"
-- tapOn: "Photos"
+- tapOn: "(., )?Photos"
 - runFlow:
     when:
       true: ${PLATFORM == "android"}

@@ -249,6 +249,9 @@ for flow in "${flows[@]}"; do
 		passed+=("$name")
 	else
 		failures+=("$name")
+		if [ "$PLATFORM" = android ]; then
+			adb logcat -d -t 5000 >"$out/logcat.log" 2>&1 || log "no device log for $name"
+		fi
 	fi
 done
 

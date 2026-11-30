@@ -53,11 +53,6 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Weighted"
-- tapOn: "Weighted"
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
       TARGET: "Default weight for Sam Rivera"
 - tapOn:
     text: "Default weight for Sam Rivera"

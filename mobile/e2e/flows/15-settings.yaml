@@ -3,7 +3,7 @@ name: Settings - profile, recurring, export share sheet, agent keys, server
 tags: [settings]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "(.*, )?Settings(, tab.*)?"
+- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000
@@ -24,7 +24,7 @@ tags: [settings]
     visible: "Search currencies"
     timeout: 20000
 - tapOn: "Search currencies"
-- inputText: "EUR"
+- inputText: "Euro"
 - pressKey: Enter
 - tapOn: "EUR(, Euro)?"
 - extendedWaitUntil:
@@ -91,7 +91,7 @@ tags: [settings]
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible: "chipin.*"
+          visible: "chipin-all-.*[.]csv"
           timeout: 30000
       - tapOn:
           point: "50%,6%"

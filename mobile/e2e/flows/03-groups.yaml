@@ -3,7 +3,7 @@ name: Groups list, create a group and delete it
 tags: [groups]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "(.*, )?Groups(, tab.*)?"
+- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
 - extendedWaitUntil:
     visible: "New group"
     timeout: 45000
@@ -154,6 +154,7 @@ tags: [groups]
 - tapOn:
     text: "Delete group"
     below: "Every expense, comment and receipt in this group is removed[.] This cannot be undone[.]"
+    rightOf: "Cancel"
 - extendedWaitUntil:
     visible: "New group"
     timeout: 20000

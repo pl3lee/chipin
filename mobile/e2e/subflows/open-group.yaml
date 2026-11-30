@@ -1,7 +1,7 @@
 appId: app.chipin.mobile
 ---
 # Opens the group NAME from Home, through the Groups tab. VALUE is its balance.
-- tapOn: "(.*, )?Groups(, tab.*)?"
+- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
 - extendedWaitUntil:
     visible: "New group"
     timeout: 45000

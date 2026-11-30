@@ -166,7 +166,7 @@ tags: [currency]
 - extendedWaitUntil:
     visible: "New group"
     timeout: 20000
-- tapOn: "(.*, )?Activity(, tab.*)?"
+- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
     visible: ".*You converted Maple Street balances to USD.*"
     timeout: 20000

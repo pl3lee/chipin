@@ -30,9 +30,10 @@ tags: [expenses]
       EFFECT: "You lent"
       AMOUNT: "[$]960[.]00"
 - tapOn: "Clear search"
-- extendedWaitUntil:
-    visible: "(Sunday roast|Sunday roast, .*)"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Sunday roast|Sunday roast, .*)"
 
 # Group filter.
 - tapOn: "Filters"
@@ -56,9 +57,10 @@ tags: [expenses]
 - extendedWaitUntil:
     notVisible: "Remove Maple Street filter"
     timeout: 20000
-- extendedWaitUntil:
-    visible: "(Sunday roast|Sunday roast, .*)"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Sunday roast|Sunday roast, .*)"
 
 # Person filter: Sam shares nothing in Maple Street.
 - tapOn: "Filters"
@@ -91,9 +93,10 @@ tags: [expenses]
 - extendedWaitUntil:
     notVisible: "Remove with Sam Rivera filter"
     timeout: 20000
-- extendedWaitUntil:
-    visible: "(Household supplies|Household supplies, .*)"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Household supplies|Household supplies, .*)"
 
 # Category filter.
 - tapOn: "Filters"
@@ -130,9 +133,10 @@ tags: [expenses]
 - extendedWaitUntil:
     notVisible: "Remove Rent filter"
     timeout: 20000
-- extendedWaitUntil:
-    visible: "(Sunday roast|Sunday roast, .*)"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Sunday roast|Sunday roast, .*)"
 
 # Kind: payments only.
 - tapOn: "Filters"
@@ -163,9 +167,10 @@ tags: [expenses]
 - extendedWaitUntil:
     notVisible: "Remove Payments filter"
     timeout: 20000
-- extendedWaitUntil:
-    visible: "(Sunday roast|Sunday roast, .*)"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Sunday roast|Sunday roast, .*)"
 
 # Kind: conversions only. The seed has none.
 - tapOn: "Filters"
@@ -186,9 +191,10 @@ tags: [expenses]
 - extendedWaitUntil:
     notVisible: "Remove Conversions filter"
     timeout: 20000
-- extendedWaitUntil:
-    visible: "(Sunday roast|Sunday roast, .*)"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Sunday roast|Sunday roast, .*)"
 
 # Dates: every seeded expense is older than today.
 - tapOn: "Filters"
@@ -216,9 +222,10 @@ tags: [expenses]
     visible: "No matching expenses[.]"
     timeout: 20000
 - tapOn: "Remove since .* filter"
-- extendedWaitUntil:
-    visible: "(Sunday roast|Sunday roast, .*)"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Sunday roast|Sunday roast, .*)"
 
 # Include deleted, which brings the deleted seed expense back into the list.
 - runFlow:

@@ -54,7 +54,7 @@ tags: [connect]
     timeout: 60000
 
 # Sign out, then sign in again with Continue.
-- tapOn: "(.*, )?Settings(, tab.*)?"
+- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000
@@ -66,6 +66,7 @@ tags: [connect]
 - tapOn:
     text: "Sign out"
     below: "You can sign in again with the same server[.]"
+    rightOf: "Cancel"
 - extendedWaitUntil:
     visible: "This server signs you in for local development[.]"
     timeout: 20000

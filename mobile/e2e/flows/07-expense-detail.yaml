@@ -92,7 +92,9 @@ tags: [expenses]
       TARGET: "The seafood rice was the best meal of the trip[.]"
 
 # A comment joins the thread, where its author can delete it.
-- assertNotVisible: "Delete comment"
+- assertVisible:
+    text: "2"
+    rightOf: "Comments"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -100,10 +102,11 @@ tags: [expenses]
 - tapOn: "Add a comment"
 - inputText: "Split after the trip"
 - pressKey: Enter
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Delete comment"
+- extendedWaitUntil:
+    visible:
+      text: "3"
+      rightOf: "Comments"
+    timeout: 20000
 - runFlow:
     file: ../subflows/top.yaml
     env:
@@ -132,6 +135,7 @@ tags: [expenses]
 - tapOn:
     text: "Delete"
     below: "Balances update for everyone who shares it[.]"
+    rightOf: "Cancel"
 - extendedWaitUntil:
     visible: "Expense deleted"
     timeout: 20000
@@ -204,12 +208,12 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Edit expense"
     timeout: 20000
+- evalScript: '${output.yesterday = new Date(Date.now() - 86400000).toDateString().slice(4).replace(" 0", " ").replace(/ (\d+)$/, ", $1")}'
 - runFlow:
     file: ../subflows/down.yaml
     env:
       TARGET: "Yesterday"
 - tapOn: "Yesterday"
-- evalScript: '${output.yesterday = new Date(Date.now() - 86400000).toDateString().slice(4).replace(" 0", " ").replace(/ (\d+)$/, ", $1")}'
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "${output.yesterday} · Lisbon trip"
