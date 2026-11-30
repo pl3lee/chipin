@@ -140,10 +140,23 @@ func (c *keyCache) replace(keys map[string]*rsa.PublicKey, now time.Time) {
 	c.keys = keys
 }
 
+// identityTokenExpectation is what a token must prove about this sign-in.
+type identityTokenExpectation struct {
+	// Audience is the Apple client the token was issued for.
+	Audience string
+	// Nonce is the value Apple bound to this sign-in: the raw nonce on the web
+	// and the SHA-256 digest of the app's raw nonce on mobile.
+	Nonce string
+	// RequireNonce rejects a token without a nonce claim. Apple omits the claim
+	// from the token it returns for a code exchange, so only the exchanged token
+	// of the native flow may leave this off.
+	RequireNonce bool
+}
+
 // verifyIdentityToken checks one identity token and returns its claims: the
 // signature against Apple's published keys, then the issuer, the audience, the
 // lifetime and the nonce of this sign-in.
-func (c *Client) verifyIdentityToken(ctx context.Context, rawToken string, expectedAudience string, expectedNonce string) (identityTokenClaims, error) {
+func (c *Client) verifyIdentityToken(ctx context.Context, rawToken string, expectation identityTokenExpectation) (identityTokenClaims, error) {
 	token, err := parseToken(rawToken)
 	if err != nil {
 		return identityTokenClaims{}, err
@@ -176,17 +189,27 @@ func (c *Client) verifyIdentityToken(ctx context.Context, rawToken string, expec
 	switch {
 	case claims.Issuer != c.baseURL:
 		return identityTokenClaims{}, fmt.Errorf("%w: %q", ErrInvalidIssuer, claims.Issuer)
-	case !claims.Audience.contains(expectedAudience):
+	case !claims.Audience.contains(expectation.Audience):
 		return identityTokenClaims{}, fmt.Errorf("%w: %q", ErrInvalidAudience, strings.Join(claims.Audience, ","))
 	case claims.ExpiresAt <= now:
 		return identityTokenClaims{}, fmt.Errorf("%w: expired at %s", ErrExpiredToken, time.Unix(claims.ExpiresAt, 0).UTC())
-	case subtle.ConstantTimeCompare([]byte(claims.Nonce), []byte(expectedNonce)) != 1:
+	case !nonceMatchesSignIn(claims.Nonce, expectation):
 		return identityTokenClaims{}, ErrInvalidNonce
 	case strings.TrimSpace(claims.Subject) == "":
 		return identityTokenClaims{}, fmt.Errorf("%w: missing subject", ErrMalformedToken)
 	}
 
 	return claims, nil
+}
+
+// nonceMatchesSignIn accepts a token without a nonce claim only when the flow
+// does not require one, and always rejects a claim that names another sign-in.
+func nonceMatchesSignIn(claimNonce string, expectation identityTokenExpectation) bool {
+	if claimNonce == "" {
+		return !expectation.RequireNonce
+	}
+
+	return subtle.ConstantTimeCompare([]byte(claimNonce), []byte(expectation.Nonce)) == 1
 }
 
 // publicKey returns Apple's key with this id, refreshing the cache when the key
@@ -230,6 +253,13 @@ func (c *Client) refreshKeys(ctx context.Context) error {
 
 	keys := make(map[string]*rsa.PublicKey, len(published.Keys))
 	for _, key := range published.Keys {
+		// Apple may publish a key of another type next to its RSA keys; this
+		// client cannot verify with it, and one such key must not take the whole
+		// set down with it.
+		if key.KeyType != "RSA" {
+			continue
+		}
+
 		parsed, parseErr := key.rsaPublicKey()
 		if parseErr != nil {
 			return parseErr

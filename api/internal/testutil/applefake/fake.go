@@ -77,6 +77,7 @@ type Server struct {
 	signingKey      *rsa.PrivateKey
 	signingKeyID    string
 	tokenRequests   []TokenRequest
+	unsupportedKey  bool
 }
 
 // New starts a fake Apple identity service and returns it with the PEM-encoded
@@ -135,6 +136,17 @@ func (s *Server) RotateKeys(t *testing.T) {
 	s.signingKeyID = fmt.Sprintf("apple-signing-key-%d", time.Now().UnixNano())
 }
 
+// PublishUnsupportedKey lists a key this client cannot verify with next to
+// Apple's RSA key, as a provider that signs with more than one key type would.
+func (s *Server) PublishUnsupportedKey(t *testing.T) {
+	t.Helper()
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.unsupportedKey = true
+}
+
 // ExpectCode makes the token endpoint answer this code with an identity token
 // for the identity, minted for whichever client exchanges it.
 func (s *Server) ExpectCode(code string, identity Identity) {
@@ -172,17 +184,33 @@ func (s *Server) Revocations() []Revocation {
 }
 
 func (s *Server) serveKeys(writer http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
 	publicKey := s.signingKey.PublicKey
-	body := map[string]any{
-		"keys": []map[string]string{{
-			"alg": "RS256",
-			"e":   encodeInt(big.NewInt(int64(publicKey.E))),
-			"kid": s.signingKeyID,
-			"kty": "RSA",
-			"n":   encodeInt(publicKey.N),
+	signingKeyID := s.signingKeyID
+	unsupportedKey := s.unsupportedKey
+	s.mu.Unlock()
+
+	keys := []map[string]string{{
+		"alg": "RS256",
+		"e":   encodeInt(big.NewInt(int64(publicKey.E))),
+		"kid": signingKeyID,
+		"kty": "RSA",
+		"n":   encodeInt(publicKey.N),
+		"use": "sig",
+	}}
+	if unsupportedKey {
+		keys = append(keys, map[string]string{
+			"alg": "ES256",
+			"crv": "P-256",
+			"kid": "apple-signing-key-ec",
+			"kty": "EC",
 			"use": "sig",
-		}},
+			"x":   "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+			"y":   "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+		})
 	}
+
+	body := map[string]any{"keys": keys}
 
 	writer.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(writer).Encode(body)
