@@ -313,37 +313,57 @@ func (q *Queries) StopRecurringSchedule(ctx context.Context, arg StopRecurringSc
 	return i, err
 }
 
-const templateHasFormerMember = `-- name: TemplateHasFormerMember :one
+const templateHasDepartedPerson = `-- name: TemplateHasDepartedPerson :one
 SELECT EXISTS (
     SELECT 1
     FROM expenses e
     WHERE e.id = $1
-      AND e.group_id IS NOT NULL
       AND (
           EXISTS (
               SELECT 1
               FROM expense_payers p
-              LEFT JOIN group_members gm
-                  ON gm.group_id = e.group_id AND gm.user_id = p.user_id
+              JOIN users u ON u.id = p.user_id
               WHERE p.expense_id = e.id
-                AND (gm.user_id IS NULL OR gm.removed_at IS NOT NULL)
+                AND u.deleted_at IS NOT NULL
           )
           OR EXISTS (
               SELECT 1
               FROM expense_shares s
-              LEFT JOIN group_members gm
-                  ON gm.group_id = e.group_id AND gm.user_id = s.user_id
+              JOIN users u ON u.id = s.user_id
               WHERE s.expense_id = e.id
-                AND (gm.user_id IS NULL OR gm.removed_at IS NOT NULL)
+                AND u.deleted_at IS NOT NULL
+          )
+          OR (
+              e.group_id IS NOT NULL
+              AND (
+                  EXISTS (
+                      SELECT 1
+                      FROM expense_payers p
+                      LEFT JOIN group_members gm
+                          ON gm.group_id = e.group_id AND gm.user_id = p.user_id
+                      WHERE p.expense_id = e.id
+                        AND (gm.user_id IS NULL OR gm.removed_at IS NOT NULL)
+                  )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM expense_shares s
+                      LEFT JOIN group_members gm
+                          ON gm.group_id = e.group_id AND gm.user_id = s.user_id
+                      WHERE s.expense_id = e.id
+                        AND (gm.user_id IS NULL OR gm.removed_at IS NOT NULL)
+                  )
+              )
           )
       )
 )
 `
 
 // The runner copies the template's payers and participants, so a person who has
-// since left the group must stop the schedule instead of being charged again.
-func (q *Queries) TemplateHasFormerMember(ctx context.Context, templateExpenseID pgtype.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, templateHasFormerMember, templateExpenseID)
+// since left the group, or who deleted their account, must stop the schedule
+// instead of being charged again. A direct template has no group, so its
+// deleted people are caught by the deleted check alone.
+func (q *Queries) TemplateHasDepartedPerson(ctx context.Context, templateExpenseID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, templateHasDepartedPerson, templateExpenseID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

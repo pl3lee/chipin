@@ -10,6 +10,11 @@ import (
 
 const DefaultCurrency = "USD"
 
+// DeletedPersonName is the name every surface shows for a person who deleted
+// their account. The name column is rewritten to it, so a read never has to
+// look at DeletedAt to say it.
+const DeletedPersonName = "Deleted user"
+
 type User struct {
 	ID              uuid.UUID
 	GoogleSubject   string
@@ -20,12 +25,23 @@ type User struct {
 	CreatedByUserID uuid.UUID
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	// DeletedAt is set when the person deleted their account. The row stays so
+	// shared records still add up, and the person reads as a deleted person.
+	DeletedAt time.Time
 }
 
 // IsPlaceholder reports whether the user was added by someone else and has not
-// signed in with Google yet: a placeholder has no google subject.
+// signed in with Google yet: a placeholder has no google subject. A deleted
+// person also has no google subject, but is not a placeholder: nobody can claim
+// it, add it to a new expense, invite it or befriend it.
 func (u User) IsPlaceholder() bool {
-	return u.NormalizedGoogleSubject() == ""
+	return !u.IsDeleted() && u.NormalizedGoogleSubject() == ""
+}
+
+// IsDeleted reports whether the person deleted their account. The row is kept,
+// so the person still appears in the records that name them.
+func (u User) IsDeleted() bool {
+	return !u.DeletedAt.IsZero()
 }
 
 func (u User) NormalizedEmail() string {

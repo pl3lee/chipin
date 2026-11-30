@@ -585,6 +585,21 @@ components:
           readOnly: true
           type: string
       type: object
+    DeleteMeRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/DeleteMeRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        confirm:
+          type: string
+      required:
+        - confirm
+      type: object
     ErrorModel:
       additionalProperties: false
       properties:
@@ -963,6 +978,8 @@ components:
             - "null"
         id:
           type: string
+        is_deleted:
+          type: boolean
         is_placeholder:
           type: boolean
         name:
@@ -974,6 +991,7 @@ components:
         - email
         - avatar_url
         - is_placeholder
+        - is_deleted
       type: object
     GroupTotalBody:
       additionalProperties: false
@@ -1512,6 +1530,8 @@ components:
             - "null"
         id:
           type: string
+        is_deleted:
+          type: boolean
         is_placeholder:
           type: boolean
         name:
@@ -1522,6 +1542,7 @@ components:
         - email
         - avatar_url
         - is_placeholder
+        - is_deleted
         - default_currency
       type: object
     MemberBalancesBody:
@@ -1670,6 +1691,8 @@ components:
             - "null"
         id:
           type: string
+        is_deleted:
+          type: boolean
         is_placeholder:
           type: boolean
         name:
@@ -1680,6 +1703,7 @@ components:
         - email
         - avatar_url
         - is_placeholder
+        - is_deleted
       type: object
     PreviewExpenseResponseBody:
       additionalProperties: false
@@ -4625,6 +4649,38 @@ paths:
           description: Error
       summary: Post v1 invites by token accept
   /v1/me:
+    delete:
+      parameters:
+        - example: Bearer chs_session_example
+          in: header
+          name: Authorization
+          schema:
+            type: string
+        - example: cik_live_example
+          in: header
+          name: X-API-Key
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                summary: Example request
+                value:
+                  confirm: DELETE
+            schema:
+              $ref: "#/components/schemas/DeleteMeRequestBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
     get:
       operationId: get-v1-me
       parameters:

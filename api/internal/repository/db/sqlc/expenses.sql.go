@@ -305,7 +305,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_comments c
 JOIN users u ON u.id = c.user_id
 WHERE c.id = $1 AND c.expense_id = $2 AND c.deleted_at IS NULL
@@ -331,6 +332,7 @@ type GetExpenseCommentRow struct {
 	PersonCreatedByUserID pgtype.UUID        `json:"person_created_by_user_id"`
 	PersonCreatedAt       pgtype.Timestamptz `json:"person_created_at"`
 	PersonUpdatedAt       pgtype.Timestamptz `json:"person_updated_at"`
+	PersonDeletedAt       pgtype.Timestamptz `json:"person_deleted_at"`
 }
 
 func (q *Queries) GetExpenseComment(ctx context.Context, arg GetExpenseCommentParams) (GetExpenseCommentRow, error) {
@@ -351,6 +353,7 @@ func (q *Queries) GetExpenseComment(ctx context.Context, arg GetExpenseCommentPa
 		&i.PersonCreatedByUserID,
 		&i.PersonCreatedAt,
 		&i.PersonUpdatedAt,
+		&i.PersonDeletedAt,
 	)
 	return i, err
 }
@@ -542,7 +545,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_comments c
 JOIN users u ON u.id = c.user_id
 WHERE c.expense_id = $1 AND c.deleted_at IS NULL
@@ -564,6 +568,7 @@ type ListExpenseCommentsRow struct {
 	PersonCreatedByUserID pgtype.UUID        `json:"person_created_by_user_id"`
 	PersonCreatedAt       pgtype.Timestamptz `json:"person_created_at"`
 	PersonUpdatedAt       pgtype.Timestamptz `json:"person_updated_at"`
+	PersonDeletedAt       pgtype.Timestamptz `json:"person_deleted_at"`
 }
 
 func (q *Queries) ListExpenseComments(ctx context.Context, expenseID pgtype.UUID) ([]ListExpenseCommentsRow, error) {
@@ -590,6 +595,7 @@ func (q *Queries) ListExpenseComments(ctx context.Context, expenseID pgtype.UUID
 			&i.PersonCreatedByUserID,
 			&i.PersonCreatedAt,
 			&i.PersonUpdatedAt,
+			&i.PersonDeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -640,7 +646,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_item_assignees a
 JOIN expense_items i ON i.id = a.item_id
 JOIN users u ON u.id = a.user_id
@@ -660,6 +667,7 @@ type ListExpenseItemAssigneesByExpenseIDsRow struct {
 	PersonCreatedByUserID pgtype.UUID        `json:"person_created_by_user_id"`
 	PersonCreatedAt       pgtype.Timestamptz `json:"person_created_at"`
 	PersonUpdatedAt       pgtype.Timestamptz `json:"person_updated_at"`
+	PersonDeletedAt       pgtype.Timestamptz `json:"person_deleted_at"`
 }
 
 func (q *Queries) ListExpenseItemAssigneesByExpenseIDs(ctx context.Context, expenseIds []pgtype.UUID) ([]ListExpenseItemAssigneesByExpenseIDsRow, error) {
@@ -683,6 +691,7 @@ func (q *Queries) ListExpenseItemAssigneesByExpenseIDs(ctx context.Context, expe
 			&i.PersonCreatedByUserID,
 			&i.PersonCreatedAt,
 			&i.PersonUpdatedAt,
+			&i.PersonDeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -739,7 +748,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_payers p
 JOIN users u ON u.id = p.user_id
 WHERE p.expense_id = ANY($1::uuid[])
@@ -758,6 +768,7 @@ type ListExpensePayersByExpenseIDsRow struct {
 	PersonCreatedByUserID pgtype.UUID        `json:"person_created_by_user_id"`
 	PersonCreatedAt       pgtype.Timestamptz `json:"person_created_at"`
 	PersonUpdatedAt       pgtype.Timestamptz `json:"person_updated_at"`
+	PersonDeletedAt       pgtype.Timestamptz `json:"person_deleted_at"`
 }
 
 func (q *Queries) ListExpensePayersByExpenseIDs(ctx context.Context, expenseIds []pgtype.UUID) ([]ListExpensePayersByExpenseIDsRow, error) {
@@ -781,6 +792,7 @@ func (q *Queries) ListExpensePayersByExpenseIDs(ctx context.Context, expenseIds 
 			&i.PersonCreatedByUserID,
 			&i.PersonCreatedAt,
 			&i.PersonUpdatedAt,
+			&i.PersonDeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -793,43 +805,32 @@ func (q *Queries) ListExpensePayersByExpenseIDs(ctx context.Context, expenseIds 
 }
 
 const listExpensePeopleByIDs = `-- name: ListExpensePeopleByIDs :many
-SELECT id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = ANY($1::uuid[])
 ORDER BY id
 `
 
-type ListExpensePeopleByIDsRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) ListExpensePeopleByIDs(ctx context.Context, userIds []pgtype.UUID) ([]ListExpensePeopleByIDsRow, error) {
+func (q *Queries) ListExpensePeopleByIDs(ctx context.Context, userIds []pgtype.UUID) ([]User, error) {
 	rows, err := q.db.Query(ctx, listExpensePeopleByIDs, userIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListExpensePeopleByIDsRow{}
+	items := []User{}
 	for rows.Next() {
-		var i ListExpensePeopleByIDsRow
+		var i User
 		if err := rows.Scan(
 			&i.ID,
-			&i.GoogleSubject,
 			&i.Email,
+			&i.GoogleSubject,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1007,7 +1008,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_shares s
 JOIN users u ON u.id = s.user_id
 WHERE s.expense_id = ANY($1::uuid[])
@@ -1027,6 +1029,7 @@ type ListExpenseSharesByExpenseIDsRow struct {
 	PersonCreatedByUserID pgtype.UUID        `json:"person_created_by_user_id"`
 	PersonCreatedAt       pgtype.Timestamptz `json:"person_created_at"`
 	PersonUpdatedAt       pgtype.Timestamptz `json:"person_updated_at"`
+	PersonDeletedAt       pgtype.Timestamptz `json:"person_deleted_at"`
 }
 
 func (q *Queries) ListExpenseSharesByExpenseIDs(ctx context.Context, expenseIds []pgtype.UUID) ([]ListExpenseSharesByExpenseIDsRow, error) {
@@ -1051,6 +1054,7 @@ func (q *Queries) ListExpenseSharesByExpenseIDs(ctx context.Context, expenseIds 
 			&i.PersonCreatedByUserID,
 			&i.PersonCreatedAt,
 			&i.PersonUpdatedAt,
+			&i.PersonDeletedAt,
 		); err != nil {
 			return nil, err
 		}

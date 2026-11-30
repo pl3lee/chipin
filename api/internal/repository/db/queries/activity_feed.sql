@@ -18,6 +18,7 @@ SELECT
     actor.created_by_user_id AS actor_created_by_user_id,
     actor.created_at AS actor_created_at,
     actor.updated_at AS actor_updated_at,
+    actor.deleted_at AS actor_deleted_at,
     subject.id AS subject_row_id,
     subject.google_subject AS subject_google_subject,
     subject.email AS subject_email,
@@ -27,6 +28,7 @@ SELECT
     subject.created_by_user_id AS subject_created_by_user_id,
     subject.created_at AS subject_created_at,
     subject.updated_at AS subject_updated_at,
+    subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
     COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
     COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor
@@ -95,6 +97,7 @@ SELECT
     actor.created_by_user_id AS actor_created_by_user_id,
     actor.created_at AS actor_created_at,
     actor.updated_at AS actor_updated_at,
+    actor.deleted_at AS actor_deleted_at,
     subject.id AS subject_row_id,
     subject.google_subject AS subject_google_subject,
     subject.email AS subject_email,
@@ -104,6 +107,7 @@ SELECT
     subject.created_by_user_id AS subject_created_by_user_id,
     subject.created_at AS subject_created_at,
     subject.updated_at AS subject_updated_at,
+    subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
     COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
     COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor

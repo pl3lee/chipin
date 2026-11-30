@@ -26,6 +26,8 @@ const (
 	ErrorKeyInvalidSession      ErrorKey = "invalid_session"
 
 	ErrorKeyInvalidName     ErrorKey = "invalid_name"
+	ErrorKeyInvalidConfirm  ErrorKey = "invalid_confirm"
+	ErrorKeySessionRequired ErrorKey = "session_required"
 	ErrorKeyInvalidEmail    ErrorKey = "invalid_email"
 	ErrorKeyInvalidCurrency ErrorKey = "invalid_currency"
 

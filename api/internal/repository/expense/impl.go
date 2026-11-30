@@ -310,7 +310,7 @@ func (r *ExpenseRepositoryImpl) ListPeopleByIDs(ctx context.Context, ids []uuid.
 	}
 	people := make([]domainuser.User, 0, len(rows))
 	for _, row := range rows {
-		people = append(people, personFromRow(row.ID, row.GoogleSubject, row.Email, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt))
+		people = append(people, personFromRow(row.ID, row.GoogleSubject, row.Email, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt))
 	}
 
 	return people, nil
@@ -326,7 +326,7 @@ func (r *ExpenseRepositoryImpl) ListComments(ctx context.Context, expenseID uuid
 		comments = append(comments, domainexpense.Comment{
 			ID:        uuidFromPgtype(row.ID),
 			ExpenseID: uuidFromPgtype(row.ExpenseID),
-			Author:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt),
+			Author:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt, row.PersonDeletedAt),
 			Body:      row.Body,
 			CreatedAt: timeFromPgtype(row.CreatedAt),
 			DeletedAt: timeFromPgtype(row.DeletedAt),
@@ -351,7 +351,7 @@ func (r *ExpenseRepositoryImpl) GetComment(ctx context.Context, expenseID uuid.U
 	return domainexpense.Comment{
 		ID:        uuidFromPgtype(row.ID),
 		ExpenseID: uuidFromPgtype(row.ExpenseID),
-		Author:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt),
+		Author:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt, row.PersonDeletedAt),
 		Body:      row.Body,
 		CreatedAt: timeFromPgtype(row.CreatedAt),
 		DeletedAt: timeFromPgtype(row.DeletedAt),
@@ -384,7 +384,7 @@ func (r *ExpenseRepositoryImpl) CreateComment(ctx context.Context, input domaine
 		created = domainexpense.Comment{
 			ID:        uuidFromPgtype(row.ID),
 			ExpenseID: uuidFromPgtype(row.ExpenseID),
-			Author:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt),
+			Author:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt, row.PersonDeletedAt),
 			Body:      row.Body,
 			CreatedAt: timeFromPgtype(row.CreatedAt),
 			DeletedAt: timeFromPgtype(row.DeletedAt),
@@ -609,7 +609,7 @@ func (r *ExpenseRepositoryImpl) hydrate(ctx context.Context, queries *sqlc.Queri
 			continue
 		}
 		expense.Payers = append(expense.Payers, domainexpense.Payer{
-			Person:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt),
+			Person:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt, row.PersonDeletedAt),
 			PaidMinor: row.PaidMinor,
 		})
 	}
@@ -624,7 +624,7 @@ func (r *ExpenseRepositoryImpl) hydrate(ctx context.Context, queries *sqlc.Queri
 			continue
 		}
 		expense.Shares = append(expense.Shares, domainexpense.Share{
-			Person:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt),
+			Person:    personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt, row.PersonDeletedAt),
 			OwedMinor: row.OwedMinor,
 			Value:     numericText(row.InputValue),
 		})
@@ -657,7 +657,7 @@ func (r *ExpenseRepositoryImpl) hydrate(ctx context.Context, queries *sqlc.Queri
 		if !ok {
 			continue
 		}
-		item.People = append(item.People, personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt))
+		item.People = append(item.People, personFromRow(row.PersonID, row.PersonGoogleSubject, row.PersonEmail, row.PersonName, row.PersonAvatarUrl, row.PersonDefaultCurrency, row.PersonCreatedByUserID, row.PersonCreatedAt, row.PersonUpdatedAt, row.PersonDeletedAt))
 	}
 
 	people, err := queries.ListExpensePeopleByIDs(ctx, pgtypeUUIDSlice(personIDs))
@@ -666,7 +666,7 @@ func (r *ExpenseRepositoryImpl) hydrate(ctx context.Context, queries *sqlc.Queri
 	}
 	peopleByID := make(map[uuid.UUID]domainuser.User, len(people))
 	for _, row := range people {
-		peopleByID[uuidFromPgtype(row.ID)] = personFromRow(row.ID, row.GoogleSubject, row.Email, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt)
+		peopleByID[uuidFromPgtype(row.ID)] = personFromRow(row.ID, row.GoogleSubject, row.Email, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt)
 	}
 	for index := range expenses {
 		expenses[index].CreatedBy = peopleByID[expenses[index].CreatedBy.ID]

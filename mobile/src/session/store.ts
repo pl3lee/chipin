@@ -12,6 +12,7 @@ export type SessionPhase = "loading" | "ready" | "needs-sign-in"
 
 export type SessionState = {
   message: string | null
+  notice: string | null
   origin: string | null
   pendingInvite: string | null
   phase: SessionPhase
@@ -22,6 +23,7 @@ export type SessionState = {
 
 let state: SessionState = {
   message: null,
+  notice: null,
   origin: null,
   pendingInvite: null,
   phase: "loading",
@@ -145,15 +147,29 @@ export const clearServer = async (): Promise<void> => {
 export const markNeedsSignIn = (
   patch: {
     message?: string | null
+    notice?: string | null
     phase?: SessionPhase
     signIn?: DiscoveryMode | null
   } = {}
 ) => {
-  update({ phase: "needs-sign-in", ...patch })
+  update({ notice: null, phase: "needs-sign-in", ...patch })
 }
 
 export const markReady = (patch: Partial<SessionState> = {}) => {
-  update({ message: null, phase: "ready", ...patch })
+  update({ message: null, notice: null, phase: "ready", ...patch })
+}
+
+// markAccountDeleted signs this device out after the person deleted their
+// account on the server. The token is worthless, so it is dropped and the
+// sign-in screen carries the one-line notice.
+export const markAccountDeleted = async (notice: string): Promise<void> => {
+  await SecureStore.deleteItemAsync(TOKEN_KEY)
+  update({
+    message: null,
+    notice,
+    phase: "needs-sign-in",
+    token: null,
+  })
 }
 
 export const bootstrapLocalSession = async (origin: string): Promise<void> => {
@@ -195,7 +211,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
 }
 
 const hydrate = async (): Promise<void> => {
-  update({ message: null, phase: "loading" })
+  update({ message: null, notice: null, phase: "loading" })
 
   let stored: StoredSession
   try {

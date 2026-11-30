@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, test } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
 import { expectToast, groupPath, openApp, seededGroup } from "./support/app"
 import { todayIso } from "./support/dates"

@@ -20,6 +20,19 @@ export type FriendBalanceClaim = {
   direction: "owe" | "owed"
 }
 
+// friendShortName is the name a balance sentence uses: the first word of the
+// name, except for a deleted person, whose whole label reads as one name.
+export const friendShortName = (person: {
+  is_deleted: boolean
+  name: string
+}): string => {
+  const name = person.name.trim()
+  if (person.is_deleted) {
+    return name
+  }
+  return name.split(/\s+/)[0] || name
+}
+
 export const outstandingBalances = (
   balances: readonly MoneyBody[] | null | undefined
 ): MoneyBody[] =>

@@ -416,6 +416,9 @@ func (s *GroupServiceImpl) resolvePerson(ctx context.Context, userID uuid.UUID, 
 		if err != nil {
 			return domainuser.User{}, fmt.Errorf("get person: %w", err)
 		}
+		if person.IsDeleted() {
+			return domainuser.User{}, fmt.Errorf("resolve person: %w", domainuser.ErrPersonDeleted)
+		}
 
 		return person, nil
 	}
@@ -433,6 +436,10 @@ func (s *GroupServiceImpl) resolvePerson(ctx context.Context, userID uuid.UUID, 
 		existing, findErr := s.personRepository.FindPersonByEmail(ctx, email)
 		switch {
 		case findErr == nil:
+			if existing.IsDeleted() {
+				return domainuser.User{}, fmt.Errorf("resolve person: %w", domainuser.ErrPersonDeleted)
+			}
+
 			return existing, nil
 		case errors.Is(findErr, domainuser.ErrUserNotFound):
 		default:

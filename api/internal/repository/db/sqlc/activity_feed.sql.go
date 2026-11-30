@@ -89,6 +89,7 @@ SELECT
     actor.created_by_user_id AS actor_created_by_user_id,
     actor.created_at AS actor_created_at,
     actor.updated_at AS actor_updated_at,
+    actor.deleted_at AS actor_deleted_at,
     subject.id AS subject_row_id,
     subject.google_subject AS subject_google_subject,
     subject.email AS subject_email,
@@ -98,6 +99,7 @@ SELECT
     subject.created_by_user_id AS subject_created_by_user_id,
     subject.created_at AS subject_created_at,
     subject.updated_at AS subject_updated_at,
+    subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
     COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
     COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor
@@ -174,6 +176,7 @@ type ListActivityFeedRow struct {
 	ActorCreatedByUserID   pgtype.UUID        `json:"actor_created_by_user_id"`
 	ActorCreatedAt         pgtype.Timestamptz `json:"actor_created_at"`
 	ActorUpdatedAt         pgtype.Timestamptz `json:"actor_updated_at"`
+	ActorDeletedAt         pgtype.Timestamptz `json:"actor_deleted_at"`
 	SubjectRowID           pgtype.UUID        `json:"subject_row_id"`
 	SubjectGoogleSubject   pgtype.Text        `json:"subject_google_subject"`
 	SubjectEmail           pgtype.Text        `json:"subject_email"`
@@ -183,6 +186,7 @@ type ListActivityFeedRow struct {
 	SubjectCreatedByUserID pgtype.UUID        `json:"subject_created_by_user_id"`
 	SubjectCreatedAt       pgtype.Timestamptz `json:"subject_created_at"`
 	SubjectUpdatedAt       pgtype.Timestamptz `json:"subject_updated_at"`
+	SubjectDeletedAt       pgtype.Timestamptz `json:"subject_deleted_at"`
 	GroupName              string             `json:"group_name"`
 	MyPaidMinor            int64              `json:"my_paid_minor"`
 	MyOwedMinor            int64              `json:"my_owed_minor"`
@@ -222,6 +226,7 @@ func (q *Queries) ListActivityFeed(ctx context.Context, arg ListActivityFeedPara
 			&i.ActorCreatedByUserID,
 			&i.ActorCreatedAt,
 			&i.ActorUpdatedAt,
+			&i.ActorDeletedAt,
 			&i.SubjectRowID,
 			&i.SubjectGoogleSubject,
 			&i.SubjectEmail,
@@ -231,6 +236,7 @@ func (q *Queries) ListActivityFeed(ctx context.Context, arg ListActivityFeedPara
 			&i.SubjectCreatedByUserID,
 			&i.SubjectCreatedAt,
 			&i.SubjectUpdatedAt,
+			&i.SubjectDeletedAt,
 			&i.GroupName,
 			&i.MyPaidMinor,
 			&i.MyOwedMinor,
@@ -265,6 +271,7 @@ SELECT
     actor.created_by_user_id AS actor_created_by_user_id,
     actor.created_at AS actor_created_at,
     actor.updated_at AS actor_updated_at,
+    actor.deleted_at AS actor_deleted_at,
     subject.id AS subject_row_id,
     subject.google_subject AS subject_google_subject,
     subject.email AS subject_email,
@@ -274,6 +281,7 @@ SELECT
     subject.created_by_user_id AS subject_created_by_user_id,
     subject.created_at AS subject_created_at,
     subject.updated_at AS subject_updated_at,
+    subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
     COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
     COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor
@@ -327,6 +335,7 @@ type ListExpenseHistoryRow struct {
 	ActorCreatedByUserID   pgtype.UUID        `json:"actor_created_by_user_id"`
 	ActorCreatedAt         pgtype.Timestamptz `json:"actor_created_at"`
 	ActorUpdatedAt         pgtype.Timestamptz `json:"actor_updated_at"`
+	ActorDeletedAt         pgtype.Timestamptz `json:"actor_deleted_at"`
 	SubjectRowID           pgtype.UUID        `json:"subject_row_id"`
 	SubjectGoogleSubject   pgtype.Text        `json:"subject_google_subject"`
 	SubjectEmail           pgtype.Text        `json:"subject_email"`
@@ -336,6 +345,7 @@ type ListExpenseHistoryRow struct {
 	SubjectCreatedByUserID pgtype.UUID        `json:"subject_created_by_user_id"`
 	SubjectCreatedAt       pgtype.Timestamptz `json:"subject_created_at"`
 	SubjectUpdatedAt       pgtype.Timestamptz `json:"subject_updated_at"`
+	SubjectDeletedAt       pgtype.Timestamptz `json:"subject_deleted_at"`
 	GroupName              string             `json:"group_name"`
 	MyPaidMinor            int64              `json:"my_paid_minor"`
 	MyOwedMinor            int64              `json:"my_owed_minor"`
@@ -369,6 +379,7 @@ func (q *Queries) ListExpenseHistory(ctx context.Context, arg ListExpenseHistory
 			&i.ActorCreatedByUserID,
 			&i.ActorCreatedAt,
 			&i.ActorUpdatedAt,
+			&i.ActorDeletedAt,
 			&i.SubjectRowID,
 			&i.SubjectGoogleSubject,
 			&i.SubjectEmail,
@@ -378,6 +389,7 @@ func (q *Queries) ListExpenseHistory(ctx context.Context, arg ListExpenseHistory
 			&i.SubjectCreatedByUserID,
 			&i.SubjectCreatedAt,
 			&i.SubjectUpdatedAt,
+			&i.SubjectDeletedAt,
 			&i.GroupName,
 			&i.MyPaidMinor,
 			&i.MyOwedMinor,

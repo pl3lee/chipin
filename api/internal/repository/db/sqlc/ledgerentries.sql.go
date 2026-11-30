@@ -39,7 +39,7 @@ func (q *Queries) LedgerGetGroup(ctx context.Context, groupID pgtype.UUID) (Ledg
 
 const ledgerGetPerson = `-- name: LedgerGetPerson :one
 SELECT id, email, google_subject, name, avatar_url, default_currency,
-       created_by_user_id, created_at, updated_at
+       created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = $1::uuid
 `
@@ -57,6 +57,7 @@ func (q *Queries) LedgerGetPerson(ctx context.Context, personID pgtype.UUID) (Us
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -440,7 +441,7 @@ func (q *Queries) LedgerListExpenseRecords(ctx context.Context, expenseIds []pgt
 
 const ledgerListFriends = `-- name: LedgerListFriends :many
 SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM friendships f
 JOIN users u ON u.id = CASE
   WHEN f.user_low_id = $1::uuid THEN f.user_high_id
@@ -470,6 +471,7 @@ func (q *Queries) LedgerListFriends(ctx context.Context, personID pgtype.UUID) (
 			&i.CreatedByUserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -483,7 +485,7 @@ func (q *Queries) LedgerListFriends(ctx context.Context, personID pgtype.UUID) (
 
 const ledgerListGroupMembers = `-- name: LedgerListGroupMembers :many
 SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM users u
 JOIN group_members gm ON gm.user_id = u.id
 WHERE gm.group_id = $1::uuid
@@ -510,6 +512,7 @@ func (q *Queries) LedgerListGroupMembers(ctx context.Context, groupID pgtype.UUI
 			&i.CreatedByUserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -564,7 +567,7 @@ func (q *Queries) LedgerListGroupsForPerson(ctx context.Context, personID pgtype
 
 const ledgerListPersonsByIDs = `-- name: LedgerListPersonsByIDs :many
 SELECT id, email, google_subject, name, avatar_url, default_currency,
-       created_by_user_id, created_at, updated_at
+       created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = ANY($1::uuid[])
 ORDER BY name, id
@@ -589,6 +592,7 @@ func (q *Queries) LedgerListPersonsByIDs(ctx context.Context, personIds []pgtype
 			&i.CreatedByUserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}

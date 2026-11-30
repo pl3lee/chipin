@@ -74,6 +74,7 @@ func personFromRow(
 	createdByUserID pgtype.UUID,
 	createdAt pgtype.Timestamptz,
 	updatedAt pgtype.Timestamptz,
+	deletedAt pgtype.Timestamptz,
 ) domainuser.User {
 	return domainuser.User{
 		ID:              uuidFromPgtype(id),
@@ -85,6 +86,7 @@ func personFromRow(
 		CreatedByUserID: uuidFromPgtype(createdByUserID),
 		CreatedAt:       timeFromPgtype(createdAt),
 		UpdatedAt:       timeFromPgtype(updatedAt),
+		DeletedAt:       timeFromPgtype(deletedAt),
 	}
 }
 

@@ -65,7 +65,7 @@ ORDER BY g.name, g.id;
 
 -- name: LedgerListGroupMembers :many
 SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM users u
 JOIN group_members gm ON gm.user_id = u.id
 WHERE gm.group_id = sqlc.arg(group_id)::uuid
@@ -74,7 +74,7 @@ ORDER BY u.name, u.id;
 
 -- name: LedgerListFriends :many
 SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM friendships f
 JOIN users u ON u.id = CASE
   WHEN f.user_low_id = sqlc.arg(person_id)::uuid THEN f.user_high_id
@@ -86,13 +86,13 @@ ORDER BY u.name, u.id;
 
 -- name: LedgerGetPerson :one
 SELECT id, email, google_subject, name, avatar_url, default_currency,
-       created_by_user_id, created_at, updated_at
+       created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = sqlc.arg(person_id)::uuid;
 
 -- name: LedgerListPersonsByIDs :many
 SELECT id, email, google_subject, name, avatar_url, default_currency,
-       created_by_user_id, created_at, updated_at
+       created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = ANY(sqlc.arg(person_ids)::uuid[])
 ORDER BY name, id;

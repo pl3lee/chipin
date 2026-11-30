@@ -18,6 +18,7 @@ import (
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	"github.com/pl3lee/chipin/api/internal/observability"
+	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
@@ -31,6 +32,7 @@ import (
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	sessionrepo "github.com/pl3lee/chipin/api/internal/repository/session"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
+	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
 	agentauthservice "github.com/pl3lee/chipin/api/internal/service/agent_auth"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
@@ -108,6 +110,8 @@ func run(ctx context.Context, cfg config.Config) error {
 	}
 
 	transactor := repositorydb.NewPgxTransactor(pool)
+	receiptStore := receiptstore.NewReceiptStore(cfg.UploadDir)
+	accountRepository := accountrepo.NewAccountRepository(queries, transactor)
 	userRepository := userrepo.NewUserRepository(queries, transactor)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
 	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
@@ -151,7 +155,8 @@ func run(ctx context.Context, cfg config.Config) error {
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway)
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptStore, fxGateway)
+	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore)
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, fxGateway)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
@@ -162,6 +167,7 @@ func run(ctx context.Context, cfg config.Config) error {
 
 	handler := api.New(cfg, api.Dependencies{
 		AuthService:      authSvc,
+		AccountService:   accountService,
 		AgentAuthService: agentAuthSvc,
 		PeopleService:    peopleService,
 		FriendsService:   peopleService,

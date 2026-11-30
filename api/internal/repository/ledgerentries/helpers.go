@@ -57,6 +57,7 @@ func toDomainUser(row sqlc.User) domainuser.User {
 		CreatedByUserID: uuidFromPgtype(row.CreatedByUserID),
 		CreatedAt:       timeFromPgtype(row.CreatedAt),
 		UpdatedAt:       timeFromPgtype(row.UpdatedAt),
+		DeletedAt:       timeFromPgtype(row.DeletedAt),
 	}
 }
 

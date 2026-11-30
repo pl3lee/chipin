@@ -28,6 +28,7 @@ export type ApiPerson = {
   email: string | null
   avatar_url: string
   is_placeholder: boolean
+  is_deleted: boolean
 }
 
 export type ApiGroup = {

@@ -69,9 +69,7 @@ test.describe("payments", () => {
     await editor.getByRole("button", { name: "Save payment" }).click()
     await expectToast(page, "Payment updated")
 
-    const payments = await devApi.expenses(
-      "?group_id=" + group.id + "&kind=payment"
-    )
+    const payments = await devApi.expenses(`?group_id=${group.id}&kind=payment`)
     expect(payments.some((entry) => entry.total_minor === 12500)).toBe(true)
 
     await page

@@ -18,11 +18,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func newMeHandler(t *testing.T, authService sharedapi.AuthService) http.Handler {
+func newMeHandler(t *testing.T, authService sharedapi.AuthService, accountService meapi.AccountService) http.Handler {
 	t.Helper()
 
 	return apitest.NewHumaHandler(func(api huma.API) {
-		meapi.RegisterRoutes(api, authService)
+		meapi.RegisterRoutes(api, authService, accountService)
 	})
 }
 
@@ -35,7 +35,7 @@ func TestMeRoutes_Me(t *testing.T) {
 		ID: userID, Name: "Sam Chen", Email: "sam@example.com", GoogleSubject: "google-sub", DefaultCurrency: "USD",
 	}}, nil)
 
-	handler := newMeHandler(t, authSvc)
+	handler := newMeHandler(t, authSvc, nil)
 
 	var body meapi.MeResponseBody
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
@@ -60,7 +60,7 @@ func TestMeRoutes_PlaceholderHasNoEmail(t *testing.T) {
 		APIKey: domainapikey.APIKey{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006012"), UserID: userID},
 	}, nil)
 
-	handler := newMeHandler(t, authSvc)
+	handler := newMeHandler(t, authSvc, nil)
 
 	var body meapi.MeResponseBody
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, &body, apitest.WithHeader("X-API-Key", "unit-api-key"))
@@ -81,7 +81,7 @@ func TestMeRoutes_AuthErrors(t *testing.T) {
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "bad-token"}).Return(authservice.AuthenticateOutput{}, domainsession.ErrInvalidSession)
 
-	handler := newMeHandler(t, authSvc)
+	handler := newMeHandler(t, authSvc, nil)
 
 	apitest.AssertStatus(t, apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, nil), http.StatusUnauthorized)
 	apitest.AssertStatus(t, apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, nil, apitest.WithHeader("Authorization", "Bearer bad-token")), http.StatusUnauthorized)
@@ -102,7 +102,7 @@ func TestMeRoutes_UpdateMe(t *testing.T) {
 		User: domainuser.User{ID: userID, Name: "Alex Rivera", Email: "alex@example.com", GoogleSubject: "google-sub", DefaultCurrency: "EUR"},
 	}, nil)
 
-	handler := newMeHandler(t, authSvc)
+	handler := newMeHandler(t, authSvc, nil)
 
 	var body meapi.MeResponseBody
 	resp := apitest.DoJSON(t, handler, http.MethodPatch, "/v1/me", map[string]string{
@@ -145,7 +145,7 @@ func TestMeRoutes_UpdateMeRejectsInvalidCurrency(t *testing.T) {
 				DefaultCurrency: stringPtr(tt.currency),
 			}).Return(authservice.UpdateMeOutput{}, domainuser.ErrInvalidCurrency)
 
-			handler := newMeHandler(t, authSvc)
+			handler := newMeHandler(t, authSvc, nil)
 
 			var body sharedapi.ErrorModel
 			resp := apitest.DoJSON(t, handler, http.MethodPatch, "/v1/me", map[string]string{
@@ -173,7 +173,7 @@ func TestMeRoutes_UpdateMeRejectsBlankName(t *testing.T) {
 		Name:   stringPtr("   "),
 	}).Return(authservice.UpdateMeOutput{}, domainuser.ErrInvalidName)
 
-	handler := newMeHandler(t, authSvc)
+	handler := newMeHandler(t, authSvc, nil)
 
 	var body sharedapi.ErrorModel
 	resp := apitest.DoJSON(t, handler, http.MethodPatch, "/v1/me", map[string]string{

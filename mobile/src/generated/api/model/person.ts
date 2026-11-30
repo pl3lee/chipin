@@ -12,6 +12,7 @@ export interface Person {
   avatar_url: string;
   email: PersonEmail;
   id: string;
+  is_deleted: boolean;
   is_placeholder: boolean;
   name: string;
 }

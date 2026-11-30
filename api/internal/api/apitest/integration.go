@@ -12,18 +12,38 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
+	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
+	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
+	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
+	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
+	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
+	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
+	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
+	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
+	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	sessionrepo "github.com/pl3lee/chipin/api/internal/repository/session"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
+	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
+	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
 	agentauthservice "github.com/pl3lee/chipin/api/internal/service/agent_auth"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
+	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
+	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
+	csvexchangeservice "github.com/pl3lee/chipin/api/internal/service/csvexchange"
+	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
+	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
+	insightsservice "github.com/pl3lee/chipin/api/internal/service/insights"
+	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
+	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
@@ -33,7 +53,14 @@ const IntegrationSecret = "integration-secret"
 const MissingUUID = "019d37b7-ffff-7aaa-8aaa-ffffffffffff"
 
 type Server struct {
-	url string
+	url  string
+	pool *pgxpool.Pool
+}
+
+// Pool exposes the migrated database so a test can assert on rows no endpoint
+// returns, such as a group that deletion removed.
+func (s *Server) Pool() *pgxpool.Pool {
+	return s.pool
 }
 
 type ServerOptions struct {
@@ -83,6 +110,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		SessionTTL:      24 * time.Hour,
 		E2EAuthSecret:   IntegrationSecret,
 		LocalAuthBypass: options.LocalAuthBypass,
+		UploadDir:       t.TempDir(),
 	}
 	transactor := repositorydb.NewPgxTransactor(pool)
 	userRepository := userrepo.NewUserRepository(queries, transactor)
@@ -114,14 +142,49 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		cfg.AgentAuthRegistrationTTL,
 	)
 
+	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
+	peopleRepository := peoplerepo.NewPeopleRepository(queries)
+	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
+	ledgerEntryRepository := ledgerentriesrepo.NewLedgerEntryRepository(queries)
+	// Balances are read without FX: the tests compare the balances themselves,
+	// and a converted figure would need rates the tests do not control.
+	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, nil)
+	insightsService := insightsservice.NewInsightsService(ledgerEntryRepository, nil)
+	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService)
+	activityService := activityservice.NewActivityService(activityRepository)
+	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
+	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
+	receipts := receiptstore.NewReceiptStore(cfg.UploadDir)
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receipts, nil)
+	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
+	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, nil)
+	recurringService := recurringservice.NewRecurringService(recurringRepository)
+	exchangeService := csvexchangeservice.NewExchangeService(expenseRepository, groupService)
+	accountService := accountservice.NewAccountService(accountrepo.NewAccountRepository(queries, transactor), sessionRepository, receipts)
+
 	server := httptest.NewServer(api.New(cfg, api.Dependencies{
-		AuthService:      authSvc,
-		AgentAuthService: agentAuthSvc,
-		LocalSession:     localSession,
+		AuthService:       authSvc,
+		AccountService:    accountService,
+		AgentAuthService:  agentAuthSvc,
+		PeopleService:     peopleService,
+		FriendsService:    peopleService,
+		GroupService:      groupService,
+		InviteService:     groupService,
+		ActivityService:   activityService,
+		ReminderService:   peopleService,
+		BalanceService:    balanceService,
+		InsightsService:   insightsService,
+		ExpenseService:    expenseService,
+		PaymentService:    expenseService,
+		ConversionService: conversionService,
+		RecurringService:  recurringService,
+		CSVService:        exchangeService,
+		LocalSession:      localSession,
 	}))
 	t.Cleanup(server.Close)
 
-	return &Server{url: server.URL}
+	return &Server{url: server.URL, pool: pool}
 }
 
 func (s *Server) NewAuthenticatedClient(t *testing.T, email, name string) *Client {

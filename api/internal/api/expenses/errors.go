@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
 func expenseError(ctx context.Context, err error) error {
@@ -33,6 +34,8 @@ func expenseError(ctx context.Context, err error) error {
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "you must be a payer or participant of a direct expense")
 	case errors.Is(err, domainexpense.ErrPersonNotFound):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "a person in this expense no longer exists")
+	case errors.Is(err, domainuser.ErrPersonDeleted):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "a deleted person cannot take part in a new expense")
 	case errors.Is(err, domainexpense.ErrNotPayment):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "this entry is not a payment")
 	case errors.Is(err, domainexpense.ErrConversionLeg):

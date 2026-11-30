@@ -248,7 +248,7 @@ func (q *Queries) DeletePlaceholderFriendships(ctx context.Context, placeholderI
 
 const deletePlaceholderUser = `-- name: DeletePlaceholderUser :execrows
 DELETE FROM users
-WHERE id = $1::uuid AND google_subject IS NULL
+WHERE id = $1::uuid AND google_subject IS NULL AND deleted_at IS NULL
 `
 
 func (q *Queries) DeletePlaceholderUser(ctx context.Context, id pgtype.UUID) (int64, error) {
@@ -260,8 +260,8 @@ func (q *Queries) DeletePlaceholderUser(ctx context.Context, id pgtype.UUID) (in
 }
 
 const getClaimablePlaceholder = `-- name: GetClaimablePlaceholder :one
-SELECT u.id, u.google_subject, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM users u
 JOIN group_members gm ON gm.user_id = u.id
     AND gm.group_id = $1::uuid
@@ -269,6 +269,7 @@ JOIN group_members gm ON gm.user_id = u.id
 WHERE u.id = $2::uuid
   AND u.google_subject IS NULL
   AND u.email IS NULL
+  AND u.deleted_at IS NULL
 `
 
 type GetClaimablePlaceholderParams struct {
@@ -276,31 +277,20 @@ type GetClaimablePlaceholderParams struct {
 	PersonID pgtype.UUID `json:"person_id"`
 }
 
-type GetClaimablePlaceholderRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) GetClaimablePlaceholder(ctx context.Context, arg GetClaimablePlaceholderParams) (GetClaimablePlaceholderRow, error) {
+func (q *Queries) GetClaimablePlaceholder(ctx context.Context, arg GetClaimablePlaceholderParams) (User, error) {
 	row := q.db.QueryRow(ctx, getClaimablePlaceholder, arg.GroupID, arg.PersonID)
-	var i GetClaimablePlaceholderRow
+	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.GoogleSubject,
 		&i.Email,
+		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -404,8 +394,8 @@ func (q *Queries) ListGroupMemberIDs(ctx context.Context, groupID pgtype.UUID) (
 }
 
 const listGroupMembers = `-- name: ListGroupMembers :many
-SELECT u.id, u.google_subject, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at,
+SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
        gm.default_weight, gm.joined_at
 FROM group_members gm
 JOIN users u ON u.id = gm.user_id
@@ -415,14 +405,15 @@ ORDER BY lower(u.name), u.id
 
 type ListGroupMembersRow struct {
 	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
 	Email           pgtype.Text        `json:"email"`
+	GoogleSubject   pgtype.Text        `json:"google_subject"`
 	Name            string             `json:"name"`
 	AvatarUrl       string             `json:"avatar_url"`
 	DefaultCurrency string             `json:"default_currency"`
 	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
 	DefaultWeight   pgtype.Int4        `json:"default_weight"`
 	JoinedAt        pgtype.Timestamptz `json:"joined_at"`
 }
@@ -438,14 +429,15 @@ func (q *Queries) ListGroupMembers(ctx context.Context, groupID pgtype.UUID) ([]
 		var i ListGroupMembersRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.GoogleSubject,
 			&i.Email,
+			&i.GoogleSubject,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DeletedAt,
 			&i.DefaultWeight,
 			&i.JoinedAt,
 		); err != nil {
@@ -510,48 +502,38 @@ func (q *Queries) ListGroupsForUser(ctx context.Context, arg ListGroupsForUserPa
 }
 
 const listNameOnlyPlaceholders = `-- name: ListNameOnlyPlaceholders :many
-SELECT u.id, u.google_subject, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM group_members gm
 JOIN users u ON u.id = gm.user_id
 WHERE gm.group_id = $1::uuid
   AND gm.removed_at IS NULL
   AND u.google_subject IS NULL
   AND u.email IS NULL
+  AND u.deleted_at IS NULL
 ORDER BY lower(u.name), u.id
 `
 
-type ListNameOnlyPlaceholdersRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) ListNameOnlyPlaceholders(ctx context.Context, groupID pgtype.UUID) ([]ListNameOnlyPlaceholdersRow, error) {
+func (q *Queries) ListNameOnlyPlaceholders(ctx context.Context, groupID pgtype.UUID) ([]User, error) {
 	rows, err := q.db.Query(ctx, listNameOnlyPlaceholders, groupID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListNameOnlyPlaceholdersRow{}
+	items := []User{}
 	for rows.Next() {
-		var i ListNameOnlyPlaceholdersRow
+		var i User
 		if err := rows.Scan(
 			&i.ID,
-			&i.GoogleSubject,
 			&i.Email,
+			&i.GoogleSubject,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}

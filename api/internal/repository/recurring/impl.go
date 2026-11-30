@@ -125,7 +125,8 @@ func (r *RecurringRepositoryImpl) GetScheduleForActor(ctx context.Context, actor
 // ProcessNextDue creates at most one due instance. The due schedule is locked
 // with FOR UPDATE SKIP LOCKED so two API replicas never create the same one;
 // the instance, the next_date advance and the activity commit together. A
-// schedule whose template names someone who left the group is stopped instead.
+// schedule whose template names someone who left the group, or who deleted
+// their account, is stopped instead.
 func (r *RecurringRepositoryImpl) ProcessNextDue(ctx context.Context, now time.Time) (bool, error) {
 	claimed := false
 
@@ -139,11 +140,11 @@ func (r *RecurringRepositoryImpl) ProcessNextDue(ctx context.Context, now time.T
 			return err
 		}
 		claimed = true
-		formerMember, memberErr := queries.TemplateHasFormerMember(ctx, row.TemplateExpenseID)
-		if memberErr != nil {
-			return memberErr
+		departed, departedErr := queries.TemplateHasDepartedPerson(ctx, row.TemplateExpenseID)
+		if departedErr != nil {
+			return departedErr
 		}
-		if formerMember {
+		if departed {
 			_, stopErr := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
 				ID:        row.ID,
 				StoppedAt: pgtypeTimestamptz(now),

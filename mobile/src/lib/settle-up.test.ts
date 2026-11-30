@@ -14,6 +14,7 @@ const person = (id: string, name: string): Person => ({
   avatar_url: "",
   email: null,
   id,
+  is_deleted: false,
   is_placeholder: false,
   name,
 })

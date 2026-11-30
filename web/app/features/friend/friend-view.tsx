@@ -60,6 +60,7 @@ import {
   type FriendBalanceLine,
   friendBalanceClaims,
   friendBalanceLines,
+  friendShortName,
 } from "./friend"
 
 function BalanceSentence({
@@ -210,7 +211,7 @@ export function FriendView() {
   const person = body.person
   const claims = friendBalanceClaims(body.balances)
   const lines = friendBalanceLines(body)
-  const firstName = person.name.split(" ")[0] || person.name
+  const firstName = friendShortName(person)
 
   const remind = async () => {
     try {
@@ -257,6 +258,12 @@ export function FriendView() {
             <h1 className="truncate font-heading font-semibold text-3xl tracking-tight">
               {person.name}
             </h1>
+            {person.is_deleted ? (
+              <p className="text-muted-foreground text-sm">
+                This person deleted their account. The shared records and the
+                balance stay, and you can still record a payment to settle up.
+              </p>
+            ) : null}
             <BalanceSentence claims={claims} name={firstName} />
             <ApproxAmount
               className="mt-1 block"
@@ -284,12 +291,14 @@ export function FriendView() {
               <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => openExpenseEditor({ personIds: [person.id] })}
-              >
-                <CalendarPlus />
-                Add expense with {firstName}
-              </DropdownMenuItem>
+              {person.is_deleted ? null : (
+                <DropdownMenuItem
+                  onClick={() => openExpenseEditor({ personIds: [person.id] })}
+                >
+                  <CalendarPlus />
+                  Add expense with {firstName}
+                </DropdownMenuItem>
+              )}
               {holdsConvertibleBalance(
                 [{ balances: body.direct }],
                 me.defaultCurrency
@@ -299,13 +308,15 @@ export function FriendView() {
                   Convert direct balance to one currency
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem
-                disabled={remindMutation.isPending}
-                onClick={() => void remind()}
-              >
-                <BellRing />
-                {remindMutation.isPending ? "Sending..." : "Remind"}
-              </DropdownMenuItem>
+              {person.is_deleted ? null : (
+                <DropdownMenuItem
+                  disabled={remindMutation.isPending}
+                  onClick={() => void remind()}
+                >
+                  <BellRing />
+                  {remindMutation.isPending ? "Sending..." : "Remind"}
+                </DropdownMenuItem>
+              )}
               {person.is_placeholder ? (
                 <DropdownMenuItem onClick={() => setEditOpen(true)}>
                   <Pencil />

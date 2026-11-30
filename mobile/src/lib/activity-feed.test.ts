@@ -9,6 +9,7 @@ const person = (id: string): Person => ({
   avatar_url: "",
   email: null,
   id,
+  is_deleted: false,
   is_placeholder: false,
   name: id,
 })

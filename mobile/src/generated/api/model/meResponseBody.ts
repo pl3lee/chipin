@@ -13,6 +13,7 @@ export interface MeResponseBody {
   default_currency: string;
   email: MeResponseBodyEmail;
   id: string;
+  is_deleted: boolean;
   is_placeholder: boolean;
   name: string;
 }

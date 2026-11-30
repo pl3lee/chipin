@@ -30,6 +30,7 @@ import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
 import { friendBalanceClaims, friendBalanceLines } from "@/lib/friend-balance"
 import { DEFAULT_CURRENCY } from "@/lib/money"
+import { shortName } from "@/lib/person"
 import { useTheme } from "@/theme/use-theme"
 
 export default function FriendScreen() {
@@ -139,9 +140,7 @@ export default function FriendScreen() {
   )
   const claims = friendBalanceClaims(body?.balances)
   const lines = body ? friendBalanceLines(body) : []
-  const firstName = person
-    ? person.name.trim().split(/\s+/)[0] || person.name
-    : ""
+  const firstName = person ? shortName(person) : ""
   const settled = claims.length === 0
 
   return (
@@ -217,7 +216,12 @@ export default function FriendScreen() {
                     ))}
               </AppText>
               <ConvertedAmount converted={body?.converted} />
-              {person.email ? (
+              {person.is_deleted ? (
+                <AppText tone="muted" variant="caption">
+                  This person deleted their account. The shared records and the
+                  balance stay, and you can still record a payment.
+                </AppText>
+              ) : person.email ? (
                 <AppText tone="muted" variant="caption">
                   {person.email}
                 </AppText>
@@ -320,34 +324,36 @@ export default function FriendScreen() {
             title={person.name}
             visible={moreOpen}
           >
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setMoreOpen(false)
-                router.push({
-                  pathname: "/expense/new",
-                  params: { friendId: person.id },
-                })
-              }}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                borderBottomColor: colors.border,
-                borderBottomWidth: 1,
-                flexDirection: "row",
-                gap: 12,
-                minHeight: 52,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <Ionicons
-                color={colors.muted}
-                name="add-circle-outline"
-                size={20}
-              />
-              <AppText style={{ flex: 1 }}>
-                {firstName ? `Add expense with ${firstName}` : "Add expense"}
-              </AppText>
-            </Pressable>
+            {person.is_deleted ? null : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setMoreOpen(false)
+                  router.push({
+                    pathname: "/expense/new",
+                    params: { friendId: person.id },
+                  })
+                }}
+                style={({ pressed }) => ({
+                  alignItems: "center",
+                  borderBottomColor: colors.border,
+                  borderBottomWidth: 1,
+                  flexDirection: "row",
+                  gap: 12,
+                  minHeight: 52,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Ionicons
+                  color={colors.muted}
+                  name="add-circle-outline"
+                  size={20}
+                />
+                <AppText style={{ flex: 1 }}>
+                  {firstName ? `Add expense with ${firstName}` : "Add expense"}
+                </AppText>
+              </Pressable>
+            )}
             {canConvertDirect ? (
               <Pressable
                 accessibilityRole="button"
@@ -378,33 +384,35 @@ export default function FriendScreen() {
                 </AppText>
               </Pressable>
             ) : null}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: remindMutation.isPending }}
-              disabled={remindMutation.isPending}
-              onPress={() => {
-                setMoreOpen(false)
-                void remind()
-              }}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                borderBottomColor: colors.border,
-                borderBottomWidth: 1,
-                flexDirection: "row",
-                gap: 12,
-                minHeight: 52,
-                opacity: remindMutation.isPending ? 0.5 : pressed ? 0.6 : 1,
-              })}
-            >
-              <Ionicons
-                color={colors.muted}
-                name="notifications-outline"
-                size={20}
-              />
-              <AppText style={{ flex: 1 }}>
-                {remindMutation.isPending ? "Sending..." : "Remind"}
-              </AppText>
-            </Pressable>
+            {person.is_deleted ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: remindMutation.isPending }}
+                disabled={remindMutation.isPending}
+                onPress={() => {
+                  setMoreOpen(false)
+                  void remind()
+                }}
+                style={({ pressed }) => ({
+                  alignItems: "center",
+                  borderBottomColor: colors.border,
+                  borderBottomWidth: 1,
+                  flexDirection: "row",
+                  gap: 12,
+                  minHeight: 52,
+                  opacity: remindMutation.isPending ? 0.5 : pressed ? 0.6 : 1,
+                })}
+              >
+                <Ionicons
+                  color={colors.muted}
+                  name="notifications-outline"
+                  size={20}
+                />
+                <AppText style={{ flex: 1 }}>
+                  {remindMutation.isPending ? "Sending..." : "Remind"}
+                </AppText>
+              </Pressable>
+            )}
             {person.is_placeholder ? (
               <Pressable
                 accessibilityRole="button"

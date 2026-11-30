@@ -20,6 +20,7 @@ type PersonView struct {
 	Name          string  `json:"name"`
 	Email         *string `json:"email"`
 	IsPlaceholder bool    `json:"is_placeholder"`
+	IsDeleted     bool    `json:"is_deleted"`
 }
 
 type MoneyView struct {
@@ -248,6 +249,7 @@ func newPersonView(user domainuser.User) PersonView {
 		ID:            user.ID.String(),
 		Name:          user.Name,
 		IsPlaceholder: user.IsPlaceholder(),
+		IsDeleted:     user.IsDeleted(),
 	}
 	if trimmed := strings.TrimSpace(user.Email); trimmed != "" {
 		view.Email = &trimmed

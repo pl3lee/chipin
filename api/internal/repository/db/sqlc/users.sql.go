@@ -19,7 +19,8 @@ SET google_subject = $2,
     updated_at = $5
 WHERE email = $1
   AND google_subject IS NULL
-RETURNING id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+  AND deleted_at IS NULL
+RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type ClaimPlaceholderParams struct {
@@ -30,22 +31,11 @@ type ClaimPlaceholderParams struct {
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
 }
 
-type ClaimPlaceholderRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
 // Turns a placeholder into a member by attaching the Google subject. The
 // google_subject IS NULL guard keeps the claim single-winner: a second sign-in
-// with the same email finds no row and resolves by subject instead.
-func (q *Queries) ClaimPlaceholder(ctx context.Context, arg ClaimPlaceholderParams) (ClaimPlaceholderRow, error) {
+// with the same email finds no row and resolves by subject instead. A deleted
+// person has no email, so the claim can never land on one.
+func (q *Queries) ClaimPlaceholder(ctx context.Context, arg ClaimPlaceholderParams) (User, error) {
 	row := q.db.QueryRow(ctx, claimPlaceholder,
 		arg.Email,
 		arg.GoogleSubject,
@@ -53,17 +43,18 @@ func (q *Queries) ClaimPlaceholder(ctx context.Context, arg ClaimPlaceholderPara
 		arg.AvatarUrl,
 		arg.UpdatedAt,
 	)
-	var i ClaimPlaceholderRow
+	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.GoogleSubject,
 		&i.Email,
+		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -71,8 +62,8 @@ func (q *Queries) ClaimPlaceholder(ctx context.Context, arg ClaimPlaceholderPara
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
     id,
-    google_subject,
     email,
+    google_subject,
     name,
     avatar_url,
     default_currency,
@@ -90,13 +81,13 @@ INSERT INTO users (
     $8,
     $9
 )
-RETURNING id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type CreateUserParams struct {
 	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
 	Email           pgtype.Text        `json:"email"`
+	GoogleSubject   pgtype.Text        `json:"google_subject"`
 	Name            string             `json:"name"`
 	AvatarUrl       string             `json:"avatar_url"`
 	DefaultCurrency string             `json:"default_currency"`
@@ -105,23 +96,11 @@ type CreateUserParams struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
-type CreateUserRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
 	row := q.db.QueryRow(ctx, createUser,
 		arg.ID,
-		arg.GoogleSubject,
 		arg.Email,
+		arg.GoogleSubject,
 		arg.Name,
 		arg.AvatarUrl,
 		arg.DefaultCurrency,
@@ -129,122 +108,90 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
-	var i CreateUserRow
+	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.GoogleSubject,
 		&i.Email,
+		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE email = $1
 `
 
-type GetUserByEmailRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) GetUserByEmail(ctx context.Context, email pgtype.Text) (GetUserByEmailRow, error) {
+func (q *Queries) GetUserByEmail(ctx context.Context, email pgtype.Text) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByEmail, email)
-	var i GetUserByEmailRow
+	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.GoogleSubject,
 		&i.Email,
+		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const getUserByGoogleSubject = `-- name: GetUserByGoogleSubject :one
-SELECT id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE google_subject = $1
 `
 
-type GetUserByGoogleSubjectRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) GetUserByGoogleSubject(ctx context.Context, googleSubject pgtype.Text) (GetUserByGoogleSubjectRow, error) {
+func (q *Queries) GetUserByGoogleSubject(ctx context.Context, googleSubject pgtype.Text) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByGoogleSubject, googleSubject)
-	var i GetUserByGoogleSubjectRow
+	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.GoogleSubject,
 		&i.Email,
+		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = $1
 `
 
-type GetUserByIDRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (GetUserByIDRow, error) {
+func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
-	var i GetUserByIDRow
+	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.GoogleSubject,
 		&i.Email,
+		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -266,7 +213,7 @@ SET name = COALESCE($3, name),
     default_currency = COALESCE($4, default_currency),
     updated_at = $2
 WHERE id = $1
-RETURNING id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type UpdateUserProfileParams struct {
@@ -276,38 +223,27 @@ type UpdateUserProfileParams struct {
 	DefaultCurrency pgtype.Text        `json:"default_currency"`
 }
 
-type UpdateUserProfileRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
 // Null arguments leave the current value alone so PATCH /v1/me can update the
 // name, the default currency, or both.
-func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (UpdateUserProfileRow, error) {
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
 	row := q.db.QueryRow(ctx, updateUserProfile,
 		arg.ID,
 		arg.UpdatedAt,
 		arg.Name,
 		arg.DefaultCurrency,
 	)
-	var i UpdateUserProfileRow
+	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.GoogleSubject,
 		&i.Email,
+		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }

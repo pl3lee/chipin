@@ -813,6 +813,27 @@
         },
         "type": "object"
       },
+      "DeleteMeRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DeleteMeRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "confirm": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "type": "object"
+      },
       "ErrorModel": {
         "additionalProperties": false,
         "properties": {
@@ -1339,6 +1360,9 @@
           "id": {
             "type": "string"
           },
+          "is_deleted": {
+            "type": "boolean"
+          },
           "is_placeholder": {
             "type": "boolean"
           },
@@ -1352,7 +1376,8 @@
           "name",
           "email",
           "avatar_url",
-          "is_placeholder"
+          "is_placeholder",
+          "is_deleted"
         ],
         "type": "object"
       },
@@ -2110,6 +2135,9 @@
           "id": {
             "type": "string"
           },
+          "is_deleted": {
+            "type": "boolean"
+          },
           "is_placeholder": {
             "type": "boolean"
           },
@@ -2123,6 +2151,7 @@
           "email",
           "avatar_url",
           "is_placeholder",
+          "is_deleted",
           "default_currency"
         ],
         "type": "object"
@@ -2332,6 +2361,9 @@
           "id": {
             "type": "string"
           },
+          "is_deleted": {
+            "type": "boolean"
+          },
           "is_placeholder": {
             "type": "boolean"
           },
@@ -2344,7 +2376,8 @@
           "name",
           "email",
           "avatar_url",
-          "is_placeholder"
+          "is_placeholder",
+          "is_deleted"
         ],
         "type": "object"
       },
@@ -6968,6 +7001,59 @@
       }
     },
     "/v1/me": {
+      "delete": {
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "cik_live_example",
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "default": {
+                  "summary": "Example request",
+                  "value": {
+                    "confirm": "DELETE"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DeleteMeRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
+      },
       "get": {
         "operationId": "get-v1-me",
         "parameters": [

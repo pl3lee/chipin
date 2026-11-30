@@ -61,30 +61,50 @@ ORDER BY next_date, id
 FOR UPDATE SKIP LOCKED
 LIMIT 1;
 
--- name: TemplateHasFormerMember :one
+-- name: TemplateHasDepartedPerson :one
 -- The runner copies the template's payers and participants, so a person who has
--- since left the group must stop the schedule instead of being charged again.
+-- since left the group, or who deleted their account, must stop the schedule
+-- instead of being charged again. A direct template has no group, so its
+-- deleted people are caught by the deleted check alone.
 SELECT EXISTS (
     SELECT 1
     FROM expenses e
     WHERE e.id = sqlc.arg(template_expense_id)
-      AND e.group_id IS NOT NULL
       AND (
           EXISTS (
               SELECT 1
               FROM expense_payers p
-              LEFT JOIN group_members gm
-                  ON gm.group_id = e.group_id AND gm.user_id = p.user_id
+              JOIN users u ON u.id = p.user_id
               WHERE p.expense_id = e.id
-                AND (gm.user_id IS NULL OR gm.removed_at IS NOT NULL)
+                AND u.deleted_at IS NOT NULL
           )
           OR EXISTS (
               SELECT 1
               FROM expense_shares s
-              LEFT JOIN group_members gm
-                  ON gm.group_id = e.group_id AND gm.user_id = s.user_id
+              JOIN users u ON u.id = s.user_id
               WHERE s.expense_id = e.id
-                AND (gm.user_id IS NULL OR gm.removed_at IS NOT NULL)
+                AND u.deleted_at IS NOT NULL
+          )
+          OR (
+              e.group_id IS NOT NULL
+              AND (
+                  EXISTS (
+                      SELECT 1
+                      FROM expense_payers p
+                      LEFT JOIN group_members gm
+                          ON gm.group_id = e.group_id AND gm.user_id = p.user_id
+                      WHERE p.expense_id = e.id
+                        AND (gm.user_id IS NULL OR gm.removed_at IS NOT NULL)
+                  )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM expense_shares s
+                      LEFT JOIN group_members gm
+                          ON gm.group_id = e.group_id AND gm.user_id = s.user_id
+                      WHERE s.expense_id = e.id
+                        AND (gm.user_id IS NULL OR gm.removed_at IS NOT NULL)
+                  )
+              )
           )
       )
 );

@@ -44,6 +44,7 @@ export * from './debtBody';
 export * from './defaultWeightBody';
 export * from './deleteAPIKeyOutputBody';
 export * from './deleteGroupOutputBody';
+export * from './deleteMeRequestBody';
 export * from './errorModel';
 export * from './expense';
 export * from './expenseConversionId';

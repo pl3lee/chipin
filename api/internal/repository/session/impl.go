@@ -7,6 +7,7 @@ import (
 	"time"
 
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -42,11 +43,42 @@ func (r *SessionRepositoryImpl) CreateSession(ctx context.Context, input domains
 		return domainsession.Session{}, fmt.Errorf("marshal session: %w", err)
 	}
 
-	if err := r.redisClient.Set(ctx, redisSessionKey(input.TokenHash), payload, time.Until(input.ExpiresAt)).Err(); err != nil {
+	ttl := time.Until(input.ExpiresAt)
+	if err := r.redisClient.Set(ctx, redisSessionKey(input.TokenHash), payload, ttl).Err(); err != nil {
 		return domainsession.Session{}, fmt.Errorf("create session: %w", err)
 	}
 
+	indexKey := redisUserSessionsKey(input.UserID)
+	if err := r.redisClient.SAdd(ctx, indexKey, redisSessionKey(input.TokenHash)).Err(); err != nil {
+		return domainsession.Session{}, fmt.Errorf("index session for user: %w", err)
+	}
+	if err := r.redisClient.Expire(ctx, indexKey, ttl).Err(); err != nil {
+		return domainsession.Session{}, fmt.Errorf("expire session index for user: %w", err)
+	}
+
 	return input, nil
+}
+
+// RevokeSessionsForUser drops every session the person holds, which is what
+// deleting an account needs: one live token is enough to keep using it.
+func (r *SessionRepositoryImpl) RevokeSessionsForUser(ctx context.Context, userID uuid.UUID) error {
+	indexKey := redisUserSessionsKey(userID)
+
+	keys, err := r.redisClient.SMembers(ctx, indexKey).Result()
+	if err != nil {
+		return fmt.Errorf("list sessions for user: %w", err)
+	}
+
+	if len(keys) > 0 {
+		if err := r.redisClient.Del(ctx, keys...).Err(); err != nil {
+			return fmt.Errorf("revoke sessions for user: %w", err)
+		}
+	}
+	if err := r.redisClient.Del(ctx, indexKey).Err(); err != nil {
+		return fmt.Errorf("delete session index for user: %w", err)
+	}
+
+	return nil
 }
 
 func (r *SessionRepositoryImpl) GetSessionByTokenHash(ctx context.Context, input domainsession.Session) (domainsession.Session, error) {

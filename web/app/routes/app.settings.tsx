@@ -5,6 +5,7 @@ import { data, useLoaderData, useSearchParams } from "react-router"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { LegalLinks } from "~/features/legal/legal-links"
 import { AgentsTab } from "~/features/settings/agents-tab"
+import { DeleteAccountSection } from "~/features/settings/delete-account-section"
 import { ImportExportTab } from "~/features/settings/import-export-tab"
 import { ProfileTab } from "~/features/settings/profile-tab"
 import { RecurringTab } from "~/features/settings/recurring-tab"
@@ -91,6 +92,8 @@ export default function SettingsRoute() {
           <RecurringTab />
         </TabsContent>
       </Tabs>
+
+      <DeleteAccountSection />
 
       <footer className="mt-10 border-border border-t pt-4">
         <LegalLinks />

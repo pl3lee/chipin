@@ -86,6 +86,8 @@ func MapError(ctx context.Context, err error) error {
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "invite not found")
 	case errors.Is(err, domainuser.ErrUserNotFound):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "person not found")
+	case errors.Is(err, domainuser.ErrPersonDeleted):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "a deleted person cannot be added to a group")
 	case errors.Is(err, domaingroup.ErrAlreadyMember):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "person is already a member of this group")
 	case errors.Is(err, domaingroup.ErrInvalidName):

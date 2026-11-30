@@ -109,8 +109,8 @@ func (q *Queries) IsKnownPerson(ctx context.Context, arg IsKnownPersonParams) (b
 }
 
 const listFriends = `-- name: ListFriends :many
-SELECT u.id, u.google_subject, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM friendships f
 JOIN users u ON u.id = CASE
     WHEN f.user_low_id = $1::uuid THEN f.user_high_id
@@ -120,37 +120,27 @@ WHERE f.user_low_id = $1::uuid OR f.user_high_id = $1::uuid
 ORDER BY lower(u.name), u.id
 `
 
-type ListFriendsRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) ListFriends(ctx context.Context, userID pgtype.UUID) ([]ListFriendsRow, error) {
+// A deleted friend stays: the balances and their shared history stay correct.
+func (q *Queries) ListFriends(ctx context.Context, userID pgtype.UUID) ([]User, error) {
 	rows, err := q.db.Query(ctx, listFriends, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListFriendsRow{}
+	items := []User{}
 	for rows.Next() {
-		var i ListFriendsRow
+		var i User
 		if err := rows.Scan(
 			&i.ID,
-			&i.GoogleSubject,
 			&i.Email,
+			&i.GoogleSubject,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -176,11 +166,12 @@ WITH known AS (
     JOIN group_members other ON other.group_id = mine.group_id AND other.removed_at IS NULL
     WHERE mine.user_id = $1::uuid AND mine.removed_at IS NULL
 )
-SELECT u.id, u.google_subject, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM users u
 JOIN known k ON k.user_id = u.id
 WHERE u.id <> $1::uuid
+  AND u.deleted_at IS NULL
   AND (
     $2::text = ''
     OR u.name ILIKE '%' || $2::text || '%'
@@ -195,38 +186,28 @@ type SearchPeopleParams struct {
 	Query  string      `json:"query"`
 }
 
-type SearchPeopleRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
 // Friends and current co-members, members before placeholders, then by name.
-func (q *Queries) SearchPeople(ctx context.Context, arg SearchPeopleParams) ([]SearchPeopleRow, error) {
+// A deleted person is never offered for a new expense, group or invite.
+func (q *Queries) SearchPeople(ctx context.Context, arg SearchPeopleParams) ([]User, error) {
 	rows, err := q.db.Query(ctx, searchPeople, arg.UserID, arg.Query)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SearchPeopleRow{}
+	items := []User{}
 	for rows.Next() {
-		var i SearchPeopleRow
+		var i User
 		if err := rows.Scan(
 			&i.ID,
-			&i.GoogleSubject,
 			&i.Email,
+			&i.GoogleSubject,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -245,8 +226,9 @@ SET name = $1::text,
     updated_at = $3
 WHERE id = $4::uuid
   AND google_subject IS NULL
-RETURNING id, google_subject, email, name, avatar_url, default_currency,
-          created_by_user_id, created_at, updated_at
+  AND deleted_at IS NULL
+RETURNING id, email, google_subject, name, avatar_url, default_currency,
+          created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type UpdatePlaceholderParams struct {
@@ -256,36 +238,25 @@ type UpdatePlaceholderParams struct {
 	ID        pgtype.UUID        `json:"id"`
 }
 
-type UpdatePlaceholderRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
-	Email           pgtype.Text        `json:"email"`
-	Name            string             `json:"name"`
-	AvatarUrl       string             `json:"avatar_url"`
-	DefaultCurrency string             `json:"default_currency"`
-	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) UpdatePlaceholder(ctx context.Context, arg UpdatePlaceholderParams) (UpdatePlaceholderRow, error) {
+func (q *Queries) UpdatePlaceholder(ctx context.Context, arg UpdatePlaceholderParams) (User, error) {
 	row := q.db.QueryRow(ctx, updatePlaceholder,
 		arg.Name,
 		arg.Email,
 		arg.UpdatedAt,
 		arg.ID,
 	)
-	var i UpdatePlaceholderRow
+	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.GoogleSubject,
 		&i.Email,
+		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }

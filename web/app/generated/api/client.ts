@@ -40,6 +40,7 @@ import type {
   CreateGroupRequestBody,
   DeleteAPIKeyOutputBody,
   DeleteGroupOutputBody,
+  DeleteMeRequestBody,
   ErrorModel,
   Expense,
   ExpenseHistoryResponseBody,
@@ -6274,6 +6275,91 @@ export const usePostV1InvitesByTokenAccept = <TError = ErrorType<ErrorModel>,
       > => {
 
       const mutationOptions = getPostV1InvitesByTokenAcceptMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+export type deleteV1MeResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteV1MeResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type deleteV1MeResponseSuccess = (deleteV1MeResponse204) & {
+  headers: Headers;
+};
+export type deleteV1MeResponseError = (deleteV1MeResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1MeResponse = (deleteV1MeResponseSuccess | deleteV1MeResponseError)
+
+export const getDeleteV1MeUrl = () => {
+
+
+  
+
+  return `/v1/me`
+}
+
+export const deleteV1Me = async (deleteMeRequestBody: NonReadonly<DeleteMeRequestBody>, options?: RequestInit): Promise<deleteV1MeResponse> => {
+  
+  return customFetch<deleteV1MeResponse>(getDeleteV1MeUrl(),
+  {      
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deleteMeRequestBody,)
+  }
+);}
+
+
+
+
+export const getDeleteV1MeMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1Me>>, TError,{data: BodyType<NonReadonly<DeleteMeRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1Me>>, TError,{data: BodyType<NonReadonly<DeleteMeRequestBody>>}, TContext> => {
+
+const mutationKey = ['deleteV1Me'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1Me>>, {data: BodyType<NonReadonly<DeleteMeRequestBody>>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteV1Me(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1MeMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1Me>>>
+    export type DeleteV1MeMutationBody = BodyType<NonReadonly<DeleteMeRequestBody>>
+    export type DeleteV1MeMutationError = ErrorType<ErrorModel>
+
+    export const useDeleteV1Me = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1Me>>, TError,{data: BodyType<NonReadonly<DeleteMeRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1Me>>,
+        TError,
+        {data: BodyType<NonReadonly<DeleteMeRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteV1MeMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

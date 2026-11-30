@@ -260,6 +260,7 @@ function ExpenseDetail({
         avatar_url: "",
         email: null,
         id: meId,
+        is_deleted: false,
         is_placeholder: false,
         name: "You",
       },

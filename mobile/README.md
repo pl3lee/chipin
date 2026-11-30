@@ -33,7 +33,10 @@ app remembers the address. It covers the same product as the web app in `web/`.
 - **Settings** — profile (name and default currency), recurring schedules,
   Splitwise CSV import with a person mapping step, CSV export through the share
   sheet, agent connections (create, rename and revoke API keys) with MCP snippets,
-  plus the server address, changing the server and signing out.
+  the server address, changing the server, signing out, and deleting your account:
+  a destructive row opens the delete screen, where typing DELETE confirms it; the
+  app then clears its stored token and returns to sign-in with "Your account was
+  deleted."
 
 ### Platform differences
 
@@ -48,6 +51,9 @@ deliberate exceptions:
 - **Server choice** — mobile only. The web app is served by its own ChipIn server, so it has no
   address to choose and always talks to the one that served it. The app's connect screen, the
   `/v1/server` check and the default server per build have no web counterpart.
+- **Public deletion request page** — web only. The store listing links to a URL
+  (`https://getchipin.app/delete-account`), and a page that deletes an account needs the session
+  the app itself holds. The app has the delete flow natively under Settings.
 
 ## Requirements
 

@@ -122,7 +122,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_payers p
 JOIN users u ON u.id = p.user_id
 WHERE p.expense_id = ANY(sqlc.arg(expense_ids)::uuid[])
@@ -141,7 +142,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_shares s
 JOIN users u ON u.id = s.user_id
 WHERE s.expense_id = ANY(sqlc.arg(expense_ids)::uuid[])
@@ -165,7 +167,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_item_assignees a
 JOIN expense_items i ON i.id = a.item_id
 JOIN users u ON u.id = a.user_id
@@ -469,7 +472,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_comments c
 JOIN users u ON u.id = c.user_id
 WHERE c.expense_id = $1 AND c.deleted_at IS NULL
@@ -490,7 +494,8 @@ SELECT
     u.default_currency AS person_default_currency,
     u.created_by_user_id AS person_created_by_user_id,
     u.created_at AS person_created_at,
-    u.updated_at AS person_updated_at
+    u.updated_at AS person_updated_at,
+    u.deleted_at AS person_deleted_at
 FROM expense_comments c
 JOIN users u ON u.id = c.user_id
 WHERE c.id = $1 AND c.expense_id = $2 AND c.deleted_at IS NULL;
@@ -507,7 +512,7 @@ WHERE group_id = $1 AND removed_at IS NULL
 ORDER BY user_id;
 
 -- name: ListExpensePeopleByIDs :many
-SELECT id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = ANY(sqlc.arg(user_ids)::uuid[])
 ORDER BY id;

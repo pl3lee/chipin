@@ -239,6 +239,60 @@ func TestProcessNextDueStopsScheduleWhenATemplatePersonLeft(t *testing.T) {
 	require.False(t, claimed)
 }
 
+
+func TestProcessNextDueStopsScheduleWhenATemplatePersonDeleted(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		grouped bool
+	}{
+		{name: "group template", grouped: true},
+		{name: "direct template", grouped: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newFixture(t)
+			ctx := context.Background()
+			template := f.template(t)
+			if !tt.grouped {
+				template.GroupID = uuid.Nil
+			}
+			stored := f.storeTemplate(t, template)
+			schedule := f.schedule(t, stored.ID, "monthly", time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC))
+
+			_, err := f.queries.MarkPersonDeleted(ctx, sqlc.MarkPersonDeletedParams{
+				Name:            domainuser.DeletedPersonName,
+				DefaultCurrency: domainuser.DefaultCurrency,
+				DeletedAt:       timestamp(f.now),
+				ID:              uuidValue(f.sam.ID),
+			})
+			require.NoError(t, err)
+
+			claimed, err := f.repository.ProcessNextDue(ctx, time.Date(2026, time.December, 2, 9, 0, 0, 0, time.UTC))
+			require.NoError(t, err)
+			require.True(t, claimed)
+
+			var instances int
+			require.NoError(t, f.pool.QueryRow(ctx,
+				"SELECT count(*) FROM expenses WHERE recurring_schedule_id = $1", uuidValue(schedule.ID)).Scan(&instances))
+			require.Zero(t, instances)
+
+			var stoppedAt pgtype.Timestamptz
+			require.NoError(t, f.pool.QueryRow(ctx,
+				"SELECT stopped_at FROM recurring_schedules WHERE id = $1", uuidValue(schedule.ID)).Scan(&stoppedAt))
+			require.True(t, stoppedAt.Valid)
+
+			claimed, err = f.repository.ProcessNextDue(ctx, time.Date(2027, time.January, 2, 9, 0, 0, 0, time.UTC))
+			require.NoError(t, err)
+			require.False(t, claimed)
+		})
+	}
+}
+
 func TestUpdateExpenseDoesNotReplayCaughtUpPeriods(t *testing.T) {
 	t.Parallel()
 

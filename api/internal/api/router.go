@@ -38,6 +38,7 @@ import (
 
 type Dependencies struct {
 	AuthService      sharedapi.AuthService
+	AccountService   meapi.AccountService
 	AgentAuthService sharedapi.AgentAuthService
 	PeopleService    peopleapi.Service
 	FriendsService   friendsapi.Service
@@ -61,7 +62,7 @@ func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	serverapi.RegisterRoutes(api, cfg)
 	authapi.RegisterRoutesWithConfig(api, cfg, deps.AuthService)
 	apikeyapi.RegisterRoutes(api, deps.AuthService)
-	meapi.RegisterRoutes(api, deps.AuthService)
+	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService)
 	agentauthapi.RegisterRoutes(api, deps.AuthService, deps.AgentAuthService)
 	peopleapi.RegisterRoutes(api, deps.PeopleService, deps.AuthService)
 	friendsapi.RegisterRoutes(api, deps.FriendsService, deps.AuthService)

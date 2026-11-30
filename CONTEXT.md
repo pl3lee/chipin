@@ -22,6 +22,14 @@ placeholder someone added by that email, someone who followed a group invite lin
 the server's allow list. The alternative is an open server, where any Google account signs up.
 _Avoid_: private instance, closed beta
 
+**Deleted Person**:
+A person who deleted their account. The person row and every record that names them stay, so other
+people's balances and history stay correct, but the row keeps no identity: the name reads "Deleted
+user", and the email, avatar and Google subject are gone. A deleted person cannot be added to a new
+expense or group, invited or befriended, and cannot sign in; the same Google account that signs up
+again becomes a new person.
+_Avoid_: removed user, anonymized account, tombstone
+
 **Friend**:
 A person you share a group or an expense with, or added directly. Friendship is symmetric and
 created automatically when two people first share an expense or a group.

@@ -184,6 +184,47 @@ theme. `/support` is the store's support URL: the email, GitHub issues and a sho
 ChipIn is, how to delete the account, how to get data out, how to self-host, whether it moves
 money).
 
+### Delete account (Settings, web and mobile)
+
+Settings ends with a **Delete account** section, below everything else and away from the everyday
+controls: one muted line ("Delete your account and sign out everywhere.") and a destructive
+**Delete account** button (mobile: a destructive Settings row that opens a native screen).
+
+The button opens a confirmation dialog (mobile: a native sheet/screen) titled "Delete account?".
+It says what happens in plain sentences, no legal paragraph:
+
+- "Your name, email and photo are removed. Everything you shared stays: groups, expenses, payments
+  and comments keep their history, and the people you shared them with keep the same balances."
+- "You stay in shared groups as **Deleted user**. Someone you owe can still record a payment to
+  settle up."
+- "Groups where nobody else has joined are deleted with their expenses. Your API keys, agent
+  connections and recurring expenses are removed, and you are signed out everywhere."
+- "You cannot undo this. You can sign up again later with the same Google account, and you start
+  fresh."
+
+Under the sentences, a text field labelled "Type DELETE to confirm" and the destructive action
+**Delete account**, disabled until the field reads exactly `DELETE` (case-sensitive, no trimming).
+Cancel is the only other action; the dialog never submits on Enter while the field is wrong.
+
+After a 204 the web app clears its session cookie and lands on `/account-deleted`, a public
+confirmation page headed **Your account was deleted.**, with one line that the person is signed out
+everywhere and can sign up again with the same Google account, one card that the shared expenses
+stay as **Deleted user**, and **Back to ChipIn** as the only way on. The mobile app clears its stored
+token and shows the same sentence above the sign-in buttons. Both keep the notice off the everyday
+sign-out path.
+
+### Account deleted `/account-deleted`
+
+Public, signed out: the confirmation page described above. It never asks for a session, so a
+person who deleted their account and then rejoins the page in another tab sees the same sentence.
+
+### Deletion requests without the app `/delete-account`
+
+A public page (no sign-in) for the Google Play listing: what deletion removes and what stays, the
+in-app path ("Settings → Delete account", with the web and mobile steps), and the fallback — if you
+cannot sign in, email **support@getchipin.app** from the account's email address and the account is
+deleted for you. Linked from the landing page footer.
+
 ### Join `/join/:token`
 
 Group preview card; if signed out → sign in then return. If the group has name-only

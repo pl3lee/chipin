@@ -95,6 +95,8 @@ func mapError(ctx context.Context, err error) error {
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "person not found")
 	case errors.Is(err, domainuser.ErrUserNotFound):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "person not found")
+	case errors.Is(err, domainuser.ErrPersonDeleted):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "you cannot remind a deleted person")
 	case errors.Is(err, domaingroup.ErrGroupNotFound),
 		errors.Is(err, domaingroup.ErrNotMember):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "group not found")

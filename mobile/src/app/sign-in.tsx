@@ -10,6 +10,7 @@ import { describeError } from "@/lib/errors"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
 import { useSession } from "@/session/use-session"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 export default function SignInScreen() {
@@ -49,6 +50,20 @@ export default function SignInScreen() {
           </AppText>
         ) : null}
       </View>
+
+      {session.notice ? (
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            borderRadius: radii.card,
+            borderWidth: 1,
+            padding: 12,
+          }}
+        >
+          <AppText variant="small">{session.notice}</AppText>
+        </View>
+      ) : null}
 
       {isLocal ? (
         <View style={{ gap: 12 }}>

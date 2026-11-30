@@ -13,6 +13,7 @@ type Person struct {
 	Email         *string `json:"email"`
 	AvatarURL     string  `json:"avatar_url"`
 	IsPlaceholder bool    `json:"is_placeholder"`
+	IsDeleted     bool    `json:"is_deleted"`
 }
 
 func New(user domainuser.User) Person {
@@ -22,6 +23,7 @@ func New(user domainuser.User) Person {
 		Email:         NullableEmail(user.Email),
 		AvatarURL:     user.AvatarURL,
 		IsPlaceholder: user.IsPlaceholder(),
+		IsDeleted:     user.IsDeleted(),
 	}
 }
 

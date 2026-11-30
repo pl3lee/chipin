@@ -10,6 +10,10 @@ var (
 	ErrUserNotFound         = errors.New("user not found")
 	ErrUserAlreadyExists    = errors.New("user already exists")
 
+	// ErrPersonDeleted refuses to name a deleted person in a new record: they
+	// keep their shared history but cannot be added to anything new.
+	ErrPersonDeleted = errors.New("person deleted")
+
 	// ErrSignupClosed refuses a sign-in that would create an account on an
 	// invite-only server.
 	ErrSignupClosed         = errors.New("signup closed")

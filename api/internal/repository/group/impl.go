@@ -673,7 +673,7 @@ func (r *GroupRepositoryImpl) ListClaimablePlaceholders(ctx context.Context, gro
 
 	people := make([]domainuser.User, 0, len(rows))
 	for _, row := range rows {
-		people = append(people, toDomainUser(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt))
+		people = append(people, toDomainUser(row))
 	}
 
 	return people, nil

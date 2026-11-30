@@ -14,6 +14,7 @@ export interface GroupMemberBody {
   default_weight: GroupMemberBodyDefaultWeight;
   email: GroupMemberBodyEmail;
   id: string;
+  is_deleted: boolean;
   is_placeholder: boolean;
   name: string;
 }

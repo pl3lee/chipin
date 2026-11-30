@@ -3,15 +3,27 @@ package me
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
+	domainaccount "github.com/pl3lee/chipin/api/internal/domain/account"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 )
 
+// deleteConfirm is the word a person types to confirm the deletion. A body that
+// does not carry it cannot delete anything.
+const deleteConfirm = "DELETE"
+
+type AccountService interface {
+	DeleteAccount(ctx context.Context, input accountservice.DeleteAccountInput) (accountservice.DeleteAccountOutput, error)
+}
+
 type Handler struct {
-	authService sharedapi.AuthService
+	authService    sharedapi.AuthService
+	accountService AccountService
 }
 
 type MeResponseBody struct {
@@ -20,6 +32,7 @@ type MeResponseBody struct {
 	Email           *string `json:"email"`
 	AvatarURL       string  `json:"avatar_url"`
 	IsPlaceholder   bool    `json:"is_placeholder"`
+	IsDeleted       bool    `json:"is_deleted"`
 	DefaultCurrency string  `json:"default_currency"`
 }
 
@@ -47,8 +60,20 @@ type UpdateMeOutput struct {
 	Body MeResponseBody
 }
 
-func RegisterRoutes(api huma.API, authService sharedapi.AuthService) {
-	h := Handler{authService: authService}
+type DeleteMeRequestBody struct {
+	Confirm string `json:"confirm"`
+}
+
+type DeleteMeInput struct {
+	Authorization string `header:"Authorization"`
+	XAPIKey       string `header:"X-API-Key"`
+	Body          DeleteMeRequestBody
+}
+
+type DeleteMeOutput struct{}
+
+func RegisterRoutes(api huma.API, authService sharedapi.AuthService, accountService AccountService) {
+	h := Handler{authService: authService, accountService: accountService}
 	me := map[string]any{
 		"id":               sharedapi.ExampleUserID,
 		"name":             "Alex Rivera",
@@ -64,6 +89,16 @@ func RegisterRoutes(api huma.API, authService sharedapi.AuthService) {
 		Request:  map[string]any{"name": "Alex R.", "default_currency": "EUR"},
 		Response: me,
 	}))
+
+	deleteOperation := huma.Operation{
+		Method:        http.MethodDelete,
+		Path:          "/v1/me",
+		DefaultStatus: http.StatusNoContent,
+	}
+	sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
+		Request: map[string]any{"confirm": deleteConfirm},
+	})(&deleteOperation)
+	huma.Register(api, deleteOperation, h.deleteMe)
 }
 
 func (h Handler) me(ctx context.Context, input *MeInput) (*MeOutput, error) {
@@ -100,6 +135,31 @@ func (h Handler) updateMe(ctx context.Context, input *UpdateMeInput) (*UpdateMeO
 	return &UpdateMeOutput{Body: toMeResponseBody(result.User)}, nil
 }
 
+// deleteMe deletes the signed-in person's account. It needs a browser session:
+// an API key or agent token cannot delete the account it acts for.
+func (h Handler) deleteMe(ctx context.Context, input *DeleteMeInput) (*DeleteMeOutput, error) {
+	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	if authErr != nil {
+		return nil, authErr
+	}
+	if !authenticated.SessionOnly() {
+		return nil, sharedapi.Forbidden(sharedapi.ErrorKeySessionRequired, "deleting an account needs a browser session")
+	}
+	if input.Body.Confirm != deleteConfirm {
+		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidConfirm, `confirm must be "DELETE"`)
+	}
+
+	if _, err := h.accountService.DeleteAccount(ctx, accountservice.DeleteAccountInput{UserID: authenticated.User.ID}); err != nil {
+		if errors.Is(err, domainaccount.ErrPersonNotFound) {
+			return nil, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidSession, "invalid session")
+		}
+
+		return nil, sharedapi.InternalError(ctx, err)
+	}
+
+	return &DeleteMeOutput{}, nil
+}
+
 func toMeResponseBody(user domainuser.User) MeResponseBody {
 	person := sharedapi.NewPerson(user)
 
@@ -109,6 +169,7 @@ func toMeResponseBody(user domainuser.User) MeResponseBody {
 		Email:           person.Email,
 		AvatarURL:       person.AvatarURL,
 		IsPlaceholder:   person.IsPlaceholder,
+		IsDeleted:       person.IsDeleted,
 		DefaultCurrency: user.NormalizedDefaultCurrency(),
 	}
 }

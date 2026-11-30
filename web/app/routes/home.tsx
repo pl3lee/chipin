@@ -28,7 +28,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const error = requestUrl.searchParams.get("error")
   const authError: SignInError =
     error === "google_auth_failed" || error === "signup_closed" ? error : null
-
   return data({ authError }, { headers: result.headers })
 }
 
@@ -222,10 +221,18 @@ export default function Home() {
 
         <footer className="flex flex-col gap-3 border-border border-t pt-5 text-muted-foreground text-xs sm:flex-row sm:items-center sm:justify-between">
           <p>ChipIn. Receipt paper for shared money.</p>
-          <LegalLinks />
-          <p className="font-mono uppercase tracking-[0.16em]">
-            Self-hosted · MCP ready
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <a
+              className="underline-offset-4 hover:underline"
+              href="/delete-account"
+            >
+              Delete your account
+            </a>
+            <LegalLinks />
+            <p className="font-mono uppercase tracking-[0.16em]">
+              Self-hosted · MCP ready
+            </p>
+          </div>
         </footer>
       </div>
     </main>

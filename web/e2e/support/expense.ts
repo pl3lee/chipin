@@ -38,7 +38,7 @@ const methodControls: Record<SplitDraft["method"], string> = {
   shares: "Shares",
 }
 
-const methodSentences: Record<SplitDraft["method"], string> = {
+const _methodSentences: Record<SplitDraft["method"], string> = {
   adjustment: "by adjustment",
   equal: "equally",
   exact: "by exact amounts",
@@ -75,7 +75,7 @@ export const choosePeople = async (page: Page, people: string[]) => {
   }
 }
 
-const fillSplit = async (page: Page, dialog: Locator, split: SplitDraft) => {
+const fillSplit = async (_page: Page, dialog: Locator, split: SplitDraft) => {
   await dialog
     .getByRole("button", {
       name: /^(equally|by exact amounts|by percent|by shares|by adjustment|by item)$/,

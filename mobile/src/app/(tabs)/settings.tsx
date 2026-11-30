@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { Alert } from "react-native"
 
@@ -15,6 +16,7 @@ import { describeError } from "@/lib/errors"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
 import { useSession } from "@/session/use-session"
+import { useTheme } from "@/theme/use-theme"
 
 export default function SettingsScreen() {
   const router = useRouter()
@@ -23,6 +25,7 @@ export default function SettingsScreen() {
   const meQuery = useGetV1Me()
   const me = successData(meQuery.data?.data)
   const origin = session.origin ?? ""
+  const { colors } = useTheme()
 
   const confirmChangeServer = () => {
     Alert.alert(
@@ -119,6 +122,16 @@ export default function SettingsScreen() {
       <AboutSection />
 
       <Button label="Sign out" onPress={confirmSignOut} variant="destructive" />
+
+      <SettingsGroup title="Danger zone">
+        <SettingsRow
+          accessibilityHint="Deletes your account and signs out everywhere"
+          detail="Deletes your account and signs out everywhere"
+          label="Delete account"
+          onPress={() => router.push("/settings/delete-account")}
+          right={<Ionicons color={colors.owe} name="trash-outline" size={18} />}
+        />
+      </SettingsGroup>
     </Screen>
   )
 }

@@ -1,8 +1,8 @@
 -- name: CreateUser :one
 INSERT INTO users (
     id,
-    google_subject,
     email,
+    google_subject,
     name,
     avatar_url,
     default_currency,
@@ -20,20 +20,20 @@ INSERT INTO users (
     $8,
     $9
 )
-RETURNING id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at;
+RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at;
 
 -- name: GetUserByID :one
-SELECT id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = $1;
 
 -- name: GetUserByEmail :one
-SELECT id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE email = $1;
 
 -- name: GetUserByGoogleSubject :one
-SELECT id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at
+SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE google_subject = $1;
 
@@ -45,7 +45,8 @@ SELECT pg_advisory_xact_lock(hashtextextended($1, 0));
 -- name: ClaimPlaceholder :one
 -- Turns a placeholder into a member by attaching the Google subject. The
 -- google_subject IS NULL guard keeps the claim single-winner: a second sign-in
--- with the same email finds no row and resolves by subject instead.
+-- with the same email finds no row and resolves by subject instead. A deleted
+-- person has no email, so the claim can never land on one.
 UPDATE users
 SET google_subject = $2,
     name = $3,
@@ -53,7 +54,8 @@ SET google_subject = $2,
     updated_at = $5
 WHERE email = $1
   AND google_subject IS NULL
-RETURNING id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at;
+  AND deleted_at IS NULL
+RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at;
 
 -- name: UpdateUserProfile :one
 -- Null arguments leave the current value alone so PATCH /v1/me can update the
@@ -63,4 +65,4 @@ SET name = COALESCE(sqlc.narg('name'), name),
     default_currency = COALESCE(sqlc.narg('default_currency'), default_currency),
     updated_at = $2
 WHERE id = $1
-RETURNING id, google_subject, email, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at;
+RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at;

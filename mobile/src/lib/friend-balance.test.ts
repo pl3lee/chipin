@@ -12,6 +12,7 @@ const person = {
   avatar_url: "",
   email: null,
   id: "01a2170c-a600-7820-9233-aa834afaa0f4",
+  is_deleted: false,
   is_placeholder: false,
   name: "Sam Rivera",
 }

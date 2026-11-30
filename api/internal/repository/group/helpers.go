@@ -129,22 +129,24 @@ func toDomainMember(row sqlc.ListGroupMembersRow) domaingroup.Member {
 			CreatedByUserID: uuidFromPgtype(row.CreatedByUserID),
 			CreatedAt:       timeFromPgtype(row.CreatedAt),
 			UpdatedAt:       timeFromPgtype(row.UpdatedAt),
+			DeletedAt:       timeFromPgtype(row.DeletedAt),
 		},
 		DefaultWeight: int32PtrFromPgtype(row.DefaultWeight),
 		JoinedAt:      timeFromPgtype(row.JoinedAt),
 	}
 }
 
-func toDomainUser(id pgtype.UUID, email pgtype.Text, googleSubject pgtype.Text, name string, avatarURL string, defaultCurrency string, createdByUserID pgtype.UUID, createdAt pgtype.Timestamptz, updatedAt pgtype.Timestamptz) domainuser.User {
+func toDomainUser(row sqlc.User) domainuser.User {
 	return domainuser.User{
-		ID:              uuidFromPgtype(id),
-		Email:           textFromPgtype(email),
-		GoogleSubject:   textFromPgtype(googleSubject),
-		Name:            name,
-		AvatarURL:       avatarURL,
-		DefaultCurrency: defaultCurrency,
-		CreatedByUserID: uuidFromPgtype(createdByUserID),
-		CreatedAt:       timeFromPgtype(createdAt),
-		UpdatedAt:       timeFromPgtype(updatedAt),
+		ID:              uuidFromPgtype(row.ID),
+		Email:           textFromPgtype(row.Email),
+		GoogleSubject:   textFromPgtype(row.GoogleSubject),
+		Name:            row.Name,
+		AvatarURL:       row.AvatarUrl,
+		DefaultCurrency: row.DefaultCurrency,
+		CreatedByUserID: uuidFromPgtype(row.CreatedByUserID),
+		CreatedAt:       timeFromPgtype(row.CreatedAt),
+		UpdatedAt:       timeFromPgtype(row.UpdatedAt),
+		DeletedAt:       timeFromPgtype(row.DeletedAt),
 	}
 }

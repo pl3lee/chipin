@@ -28,7 +28,7 @@ func (r *PeopleRepositoryImpl) ListFriends(ctx context.Context, userID uuid.UUID
 
 	friends := make([]domainuser.User, 0, len(rows))
 	for _, row := range rows {
-		friends = append(friends, toDomainPerson(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt))
+		friends = append(friends, toDomainPerson(row))
 	}
 
 	return friends, nil
@@ -45,7 +45,7 @@ func (r *PeopleRepositoryImpl) SearchPeople(ctx context.Context, userID uuid.UUI
 
 	people := make([]domainuser.User, 0, len(rows))
 	for _, row := range rows {
-		people = append(people, toDomainPerson(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt))
+		people = append(people, toDomainPerson(row))
 	}
 
 	return people, nil
@@ -120,7 +120,7 @@ func (r *PeopleRepositoryImpl) CreatePerson(ctx context.Context, person domainus
 		return domainuser.User{}, fmt.Errorf("create person: %w", err)
 	}
 
-	return toDomainPerson(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt), nil
+	return toDomainPerson(row), nil
 }
 
 func (r *PeopleRepositoryImpl) FindPersonByEmail(ctx context.Context, email string) (domainuser.User, error) {
@@ -133,7 +133,7 @@ func (r *PeopleRepositoryImpl) FindPersonByEmail(ctx context.Context, email stri
 		return domainuser.User{}, fmt.Errorf("find person by email: %w", err)
 	}
 
-	return toDomainPerson(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt), nil
+	return toDomainPerson(row), nil
 }
 
 func (r *PeopleRepositoryImpl) GetPerson(ctx context.Context, personID uuid.UUID) (domainuser.User, error) {
@@ -146,7 +146,7 @@ func (r *PeopleRepositoryImpl) GetPerson(ctx context.Context, personID uuid.UUID
 		return domainuser.User{}, fmt.Errorf("get person: %w", err)
 	}
 
-	return toDomainPerson(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt), nil
+	return toDomainPerson(row), nil
 }
 
 // UpdatePerson writes the full placeholder profile. Only a placeholder row can
@@ -169,7 +169,7 @@ func (r *PeopleRepositoryImpl) UpdatePerson(ctx context.Context, person domainus
 		return domainuser.User{}, fmt.Errorf("update person: %w", err)
 	}
 
-	return toDomainPerson(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt), nil
+	return toDomainPerson(row), nil
 }
 
 func isUniqueViolation(err error) bool {

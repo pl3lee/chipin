@@ -161,6 +161,8 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Import a Splitwise CSV with person mapping | `settings.spec.ts` · imports a Splitwise CSV into a group |
 | Export the expense CSV | `settings.spec.ts` · exports the expense CSV |
 | Create, rename and revoke an API key | `settings.spec.ts` · creates, renames and revokes an API key |
+| Delete an account, and see the other side keep its balance with "Deleted user" | `delete-account.spec.ts` · deletes a second person's account and keeps the balance they share |
+| Read the public deletion request page without signing in | `delete-account.spec.ts` · shows the public deletion request page |
 
 ### Policy and support pages
 

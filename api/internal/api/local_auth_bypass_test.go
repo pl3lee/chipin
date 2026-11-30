@@ -147,6 +147,7 @@ func TestNewWithLocalAuthBypass(t *testing.T) {
 				"email":            authservice.LocalBypassEmail,
 				"avatar_url":       "",
 				"is_placeholder":   false,
+				"is_deleted":       false,
 				"default_currency": domainuser.DefaultCurrency,
 			},
 		},

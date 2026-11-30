@@ -2,6 +2,7 @@ package user
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -12,18 +13,23 @@ func TestUserIsPlaceholder(t *testing.T) {
 	tests := []struct {
 		name          string
 		googleSubject string
+		deletedAt     time.Time
 		want          bool
 	}{
 		{name: "no subject is a placeholder", googleSubject: "", want: true},
 		{name: "blank subject is a placeholder", googleSubject: "   ", want: true},
 		{name: "google member is not a placeholder", googleSubject: "google-subject"},
+		{
+			name:      "deleted person is not a placeholder",
+			deletedAt: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC),
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			require.Equal(t, tt.want, User{GoogleSubject: tt.googleSubject}.IsPlaceholder())
+			require.Equal(t, tt.want, User{GoogleSubject: tt.googleSubject, DeletedAt: tt.deletedAt}.IsPlaceholder())
 		})
 	}
 }

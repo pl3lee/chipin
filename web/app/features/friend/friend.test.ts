@@ -5,6 +5,7 @@ import type { FriendBalanceResponseBody } from "~/generated/api/model"
 import {
   friendBalanceClaims,
   friendBalanceLines,
+  friendShortName,
   outstandingBalances,
 } from "./friend"
 
@@ -12,6 +13,7 @@ const person = {
   avatar_url: "",
   email: null,
   id: "01a2170c-a600-7820-9233-aa834afaa0f4",
+  is_deleted: false,
   is_placeholder: false,
   name: "Sam Rivera",
 }
@@ -85,6 +87,18 @@ describe("friendBalanceLines", () => {
       ["g1", "Lisbon trip", [{ amount_minor: 154500, currency: "USD" }]],
       [null, null, [{ amount_minor: -500, currency: "USD" }]],
     ])
+  })
+
+  it("shortens a name to its first word in a sentence", () => {
+    expect(friendShortName({ is_deleted: false, name: "Alex Rivera" })).toBe(
+      "Alex"
+    )
+  })
+
+  it("keeps the whole name of a deleted person in a sentence", () => {
+    expect(friendShortName({ is_deleted: true, name: "Deleted user" })).toBe(
+      "Deleted user"
+    )
   })
 
   it("has no lines when everything is settled", () => {

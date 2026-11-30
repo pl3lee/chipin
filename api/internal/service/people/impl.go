@@ -236,6 +236,9 @@ func (s *PeopleServiceImpl) SendReminder(ctx context.Context, input SendReminder
 	if err != nil {
 		return fmt.Errorf("get person: %w", err)
 	}
+	if person.IsDeleted() {
+		return fmt.Errorf("send reminder: %w", domainuser.ErrPersonDeleted)
+	}
 
 	payload := domainactivity.Payload{
 		SubjectPersonID:   &person.ID,

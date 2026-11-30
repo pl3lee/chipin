@@ -246,6 +246,9 @@ func (s *AuthServiceImpl) authenticateSessionToken(ctx context.Context, tokenVal
 	if userErr != nil {
 		return AuthenticateOutput{}, fmt.Errorf("authenticate user: %w", domainsession.ErrInvalidSession)
 	}
+	if foundUser.IsDeleted() {
+		return AuthenticateOutput{}, fmt.Errorf("authenticate deleted person: %w", domainsession.ErrInvalidSession)
+	}
 
 	return AuthenticateOutput{User: foundUser, Session: storedSession}, nil
 }
@@ -261,6 +264,9 @@ func (s *AuthServiceImpl) authenticateAPIKey(ctx context.Context, tokenValue str
 	foundUser, userErr := s.userRepository.GetUserByID(ctx, domainuser.User{ID: storedAPIKey.UserID})
 	if userErr != nil {
 		return AuthenticateOutput{}, fmt.Errorf("authenticate user: %w", domainapikey.ErrInvalidAPIKey)
+	}
+	if foundUser.IsDeleted() {
+		return AuthenticateOutput{}, fmt.Errorf("authenticate deleted person: %w", domainapikey.ErrInvalidAPIKey)
 	}
 
 	s.recordAPIKeyUse(ctx, storedAPIKey)

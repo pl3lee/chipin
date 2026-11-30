@@ -7,6 +7,7 @@ const ME_BODY = JSON.stringify({
   default_currency: "USD",
   email: "dev@chipin.local",
   id: "11111111-1111-1111-1111-111111111111",
+  is_deleted: false,
   is_placeholder: false,
   name: "Dev Person",
 })

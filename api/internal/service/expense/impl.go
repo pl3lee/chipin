@@ -520,10 +520,20 @@ func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User,
 	if err != nil {
 		return preparedExpense{}, err
 	}
+	// A person who deleted their account can stay on the expense they are
+	// already on: the survivors still fix its description, date or amount. Only
+	// adding one is refused.
+	kept := existingPersonIDs(existing)
 	involved := make([]uuid.UUID, 0, len(peopleIDs))
 	for _, personID := range peopleIDs {
 		if _, ok := people[personID]; !ok {
 			return preparedExpense{}, fmt.Errorf("%w: %s", domainexpense.ErrPersonNotFound, personID)
+		}
+		// A payment is how an existing balance with a deleted person is
+		// settled, so only expenses refuse them.
+		if validated.Kind == domainexpense.KindExpense && people[personID].IsDeleted() &&
+			!slices.Contains(kept, personID) {
+			return preparedExpense{}, fmt.Errorf("prepare expense: %w", domainuser.ErrPersonDeleted)
 		}
 		involved = append(involved, personID)
 	}
@@ -836,6 +846,23 @@ func activityRecipients(groups ...[]uuid.UUID) []uuid.UUID {
 	}
 
 	return recipients
+}
+
+// existingPersonIDs are the people already on an expense, which an update may
+// keep even after one of them deleted their account.
+func existingPersonIDs(existing *domainexpense.Expense) []uuid.UUID {
+	if existing == nil {
+		return nil
+	}
+	ids := make([]uuid.UUID, 0, len(existing.Payers)+len(existing.Shares))
+	for _, payer := range existing.Payers {
+		ids = append(ids, payer.Person.ID)
+	}
+	for _, share := range existing.Shares {
+		ids = append(ids, share.Person.ID)
+	}
+
+	return ids
 }
 
 func involvedPersonIDs(input domainexpense.Input) []uuid.UUID {

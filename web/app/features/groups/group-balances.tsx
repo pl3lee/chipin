@@ -131,7 +131,7 @@ function DebtRow({
       </div>
       {iOwe || owesMe ? (
         <div className="mt-1.5 flex justify-end gap-2">
-          {owesMe ? (
+          {owesMe && !debt.from.is_deleted ? (
             <Button
               disabled={reminding}
               onClick={() => onRemind(debt.from.id)}

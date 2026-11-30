@@ -1,6 +1,7 @@
 -- name: ListFriends :many
-SELECT u.id, u.google_subject, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+-- A deleted friend stays: the balances and their shared history stay correct.
+SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM friendships f
 JOIN users u ON u.id = CASE
     WHEN f.user_low_id = sqlc.arg(user_id)::uuid THEN f.user_high_id
@@ -11,6 +12,7 @@ ORDER BY lower(u.name), u.id;
 
 -- name: SearchPeople :many
 -- Friends and current co-members, members before placeholders, then by name.
+-- A deleted person is never offered for a new expense, group or invite.
 WITH known AS (
     SELECT CASE
         WHEN f.user_low_id = sqlc.arg(user_id)::uuid THEN f.user_high_id
@@ -24,11 +26,12 @@ WITH known AS (
     JOIN group_members other ON other.group_id = mine.group_id AND other.removed_at IS NULL
     WHERE mine.user_id = sqlc.arg(user_id)::uuid AND mine.removed_at IS NULL
 )
-SELECT u.id, u.google_subject, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at
+SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM users u
 JOIN known k ON k.user_id = u.id
 WHERE u.id <> sqlc.arg(user_id)::uuid
+  AND u.deleted_at IS NULL
   AND (
     sqlc.arg(query)::text = ''
     OR u.name ILIKE '%' || sqlc.arg(query)::text || '%'
@@ -90,5 +93,6 @@ SET name = sqlc.arg(name)::text,
     updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id)::uuid
   AND google_subject IS NULL
-RETURNING id, google_subject, email, name, avatar_url, default_currency,
-          created_by_user_id, created_at, updated_at;
+  AND deleted_at IS NULL
+RETURNING id, email, google_subject, name, avatar_url, default_currency,
+          created_by_user_id, created_at, updated_at, deleted_at;
