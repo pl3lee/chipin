@@ -30,9 +30,9 @@ _Avoid_: private instance, closed beta
 **Deleted Person**:
 A person who deleted their account. The person row and every record that names them stay, so other
 people's balances and history stay correct, but the row keeps no identity: the name reads "Deleted
-user", and the email, avatar and Google subject are gone. A deleted person cannot be added to a new
-expense or group, invited or befriended, and cannot sign in; the same Google account that signs up
-again becomes a new person.
+user", and the email, avatar and sign-in identity are gone. A deleted person cannot be added to a new
+expense or group, invited or befriended, and cannot sign in; the same account that signs up again
+becomes a new person.
 _Avoid_: removed user, anonymized account, tombstone
 
 **Friend**:

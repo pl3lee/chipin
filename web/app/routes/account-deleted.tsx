@@ -35,8 +35,8 @@ export default function AccountDeletedPage() {
         </h1>
         <p className="mt-4 max-w-lg text-pretty text-muted-foreground leading-relaxed">
           Your name, email address and photo are gone, and you are signed out on
-          every device. You can sign up again with the same Google account and
-          start fresh.
+          every device. You can sign up again with the same account and start
+          fresh.
         </p>
 
         <div className="mt-6 flex gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">

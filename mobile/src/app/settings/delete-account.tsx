@@ -24,7 +24,7 @@ const staysLines = [
   "Your name, email and photo are removed. Everything you shared stays: groups, expenses, payments and comments keep their history, and the people you shared them with keep the same balances.",
   "You stay in shared groups as Deleted user, and anyone who owes you or is owed money can still settle up.",
   "Groups nobody else ever shared are deleted with their expenses. Your API keys, agent connections and recurring expenses are removed, and you are signed out everywhere.",
-  "You cannot undo this. You can sign up again later with the same Google account and start fresh.",
+  "You cannot undo this. You can sign up again later with the same account and start fresh.",
 ] as const
 
 export default function DeleteAccountScreen() {

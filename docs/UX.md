@@ -206,7 +206,7 @@ It says what happens in plain sentences, no legal paragraph:
   settle up."
 - "Groups nobody else ever shared are deleted with their expenses. Your API keys, agent
   connections and recurring expenses are removed, and you are signed out everywhere."
-- "You cannot undo this. You can sign up again later with the same Google account, and you start
+- "You cannot undo this. You can sign up again later with the same account, and you start
   fresh."
 
 Under the sentences, a text field labelled "Type DELETE to confirm" and the destructive action
@@ -215,7 +215,7 @@ Cancel is the only other action; the dialog never submits on Enter while the fie
 
 After a 204 the web app clears its session cookie and lands on `/account-deleted`, a public
 confirmation page headed **Your account was deleted.**, with one line that the person is signed out
-everywhere and can sign up again with the same Google account, one card that the shared expenses
+everywhere and can sign up again with the same account, one card that the shared expenses
 stay as **Deleted user**, and **Back to ChipIn** as the only way on. The mobile app clears its stored
 token and shows the same sentence above the sign-in buttons. Both keep the notice off the everyday
 sign-out path.
