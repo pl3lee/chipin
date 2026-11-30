@@ -21,13 +21,16 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 	personID := uuid.MustParse("0195df03-b401-7000-8000-00000000a001")
 
 	tests := []struct {
-		name        string
-		input       LoginWithAppleInput
-		signupMode  domainuser.SignupMode
-		wantLink    bool
-		wantName    string
-		wantPrivate bool
-		wantErr     error
+		name       string
+		input      LoginWithAppleInput
+		signupMode domainuser.SignupMode
+		// existingMember is an account whose email Apple verified for this
+		// sign-in but that has not signed in with Apple before.
+		existingMember bool
+		wantLink       bool
+		wantName       string
+		wantPrivate    bool
+		wantErr        error
 	}{
 		{
 			name:    "missing subject",
@@ -81,6 +84,25 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			signupMode: domainuser.SignupModeInvited,
 			wantErr:    domainuser.ErrSignupClosed,
 		},
+		{
+			name: "invite-only server lets an existing member add Apple",
+			input: LoginWithAppleInput{
+				AppleSubject: "apple-subject", Email: "member@example.com", EmailVerified: true,
+			},
+			signupMode:     domainuser.SignupModeInvited,
+			existingMember: true,
+			wantLink:       true,
+			wantName:       "member",
+		},
+		{
+			name: "invite-only server refuses an existing member's email Apple did not verify",
+			input: LoginWithAppleInput{
+				AppleSubject: "apple-subject", Email: "member@example.com",
+			},
+			signupMode:     domainuser.SignupModeInvited,
+			existingMember: true,
+			wantErr:        domainuser.ErrSignupClosed,
+		},
 	}
 
 	for _, tt := range tests {
@@ -107,7 +129,18 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 
 			if tt.signupMode == domainuser.SignupModeInvited {
 				appleRepository.EXPECT().GetUserByAppleSubject(mock.Anything, domainappleidentity.Identity{Subject: "apple-subject"}).Return(domainuser.User{}, domainuser.ErrUserNotFound)
-				userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).Return(domainuser.User{}, domainuser.ErrUserNotFound)
+				knownEmail := domainuser.User{}
+				knownEmailErr := domainuser.ErrUserNotFound
+				if tt.existingMember {
+					knownEmail = domainuser.User{
+						ID:            personID,
+						Email:         "member@example.com",
+						GoogleSubject: "google-subject",
+						Name:          "Member",
+					}
+					knownEmailErr = nil
+				}
+				userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).Return(knownEmail, knownEmailErr)
 			}
 
 			if tt.wantErr == nil {
