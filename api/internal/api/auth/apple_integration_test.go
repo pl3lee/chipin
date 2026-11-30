@@ -182,7 +182,10 @@ func TestAppleSignIn_Integration_AppFlowExchangesTheCodeAndSignsIn(t *testing.T)
 
 	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: integrationAppleBundleID, ServicesID: integrationAppleServicesID})
 	server := newAppleTestServer(t, fake, privateKeyPEM)
-	fake.ExpectCode("authorization-code", applefake.Identity{Subject: "apple-subject"})
+	fake.ExpectCode("authorization-code", applefake.Identity{
+		Nonce:   applegateway.HashNonce("raw-nonce"),
+		Subject: "apple-subject",
+	})
 
 	var body appleMobileSignInResponse
 	response := server.RequestJSON(t, nil, http.MethodPost, "/v1/auth/apple/mobile", map[string]string{
