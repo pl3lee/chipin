@@ -321,7 +321,7 @@ func (s *AuthServiceImpl) LoginWithApple(ctx context.Context, input LoginWithApp
 	isPrivateEmail := input.IsPrivateEmail || domainappleidentity.IsPrivateRelayEmail(email)
 	linkByEmail := email != "" && input.EmailVerified && !isPrivateEmail
 
-	if err := s.authorizeSignup(ctx, email, s.appleSignIn(appleSubject), input.InviteToken); err != nil {
+	if err := s.authorizeSignup(ctx, email, s.appleSignIn(appleSubject, linkByEmail), input.InviteToken); err != nil {
 		return LoginWithAppleOutput{}, fmt.Errorf("authorize signup: %w", err)
 	}
 
@@ -431,7 +431,7 @@ func (s *AuthServiceImpl) accountExists(ctx context.Context, identity signInIden
 	byEmail, emailErr := s.userRepository.GetUserByEmail(ctx, domainuser.User{Email: email})
 	switch {
 	case emailErr == nil:
-		return byEmail.IsPlaceholder(), nil
+		return byEmail.IsPlaceholder() || identity.claimsEmail, nil
 	case !errors.Is(emailErr, domainuser.ErrUserNotFound):
 		return false, fmt.Errorf("find person by email: %w", emailErr)
 	}
@@ -516,6 +516,10 @@ func hashToken(value string) string {
 // that finds the person already linked to it.
 type signInIdentity struct {
 	findUser func(ctx context.Context) (domainuser.User, error)
+	// claimsEmail says this sign-in proved the email itself, as Apple's verified,
+	// non-relay address does, so the member who already has that email signs in
+	// as themselves. Google keeps the placeholder-only rule.
+	claimsEmail bool
 }
 
 func (s *AuthServiceImpl) googleSignIn(subject string) signInIdentity {
@@ -524,10 +528,13 @@ func (s *AuthServiceImpl) googleSignIn(subject string) signInIdentity {
 	}}
 }
 
-func (s *AuthServiceImpl) appleSignIn(subject string) signInIdentity {
-	return signInIdentity{findUser: func(ctx context.Context) (domainuser.User, error) {
-		return s.appleIdentityRepository.GetUserByAppleSubject(ctx, domainappleidentity.Identity{Subject: subject})
-	}}
+func (s *AuthServiceImpl) appleSignIn(subject string, claimsEmail bool) signInIdentity {
+	return signInIdentity{
+		claimsEmail: claimsEmail,
+		findUser: func(ctx context.Context) (domainuser.User, error) {
+			return s.appleIdentityRepository.GetUserByAppleSubject(ctx, domainappleidentity.Identity{Subject: subject})
+		},
+	}
 }
 
 // appleDisplayName names a person Apple just signed in for the first time. Apple
