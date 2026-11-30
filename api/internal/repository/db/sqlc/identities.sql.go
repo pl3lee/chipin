@@ -339,6 +339,24 @@ func (q *Queries) LockSignInSubject(ctx context.Context, hashtextextended string
 	return err
 }
 
+const lockUserByEmail = `-- name: LockUserByEmail :one
+SELECT id
+FROM users
+WHERE email = $1
+  AND deleted_at IS NULL
+FOR NO KEY UPDATE
+`
+
+// The caller locks the candidate by email before ClaimPlaceholder, so a loser
+// that waited on this row reads the winner's committed identity and does not
+// claim the same placeholder.
+func (q *Queries) LockUserByEmail(ctx context.Context, email pgtype.Text) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockUserByEmail, email)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockUserForSignIn = `-- name: LockUserForSignIn :one
 SELECT id
 FROM users
@@ -413,24 +431,4 @@ func (q *Queries) UpdateSignInIdentityOnSignIn(ctx context.Context, arg UpdateSi
 		&i.UpdatedAt,
 	)
 	return i, err
-}
-
-const userHasIdentityOfProvider = `-- name: UserHasIdentityOfProvider :one
-SELECT EXISTS (
-    SELECT 1 FROM sign_in_identities
-    WHERE user_id = $1::uuid
-      AND provider = $2::text
-)
-`
-
-type UserHasIdentityOfProviderParams struct {
-	UserID   pgtype.UUID `json:"user_id"`
-	Provider string      `json:"provider"`
-}
-
-func (q *Queries) UserHasIdentityOfProvider(ctx context.Context, arg UserHasIdentityOfProviderParams) (bool, error) {
-	row := q.db.QueryRow(ctx, userHasIdentityOfProvider, arg.UserID, arg.Provider)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }

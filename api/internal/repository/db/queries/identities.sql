@@ -52,12 +52,15 @@ WHERE id = sqlc.arg('id')::uuid
   AND deleted_at IS NULL
 FOR NO KEY UPDATE;
 
--- name: UserHasIdentityOfProvider :one
-SELECT EXISTS (
-    SELECT 1 FROM sign_in_identities
-    WHERE user_id = sqlc.arg('user_id')::uuid
-      AND provider = sqlc.arg('provider')::text
-);
+-- name: LockUserByEmail :one
+-- The caller locks the candidate by email before ClaimPlaceholder, so a loser
+-- that waited on this row reads the winner's committed identity and does not
+-- claim the same placeholder.
+SELECT id
+FROM users
+WHERE email = sqlc.arg('email')
+  AND deleted_at IS NULL
+FOR NO KEY UPDATE;
 
 -- name: ClaimPlaceholder :one
 -- Turns a placeholder into a member by attaching an identity. The guard keeps

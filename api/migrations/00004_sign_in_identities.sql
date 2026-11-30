@@ -15,10 +15,9 @@ CREATE TABLE sign_in_identities (
     refresh_token TEXT,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    UNIQUE (provider, subject)
+    UNIQUE (provider, subject),
+    UNIQUE (user_id, provider)
 );
-
-CREATE INDEX sign_in_identities_user_id_idx ON sign_in_identities (user_id);
 -- Linking by email asks whether a member holds an identity that was recorded
 -- as authoritative for the address, so keep that lookup small.
 CREATE INDEX sign_in_identities_authoritative_email_idx

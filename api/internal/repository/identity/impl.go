@@ -2,7 +2,6 @@ package identity
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 
@@ -32,7 +31,7 @@ func (r *SignInRepositoryImpl) GetUserByIdentity(ctx context.Context, input doma
 		Subject:  input.NormalizedSubject(),
 	})
 	if err != nil {
-		if isNoRows(err) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return domainuser.User{}, fmt.Errorf("get person by identity: %w", domainuser.ErrUserNotFound)
 		}
 
@@ -52,7 +51,7 @@ func (r *SignInRepositoryImpl) GetUserByAuthoritativeEmail(ctx context.Context, 
 		Provider: string(input.NormalizedProvider()),
 	})
 	if err != nil {
-		if isNoRows(err) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return domainuser.User{}, fmt.Errorf("get person by authoritative email: %w", domainuser.ErrUserNotFound)
 		}
 
@@ -81,7 +80,8 @@ func (r *SignInRepositoryImpl) ListIdentitiesByUser(ctx context.Context, userID 
 // else the placeholder whose address this sign-in may claim, else the member
 // whose stored identity is authoritative for the same address, else a new
 // person. A sign-in that proves a non-authoritative address never links to
-// someone else, and a person created that way does not keep the address.
+// someone else; a new person keeps a verified, non-relay address only when
+// nobody else owns it.
 func (r *SignInRepositoryImpl) ResolveSignIn(ctx context.Context, input domainidentity.ResolveInput) (domainidentity.Resolved, error) {
 	signIn := input.Identity
 	signIn.Provider = signIn.NormalizedProvider()
@@ -115,7 +115,7 @@ func (r *SignInRepositoryImpl) ResolveSignIn(ctx context.Context, input domainid
 			switch {
 			case findErr == nil:
 				return r.refreshSignIn(ctx, queries, existing, signIn, &resolved)
-			case !isNoRows(findErr):
+			case !errors.Is(findErr, pgx.ErrNoRows):
 				return findErr
 			}
 
@@ -171,14 +171,14 @@ func (r *SignInRepositoryImpl) refreshSignIn(
 		Subject:  signIn.Subject,
 	})
 	if personErr != nil {
-		if isNoRows(personErr) {
+		if errors.Is(personErr, pgx.ErrNoRows) {
 			return domainidentity.ErrPersonDeleted
 		}
 
 		return personErr
 	}
 
-	live, liveErr := r.lockLiveUser(ctx, queries, uuidFromPgtype(person.ID), "")
+	live, liveErr := r.lockLiveUser(ctx, queries, uuidFromPgtype(person.ID))
 	if liveErr != nil {
 		return liveErr
 	}
@@ -200,7 +200,7 @@ func (r *SignInRepositoryImpl) refreshSignIn(
 
 	updated, updateErr := queries.UpdateSignInIdentityOnSignIn(ctx, params)
 	if updateErr != nil {
-		if isNoRows(updateErr) {
+		if errors.Is(updateErr, pgx.ErrNoRows) {
 			return domainidentity.ErrPersonDeleted
 		}
 
@@ -221,18 +221,24 @@ func (r *SignInRepositoryImpl) resolvePerson(
 	resolved *domainidentity.Resolved,
 ) (uuid.UUID, error) {
 	if email := signIn.ClaimableEmail(); email != "" {
-		claimed, claimErr := queries.ClaimPlaceholder(ctx, sqlc.ClaimPlaceholderParams{
-			Email:     pgtypeText(email),
-			Name:      pgtypeText(newUser.NormalizedName()),
-			AvatarUrl: pgtypeText(newUser.AvatarURL),
-			UpdatedAt: pgtypeTimestamptz(newUser.UpdatedAt),
-		})
-		switch {
-		case claimErr == nil:
-			resolved.User = toDomainUser(claimed.ID, claimed.Email, true, claimed.Name, claimed.AvatarUrl, claimed.DefaultCurrency, claimed.CreatedByUserID, claimed.CreatedAt, claimed.UpdatedAt, claimed.DeletedAt)
-			return uuidFromPgtype(claimed.ID), nil
-		case !isNoRows(claimErr):
-			return uuid.Nil, claimErr
+		if _, lockErr := queries.LockUserByEmail(ctx, pgtypeText(email)); lockErr != nil {
+			if !errors.Is(lockErr, pgx.ErrNoRows) {
+				return uuid.Nil, fmt.Errorf("lock placeholder by email: %w", lockErr)
+			}
+		} else {
+			claimed, claimErr := queries.ClaimPlaceholder(ctx, sqlc.ClaimPlaceholderParams{
+				Email:     pgtypeText(email),
+				Name:      pgtypeText(newUser.NormalizedName()),
+				AvatarUrl: pgtypeText(newUser.AvatarURL),
+				UpdatedAt: pgtypeTimestamptz(newUser.UpdatedAt),
+			})
+			switch {
+			case claimErr == nil:
+				resolved.User = toDomainUser(claimed.ID, claimed.Email, true, claimed.Name, claimed.AvatarUrl, claimed.DefaultCurrency, claimed.CreatedByUserID, claimed.CreatedAt, claimed.UpdatedAt, claimed.DeletedAt)
+				return uuidFromPgtype(claimed.ID), nil
+			case !errors.Is(claimErr, pgx.ErrNoRows):
+				return uuid.Nil, claimErr
+			}
 		}
 	}
 
@@ -243,7 +249,7 @@ func (r *SignInRepositoryImpl) resolvePerson(
 		})
 		switch {
 		case ownerErr == nil:
-			live, liveErr := r.lockLiveUser(ctx, queries, uuidFromPgtype(owner.ID), signIn.Email, signIn.Provider)
+			live, liveErr := r.lockLiveUser(ctx, queries, uuidFromPgtype(owner.ID))
 			switch {
 			case errors.Is(liveErr, domainidentity.ErrPersonDeleted):
 				// The candidate was deleted while this sign-in waited for its
@@ -254,7 +260,7 @@ func (r *SignInRepositoryImpl) resolvePerson(
 				resolved.User = live
 				return live.ID, nil
 			}
-		case !isNoRows(ownerErr):
+		case !errors.Is(ownerErr, pgx.ErrNoRows):
 			return uuid.Nil, ownerErr
 		}
 	}
@@ -268,7 +274,7 @@ func (r *SignInRepositoryImpl) resolvePerson(
 		switch {
 		case ownerErr == nil:
 			personEmail = ""
-		case !isNoRows(ownerErr):
+		case !errors.Is(ownerErr, pgx.ErrNoRows):
 			return uuid.Nil, ownerErr
 		}
 	}
@@ -291,13 +297,11 @@ func (r *SignInRepositoryImpl) resolvePerson(
 	return uuidFromPgtype(created.ID), nil
 }
 
-// lockLiveUser takes the person's row lock and rechecks the person under it.
-// The read after the lock must still show an undeleted person, and the expected
-// email when one is given.
-func (r *SignInRepositoryImpl) lockLiveUser(ctx context.Context, queries *sqlc.Queries, userID uuid.UUID, email string, provider ...domainidentity.Provider) (domainuser.User, error) {
+// lockLiveUser takes the person's row lock and rechecks that the person is live.
+func (r *SignInRepositoryImpl) lockLiveUser(ctx context.Context, queries *sqlc.Queries, userID uuid.UUID) (domainuser.User, error) {
 	locked, lockErr := queries.LockUserForSignIn(ctx, pgtypeUUID(userID))
 	if lockErr != nil {
-		if isNoRows(lockErr) {
+		if errors.Is(lockErr, pgx.ErrNoRows) {
 			return domainuser.User{}, domainidentity.ErrPersonDeleted
 		}
 
@@ -306,7 +310,7 @@ func (r *SignInRepositoryImpl) lockLiveUser(ctx context.Context, queries *sqlc.Q
 
 	person, readErr := queries.GetUserByID(ctx, locked)
 	if readErr != nil {
-		if isNoRows(readErr) {
+		if errors.Is(readErr, pgx.ErrNoRows) {
 			return domainuser.User{}, domainidentity.ErrPersonDeleted
 		}
 
@@ -315,28 +319,8 @@ func (r *SignInRepositoryImpl) lockLiveUser(ctx context.Context, queries *sqlc.Q
 	if person.DeletedAt.Valid {
 		return domainuser.User{}, domainidentity.ErrPersonDeleted
 	}
-	if email != "" && textFromPgtype(person.Email) != email {
-		return domainuser.User{}, nil
-	}
-	if len(provider) > 0 {
-		has, hasErr := queries.UserHasIdentityOfProvider(ctx, sqlc.UserHasIdentityOfProviderParams{
-			UserID:   locked,
-			Provider: string(provider[0]),
-		})
-		if hasErr != nil {
-			return domainuser.User{}, hasErr
-		}
-		if has {
-			return domainuser.User{}, nil
-		}
-	}
 
 	return toDomainUser(person.ID, person.Email, person.HasIdentity, person.Name, person.AvatarUrl, person.DefaultCurrency, person.CreatedByUserID, person.CreatedAt, person.UpdatedAt, person.DeletedAt), nil
-}
-
-// pgxpool wraps a no-rows result in a proxy error, so match both forms.
-func isNoRows(err error) bool {
-	return errors.Is(err, pgx.ErrNoRows) || errors.Is(err, sql.ErrNoRows)
 }
 
 func isUniqueViolation(err error) bool {

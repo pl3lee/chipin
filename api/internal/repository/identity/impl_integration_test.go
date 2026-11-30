@@ -196,7 +196,8 @@ func TestResolveSignInDoesNotLinkANonAuthoritativeClaim(t *testing.T) {
 	require.NoError(t, err)
 
 	// Verified but not authoritative (a consumer address outside Google's own
-	// domains) creates a separate person and does not keep the address.
+	// domains) creates a separate person; the first member owns the address, so
+	// the new person does not keep it.
 	impostor := googleSignIn("google-impostor", "Shared@Example.com", true, false, now.Add(time.Hour))
 	impostor.NewUser.Name = "Second Member"
 	resolved, err := repository.ResolveSignIn(t.Context(), impostor)
@@ -477,4 +478,169 @@ func TestResolveSignInClearsAuthoritativeWhenTheProviderReportsUnverified(t *tes
 	require.NoError(t, err)
 	require.False(t, resolved.Identity.EmailVerified)
 	require.False(t, resolved.Identity.EmailAuthoritative)
+}
+
+func TestResolveSignInLetsOneSubjectClaimAPlaceholder(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		loser      func(email string) domainidentity.ResolveInput
+		wantLinked bool
+	}{
+		{
+			name: "a second Google subject becomes a new person",
+			loser: func(email string) domainidentity.ResolveInput {
+				return googleSignIn("google-loser", email, true, true, at)
+			},
+		},
+		{
+			name:       "an authoritative Apple subject still links to the winner",
+			loser:      func(email string) domainidentity.ResolveInput { return appleSignIn("apple-loser", email, true, at) },
+			wantLinked: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			repository, pool := newTestRepository(t)
+			email := fmt.Sprintf("claim-race-%s@gmail.com", uuid.NewString())
+			placeholderID := seedPlaceholder(t, pool, email)
+
+			tx, err := pool.BeginTx(t.Context(), pgx.TxOptions{})
+			require.NoError(t, err)
+			_, err = tx.Exec(t.Context(), "SELECT id FROM users WHERE email = $1 FOR NO KEY UPDATE", email)
+			require.NoError(t, err)
+			_, err = tx.Exec(t.Context(),
+				"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, email_authoritative, is_private_email, created_at, updated_at) "+
+					"VALUES ($1, $2, 'google', 'google-winner', $3, TRUE, TRUE, FALSE, $4, $4)",
+				uuid.New(), placeholderID, email, at)
+			require.NoError(t, err)
+
+			type result struct {
+				resolved domainidentity.Resolved
+				err      error
+			}
+			done := make(chan result, 1)
+			go func() {
+				resolved, resolveErr := repository.ResolveSignIn(t.Context(), tt.loser(email))
+				done <- result{resolved: resolved, err: resolveErr}
+			}()
+
+			waitForQueryLock(t, pool, "FOR NO KEY UPDATE")
+			require.NoError(t, tx.Commit(t.Context()))
+			got := <-done
+			require.NoError(t, got.err)
+
+			var identities int
+			require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM sign_in_identities WHERE user_id = $1", placeholderID).Scan(&identities))
+			if tt.wantLinked {
+				require.Equal(t, placeholderID, got.resolved.User.ID)
+				require.Equal(t, 2, identities)
+				return
+			}
+			require.NotEqual(t, placeholderID, got.resolved.User.ID)
+			require.Empty(t, got.resolved.User.Email)
+			require.Equal(t, 1, identities)
+		})
+	}
+}
+
+func TestResolveSignInRetriesWhenASameProviderLinkLosesTheRace(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := newTestRepository(t)
+	email := fmt.Sprintf("link-race-%s@gmail.com", uuid.NewString())
+	owner, err := repository.ResolveSignIn(t.Context(), appleSignIn("apple-owner", email, true, at))
+	require.NoError(t, err)
+
+	tx, err := pool.BeginTx(t.Context(), pgx.TxOptions{})
+	require.NoError(t, err)
+	_, err = tx.Exec(t.Context(),
+		"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, email_authoritative, is_private_email, created_at, updated_at) "+
+			"VALUES ($1, $2, 'google', 'google-winner', $3, TRUE, TRUE, FALSE, $4, $4)",
+		uuid.New(), owner.User.ID, email, at)
+	require.NoError(t, err)
+
+	type result struct {
+		resolved domainidentity.Resolved
+		err      error
+	}
+	done := make(chan result, 1)
+	go func() {
+		resolved, resolveErr := repository.ResolveSignIn(t.Context(), googleSignIn("google-loser", email, true, true, at))
+		done <- result{resolved: resolved, err: resolveErr}
+	}()
+
+	waitForQueryLock(t, pool, "INSERT INTO sign_in_identities")
+	require.NoError(t, tx.Commit(t.Context()))
+	got := <-done
+	require.NoError(t, got.err)
+	require.NotEqual(t, owner.User.ID, got.resolved.User.ID, "a link that loses the unique race must retry into a new person")
+	require.Empty(t, got.resolved.User.Email)
+
+	var googleIdentities int
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM sign_in_identities WHERE user_id = $1 AND provider = 'google'", owner.User.ID).Scan(&googleIdentities))
+	require.Equal(t, 1, googleIdentities, "the winner keeps the only Google identity")
+}
+
+func seedPlaceholder(t *testing.T, pool *pgxpool.Pool, email string) uuid.UUID {
+	t.Helper()
+
+	id := uuid.New()
+	_, err := pool.Exec(t.Context(),
+		"INSERT INTO users (id, email, name, created_at, updated_at) VALUES ($1, $2, 'Placeholder', $3, $3)",
+		id, email, at)
+	require.NoError(t, err)
+
+	return id
+}
+
+func TestResolveSignInDoesNotUseARelayAddressAsThePersonEmail(t *testing.T) {
+	t.Parallel()
+
+	repository, _ := newTestRepository(t)
+	resolved, err := repository.ResolveSignIn(t.Context(), appleSignIn("apple-relay", "ada@privaterelay.appleid.com", true, at))
+	require.NoError(t, err)
+	require.Empty(t, resolved.User.Email)
+}
+
+func TestGetUserByAuthoritativeEmailRefusesASecondIdentityOfTheProvider(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := newTestRepository(t)
+	email := fmt.Sprintf("provider-rule-%s@gmail.com", uuid.NewString())
+	owner, err := repository.ResolveSignIn(t.Context(), appleSignIn("apple-owner", email, true, at))
+	require.NoError(t, err)
+
+	_, err = pool.Exec(t.Context(),
+		"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, email_authoritative, is_private_email, created_at, updated_at) "+
+			"VALUES ($1, $2, 'google', 'google-same-person', $3, TRUE, TRUE, FALSE, $4, $4)",
+		uuid.New(), owner.User.ID, email, at)
+	require.NoError(t, err)
+
+	_, err = repository.GetUserByAuthoritativeEmail(t.Context(), domainidentity.Identity{
+		Provider: domainidentity.ProviderGoogle,
+		Email:    email,
+	})
+	require.ErrorIs(t, err, domainuser.ErrUserNotFound)
+}
+
+func waitForQueryLock(t *testing.T, pool *pgxpool.Pool, fragment string) {
+	t.Helper()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var waiting int
+		require.NoError(t, pool.QueryRow(t.Context(),
+			"SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%' || $1 || '%'",
+			fragment).Scan(&waiting))
+		if waiting > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	require.FailNow(t, "the sign-in never blocked")
 }

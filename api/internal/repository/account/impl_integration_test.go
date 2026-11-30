@@ -587,7 +587,7 @@ func TestDeleteAccountSerializesWithSignInForTheSamePerson(t *testing.T) {
 
 // A refresh sign-in that commits before the deletion deletes the identities
 // stores a new token. It must be queued too, or Apple never hears about it.
-func TestDeleteAccountQueuesATokenRefreshedBeforeTheIdentityDelete(t *testing.T) {
+func TestDeleteAccountRefusesARefreshThatWaitsForTheIdentityDelete(t *testing.T) {
 	t.Parallel()
 
 	repository := newFixture(t)
@@ -633,22 +633,59 @@ func TestDeleteAccountQueuesATokenRefreshedBeforeTheIdentityDelete(t *testing.T)
 		done <- result{resolved: resolved, err: signInErr}
 	}()
 
-	time.Sleep(700 * time.Millisecond)
+	// The deletion has held the person row since the queue insert, so the
+	// refresh must be waiting there and can only fail once the deletion commits.
+	waitForLockWait(t, repository.pool)
 	_, err = tx.Exec(t.Context(), "DELETE FROM sign_in_identities WHERE user_id = $1", created.User.ID)
 	require.NoError(t, err)
 	_, err = tx.Exec(t.Context(), "UPDATE users SET email = NULL, deleted_at = $2 WHERE id = $1", created.User.ID, repository.now)
 	require.NoError(t, err)
 	require.NoError(t, tx.Commit(t.Context()))
 	signIn := <-done
+	require.ErrorIs(t, signIn.err, domainidentity.ErrPersonDeleted)
 
 	var queuedNew int
 	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT count(*) FROM apple_token_revocations WHERE refresh_token = 'new-token'").Scan(&queuedNew))
-	if signIn.err != nil {
-		require.ErrorIs(t, signIn.err, domainidentity.ErrPersonDeleted)
-		require.Zero(t, queuedNew)
-		return
-	}
-	require.Equal(t, 1, queuedNew, "a token stored before the identity delete must be revoked")
+	require.Zero(t, queuedNew)
+}
+
+func TestDeleteAccountQueuesARefreshThatCompletedFirst(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	resolved, err := repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:           uuid.New(),
+			Provider:     domainidentity.ProviderApple,
+			Subject:      "apple-refresh-first",
+			ClientID:     "app.chipin.web",
+			RefreshToken: "old-token",
+			CreatedAt:    repository.now,
+			UpdatedAt:    repository.now,
+		},
+		NewUser: domainuser.User{ID: uuid.New(), Name: "Refresh First", CreatedAt: repository.now, UpdatedAt: repository.now},
+	})
+	require.NoError(t, err)
+
+	_, err = repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:           uuid.New(),
+			Provider:     domainidentity.ProviderApple,
+			Subject:      "apple-refresh-first",
+			ClientID:     "app.chipin.mobile",
+			RefreshToken: "new-token",
+			CreatedAt:    repository.now.Add(time.Minute),
+			UpdatedAt:    repository.now.Add(time.Minute),
+		},
+		NewUser: domainuser.User{ID: uuid.New(), Name: "Refresh First", CreatedAt: repository.now, UpdatedAt: repository.now},
+	})
+	require.NoError(t, err)
+
+	result, err := repository.accounts.DeleteAccount(t.Context(), domainaccount.DeleteInput{UserID: resolved.User.ID, DeletedAt: repository.now})
+	require.NoError(t, err)
+	require.Len(t, result.AppleTokenRevocations, 1)
+	require.Equal(t, "new-token", result.AppleTokenRevocations[0].RefreshToken)
+	require.Equal(t, "app.chipin.mobile", result.AppleTokenRevocations[0].ClientID)
 }
 
 func TestDeleteAccountSerializesWithRefreshSignIn(t *testing.T) {
@@ -707,4 +744,25 @@ func TestDeleteAccountSerializesWithRefreshSignIn(t *testing.T) {
 	if errors.As(signInErr, &pgErr) {
 		require.NotEqual(t, "40P01", pgErr.Code, "a deadlock between the refresh and the deletion")
 	}
+}
+
+func TestListPendingAppleTokenRevocationsPutsNeverAttemptedTokensFirst(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	person := repository.createPerson(t, "order@example.com", "Order")
+	fresh := uuid.New()
+	stuck := uuid.New()
+	_, err := repository.pool.Exec(t.Context(),
+		"INSERT INTO apple_token_revocations (id, user_id, client_id, refresh_token, created_at, attempts, last_attempt_at) VALUES "+
+			"($1, $2, 'app.chipin.web', 'fresh', $4, 0, NULL), "+
+			"($3, $2, 'app.chipin.web', 'stuck', $5, 9, $4)",
+		fresh, person.ID, stuck, repository.now, repository.now.Add(-time.Hour))
+	require.NoError(t, err)
+
+	pending, err := repository.accounts.ListPendingAppleTokenRevocations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, pending, 2)
+	require.Equal(t, fresh, pending[0].ID)
+	require.Equal(t, stuck, pending[1].ID)
 }
