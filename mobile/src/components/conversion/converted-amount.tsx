@@ -2,7 +2,7 @@ import type { StyleProp, TextStyle } from "react-native"
 
 import { AppText } from "@/components/text"
 import type { ConvertedBalancesBody } from "@/generated/api/model"
-import { approximateMoney, ratesSentence } from "@/lib/conversion"
+import { approximateMoney, approximateMoneyLabel } from "@/lib/conversion"
 
 export function ConvertedAmount({
   converted,
@@ -19,7 +19,11 @@ export function ConvertedAmount({
 
   return (
     <AppText
-      accessibilityLabel={ratesSentence(converted.rates_date)}
+      accessibilityLabel={approximateMoneyLabel(
+        converted.amount_minor,
+        converted.currency,
+        converted.rates_date
+      )}
       style={style}
       tone="muted"
       variant={variant}

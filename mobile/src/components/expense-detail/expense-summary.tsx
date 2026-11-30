@@ -4,7 +4,7 @@ import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
-import { convertedExpenseLine, ratesSentence } from "@/lib/conversion"
+import { convertedExpenseLine } from "@/lib/conversion"
 import { addedByLine, expenseSubtitle } from "@/lib/expense-detail"
 import { expenseEffect } from "@/lib/expense-effect"
 
@@ -82,11 +82,7 @@ export function ExpenseSummary({
       </View>
 
       {expense.converted ? (
-        <AppText
-          accessibilityLabel={ratesSentence(expense.converted.rates_date)}
-          tone="muted"
-          variant="caption"
-        >
+        <AppText tone="muted" variant="caption">
           {convertedExpenseLine(expense.converted)}
         </AppText>
       ) : null}

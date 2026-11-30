@@ -7,8 +7,8 @@ import { AppText } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
 import {
   approximateMoney,
+  approximateMoneyLabel,
   expenseConvertedAmount,
-  ratesSentence,
 } from "@/lib/conversion"
 import { formatShortDate } from "@/lib/date"
 import { expenseEffect } from "@/lib/expense-effect"
@@ -137,7 +137,11 @@ export function ExpenseRow({
           )}
           {convertedAmount ? (
             <AppText
-              accessibilityLabel={ratesSentence(converted?.rates_date ?? "")}
+              accessibilityLabel={approximateMoneyLabel(
+                convertedAmount.amountMinor,
+                convertedAmount.currency,
+                converted?.rates_date ?? ""
+              )}
               tone="muted"
               variant="caption"
             >

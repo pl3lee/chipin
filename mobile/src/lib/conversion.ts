@@ -40,6 +40,13 @@ export const approximateMoney = (
   currency: string
 ): string => `≈ ${formatMoney(amountMinor, currency)}`
 
+export const approximateMoneyLabel = (
+  amountMinor: number,
+  currency: string,
+  ratesDate: string
+): string =>
+  `${approximateMoney(amountMinor, currency)}. ${ratesSentence(ratesDate)}`
+
 export const conversionTitle = (currency: string): string =>
   `Converted to ${currency}`
 

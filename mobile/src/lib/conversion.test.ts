@@ -10,6 +10,7 @@ import type {
 
 import {
   approximateMoney,
+  approximateMoneyLabel,
   conversionSourceText,
   conversionTitle,
   convertedExpenseLine,
@@ -94,6 +95,14 @@ describe("approximateMoney", () => {
   it("marks the amount approximate and keeps the currency symbol", () => {
     expect(approximateMoney(12345, "CAD")).toBe("≈ CA$123.45")
     expect(approximateMoney(-29860, "USD")).toBe("≈ -$298.60")
+  })
+})
+
+describe("approximateMoneyLabel", () => {
+  it("speaks the amount and the date of its rates", () => {
+    expect(approximateMoneyLabel(-29860, "USD", "2026-11-27")).toBe(
+      "≈ -$298.60. Converted at rates of Nov 27, 2026"
+    )
   })
 })
 
