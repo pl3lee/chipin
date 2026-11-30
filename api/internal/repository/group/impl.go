@@ -474,6 +474,17 @@ func (r *GroupRepositoryImpl) ClaimPlaceholder(ctx context.Context, input domain
 			return err
 		}
 
+		// The group lock comes first, then the row this claim deletes. A
+		// concurrent sign-in cannot attach an identity after this point without
+		// waiting for the deletion; the fresh read below sees the winner.
+		if _, err := queries.LockUserForDelete(ctx, pgtypeUUID(input.PlaceholderID)); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domaingroup.ErrClaimNotAllowed
+			}
+
+			return err
+		}
+
 		if _, err := queries.GetClaimablePlaceholder(ctx, sqlc.GetClaimablePlaceholderParams{
 			GroupID:  pgtypeUUID(input.GroupID),
 			PersonID: pgtypeUUID(input.PlaceholderID),

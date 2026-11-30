@@ -88,7 +88,7 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool)
 		}
 	}
 
-	peopleRepository := peoplerepo.NewPeopleRepository(queries)
+	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceservice.NewBalanceService(ledgerEntries, nil))

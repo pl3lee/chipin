@@ -9,15 +9,17 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
 
 type PeopleRepositoryImpl struct {
-	queries *sqlc.Queries
+	queries    *sqlc.Queries
+	transactor repositorydb.Transactor
 }
 
-func NewPeopleRepository(queries *sqlc.Queries) *PeopleRepositoryImpl {
-	return &PeopleRepositoryImpl{queries: queries}
+func NewPeopleRepository(queries *sqlc.Queries, transactor repositorydb.Transactor) *PeopleRepositoryImpl {
+	return &PeopleRepositoryImpl{queries: queries, transactor: transactor}
 }
 
 func (r *PeopleRepositoryImpl) ListFriends(ctx context.Context, userID uuid.UUID) ([]domainuser.User, error) {
@@ -151,24 +153,42 @@ func (r *PeopleRepositoryImpl) GetPerson(ctx context.Context, personID uuid.UUID
 // UpdatePerson writes the full placeholder profile. Only a placeholder row can
 // be updated, so a long-lost placeholder cannot be renamed after signing in.
 func (r *PeopleRepositoryImpl) UpdatePerson(ctx context.Context, person domainuser.User) (domainuser.User, error) {
-	row, err := r.queries.UpdatePlaceholder(ctx, sqlc.UpdatePlaceholderParams{
-		ID:        pgtypeUUID(person.ID),
-		Name:      person.NormalizedName(),
-		Email:     pgtypeText(person.NormalizedEmail()),
-		UpdatedAt: pgtypeTimestamptz(person.UpdatedAt),
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domainuser.User{}, fmt.Errorf("update person: %w", domainuser.ErrUserNotFound)
-		}
-		if isUniqueViolation(err) {
-			return domainuser.User{}, fmt.Errorf("update person: %w", domainuser.ErrUserAlreadyExists)
+	var updated domainuser.User
+
+	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		if _, err := queries.LockUserForSignIn(ctx, pgtypeUUID(person.ID)); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fmt.Errorf("update person: %w", domainuser.ErrUserNotFound)
+			}
+
+			return fmt.Errorf("lock person: %w", err)
 		}
 
-		return domainuser.User{}, fmt.Errorf("update person: %w", err)
+		row, err := queries.UpdatePlaceholder(ctx, sqlc.UpdatePlaceholderParams{
+			ID:        pgtypeUUID(person.ID),
+			Name:      person.NormalizedName(),
+			Email:     pgtypeText(person.NormalizedEmail()),
+			UpdatedAt: pgtypeTimestamptz(person.UpdatedAt),
+		})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fmt.Errorf("update person: %w", domainuser.ErrUserNotFound)
+			}
+			if isUniqueViolation(err) {
+				return fmt.Errorf("update person: %w", domainuser.ErrUserAlreadyExists)
+			}
+
+			return fmt.Errorf("update person: %w", err)
+		}
+
+		updated = toDomainPerson(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt)
+		return nil
+	})
+	if txErr != nil {
+		return domainuser.User{}, txErr
 	}
 
-	return toDomainPerson(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt), nil
+	return updated, nil
 }
 
 func isUniqueViolation(err error) bool {

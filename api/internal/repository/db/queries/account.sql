@@ -19,6 +19,43 @@ WHERE gm.user_id = sqlc.arg(user_id)::uuid
 ORDER BY g.id
 FOR UPDATE OF g;
 
+-- name: LockGroupPeople :many
+-- Locks the placeholders whose identity status decides whether a group is
+-- private. The deletion holds the group locks first; a concurrent sign-in
+-- therefore waits here and the fresh ListPrivateGroupIDs below sees its
+-- identity.
+SELECT u.id
+FROM users u
+WHERE u.id <> sqlc.arg('user_id')::uuid
+  AND u.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
+  AND (
+      EXISTS (
+          SELECT 1 FROM group_members gm
+          WHERE gm.user_id = u.id AND gm.group_id = ANY(sqlc.arg('group_ids')::uuid[])
+      )
+      OR EXISTS (
+          SELECT 1 FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
+          WHERE p.user_id = u.id AND e.group_id = ANY(sqlc.arg('group_ids')::uuid[])
+      )
+      OR EXISTS (
+          SELECT 1 FROM expense_shares s JOIN expenses e ON e.id = s.expense_id
+          WHERE s.user_id = u.id AND e.group_id = ANY(sqlc.arg('group_ids')::uuid[])
+      )
+      OR EXISTS (
+          SELECT 1 FROM expense_item_assignees a
+          JOIN expense_items i ON i.id = a.item_id
+          JOIN expenses e ON e.id = i.expense_id
+          WHERE a.user_id = u.id AND e.group_id = ANY(sqlc.arg('group_ids')::uuid[])
+      )
+      OR EXISTS (
+          SELECT 1 FROM expense_comments c JOIN expenses e ON e.id = c.expense_id
+          WHERE c.user_id = u.id AND e.group_id = ANY(sqlc.arg('group_ids')::uuid[])
+      )
+  )
+ORDER BY u.id
+FOR NO KEY UPDATE;
+
 -- name: MarkPersonDeleted :one
 -- Turns a person into a deleted person: the row stays so shared records still
 -- add up, but it keeps no identity (email, avatar) and no

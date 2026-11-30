@@ -423,6 +423,7 @@ func TestResolveSignInDoesNotAttachToAPersonBeingDeleted(t *testing.T) {
 
 	tx, err := pool.BeginTx(t.Context(), pgx.TxOptions{})
 	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(t.Context()) }()
 	for _, statement := range []string{
 		"SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE",
 		"DELETE FROM sign_in_identities WHERE user_id = $1",
@@ -484,20 +485,30 @@ func TestResolveSignInLetsOneSubjectClaimAPlaceholder(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name       string
-		loser      func(email string) domainidentity.ResolveInput
-		wantLinked bool
+		name                string
+		loser               func(email string) domainidentity.ResolveInput
+		winnerAuthoritative bool
+		wantLinked          bool
 	}{
 		{
 			name: "a second Google subject becomes a new person",
 			loser: func(email string) domainidentity.ResolveInput {
 				return googleSignIn("google-loser", email, true, true, at)
 			},
+			winnerAuthoritative: true,
 		},
 		{
-			name:       "an authoritative Apple subject still links to the winner",
-			loser:      func(email string) domainidentity.ResolveInput { return appleSignIn("apple-loser", email, true, at) },
-			wantLinked: true,
+			name:                "an authoritative Apple subject still links to an authoritative winner",
+			loser:               func(email string) domainidentity.ResolveInput { return appleSignIn("apple-loser", email, true, at) },
+			winnerAuthoritative: true,
+			wantLinked:          true,
+		},
+		{
+			name: "an authoritative Apple subject does not take a non-authoritative winner's placeholder",
+			loser: func(email string) domainidentity.ResolveInput {
+				return appleSignIn("apple-authoritative-loser", email, true, at)
+			},
+			winnerAuthoritative: false,
 		},
 	}
 
@@ -511,12 +522,13 @@ func TestResolveSignInLetsOneSubjectClaimAPlaceholder(t *testing.T) {
 
 			tx, err := pool.BeginTx(t.Context(), pgx.TxOptions{})
 			require.NoError(t, err)
+			defer func() { _ = tx.Rollback(t.Context()) }()
 			_, err = tx.Exec(t.Context(), "SELECT id FROM users WHERE email = $1 FOR NO KEY UPDATE", email)
 			require.NoError(t, err)
 			_, err = tx.Exec(t.Context(),
 				"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, email_authoritative, is_private_email, created_at, updated_at) "+
-					"VALUES ($1, $2, 'google', 'google-winner', $3, TRUE, TRUE, FALSE, $4, $4)",
-				uuid.New(), placeholderID, email, at)
+					"VALUES ($1, $2, 'google', 'google-winner', $3, TRUE, $5, FALSE, $4, $4)",
+				uuid.New(), placeholderID, email, at, tt.winnerAuthoritative)
 			require.NoError(t, err)
 
 			type result struct {
@@ -529,11 +541,10 @@ func TestResolveSignInLetsOneSubjectClaimAPlaceholder(t *testing.T) {
 				done <- result{resolved: resolved, err: resolveErr}
 			}()
 
-			waitForQueryLock(t, pool, "FOR NO KEY UPDATE")
+			waitForLock(t, pool)
 			require.NoError(t, tx.Commit(t.Context()))
 			got := <-done
 			require.NoError(t, got.err)
-
 			var identities int
 			require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM sign_in_identities WHERE user_id = $1", placeholderID).Scan(&identities))
 			if tt.wantLinked {
@@ -558,6 +569,7 @@ func TestResolveSignInRetriesWhenASameProviderLinkLosesTheRace(t *testing.T) {
 
 	tx, err := pool.BeginTx(t.Context(), pgx.TxOptions{})
 	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(t.Context()) }()
 	_, err = tx.Exec(t.Context(),
 		"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, email_authoritative, is_private_email, created_at, updated_at) "+
 			"VALUES ($1, $2, 'google', 'google-winner', $3, TRUE, TRUE, FALSE, $4, $4)",
@@ -626,6 +638,23 @@ func TestGetUserByAuthoritativeEmailRefusesASecondIdentityOfTheProvider(t *testi
 		Email:    email,
 	})
 	require.ErrorIs(t, err, domainuser.ErrUserNotFound)
+}
+
+func waitForLock(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var waiting int
+		require.NoError(t, pool.QueryRow(t.Context(),
+			"SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").
+			Scan(&waiting))
+		if waiting > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	require.FailNow(t, "the sign-in never blocked")
 }
 
 func waitForQueryLock(t *testing.T, pool *pgxpool.Pool, fragment string) {

@@ -50,8 +50,17 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 			return fmt.Errorf("delete recurring schedules: %w", err)
 		}
 
-		if _, err := queries.LockMemberGroups(ctx, pgtypeUUID(input.UserID)); err != nil {
+		lockedGroups, err := queries.LockMemberGroups(ctx, pgtypeUUID(input.UserID))
+		if err != nil {
 			return fmt.Errorf("lock member groups: %w", err)
+		}
+		if len(lockedGroups) > 0 {
+			if _, err := queries.LockGroupPeople(ctx, sqlc.LockGroupPeopleParams{
+				UserID:   pgtypeUUID(input.UserID),
+				GroupIds: lockedGroups,
+			}); err != nil {
+				return fmt.Errorf("lock group people: %w", err)
+			}
 		}
 
 		privateGroupIDs, err := queries.ListPrivateGroupIDs(ctx, pgtypeUUID(input.UserID))

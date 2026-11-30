@@ -13,6 +13,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
@@ -858,4 +859,50 @@ func waitForBlockedBackend(t *testing.T, pool *pgxpool.Pool) {
 	}
 
 	t.Fatal("add member never blocked on the friend row")
+}
+
+func TestGroupRepositoryClaimPlaceholderRefusesAPersonClaimedWhileItWaits(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := newTestRepository(t)
+	insertUser(t, pool, ownerID, "Owner", "owner@example.com", "google-owner")
+	insertUser(t, pool, placeholderID, "Grandma", "", "")
+	insertUser(t, pool, claimerID, "Grandma Real", "grandma@example.com", "google-grandma")
+	insertGroupRow(t, pool, groupID, "Shared flat", "invite-"+groupID.String(), ownerID, now, nil)
+	insertGroupMember(t, pool, groupID, ownerID)
+	insertGroupMember(t, pool, groupID, placeholderID)
+
+	tx, err := pool.BeginTx(t.Context(), pgx.TxOptions{})
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(t.Context()) }()
+	_, err = tx.Exec(t.Context(), "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", placeholderID)
+	require.NoError(t, err)
+	_, err = tx.Exec(t.Context(),
+		"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at) "+
+			"VALUES (gen_random_uuid(), $1, 'google', 'google-placeholder-race', NULL, TRUE, now(), now())",
+		placeholderID)
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	go func() {
+		_, claimErr := repository.ClaimPlaceholder(t.Context(), domaingroup.Claim{
+			GroupID:       groupID,
+			ClaimerID:     claimerID,
+			PlaceholderID: placeholderID,
+			ActorUserID:   claimerID,
+			ClaimedAt:     now,
+		})
+		done <- claimErr
+	}()
+
+	waitForBlockedBackend(t, pool)
+	require.NoError(t, tx.Commit(t.Context()))
+	require.ErrorIs(t, <-done, domaingroup.ErrClaimNotAllowed)
+
+	var people int
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM users WHERE id = $1 AND deleted_at IS NULL", placeholderID).Scan(&people))
+	require.Equal(t, 1, people)
+	var identities int
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM sign_in_identities WHERE user_id = $1", placeholderID).Scan(&identities))
+	require.Equal(t, 1, identities)
 }

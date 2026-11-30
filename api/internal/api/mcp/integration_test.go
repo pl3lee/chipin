@@ -111,7 +111,7 @@ func newServer(t *testing.T) *server {
 		cfg.AgentAuthRegistrationTTL,
 	)
 	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
-	peopleRepository := peoplerepo.NewPeopleRepository(queries)
+	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
 	ledgerEntryRepository := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	fxGateway := fxgateway.NewFXGateway(cfg.FXBaseURL, cfg.FXFallbackBaseURLs, redisClient, nil)

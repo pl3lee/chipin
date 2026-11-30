@@ -195,7 +195,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	)
 
 	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
-	peopleRepository := peoplerepo.NewPeopleRepository(queries)
+	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
 	ledgerEntryRepository := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	// Balances are read without FX: the tests compare the balances themselves,

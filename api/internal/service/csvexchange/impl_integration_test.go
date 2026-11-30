@@ -70,7 +70,7 @@ func newRoundTrip(t *testing.T) *roundTrip {
 	dev, err := authservice.EnsureLocalBypassUser(context.Background(), signIns)
 	require.NoError(t, err)
 
-	peopleRepository := peoplerepo.NewPeopleRepository(queries)
+	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	balanceService := balanceservice.NewBalanceService(ledgerEntries, nil)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)

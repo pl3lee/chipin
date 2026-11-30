@@ -607,6 +607,7 @@ func TestDeleteAccountRefusesARefreshThatWaitsForTheIdentityDelete(t *testing.T)
 
 	tx, err := repository.pool.BeginTx(t.Context(), pgx.TxOptions{})
 	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(t.Context()) }()
 	_, err = tx.Exec(t.Context(), "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", created.User.ID)
 	require.NoError(t, err)
 	_, err = tx.Exec(t.Context(), "INSERT INTO apple_token_revocations (id, user_id, client_id, refresh_token, created_at) SELECT gen_random_uuid(), user_id, client_id, refresh_token, $2 FROM sign_in_identities WHERE user_id = $1 AND provider = 'apple'", created.User.ID, repository.now)
@@ -744,6 +745,81 @@ func TestDeleteAccountSerializesWithRefreshSignIn(t *testing.T) {
 	if errors.As(signInErr, &pgErr) {
 		require.NotEqual(t, "40P01", pgErr.Code, "a deadlock between the refresh and the deletion")
 	}
+}
+
+func TestDeleteAccountKeepsAGroupClaimedWhileItWaits(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	leaving := repository.createPerson(t, "leaving@example.com", "Leaving User")
+	placeholderID := uuid.New()
+	_, err := repository.pool.Exec(t.Context(),
+		"INSERT INTO users (id, name, created_at, updated_at) VALUES ($1, 'Placeholder', $2, $2)",
+		placeholderID, repository.now)
+	require.NoError(t, err)
+	groupID := uuid.New()
+	insertGroup(t, repository.pool, groupID, leaving.ID, placeholderID)
+
+	tx, err := repository.pool.BeginTx(t.Context(), pgx.TxOptions{})
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(t.Context()) }()
+	_, err = tx.Exec(t.Context(), "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", placeholderID)
+	require.NoError(t, err)
+	_, err = tx.Exec(t.Context(),
+		"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at) "+
+			"VALUES (gen_random_uuid(), $1, 'google', 'google-group-race', NULL, TRUE, now(), now())",
+		placeholderID)
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	go func() {
+		_, deleteErr := repository.accounts.DeleteAccount(t.Context(), domainaccount.DeleteInput{
+			UserID:    leaving.ID,
+			DeletedAt: repository.now,
+		})
+		done <- deleteErr
+	}()
+
+	var deletionErr error
+	finished := false
+	blocked := false
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		select {
+		case deletionErr = <-done:
+			finished = true
+		default:
+		}
+		if finished {
+			break
+		}
+
+		var waiting int
+		require.NoError(t, repository.pool.QueryRow(t.Context(), `
+			SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'
+		`).Scan(&waiting))
+		if waiting > 0 {
+			blocked = true
+			break
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+	require.True(t, finished || blocked, "the deletion neither finished nor waited")
+
+	require.NoError(t, tx.Commit(t.Context()))
+	if !finished {
+		deletionErr = <-done
+	}
+	require.NoError(t, deletionErr)
+
+	var groups int
+	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT count(*) FROM groups WHERE id = $1", groupID).Scan(&groups))
+	require.Equal(t, 1, groups, "the group is not private once the placeholder signs in")
+	var identities int
+	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT count(*) FROM sign_in_identities WHERE user_id = $1", placeholderID).Scan(&identities))
+	require.Equal(t, 1, identities)
 }
 
 func TestListPendingAppleTokenRevocationsPutsNeverAttemptedTokensFirst(t *testing.T) {

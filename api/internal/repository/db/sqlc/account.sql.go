@@ -249,6 +249,69 @@ func (q *Queries) LockAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID,
 	return id_2, err
 }
 
+const lockGroupPeople = `-- name: LockGroupPeople :many
+SELECT u.id
+FROM users u
+WHERE u.id <> $1::uuid
+  AND u.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
+  AND (
+      EXISTS (
+          SELECT 1 FROM group_members gm
+          WHERE gm.user_id = u.id AND gm.group_id = ANY($2::uuid[])
+      )
+      OR EXISTS (
+          SELECT 1 FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
+          WHERE p.user_id = u.id AND e.group_id = ANY($2::uuid[])
+      )
+      OR EXISTS (
+          SELECT 1 FROM expense_shares s JOIN expenses e ON e.id = s.expense_id
+          WHERE s.user_id = u.id AND e.group_id = ANY($2::uuid[])
+      )
+      OR EXISTS (
+          SELECT 1 FROM expense_item_assignees a
+          JOIN expense_items i ON i.id = a.item_id
+          JOIN expenses e ON e.id = i.expense_id
+          WHERE a.user_id = u.id AND e.group_id = ANY($2::uuid[])
+      )
+      OR EXISTS (
+          SELECT 1 FROM expense_comments c JOIN expenses e ON e.id = c.expense_id
+          WHERE c.user_id = u.id AND e.group_id = ANY($2::uuid[])
+      )
+  )
+ORDER BY u.id
+FOR NO KEY UPDATE
+`
+
+type LockGroupPeopleParams struct {
+	UserID   pgtype.UUID   `json:"user_id"`
+	GroupIds []pgtype.UUID `json:"group_ids"`
+}
+
+// Locks the placeholders whose identity status decides whether a group is
+// private. The deletion holds the group locks first; a concurrent sign-in
+// therefore waits here and the fresh ListPrivateGroupIDs below sees its
+// identity.
+func (q *Queries) LockGroupPeople(ctx context.Context, arg LockGroupPeopleParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockGroupPeople, arg.UserID, arg.GroupIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockMemberGroups = `-- name: LockMemberGroups :many
 SELECT g.id
 FROM groups g

@@ -5,12 +5,15 @@ package people
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/stretchr/testify/require"
@@ -30,7 +33,7 @@ func newTestRepository(t *testing.T) (*PeopleRepositoryImpl, *pgxpool.Pool) {
 
 	pool := testpostgres.NewPool(t)
 
-	return NewPeopleRepository(sqlc.New(pool)), pool
+	return NewPeopleRepository(sqlc.New(pool), repositorydb.NewPgxTransactor(pool)), pool
 }
 
 func insertUser(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, name, email, googleSubject string) {
@@ -255,4 +258,61 @@ func names(people []domainuser.User) []string {
 	}
 
 	return values
+}
+
+func TestPeopleRepositoryUpdatePersonRefusesAPersonClaimedWhileItWaits(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := newTestRepository(t)
+	personID := uuid.New()
+	insertUser(t, pool, personID, "Placeholder", "placeholder@example.com", "")
+
+	tx, err := pool.BeginTx(t.Context(), pgx.TxOptions{})
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(t.Context()) }()
+	_, err = tx.Exec(t.Context(), "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", personID)
+	require.NoError(t, err)
+	_, err = tx.Exec(t.Context(),
+		"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, email_authoritative, created_at, updated_at) "+
+			"VALUES (gen_random_uuid(), $1, 'google', 'google-claimed', 'placeholder@example.com', TRUE, TRUE, now(), now())",
+		personID)
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	go func() {
+		_, updateErr := repository.UpdatePerson(t.Context(), domainuser.User{
+			ID:        personID,
+			Name:      "Hacked",
+			Email:     "hacked@example.com",
+			UpdatedAt: time.Now().UTC(),
+		})
+		done <- updateErr
+	}()
+
+	waitForPersonLockWait(t, pool)
+	require.NoError(t, tx.Commit(t.Context()))
+	require.Error(t, <-done)
+
+	var name, email string
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT name, email FROM users WHERE id = $1", personID).Scan(&name, &email))
+	require.Equal(t, "Placeholder", name)
+	require.Equal(t, "placeholder@example.com", email)
+}
+
+func waitForPersonLockWait(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var waiting int
+		require.NoError(t, pool.QueryRow(t.Context(),
+			"SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").
+			Scan(&waiting))
+		if waiting > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	require.FailNow(t, "the update never waited for the person")
 }

@@ -357,6 +357,21 @@ func (q *Queries) LockUserByEmail(ctx context.Context, email pgtype.Text) (pgtyp
 	return id, err
 }
 
+const lockUserForDelete = `-- name: LockUserForDelete :one
+SELECT id
+FROM users
+WHERE id = $1::uuid
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) LockUserForDelete(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockUserForDelete, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockUserForSignIn = `-- name: LockUserForSignIn :one
 SELECT id
 FROM users

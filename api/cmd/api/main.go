@@ -164,7 +164,7 @@ func run(ctx context.Context, cfg config.Config) error {
 		cfg.AgentAuthRegistrationTTL,
 	)
 
-	peopleRepository := peoplerepo.NewPeopleRepository(queries)
+	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
 	ledgerEntryRepository := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	fxGateway := fxgateway.NewFXGateway(cfg.FXBaseURL, cfg.FXFallbackBaseURLs, redisClient, nil)
 	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, fxGateway)

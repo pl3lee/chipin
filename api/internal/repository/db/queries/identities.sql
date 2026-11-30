@@ -52,6 +52,13 @@ WHERE id = sqlc.arg('id')::uuid
   AND deleted_at IS NULL
 FOR NO KEY UPDATE;
 
+-- name: LockUserForDelete :one
+SELECT id
+FROM users
+WHERE id = sqlc.arg('id')::uuid
+  AND deleted_at IS NULL
+FOR UPDATE;
+
 -- name: LockUserByEmail :one
 -- The caller locks the candidate by email before ClaimPlaceholder, so a loser
 -- that waited on this row reads the winner's committed identity and does not
