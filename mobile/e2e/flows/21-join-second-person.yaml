@@ -63,7 +63,7 @@ tags: [join]
     timeout: 20000
 - tapOn: "New group"
 - extendedWaitUntil:
-    visible: "You are always a member|Name"
+    visible: "You are always a member.*"
     timeout: 20000
 - tapOn: "Cancel"
 - extendedWaitUntil:

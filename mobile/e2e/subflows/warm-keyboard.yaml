@@ -1,8 +1,8 @@
 appId: app.chipin.mobile
 ---
-# On iOS the first key press of a process can stall the main thread for seconds.
-# Keys sent in the stall arrive in one burst, and React Native keeps only the first.
-# One key, seen in the field before the next one, takes the stall.
+# On iOS the first key press of a process can block for seconds. When the next keys
+# arrive in that time, the app keeps the first character only. One key, seen on the
+# screen before the next one, takes that time.
 - runFlow:
     when:
       platform: iOS

@@ -21,8 +21,8 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Notes( .*)?"
-- tapOn: "Notes( .*)?"
+      TARGET: "Notes( Notes [(]optional[)])?"
+- tapOn: "Notes( Notes [(]optional[)])?"
 - inputText: "Two coats"
 
 # The notes field takes Enter as a new line, so the amount field closes the keyboard.

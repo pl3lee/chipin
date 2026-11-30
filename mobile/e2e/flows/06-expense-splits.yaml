@@ -317,8 +317,8 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "(., )?Add item"
-- tapOn: "(., )?Add item"
+      TARGET: "([\\uE000-\\uF8FF], )?Add item"
+- tapOn: "([\\uE000-\\uF8FF], )?Add item"
 - tapOn: "Item amount"
 - inputText: "100"
 - pressKey: Enter

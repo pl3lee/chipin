@@ -43,8 +43,8 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "(., )?Add Lee.*"
-- tapOn: "(., )?Add Lee.*"
+      TARGET: "([\\uE000-\\uF8FF], )?Add Lee.*"
+- tapOn: "([\\uE000-\\uF8FF], )?Add Lee.*"
 - runFlow:
     file: ../subflows/down.yaml
     env:

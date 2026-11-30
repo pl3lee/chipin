@@ -120,7 +120,7 @@ tags: [people]
     visible: "Sam owes you THB.600[.]00 and you owe Sam [$]386[.]21"
     timeout: 20000
 - tapOn: "More actions"
-- tapOn: "([-], )?Remind"
+- tapOn: "([\\uE000-\\uF8FF], )?Remind"
 - extendedWaitUntil:
     visible: "Reminder sent"
     timeout: 20000
@@ -196,7 +196,7 @@ tags: [people]
     visible: "No expenses with Nana yet[.]"
     timeout: 20000
 - tapOn: "More actions"
-- tapOn: "([-], )?Remove friend"
+- tapOn: "([\\uE000-\\uF8FF], )?Remove friend"
 - tapOn:
     text: "Remove friend"
     below: "This removes the friendship[.] Shared groups and every expense stay exactly where they are[.]"

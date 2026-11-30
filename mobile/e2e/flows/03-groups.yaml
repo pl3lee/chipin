@@ -50,9 +50,9 @@ tags: [groups]
 - inputText: "Zoe"
 - pressKey: Enter
 - extendedWaitUntil:
-    visible: "(., )?Add Zoe.*"
+    visible: "([\\uE000-\\uF8FF], )?Add Zoe.*"
     timeout: 20000
-- tapOn: "(., )?Add Zoe.*"
+- tapOn: "([\\uE000-\\uF8FF], )?Add Zoe.*"
 - runFlow:
     file: ../subflows/down.yaml
     env:

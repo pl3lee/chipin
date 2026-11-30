@@ -17,7 +17,7 @@ tags: [currency]
 
 # The direct balance converts to the default currency of the person converting.
 - tapOn: "More actions"
-- tapOn: "([-], )?Convert direct balance to one currency"
+- tapOn: "([\\uE000-\\uF8FF], )?Convert direct balance to one currency"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
