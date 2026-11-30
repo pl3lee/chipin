@@ -41,6 +41,16 @@ getchipin.app {
 		}
 	}
 
+	# Sign in with Apple posts its authorization response to the web app's
+	# callback path; the handler lives on the API under /v1.
+	@apple_callback path /api/auth/apple/callback
+	handle @apple_callback {
+		rewrite * /v1/auth/apple/callback
+		reverse_proxy 127.0.0.1:8082 {
+			header_up Host {host}
+		}
+	}
+
 	# Everything else is the web app, which proxies /v1/*, /auth.md,
 	# /.well-known/*, /agent/*, /oauth2/*, docs and openapi to the API.
 	handle {
