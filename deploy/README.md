@@ -54,13 +54,27 @@ Google as the only way in. Each server needs its own Services ID, key and return
    | --- | --- |
    | `APPLE_TEAM_ID` | Your Apple Developer team ID |
    | `APPLE_KEY_ID` | The key ID of the `.p8` file |
-   | `APPLE_PRIVATE_KEY` | The contents of the `.p8` file, newlines kept |
+   | `APPLE_PRIVATE_KEY` | The `.p8` file on one line, newlines written as `\n` (see below) |
    | `APPLE_SERVICES_ID` | The Services ID from step 2 |
    | `APPLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/apple/callback` |
    | `APPLE_BUNDLE_ID` | `app.chipin.mobile` (the default) |
 
+   Compose reads `.env.api` line by line and cannot carry a multi-line value, so the
+   key goes on one line with `\n` escapes; the API turns them back into newlines
+   at startup. `awk` writes the value out of the file Apple gave you:
+
+   ```sh
+   awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }' AuthKey_KEYID.p8
+   ```
+
+   Paste the result after `APPLE_PRIVATE_KEY=`. A key exported with real newlines,
+   as a shell variable or a secret manager does, works too.
+
 Apple posts the authorization response to the return URL, so it must be a reachable
 `https://` URL. The app's sign-in goes straight to the API and needs no return URL.
+getchipin.app runs with the Services ID `app.chipin.web` and the return URL
+`https://getchipin.app/api/auth/apple/callback`; its template is
+[`production/.env.api.example`](production/.env.api.example).
 
 `SIGNUP_MODE=invited` makes the server invite-only: a sign-in only creates an
 account for someone who was already added by that email, someone who followed a
@@ -101,7 +115,7 @@ cp .env.web.example .env.web
 | `GOOGLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/google/callback` |
 | `GOOGLE_AUTH_SUCCESS_REDIRECT` | `https://chipin.example.com/auth/callback` |
 | `GOOGLE_AUTH_FAILURE_REDIRECT` | `https://chipin.example.com/auth/callback` |
-| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | empty (Sign in with Apple is off without them) |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | empty (Sign in with Apple is off without them); the key is the `.p8` on one line with `\n` escapes, as described above |
 | `APPLE_SERVICES_ID` | empty, or the Services ID whose return URL is below |
 | `APPLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/apple/callback` |
 | `APPLE_BUNDLE_ID` | `app.chipin.mobile` |
@@ -335,6 +349,12 @@ proxies `getchipin.app` to the two loopback ports. Every service logs with the
    `MOBILE_EXPO_GO_REDIRECTS=false` and `SESSION_COOKIE_SECURE=true`: the API
    refuses to start with the local bypass on in production, and the session
    cookie is `Secure` because the site is HTTPS only.
+
+   Sign in with Apple: the template already carries the Services ID and the
+   return URL for `getchipin.app`. Fill in `APPLE_TEAM_ID`, `APPLE_KEY_ID` and the
+   `.p8` on one line with `\n` escapes from the "Sign in with Apple" section above;
+   until all of them are set, `/v1/server` keeps listing Google only and neither
+   client shows the Apple button.
 
 3. Pull the images. The GHCR packages can stay private: log in once on the
    droplet with a token that has `read:packages`, then `deploy.sh` can pull.
