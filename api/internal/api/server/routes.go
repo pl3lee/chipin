@@ -18,7 +18,10 @@ const ServiceName = "chipin"
 // only when a client written for the previous version can no longer work.
 const APIVersion = 1
 
-const authProviderGoogle = "google"
+const (
+	authProviderApple  = "apple"
+	authProviderGoogle = "google"
+)
 
 const cacheControl = "public, max-age=300"
 
@@ -63,11 +66,15 @@ func (h Handler) info(context.Context, *struct{}) (*ServerInfoOutput, error) {
 }
 
 // AuthProviders is the sign-in methods this server offers, in the order a client
-// shows them. Google sign-in is always compiled in; a build that adds Apple or
-// the reviewer login reads that setting from cfg here and appends its entry.
+// shows them. Google sign-in is always compiled in; Sign in with Apple joins it
+// only when the server has the APPLE_* credentials, so a client hides the Apple
+// button on every server that never set them.
 func AuthProviders(cfg config.Config) []string {
-	providers := make([]string, 0, 1)
+	providers := make([]string, 0, 2)
 	providers = append(providers, authProviderGoogle)
+	if cfg.AppleSignInConfigured() {
+		providers = append(providers, authProviderApple)
+	}
 
 	return providers
 }
