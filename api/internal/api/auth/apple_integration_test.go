@@ -203,8 +203,15 @@ func TestAppleSignIn_Integration_AppFlowExchangesTheCodeAndSignsIn(t *testing.T)
 	require.NotEmpty(t, body.SessionToken)
 
 	person := fetchApplePerson(t, server, body.SessionToken)
-	require.Equal(t, "Grace Hopper", person.Name)
-	require.Equal(t, "app@example.test", *person.Email)
+	require.NotEmpty(t, person.ID)
+	require.Empty(t, cmp.Diff(me.MeResponseBody{
+		ID:              person.ID,
+		Name:            "Grace Hopper",
+		Email:           stringPointer("app@example.test"),
+		AvatarURL:       "",
+		IsPlaceholder:   false,
+		DefaultCurrency: domainuser.DefaultCurrency,
+	}, person))
 
 	require.Len(t, fake.TokenRequests(), 1)
 	require.Equal(t, integrationAppleBundleID, fake.TokenRequests()[0].ClientID)
