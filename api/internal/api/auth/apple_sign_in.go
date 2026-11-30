@@ -54,8 +54,9 @@ func appleDisplayNameOf(profileJSON string) string {
 	}
 
 	displayName := profile.Name.displayName()
-	if len(displayName) > applePersonNameMaxLength {
-		return strings.TrimSpace(string([]rune(displayName)[:applePersonNameMaxLength]))
+	runes := []rune(displayName)
+	if len(runes) > applePersonNameMaxLength {
+		return strings.TrimSpace(string(runes[:applePersonNameMaxLength]))
 	}
 
 	return displayName
