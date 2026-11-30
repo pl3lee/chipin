@@ -136,7 +136,14 @@ export const checkServer = async (
     let data: unknown
     try {
       data = await response.json()
-    } catch {
+    } catch (error) {
+      // The timeout aborts the body read like it aborts the request, and a
+      // dropped connection fails it with a network error. Only a body that
+      // arrived and is not JSON reports a wrong address.
+      if (controller.signal.aborted || !(error instanceof SyntaxError)) {
+        return unreachable(options.official === true)
+      }
+
       return { status: "not-chipin" }
     }
 

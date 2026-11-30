@@ -40,6 +40,28 @@ const neverAnswers: ServerCheckFetch = (_url, init) =>
     })
   })
 
+const bodyThatStalls: ServerCheckFetch = async (_url, init) =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        init.signal?.addEventListener("abort", () => {
+          controller.error(new Error("aborted"))
+        })
+      },
+    }),
+    { status: 200 }
+  )
+
+const bodyThatDrops: ServerCheckFetch = async () =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.error(new TypeError("Network request failed"))
+      },
+    }),
+    { status: 200 }
+  )
+
 const failure = (result: ServerCheckResult): ServerCheckError => {
   if (result.status === "ok") {
     throw new Error("expected the check to fail")
@@ -173,6 +195,31 @@ describe("checkServer", () => {
     )
 
     expect(error.message).toBe("This address is not a ChipIn server.")
+  })
+
+  it("treats a body that never arrives in time as unavailable", async () => {
+    const error = failure(
+      await checkServer("https://getchipin.app", {
+        fetchImpl: bodyThatStalls,
+        official: true,
+        timeoutMs: 5,
+      })
+    )
+
+    expect(error.message).toBe("ChipIn is unavailable right now. Try again.")
+    expect(error.retryable).toBe(true)
+  })
+
+  it("treats a dropped body as unreachable", async () => {
+    const error = failure(
+      await checkServer("https://chipin.example.com", {
+        fetchImpl: bodyThatDrops,
+      })
+    )
+
+    expect(error.message).toBe(
+      "Could not reach this server. Check the address and try again."
+    )
   })
 
   it("rejects a 200 that is not JSON", async () => {
