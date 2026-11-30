@@ -190,6 +190,17 @@ func (c *Client) CompleteNativeSignIn(ctx context.Context, input NativeSignInInp
 		return Identity{}, err
 	}
 
+	// Apple returns the identity token of the code's own authorization. Checking
+	// it keeps a code from another account from becoming this identity's refresh
+	// token, which a later account deletion would then revoke.
+	exchangedClaims, err := c.verifyIdentityToken(ctx, exchanged.IDToken, c.bundleID, HashNonce(input.RawNonce))
+	if err != nil {
+		return Identity{}, fmt.Errorf("verify exchanged identity token: %w", err)
+	}
+	if exchangedClaims.Subject != claims.Subject {
+		return Identity{}, fmt.Errorf("%w: %q", ErrIdentityMismatch, exchangedClaims.Subject)
+	}
+
 	return identityFromClaims(claims, exchanged.RefreshToken, c.bundleID), nil
 }
 

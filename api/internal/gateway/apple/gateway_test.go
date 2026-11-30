@@ -55,7 +55,10 @@ func TestClientCompleteNativeSignInHashesTheRawNonce(t *testing.T) {
 	t.Parallel()
 
 	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: testBundleID, ServicesID: testServicesID})
-	fake.ExpectCode("authorization-code", applefake.Identity{Subject: "apple-subject"})
+	fake.ExpectCode("authorization-code", applefake.Identity{
+		Nonce:   applegateway.HashNonce("raw-nonce"),
+		Subject: "apple-subject",
+	})
 	client := newTestClient(fake.URL, privateKeyPEM)
 	identityToken := fake.IdentityToken(applefake.Identity{
 		Nonce:   applegateway.HashNonce("raw-nonce"),
@@ -72,6 +75,46 @@ func TestClientCompleteNativeSignInHashesTheRawNonce(t *testing.T) {
 	require.Equal(t, testBundleID, identity.ClientID)
 	require.Equal(t, "refresh-apple-subject", identity.RefreshToken)
 	require.Empty(t, fake.TokenRequests()[0].RedirectURI)
+}
+
+func TestClientRefusesAnAuthorizationCodeForAnotherIdentity(t *testing.T) {
+	t.Parallel()
+
+	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: testBundleID, ServicesID: testServicesID})
+	fake.ExpectCode("authorization-code", applefake.Identity{
+		Nonce:   applegateway.HashNonce("raw-nonce"),
+		Subject: "somebody-else",
+	})
+	client := newTestClient(fake.URL, privateKeyPEM)
+
+	_, err := client.CompleteNativeSignIn(t.Context(), applegateway.NativeSignInInput{
+		Code: "authorization-code",
+		IdentityToken: fake.IdentityToken(applefake.Identity{
+			Nonce:   applegateway.HashNonce("raw-nonce"),
+			Subject: "apple-subject",
+		}),
+		RawNonce: "raw-nonce",
+	})
+	require.ErrorIs(t, err, applegateway.ErrIdentityMismatch)
+	require.Len(t, fake.TokenRequests(), 1)
+}
+
+func TestClientRefusesAnExchangedTokenWithoutThisSignInsNonce(t *testing.T) {
+	t.Parallel()
+
+	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: testBundleID, ServicesID: testServicesID})
+	fake.ExpectCode("authorization-code", applefake.Identity{Subject: "apple-subject"})
+	client := newTestClient(fake.URL, privateKeyPEM)
+
+	_, err := client.CompleteNativeSignIn(t.Context(), applegateway.NativeSignInInput{
+		Code: "authorization-code",
+		IdentityToken: fake.IdentityToken(applefake.Identity{
+			Nonce:   applegateway.HashNonce("raw-nonce"),
+			Subject: "apple-subject",
+		}),
+		RawNonce: "raw-nonce",
+	})
+	require.ErrorIs(t, err, applegateway.ErrInvalidNonce)
 }
 
 func TestClientRefusesIdentityTokensThatDoNotProveThisSignIn(t *testing.T) {
@@ -195,7 +238,10 @@ func TestClientRefetchesKeysWhenAppleRotatesThem(t *testing.T) {
 	client := newTestClient(fake.URL, privateKeyPEM)
 
 	// The first token caches the key set Apple published at the time.
-	fake.ExpectCode("authorization-code", applefake.Identity{Subject: "apple-subject"})
+	fake.ExpectCode("authorization-code", applefake.Identity{
+		Nonce:   applegateway.HashNonce("raw-nonce"),
+		Subject: "apple-subject",
+	})
 	_, err := client.CompleteNativeSignIn(t.Context(), applegateway.NativeSignInInput{
 		Code:          "authorization-code",
 		IdentityToken: fake.IdentityToken(applefake.Identity{Nonce: applegateway.HashNonce("raw-nonce"), Subject: "apple-subject"}),

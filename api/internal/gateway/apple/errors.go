@@ -24,6 +24,9 @@ var (
 	// ErrInvalidNonce rejects an identity token that does not carry the nonce of
 	// this sign-in.
 	ErrInvalidNonce = errors.New("invalid apple identity token nonce")
+	// ErrIdentityMismatch rejects an authorization code whose own identity token
+	// names a different Apple account than the credential proved.
+	ErrIdentityMismatch = errors.New("apple authorization code belongs to another identity")
 	// ErrMissingNonce refuses a sign-in that presents no nonce to check.
 	ErrMissingNonce = errors.New("missing apple sign-in nonce")
 	// ErrProviderFailure reports an error response from Apple.
