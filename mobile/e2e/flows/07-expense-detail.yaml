@@ -140,9 +140,10 @@ tags: [expenses]
     visible: "Expense deleted"
     timeout: 20000
 - tapOn: "Undo"
-- extendedWaitUntil:
-    visible: "More group actions"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "More group actions"
 - runFlow:
     file: ../subflows/expense.yaml
     env:
@@ -166,9 +167,10 @@ tags: [expenses]
 - runFlow: ../subflows/back.yaml
 
 # Two payers are listed with what each of them paid.
-- extendedWaitUntil:
-    visible: "More group actions"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "More group actions"
 - runFlow:
     file: ../subflows/expense.yaml
     env:

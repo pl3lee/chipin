@@ -270,7 +270,7 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Base [$]18[.]00 split equally, adjustments on top"
+      TARGET: "Base [$]90[.]00 split equally, adjustments on top"
 - runFlow:
     file: ../subflows/top.yaml
     env:

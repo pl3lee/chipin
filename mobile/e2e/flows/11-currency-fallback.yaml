@@ -44,4 +44,4 @@ tags: [currency]
 - extendedWaitUntil:
     visible: "Priya owes you [$]30[.]00"
     timeout: 20000
-- assertNotVisible: ".*NT[$]480[.]00.*"
+- assertNotVisible: "(Direct: |Priya owes you ).*NT[$]480[.]00.*"

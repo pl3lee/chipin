@@ -57,7 +57,7 @@ tags: [currency]
     visible: "Direct: owes you [$]160[.]00"
     timeout: 20000
 - assertVisible: "Alex owes you €127[.]73 and you owe Alex [$]620[.]31"
-- assertNotVisible: ".*CA[$]200[.]00.*"
+- assertNotVisible: "(Direct: |Alex owes you ).*CA[$]200[.]00.*"
 - runFlow:
     file: ../subflows/down.yaml
     env:

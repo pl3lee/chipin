@@ -116,9 +116,10 @@ tags: [currency]
 - assertNotVisible: "are owed €16[.]00"
 - assertNotVisible: "Convert balances to one currency"
 - runFlow: ../subflows/back.yaml
-- extendedWaitUntil:
-    visible: "More group actions"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "More group actions"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -159,9 +160,10 @@ tags: [currency]
 
 # The conversion also shows up in activity.
 - runFlow: ../subflows/back.yaml
-- extendedWaitUntil:
-    visible: "More group actions"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "More group actions"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     visible: "New group"

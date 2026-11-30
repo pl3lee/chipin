@@ -7,7 +7,7 @@ appId: app.chipin.mobile
       TARGET: "Add expense"
 - tapOn: "Add expense"
 - extendedWaitUntil:
-    visible: "What was it for?"
+    visible: "What was it for[?]"
     timeout: 30000
 - tapOn: "Description"
 - inputText: "${TITLE}"

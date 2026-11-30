@@ -92,6 +92,8 @@ tags: [groups]
     visible: "What was it for[?]"
     timeout: 20000
 - assertVisible: "Beach house · 2 people"
+- tapOn: "Description"
+- inputText: "Firewood"
 - tapOn: "Amount in USD"
 - inputText: "40"
 - pressKey: Enter

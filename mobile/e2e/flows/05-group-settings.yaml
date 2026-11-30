@@ -136,6 +136,8 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "What was it for[?]"
     timeout: 20000
+- tapOn: "Description"
+- inputText: "Firewood"
 - tapOn: "Amount in EUR"
 - inputText: "60"
 - pressKey: Enter
