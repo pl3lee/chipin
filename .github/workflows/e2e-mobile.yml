@@ -187,6 +187,14 @@ jobs:
           # The first focus of a fresh simulator otherwise covers the keyboard
           # with an introduction that has its own "Continue" button.
           xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+          # It posts an Apple Intelligence banner over the app's header some
+          # minutes after boot, and a tap on Back then opens Settings.
+          xcrun simctl spawn "$device" launchctl disable system/com.apple.followupd
+          xcrun simctl spawn "$device" launchctl bootout system/com.apple.followupd || true
+          if xcrun simctl spawn "$device" launchctl list | grep com.apple.followupd; then
+            echo "::error::followupd is still loaded"
+            exit 1
+          fi
           ditto -x -k "$RUNNER_TEMP/ios-app/ios-app.zip" "$RUNNER_TEMP/app"
           xcrun simctl install "$device" "$RUNNER_TEMP/app/ChipIn.app"
           xcrun simctl addmedia "$device" mobile/e2e/fixtures/receipt.png
@@ -199,7 +207,7 @@ jobs:
         if: always()
         timeout-minutes: 5
         run: |
-          xcrun simctl spawn "${MAESTRO_UDID}" log show --last 20m --style compact > ios-app.log 2>/dev/null || true
+          xcrun simctl spawn "${MAESTRO_UDID}" log show --last 30m --style compact --predicate 'process == "ChipIn"' > ios-app.log 2>/dev/null || true
 
       - name: Upload the failures
         if: failure() || cancelled()
