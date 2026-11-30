@@ -1,0 +1,119 @@
+appId: app.chipin.mobile
+name: Join another person's groups, by claiming a placeholder and as a new member
+tags: [join]
+---
+- runFlow: ../subflows/boot.yaml
+
+# Mia's group has a placeholder who owes half of the $100 lift tickets.
+- openLink: "chipin://join/${INVITE_TOKEN}"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "(Open in .ChipIn.[?]|Join Ski cabin)"
+          timeout: 30000
+      - runFlow:
+          when:
+            visible: "Open in .ChipIn.[?]"
+          commands:
+            - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Join Ski cabin"
+    timeout: 30000
+- assertVisible: "2 members"
+- assertVisible: "Are you one of these people[?]"
+- tapOn: "(.*, )?I am Casey(, .*)?"
+- tapOn:
+    text: "Join Ski cabin"
+    below: "Join Ski cabin"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 20000
+- assertVisible: "Ski cabin"
+- assertVisible: "Trip · 2 people"
+- assertVisible: "You owe Mia Park [$]50[.]00"
+- runFlow:
+    file: ../subflows/expense.yaml
+    env:
+      NAME: "Lift tickets"
+      EFFECT: "You borrowed"
+      AMOUNT: "[$]50[.]00"
+- runFlow: ../subflows/back.yaml
+- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- extendedWaitUntil:
+    visible: "Overall, you owe [$]791[.]86"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Mia Park"
+      VALUE: "you owe [$]50[.]00"
+
+# The join sheet and the new-group sheet close to the screen that opened them.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Overall, you owe [$]791[.]86"
+- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 20000
+- tapOn: "New group"
+- extendedWaitUntil:
+    visible: "You are always a member|Name"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Create group"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Cancel"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Join a group"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Join a group"
+- tapOn: "Join a group"
+- extendedWaitUntil:
+    visible: "Paste the invite link[.]"
+    timeout: 20000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Paste the invite link[.]"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Join a group"
+    timeout: 20000
+
+# A pasted token of a group without placeholders joins as a new member.
+- tapOn: "Join a group"
+- extendedWaitUntil:
+    visible: "Paste the invite link[.]"
+    timeout: 20000
+- tapOn:
+    id: "Invite link or token"
+- inputText: "${PASTE_TOKEN}"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Join Book club"
+    timeout: 20000
+- assertVisible: "1 member"
+- assertVisible: "You will join as .*"
+- tapOn:
+    text: "Join Book club"
+    below: "Join Book club"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 20000
+- assertVisible: "Book club"
+- assertVisible: "Other · 2 people"
+- assertVisible: "You.re settled up in this group[.]"

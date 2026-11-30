@@ -1,0 +1,129 @@
+appId: app.chipin.mobile
+name: A currency with no rate, a conversion undone and restored, and its activity
+tags: [currency]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: "([\\uE000-\\uF8FF], Friends(, .*)?|Friends, tab.*)"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Alex Chen"
+      VALUE: "you are owed CA[$]200[.]00"
+- extendedWaitUntil:
+    visible: "Direct: owes you CA[$]200[.]00"
+    timeout: 20000
+- tapOn: "More actions"
+- tapOn: "([-], )?Convert direct balance to one currency"
+- extendedWaitUntil:
+    visible: "After converting"
+    timeout: 20000
+
+# Neither rates provider publishes the pound.
+- tapOn: "Convert to: USD US Dollar"
+- extendedWaitUntil:
+    visible: "Search currencies"
+    timeout: 20000
+- tapOn: "Search currencies"
+- inputText: "GBP"
+- pressKey: Enter
+- tapOn: "GBP(, British Pound)?"
+- extendedWaitUntil:
+    visible: "ChipIn has no exchange rate for GBP, so it cannot convert these balances[.]"
+    timeout: 20000
+- assertVisible: "Convert to: GBP British Pound"
+- assertNotVisible: "After converting"
+
+# The sheet closes to the friend, and nothing was converted.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Direct: owes you CA[$]200[.]00"
+    timeout: 20000
+
+# The undo in the confirmation puts the direct balance back.
+- tapOn: "More actions"
+- tapOn: "([-], )?Convert direct balance to one currency"
+- extendedWaitUntil:
+    visible: "After converting"
+    timeout: 20000
+- tapOn: "Convert to USD"
+- extendedWaitUntil:
+    visible: "Balances are in USD"
+    timeout: 20000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Direct: owes you CA[$]200[.]00"
+    timeout: 20000
+
+# A kept conversion can be undone and restored from its detail screen.
+- tapOn: "More actions"
+- tapOn: "([-], )?Convert direct balance to one currency"
+- extendedWaitUntil:
+    visible: "After converting"
+    timeout: 20000
+- tapOn: "Convert to USD"
+- extendedWaitUntil:
+    visible: "Balances are in USD"
+    timeout: 20000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Direct: owes you [$]160[.]00"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Converted to USD(, .*)?"
+- tapOn: "Converted to USD(, .*)?"
+- extendedWaitUntil:
+    visible: "Undo conversion"
+    timeout: 20000
+- tapOn: "Undo conversion"
+- tapOn:
+    text: "Undo"
+    below: "Every balance goes back to the currencies it was in[.]"
+- extendedWaitUntil:
+    visible: "This conversion was undone[.]"
+    timeout: 20000
+- tapOn: "Restore"
+- extendedWaitUntil:
+    notVisible: "This conversion was undone[.]"
+    timeout: 20000
+- assertVisible: "Undo conversion"
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Direct: owes you [$]160[.]00"
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Add friend"
+    timeout: 20000
+
+# Each step is in the activity, and a row opens the conversion.
+- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
+- extendedWaitUntil:
+    visible: ".*You converted the direct balance to USD.*"
+    timeout: 20000
+- assertVisible: ".*You undid the conversion of the direct balance to USD.*"
+- assertVisible: ".*You restored the conversion of the direct balance to USD.*"
+- tapOn: ".*You restored the conversion of the direct balance to USD.*"
+- extendedWaitUntil:
+    visible: "Undo conversion"
+    timeout: 20000
+- assertVisible: "Direct with Alex Chen"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "conversion-leg"
+      NAME: "You"
+      VALUE: "CA[$]200[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "conversion-leg"
+      NAME: "You"
+      VALUE: "[$]160[.]00"
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000

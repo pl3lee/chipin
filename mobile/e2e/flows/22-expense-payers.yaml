@@ -1,0 +1,145 @@
+appId: app.chipin.mobile
+name: Add an expense with two payers and a note, then add and delete a comment
+tags: [expenses]
+---
+- runFlow: ../subflows/boot.yaml
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Maple Street"
+      VALUE: "You owe [$]780[.]31"
+- runFlow:
+    file: ../subflows/start-expense.yaml
+    env:
+      TITLE: "Fence paint"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "More(, .)?"
+- tapOn: "More(, .)?"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Notes"
+- tapOn: "Notes"
+- inputText: "Two coats"
+
+# The notes field takes Enter as a new line, so the amount field closes the keyboard.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Amount in USD"
+- tapOn: "Amount in USD"
+- inputText: "90"
+- pressKey: Enter
+
+# Two people paid, and the amounts must add up to the total.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "\\s*you\\s*"
+- tapOn: "\\s*you\\s*"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Multiple people"
+- tapOn: "Multiple people"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Alex Chen paid"
+- tapOn:
+    text: "You paid"
+    point: "90%,50%"
+- eraseText: 10
+- inputText: "30"
+- pressKey: Enter
+- tapOn:
+    text: "Alex Chen paid"
+    point: "90%,50%"
+- eraseText: 10
+- inputText: "40"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: ".*[$]20[.]00 left.*"
+- tapOn:
+    text: "Alex Chen paid"
+    point: "90%,50%"
+- eraseText: 10
+- inputText: "60"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: ".*All assigned.*"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 30000
+
+# Maple Street splits 60 to 40: $54 is yours, and you paid $30 of it.
+- runFlow:
+    file: ../subflows/expense.yaml
+    env:
+      NAME: "Fence paint"
+      EFFECT: "You borrowed"
+      AMOUNT: "[$]24[.]00"
+- tapOn: "Fence paint(, .*)?"
+- extendedWaitUntil:
+    visible: "Paid by"
+    timeout: 20000
+- assertVisible: "Fence paint"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "You paid"
+      VALUE: "[$]30[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Alex Chen paid"
+      VALUE: "[$]60[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "You"
+      VALUE: "[$]54[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Alex Chen"
+      VALUE: "[$]36[.]00"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Two coats"
+
+# A comment, which its author deletes.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Add a comment"
+- tapOn: "Add a comment"
+- inputText: "Ask Alex"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Delete comment"
+- assertVisible: "Ask Alex"
+- tapOn: "Delete comment"
+- tapOn:
+    text: "Delete"
+    below: "Delete this comment[?]"
+    rightOf: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Delete comment"
+    timeout: 20000
+- assertNotVisible: "Ask Alex"

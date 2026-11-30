@@ -1,0 +1,173 @@
+appId: app.chipin.mobile
+name: Import a Splitwise CSV from the document picker and map its people
+tags: [settings]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Import & export(, .*)?"
+- tapOn: "Import & export(, .*)?"
+- extendedWaitUntil:
+    visible: "Into group: Choose a group"
+    timeout: 20000
+- tapOn: "Into group: Choose a group"
+- tapOn: "Sunday suppers"
+- extendedWaitUntil:
+    visible: "Into group: Sunday suppers"
+    timeout: 20000
+- tapOn: "Choose a CSV file"
+
+# The document picker of the platform.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "(Show roots|splitwise[.]csv)"
+          timeout: 30000
+      - runFlow:
+          when:
+            notVisible: "splitwise[.]csv"
+          commands:
+            - tapOn: "Show roots"
+            - tapOn: "Downloads"
+      - extendedWaitUntil:
+          visible: "splitwise[.]csv"
+          timeout: 20000
+      - tapOn: "splitwise[.]csv"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "(Browse|On My iPhone|splitwise(, .*|[.]csv.*)?)"
+          timeout: 30000
+      - runFlow:
+          when:
+            notVisible: "splitwise(, .*|[.]csv.*)?"
+          commands:
+            - tapOn: "Browse"
+      - runFlow:
+          when:
+            notVisible: "splitwise(, .*|[.]csv.*)?"
+          commands:
+            - tapOn: "On My iPhone"
+      - extendedWaitUntil:
+          visible: "splitwise(, .*|[.]csv.*)?"
+          timeout: 20000
+      - tapOn: "splitwise(, .*|[.]csv.*)?"
+
+# The preview matches columns to members by name. One column has another name,
+# and one person is new.
+- extendedWaitUntil:
+    visible: "2 rows · USD"
+    timeout: 30000
+- assertVisible: "splitwise[.]csv"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Who is Sam R[.]"
+- tapOn: "Who is Sam R[.]"
+- extendedWaitUntil:
+    visible: "Who is \"Sam R[.]\"[?]"
+    timeout: 20000
+- tapOn: "Sam Rivera [(]placeholder[)]"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Who is New Neighbor"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Import"
+- tapOn: "Import"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Imported 2 entries[.] Balances and the activity feed are updated[.]"
+
+# Farm shop: $60 paid by you, $12 each. Cinema: $25 paid by Sam, $5 each.
+# $386.21 owed, less $48 lent, plus $5 borrowed.
+- runFlow: ../subflows/back.yaml
+- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Sunday suppers"
+      VALUE: "You owe [$]343[.]21"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 20000
+- assertVisible: "Other · 6 people"
+- runFlow:
+    file: ../subflows/expense.yaml
+    env:
+      NAME: "Imported farm shop"
+      EFFECT: "You lent"
+      AMOUNT: "[$]48[.]00"
+- runFlow:
+    file: ../subflows/expense.yaml
+    env:
+      NAME: "Imported cinema"
+      EFFECT: "You borrowed"
+      AMOUNT: "[$]5[.]00"
+- tapOn: "Imported cinema(, .*)?"
+- extendedWaitUntil:
+    visible: "Paid by"
+    timeout: 20000
+- assertVisible: "Imported cinema"
+- assertVisible: "[$]25[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Sam Rivera paid"
+      VALUE: "[$]25[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "You"
+      VALUE: "[$]5[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Priya Nair"
+      VALUE: "[$]5[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Jordan Blake"
+      VALUE: "[$]5[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "New Neighbor"
+      VALUE: "[$]5[.]00"
+- runFlow:
+    file: ../subflows/no-row.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Sam R[.]"
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "More group actions"
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 20000
+- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- extendedWaitUntil:
+    visible: "Overall, you owe [$]698[.]86"
+    timeout: 20000

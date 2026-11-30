@@ -1,0 +1,76 @@
+appId: app.chipin.mobile
+name: Activity of a second person - unread count, read on view, mark all read
+tags: [activity]
+---
+- runFlow: ../subflows/boot.yaml
+
+# Mia added an expense and 51 comments: 52 unread rows, two more than one page.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "(.*, )?52(, .*)?"
+- tapOn: "(.*, )?Activity(, .*)?"
+
+# The screen marks the page it shows as read, which leaves two.
+- extendedWaitUntil:
+    visible: "2 unread items"
+    timeout: 45000
+- assertVisible: ".*Mia Park commented on Moving van: .Trip 51. in Maple Street.*"
+- assertNotVisible: "Unread[.] .*Trip 51.*"
+- tapOn: "Mark all read"
+- extendedWaitUntil:
+    notVisible: "2 unread items"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "Mark all read"
+    timeout: 20000
+
+# A comment row opens the expense it is on.
+- tapOn: ".*Mia Park commented on Moving van: .Trip 51. in Maple Street.*"
+- extendedWaitUntil:
+    visible: "Paid by"
+    timeout: 20000
+- assertVisible: "Moving van"
+- assertVisible: "[$]40[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Mia Park paid"
+      VALUE: "[$]25[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "You paid"
+      VALUE: "[$]15[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "You"
+      VALUE: "[$]15[.]00"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Trip 1"
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+
+# The count stays at zero after a restart.
+- runFlow: ../subflows/boot.yaml
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertNotVisible: "(.*, )?52(, .*)?"
+      - assertNotVisible: "(.*, )?2(, .*)?"
+- tapOn: "(.*, )?Activity(, .*)?"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 45000
+- assertNotVisible: ".* unread items?"
+- assertNotVisible: "Mark all read"

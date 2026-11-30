@@ -41,9 +41,15 @@ fails.
 | Home, group and expense detail in dark appearance | `16-dark.yaml` | ✅ | ✅ |
 | Attach a receipt photo and open it again | `17-expense-receipt.yaml` | ✅ | ✅ |
 | Delete the account, sign back in on an empty ledger | `18-delete-account.yaml` | ✅ | ✅ |
+| Splitwise CSV import: document picker, mapping, imported amounts | `19-import.yaml` | ✅ | ✅ |
+| Activity of a second person: unread count, read on view, mark all read | `20-activity-unread.yaml` | ✅ | ✅ |
+| Join a second person's groups: claim a placeholder, join as new | `21-join-second-person.yaml` | ✅ | ✅ |
+| Multiple payers, a note, a comment added and deleted | `22-expense-payers.yaml` | ✅ | ✅ |
+| The no-rate message, a direct conversion undone and restored, its activity | `23-currency-no-rate.yaml` | ✅ | ✅ |
+| Group members: person, placeholder, removal; export of one group | `24-group-members.yaml` | ✅ | ✅ |
 
 CI builds the app once per platform (a Release .app for the simulator, a
-release APK for the emulator) and runs the flows in three shards per
+release APK for the emulator) and runs the flows in four shards per
 platform, so one slow flow does not hold the rest. Every flow runs under a
 hard timeout, and a run that passes its budget fails with its screenshots,
 hierarchies and logs uploaded.
@@ -85,10 +91,17 @@ cause to find.
 - **Deep links from outside the app** (a real `https://` link tapped in
   Messages) need a second app to tap it; `openLink` opens the same URL scheme
   the app registers.
-- **A second signed-in person** is now possible - the harness runs the API with
-  `APP_ENV=test`, so `POST /test/auth/session` hands out a session for any
-  seeded address - but no flow uses it yet: the invite link
-  (`13-join.yaml`) covers the same joins from the app's side.
+- **The unread dot on one activity row**: the screen marks the rows it shows as
+  read after one second, which is less than one Maestro lookup can take.
+  `20-activity-unread.yaml` asserts the unread count instead.
+- **The unread badge on the iOS tab bar**: iOS reports the tab as one label
+  without its badge, so the flow asserts the badge on Android only.
+- **A matching sign-in that claims a placeholder by email** happens on the
+  server at sign-in; the suite covers the claim from an invite.
+- **The content of the exported CSV**: the share sheet shows its name only.
+- **The address in a shared or copied invite** is not read from the platform
+  sheet or the clipboard; the flow asserts that the sheet opens and that the
+  copy is confirmed.
 
 ## Adding a flow
 
@@ -97,6 +110,7 @@ cause to find.
    harness, signs in and waits for Home.
 3. Reach for a `text`/regex first. Add a `testID` to the component only when a
    control has no stable label, and keep that change in its own commit.
-4. Read server state that the flow needs through `${API_URL}` and
-   `${TEST_AUTH_SECRET}` in a `setup/<name>.sh`, which writes `setup.env` for
-   the flow to read.
+4. Put server state that the flow needs in `setup/NN-name.py`, which the runner
+   starts after the reset. `setup/harness.py` signs a second person in through
+   `POST /test/auth/session`; `write_env` hands `INVITE_TOKEN` and `PASTE_TOKEN`
+   to the flow.

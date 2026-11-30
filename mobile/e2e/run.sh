@@ -61,6 +61,11 @@ for group in groups:
 ' "$name"
 }
 
+run_setup() {
+	E2E_API_URL="$E2E_API_URL" E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \
+		PYTHONDONTWRITEBYTECODE=1 python3 "$SUITE_DIR/setup/$1.py"
+}
+
 appearance="light"
 
 # A flow that wedges the device or a dialog it cannot see past would otherwise
@@ -133,12 +138,6 @@ set_appearance() {
 flow_env=(
 	-e "PLATFORM=$PLATFORM"
 	-e "SERVER_URL=$SERVER_URL"
-	-e "API_URL=$E2E_API_URL"
-	-e "TEST_AUTH_SECRET=$E2E_AUTH_SECRET"
-	-e "SECOND_EMAIL=sam@example.com"
-	-e "SECOND_NAME=Sam Rivera"
-	-e "RECEIPT_PATH=$SUITE_DIR/fixtures/receipt.png"
-	-e "CSV_PATH=$SUITE_DIR/fixtures/splitwise.csv"
 )
 
 if [ -n "${E2E_MOBILE_FLOWS:-}" ]; then
@@ -210,11 +209,18 @@ for flow in "${flows[@]}"; do
 	export INVITE_TOKEN
 	export E2E_MOBILE_FLOW_DIR="$out"
 
-	# A flow that needs extra server state keeps its seeding script beside it.
-	setup="$SUITE_DIR/setup/$name.sh"
-	if [ -x "$setup" ]; then
+	# A second person outlives the seed reset as a friend of the first one.
+	run_setup forget_second_person >>"$out/setup.log" 2>&1 || {
+		tail -n 20 "$out/setup.log" >&2 || true
+		failures+=("$name (setup failed)")
+		continue
+	}
+
+	# A flow that needs extra server state keeps its seeding script in setup/.
+	PASTE_TOKEN=""
+	if [ -f "$SUITE_DIR/setup/$name.py" ]; then
 		log "seeding $name"
-		"$setup" >>"$out/setup.log" 2>&1 || {
+		run_setup "$name" >>"$out/setup.log" 2>&1 || {
 			tail -n 20 "$out/setup.log" >&2 || true
 			failures+=("$name (setup failed)")
 			continue
@@ -229,6 +235,9 @@ for flow in "${flows[@]}"; do
 	extra_env=()
 	if [ -n "${INVITE_TOKEN:-}" ]; then
 		extra_env+=(-e "INVITE_TOKEN=$INVITE_TOKEN")
+	fi
+	if [ -n "$PASTE_TOKEN" ]; then
+		extra_env+=(-e "PASTE_TOKEN=$PASTE_TOKEN")
 	fi
 
 	if [ "$PLATFORM" = android ]; then

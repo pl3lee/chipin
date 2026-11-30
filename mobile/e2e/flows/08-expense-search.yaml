@@ -243,6 +243,61 @@ tags: [expenses]
     env:
       TARGET: "(Household supplies|Household supplies, .*)"
 
+# An end date a month or more ago leaves the roast out.
+- tapOn: "Search expenses"
+- inputText: "roast"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/no-row.yaml
+    env:
+      ROW: "expense-row"
+      NAME: "Household supplies"
+- extendedWaitUntil:
+    visible: "(Sunday roast|Sunday roast, .*)"
+    timeout: 20000
+- tapOn: "Filters"
+- extendedWaitUntil:
+    visible: "To: Any date"
+    timeout: 20000
+- tapOn: "To: Any date"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Previous month"
+      - waitForAnimationToEnd
+      - tapOn: "15( .*)?"
+      - tapOn: "OK"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          from:
+            text: "20[0-9][0-9]"
+          direction: DOWN
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Done"
+          index: 1
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Remove until .* filter"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "No matching expenses[.]"
+    timeout: 20000
+- tapOn: "Remove until .* filter"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Sunday roast|Sunday roast, .*)"
+- tapOn: "Clear search"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Household supplies|Household supplies, .*)"
+
 # Include deleted, which brings the deleted seed expense back into the list.
 - runFlow:
     file: ../subflows/no-row.yaml

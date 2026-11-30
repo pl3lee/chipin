@@ -126,16 +126,16 @@ jobs:
           retention-days: 3
 
   test-ios:
-    name: iOS flows ${{ matrix.shard }}/3
+    name: iOS flows ${{ matrix.shard }}/4
     needs: build-ios
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
-      E2E_MOBILE_SHARD: ${{ matrix.shard }}/3
+      E2E_MOBILE_SHARD: ${{ matrix.shard }}/4
       E2E_MOBILE_FLOWS: ${{ inputs.flows }}
     steps:
       - uses: actions/checkout@v4
@@ -198,6 +198,22 @@ jobs:
           ditto -x -k "$RUNNER_TEMP/ios-app/ios-app.zip" "$RUNNER_TEMP/app"
           xcrun simctl install "$device" "$RUNNER_TEMP/app/ChipIn.app"
           xcrun simctl addmedia "$device" mobile/e2e/fixtures/receipt.png
+          # "On My iPhone" is this group container, which Files makes on first launch.
+          xcrun simctl launch "$device" com.apple.DocumentsApp
+          storage=""
+          for _ in $(seq 1 30); do
+            storage="$(xcrun simctl get_app_container "$device" com.apple.DocumentsApp groups | awk -F'\t' '$1 == "group.com.apple.FileProvider.LocalStorage" { print $2 }')"
+            [ -n "$storage" ] && break
+            sleep 2
+          done
+          if [ -z "$storage" ]; then
+            echo "::error::Files has no local storage container"
+            xcrun simctl get_app_container "$device" com.apple.DocumentsApp groups
+            exit 1
+          fi
+          mkdir -p "$storage/File Provider Storage"
+          cp mobile/e2e/fixtures/splitwise.csv "$storage/File Provider Storage/splitwise.csv"
+          xcrun simctl terminate "$device" com.apple.DocumentsApp
 
       - name: Run the flows
         timeout-minutes: 25
@@ -291,16 +307,16 @@ jobs:
           retention-days: 3
 
   test-android:
-    name: Android flows ${{ matrix.shard }}/3
+    name: Android flows ${{ matrix.shard }}/4
     needs: build-android
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
-      E2E_MOBILE_SHARD: ${{ matrix.shard }}/3
+      E2E_MOBILE_SHARD: ${{ matrix.shard }}/4
       E2E_MOBILE_FLOWS: ${{ inputs.flows }}
     steps:
       - uses: actions/checkout@v4

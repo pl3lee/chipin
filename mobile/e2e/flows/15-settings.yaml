@@ -83,7 +83,7 @@ tags: [settings]
       platform: Android
     commands:
       - extendedWaitUntil:
-          visible: ".*[.]csv.*"
+          visible: "chipin-all-.*[.]csv"
           timeout: 30000
       - pressKey: BACK
 - runFlow:
