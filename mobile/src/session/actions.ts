@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
 import * as WebBrowser from "expo-web-browser"
+import { Platform } from "react-native"
 
 import { inviteTokenFromUrl } from "@/lib/group-invite"
 import { defaultServerUrl, isReleaseBuild } from "@/lib/runtime-config"
@@ -18,6 +19,7 @@ import {
   SIGNUP_CLOSED_MESSAGE,
 } from "./api"
 import { appleSignInRequest, isAppleSignInCancellation } from "./apple"
+import { type BrowserSignInProvider, browserSignInStartUrl } from "./handoff"
 import { createNonce, createPkcePair, createState } from "./pkce"
 import {
   adoptServer,
@@ -135,26 +137,24 @@ export const createSessionActions = ({
     }
   }
 
-  const signInWithGoogle = async () => {
+  // Both providers sign in through the browser where there is no native sheet:
+  // the web app keeps the PKCE challenge and app state, and the provider start
+  // it forwards to only decides which account page the person sees.
+  const signInWithBrowser = async (provider: BrowserSignInProvider) => {
     const origin = requireOrigin()
     const { pendingInvite } = getSession()
     const redirectUri = Linking.createURL("auth")
     const { verifier, challenge } = await createPkcePair()
     const expectedState = createState()
 
-    const startUrl = new URL("/auth/mobile/start", origin)
-    startUrl.searchParams.set("redirect_uri", redirectUri)
-    startUrl.searchParams.set("state", expectedState)
-    startUrl.searchParams.set("code_challenge", challenge)
-    startUrl.searchParams.set("code_challenge_method", "S256")
-    if (pendingInvite) {
-      startUrl.searchParams.set("invite", pendingInvite)
-    }
+    const startUrl = browserSignInStartUrl(origin, provider, {
+      codeChallenge: challenge,
+      invite: pendingInvite,
+      redirectUri,
+      state: expectedState,
+    })
 
-    const result = await WebBrowser.openAuthSessionAsync(
-      startUrl.toString(),
-      redirectUri
-    )
+    const result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUri)
 
     if (result.type !== "success") {
       return
@@ -174,7 +174,11 @@ export const createSessionActions = ({
       throw new Error(SIGNUP_CLOSED_MESSAGE)
     }
     if (authError !== null) {
-      throw new Error("Google sign-in failed. Try again.")
+      throw new Error(
+        provider === "apple"
+          ? "Apple sign-in failed. Try again."
+          : "Google sign-in failed. Try again."
+      )
     }
 
     const code = singleParam(params.code)
@@ -188,10 +192,13 @@ export const createSessionActions = ({
     markReady()
   }
 
-  // The native sheet proves the identity to Apple, and the server verifies the
-  // identity token it hands back before issuing the same session the Google
-  // handoff would.
-  const signInWithApple = async () => {
+  const signInWithGoogle = async () => signInWithBrowser("google")
+
+  // iOS keeps the native sheet: it proves the identity to Apple, and the server
+  // verifies the identity token it hands back before issuing the same session
+  // the browser handoff would. Android has no Apple sheet, so it takes that
+  // handoff with provider=apple.
+  const signInWithAppleSheet = async () => {
     const origin = requireOrigin()
     const { pendingInvite } = getSession()
     const nonce = await createNonce()
@@ -227,6 +234,13 @@ export const createSessionActions = ({
     queryClient.clear()
     await persistToken(token)
     markReady()
+  }
+
+  const signInWithApple = async () => {
+    if (Platform.OS !== "ios") {
+      return signInWithBrowser("apple")
+    }
+    return signInWithAppleSheet()
   }
 
   return {
