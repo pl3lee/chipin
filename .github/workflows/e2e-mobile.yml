@@ -184,17 +184,16 @@ jobs:
           echo "MAESTRO_UDID=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device" || true
           xcrun simctl bootstatus "$device"
+          # The first focus of a fresh simulator otherwise covers the keyboard
+          # with an introduction that has its own "Continue" button.
+          xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
           ditto -x -k "$RUNNER_TEMP/ios-app/ios-app.zip" "$RUNNER_TEMP/app"
           xcrun simctl install "$device" "$RUNNER_TEMP/app/ChipIn.app"
           xcrun simctl addmedia "$device" mobile/e2e/fixtures/receipt.png
 
       - name: Run the flows
         timeout-minutes: 25
-        run: |
-          started=$(date +%s)
-          mobile/e2e/run.sh ios || status=$?
-          echo "SUITE_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_STEP_SUMMARY"
-          exit "${status:-0}"
+        run: mobile/e2e/run.sh ios
 
       - name: Collect the app log
         if: always()
@@ -345,6 +344,8 @@ jobs:
           name: android-apk
           path: ${{ runner.temp }}/apk
 
+      # The action runs each script line in its own shell, so the suite has to be
+      # one line whose exit code is the suite's.
       - name: Run the flows on the emulator
         timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2.38.0
@@ -366,10 +367,7 @@ jobs:
             adb push mobile/e2e/fixtures/receipt.png /sdcard/Pictures/receipt.png
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/receipt.png
             adb logcat -c
-            started=$(date +%s)
-            mobile/e2e/run.sh android || status=$?
-            echo "SUITE_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_STEP_SUMMARY"
-            exit "${status:-0}"
+            mobile/e2e/run.sh android
 
       # adb blocks forever once the emulator-runner has torn the device down.
       - name: Collect the device log
