@@ -4,6 +4,7 @@ import { redirect } from "react-router"
 import { env } from "~/lib/env.server"
 import {
   validateAppState,
+  validateAuthProvider,
   validateCodeChallenge,
   validateRedirectUri,
 } from "~/lib/mobile-handoff.server"
@@ -40,8 +41,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return rejected(codeChallenge.reason)
   }
 
+  const provider = validateAuthProvider(requestUrl.searchParams.get("provider"))
+  if (!provider.ok) {
+    return rejected(provider.reason)
+  }
+
   if (env.localAuthBypass) {
-    return rejected("mobile sign-in needs Google credentials")
+    return rejected("mobile sign-in needs provider credentials")
   }
 
   const { cookie, value } = await createOAuthState(null, {
@@ -56,7 +62,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     nextParams.set("invite", invite)
   }
 
-  return redirect(`/v1/auth/google/start?${nextParams.toString()}`, {
+  const startPath =
+    provider.value === "apple"
+      ? "/v1/auth/apple/start"
+      : "/v1/auth/google/start"
+
+  // Both providers return to the web callback with their session token, and
+  // the sealed handoff code below is what the app redeems for its own session.
+  return redirect(`${startPath}?${nextParams.toString()}`, {
     headers: {
       "Set-Cookie": cookie,
     },

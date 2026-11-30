@@ -16,6 +16,8 @@ export type MobileHandoff = {
   redirectUri: string
 }
 
+export type MobileAuthProvider = "google" | "apple"
+
 export type HandoffCheck<T> =
   | { ok: true; value: T }
   | { ok: false; reason: string }
@@ -58,6 +60,22 @@ export const validateRedirectUri = (
     ok: false,
     reason: "redirect_uri must use the chipin: scheme",
   }
+}
+
+// App builds from before the Apple button send no provider at all and mean
+// Google; anything other than the two providers the server can start is a
+// request this route refuses.
+export const validateAuthProvider = (
+  value: string | null
+): HandoffCheck<MobileAuthProvider> => {
+  if (value === null) {
+    return { ok: true, value: "google" }
+  }
+  if (value === "google" || value === "apple") {
+    return { ok: true, value }
+  }
+
+  return { ok: false, reason: "provider must be google or apple" }
 }
 
 export const validateAppState = (

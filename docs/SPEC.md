@@ -243,9 +243,14 @@ Apple requires. A refusal redirects to the web sign-in page with `error=apple_au
 - `POST /v1/auth/apple/callback` (Apple's `application/x-www-form-urlencoded` post) →
   303 to the web sign-in page with `state` and `sessionToken`, or `error`.
 - `POST /v1/auth/apple/mobile` `{ identity_token, authorization_code, nonce, name? }` →
-  `{ session_token }`. The app sends the raw nonce and the name Apple gave on the first
+  `{ session_token }`. The iOS app sends the raw nonce and the name Apple gave on the first
   authorization only. This is the app's equivalent of the Google mobile handoff: the session is
   the same kind of session.
+
+Android has no Apple sheet, so the app takes the browser handoff Google uses with
+`provider=apple`: the web app's `/auth/mobile/start` forwards to `/v1/auth/apple/start` with
+the same PKCE challenge, app state and invite, and the sealed code comes back to the app the
+same way as for Google. Old app builds send no provider and get Google.
 
 The authorization code is exchanged for a refresh token at sign-in and stored with the identity.
 Deleting a person's account revokes those tokens at Apple (`/auth/revoke`) best effort, so an

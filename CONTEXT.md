@@ -6,13 +6,18 @@ It is self-hostable, and agents operate it through MCP as well as people through
 ## Language
 
 **Person**:
-Anyone who can take part in an expense. A person is a **Member** (signed in with Google at least
-once) or a **Placeholder** (added by name or email, has not signed in yet).
+Anyone who can take part in an expense. A person is a **Member** (signed in at least once) or a
+**Placeholder** (added by name or email, has not signed in yet).
 _Avoid_: user (in UI copy), contact
 
+**Sign-in Provider**:
+The account a person proves who they are with: Google or Apple. A server offers the providers it
+has credentials for, and an identity is keyed by the provider's own subject.
+_Avoid_: login method, OAuth flow (in UI copy)
+
 **Placeholder**:
-A person added by someone else before they signed in. Signing in with Google under the
-placeholder's email claims it. A name-only placeholder in a group can be claimed through the
+A person added by someone else before they signed in. Signing in under the placeholder's email
+claims it. A name-only placeholder in a group can be claimed through the
 group's invite link ("I am Grandma"). Claiming keeps every expense and balance.
 _Avoid_: ghost, guest, dummy user
 
