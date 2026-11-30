@@ -96,6 +96,13 @@ const parseServerInfo = (data: unknown): ServerCheckSuccess | null => {
   }
 }
 
+// A server that cannot answer is not a wrong address: the official one is
+// unavailable and any other one is unreachable, so a 5xx from the proxy in
+// front of a server during a deploy gets the same sentence as a network error.
+const unreachable = (official: boolean): ServerCheckFailure => ({
+  status: official ? "unavailable" : "unreachable",
+})
+
 // checkServer asks the address whether it is a ChipIn server and how old its
 // contract is. A captive portal or a proxy also answers 200, so only the body
 // counts. The origin must already be normalized.
@@ -119,6 +126,9 @@ export const checkServer = async (
       headers: { Accept: "application/json" },
       signal: controller.signal,
     })
+    if (response.status >= 500 && response.status <= 599) {
+      return unreachable(options.official === true)
+    }
     if (response.status !== 200) {
       return { status: "not-chipin" }
     }
@@ -141,7 +151,7 @@ export const checkServer = async (
 
     return info
   } catch {
-    return { status: options.official ? "unavailable" : "unreachable" }
+    return unreachable(options.official === true)
   } finally {
     clearTimeout(timer)
   }

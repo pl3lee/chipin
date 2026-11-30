@@ -196,11 +196,12 @@ person has not chosen yet, and it contacts nothing until they tap **Continue** o
   only for servers on this device." Development builds keep the unencrypted-traffic warning.
 - **Continue / Connect** asks `GET <origin>/v1/server` and only then starts the sign-in hand-off.
   One sentence per outcome:
-  - the official server does not answer: "ChipIn is unavailable right now. Try again." with
-    **Retry**, and the address field stays hidden;
-  - another server does not answer: "Could not reach this server. Check the address and try
-    again.";
-  - not a 200, not JSON, or `service` is not `chipin`: "This address is not a ChipIn server.";
+  - the official server does not answer, or answers 5xx (a deploy behind its proxy): "ChipIn
+    is unavailable right now. Try again." with **Retry**, and the address field stays hidden;
+  - another server does not answer, or answers 5xx: "Could not reach this server. Check the
+    address and try again.";
+  - any other non-200 answer, a body that is not JSON, or `service` that is not `chipin`: "This
+    address is not a ChipIn server.";
   - `api_version` older than the app's minimum: "This server runs an older ChipIn version. Ask
     its owner to update it.";
   - success: the server is remembered and the sign-in screen opens.

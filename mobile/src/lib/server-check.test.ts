@@ -137,6 +137,34 @@ describe("checkServer", () => {
     expect(result.status).toBe("unreachable")
   })
 
+  it("treats a 5xx from the official server as unavailable", async () => {
+    const error = failure(
+      await checkServer("https://getchipin.app", {
+        fetchImpl: respondWith(
+          "<html>503 Service Temporarily Unavailable</html>",
+          503
+        ),
+        official: true,
+      })
+    )
+
+    expect(error.message).toBe("ChipIn is unavailable right now. Try again.")
+    expect(error.retryable).toBe(true)
+  })
+
+  it("treats a 5xx from a custom server as unreachable", async () => {
+    const error = failure(
+      await checkServer("https://chipin.example.com", {
+        fetchImpl: respondWith("<html>502 Bad Gateway</html>", 502),
+      })
+    )
+
+    expect(error.message).toBe(
+      "Could not reach this server. Check the address and try again."
+    )
+    expect(error.retryable).toBe(false)
+  })
+
   it("rejects an address that does not answer 200", async () => {
     const error = failure(
       await checkServer("https://captive.example.com", {
