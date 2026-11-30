@@ -323,6 +323,10 @@ func (s *AuthServiceImpl) LoginWithApple(ctx context.Context, input LoginWithApp
 	if linkByEmail {
 		signupEmail = email
 	}
+	newUserEmail := ""
+	if input.EmailVerified {
+		newUserEmail = email
+	}
 
 	if err := s.authorizeSignup(ctx, signupEmail, s.appleSignIn(appleSubject, linkByEmail), input.InviteToken); err != nil {
 		return LoginWithAppleOutput{}, fmt.Errorf("authorize signup: %w", err)
@@ -342,8 +346,10 @@ func (s *AuthServiceImpl) LoginWithApple(ctx context.Context, input LoginWithApp
 		},
 		LinkByEmail: linkByEmail,
 		NewUser: domainuser.User{
-			ID:              newID(),
-			Email:           email,
+			ID: newID(),
+			// An address Apple did not verify is not this person's address: it
+			// must not become the one other sign-ins match them by.
+			Email:           newUserEmail,
 			Name:            appleDisplayName(input.Name, email),
 			DefaultCurrency: domainuser.DefaultCurrency,
 			CreatedAt:       now,
