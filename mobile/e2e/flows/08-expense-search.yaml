@@ -196,7 +196,18 @@ tags: [expenses]
     env:
       TARGET: "(Sunday roast|Sunday roast, .*)"
 
-# Dates: every seeded expense is older than today.
+# Dates: Sunday roast is four days old. Rent can be dated today, so a search leaves it out.
+- tapOn: "Search expenses"
+- inputText: "roast"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/no-row.yaml
+    env:
+      ROW: "expense-row"
+      NAME: "Household supplies"
+- extendedWaitUntil:
+    visible: "(Sunday roast|Sunday roast, .*)"
+    timeout: 20000
 - tapOn: "Filters"
 - extendedWaitUntil:
     visible: "From: Any date"
@@ -226,6 +237,11 @@ tags: [expenses]
     file: ../subflows/top.yaml
     env:
       TARGET: "(Sunday roast|Sunday roast, .*)"
+- tapOn: "Clear search"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Household supplies|Household supplies, .*)"
 
 # Include deleted, which brings the deleted seed expense back into the list.
 - runFlow:
