@@ -123,3 +123,38 @@ WHERE claimed_by_user_id = sqlc.arg(user_id)::uuid;
 DELETE FROM api_keys
 WHERE user_id = sqlc.arg(user_id)::uuid;
 
+-- name: QueueAppleTokenRevocationsForUser :many
+-- Copies the person's Apple refresh tokens into the retry queue. It has to run
+-- before the identities are deleted, and in the deletion's transaction, so a
+-- committed deletion can never lose a token it still has to revoke.
+INSERT INTO apple_token_revocations (id, user_id, client_id, refresh_token, created_at)
+SELECT gen_random_uuid(), si.user_id, si.client_id, si.refresh_token, sqlc.arg('created_at')
+FROM sign_in_identities si
+WHERE si.user_id = sqlc.arg('user_id')::uuid
+  AND si.provider = 'apple'
+  AND si.refresh_token IS NOT NULL
+  AND si.refresh_token <> ''
+ON CONFLICT (client_id, refresh_token) DO NOTHING
+RETURNING id, user_id, client_id, refresh_token, created_at, attempts, last_attempt_at;
+
+-- name: ListPendingAppleTokenRevocations :many
+SELECT id, user_id, client_id, refresh_token, created_at, attempts, last_attempt_at
+FROM apple_token_revocations
+ORDER BY created_at
+LIMIT 100;
+
+-- name: DeleteAppleTokenRevocation :exec
+DELETE FROM apple_token_revocations
+WHERE id = sqlc.arg('id')::uuid;
+
+-- name: RecordAppleTokenRevocationFailure :exec
+UPDATE apple_token_revocations
+SET attempts = attempts + 1,
+    last_attempt_at = sqlc.arg('attempted_at')
+WHERE id = sqlc.arg('id')::uuid;
+
+-- name: DeleteStaleAppleTokenRevocations :execrows
+-- A token Apple has refused for long enough is given up on: keeping it forever
+-- cannot do more than a bounded retry. The log line is the record.
+DELETE FROM apple_token_revocations
+WHERE created_at < sqlc.arg('older_than')::timestamptz;

@@ -175,7 +175,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptStore, fxGateway)
-	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore)
+	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore, appleClient)
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, fxGateway)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
@@ -183,6 +183,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	workerCtx, stopWorkers := context.WithCancel(ctx)
 	defer stopWorkers()
 	go recurringService.Run(workerCtx)
+	go accountService.Run(workerCtx)
 
 	handler := api.New(cfg, api.Dependencies{
 		AuthService:      authSvc,

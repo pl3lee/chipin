@@ -41,6 +41,16 @@ func (q *Queries) DeleteAgentRegistrationsForUser(ctx context.Context, userID pg
 	return err
 }
 
+const deleteAppleTokenRevocation = `-- name: DeleteAppleTokenRevocation :exec
+DELETE FROM apple_token_revocations
+WHERE id = $1::uuid
+`
+
+func (q *Queries) DeleteAppleTokenRevocation(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAppleTokenRevocation, id)
+	return err
+}
+
 const deleteGroups = `-- name: DeleteGroups :exec
 DELETE FROM groups
 WHERE id = ANY($1::uuid[])
@@ -61,6 +71,56 @@ WHERE created_by_user_id = $1::uuid
 func (q *Queries) DeleteRecurringSchedulesForUser(ctx context.Context, userID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteRecurringSchedulesForUser, userID)
 	return err
+}
+
+const deleteStaleAppleTokenRevocations = `-- name: DeleteStaleAppleTokenRevocations :execrows
+DELETE FROM apple_token_revocations
+WHERE created_at < $1::timestamptz
+`
+
+// A token Apple has refused for long enough is given up on: keeping it forever
+// cannot do more than a bounded retry. The log line is the record.
+func (q *Queries) DeleteStaleAppleTokenRevocations(ctx context.Context, olderThan pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteStaleAppleTokenRevocations, olderThan)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const listPendingAppleTokenRevocations = `-- name: ListPendingAppleTokenRevocations :many
+SELECT id, user_id, client_id, refresh_token, created_at, attempts, last_attempt_at
+FROM apple_token_revocations
+ORDER BY created_at
+LIMIT 100
+`
+
+func (q *Queries) ListPendingAppleTokenRevocations(ctx context.Context) ([]AppleTokenRevocation, error) {
+	rows, err := q.db.Query(ctx, listPendingAppleTokenRevocations)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AppleTokenRevocation{}
+	for rows.Next() {
+		var i AppleTokenRevocation
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ClientID,
+			&i.RefreshToken,
+			&i.CreatedAt,
+			&i.Attempts,
+			&i.LastAttemptAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPrivateGroupIDs = `-- name: ListPrivateGroupIDs :many
@@ -279,4 +339,69 @@ func (q *Queries) MarkPersonDeleted(ctx context.Context, arg MarkPersonDeletedPa
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const queueAppleTokenRevocationsForUser = `-- name: QueueAppleTokenRevocationsForUser :many
+INSERT INTO apple_token_revocations (id, user_id, client_id, refresh_token, created_at)
+SELECT gen_random_uuid(), si.user_id, si.client_id, si.refresh_token, $1
+FROM sign_in_identities si
+WHERE si.user_id = $2::uuid
+  AND si.provider = 'apple'
+  AND si.refresh_token IS NOT NULL
+  AND si.refresh_token <> ''
+ON CONFLICT (client_id, refresh_token) DO NOTHING
+RETURNING id, user_id, client_id, refresh_token, created_at, attempts, last_attempt_at
+`
+
+type QueueAppleTokenRevocationsForUserParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UserID    pgtype.UUID        `json:"user_id"`
+}
+
+// Copies the person's Apple refresh tokens into the retry queue. It has to run
+// before the identities are deleted, and in the deletion's transaction, so a
+// committed deletion can never lose a token it still has to revoke.
+func (q *Queries) QueueAppleTokenRevocationsForUser(ctx context.Context, arg QueueAppleTokenRevocationsForUserParams) ([]AppleTokenRevocation, error) {
+	rows, err := q.db.Query(ctx, queueAppleTokenRevocationsForUser, arg.CreatedAt, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AppleTokenRevocation{}
+	for rows.Next() {
+		var i AppleTokenRevocation
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ClientID,
+			&i.RefreshToken,
+			&i.CreatedAt,
+			&i.Attempts,
+			&i.LastAttemptAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recordAppleTokenRevocationFailure = `-- name: RecordAppleTokenRevocationFailure :exec
+UPDATE apple_token_revocations
+SET attempts = attempts + 1,
+    last_attempt_at = $1
+WHERE id = $2::uuid
+`
+
+type RecordAppleTokenRevocationFailureParams struct {
+	AttemptedAt pgtype.Timestamptz `json:"attempted_at"`
+	ID          pgtype.UUID        `json:"id"`
+}
+
+func (q *Queries) RecordAppleTokenRevocationFailure(ctx context.Context, arg RecordAppleTokenRevocationFailureParams) error {
+	_, err := q.db.Exec(ctx, recordAppleTokenRevocationFailure, arg.AttemptedAt, arg.ID)
+	return err
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -70,6 +71,22 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 			}
 		}
 
+		// The queue comes before the identities it copies from, and both come
+		// after the group locks: the deletion never holds a group while waiting
+		// for an identity row, and a committed deletion can never lose a token.
+		queued, err := queries.QueueAppleTokenRevocationsForUser(ctx, sqlc.QueueAppleTokenRevocationsForUserParams{
+			UserID:    pgtypeUUID(input.UserID),
+			CreatedAt: pgtypeTimestamptz(input.DeletedAt),
+		})
+		if err != nil {
+			return fmt.Errorf("queue apple token revocations: %w", err)
+		}
+		result.AppleTokenRevocations = toDomainAppleRevocations(queued)
+
+		if err := queries.DeleteSignInIdentitiesForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
+			return fmt.Errorf("delete sign-in identities: %w", err)
+		}
+
 		if err := queries.DeleteActivityRecipientsForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("delete activity read state: %w", err)
 		}
@@ -104,4 +121,45 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 	}
 
 	return result, nil
+}
+
+// ListPendingAppleTokenRevocations returns a bounded batch of tokens still to
+// revoke, oldest first, so a stuck token cannot starve the rest.
+func (r *AccountRepositoryImpl) ListPendingAppleTokenRevocations(ctx context.Context) ([]domainaccount.AppleTokenRevocation, error) {
+	rows, err := r.queries.ListPendingAppleTokenRevocations(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list pending apple token revocations: %w", err)
+	}
+
+	return toDomainAppleRevocations(rows), nil
+}
+
+func (r *AccountRepositoryImpl) DeleteAppleTokenRevocation(ctx context.Context, id uuid.UUID) error {
+	if err := r.queries.DeleteAppleTokenRevocation(ctx, pgtypeUUID(id)); err != nil {
+		return fmt.Errorf("delete apple token revocation: %w", err)
+	}
+
+	return nil
+}
+
+func (r *AccountRepositoryImpl) RecordAppleTokenRevocationFailure(ctx context.Context, id uuid.UUID, attemptedAt time.Time) error {
+	if err := r.queries.RecordAppleTokenRevocationFailure(ctx, sqlc.RecordAppleTokenRevocationFailureParams{
+		ID:          pgtypeUUID(id),
+		AttemptedAt: pgtypeTimestamptz(attemptedAt),
+	}); err != nil {
+		return fmt.Errorf("record apple token revocation failure: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteStaleAppleTokenRevocations gives up on tokens older than olderThan: a
+// bounded retry cannot do more, and the caller logs each one.
+func (r *AccountRepositoryImpl) DeleteStaleAppleTokenRevocations(ctx context.Context, olderThan time.Time) (int64, error) {
+	deleted, err := r.queries.DeleteStaleAppleTokenRevocations(ctx, pgtypeTimestamptz(olderThan))
+	if err != nil {
+		return 0, fmt.Errorf("delete stale apple token revocations: %w", err)
+	}
+
+	return deleted, nil
 }

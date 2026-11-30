@@ -213,7 +213,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, nil)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 	exchangeService := csvexchangeservice.NewExchangeService(expenseRepository, groupService)
-	accountService := accountservice.NewAccountService(accountrepo.NewAccountRepository(queries, transactor), sessionRepository, receipts)
+	accountService := accountservice.NewAccountService(accountrepo.NewAccountRepository(queries, transactor), sessionRepository, receipts, appleClient)
 
 	server := httptest.NewServer(api.New(cfg, api.Dependencies{
 		AuthService:       authSvc,

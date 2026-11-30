@@ -5,6 +5,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	domainaccount "github.com/pl3lee/chipin/api/internal/domain/account"
+	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
 
 func pgtypeUUID(value uuid.UUID) pgtype.UUID {
@@ -37,4 +39,34 @@ func textStrings(values []pgtype.Text) []string {
 	}
 
 	return out
+}
+
+func timeFromPgtype(value pgtype.Timestamptz) time.Time {
+	if !value.Valid {
+		return time.Time{}
+	}
+
+	return value.Time
+}
+
+func toDomainAppleRevocations(rows []sqlc.AppleTokenRevocation) []domainaccount.AppleTokenRevocation {
+	revocations := make([]domainaccount.AppleTokenRevocation, 0, len(rows))
+	for _, row := range rows {
+		var lastAttemptAt *time.Time
+		if row.LastAttemptAt.Valid {
+			value := row.LastAttemptAt.Time
+			lastAttemptAt = &value
+		}
+		revocations = append(revocations, domainaccount.AppleTokenRevocation{
+			ID:            uuidFromPgtype(row.ID),
+			UserID:        uuidFromPgtype(row.UserID),
+			ClientID:      row.ClientID,
+			RefreshToken:  row.RefreshToken,
+			CreatedAt:     timeFromPgtype(row.CreatedAt),
+			Attempts:      row.Attempts,
+			LastAttemptAt: lastAttemptAt,
+		})
+	}
+
+	return revocations
 }

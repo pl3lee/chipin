@@ -5,6 +5,7 @@ package account_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -15,21 +16,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainaccount "github.com/pl3lee/chipin/api/internal/domain/account"
+	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
+	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/stretchr/testify/require"
 )
 
 type fixture struct {
-	pool     *pgxpool.Pool
-	queries  *sqlc.Queries
-	accounts *accountrepo.AccountRepositoryImpl
-	users    *userrepo.UserRepositoryImpl
-	now      time.Time
+	pool       *pgxpool.Pool
+	queries    *sqlc.Queries
+	accounts   *accountrepo.AccountRepositoryImpl
+	identities *identityrepo.SignInRepositoryImpl
+	users      *userrepo.UserRepositoryImpl
+	now        time.Time
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -40,29 +44,39 @@ func newFixture(t *testing.T) *fixture {
 	transactor := repositorydb.NewPgxTransactor(pool)
 
 	return &fixture{
-		pool:     pool,
-		queries:  queries,
-		accounts: accountrepo.NewAccountRepository(queries, transactor),
-		users:    userrepo.NewUserRepository(queries, transactor),
-		now:      time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC),
+		pool:       pool,
+		queries:    queries,
+		accounts:   accountrepo.NewAccountRepository(queries, transactor),
+		identities: identityrepo.NewSignInRepository(queries, transactor),
+		users:      userrepo.NewUserRepository(queries),
+		now:        time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC),
 	}
 }
 
 func (f *fixture) createPerson(t *testing.T, email string, name string) domainuser.User {
 	t.Helper()
 
-	person, err := f.users.ResolveGoogleAccount(t.Context(), domainuser.User{
-		ID:            uuid.New(),
-		GoogleSubject: "subject-" + email,
-		Email:         email,
-		Name:          name,
-		AvatarURL:     "https://images.example.test/" + name + ".png",
-		CreatedAt:     f.now,
-		UpdatedAt:     f.now,
+	resolved, err := f.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:            uuid.New(),
+			Provider:      domainidentity.ProviderGoogle,
+			Subject:       "google-" + uuid.NewString(),
+			Email:         email,
+			EmailVerified: true,
+			CreatedAt:     f.now,
+			UpdatedAt:     f.now,
+		},
+		NewUser: domainuser.User{
+			ID:        uuid.New(),
+			Name:      name,
+			AvatarURL: "https://images.example.test/" + name + ".png",
+			CreatedAt: f.now,
+			UpdatedAt: f.now,
+		},
 	})
 	require.NoError(t, err)
 
-	return person
+	return resolved.User
 }
 
 // LockAccount runs inside the deletion transaction and has to report a person
@@ -330,4 +344,243 @@ func TestDeleteAccountDoesNotDeadlockWithARecurringRun(t *testing.T) {
 
 	require.NoError(t, run.Commit(ctx))
 	require.NoError(t, <-deleted)
+}
+
+// Deleting an account takes every identity with it and queues the Apple refresh
+// token in the same transaction, so a committed deletion can never lose the
+// token it still owes Apple.
+func TestDeleteAccountRemovesIdentitiesAndQueuesAppleTokens(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	resolved, err := repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:                 uuid.New(),
+			Provider:           domainidentity.ProviderApple,
+			Subject:            "apple-leaving",
+			ClientID:           "app.chipin.web",
+			Email:              "leaving@example.com",
+			EmailVerified:      true,
+			EmailAuthoritative: true,
+			RefreshToken:       "apple-refresh-token",
+			CreatedAt:          repository.now,
+			UpdatedAt:          repository.now,
+		},
+		NewUser: domainuser.User{
+			ID:        uuid.New(),
+			Name:      "Leaving User",
+			CreatedAt: repository.now,
+			UpdatedAt: repository.now,
+		},
+	})
+	require.NoError(t, err)
+	require.True(t, resolved.Identity.EmailAuthoritative)
+
+	result, err := repository.accounts.DeleteAccount(t.Context(), domainaccount.DeleteInput{
+		UserID:    resolved.User.ID,
+		DeletedAt: repository.now,
+	})
+	require.NoError(t, err)
+	require.Len(t, result.AppleTokenRevocations, 1)
+	require.Empty(t, cmp.Diff("apple-refresh-token", result.AppleTokenRevocations[0].RefreshToken))
+
+	var identities int
+	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT count(*) FROM sign_in_identities WHERE user_id = $1::uuid", resolved.User.ID).Scan(&identities))
+	require.Zero(t, identities)
+
+	var email *string
+	var deletedAt *time.Time
+	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT email, deleted_at FROM users WHERE id = $1::uuid", resolved.User.ID).Scan(&email, &deletedAt))
+	require.Nil(t, email)
+	require.NotNil(t, deletedAt)
+
+	pending, err := repository.accounts.ListPendingAppleTokenRevocations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, pending, 1)
+	require.Equal(t, int32(0), pending[0].Attempts)
+}
+
+// A failed revoke is recorded and the row stays for the worker's next pass; a
+// successful one deletes it.
+func TestAppleTokenRevocationRetriesUntilItSucceeds(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	resolved, err := repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:           uuid.New(),
+			Provider:     domainidentity.ProviderApple,
+			Subject:      "apple-retry",
+			ClientID:     "app.chipin.mobile",
+			RefreshToken: "retry-refresh-token",
+			CreatedAt:    repository.now,
+			UpdatedAt:    repository.now,
+		},
+		NewUser: domainuser.User{ID: uuid.New(), Name: "Retry User", CreatedAt: repository.now, UpdatedAt: repository.now},
+	})
+	require.NoError(t, err)
+	result, err := repository.accounts.DeleteAccount(t.Context(), domainaccount.DeleteInput{
+		UserID:    resolved.User.ID,
+		DeletedAt: repository.now,
+	})
+	require.NoError(t, err)
+	require.Len(t, result.AppleTokenRevocations, 1)
+	revocationID := result.AppleTokenRevocations[0].ID
+
+	require.NoError(t, repository.accounts.RecordAppleTokenRevocationFailure(t.Context(), revocationID, repository.now))
+	pending, err := repository.accounts.ListPendingAppleTokenRevocations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, pending, 1)
+	require.Equal(t, int32(1), pending[0].Attempts)
+	require.NotNil(t, pending[0].LastAttemptAt)
+
+	require.NoError(t, repository.accounts.DeleteAppleTokenRevocation(t.Context(), revocationID))
+	pending, err = repository.accounts.ListPendingAppleTokenRevocations(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, pending)
+}
+
+// Signing in after the deletion creates a new person: the identity rows went
+// with the deleted person, so the same Apple subject is free again.
+func TestSignInAfterDeletionCreatesANewPerson(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	first, err := repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:            uuid.New(),
+			Provider:      domainidentity.ProviderApple,
+			Subject:       "apple-again",
+			ClientID:      "app.chipin.web",
+			Email:         "again@example.com",
+			EmailVerified: true,
+			CreatedAt:     repository.now,
+			UpdatedAt:     repository.now,
+		},
+		NewUser: domainuser.User{ID: uuid.New(), Name: "First Person", CreatedAt: repository.now, UpdatedAt: repository.now},
+	})
+	require.NoError(t, err)
+
+	_, err = repository.accounts.DeleteAccount(t.Context(), domainaccount.DeleteInput{
+		UserID:    first.User.ID,
+		DeletedAt: repository.now.Add(time.Minute),
+	})
+	require.NoError(t, err)
+
+	second, err := repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:            uuid.New(),
+			Provider:      domainidentity.ProviderApple,
+			Subject:       "apple-again",
+			ClientID:      "app.chipin.web",
+			Email:         "again@example.com",
+			EmailVerified: true,
+			CreatedAt:     repository.now.Add(2 * time.Minute),
+			UpdatedAt:     repository.now.Add(2 * time.Minute),
+		},
+		NewUser: domainuser.User{ID: uuid.New(), Name: "Second Person", CreatedAt: repository.now.Add(2 * time.Minute), UpdatedAt: repository.now.Add(2 * time.Minute)},
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, first.User.ID, second.User.ID)
+	require.Empty(t, second.User.Email, "the deleted person's email is still in use, so the new person starts without it")
+
+	var deletedAt *time.Time
+	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT deleted_at FROM users WHERE id = $1::uuid", first.User.ID).Scan(&deletedAt))
+	require.NotNil(t, deletedAt)
+}
+
+// An Apple member is a member, not a placeholder: a shared group stays when the
+// other person deletes their account, because the Apple member still signs in.
+func TestSharedGroupStaysWhenAMemberDeletesIfTheOtherIsAppleOnly(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	leaving := repository.createPerson(t, "leaving@example.com", "Leaving User")
+	appleMember, err := repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:            uuid.New(),
+			Provider:      domainidentity.ProviderApple,
+			Subject:       "apple-stays",
+			ClientID:      "app.chipin.web",
+			Email:         "stays@example.com",
+			EmailVerified: true,
+			CreatedAt:     repository.now,
+			UpdatedAt:     repository.now,
+		},
+		NewUser: domainuser.User{ID: uuid.New(), Name: "Apple Member", CreatedAt: repository.now, UpdatedAt: repository.now},
+	})
+	require.NoError(t, err)
+
+	groupID := uuid.New()
+	_, err = repository.pool.Exec(t.Context(), "INSERT INTO groups (id, name, default_currency, invite_token, created_by_user_id, created_at, updated_at) VALUES ($1, 'Flat', 'USD', $2, $3, $4, $4)",
+		groupID, "invite-"+groupID.String(), leaving.ID, repository.now)
+	require.NoError(t, err)
+	_, err = repository.pool.Exec(t.Context(), "INSERT INTO group_members (group_id, user_id, joined_at) VALUES ($1, $2, $3), ($1, $4, $3)",
+		groupID, leaving.ID, repository.now, appleMember.User.ID)
+	require.NoError(t, err)
+
+	_, err = repository.accounts.DeleteAccount(t.Context(), domainaccount.DeleteInput{
+		UserID:    leaving.ID,
+		DeletedAt: repository.now.Add(time.Minute),
+	})
+	require.NoError(t, err)
+
+	var groups int
+	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT count(*) FROM groups WHERE id = $1", groupID).Scan(&groups))
+	require.Equal(t, 1, groups, "the Apple member still signs in, so the group is not private to the leaving person")
+}
+
+// A sign-in and a deletion for the same person take the same rows in different
+// orders. Neither may deadlock: the sign-in either finishes first or sees the
+// person deleted, and Postgres never kills one side with 40P01.
+func TestDeleteAccountSerializesWithSignInForTheSamePerson(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	person := repository.createPerson(t, "race@example.com", "Race User")
+
+	var signInErr error
+	var deleteErr error
+	var resolved domainidentity.Resolved
+	start := make(chan struct{})
+	done := make(chan struct{}, 2)
+	go func() {
+		defer func() { done <- struct{}{} }()
+		<-start
+		resolved, signInErr = repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+			Identity: domainidentity.Identity{
+				ID:            uuid.New(),
+				Provider:      domainidentity.ProviderGoogle,
+				Subject:       "google-race",
+				Email:         "race@example.com",
+				EmailVerified: true,
+				CreatedAt:     repository.now,
+				UpdatedAt:     repository.now,
+			},
+			NewUser: domainuser.User{ID: uuid.New(), Name: "Race User", CreatedAt: repository.now, UpdatedAt: repository.now},
+		})
+	}()
+	go func() {
+		defer func() { done <- struct{}{} }()
+		<-start
+		_, deleteErr = repository.accounts.DeleteAccount(t.Context(), domainaccount.DeleteInput{
+			UserID:    person.ID,
+			DeletedAt: repository.now.Add(time.Minute),
+		})
+	}()
+
+	close(start)
+	<-done
+	<-done
+
+	require.NoError(t, deleteErr)
+	var pgErr *pgconn.PgError
+	if errors.As(signInErr, &pgErr) {
+		require.NotEqual(t, "40P01", pgErr.Code, "a deadlock between the sign-in and the deletion")
+	}
+	if signInErr != nil {
+		require.ErrorIs(t, signInErr, domainidentity.ErrPersonDeleted)
+		return
+	}
+	require.NotEqual(t, uuid.Nil, resolved.User.ID)
 }

@@ -66,6 +66,16 @@ type ApiKey struct {
 	RevokedAt  pgtype.Timestamptz `json:"revoked_at"`
 }
 
+type AppleTokenRevocation struct {
+	ID            pgtype.UUID        `json:"id"`
+	UserID        pgtype.UUID        `json:"user_id"`
+	ClientID      string             `json:"client_id"`
+	RefreshToken  string             `json:"refresh_token"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	Attempts      int32              `json:"attempts"`
+	LastAttemptAt pgtype.Timestamptz `json:"last_attempt_at"`
+}
+
 type CurrencyConversion struct {
 	ID               pgtype.UUID        `json:"id"`
 	GroupID          pgtype.UUID        `json:"group_id"`
