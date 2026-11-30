@@ -1,3 +1,4 @@
+import { signInPath } from "~/lib/sign-in-links"
 import { cn } from "~/lib/utils"
 
 // Apple's sign-in button has to stay recognizably Apple's: its logo, exactly
@@ -8,19 +9,16 @@ const appleLogoPath =
 
 type AppleSignInButtonProps = {
   className?: string
-  returnTo?: string
+  invite?: string | null
+  returnTo?: string | null
 }
 
 export const AppleSignInButton = ({
   className,
+  invite,
   returnTo,
 }: AppleSignInButtonProps) => {
-  const search = new URLSearchParams()
-  if (returnTo) {
-    search.set("return_to", returnTo)
-  }
-  const href =
-    search.size > 0 ? `/auth/apple/start?${search}` : "/auth/apple/start"
+  const href = signInPath("apple", returnTo, invite)
 
   return (
     <a

@@ -15,7 +15,9 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       search.set("invite", params.token)
     }
 
-    throw redirect(`/auth/google/start?${search.toString()}`)
+    // Let the person pick Apple or Google. The old redirect went straight to
+    // Google, which shut out Apple-only members following an invite.
+    throw redirect(`/?${search.toString()}`)
   }
 
   return data({ signedInAs: user.email ?? user.name }, { headers })

@@ -7,7 +7,9 @@ import { Money } from "~/components/money"
 import { buttonVariants } from "~/components/ui/button"
 import { LegalLinks } from "~/features/legal/legal-links"
 import { getOptionalUser } from "~/lib/auth.server"
+import { safeReturnToPath } from "~/lib/return-to"
 import { offersAuthProvider, readServerInfo } from "~/lib/server-info.server"
+import { signInPath } from "~/lib/sign-in-links"
 import { cn } from "~/lib/utils"
 
 export const meta = () => [
@@ -33,6 +35,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     {
       appleEnabled: offersAuthProvider(serverInfo, "apple"),
       authError: signInError(requestUrl.searchParams.get("error")),
+      invite: requestUrl.searchParams.get("invite"),
+      returnTo: safeReturnToPath(requestUrl.searchParams.get("return_to")),
     },
     { headers: result.headers }
   )
@@ -102,7 +106,8 @@ const barcodeLines = [
 ]
 
 export default function Home() {
-  const { appleEnabled, authError } = useLoaderData<typeof loader>()
+  const { appleEnabled, authError, invite, returnTo } =
+    useLoaderData<typeof loader>()
 
   return (
     <main className="min-h-svh bg-background text-foreground">
@@ -150,7 +155,7 @@ export default function Home() {
                     buttonVariants({ className: "group", size: "lg" }),
                     "justify-between"
                   )}
-                  href="/auth/google/start"
+                  href={signInPath("google", returnTo, invite)}
                 >
                   Continue with Google
                   <ArrowRight className="transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -159,7 +164,13 @@ export default function Home() {
                   Sign in with Google. Placeholders can be claimed later.
                 </p>
               </div>
-              {appleEnabled && <AppleSignInButton className="self-start" />}
+              {appleEnabled && (
+                <AppleSignInButton
+                  className="self-start"
+                  invite={invite}
+                  returnTo={returnTo}
+                />
+              )}
             </div>
 
             <ul className="mt-12 grid gap-6 sm:grid-cols-3">
