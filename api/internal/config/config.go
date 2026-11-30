@@ -117,7 +117,7 @@ func Load() (Config, error) {
 		AppleBaseURL:             getEnv("APPLE_BASE_URL", "https://appleid.apple.com"),
 		AppleBundleID:            getEnv("APPLE_BUNDLE_ID", "app.chipin.mobile"),
 		AppleKeyID:               getEnv("APPLE_KEY_ID", ""),
-		ApplePrivateKey:          getEnv("APPLE_PRIVATE_KEY", ""),
+		ApplePrivateKey:          readApplePrivateKey(),
 		AppleRedirectURL:         getEnv("APPLE_REDIRECT_URL", ""),
 		AppleServicesID:          getEnv("APPLE_SERVICES_ID", ""),
 		AppleTeamID:              getEnv("APPLE_TEAM_ID", ""),
@@ -131,6 +131,18 @@ func Load() (Config, error) {
 		SignupMode:               signupMode,
 		SignupAllowedEmails:      signupAllowedEmails,
 	}, nil
+}
+
+// AppleSignInConfigured reports whether this server has Sign in with Apple
+// settings. Every credential and the return URL are required: a server missing
+// one offers Google only. The .p8 key itself is parsed when the Apple gateway
+// builds the flow, which refuses it loudly rather than at startup.
+func (c Config) AppleSignInConfigured() bool {
+	return strings.TrimSpace(c.AppleKeyID) != "" &&
+		strings.TrimSpace(c.ApplePrivateKey) != "" &&
+		strings.TrimSpace(c.AppleRedirectURL) != "" &&
+		strings.TrimSpace(c.AppleServicesID) != "" &&
+		strings.TrimSpace(c.AppleTeamID) != ""
 }
 
 // FX fallback sources: the jsDelivr CDN first, then its documented mirror. The
@@ -152,6 +164,19 @@ func parseBaseURLs(key string, raw string) ([]string, error) {
 	}
 
 	return urls, nil
+}
+
+// readApplePrivateKey reads the .p8 key into the PEM the Apple gateway parses.
+// Compose cannot carry a multi-line value in an env_file, so the key arrives as
+// one line with the newlines written as \n; a key set with real newlines, as a
+// shell export or a Kubernetes secret allows, is kept as it is.
+func readApplePrivateKey() string {
+	value := getEnv("APPLE_PRIVATE_KEY", "")
+	if !strings.Contains(value, `\n`) {
+		return value
+	}
+
+	return strings.ReplaceAll(value, `\n`, "\n")
 }
 
 func getEnv(key string, fallback string) string {
