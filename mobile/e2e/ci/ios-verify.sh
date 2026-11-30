@@ -25,8 +25,9 @@ if (pick(embedded) !== pick(expected)) {
   process.exit(1)
 }' "$app/EXConstants.bundle/app.config" "$work/config.json"
 
+entry="$(node -p 'require.resolve("expo-router/entry")')"
 # The bundle names each asset it loads by its content hash.
-npx expo export:embed --platform ios --dev false --entry-file "$(node -p 'require.resolve("expo-router/entry")')" \
+npx expo export:embed --platform ios --dev false --entry-file "${entry:?}" \
 	--bundle-output "$work/main.js" --assets-dest "$work/expected" > "$work/export.log"
 (cd "$work/expected" && find . -type f | sort | xargs shasum -a 256) > "$work/expected.sum"
 [ -s "$work/expected.sum" ] || { echo "::error::no assets were exported"; exit 1; }

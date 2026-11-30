@@ -149,13 +149,6 @@ jobs:
           path: .ccache
           key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Save the native app
-        if: steps.native.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: mobile/.native/ChipIn.app
-          key: ${{ steps.key.outputs.native }}
-
       - name: Use the app that was just built
         if: steps.native.outputs.cache-hit != 'true'
         run: ditto mobile/.native/ChipIn.app "$RUNNER_TEMP/app/ChipIn.app"
@@ -169,6 +162,13 @@ jobs:
 
       - name: Verify the app against the checkout
         run: mobile/e2e/ci/ios-verify.sh "$RUNNER_TEMP/app/ChipIn.app"
+
+      - name: Save the native app
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: mobile/.native/ChipIn.app
+          key: ${{ steps.key.outputs.native }}
 
       - name: Package the app
         run: |
