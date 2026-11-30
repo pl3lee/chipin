@@ -9,6 +9,7 @@ import {
   expenseEditorReducer,
   groupDefaultSplit,
   itemTotalMinor,
+  liveMembers,
   nextExpenseState,
   payerRemainingMinor,
   remainingToAssign,
@@ -655,6 +656,15 @@ describe("nextExpenseState", () => {
 describe("helpers", () => {
   it("formats today as a date input value", () => {
     expect(todayISO(new Date(2026, 10, 20, 9, 5))).toBe("2026-11-20")
+  })
+
+  it("leaves a deleted person out of a new expense", () => {
+    expect(
+      liveMembers([
+        { id: "p-me", isDeleted: false },
+        { id: "p-gone", isDeleted: true },
+      ])
+    ).toEqual([{ id: "p-me", isDeleted: false }])
   })
 
   it("has a placeholder for every value-based method", () => {

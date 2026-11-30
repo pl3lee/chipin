@@ -915,6 +915,13 @@ export const nextExpenseState = (
   }
 }
 
+// liveMembers are the people a new expense can name. A deleted person stays a
+// group member so their old records keep their balances, but nobody adds them to
+// a new expense, so they are left out of the defaults and the picker.
+export const liveMembers = <T extends { isDeleted: boolean }>(
+  members: readonly T[]
+): T[] => members.filter((member) => !member.isDeleted)
+
 export const groupDefaultSplit = (
   members: readonly { personId: string; weight: number | null }[]
 ): { method: SplitMethod; weights: Record<string, string | null> } => {

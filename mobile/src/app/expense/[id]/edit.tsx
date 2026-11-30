@@ -39,6 +39,7 @@ export default function EditExpenseScreen() {
     ? {
         email: meBody.email ?? null,
         id: meBody.id,
+        isDeleted: meBody.is_deleted,
         isPlaceholder: meBody.is_placeholder,
         name: meBody.name,
       }

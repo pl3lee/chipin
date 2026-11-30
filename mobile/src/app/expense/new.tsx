@@ -78,7 +78,9 @@ export default function NewExpenseScreen() {
     const group = groupId
       ? groups.find((candidate) => candidate.id === groupId)
       : undefined
-    const members = group?.members ?? []
+    const members = (group?.members ?? []).filter(
+      (member) => !member.is_deleted
+    )
     const seed = createEditorState({
       currency:
         group?.default_currency ?? body.default_currency ?? DEFAULT_CURRENCY,
@@ -124,6 +126,7 @@ export default function NewExpenseScreen() {
     ? {
         email: meBody.email ?? null,
         id: meBody.id,
+        isDeleted: meBody.is_deleted,
         isPlaceholder: meBody.is_placeholder,
         name: meBody.name,
       }

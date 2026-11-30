@@ -53,6 +53,7 @@ import {
   expenseEditorReducer,
   groupDefaultSplit,
   itemTotalMinor,
+  liveMembers,
   nextExpenseState,
   offsetDateISO,
   paidMinor,
@@ -100,7 +101,7 @@ const initialEditorState = (input: {
   groups: {
     currency: string
     id: string
-    members: { id: string; weight: number | null }[]
+    members: { id: string; isDeleted: boolean; weight: number | null }[]
   }[]
   meId: string
   options: ExpenseEditorOpenOptions
@@ -120,13 +121,14 @@ const initialEditorState = (input: {
   const group = input.groups.find(
     (candidate) => candidate.id === options.groupId
   )
+  const members = liveMembers(group?.members ?? [])
   const seed = createEditorState({
     currency: group?.currency ?? input.defaultCurrency,
     date: input.today,
     groupId: options.groupId,
     meId: input.meId,
     personIds: group
-      ? group.members.map((member) => member.id)
+      ? members.map((member) => member.id)
       : (options.personIds ?? []),
   })
   if (!group) {
@@ -134,7 +136,7 @@ const initialEditorState = (input: {
   }
 
   const defaults = groupDefaultSplit(
-    group.members.map((member) => ({
+    members.map((member) => ({
       personId: member.id,
       weight: member.weight,
     }))
@@ -172,6 +174,7 @@ export function ExpenseEditorDialog({
         id: group.id,
         members: (group.members ?? []).map((member) => ({
           id: member.id,
+          isDeleted: member.is_deleted,
           weight: member.default_weight ?? null,
         })),
         name: group.name,
@@ -290,12 +293,17 @@ function ExpenseEditorForm({
   const activeGroup =
     directoryQuery.groups.find((group) => group.id === state.groupId) ?? null
   const peoplePool = activeGroup
-    ? activeGroup.members.map((member) => ({
-        email: member.email,
-        id: member.id,
-        isPlaceholder: member.isPlaceholder,
-        name: member.name,
-      }))
+    ? activeGroup.members
+        .filter(
+          (member) => !member.isDeleted || state.peopleIds.includes(member.id)
+        )
+        .map((member) => ({
+          email: member.email,
+          id: member.id,
+          isDeleted: member.isDeleted,
+          isPlaceholder: member.isPlaceholder,
+          name: member.name,
+        }))
     : directoryQuery.people
   const defaultSplitGroup = activeGroup
     ? (directoryQuery.groups.find(
@@ -603,8 +611,9 @@ function ExpenseEditorForm({
             }}
             onQueryChange={setWithQuery}
             onSelectGroup={(group) => {
+              const members = liveMembers(group.members)
               const defaults = groupDefaultSplit(
-                group.members.map((member) => ({
+                members.map((member) => ({
                   personId: member.id,
                   weight: member.weight,
                 }))
@@ -613,7 +622,7 @@ function ExpenseEditorForm({
                 type: "setGroup",
                 currency: group.currency,
                 groupId: group.id,
-                memberIds: group.members.map((member) => member.id),
+                memberIds: members.map((member) => member.id),
                 weights: defaults.weights,
               })
               setWithQuery("")

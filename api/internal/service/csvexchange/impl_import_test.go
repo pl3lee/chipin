@@ -255,6 +255,7 @@ func TestImportErrors(t *testing.T) {
 		file     string
 		mapping  []ColumnMapping
 		creation []string
+		deleted  bool
 		wantErr  error
 		wantMsg  string
 	}{
@@ -334,6 +335,14 @@ func TestImportErrors(t *testing.T) {
 			wantErr: ErrInvalidRow,
 			wantMsg: "line 2: cost must be positive, got \"-60.00\"",
 		},
+		{
+			name:    "person who deleted their account",
+			file:    header + "2026-09-02,Dinner,Dining out,60.00,EUR,30.00,-30.00\n",
+			mapping: bothColumns,
+			deleted: true,
+			wantErr: ErrPersonDeleted,
+			wantMsg: "column \"Alex Chen\" maps to a person who deleted their account",
+		},
 	}
 
 	for _, tc := range cases {
@@ -341,7 +350,12 @@ func TestImportErrors(t *testing.T) {
 			t.Parallel()
 
 			service, _, groups := newTestService(t)
-			expectGroup(t, groups, me(), lisbonGroup())
+			group := lisbonGroup()
+			if tc.deleted {
+				group.Members[1].User.DeletedAt = testNow
+				group.Members[1].User.Name = domainuser.DeletedPersonName
+			}
+			expectGroup(t, groups, me(), group)
 			for index, name := range tc.creation {
 				groups.EXPECT().AddMember(mock.Anything, mock.MatchedBy(func(input groupservice.AddMemberInput) bool {
 					return input.Name == name

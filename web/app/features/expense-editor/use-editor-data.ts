@@ -12,6 +12,7 @@ export type EditorPerson = {
   id: string
   name: string
   email: string | null
+  isDeleted: boolean
   isPlaceholder: boolean
 }
 
@@ -29,6 +30,7 @@ export type EditorGroup = {
 export const toEditorPerson = (person: Person): EditorPerson => ({
   email: person.email ?? null,
   id: person.id,
+  isDeleted: person.is_deleted,
   isPlaceholder: person.is_placeholder,
   name: person.name,
 })
@@ -46,6 +48,7 @@ export function useEditorDirectory(query: string) {
       ? {
           email: body.email ?? null,
           id: body.id,
+          isDeleted: body.is_deleted,
           isPlaceholder: body.is_placeholder,
           name: body.name,
         }
@@ -60,6 +63,7 @@ export function useEditorDirectory(query: string) {
         members: (group.members ?? []).map((member) => ({
           email: member.email ?? null,
           id: member.id,
+          isDeleted: member.is_deleted,
           isPlaceholder: member.is_placeholder,
           name: member.name,
           weight: member.default_weight ?? null,

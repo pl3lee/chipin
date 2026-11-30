@@ -9,6 +9,7 @@ var (
 	ErrInvalidRow      = errors.New("invalid row")
 	ErrInvalidMapping  = errors.New("invalid mapping")
 	ErrPersonNotMember = errors.New("person is not a current group member")
+	ErrPersonDeleted   = errors.New("person deleted their account")
 	ErrNothingToExport = errors.New("there are no expenses to export")
 )
 

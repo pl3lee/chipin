@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 
+import { openEditorInGroup } from "./support/expense"
 import { type ApiPerson, apiJson, resetSeed, signInAs } from "./support/harness"
 
 test.beforeAll(async () => {
@@ -46,6 +47,30 @@ const shareExpenseWithDev = async (personID: string) => {
   return group.id
 }
 
+// confirmDeleteAccount types DELETE in the open dialog and submits it.
+const confirmDeleteAccount = async (dialog: Locator, page: Page) => {
+  const submit = dialog.getByRole("button", { name: "Delete account" })
+  const confirmField = dialog.getByLabel("Type DELETE to confirm")
+  await confirmField.fill("delete")
+  await expect(submit).toBeDisabled()
+  await confirmField.fill("DELETE")
+  await expect(submit).toBeEnabled()
+  await submit.click()
+
+  await expect(page).toHaveURL(/\/account-deleted$/)
+}
+
+// deleteAccountFromSettings walks the Settings card and the dialog that delete
+// the signed-in person's account, and waits for the confirmation page.
+const deleteAccountFromSettings = async (page: Page) => {
+  await page.goto("/app/settings")
+  await page.getByRole("button", { name: "Delete account" }).click()
+
+  const dialog = page.getByRole("dialog", { name: "Delete account?" })
+  await expect(dialog).toBeVisible()
+  await confirmDeleteAccount(dialog, page)
+}
+
 const friendBalance = async (personID: string) => {
   const balances = await apiJson<{
     friends: {
@@ -75,24 +100,15 @@ test("deletes a second person's account and keeps the balance they share", async
 
   await leaving.page.goto("/app/settings")
   await leaving.page.getByRole("button", { name: "Delete account" }).click()
-
-  const dialog = leaving.page.getByRole("dialog", { name: "Delete account?" })
-  await expect(dialog).toBeVisible()
+  const dialog = leaving.page.getByRole("dialog", {
+    name: "Delete account?",
+  })
   await expect(
     dialog.getByText("You stay in shared groups as Deleted user", {
       exact: false,
     })
   ).toBeVisible()
-
-  const submit = dialog.getByRole("button", { name: "Delete account" })
-  const confirmField = dialog.getByLabel("Type DELETE to confirm")
-  await confirmField.fill("delete")
-  await expect(submit).toBeDisabled()
-  await confirmField.fill("DELETE")
-  await expect(submit).toBeEnabled()
-  await submit.click()
-
-  await expect(leaving.page).toHaveURL(/\/account-deleted$/)
+  await confirmDeleteAccount(dialog, leaving.page)
   await expect(
     leaving.page.getByRole("heading", {
       level: 1,
@@ -123,6 +139,25 @@ test("deletes a second person's account and keeps the balance they share", async
   ).toBeVisible()
 
   await leaving.context.close()
+})
+
+test("a new expense leaves the deleted person out", async ({
+  browser,
+  page,
+}) => {
+  const leaving = await signInAs(
+    browser,
+    "left-out@example.com",
+    "Leaving User"
+  )
+  await shareExpenseWithDev(leaving.person.id)
+  await deleteAccountFromSettings(leaving.page)
+  await leaving.context.close()
+
+  const dialog = await openEditorInGroup(page, "Going away")
+  // Two members, one of them deleted: the new expense starts with one person.
+  await expect(dialog.getByText("Going away · 1 person")).toBeVisible()
+  await expect(dialog.getByText("Deleted user")).toHaveCount(0)
 })
 
 test("shows the public deletion request page", async ({ page }) => {

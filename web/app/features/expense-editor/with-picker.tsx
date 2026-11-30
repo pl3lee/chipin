@@ -8,6 +8,7 @@ import { displayName } from "~/lib/person-name"
 import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
 
+import { liveMembers } from "./editor-state"
 import type { EditorGroup, EditorPerson } from "./use-editor-data"
 
 export type WithPickerProps = {
@@ -56,9 +57,13 @@ export function WithPicker({
   )
   const selectedIds = useMemo(() => new Set(personIds), [personIds])
   const activeGroup = groups.find((group) => group.id === groupId) ?? null
-  const memberIds = useMemo(
-    () => new Set(activeGroup?.members.map((member) => member.id) ?? []),
+  const groupMembers = useMemo(
+    () => liveMembers(activeGroup?.members ?? []),
     [activeGroup]
+  )
+  const memberIds = useMemo(
+    () => new Set(groupMembers.map((member) => member.id)),
+    [groupMembers]
   )
   const visiblePeople = selected.filter((person) => !memberIds.has(person.id))
 
@@ -108,7 +113,7 @@ export function WithPicker({
           <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent py-0 pr-1 pl-2.5 font-medium text-accent-foreground text-xs">
             <UsersRound className="size-3.5" />
             {activeGroup.name} ·{" "}
-            {pluralize(activeGroup.members.length, "person", "people")}
+            {pluralize(groupMembers.length, "person", "people")}
             <button
               aria-label={`Remove ${activeGroup.name}`}
               className="flex size-5 items-center justify-center rounded-full hover:bg-background/60"
@@ -189,7 +194,11 @@ export function WithPicker({
                   </span>
                   <span className="min-w-0 flex-1 truncate">{group.name}</span>
                   <span className="text-muted-foreground text-xs">
-                    {pluralize(group.members.length, "person", "people")}
+                    {pluralize(
+                      liveMembers(group.members).length,
+                      "person",
+                      "people"
+                    )}
                   </span>
                 </button>
               ))}

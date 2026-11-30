@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { AppText } from "@/components/text"
+import { liveMembers } from "@/lib/expense-editor-state"
 import { displayName } from "@/lib/person"
 import { pluralize } from "@/lib/plural"
 import { useTheme } from "@/theme/use-theme"
@@ -57,9 +58,10 @@ export function WithPicker({
   )
   const selectedIds = useMemo(() => new Set(personIds), [personIds])
   const activeGroup = groups.find((group) => group.id === groupId) ?? null
+  const groupMembers = liveMembers(activeGroup?.members ?? [])
   const memberIds = useMemo(
-    () => new Set(activeGroup?.members.map((member) => member.id) ?? []),
-    [activeGroup]
+    () => new Set(groupMembers.map((member) => member.id)),
+    [groupMembers]
   )
   const visiblePeople = selected.filter((person) => !memberIds.has(person.id))
 
@@ -103,7 +105,7 @@ export function WithPicker({
             label={
               activeGroup.name +
               " \u00b7 " +
-              pluralize(activeGroup.members.length, "person", "people")
+              pluralize(groupMembers.length, "person", "people")
             }
             onRemove={() => onChange([...personIds], null)}
             removeLabel={`Remove ${activeGroup.name}`}
@@ -175,7 +177,11 @@ export function WithPicker({
                 <SheetRow
                   key={group.id}
                   label={group.name}
-                  meta={pluralize(group.members.length, "person", "people")}
+                  meta={pluralize(
+                    liveMembers(group.members).length,
+                    "person",
+                    "people"
+                  )}
                   onPress={() => {
                     onSelectGroup(group)
                     onQueryChange("")

@@ -285,8 +285,14 @@ func (s *ExchangeServiceImpl) mappedPerson(
 	case entry.PersonID != uuid.Nil && placeholderName != "":
 		return uuid.Nil, fmt.Errorf("%w: column %q maps to a person and to a placeholder", ErrInvalidMapping, entry.Column)
 	case entry.PersonID != uuid.Nil:
-		if !group.IsMember(entry.PersonID) {
+		member, ok := group.Member(entry.PersonID)
+		if !ok {
 			return uuid.Nil, fmt.Errorf("%w: column %q maps to a person who is not a current member of this group", ErrPersonNotMember, entry.Column)
+		}
+		// An import creates new expenses, so the same rule as the editor
+		// applies: a deleted person cannot be given new charges.
+		if member.User.IsDeleted() {
+			return uuid.Nil, fmt.Errorf("%w: column %q maps to a person who deleted their account", ErrPersonDeleted, entry.Column)
 		}
 
 		return entry.PersonID, nil

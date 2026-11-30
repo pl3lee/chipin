@@ -9,6 +9,7 @@ import {
   expenseEditorReducer,
   groupDefaultSplit,
   itemTotalMinor,
+  liveMembers,
   nextExpenseState,
   payerRemainingMinor,
   remainingToAssign,
@@ -607,6 +608,17 @@ describe("remainingToAssign", () => {
       kind: "shares",
       totalShares: 2,
     })
+  })
+})
+
+describe("liveMembers", () => {
+  it("leaves a deleted person out of a new expense", () => {
+    expect(
+      liveMembers([
+        { id: "p-me", isDeleted: false },
+        { id: "p-gone", isDeleted: true },
+      ])
+    ).toEqual([{ id: "p-me", isDeleted: false }])
   })
 })
 

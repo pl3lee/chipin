@@ -20,6 +20,7 @@ func exchangeError(ctx context.Context, err error) error {
 		errors.Is(err, splitwisecsv.ErrInvalidHeader),
 		errors.Is(err, csvexchangeservice.ErrInvalidMapping),
 		errors.Is(err, csvexchangeservice.ErrPersonNotMember),
+		errors.Is(err, csvexchangeservice.ErrPersonDeleted),
 		errors.Is(err, csvexchangeservice.ErrNothingToExport):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, detailOf(err))
 	default:
@@ -34,6 +35,7 @@ func detailOf(err error) string {
 	for _, sentinel := range []error{
 		csvexchangeservice.ErrInvalidMapping,
 		csvexchangeservice.ErrPersonNotMember,
+		csvexchangeservice.ErrPersonDeleted,
 		splitwisecsv.ErrInvalidHeader,
 		splitwisecsv.ErrInvalidRow,
 	} {
