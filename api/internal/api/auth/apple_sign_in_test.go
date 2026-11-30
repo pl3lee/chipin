@@ -9,72 +9,63 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
-
-type appleProviderStub struct {
-	configured     bool
-	authorization  []applegateway.AuthorizationInput
-	nativeErr      error
-	nativeIdentity applegateway.Identity
-	nativeInputs   []applegateway.NativeSignInInput
-	webErr         error
-	webIdentity    applegateway.Identity
-	webInputs      []applegateway.WebSignInInput
-}
-
-func (s *appleProviderStub) Configured() bool { return s.configured }
-
-func (s *appleProviderStub) AuthorizationURL(input applegateway.AuthorizationInput) string {
-	s.authorization = append(s.authorization, input)
-	return "https://appleid.example.test/auth/authorize?state=" + url.QueryEscape(input.State)
-}
-
-func (s *appleProviderStub) CompleteWebSignIn(_ context.Context, input applegateway.WebSignInInput) (applegateway.Identity, error) {
-	s.webInputs = append(s.webInputs, input)
-	return s.webIdentity, s.webErr
-}
-
-func (s *appleProviderStub) CompleteNativeSignIn(_ context.Context, input applegateway.NativeSignInInput) (applegateway.Identity, error) {
-	s.nativeInputs = append(s.nativeInputs, input)
-	return s.nativeIdentity, s.nativeErr
-}
-
-type appleLoginStub struct {
-	err    error
-	inputs []authservice.LoginWithAppleInput
-	output authservice.LoginWithAppleOutput
-}
-
-func (s *appleLoginStub) LoginWithApple(_ context.Context, input authservice.LoginWithAppleInput) (authservice.LoginWithAppleOutput, error) {
-	s.inputs = append(s.inputs, input)
-	return s.output, s.err
-}
 
 func TestAppleSignInCompletesTheWebProtocol(t *testing.T) {
 	t.Parallel()
 
-	provider := &appleProviderStub{
-		configured: true,
-		webIdentity: applegateway.Identity{
+	var authorizationInputs []applegateway.AuthorizationInput
+	var webInputs []applegateway.WebSignInInput
+	var loginInputs []authservice.LoginWithAppleInput
+
+	provider := newAppleIdentityProviderMock(t)
+	provider.EXPECT().Configured().Return(true).Once()
+	provider.EXPECT().
+		AuthorizationURL(mock.Anything).
+		Run(func(input applegateway.AuthorizationInput) {
+			authorizationInputs = append(authorizationInputs, input)
+		}).
+		Return("https://appleid.example.test/auth/authorize?state=apple-state").
+		Once()
+	provider.EXPECT().
+		CompleteWebSignIn(mock.Anything, mock.Anything).
+		Run(func(_ context.Context, input applegateway.WebSignInInput) {
+			webInputs = append(webInputs, input)
+		}).
+		Return(applegateway.Identity{
 			Subject:       "apple-subject",
 			Email:         "person@example.test",
 			EmailVerified: true,
 			ClientID:      "app.chipin.web",
 			RefreshToken:  "refresh-token",
-		},
-	}
-	login := &appleLoginStub{output: authservice.LoginWithAppleOutput{SessionToken: "session token/+"}}
+		}, nil).
+		Once()
+
+	login := newAppleLoginMock(t)
+	login.EXPECT().
+		LoginWithApple(mock.Anything, mock.Anything).
+		Run(func(_ context.Context, input authservice.LoginWithAppleInput) {
+			loginInputs = append(loginInputs, input)
+		}).
+		Return(authservice.LoginWithAppleOutput{SessionToken: "session token/+"}, nil).
+		Once()
+
 	signIn := testAppleSignIn(provider, login)
 
 	require.Equal(t,
 		"https://appleid.example.test/auth/authorize?state=apple-state",
 		signIn.Begin(appleSignInStart{WebState: "return / dashboard", Invite: "invite-token"}),
 	)
-	require.Equal(t, []applegateway.AuthorizationInput{{Nonce: "apple-nonce", State: "apple-state"}}, provider.authorization)
+	require.Empty(t, cmp.Diff(
+		[]applegateway.AuthorizationInput{{Nonce: "apple-nonce", State: "apple-state"}},
+		authorizationInputs,
+	))
 
 	target := signIn.Complete(t.Context(), appleSignInCallback{
 		Code:  "authorization-code",
@@ -88,8 +79,11 @@ func TestAppleSignInCompletesTheWebProtocol(t *testing.T) {
 	require.Equal(t, "return / dashboard", parsedTarget.Query().Get("state"))
 	require.Equal(t, "session token/+", parsedTarget.Query().Get("sessionToken"))
 
-	require.Equal(t, []applegateway.WebSignInInput{{Code: "authorization-code", Nonce: "apple-nonce"}}, provider.webInputs)
-	require.Equal(t, []authservice.LoginWithAppleInput{{
+	require.Empty(t, cmp.Diff(
+		[]applegateway.WebSignInInput{{Code: "authorization-code", Nonce: "apple-nonce"}},
+		webInputs,
+	))
+	require.Empty(t, cmp.Diff([]authservice.LoginWithAppleInput{{
 		AppleSubject:  "apple-subject",
 		Email:         "person@example.test",
 		EmailVerified: true,
@@ -97,10 +91,10 @@ func TestAppleSignInCompletesTheWebProtocol(t *testing.T) {
 		ClientID:      "app.chipin.web",
 		RefreshToken:  "refresh-token",
 		InviteToken:   "invite-token",
-	}}, login.inputs)
+	}}, loginInputs))
 
+	// The state is one-time: the replay never reaches Apple or the login.
 	requireAppleFailureRedirect(t, signIn.Complete(t.Context(), appleSignInCallback{Code: "replay", State: "apple-state"}))
-	require.Len(t, provider.webInputs, 1)
 }
 
 func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
@@ -109,26 +103,62 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 	tests := []struct {
 		name      string
 		callback  appleSignInCallback
-		configure func(*appleProviderStub, *appleLoginStub)
+		configure func(*appleIdentityProviderMock, *appleLoginMock)
 	}{
 		{name: "unknown state", callback: appleSignInCallback{Code: "code", State: "other-state"}},
 		{name: "provider denial", callback: appleSignInCallback{State: "apple-state", Error: "user_cancelled_authorize"}},
 		{name: "missing code", callback: appleSignInCallback{State: "apple-state"}},
-		{name: "code exchange or identity token failure", callback: appleSignInCallback{Code: "code", State: "apple-state"}, configure: func(provider *appleProviderStub, _ *appleLoginStub) {
-			provider.webErr = errors.New("invalid signature")
-		}},
-		{name: "application login failure", callback: appleSignInCallback{Code: "code", State: "apple-state"}, configure: func(_ *appleProviderStub, login *appleLoginStub) {
-			login.err = errors.New("login failed")
-		}},
-		{name: "empty session token", callback: appleSignInCallback{Code: "code", State: "apple-state"}},
+		{
+			name:     "code exchange or identity token failure",
+			callback: appleSignInCallback{Code: "code", State: "apple-state"},
+			configure: func(provider *appleIdentityProviderMock, _ *appleLoginMock) {
+				provider.EXPECT().
+					CompleteWebSignIn(mock.Anything, mock.Anything).
+					Return(applegateway.Identity{}, errors.New("invalid signature")).
+					Once()
+			},
+		},
+		{
+			name:     "application login failure",
+			callback: appleSignInCallback{Code: "code", State: "apple-state"},
+			configure: func(provider *appleIdentityProviderMock, login *appleLoginMock) {
+				provider.EXPECT().
+					CompleteWebSignIn(mock.Anything, mock.Anything).
+					Return(applegateway.Identity{Subject: "apple-subject"}, nil).
+					Once()
+				login.EXPECT().
+					LoginWithApple(mock.Anything, mock.Anything).
+					Return(authservice.LoginWithAppleOutput{}, errors.New("login failed")).
+					Once()
+			},
+		},
+		{
+			name:     "empty session token",
+			callback: appleSignInCallback{Code: "code", State: "apple-state"},
+			configure: func(provider *appleIdentityProviderMock, login *appleLoginMock) {
+				provider.EXPECT().
+					CompleteWebSignIn(mock.Anything, mock.Anything).
+					Return(applegateway.Identity{Subject: "apple-subject"}, nil).
+					Once()
+				login.EXPECT().
+					LoginWithApple(mock.Anything, mock.Anything).
+					Return(authservice.LoginWithAppleOutput{}, nil).
+					Once()
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			provider := &appleProviderStub{configured: true, webIdentity: applegateway.Identity{Subject: "apple-subject"}}
-			login := &appleLoginStub{}
+			provider := newAppleIdentityProviderMock(t)
+			provider.EXPECT().Configured().Return(true).Once()
+			provider.EXPECT().
+				AuthorizationURL(mock.Anything).
+				Return("https://appleid.example.test/auth/authorize").
+				Once()
+			login := newAppleLoginMock(t)
 			if tt.configure != nil {
 				tt.configure(provider, login)
 			}
@@ -143,8 +173,23 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 func TestAppleSignInSendsAnInviteOnlyRefusalBackToSignIn(t *testing.T) {
 	t.Parallel()
 
-	provider := &appleProviderStub{configured: true, webIdentity: applegateway.Identity{Subject: "apple-subject"}}
-	login := &appleLoginStub{err: fmt.Errorf("authorize signup: %w", domainuser.ErrSignupClosed)}
+	provider := newAppleIdentityProviderMock(t)
+	provider.EXPECT().Configured().Return(true).Once()
+	provider.EXPECT().
+		AuthorizationURL(mock.Anything).
+		Return("https://appleid.example.test/auth/authorize").
+		Once()
+	provider.EXPECT().
+		CompleteWebSignIn(mock.Anything, mock.Anything).
+		Return(applegateway.Identity{Subject: "apple-subject"}, nil).
+		Once()
+
+	login := newAppleLoginMock(t)
+	login.EXPECT().
+		LoginWithApple(mock.Anything, mock.Anything).
+		Return(authservice.LoginWithAppleOutput{}, fmt.Errorf("authorize signup: %w", domainuser.ErrSignupClosed)).
+		Once()
+
 	signIn := testAppleSignIn(provider, login)
 	require.NotEmpty(t, signIn.Begin(appleSignInStart{WebState: "web-state"}))
 
@@ -174,13 +219,14 @@ func TestAppleSignInBeginsOnlyWithANonceAndConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			provider := &appleProviderStub{configured: tt.configured}
-			signIn := testAppleSignIn(provider, &appleLoginStub{})
+			provider := newAppleIdentityProviderMock(t)
+			provider.EXPECT().Configured().Return(tt.configured).Once()
+
+			signIn := testAppleSignIn(provider, newAppleLoginMock(t))
 			signIn.generateNonce = tt.generateNonce
 			signIn.generateState = tt.generateState
 
 			requireAppleFailureRedirect(t, signIn.Begin(appleSignInStart{WebState: "web-state"}))
-			require.Empty(t, provider.authorization)
 		})
 	}
 }
@@ -188,17 +234,33 @@ func TestAppleSignInBeginsOnlyWithANonceAndConfiguration(t *testing.T) {
 func TestAppleSignInCompletesTheAppProtocol(t *testing.T) {
 	t.Parallel()
 
-	provider := &appleProviderStub{
-		configured: true,
-		nativeIdentity: applegateway.Identity{
+	var nativeInputs []applegateway.NativeSignInInput
+	var loginInputs []authservice.LoginWithAppleInput
+
+	provider := newAppleIdentityProviderMock(t)
+	provider.EXPECT().
+		CompleteNativeSignIn(mock.Anything, mock.Anything).
+		Run(func(_ context.Context, input applegateway.NativeSignInInput) {
+			nativeInputs = append(nativeInputs, input)
+		}).
+		Return(applegateway.Identity{
 			Subject:       "apple-subject",
 			Email:         "person@example.test",
 			EmailVerified: true,
 			ClientID:      "app.chipin.mobile",
 			RefreshToken:  "refresh-token",
-		},
-	}
-	login := &appleLoginStub{output: authservice.LoginWithAppleOutput{SessionToken: "session-token"}}
+		}, nil).
+		Once()
+
+	login := newAppleLoginMock(t)
+	login.EXPECT().
+		LoginWithApple(mock.Anything, mock.Anything).
+		Run(func(_ context.Context, input authservice.LoginWithAppleInput) {
+			loginInputs = append(loginInputs, input)
+		}).
+		Return(authservice.LoginWithAppleOutput{SessionToken: "session-token"}, nil).
+		Once()
+
 	signIn := testAppleSignIn(provider, login)
 
 	result, err := signIn.CompleteMobile(t.Context(), appleMobileSignInRequest{
@@ -209,13 +271,13 @@ func TestAppleSignInCompletesTheAppProtocol(t *testing.T) {
 		Invite:            "invite-token",
 	})
 	require.NoError(t, err)
-	require.Equal(t, appleSignInResult{SessionToken: "session-token"}, result)
-	require.Equal(t, []applegateway.NativeSignInInput{{
+	require.Empty(t, cmp.Diff(appleSignInResult{SessionToken: "session-token"}, result))
+	require.Empty(t, cmp.Diff([]applegateway.NativeSignInInput{{
 		Code:          "authorization-code",
 		IdentityToken: "identity-token",
 		RawNonce:      "raw-nonce",
-	}}, provider.nativeInputs)
-	require.Equal(t, []authservice.LoginWithAppleInput{{
+	}}, nativeInputs))
+	require.Empty(t, cmp.Diff([]authservice.LoginWithAppleInput{{
 		AppleSubject:  "apple-subject",
 		Email:         "person@example.test",
 		EmailVerified: true,
@@ -223,7 +285,7 @@ func TestAppleSignInCompletesTheAppProtocol(t *testing.T) {
 		ClientID:      "app.chipin.mobile",
 		RefreshToken:  "refresh-token",
 		InviteToken:   "invite-token",
-	}}, login.inputs)
+	}}, loginInputs))
 }
 
 func TestAppleSignInRefusesAnAppSignInItCannotVerify(t *testing.T) {
@@ -231,27 +293,54 @@ func TestAppleSignInRefusesAnAppSignInItCannotVerify(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		configure func(*appleProviderStub, *appleLoginStub)
+		configure func(*appleIdentityProviderMock, *appleLoginMock)
 		wantErr   error
 	}{
-		{name: "unverifiable identity token", configure: func(provider *appleProviderStub, _ *appleLoginStub) {
-			provider.nativeErr = applegateway.ErrInvalidSignature
-		}, wantErr: applegateway.ErrInvalidSignature},
-		{name: "signup closed", configure: func(provider *appleProviderStub, login *appleLoginStub) {
-			provider.nativeIdentity = applegateway.Identity{Subject: "apple-subject"}
-			login.err = fmt.Errorf("authorize signup: %w", domainuser.ErrSignupClosed)
-		}, wantErr: domainuser.ErrSignupClosed},
-		{name: "empty session token", configure: func(provider *appleProviderStub, _ *appleLoginStub) {
-			provider.nativeIdentity = applegateway.Identity{Subject: "apple-subject"}
-		}},
+		{
+			name: "unverifiable identity token",
+			configure: func(provider *appleIdentityProviderMock, _ *appleLoginMock) {
+				provider.EXPECT().
+					CompleteNativeSignIn(mock.Anything, mock.Anything).
+					Return(applegateway.Identity{}, applegateway.ErrInvalidSignature).
+					Once()
+			},
+			wantErr: applegateway.ErrInvalidSignature,
+		},
+		{
+			name: "signup closed",
+			configure: func(provider *appleIdentityProviderMock, login *appleLoginMock) {
+				provider.EXPECT().
+					CompleteNativeSignIn(mock.Anything, mock.Anything).
+					Return(applegateway.Identity{Subject: "apple-subject"}, nil).
+					Once()
+				login.EXPECT().
+					LoginWithApple(mock.Anything, mock.Anything).
+					Return(authservice.LoginWithAppleOutput{}, fmt.Errorf("authorize signup: %w", domainuser.ErrSignupClosed)).
+					Once()
+			},
+			wantErr: domainuser.ErrSignupClosed,
+		},
+		{
+			name: "empty session token",
+			configure: func(provider *appleIdentityProviderMock, login *appleLoginMock) {
+				provider.EXPECT().
+					CompleteNativeSignIn(mock.Anything, mock.Anything).
+					Return(applegateway.Identity{Subject: "apple-subject"}, nil).
+					Once()
+				login.EXPECT().
+					LoginWithApple(mock.Anything, mock.Anything).
+					Return(authservice.LoginWithAppleOutput{}, nil).
+					Once()
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			provider := &appleProviderStub{configured: true}
-			login := &appleLoginStub{}
+			provider := newAppleIdentityProviderMock(t)
+			login := newAppleLoginMock(t)
 			tt.configure(provider, login)
 			signIn := testAppleSignIn(provider, login)
 
@@ -282,6 +371,16 @@ func TestAppleDisplayNameOf(t *testing.T) {
 		{name: "absent profile", profile: "", want: ""},
 		{name: "unreadable profile", profile: "{", want: ""},
 		{name: "over the name limit", profile: `{"name":{"firstName":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}`, want: strings.Repeat("a", applePersonNameMaxLength)},
+		{
+			name:    "a short name with wide characters",
+			profile: `{"name":{"firstName":"` + strings.Repeat("李", 30) + `"}}`,
+			want:    strings.Repeat("李", 30),
+		},
+		{
+			name:    "a name over the limit in wide characters",
+			profile: `{"name":{"firstName":"` + strings.Repeat("李", 100) + `"}}`,
+			want:    strings.Repeat("李", applePersonNameMaxLength),
+		},
 	}
 
 	for _, tt := range tests {
