@@ -19,7 +19,11 @@ import {
   SIGNUP_CLOSED_MESSAGE,
 } from "./api"
 import { appleSignInRequest, isAppleSignInCancellation } from "./apple"
-import { type BrowserSignInProvider, browserSignInStartUrl } from "./handoff"
+import {
+  type BrowserSignInProvider,
+  browserSignInRedirectPath,
+  browserSignInStartUrl,
+} from "./handoff"
 import { createNonce, createPkcePair, createState } from "./pkce"
 import {
   adoptServer,
@@ -143,7 +147,7 @@ export const createSessionActions = ({
   const signInWithBrowser = async (provider: BrowserSignInProvider) => {
     const origin = requireOrigin()
     const { pendingInvite } = getSession()
-    const redirectUri = Linking.createURL("auth")
+    const redirectUri = Linking.createURL(browserSignInRedirectPath)
     const { verifier, challenge } = await createPkcePair()
     const expectedState = createState()
 

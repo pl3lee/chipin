@@ -213,8 +213,11 @@ http for the emulator and phone-on-the-LAN flows above.
   `<origin>/auth/mobile/token`. The web app seals one code for the app and
   only decides which provider start to forward to; old app builds that send no
   provider get Google.
-  `Linking.createURL("auth")` makes the redirect `chipin://auth` in development
-  and production builds.
+  `Linking.createURL("sign-in")` makes the redirect `chipin://sign-in` in
+  development and production builds. It returns to the existing sign-in route,
+  which shows a short finishing state while the app exchanges the code; an
+  unregistered path such as `chipin://auth` would land on Expo Router’s
+  unmatched-route screen.
 
   In Expo Go the redirect is `exp://…` (or `exps://…`). The web server only
   accepts those when it runs with `MOBILE_EXPO_GO_REDIRECTS=true`; this is a

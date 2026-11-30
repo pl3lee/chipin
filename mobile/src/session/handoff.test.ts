@@ -1,11 +1,14 @@
+import { existsSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+
 import { describe, expect, it } from "vitest"
 
-import { browserSignInStartUrl } from "./handoff"
+import { browserSignInRedirectPath, browserSignInStartUrl } from "./handoff"
 
 const start = {
   codeChallenge: "challenge",
   invite: null,
-  redirectUri: "chipin://auth",
+  redirectUri: `chipin://${browserSignInRedirectPath}`,
   state: "app-state",
 }
 
@@ -25,7 +28,9 @@ describe("browserSignInStartUrl", () => {
 
     expect(pathname).toBe("/auth/mobile/start")
     expect(search.get("provider")).toBe("apple")
-    expect(search.get("redirect_uri")).toBe("chipin://auth")
+    expect(search.get("redirect_uri")).toBe(
+      `chipin://${browserSignInRedirectPath}`
+    )
     expect(search.get("state")).toBe("app-state")
     expect(search.get("code_challenge")).toBe("challenge")
     expect(search.get("code_challenge_method")).toBe("S256")
@@ -42,5 +47,15 @@ describe("browserSignInStartUrl", () => {
 
     expect(search.get("provider")).toBe("google")
     expect(search.get("invite")).toBe("invite-token")
+  })
+})
+
+describe("browserSignInRedirectPath", () => {
+  it("returns to a route the app defines", () => {
+    const route = fileURLToPath(
+      new URL(`../app/${browserSignInRedirectPath}.tsx`, import.meta.url)
+    )
+
+    expect(existsSync(route)).toBe(true)
   })
 })

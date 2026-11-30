@@ -1,5 +1,7 @@
 export type BrowserSignInProvider = "google" | "apple"
 
+export const browserSignInRedirectPath = "sign-in"
+
 export type BrowserSignInStart = {
   codeChallenge: string
   invite: string | null
