@@ -210,16 +210,17 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Edit expense"
     timeout: 20000
-- evalScript: '${output.yesterday = new Date(Date.now() - 86400000).toDateString().slice(4).replace(" 0", " ").replace(/ (\d+)$/, ", $1")}'
+- evalScript: '${output.yesterday = (function (d) { return d[1] + " " + Number(d[2]) + ", " + d[3] })(new Date(Date.now() - 86400000).toDateString().split(" "))}'
 - runFlow:
     file: ../subflows/down.yaml
     env:
       TARGET: "Yesterday"
 - tapOn: "Yesterday"
 - tapOn: "Save"
-- extendedWaitUntil:
-    visible: "${output.yesterday} · Lisbon trip"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "${output.yesterday} · Lisbon trip"
 - runFlow:
     file: ../subflows/down.yaml
     env:

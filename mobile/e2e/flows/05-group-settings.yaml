@@ -71,14 +71,18 @@ tags: [groups]
 
 # Simplify debts is a switch with the rule explained under it.
 - runFlow:
-    file: ../subflows/down.yaml
+    file: ../subflows/top.yaml
     env:
       TARGET: "Simplify debts"
-- tapOn: "Simplify debts"
+- tapOn:
+    text: "Simplify debts"
+    rightOf: "(On|Off)"
 - extendedWaitUntil:
     visible: "Each expense creates a debt back to whoever paid it, so you may see more, smaller transfers[.]"
     timeout: 20000
-- tapOn: "Simplify debts"
+- tapOn:
+    text: "Simplify debts"
+    rightOf: "(On|Off)"
 - extendedWaitUntil:
     visible: "ChipIn nets everyone.s balances across the group, so the debts list shows the fewest payments that settle everyone[.]"
     timeout: 20000
