@@ -113,7 +113,6 @@ tags: [settings]
     element:
       id: "New key name"
     direction: DOWN
-    centerElement: true
 - tapOn:
     id: "New key name"
 - inputText: "Claude Code"

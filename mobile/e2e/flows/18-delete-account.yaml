@@ -46,7 +46,6 @@ tags: [account]
     element:
       id: "Type DELETE to confirm"
     direction: DOWN
-    centerElement: true
 - tapOn:
     id: "Type DELETE to confirm"
 - inputText: "REMOVE"

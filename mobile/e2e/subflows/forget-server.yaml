@@ -6,7 +6,6 @@ appId: app.chipin.mobile
     element:
       text: "Change server(, .)?"
     direction: DOWN
-    centerElement: true
 - tapOn: "Change server(, .)?"
 - tapOn:
     text: "Change server"

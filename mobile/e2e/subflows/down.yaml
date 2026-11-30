@@ -1,10 +1,21 @@
 appId: app.chipin.mobile
 ---
-# Scrolls down until TARGET is in view, clear of the screen's edges.
+# Scrolls down until TARGET is in view, then lifts it clear of a fixed footer.
+# centerElement is unsafe here: Maestro swipes on past a visible element that
+# the page cannot bring to the centre.
 - scrollUntilVisible:
     element:
       text: "${TARGET}"
     direction: DOWN
-    centerElement: true
+    speed: 60
+    timeout: 30000
+- swipe:
+    start: "50%, 60%"
+    end: "50%, 45%"
+    duration: 600
+- scrollUntilVisible:
+    element:
+      text: "${TARGET}"
+    direction: UP
     speed: 60
     timeout: 30000
