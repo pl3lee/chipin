@@ -42,6 +42,13 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 			return fmt.Errorf("lock account: %w", err)
 		}
 
+		// The recurring runner locks the schedule row first and then writes the
+		// instance into the group, so the schedule goes before the group locks:
+		// the deletion's own schedules wait here without holding a group.
+		if err := queries.DeleteRecurringSchedulesForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
+			return fmt.Errorf("delete recurring schedules: %w", err)
+		}
+
 		if _, err := queries.LockMemberGroups(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("lock member groups: %w", err)
 		}
@@ -63,9 +70,6 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 			}
 		}
 
-		if err := queries.DeleteRecurringSchedulesForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
-			return fmt.Errorf("delete recurring schedules: %w", err)
-		}
 		if err := queries.DeleteActivityRecipientsForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("delete activity read state: %w", err)
 		}
@@ -74,9 +78,6 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 		}
 		if err := queries.DeleteAPIKeysForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("delete api keys: %w", err)
-		}
-		if err := queries.ScrubActivitySubjectName(ctx, input.UserID.String()); err != nil {
-			return fmt.Errorf("scrub activity subject name: %w", err)
 		}
 
 		deleted, err := queries.MarkPersonDeleted(ctx, sqlc.MarkPersonDeletedParams{

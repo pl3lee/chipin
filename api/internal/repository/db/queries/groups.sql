@@ -255,11 +255,10 @@ ON CONFLICT DO NOTHING;
 
 -- name: ReassignActivitySubjectPeople :exec
 -- A claim deletes the placeholder row, so every activity that names it has to
--- name the claimer instead. The feed reads the subject name from users, and the
--- name a pre-claim row may carry stops being true once the rows merge.
+-- name the claimer instead: the feed reads the subject name from users.
 UPDATE activities
 SET payload = jsonb_set(
-    payload - 'subject_person_name',
+    payload,
     '{subject_person_id}',
     to_jsonb(sqlc.arg(claimer_id)::text)
 )

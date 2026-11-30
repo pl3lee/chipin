@@ -664,7 +664,7 @@ func (q *Queries) ReassignActivityRecipients(ctx context.Context, arg ReassignAc
 const reassignActivitySubjectPeople = `-- name: ReassignActivitySubjectPeople :exec
 UPDATE activities
 SET payload = jsonb_set(
-    payload - 'subject_person_name',
+    payload,
     '{subject_person_id}',
     to_jsonb($1::text)
 )
@@ -677,8 +677,7 @@ type ReassignActivitySubjectPeopleParams struct {
 }
 
 // A claim deletes the placeholder row, so every activity that names it has to
-// name the claimer instead. The feed reads the subject name from users, and the
-// name a pre-claim row may carry stops being true once the rows merge.
+// name the claimer instead: the feed reads the subject name from users.
 func (q *Queries) ReassignActivitySubjectPeople(ctx context.Context, arg ReassignActivitySubjectPeopleParams) error {
 	_, err := q.db.Exec(ctx, reassignActivitySubjectPeople, arg.ClaimerID, arg.PlaceholderID)
 	return err

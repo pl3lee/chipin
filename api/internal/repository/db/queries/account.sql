@@ -1,15 +1,21 @@
 -- name: LockAccount :one
 -- Holds the person row for the whole deletion so two deletes cannot interleave.
-SELECT id FROM users WHERE id = sqlc.arg(id)::uuid FOR UPDATE;
+-- NO KEY UPDATE, not UPDATE: a member adding an expense holds a key-share lock on
+-- the group row and then takes one on this row through the payer foreign key.
+-- A full row lock here, taken before the group locks, closes a wait cycle with
+-- that add and Postgres kills one side with 40P01. NO KEY UPDATE still conflicts
+-- with itself, so a second deletion waits.
+SELECT id FROM users WHERE id = sqlc.arg(id)::uuid FOR NO KEY UPDATE;
 
 -- name: LockMemberGroups :many
--- Locks the groups the person is in, in one order, so a join or an add waits for
--- the deletion: whoever gets the lock first decides whether the group is empty.
+-- Locks every group the person is or ever was in, in one order, so a join or an
+-- add waits for the deletion: whoever gets the lock first decides whether the
+-- group is empty. The set matches ListPrivateGroupIDs, which does not care
+-- whether the membership was removed.
 SELECT g.id
 FROM groups g
 JOIN group_members gm ON gm.group_id = g.id
 WHERE gm.user_id = sqlc.arg(user_id)::uuid
-  AND gm.removed_at IS NULL
 ORDER BY g.id
 FOR UPDATE OF g;
 
@@ -89,14 +95,6 @@ WHERE gm.user_id = sqlc.arg(user_id)::uuid
             )
         )
   );
-
--- name: ScrubActivitySubjectName :exec
--- The feed reads the subject's name from users, but rows written before this
--- change carry a copy in the payload. Drop the copy so the old name is gone from
--- the database and not only from the responses.
-UPDATE activities
-SET payload = payload - 'subject_person_name'
-WHERE payload ->> 'subject_person_id' = sqlc.arg(user_id)::text;
 
 -- name: ListReceiptPathsForGroups :many
 SELECT receipt_path

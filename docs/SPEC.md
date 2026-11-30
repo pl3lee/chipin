@@ -178,7 +178,9 @@ gas/petrol/fuel→fuel, rent→rent, hydro/electric/water bill→utilities. Unkn
 
 Payload (one Go struct, all fields optional, stored as JSONB):
 `expense_description`, `total_minor`, `currency`, `changed_fields []string`, `comment_body`,
-`subject_person_id`, `subject_person_name`, `group_name`.
+`subject_person_id`, `group_name`. The subject's name is never stored: the feed reads it from
+`users` by id, so a renamed or deleted person always renders as they are now. A claim moves the
+activities that named the placeholder to the person who claimed it.
 
 Recipients: for expense/payment/comment kinds, the union of payers and participants before and
 after the change, plus all current group members for group expenses. For group kinds, current

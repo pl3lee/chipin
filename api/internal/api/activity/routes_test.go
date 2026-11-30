@@ -119,6 +119,35 @@ func TestActivityRoutes_List(t *testing.T) {
 	}, body))
 }
 
+// A subject id with no row left is a placeholder a claim merged away before the
+// migration, or a person whose row cannot be read: the payload carries no name,
+// so the response shows the neutral word the clients use.
+func TestActivityRoutes_ListNamesAnUnknownSubjectSomeone(t *testing.T) {
+	t.Parallel()
+
+	subjectID := uuid.MustParse("0195df03-b401-7000-8000-000000030009")
+	item := sampleItem()
+	item.SubjectPerson = nil
+	item.Payload.SubjectPersonID = &subjectID
+
+	service := activityapi.NewServiceMock(t)
+	service.EXPECT().List(mock.Anything, mock.Anything).Return(activityservice.ListOutput{Page: domainactivity.FeedPage{
+		Items: []domainactivity.FeedItem{item},
+	}}, nil)
+
+	handler := newHandler(t, service, newAuth(t))
+
+	var body activityapi.ListActivitiesResponseBody
+	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/activity", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Len(t, body.Activities, 1)
+	require.Equal(t, persontransport.Person{
+		ID:            subjectID.String(),
+		Name:          "Someone",
+		IsPlaceholder: true,
+	}, *body.Activities[0].Payload.SubjectPerson)
+}
+
 func TestActivityRoutes_ListRejectsBadCursor(t *testing.T) {
 	t.Parallel()
 

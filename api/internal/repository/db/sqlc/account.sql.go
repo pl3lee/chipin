@@ -173,10 +173,15 @@ func (q *Queries) ListReceiptPathsForGroups(ctx context.Context, groupIds []pgty
 }
 
 const lockAccount = `-- name: LockAccount :one
-SELECT id FROM users WHERE id = $1::uuid FOR UPDATE
+SELECT id FROM users WHERE id = $1::uuid FOR NO KEY UPDATE
 `
 
 // Holds the person row for the whole deletion so two deletes cannot interleave.
+// NO KEY UPDATE, not UPDATE: a member adding an expense holds a key-share lock on
+// the group row and then takes one on this row through the payer foreign key.
+// A full row lock here, taken before the group locks, closes a wait cycle with
+// that add and Postgres kills one side with 40P01. NO KEY UPDATE still conflicts
+// with itself, so a second deletion waits.
 func (q *Queries) LockAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, lockAccount, id)
 	var id_2 pgtype.UUID
@@ -189,13 +194,14 @@ SELECT g.id
 FROM groups g
 JOIN group_members gm ON gm.group_id = g.id
 WHERE gm.user_id = $1::uuid
-  AND gm.removed_at IS NULL
 ORDER BY g.id
 FOR UPDATE OF g
 `
 
-// Locks the groups the person is in, in one order, so a join or an add waits for
-// the deletion: whoever gets the lock first decides whether the group is empty.
+// Locks every group the person is or ever was in, in one order, so a join or an
+// add waits for the deletion: whoever gets the lock first decides whether the
+// group is empty. The set matches ListPrivateGroupIDs, which does not care
+// whether the membership was removed.
 func (q *Queries) LockMemberGroups(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, lockMemberGroups, userID)
 	if err != nil {
@@ -261,18 +267,4 @@ func (q *Queries) MarkPersonDeleted(ctx context.Context, arg MarkPersonDeletedPa
 		&i.DeletedAt,
 	)
 	return i, err
-}
-
-const scrubActivitySubjectName = `-- name: ScrubActivitySubjectName :exec
-UPDATE activities
-SET payload = payload - 'subject_person_name'
-WHERE payload ->> 'subject_person_id' = $1::text
-`
-
-// The feed reads the subject's name from users, but rows written before this
-// change carry a copy in the payload. Drop the copy so the old name is gone from
-// the database and not only from the responses.
-func (q *Queries) ScrubActivitySubjectName(ctx context.Context, userID string) error {
-	_, err := q.db.Exec(ctx, scrubActivitySubjectName, userID)
-	return err
 }

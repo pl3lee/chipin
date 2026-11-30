@@ -311,16 +311,19 @@ func newActivityPayloadBody(item domainactivity.FeedItem) ActivityPayloadBody {
 		subject := persontransport.New(*item.SubjectPerson)
 		payload.SubjectPerson = &subject
 	case item.Payload.SubjectPersonID != nil:
-		// A claim deletes the placeholder row, so the payload keeps its name.
 		payload.SubjectPerson = &persontransport.Person{
 			ID:            item.Payload.SubjectPersonID.String(),
-			Name:          item.Payload.SubjectPersonName,
+			Name:          unknownPersonName,
 			IsPlaceholder: true,
 		}
 	}
 
 	return payload
 }
+
+// unknownPersonName is the word the clients fall back to when a person id has
+// no row left to read.
+const unknownPersonName = "Someone"
 
 type cursorBody struct {
 	CreatedAt string `json:"created_at"`
