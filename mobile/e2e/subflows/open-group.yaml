@@ -1,0 +1,15 @@
+appId: app.chipin.mobile
+---
+# Opens the group NAME from Home, through the Groups tab. VALUE is its balance.
+- tapOn: "(.*, )?Groups(, tab.*)?"
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 45000
+- runFlow:
+    file: open-row.yaml
+    env:
+      ROW: "group-row"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 30000
+- assertVisible: "${NAME}"

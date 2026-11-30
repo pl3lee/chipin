@@ -1,0 +1,13 @@
+appId: app.chipin.mobile
+---
+# Opens the editor from a group and types TITLE.
+- runFlow:
+    file: top.yaml
+    env:
+      TARGET: "Add expense"
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "What was it for?"
+    timeout: 30000
+- tapOn: "Description"
+- inputText: "${TITLE}"

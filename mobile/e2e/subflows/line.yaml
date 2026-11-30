@@ -1,0 +1,12 @@
+appId: app.chipin.mobile
+---
+# Finds the plain line ROW that shows NAME and VALUE together.
+- scrollUntilVisible:
+    element:
+      id: "${ROW}"
+      containsDescendants:
+        - text: "${NAME}"
+        - text: "${VALUE}"
+    direction: DOWN
+    speed: 60
+    timeout: 30000

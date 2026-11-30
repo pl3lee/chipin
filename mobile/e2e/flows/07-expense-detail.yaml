@@ -3,135 +3,227 @@ name: Expense detail - itemized lines, notes, comments, history, edit, delete an
 tags: [expenses]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Groups(, tab.*)?'
-- extendedWaitUntil:
-    visible: ".*Lisbon trip.*"
-    timeout: 45000
-- tapOn: ".*Lisbon trip.*"
-- extendedWaitUntil:
-    visible: ".*Lisbon trip.*"
-    timeout: 20000
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: ".*Taberna do Mar dinner.*"
-    direction: DOWN
-- tapOn: ".*Taberna do Mar dinner.*"
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Lisbon trip"
+      VALUE: "You are owed €127[.]73"
+- runFlow:
+    file: ../subflows/expense.yaml
+    env:
+      NAME: "Taberna do Mar dinner"
+      EFFECT: "You borrowed"
+      AMOUNT: "€17[.]16"
+- tapOn: "Taberna do Mar dinner(, .*)?"
 
 # The summary, payer, shares, itemized lines and notes of one expense.
 - extendedWaitUntil:
-    visible: ".*Taberna do Mar dinner.*"
+    visible: "Paid by"
     timeout: 20000
-- assertVisible: '.*€81.40.*'
-- assertVisible: "Paid by"
-- assertVisible: ".*Alex Chen.*"
-- assertVisible: "Split"
-- assertVisible: "Items"
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Tax and tip included in extras."
-    direction: DOWN
-- assertVisible: "Notes"
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "The seafood rice was the best meal of the trip."
-    direction: DOWN
-- assertVisible: "Comments"
+- assertVisible: "Taberna do Mar dinner"
+- assertVisible: "€81[.]40"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Alex Chen paid"
+      VALUE: "€81[.]40"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "You"
+      VALUE: "€17[.]16"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Sam Rivera"
+      VALUE: "€17[.]16"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Alex Chen"
+      VALUE: "€21[.]56"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Priya Nair"
+      VALUE: "€21[.]56"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Jordan Blake"
+      VALUE: "€3[.]96"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "item-line"
+      NAME: "Bacalhau a bras"
+      VALUE: "€24[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "item-line"
+      NAME: "Arroz de marisco"
+      VALUE: "€32[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "item-line"
+      NAME: "Vinho verde"
+      VALUE: "€18[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "item-line"
+      NAME: "Tax, tip & fees"
+      VALUE: "€7[.]40"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Tax and tip included in extras[.]"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "The seafood rice was the best meal of the trip[.]"
 
-# Adding a comment shows up in the thread straight away.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Add a comment"
-    direction: DOWN
+# A comment joins the thread, where its author can delete it.
+- assertNotVisible: "Delete comment"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Add a comment"
 - tapOn: "Add a comment"
 - inputText: "Split after the trip"
 - pressKey: Enter
-- extendedWaitUntil:
-    visible: "Split after the trip"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Delete comment"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Split after the trip"
 
 # The history timeline lists what happened to this expense.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Show history"
-    direction: DOWN
-- tapOn: "Show history"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Show history(, .)?"
+- tapOn: "Show history(, .)?"
 - extendedWaitUntil:
-    visible: "Hide history"
+    visible: "Hide history(, .)?"
     timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "You added Taberna do Mar dinner"
 
 # Delete offers Undo, which puts the expense back.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Delete"
 - tapOn: "Delete"
 - tapOn:
     text: "Delete"
-    below: "Balances update for everyone who shares it."
+    below: "Balances update for everyone who shares it[.]"
 - extendedWaitUntil:
     visible: "Expense deleted"
     timeout: 20000
 - tapOn: "Undo"
 - extendedWaitUntil:
-    visible: ".*Taberna do Mar dinner.*"
+    visible: "More group actions"
     timeout: 20000
-- tapOn: ".*Taberna do Mar dinner.*"
+- runFlow:
+    file: ../subflows/expense.yaml
+    env:
+      NAME: "Taberna do Mar dinner"
+      EFFECT: "You borrowed"
+      AMOUNT: "€17[.]16"
+- tapOn: "Taberna do Mar dinner(, .*)?"
 - extendedWaitUntil:
     visible: "Paid by"
     timeout: 20000
-- assertNotVisible: "This expense was deleted"
+- assertNotVisible: "This expense is in the bin[.]"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Show history(, .)?"
+- tapOn: "Show history(, .)?"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "You restored Taberna do Mar dinner"
 - runFlow: ../subflows/back.yaml
 
 # Two payers are listed with what each of them paid.
 - extendedWaitUntil:
-    visible: ".*Taberna do Mar dinner.*"
+    visible: "More group actions"
     timeout: 20000
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: ".*Time Out Market lunch.*"
-    direction: DOWN
-- tapOn: ".*Time Out Market lunch.*"
+- runFlow:
+    file: ../subflows/expense.yaml
+    env:
+      NAME: "Time Out Market lunch"
+      EFFECT: "You lent"
+      AMOUNT: "€33[.]08"
+- tapOn: "Time Out Market lunch(, .*)?"
 - extendedWaitUntil:
-    visible: ".*Time Out Market lunch.*"
+    visible: "Paid by"
     timeout: 20000
-- assertVisible: "Paid by"
-- assertVisible: '.*€50.00.*'
-- assertVisible: '.*€34.60.*'
+- assertVisible: "Time Out Market lunch"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "You paid"
+      VALUE: "€50[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Sam Rivera paid"
+      VALUE: "€34[.]60"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "person-line"
+      NAME: "Sam Rivera"
+      VALUE: "€16[.]92"
 
 # Edit moves the expense to yesterday, and the detail screen follows.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Edit"
-    direction: DOWN
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Edit"
 - tapOn: "Edit"
 - extendedWaitUntil:
     visible: "Edit expense"
     timeout: 20000
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Yesterday"
-    direction: DOWN
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Yesterday"
 - tapOn: "Yesterday"
-- repeat:
-    times: 6
-    commands:
-      - swipe:
-          start: "50%, 80%"
-          end: "50%, 20%"
-          duration: 300
+- evalScript: '${output.yesterday = new Date(Date.now() - 86400000).toDateString().slice(4).replace(" 0", " ").replace(/ (\d+)$/, ", $1")}'
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: '.*edited.*'
+    visible: "${output.yesterday} · Lisbon trip"
     timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Added by .* · edited"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Show history(, .)?"
+- tapOn: "Show history(, .)?"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "You changed date"

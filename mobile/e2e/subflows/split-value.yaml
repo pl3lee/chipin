@@ -1,0 +1,14 @@
+appId: app.chipin.mobile
+---
+# Types VALUE as NAME's split value. The tap lands at the end of the
+# right-aligned text so eraseText clears all of it.
+- runFlow:
+    file: down.yaml
+    env:
+      TARGET: "${NAME} split value"
+- tapOn:
+    text: "${NAME} split value"
+    point: "90%,50%"
+- eraseText: 10
+- inputText: "${VALUE}"
+- pressKey: Enter

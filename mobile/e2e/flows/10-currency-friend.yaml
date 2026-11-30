@@ -3,45 +3,69 @@ name: Convert a friend's direct balance
 tags: [currency]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Friends(, tab.*)?'
+- tapOn: "(.*, )?Friends(, tab.*)?"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Alex Chen"
+      VALUE: "you are owed CA[$]200[.]00"
 - extendedWaitUntil:
-    visible: ".*Alex Chen.*"
-    timeout: 45000
-- tapOn: ".*Alex Chen.*"
-- extendedWaitUntil:
-    visible: ".*Alex Chen.*"
+    visible: "Alex owes you CA[$]200[.]00 and Alex owes you €127[.]73 and you owe Alex [$]780[.]31"
     timeout: 20000
-- assertVisible: '.*CA\$200.00.*'
-- assertVisible: '.*€127.73.*'
+- assertVisible: "Direct: owes you CA[$]200[.]00"
 
 # The direct balance converts to the default currency of the person converting.
 - tapOn: "More actions"
-- tapOn: "Convert direct balance to one currency"
+- tapOn: "([-], )?Convert direct balance to one currency"
 - extendedWaitUntil:
-    visible: "Convert balances"
+    visible: "After converting"
     timeout: 20000
-- assertVisible: "After converting"
-- assertVisible: "becomes"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "conversion-leg"
+      NAME: "You"
+      VALUE: "CA[$]200[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "conversion-leg"
+      NAME: "You"
+      VALUE: "[$]160[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "conversion-leg"
+      NAME: "Alex Chen"
+      VALUE: "-CA[$]200[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "conversion-leg"
+      NAME: "Alex Chen"
+      VALUE: "-[$]160[.]00"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
     visible: "Balances are in USD"
     timeout: 20000
+- assertVisible: "Every balance in this friendship now reads in USD[.]"
 - tapOn: "Done"
-- extendedWaitUntil:
-    visible: ".*Alex Chen.*"
-    timeout: 20000
 
-# The balances and the rows that held them now read in USD.
-- assertVisible: '.*\$460\.65.*'
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: '.*Converted to USD.*'
-    direction: DOWN
-- tapOn: '.*Converted to USD.*'
+# The direct balance now reads in USD and nets with the USD one.
 - extendedWaitUntil:
-    visible: "Converted to USD"
+    visible: "Direct: owes you [$]160[.]00"
     timeout: 20000
+- assertVisible: "Alex owes you €127[.]73 and you owe Alex [$]620[.]31"
+- assertNotVisible: ".*CA[$]200[.]00.*"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Converted to USD(, .*)?"
+- tapOn: "Converted to USD(, .*)?"
+- extendedWaitUntil:
+    visible: "Undo conversion"
+    timeout: 20000
+- assertVisible: "Converted to USD"
 - assertVisible: "Direct with Alex Chen"
 - assertVisible: "Rates of Jan 15, 2026"

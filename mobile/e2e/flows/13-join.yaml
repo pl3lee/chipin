@@ -10,34 +10,49 @@ tags: [join]
 # iOS asks before it hands a link to an app.
 - runFlow:
     when:
-      visible: 'Open in .ChipIn.?'
+      platform: iOS
     commands:
-      - tapOn: "Open"
+      - extendedWaitUntil:
+          visible: "(Open in .ChipIn.[?]|Join Sunday suppers)"
+          timeout: 30000
+      - runFlow:
+          when:
+            visible: "Open in .ChipIn.[?]"
+          commands:
+            - tapOn: "Open"
 - extendedWaitUntil:
-    visible: ".*Join Sunday suppers.*"
+    visible: "Join Sunday suppers"
     timeout: 30000
-- assertVisible: "You are already a member of Sunday suppers."
-- assertVisible: "Open Sunday suppers"
+- assertVisible: "5 members"
+- assertVisible: "You are already a member of Sunday suppers[.]"
 - tapOn: "Open Sunday suppers"
 - extendedWaitUntil:
-    visible: ".*Sunday suppers.*"
+    visible: "More group actions"
     timeout: 20000
-- assertVisible: "Add expense"
+- assertVisible: "Sunday suppers"
+- assertVisible: "You owe Sam Rivera [$]386[.]21"
 
 # Pasting the token by hand lands on the same screen.
 - runFlow: ../subflows/back.yaml
-- tapOn: '(.*, )?Groups(, tab.*)?'
+- tapOn: "(.*, )?Groups(, tab.*)?"
 - extendedWaitUntil:
-    visible: ".*Lisbon trip.*"
+    visible: "New group"
     timeout: 45000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Join a group"
 - tapOn: "Join a group"
 - extendedWaitUntil:
-    visible: "Paste the invite link."
+    visible: "Paste the invite link[.]"
     timeout: 20000
 - tapOn:
     id: "Invite link or token"
 - inputText: "${INVITE_TOKEN}"
-- tapOn: "Continue"
+- pressKey: Enter
+- tapOn:
+    text: "Continue"
+    optional: true
 - extendedWaitUntil:
-    visible: "You are already a member of Sunday suppers."
+    visible: "You are already a member of Sunday suppers[.]"
     timeout: 20000

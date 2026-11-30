@@ -3,109 +3,168 @@ name: Groups list, create a group and delete it
 tags: [groups]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Groups(, tab.*)?'
-- extendedWaitUntil:
-    visible: ".*Lisbon trip.*"
-    timeout: 45000
-
-- extendedWaitUntil:
-    visible: ".*Lisbon trip.*"
-    timeout: 20000
-- assertVisible: ".*Maple Street.*"
-- assertVisible: ".*Sunday suppers.*"
-- assertVisible: '.*€127\.73.*'
-- assertVisible: '.*\$780\.31.*'
-- assertVisible: '.*\$386\.21.*'
-
-# A new group: name, kind, a placeholder member and a weighted default split.
-- tapOn: "New group"
+- tapOn: "(.*, )?Groups(, tab.*)?"
 - extendedWaitUntil:
     visible: "New group"
+    timeout: 45000
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Lisbon trip"
+      VALUE: "You are owed €127[.]73"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Maple Street"
+      VALUE: "You owe [$]780[.]31"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Sunday suppers"
+      VALUE: "You owe [$]386[.]21"
+
+# A new group: name, kind, a placeholder member and a weighted default split.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "New group"
+- tapOn: "New group"
+- extendedWaitUntil:
+    visible: "Create group|Search people to add to the group"
     timeout: 20000
 - tapOn:
     id: "Name"
 - inputText: "Beach house"
+- pressKey: Enter
 - tapOn: "Trip"
 - assertVisible: "Travel, holidays and weekends away"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Search people to add to the group"
 - tapOn: "Search people to add to the group"
 - inputText: "Zoe"
+- pressKey: Enter
 - extendedWaitUntil:
-    visible: ".*new placeholder.*"
+    visible: "(., )?Add Zoe.*"
     timeout: 20000
-- tapOn: ".*new placeholder.*"
-- assertVisible: "Remove Zoe"
-- hideKeyboard
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Weighted"
-    direction: DOWN
+- tapOn: "(., )?Add Zoe.*"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Remove Zoe"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Weighted"
 - tapOn: "Weighted"
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Default weight for Zoe"
-    direction: DOWN
-- tapOn: "Default weight for Zoe"
-- eraseText: 3
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Default weight for Zoe"
+- tapOn:
+    text: "Default weight for Zoe"
+    point: "90%,50%"
+- eraseText: 5
 - inputText: "3"
-- hideKeyboard
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Simplify debts"
-    direction: DOWN
-- assertVisible: "Simplify debts"
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Create group"
-    direction: DOWN
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Create group"
 - tapOn: "Create group"
 
 # Creating a group lands on the group's own screen.
 - extendedWaitUntil:
-    visible: ".*Beach house.*"
+    visible: "More group actions"
     timeout: 30000
+- assertVisible: "Beach house"
 - assertVisible: "Trip · 2 people"
-- assertVisible: "No expenses yet."
-- assertVisible: "You're settled up in this group."
+- assertVisible: "You.re settled up in this group[.]"
+- assertVisible: "No expenses yet[.]"
+
+# A new expense starts with the weights the group was created with.
 - tapOn: "Add expense"
 - extendedWaitUntil:
-    visible: "Add expense"
+    visible: "What was it for[?]"
     timeout: 20000
 - assertVisible: "Beach house · 2 people"
+- tapOn: "Amount in USD"
+- inputText: "40"
+- pressKey: Enter
+- tapOn: "\\s*by shares"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Total weight 4"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "split-row"
+      NAME: "You"
+      VALUE: "[$]10[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "split-row"
+      NAME: "Zoe"
+      VALUE: "[$]30[.]00"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Cancel"
 - tapOn: "Cancel"
+- tapOn:
+    text: "Discard"
+    below: "Your changes will be lost[.]"
 
 # Delete it again, which needs every balance at zero.
-- runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Groups"
+    visible: "More group actions"
     timeout: 20000
-- tapOn: ".*Beach house.*"
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Beach house"
+      VALUE: "Settled up"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Beach house"
+      VALUE: "Settled up"
 - extendedWaitUntil:
-    visible: ".*Beach house.*"
+    visible: "More group actions"
     timeout: 20000
 - tapOn: "More group actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
     timeout: 20000
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Delete group"
-    direction: DOWN
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Delete group"
 - tapOn: "Delete group"
 - tapOn:
     text: "Delete group"
-    below: "Every expense, comment and receipt in this group is removed. This cannot be undone."
+    below: "Every expense, comment and receipt in this group is removed[.] This cannot be undone[.]"
 - extendedWaitUntil:
-    visible: "Groups"
+    visible: "New group"
     timeout: 20000
-- assertNotVisible: ".*Beach house.*"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Lisbon trip"
+      VALUE: "You are owed €127[.]73"
+- runFlow:
+    file: ../subflows/no-row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Beach house"

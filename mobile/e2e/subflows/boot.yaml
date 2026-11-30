@@ -15,11 +15,8 @@ appId: app.chipin.mobile
       visible: "This server signs you in for local development."
     commands:
       - tapOn: "Continue"
-- extendedWaitUntil:
-    visible: "Home"
-    timeout: 30000
 # Home renders before its balances arrive on a slow simulator, so every flow
-# waits for the headline rather than racing it.
+# waits for the seeded headline rather than racing it.
 - extendedWaitUntil:
-    visible: ".*Overall.*"
-    timeout: 45000
+    visible: '(.*, )?Overall, you owe \$741\.86(, .*)?'
+    timeout: 60000

@@ -5,27 +5,34 @@ tags: [dark]
 - runFlow: ../subflows/boot.yaml
 
 # Home in dark appearance.
-- assertVisible: "Home"
-- assertVisible: '.*Overall, you.*'
-- assertVisible: ".*Alex Chen.*"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Alex Chen"
+      VALUE: "you owe [$]780[.]31"
 - takeScreenshot: dark-home
 
 # A group in dark appearance.
-- tapOn: '(.*, )?Groups(, tab.*)?'
-- extendedWaitUntil:
-    visible: ".*Lisbon trip.*"
-    timeout: 45000
-- tapOn: ".*Lisbon trip.*"
-- extendedWaitUntil:
-    visible: ".*Lisbon trip.*"
-    timeout: 20000
-- assertVisible: "Add expense"
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Lisbon trip"
+      VALUE: "You are owed €127[.]73"
+- assertVisible: "Alex Chen owes you €127[.]73"
 - takeScreenshot: dark-group
 
 # An expense detail in dark appearance.
-- tapOn: ".*Uber to the airport.*"
+- runFlow:
+    file: ../subflows/expense.yaml
+    env:
+      NAME: "Uber to the airport"
+      EFFECT: "You lent"
+      AMOUNT: "€14[.]80"
+- tapOn: "Uber to the airport(, .*)?"
 - extendedWaitUntil:
-    visible: ".*Uber to the airport.*"
+    visible: "Paid by"
     timeout: 20000
-- assertVisible: "Paid by"
+- assertVisible: "Uber to the airport"
+- assertVisible: "€18[.]50"
 - takeScreenshot: dark-expense

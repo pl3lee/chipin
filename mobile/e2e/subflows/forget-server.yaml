@@ -4,9 +4,10 @@ appId: app.chipin.mobile
 - tapOn: '(.*, )?Settings(, tab.*)?'
 - scrollUntilVisible:
     element:
-      text: "Change server"
+      text: "Change server(, .)?"
     direction: DOWN
-- tapOn: "Change server"
+    centerElement: true
+- tapOn: "Change server(, .)?"
 - tapOn:
     text: "Change server"
     below: "You will be signed out and this device will forget the server."

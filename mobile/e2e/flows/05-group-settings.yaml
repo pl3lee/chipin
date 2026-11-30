@@ -3,130 +3,106 @@ name: Group settings - rename, kind, currency, split, members, invite, archive
 tags: [groups]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Groups(, tab.*)?'
-- extendedWaitUntil:
-    visible: ".*Lisbon trip.*"
-    timeout: 45000
-- tapOn: ".*Sunday suppers.*"
-- extendedWaitUntil:
-    visible: ".*Sunday suppers.*"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Sunday suppers"
+      VALUE: "You owe [$]386[.]21"
 - tapOn: "More group actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
     timeout: 20000
 
-# Rename the group, change its kind and its default currency.
+# Rename the group, change its kind and its default currency, in one save.
 - tapOn:
     id: "Name"
 - eraseText: 60
 - eraseText: 60
 - inputText: "Sunday dinners"
 - pressKey: Enter
-# Typing can leave the card scrolled under the keyboard, so go back to its top
-# before looking for the button.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Group details"
-    direction: UP
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Save changes"
-    direction: DOWN
-- tapOn: "Save changes"
-- extendedWaitUntil:
-    visible: "Group updated."
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Couple"
 - tapOn: "Couple"
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Save changes"
-    direction: DOWN
-- tapOn: "Save changes"
-- extendedWaitUntil:
-    visible: "Group updated."
-    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Default currency: USD US Dollar"
 - tapOn: "Default currency: USD US Dollar"
 - extendedWaitUntil:
     visible: "Search currencies"
     timeout: 20000
-- tapOn: "EUR"
-- assertVisible: "Default currency: EUR Euro"
+- tapOn: "EUR(, Euro)?"
+- extendedWaitUntil:
+    visible: "Default currency: EUR Euro"
+    timeout: 20000
 - scrollUntilVisible:
-    centerElement: true
-    speed: 80
     element:
       text: "Save changes"
     direction: DOWN
+    speed: 40
+    timeout: 30000
 - tapOn: "Save changes"
 - extendedWaitUntil:
-    visible: "Group updated."
+    visible: "Group updated[.]"
     timeout: 20000
 
 # The default split: a weight per member, saved for every new expense.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Default weight for Sam Rivera"
-    direction: DOWN
-- tapOn: "Default weight for Sam Rivera"
-- eraseText: 3
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Weighted"
+- tapOn: "Weighted"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Default weight for Sam Rivera"
+- tapOn:
+    text: "Default weight for Sam Rivera"
+    point: "90%,50%"
+- eraseText: 5
 - inputText: "2"
-- hideKeyboard
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Save weights"
-    direction: DOWN
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Save weights"
 - tapOn: "Save weights"
 - extendedWaitUntil:
-    visible: "Default split weights saved."
+    visible: "Default split weights saved[.]"
     timeout: 20000
 
 # Simplify debts is a switch with the rule explained under it.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Simplify debts"
-    direction: UP
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Simplify debts"
 - tapOn: "Simplify debts"
 - extendedWaitUntil:
-    visible: "Each expense creates a debt back to whoever paid it, so you may see more, smaller transfers."
+    visible: "Each expense creates a debt back to whoever paid it, so you may see more, smaller transfers[.]"
     timeout: 20000
 - tapOn: "Simplify debts"
 - extendedWaitUntil:
-    visible: "ChipIn nets everyone's balances across the group, so the debts list shows the fewest payments that settle everyone."
+    visible: "ChipIn nets everyone.s balances across the group, so the debts list shows the fewest payments that settle everyone[.]"
     timeout: 20000
 
-# Members: the roster is here, and a placeholder can be added by name alone.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Search people to add to the group"
-    direction: DOWN
+# Members: a person can be added from here.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Search people to add to the group"
 - assertVisible: "Add a member"
 
-# The invite link can be copied, and it opens the platform share sheet.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Invite link"
-    direction: DOWN
+# The invite link can be copied.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Copy"
 - tapOn: "Copy"
 - extendedWaitUntil:
-    visible: "Invite link copied."
+    visible: "Invite link copied[.]"
     timeout: 20000
 
 # Sharing hands the link to the platform sheet, which Maestro can only drive
@@ -134,7 +110,7 @@ tags: [groups]
 - tapOn: "Share"
 - runFlow:
     when:
-      true: ${PLATFORM == "android"}
+      platform: Android
     commands:
       - extendedWaitUntil:
           visible: "Sharing text"
@@ -142,10 +118,11 @@ tags: [groups]
       - pressKey: BACK
 - runFlow:
     when:
-      true: ${PLATFORM == "ios"}
+      platform: iOS
     commands:
       - extendedWaitUntil:
-          visible: '.*(Copy|AirDrop|Messages|Notes).*'
+          visible:
+            id: "UIActivityContentView|ActivityListView"
           timeout: 30000
       - tapOn:
           point: "50%,6%"
@@ -153,32 +130,78 @@ tags: [groups]
     visible: "Rotate link"
     timeout: 30000
 
+# The group screen carries every saved value.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 20000
+- assertVisible: "Sunday dinners"
+- assertVisible: "Couple · 5 people"
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "What was it for[?]"
+    timeout: 20000
+- tapOn: "Amount in EUR"
+- inputText: "60"
+- pressKey: Enter
+- tapOn: "\\s*by shares"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Total weight 6"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "split-row"
+      NAME: "Sam Rivera"
+      VALUE: "€20[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "split-row"
+      NAME: "Grandma"
+      VALUE: "€10[.]00"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Cancel"
+- tapOn: "Cancel"
+- tapOn:
+    text: "Discard"
+    below: "Your changes will be lost[.]"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 20000
+
 # Archiving hides the group without losing anything.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Archive group"
-    direction: DOWN
+- tapOn: "More group actions"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Group details"
+    timeout: 20000
+- assertNotVisible: "This group is archived"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Archive group"
 - tapOn: "Archive group"
-# The banner lands at the top of the screen, so go back up to read it.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "This group is archived"
-    direction: UP
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Unarchive group"
-    direction: DOWN
+- extendedWaitUntil:
+    visible: "Unarchive group"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "This group is archived"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Unarchive group"
 - tapOn: "Unarchive group"
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Group details"
-    direction: UP
+- extendedWaitUntil:
+    visible: "Archive group"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Group details"
 - assertNotVisible: "This group is archived"

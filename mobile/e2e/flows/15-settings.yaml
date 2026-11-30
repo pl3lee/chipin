@@ -3,121 +3,170 @@ name: Settings - profile, recurring, export share sheet, agent keys, server
 tags: [settings]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Settings(, tab.*)?'
+- tapOn: "(.*, )?Settings(, tab.*)?"
 - extendedWaitUntil:
-    visible: ".*Dev User.*"
+    visible: "(Dev User|Dev User, .*)"
     timeout: 45000
 
 # Profile: the name and the default currency every new expense starts in.
-- tapOn: ".*Dev User.*"
+- tapOn: "(Dev User|Dev User, .*)"
 - extendedWaitUntil:
-    visible: "Profile"
+    visible: "Save changes|Everything is saved[.]"
     timeout: 20000
 - tapOn:
     id: "Name"
 - eraseText: 60
 - eraseText: 60
 - inputText: "Dev Person"
+- pressKey: Enter
 - tapOn: "Default currency: USD US Dollar"
 - extendedWaitUntil:
     visible: "Search currencies"
     timeout: 20000
+- tapOn: "Search currencies"
 - inputText: "EUR"
-- tapOn: "EUR"
+- pressKey: Enter
+- tapOn: "EUR(, Euro)?"
+- extendedWaitUntil:
+    visible: "Default currency: EUR Euro"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Save changes"
 - tapOn: "Save changes"
 - extendedWaitUntil:
-    visible: "Profile updated."
+    visible: "Profile updated[.]"
     timeout: 20000
 - runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "(Dev Person|Dev Person, .*)"
+    timeout: 20000
+- assertNotVisible: "(Dev User|Dev User, .*)"
 
 # Recurring schedules can be stopped.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Recurring expenses"
-    direction: DOWN
-- tapOn: "Recurring expenses"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Recurring expenses(, .*)?"
+- tapOn: "Recurring expenses(, .*)?"
 - extendedWaitUntil:
-    visible: "Rent"
+    visible: "Stop repeating Rent"
     timeout: 20000
+- assertVisible: "(.*, )?[$]2,400[.]00(, .*)?"
 - tapOn: "Stop repeating Rent"
 - tapOn:
     text: "Stop"
-    below: '"Rent" stays. It just stops repeating.'
+    below: "\"Rent\" stays[.] It just stops repeating[.]"
 - extendedWaitUntil:
-    visible: 'Stopped repeating "Rent".'
+    visible: "Stopped repeating \"Rent\"[.]"
     timeout: 20000
+- extendedWaitUntil:
+    visible: "(Nothing repeats yet|Nothing repeats yet, .*)"
+    timeout: 20000
+- assertNotVisible: "Stop repeating Rent"
 - runFlow: ../subflows/back.yaml
 
 # Export opens the platform share sheet with the CSV.
-- tapOn: "Import & export"
-- extendedWaitUntil:
-    visible: "Export"
-    timeout: 20000
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Export CSV"
-    direction: DOWN
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Import & export(, .*)?"
+- tapOn: "Import & export(, .*)?"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Export CSV"
 - tapOn: "Export CSV"
-- extendedWaitUntil:
-    visible: ".*(Copy|AirDrop|Share with|Nearby Share).*"
-    timeout: 30000
 - runFlow:
     when:
-      true: ${PLATFORM == "android"}
+      platform: Android
     commands:
+      - extendedWaitUntil:
+          visible: ".*[.]csv.*"
+          timeout: 30000
       - pressKey: BACK
 - runFlow:
     when:
-      true: ${PLATFORM == "ios"}
+      platform: iOS
     commands:
-      - tapOn: "Close"
+      - extendedWaitUntil:
+          visible: "chipin.*"
+          timeout: 30000
+      - tapOn:
+          point: "50%,6%"
 - extendedWaitUntil:
-    visible: "Export"
+    visible: "Export CSV"
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 
 # Agent connections: create a key, rename it, revoke it.
-- tapOn: "Agents & API keys"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Agents & API keys(, .*)?"
+- tapOn: "Agents & API keys(, .*)?"
 - extendedWaitUntil:
     visible: "Agent connections"
     timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "New key name"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "New key name"
 - inputText: "Claude Code"
-- tapOn: "Create key"
+- pressKey: Enter
+- tapOn:
+    text: "Create key"
+    optional: true
 - extendedWaitUntil:
     visible: "Save this API key now"
     timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Done"
 - tapOn: "Done"
 - extendedWaitUntil:
-    visible: "Claude Code"
+    notVisible: "Save this API key now"
     timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Rename Claude Code"
 - tapOn: "Rename Claude Code"
 - tapOn:
     id: "Name for Claude Code"
 - eraseText: 60
-- eraseText: 60
 - inputText: "Agent key"
 - pressKey: Enter
-- tapOn: "Save"
+- tapOn:
+    text: "Save"
+    optional: true
 - extendedWaitUntil:
-    visible: "Agent key"
+    visible: "Revoke Agent key"
     timeout: 20000
+- assertNotVisible: "Revoke Claude Code"
 - tapOn: "Revoke Agent key"
 - tapOn:
     text: "Revoke"
-    below: "Agent key stops working straight away. This cannot be undone."
+    below: "Agent key stops working straight away[.] This cannot be undone[.]"
 - extendedWaitUntil:
-    notVisible: "Agent key"
+    notVisible: "Revoke Agent key"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "No agent connections yet[.]"
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 
 # The server line shows the origin the app is connected to.
-- extendedWaitUntil:
-    visible: "Change server"
-    timeout: 20000
-- assertVisible: '.*:\d+.*'
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Change server(, .)?"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "(.*, )?${SERVER_URL}(, .*)?"

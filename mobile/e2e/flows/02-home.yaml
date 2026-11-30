@@ -6,56 +6,118 @@ tags: [home]
 
 # TWD has no rate at the primary provider, so the fallback provider's rate is
 # what lets the headline show one total instead of a sentence per currency.
-- assertVisible: '.*Overall, you owe \$741\.86.*'
-- assertVisible: '.*You owe \$1,166\.52 · you.re owed \$424\.66.*'
-- assertVisible: '.*Converted at rates of Jan 15, 2026.*'
+- assertVisible: "Overall, you owe [$]741[.]86"
+- assertVisible: "You owe [$]1,166[.]52 · you.re owed [$]424[.]66"
+- assertVisible: ".*Converted at rates of Jan 15, 2026.*"
 
-# Every friend with a balance, largest first, in each currency they hold.
-- assertVisible: ".*Alex Chen.*"
-- assertVisible: ".*Sam Rivera.*"
-- assertVisible: ".*Priya Nair.*"
-- assertVisible: ".*Jordan Blake.*"
-- assertVisible: '.*CA\$200\.00.*'
-- assertVisible: '.*127\.73.*'
-- assertVisible: '.*780\.31.*'
-- assertVisible: '.*THB.600\.00.*'
-- assertVisible: '.*NT\$480\.00.*'
-
-# A row says which groups the balance came from.
-- assertVisible: '.*via Maple Street.*'
+# Every friend with a balance, in each currency they hold and the groups it
+# came from.
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Alex Chen"
+      VALUE: "owes you CA[$]200[.]00"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Alex Chen"
+      VALUE: "owes you €127[.]73"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Alex Chen"
+      VALUE: "you owe [$]780[.]31"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Alex Chen"
+      VALUE: "via .*Maple Street.*"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Sam Rivera"
+      VALUE: "owes you THB.600[.]00"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Sam Rivera"
+      VALUE: "you owe [$]386[.]21"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Jordan Blake"
+      VALUE: "owes you [$]60[.]00"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Priya Nair"
+      VALUE: "owes you ¥2,400"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Priya Nair"
+      VALUE: "owes you NT[$]480[.]00"
 
 # The settle-up suggestion on a row opens that friend's suggestion.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Settle up with Alex Chen"
 - tapOn: "Settle up with Alex Chen"
 - extendedWaitUntil:
-    visible: "Settle up"
+    visible: "Record a manual payment"
     timeout: 20000
-- assertVisible: '.*780\.31.*'
-- assertVisible: ".*Maple Street.*"
-- assertVisible: "Record a manual payment"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "suggestion-row"
+      NAME: "You owe Alex Chen [$]780[.]31"
+      VALUE: "Maple Street"
+- runFlow:
+    file: ../subflows/no-row.yaml
+    env:
+      ROW: "suggestion-row"
+      NAME: "You owe Sam Rivera [$]386[.]21"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Home"
+    visible: "Overall, you owe [$]741[.]86"
     timeout: 20000
 
 # A row opens the person behind it.
-- tapOn: ".*Alex Chen.*"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Alex Chen"
+      VALUE: "you owe [$]780[.]31"
 - extendedWaitUntil:
-    visible: "Settle up"
+    visible: "Alex owes you CA[$]200[.]00 and Alex owes you €127[.]73 and you owe Alex [$]780[.]31"
     timeout: 20000
-- assertVisible: '.*Alex owes you CA\$200\.00.*'
-- assertVisible: '.*you owe Alex \$780\.31.*'
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Home"
+    visible: "Overall, you owe [$]741[.]86"
     timeout: 20000
 
 # Settled friends stay behind a link.
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Show 1 settled friend"
-    direction: DOWN
+- assertNotVisible: "(Grandma|Grandma, .*)"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Show 1 settled friend"
 - tapOn: "Show 1 settled friend"
-- assertVisible: ".*Grandma.*"
-- assertVisible: "Hide settled friends"
+- extendedWaitUntil:
+    visible: "Hide settled friends"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "(Grandma|Grandma, .*)"

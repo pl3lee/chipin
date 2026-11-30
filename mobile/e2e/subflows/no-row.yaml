@@ -1,0 +1,22 @@
+appId: app.chipin.mobile
+---
+# Waits until no row ROW carries NAME.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          notVisible:
+            id: "${ROW}"
+            text: "${NAME}(, .*)?"
+          timeout: 20000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          notVisible:
+            id: "${ROW}"
+            containsDescendants:
+              - text: "${NAME}"
+          timeout: 20000

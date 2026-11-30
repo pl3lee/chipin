@@ -1,0 +1,9 @@
+appId: app.chipin.mobile
+---
+# Scrolls up until TARGET is in view.
+- scrollUntilVisible:
+    element:
+      text: "${TARGET}"
+    direction: UP
+    speed: 60
+    timeout: 30000

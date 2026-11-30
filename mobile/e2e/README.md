@@ -56,9 +56,17 @@ getchipin.app. A local run without that variable types the address instead;
 
 Android and iOS expose the same React Native views differently: a tappable row
 is one merged accessibility label on iOS ("Lisbon trip, 5 people, You are owed
-€127.73") and separate text nodes on Android. Assertions on a row therefore
-match it as a regex (`.*Lisbon trip.*`), and anything that must not drift — an
-amount, a name — stays spelled out inside that regex.
+€127.73") and separate text nodes on Android. An assertion on a row goes through
+`subflows/row.yaml` (or `open-row.yaml`, `expense.yaml`, `line.yaml` and
+`no-row.yaml`), which names the row by its `testID` and requires the person and
+the amount in the same row. A bare amount or name elsewhere on the screen does
+not satisfy it. Write `[$]` and `[.]` in those values: they are regexes.
+
+A row's name also stays in the list under a pushed screen, so wait for something
+only the new screen has (`More group actions`, `Paid by`) after opening it.
+
+Each flow runs once. There is no retry: a flow that passes on a second try has a
+cause to find.
 
 ### Not covered, and why
 

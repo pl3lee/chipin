@@ -1,0 +1,29 @@
+appId: app.chipin.mobile
+---
+# Finds the expense row NAME with its effect on the signed-in person, such as
+# "You lent" and the amount.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "expense-row"
+            text: "${NAME}, (.*, )?${EFFECT}, ${AMOUNT}(, .*)?"
+          direction: DOWN
+          speed: 60
+          timeout: 30000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "expense-row"
+            containsDescendants:
+              - text: "${NAME}"
+              - text: "${EFFECT}"
+              - text: "${AMOUNT}"
+          direction: DOWN
+          speed: 60
+          timeout: 30000

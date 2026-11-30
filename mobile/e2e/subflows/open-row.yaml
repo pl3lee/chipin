@@ -1,0 +1,20 @@
+appId: app.chipin.mobile
+---
+# Taps the row ROW that shows NAME and VALUE together.
+- runFlow: row.yaml
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: "${ROW}"
+          text: "${NAME}, (.*, )?${VALUE}(, .*)?"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          id: "${ROW}"
+          containsDescendants:
+            - text: "${NAME}"
+            - text: "${VALUE}"

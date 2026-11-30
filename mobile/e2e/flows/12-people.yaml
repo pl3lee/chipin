@@ -3,21 +3,46 @@ name: Friends - add, detail, settle up by suggestion and manually, remind, remov
 tags: [people]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Friends(, tab.*)?'
+- tapOn: "(.*, )?Friends(, tab.*)?"
 - extendedWaitUntil:
-    visible: ".*Alex Chen.*"
+    visible: "Add friend"
     timeout: 45000
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Alex Chen"
+      VALUE: "you are owed €127[.]73"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Grandma"
+      VALUE: "settled up"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Jordan Blake"
+      VALUE: "you are owed [$]60[.]00"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Priya Nair"
+      VALUE: "you are owed ¥2,400"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Sam Rivera"
+      VALUE: "you owe [$]386[.]21"
 
-- extendedWaitUntil:
-    visible: ".*Alex Chen.*"
-    timeout: 20000
-- assertVisible: ".*Sam Rivera.*"
-- assertVisible: ".*Priya Nair.*"
-- assertVisible: ".*Jordan Blake.*"
-- assertVisible: ".*Grandma.*"
-- assertVisible: "settled up"
-
-# A friend added by email is a real person, not a placeholder.
+# A friend added by email keeps the address.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
 - tapOn: "Add friend"
 - extendedWaitUntil:
     visible: "Add a friend"
@@ -27,7 +52,7 @@ tags: [people]
 - inputText: "Quinn Park"
 - pressKey: Enter
 - tapOn:
-    id: 'Email \(optional\)'
+    id: "Email \\(optional\\)"
 - inputText: "quinn@example.com"
 - pressKey: Enter
 - tapOn: "Add friend"
@@ -35,11 +60,18 @@ tags: [people]
     visible: "Friend added"
     timeout: 20000
 - tapOn: "OK"
-- extendedWaitUntil:
-    visible: ".*Quinn Park.*"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Quinn Park"
+      VALUE: "quinn@example[.]com"
 
 # A friend added by name only is a placeholder who can claim their account later.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
 - tapOn: "Add friend"
 - extendedWaitUntil:
     visible: "Add a friend"
@@ -53,50 +85,77 @@ tags: [people]
     visible: "Friend added"
     timeout: 20000
 - tapOn: "OK"
-- extendedWaitUntil:
-    visible: ".*Nana.*"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Nana"
+      VALUE: "Not signed up yet"
 
 # The friend detail explains the balance and shares no expenses yet.
-- tapOn: ".*Quinn Park.*"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Quinn Park"
+      VALUE: "settled up"
 - extendedWaitUntil:
-    visible: "No expenses with Quinn yet."
+    visible: "No expenses with Quinn yet[.]"
     timeout: 20000
-- assertVisible: "You're all settled up with Quinn."
+- assertVisible: "You.re all settled up with Quinn[.]"
 - runFlow: ../subflows/back.yaml
 
 # Reminders go through the friend's menu.
-- tapOn: ".*Sam Rivera.*"
 - extendedWaitUntil:
-    visible: ".*Sam Rivera.*"
+    visible: "Add friend"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Sam Rivera"
+      VALUE: "you owe [$]386[.]21"
+- extendedWaitUntil:
+    visible: "Sam owes you THB.600[.]00 and you owe Sam [$]386[.]21"
     timeout: 20000
 - tapOn: "More actions"
-- tapOn: "Remind"
+- tapOn: "([-], )?Remind"
 - extendedWaitUntil:
     visible: "Reminder sent"
     timeout: 20000
+- assertVisible: "Sam Rivera will see it in their activity[.]"
 - tapOn: "OK"
 
-# Settle up from the suggestion, then record a manual payment.
+# Settling the suggestion clears the group debt and leaves the direct one.
 - tapOn: "Settle up"
 - extendedWaitUntil:
-    visible: '.*You owe Sam Rivera.*'
+    visible: "Record a manual payment"
     timeout: 20000
-- tapOn: '.*You owe Sam Rivera.*'
-- assertVisible: "Record payment"
-- assertVisible: "Amount"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "suggestion-row"
+      NAME: "You owe Sam Rivera [$]386[.]21"
+      VALUE: "Sunday suppers"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Record payment"
+- assertVisible:
+    id: "Amount"
+    text: "386[.]21"
 - tapOn: "Record payment"
 - extendedWaitUntil:
-    visible: ".*Sam Rivera.*"
+    visible: "Sam owes you THB.600[.]00"
     timeout: 20000
+
+# A manual payment of $15 makes the person it was paid to owe it back.
 - tapOn: "Settle up"
 - extendedWaitUntil:
     visible: "Record a manual payment"
     timeout: 20000
 - tapOn: "Record a manual payment"
 - scrollUntilVisible:
-    centerElement: true
-    speed: 80
     element:
       id: "Amount"
     direction: DOWN
@@ -104,35 +163,58 @@ tags: [people]
     id: "Amount"
 - inputText: "15"
 - pressKey: Enter
-- scrollUntilVisible:
-    centerElement: true
-    speed: 80
-    element:
-      text: "Record payment"
-    direction: DOWN
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Record payment"
 - tapOn: "Record payment"
 - extendedWaitUntil:
-    visible: ".*Sam Rivera.*"
+    visible: "Sam owes you (THB.600[.]00 and Sam owes you [$]15[.]00|[$]15[.]00 and Sam owes you THB.600[.]00)"
     timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "You paid Sam Rivera [$]15[.]00(, .*)?"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "You paid Sam Rivera [$]386[.]21(, .*)?"
 
 # Removing a friend keeps every shared expense.
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Friends"
+    visible: "Add friend"
     timeout: 20000
-- tapOn: ".*Nana.*"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Nana"
+      VALUE: "settled up"
 - extendedWaitUntil:
-    visible: ".*Nana.*"
+    visible: "No expenses with Nana yet[.]"
     timeout: 20000
 - tapOn: "More actions"
-- tapOn: "Remove friend"
+- tapOn: "([-], )?Remove friend"
 - tapOn:
     text: "Remove friend"
-    below: "This removes the friendship. Shared groups and every expense stay exactly where they are."
+    below: "This removes the friendship[.] Shared groups and every expense stay exactly where they are[.]"
 - extendedWaitUntil:
     visible: "Removed"
     timeout: 20000
+- assertVisible: "Nana is no longer a friend[.]"
 - tapOn: "OK"
 - extendedWaitUntil:
-    notVisible: ".*Nana.*"
+    visible: "Add friend"
     timeout: 20000
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Grandma"
+      VALUE: "settled up"
+- runFlow:
+    file: ../subflows/no-row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Nana"

@@ -3,35 +3,45 @@ name: A currency the first rates provider does not publish converts through the 
 tags: [currency]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: '(.*, )?Friends(, tab.*)?'
-- extendedWaitUntil:
-    visible: ".*Priya Nair.*"
-    timeout: 45000
-- tapOn: ".*Priya Nair.*"
-- extendedWaitUntil:
-    visible: ".*Priya Nair.*"
-    timeout: 20000
+- tapOn: "(.*, )?Friends(, tab.*)?"
 
 # Priya's balance is held in yen and Taiwan dollars; the first provider has no
 # Taiwan dollar rate, so this only converts when the fallback is wired up.
-- assertVisible: '.*¥2,400.*'
-- assertVisible: '.*NT\$480\.00.*'
-
-- tapOn: "More actions"
-- tapOn: "Convert direct balance to one currency"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Priya Nair"
+      VALUE: "you are owed NT[$]480[.]00"
 - extendedWaitUntil:
-    visible: "Convert balances"
+    visible: "Priya owes you .*"
+    timeout: 30000
+- assertVisible: "Priya owes you (¥2,400 and Priya owes you NT[$]480[.]00|NT[$]480[.]00 and Priya owes you ¥2,400)"
+- tapOn: "More actions"
+- tapOn: "([-], )?Convert direct balance to one currency"
+- extendedWaitUntil:
+    visible: "After converting"
     timeout: 20000
-- assertVisible: "After converting"
-- assertVisible: "becomes"
+
+# ¥2,400 plus NT$480.00 is $30.00 at the stub's rates.
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "conversion-leg"
+      NAME: "You"
+      VALUE: "[$]30[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "conversion-leg"
+      NAME: "Priya Nair"
+      VALUE: "-[$]30[.]00"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
     visible: "Balances are in USD"
     timeout: 20000
 - tapOn: "Done"
 - extendedWaitUntil:
-    visible: ".*Priya Nair.*"
+    visible: "Priya owes you [$]30[.]00"
     timeout: 20000
-
-# ¥2,400 plus NT$480.00 is $30.00 at the stub's rates.
-- assertVisible: '.*\$30\.00.*'
+- assertNotVisible: ".*NT[$]480[.]00.*"

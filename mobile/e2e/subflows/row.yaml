@@ -1,0 +1,28 @@
+appId: app.chipin.mobile
+---
+# Finds the tappable row ROW that shows NAME and VALUE together. iOS merges a
+# tappable row into one label; Android keeps its texts apart.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "${ROW}"
+            text: "${NAME}, (.*, )?${VALUE}(, .*)?"
+          direction: DOWN
+          speed: 60
+          timeout: 30000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "${ROW}"
+            containsDescendants:
+              - text: "${NAME}"
+              - text: "${VALUE}"
+          direction: DOWN
+          speed: 60
+          timeout: 30000
