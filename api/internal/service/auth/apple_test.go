@@ -9,6 +9,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 	domainappleidentity "github.com/pl3lee/chipin/api/internal/domain/appleidentity"
+	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/stretchr/testify/mock"
@@ -27,10 +28,16 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 		// existingMember is an account whose email Apple verified for this
 		// sign-in but that has not signed in with Apple before.
 		existingMember bool
-		wantLink       bool
-		wantName       string
-		wantPrivate    bool
-		wantErr        error
+		// existingPlaceholder is a placeholder whose email matches the sign-in.
+		existingPlaceholder bool
+		// signupAllowedEmails stands in for SIGNUP_ALLOWED_EMAILS.
+		signupAllowedEmails domainuser.SignupAllowlist
+		// currentInvite is a live group invite the sign-in followed.
+		currentInvite bool
+		wantLink      bool
+		wantName      string
+		wantPrivate   bool
+		wantErr       error
 	}{
 		{
 			name:    "missing subject",
@@ -103,6 +110,34 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			existingMember: true,
 			wantErr:        domainuser.ErrSignupClosed,
 		},
+		{
+			name: "invite-only server admits an unverified address that followed an invite",
+			input: LoginWithAppleInput{
+				AppleSubject: "apple-subject", Email: "stranger@example.com", InviteToken: "invite-token",
+			},
+			signupMode:    domainuser.SignupModeInvited,
+			currentInvite: true,
+			wantName:      "stranger",
+		},
+		{
+			name: "invite-only server refuses an allowlisted address Apple did not verify",
+			input: LoginWithAppleInput{
+				AppleSubject: "apple-subject", Email: "stranger@example.com",
+			},
+			signupMode:          domainuser.SignupModeInvited,
+			signupAllowedEmails: domainuser.SignupAllowlist{"stranger@example.com"},
+			wantErr:             domainuser.ErrSignupClosed,
+		},
+		{
+			name: "invite-only server refuses a placeholder whose email Apple did not verify",
+			input: LoginWithAppleInput{
+				AppleSubject: "apple-subject", Email: "grandma@example.com",
+			},
+			signupMode:          domainuser.SignupModeInvited,
+			existingPlaceholder: true,
+			signupAllowedEmails: nil,
+			wantErr:             domainuser.ErrSignupClosed,
+		},
 	}
 
 	for _, tt := range tests {
@@ -122,16 +157,19 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 				inviteRepository,
 				appleRepository,
 				nil,
-				domainuser.SignupPolicy{Mode: tt.signupMode},
+				domainuser.SignupPolicy{Mode: tt.signupMode, AllowedEmails: tt.signupAllowedEmails},
 				time.Hour,
 			)
 			service.now = func() time.Time { return now }
 
 			if tt.signupMode == domainuser.SignupModeInvited {
 				appleRepository.EXPECT().GetUserByAppleSubject(mock.Anything, domainappleidentity.Identity{Subject: "apple-subject"}).Return(domainuser.User{}, domainuser.ErrUserNotFound)
+				// An address Apple did not verify never reaches the email lookup,
+				// so only a verified one sets up the expectation.
 				knownEmail := domainuser.User{}
 				knownEmailErr := domainuser.ErrUserNotFound
-				if tt.existingMember {
+				switch {
+				case tt.existingMember:
 					knownEmail = domainuser.User{
 						ID:            personID,
 						Email:         "member@example.com",
@@ -139,8 +177,21 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 						Name:          "Member",
 					}
 					knownEmailErr = nil
+				case tt.existingPlaceholder:
+					knownEmail = domainuser.User{
+						ID:              personID,
+						Email:           "grandma@example.com",
+						CreatedByUserID: personID,
+						Name:            "Grandma",
+					}
+					knownEmailErr = nil
 				}
-				userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).Return(knownEmail, knownEmailErr)
+				if tt.input.EmailVerified {
+					userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).Return(knownEmail, knownEmailErr)
+				}
+				if tt.currentInvite {
+					inviteRepository.EXPECT().GetGroupByInviteToken(mock.Anything, "invite-token").Return(domaingroup.Group{}, nil).Once()
+				}
 			}
 
 			if tt.wantErr == nil {
