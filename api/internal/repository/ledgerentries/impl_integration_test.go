@@ -63,8 +63,12 @@ func newTestRepository(t *testing.T) (*LedgerEntryRepositoryImpl, *pgxpool.Pool)
 	}
 	for _, user := range users {
 		_, err := pool.Exec(ctx,
-			"INSERT INTO users (id, google_subject, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, 'USD', $6, $6)",
-			user.id, "google:"+user.email, user.email, user.name, "", createdAt)
+			"INSERT INTO users (id, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1, $2, $3, $4, 'USD', $5, $5)",
+			user.id, user.email, user.name, "", createdAt)
+		require.NoError(t, err)
+		_, err = pool.Exec(ctx,
+			"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'google', $2, $3, true, $4, $4)",
+			user.id, "google:"+user.email, user.email, createdAt)
 		require.NoError(t, err)
 	}
 
@@ -302,7 +306,7 @@ func TestGetPersonAndListPersons(t *testing.T) {
 	person, err := repo.GetPerson(ctx, beaID)
 	require.NoError(t, err)
 	expected := domainuser.User{
-		ID: beaID, Email: "bea@example.com", GoogleSubject: "google:bea@example.com",
+		ID: beaID, Email: "bea@example.com", HasIdentity: true,
 		Name: "Bea", AvatarURL: "", DefaultCurrency: "USD", CreatedAt: createdAt, UpdatedAt: createdAt,
 	}
 	require.Empty(t, cmp.Diff(expected, person))

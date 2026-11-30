@@ -24,10 +24,13 @@ func newTestAPIKeyRepository(t *testing.T) (*APIKeyRepositoryImpl, uuid.UUID, uu
 	userID := uuid.MustParse("019d37b8-7111-7aaa-8aaa-111111111111")
 	otherUserID := uuid.MustParse("019d37b8-7111-7bbb-8bbb-222222222222")
 
-	_, err := pool.Exec(t.Context(), "INSERT INTO users (id, google_subject, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1,$2,$3,$4,'','USD',$5,$5), ($6,$7,$8,$9,'','USD',$5,$5)",
-		userID, "test:api-key@example.com", "api-key@example.com", "API Key User", now,
-		otherUserID, "test:other-api-key@example.com", "other-api-key@example.com", "Other API Key User",
+	_, err := pool.Exec(t.Context(), "INSERT INTO users (id, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1,$2,$3,'','USD',$4,$4), ($5,$6,$7,'','USD',$4,$4)",
+		userID, "api-key@example.com", "API Key User", now,
+		otherUserID, "other-api-key@example.com", "Other API Key User",
 	)
+	require.NoError(t, err)
+	_, err = pool.Exec(t.Context(), "INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'google', 'test:api-key@example.com', 'api-key@example.com', true, $2, $2), (gen_random_uuid(), $3, 'google', 'test:other-api-key@example.com', 'other-api-key@example.com', true, $2, $2)",
+		userID, now, otherUserID)
 	require.NoError(t, err)
 
 	return NewAPIKeyRepository(sqlc.New(pool)), userID, otherUserID, now

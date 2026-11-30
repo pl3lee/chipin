@@ -16,8 +16,11 @@ const DefaultCurrency = "USD"
 const DeletedPersonName = "Deleted user"
 
 type User struct {
-	ID              uuid.UUID
-	GoogleSubject   string
+	ID uuid.UUID
+	// HasIdentity reports whether a sign-in identity points at this person.
+	// Membership is the existence of a sign_in_identities row, so the queries
+	// compute it rather than a column duplicating it.
+	HasIdentity     bool
 	Email           string
 	Name            string
 	AvatarURL       string
@@ -30,12 +33,12 @@ type User struct {
 	DeletedAt time.Time
 }
 
-// IsPlaceholder reports whether the user was added by someone else and has not
-// signed in with Google yet: a placeholder has no google subject. A deleted
-// person also has no google subject, but is not a placeholder: nobody can claim
-// it, add it to a new expense, invite it or befriend it.
+// IsPlaceholder reports whether the person was added by someone else and has
+// not signed in with any provider yet: a placeholder holds no identity. A
+// deleted person also holds none, but is not a placeholder: nobody can claim it,
+// add it to a new expense, invite it or befriend it.
 func (u User) IsPlaceholder() bool {
-	return !u.IsDeleted() && u.NormalizedGoogleSubject() == ""
+	return !u.IsDeleted() && !u.HasIdentity
 }
 
 // IsDeleted reports whether the person deleted their account. The row is kept,
@@ -46,10 +49,6 @@ func (u User) IsDeleted() bool {
 
 func (u User) NormalizedEmail() string {
 	return strings.TrimSpace(strings.ToLower(u.Email))
-}
-
-func (u User) NormalizedGoogleSubject() string {
-	return strings.TrimSpace(u.GoogleSubject)
 }
 
 func (u User) NormalizedName() string {

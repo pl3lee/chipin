@@ -42,7 +42,7 @@ func newAuth(t *testing.T) *sharedapi.AuthServiceMock {
 
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
-		User: domainuser.User{ID: meID, Name: "Alex Rivera", Email: "alex@example.com", GoogleSubject: "google-alex"},
+		User: domainuser.User{ID: meID, Name: "Alex Rivera", Email: "alex@example.com", HasIdentity: true},
 	}, nil).Maybe()
 
 	return authSvc
@@ -53,7 +53,7 @@ func sampleGroup() domaingroup.Group {
 		ID: groupID, Name: "Flat", Kind: domaingroup.KindHome, DefaultCurrency: "USD",
 		SimplifyDebts: true, InviteToken: "invite-token", CreatedByUserID: meID, CreatedAt: createdAt,
 		Members: []domaingroup.Member{
-			{User: domainuser.User{ID: meID, Name: "Alex Rivera", Email: "alex@example.com", GoogleSubject: "google-alex"}, DefaultWeight: weightPtr(2)},
+			{User: domainuser.User{ID: meID, Name: "Alex Rivera", Email: "alex@example.com", HasIdentity: true}, DefaultWeight: weightPtr(2)},
 			{User: domainuser.User{ID: friendID, Name: "Grandma"}},
 		},
 	}

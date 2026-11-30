@@ -117,7 +117,7 @@ func TestNewWithLocalAuthBypass(t *testing.T) {
 	userID := uuid.MustParse("0195df03-b401-7000-8000-00000000b001")
 	bypassUser := domainuser.User{
 		ID:              userID,
-		GoogleSubject:   "local-bypass:" + authservice.LocalBypassEmail,
+		HasIdentity: true,
 		Email:           authservice.LocalBypassEmail,
 		Name:            authservice.LocalBypassName,
 		DefaultCurrency: domainuser.DefaultCurrency,

@@ -73,7 +73,7 @@ WHERE gm.user_id = $1::uuid
       JOIN users u ON u.id = other.user_id
       WHERE other.group_id = gm.group_id
         AND other.user_id <> $1::uuid
-        AND u.google_subject IS NOT NULL
+        AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
         AND u.deleted_at IS NULL
   )
   AND NOT EXISTS (
@@ -87,7 +87,7 @@ WHERE gm.user_id = $1::uuid
                 JOIN users u ON u.id = p.user_id
                 WHERE p.expense_id = e.id
                   AND p.user_id <> $1::uuid
-                  AND u.google_subject IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
                   AND u.deleted_at IS NULL
             )
             OR EXISTS (
@@ -96,7 +96,7 @@ WHERE gm.user_id = $1::uuid
                 JOIN users u ON u.id = s.user_id
                 WHERE s.expense_id = e.id
                   AND s.user_id <> $1::uuid
-                  AND u.google_subject IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
                   AND u.deleted_at IS NULL
             )
             OR EXISTS (
@@ -106,7 +106,7 @@ WHERE gm.user_id = $1::uuid
                 JOIN users u ON u.id = a.user_id
                 WHERE i.expense_id = e.id
                   AND a.user_id <> $1::uuid
-                  AND u.google_subject IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
                   AND u.deleted_at IS NULL
             )
             OR EXISTS (
@@ -115,7 +115,7 @@ WHERE gm.user_id = $1::uuid
                 JOIN users u ON u.id = c.user_id
                 WHERE c.expense_id = e.id
                   AND c.user_id <> $1::uuid
-                  AND u.google_subject IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
                   AND u.deleted_at IS NULL
             )
         )
@@ -226,14 +226,13 @@ const markPersonDeleted = `-- name: MarkPersonDeleted :one
 UPDATE users
 SET name = $1::text,
     email = NULL,
-    google_subject = NULL,
     avatar_url = '',
     default_currency = $2::text,
     deleted_at = $3,
     updated_at = $3
 WHERE id = $4::uuid
   AND deleted_at IS NULL
-RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id) AS has_identity, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type MarkPersonDeletedParams struct {
@@ -243,21 +242,34 @@ type MarkPersonDeletedParams struct {
 	ID              pgtype.UUID        `json:"id"`
 }
 
+type MarkPersonDeletedRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	HasIdentity     bool               `json:"has_identity"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
+
 // Turns a person into a deleted person: the row stays so shared records still
-// add up, but it keeps no identity (email, Google subject, avatar) and no
+// add up, but it keeps no identity (email, avatar) and no
 // profile settings, and deleted_at stops it being treated as a placeholder.
-func (q *Queries) MarkPersonDeleted(ctx context.Context, arg MarkPersonDeletedParams) (User, error) {
+func (q *Queries) MarkPersonDeleted(ctx context.Context, arg MarkPersonDeletedParams) (MarkPersonDeletedRow, error) {
 	row := q.db.QueryRow(ctx, markPersonDeleted,
 		arg.Name,
 		arg.DefaultCurrency,
 		arg.DeletedAt,
 		arg.ID,
 	)
-	var i User
+	var i MarkPersonDeletedRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
-		&i.GoogleSubject,
+		&i.HasIdentity,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,

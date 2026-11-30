@@ -81,7 +81,7 @@ SELECT
     a.created_at,
     ar.read_at,
     actor.id AS actor_row_id,
-    actor.google_subject AS actor_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = actor.id) AS actor_has_identity,
     actor.email AS actor_email,
     actor.name AS actor_name,
     actor.avatar_url AS actor_avatar_url,
@@ -91,7 +91,7 @@ SELECT
     actor.updated_at AS actor_updated_at,
     actor.deleted_at AS actor_deleted_at,
     subject.id AS subject_row_id,
-    subject.google_subject AS subject_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = subject.id) AS subject_has_identity,
     subject.email AS subject_email,
     subject.name AS subject_name,
     subject.avatar_url AS subject_avatar_url,
@@ -168,7 +168,7 @@ type ListActivityFeedRow struct {
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
 	ReadAt                 pgtype.Timestamptz `json:"read_at"`
 	ActorRowID             pgtype.UUID        `json:"actor_row_id"`
-	ActorGoogleSubject     pgtype.Text        `json:"actor_google_subject"`
+	ActorHasIdentity       bool               `json:"actor_has_identity"`
 	ActorEmail             pgtype.Text        `json:"actor_email"`
 	ActorName              pgtype.Text        `json:"actor_name"`
 	ActorAvatarUrl         pgtype.Text        `json:"actor_avatar_url"`
@@ -178,7 +178,7 @@ type ListActivityFeedRow struct {
 	ActorUpdatedAt         pgtype.Timestamptz `json:"actor_updated_at"`
 	ActorDeletedAt         pgtype.Timestamptz `json:"actor_deleted_at"`
 	SubjectRowID           pgtype.UUID        `json:"subject_row_id"`
-	SubjectGoogleSubject   pgtype.Text        `json:"subject_google_subject"`
+	SubjectHasIdentity     bool               `json:"subject_has_identity"`
 	SubjectEmail           pgtype.Text        `json:"subject_email"`
 	SubjectName            pgtype.Text        `json:"subject_name"`
 	SubjectAvatarUrl       pgtype.Text        `json:"subject_avatar_url"`
@@ -218,7 +218,7 @@ func (q *Queries) ListActivityFeed(ctx context.Context, arg ListActivityFeedPara
 			&i.CreatedAt,
 			&i.ReadAt,
 			&i.ActorRowID,
-			&i.ActorGoogleSubject,
+			&i.ActorHasIdentity,
 			&i.ActorEmail,
 			&i.ActorName,
 			&i.ActorAvatarUrl,
@@ -228,7 +228,7 @@ func (q *Queries) ListActivityFeed(ctx context.Context, arg ListActivityFeedPara
 			&i.ActorUpdatedAt,
 			&i.ActorDeletedAt,
 			&i.SubjectRowID,
-			&i.SubjectGoogleSubject,
+			&i.SubjectHasIdentity,
 			&i.SubjectEmail,
 			&i.SubjectName,
 			&i.SubjectAvatarUrl,
@@ -263,7 +263,7 @@ SELECT
     a.created_at,
     ar.read_at,
     actor.id AS actor_row_id,
-    actor.google_subject AS actor_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = actor.id) AS actor_has_identity,
     actor.email AS actor_email,
     actor.name AS actor_name,
     actor.avatar_url AS actor_avatar_url,
@@ -273,7 +273,7 @@ SELECT
     actor.updated_at AS actor_updated_at,
     actor.deleted_at AS actor_deleted_at,
     subject.id AS subject_row_id,
-    subject.google_subject AS subject_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = subject.id) AS subject_has_identity,
     subject.email AS subject_email,
     subject.name AS subject_name,
     subject.avatar_url AS subject_avatar_url,
@@ -327,7 +327,7 @@ type ListExpenseHistoryRow struct {
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
 	ReadAt                 pgtype.Timestamptz `json:"read_at"`
 	ActorRowID             pgtype.UUID        `json:"actor_row_id"`
-	ActorGoogleSubject     pgtype.Text        `json:"actor_google_subject"`
+	ActorHasIdentity       bool               `json:"actor_has_identity"`
 	ActorEmail             pgtype.Text        `json:"actor_email"`
 	ActorName              pgtype.Text        `json:"actor_name"`
 	ActorAvatarUrl         pgtype.Text        `json:"actor_avatar_url"`
@@ -337,7 +337,7 @@ type ListExpenseHistoryRow struct {
 	ActorUpdatedAt         pgtype.Timestamptz `json:"actor_updated_at"`
 	ActorDeletedAt         pgtype.Timestamptz `json:"actor_deleted_at"`
 	SubjectRowID           pgtype.UUID        `json:"subject_row_id"`
-	SubjectGoogleSubject   pgtype.Text        `json:"subject_google_subject"`
+	SubjectHasIdentity     bool               `json:"subject_has_identity"`
 	SubjectEmail           pgtype.Text        `json:"subject_email"`
 	SubjectName            pgtype.Text        `json:"subject_name"`
 	SubjectAvatarUrl       pgtype.Text        `json:"subject_avatar_url"`
@@ -371,7 +371,7 @@ func (q *Queries) ListExpenseHistory(ctx context.Context, arg ListExpenseHistory
 			&i.CreatedAt,
 			&i.ReadAt,
 			&i.ActorRowID,
-			&i.ActorGoogleSubject,
+			&i.ActorHasIdentity,
 			&i.ActorEmail,
 			&i.ActorName,
 			&i.ActorAvatarUrl,
@@ -381,7 +381,7 @@ func (q *Queries) ListExpenseHistory(ctx context.Context, arg ListExpenseHistory
 			&i.ActorUpdatedAt,
 			&i.ActorDeletedAt,
 			&i.SubjectRowID,
-			&i.SubjectGoogleSubject,
+			&i.SubjectHasIdentity,
 			&i.SubjectEmail,
 			&i.SubjectName,
 			&i.SubjectAvatarUrl,

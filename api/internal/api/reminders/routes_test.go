@@ -37,7 +37,7 @@ func newAuth(t *testing.T) *sharedapi.AuthServiceMock {
 
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
-		User: domainuser.User{ID: meID, Name: "Alex Rivera", GoogleSubject: "google-alex"},
+		User: domainuser.User{ID: meID, Name: "Alex Rivera", HasIdentity: true},
 	}, nil).Maybe()
 
 	return authSvc

@@ -248,7 +248,7 @@ func (q *Queries) DeletePlaceholderFriendships(ctx context.Context, placeholderI
 
 const deletePlaceholderUser = `-- name: DeletePlaceholderUser :execrows
 DELETE FROM users
-WHERE id = $1::uuid AND google_subject IS NULL AND deleted_at IS NULL
+WHERE id = $1::uuid AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id) AND deleted_at IS NULL
 `
 
 func (q *Queries) DeletePlaceholderUser(ctx context.Context, id pgtype.UUID) (int64, error) {
@@ -260,14 +260,14 @@ func (q *Queries) DeletePlaceholderUser(ctx context.Context, id pgtype.UUID) (in
 }
 
 const getClaimablePlaceholder = `-- name: GetClaimablePlaceholder :one
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM users u
 JOIN group_members gm ON gm.user_id = u.id
     AND gm.group_id = $1::uuid
     AND gm.removed_at IS NULL
 WHERE u.id = $2::uuid
-  AND u.google_subject IS NULL
+  AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
   AND u.email IS NULL
   AND u.deleted_at IS NULL
 `
@@ -277,13 +277,26 @@ type GetClaimablePlaceholderParams struct {
 	PersonID pgtype.UUID `json:"person_id"`
 }
 
-func (q *Queries) GetClaimablePlaceholder(ctx context.Context, arg GetClaimablePlaceholderParams) (User, error) {
+type GetClaimablePlaceholderRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	HasIdentity     bool               `json:"has_identity"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) GetClaimablePlaceholder(ctx context.Context, arg GetClaimablePlaceholderParams) (GetClaimablePlaceholderRow, error) {
 	row := q.db.QueryRow(ctx, getClaimablePlaceholder, arg.GroupID, arg.PersonID)
-	var i User
+	var i GetClaimablePlaceholderRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
-		&i.GoogleSubject,
+		&i.HasIdentity,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
@@ -394,7 +407,7 @@ func (q *Queries) ListGroupMemberIDs(ctx context.Context, groupID pgtype.UUID) (
 }
 
 const listGroupMembers = `-- name: ListGroupMembers :many
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
        gm.default_weight, gm.joined_at
 FROM group_members gm
@@ -406,7 +419,7 @@ ORDER BY lower(u.name), u.id
 type ListGroupMembersRow struct {
 	ID              pgtype.UUID        `json:"id"`
 	Email           pgtype.Text        `json:"email"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
+	HasIdentity     bool               `json:"has_identity"`
 	Name            string             `json:"name"`
 	AvatarUrl       string             `json:"avatar_url"`
 	DefaultCurrency string             `json:"default_currency"`
@@ -430,7 +443,7 @@ func (q *Queries) ListGroupMembers(ctx context.Context, groupID pgtype.UUID) ([]
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
-			&i.GoogleSubject,
+			&i.HasIdentity,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,
@@ -502,31 +515,44 @@ func (q *Queries) ListGroupsForUser(ctx context.Context, arg ListGroupsForUserPa
 }
 
 const listNameOnlyPlaceholders = `-- name: ListNameOnlyPlaceholders :many
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM group_members gm
 JOIN users u ON u.id = gm.user_id
 WHERE gm.group_id = $1::uuid
   AND gm.removed_at IS NULL
-  AND u.google_subject IS NULL
+  AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
   AND u.email IS NULL
   AND u.deleted_at IS NULL
 ORDER BY lower(u.name), u.id
 `
 
-func (q *Queries) ListNameOnlyPlaceholders(ctx context.Context, groupID pgtype.UUID) ([]User, error) {
+type ListNameOnlyPlaceholdersRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	HasIdentity     bool               `json:"has_identity"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) ListNameOnlyPlaceholders(ctx context.Context, groupID pgtype.UUID) ([]ListNameOnlyPlaceholdersRow, error) {
 	rows, err := q.db.Query(ctx, listNameOnlyPlaceholders, groupID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []User{}
+	items := []ListNameOnlyPlaceholdersRow{}
 	for rows.Next() {
-		var i User
+		var i ListNameOnlyPlaceholdersRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
-			&i.GoogleSubject,
+			&i.HasIdentity,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,

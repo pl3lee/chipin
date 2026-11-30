@@ -122,7 +122,7 @@ func toDomainMember(row sqlc.ListGroupMembersRow) domaingroup.Member {
 		User: domainuser.User{
 			ID:              uuidFromPgtype(row.ID),
 			Email:           textFromPgtype(row.Email),
-			GoogleSubject:   textFromPgtype(row.GoogleSubject),
+			HasIdentity:     row.HasIdentity,
 			Name:            row.Name,
 			AvatarURL:       row.AvatarUrl,
 			DefaultCurrency: row.DefaultCurrency,
@@ -136,17 +136,4 @@ func toDomainMember(row sqlc.ListGroupMembersRow) domaingroup.Member {
 	}
 }
 
-func toDomainUser(row sqlc.User) domainuser.User {
-	return domainuser.User{
-		ID:              uuidFromPgtype(row.ID),
-		Email:           textFromPgtype(row.Email),
-		GoogleSubject:   textFromPgtype(row.GoogleSubject),
-		Name:            row.Name,
-		AvatarURL:       row.AvatarUrl,
-		DefaultCurrency: row.DefaultCurrency,
-		CreatedByUserID: uuidFromPgtype(row.CreatedByUserID),
-		CreatedAt:       timeFromPgtype(row.CreatedAt),
-		UpdatedAt:       timeFromPgtype(row.UpdatedAt),
-		DeletedAt:       timeFromPgtype(row.DeletedAt),
-	}
-}
+

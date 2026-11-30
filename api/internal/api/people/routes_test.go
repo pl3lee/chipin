@@ -38,7 +38,7 @@ func newAuth(t *testing.T) *sharedapi.AuthServiceMock {
 
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
-		User: domainuser.User{ID: meID, Name: "Alex Rivera", Email: "alex@example.com", GoogleSubject: "google-alex"},
+		User: domainuser.User{ID: meID, Name: "Alex Rivera", Email: "alex@example.com", HasIdentity: true},
 	}, nil).Maybe()
 
 	return authSvc
@@ -50,7 +50,7 @@ func TestPeopleRoutes_ListPeople(t *testing.T) {
 	service := peopleapi.NewServiceMock(t)
 	service.EXPECT().Search(mock.Anything, peopleservice.SearchPeopleInput{UserID: meID, Query: "sam"}).Return(peopleservice.SearchPeopleOutput{
 		People: []domainuser.User{
-			{ID: personID, Name: "Sam Chen", Email: "sam@example.com", GoogleSubject: "google-sam", AvatarURL: "https://images.example.test/sam.png"},
+			{ID: personID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true, AvatarURL: "https://images.example.test/sam.png"},
 			{ID: placeholderID, Name: "Grandma"},
 		},
 	}, nil)

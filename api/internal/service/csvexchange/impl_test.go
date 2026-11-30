@@ -32,11 +32,11 @@ var (
 )
 
 func me() domainuser.User {
-	return domainuser.User{ID: meID, Name: "Dev User", Email: "dev@chipin.local", GoogleSubject: "local-bypass:dev@chipin.local"}
+	return domainuser.User{ID: meID, Name: "Dev User", Email: "dev@chipin.local", HasIdentity: true}
 }
 
 func alex() domainuser.User {
-	return domainuser.User{ID: alexID, Name: "Alex Chen", Email: "alex@example.com", GoogleSubject: "google-alex"}
+	return domainuser.User{ID: alexID, Name: "Alex Chen", Email: "alex@example.com", HasIdentity: true}
 }
 
 func grandma() domainuser.User {

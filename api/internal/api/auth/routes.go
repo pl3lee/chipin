@@ -10,7 +10,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
-	domainappleidentity "github.com/pl3lee/chipin/api/internal/domain/appleidentity"
+	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 )
@@ -211,7 +211,7 @@ func (h Handler) appleMobileSignIn(ctx context.Context, input *AppleMobileSignIn
 	case err == nil:
 	case errors.Is(err, domainuser.ErrSignupClosed):
 		return nil, sharedapi.Forbidden(sharedapi.ErrorKeySignupClosed, "this server is invite-only")
-	case errors.Is(err, domainappleidentity.ErrInvalidAppleSubject), errors.Is(err, domainuser.ErrInvalidEmail):
+	case errors.Is(err, domainidentity.ErrInvalidSubject), errors.Is(err, domainuser.ErrInvalidEmail):
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "invalid apple sign-in")
 	default:
 		slog.Warn("apple app sign-in failed", "error", err.Error())

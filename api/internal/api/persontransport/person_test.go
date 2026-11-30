@@ -19,7 +19,7 @@ func TestNew(t *testing.T) {
 	require.Empty(t, cmp.Diff(persontransport.Person{
 		ID: userID.String(), Name: "Sam Chen", Email: &email, AvatarURL: "https://images.example.test/sam.png", IsPlaceholder: false,
 	}, persontransport.New(domainuser.User{
-		ID: userID, Name: "Sam Chen", Email: email, AvatarURL: "https://images.example.test/sam.png", GoogleSubject: "google-sam",
+		ID: userID, Name: "Sam Chen", Email: email, AvatarURL: "https://images.example.test/sam.png", HasIdentity: true,
 	})))
 }
 
@@ -39,7 +39,7 @@ func TestNewPtr(t *testing.T) {
 	require.Nil(t, persontransport.NewPtr(domainuser.User{}))
 
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000050003")
-	mapped := persontransport.NewPtr(domainuser.User{ID: userID, Name: "Sam", GoogleSubject: "google-sam"})
+	mapped := persontransport.NewPtr(domainuser.User{ID: userID, Name: "Sam", HasIdentity: true})
 	require.NotNil(t, mapped)
 	require.Equal(t, userID.String(), mapped.ID)
 }

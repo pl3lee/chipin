@@ -24,10 +24,10 @@ import (
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
+	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
-	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
@@ -66,8 +66,8 @@ func newRoundTrip(t *testing.T) *roundTrip {
 	queries := sqlc.New(pool)
 	transactor := repositorydb.NewPgxTransactor(pool)
 	activities := activityrepo.NewActivityRepository(queries, transactor)
-	users := userrepo.NewUserRepository(queries, transactor)
-	dev, err := authservice.EnsureLocalBypassUser(context.Background(), users)
+	signIns := identityrepo.NewSignInRepository(queries, transactor)
+	dev, err := authservice.EnsureLocalBypassUser(context.Background(), signIns)
 	require.NoError(t, err)
 
 	peopleRepository := peoplerepo.NewPeopleRepository(queries)

@@ -38,19 +38,32 @@ func (q *Queries) LedgerGetGroup(ctx context.Context, groupID pgtype.UUID) (Ledg
 }
 
 const ledgerGetPerson = `-- name: LedgerGetPerson :one
-SELECT id, email, google_subject, name, avatar_url, default_currency,
+SELECT id, email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id) AS has_identity, name, avatar_url, default_currency,
        created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = $1::uuid
 `
 
-func (q *Queries) LedgerGetPerson(ctx context.Context, personID pgtype.UUID) (User, error) {
+type LedgerGetPersonRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	HasIdentity     bool               `json:"has_identity"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) LedgerGetPerson(ctx context.Context, personID pgtype.UUID) (LedgerGetPersonRow, error) {
 	row := q.db.QueryRow(ctx, ledgerGetPerson, personID)
-	var i User
+	var i LedgerGetPersonRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
-		&i.GoogleSubject,
+		&i.HasIdentity,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
@@ -440,7 +453,7 @@ func (q *Queries) LedgerListExpenseRecords(ctx context.Context, expenseIds []pgt
 }
 
 const ledgerListFriends = `-- name: LedgerListFriends :many
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM friendships f
 JOIN users u ON u.id = CASE
@@ -452,19 +465,32 @@ WHERE f.user_low_id = $1::uuid
 ORDER BY u.name, u.id
 `
 
-func (q *Queries) LedgerListFriends(ctx context.Context, personID pgtype.UUID) ([]User, error) {
+type LedgerListFriendsRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	HasIdentity     bool               `json:"has_identity"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) LedgerListFriends(ctx context.Context, personID pgtype.UUID) ([]LedgerListFriendsRow, error) {
 	rows, err := q.db.Query(ctx, ledgerListFriends, personID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []User{}
+	items := []LedgerListFriendsRow{}
 	for rows.Next() {
-		var i User
+		var i LedgerListFriendsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
-			&i.GoogleSubject,
+			&i.HasIdentity,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,
@@ -484,7 +510,7 @@ func (q *Queries) LedgerListFriends(ctx context.Context, personID pgtype.UUID) (
 }
 
 const ledgerListGroupMembers = `-- name: LedgerListGroupMembers :many
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM users u
 JOIN group_members gm ON gm.user_id = u.id
@@ -493,19 +519,32 @@ WHERE gm.group_id = $1::uuid
 ORDER BY u.name, u.id
 `
 
-func (q *Queries) LedgerListGroupMembers(ctx context.Context, groupID pgtype.UUID) ([]User, error) {
+type LedgerListGroupMembersRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	HasIdentity     bool               `json:"has_identity"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) LedgerListGroupMembers(ctx context.Context, groupID pgtype.UUID) ([]LedgerListGroupMembersRow, error) {
 	rows, err := q.db.Query(ctx, ledgerListGroupMembers, groupID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []User{}
+	items := []LedgerListGroupMembersRow{}
 	for rows.Next() {
-		var i User
+		var i LedgerListGroupMembersRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
-			&i.GoogleSubject,
+			&i.HasIdentity,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,
@@ -566,26 +605,39 @@ func (q *Queries) LedgerListGroupsForPerson(ctx context.Context, personID pgtype
 }
 
 const ledgerListPersonsByIDs = `-- name: LedgerListPersonsByIDs :many
-SELECT id, email, google_subject, name, avatar_url, default_currency,
+SELECT id, email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id) AS has_identity, name, avatar_url, default_currency,
        created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = ANY($1::uuid[])
 ORDER BY name, id
 `
 
-func (q *Queries) LedgerListPersonsByIDs(ctx context.Context, personIds []pgtype.UUID) ([]User, error) {
+type LedgerListPersonsByIDsRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	HasIdentity     bool               `json:"has_identity"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) LedgerListPersonsByIDs(ctx context.Context, personIds []pgtype.UUID) ([]LedgerListPersonsByIDsRow, error) {
 	rows, err := q.db.Query(ctx, ledgerListPersonsByIDs, personIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []User{}
+	items := []LedgerListPersonsByIDsRow{}
 	for rows.Next() {
-		var i User
+		var i LedgerListPersonsByIDsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
-			&i.GoogleSubject,
+			&i.HasIdentity,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,

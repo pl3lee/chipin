@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
@@ -17,39 +18,49 @@ const (
 const localBypassSubjectPrefix = "local-bypass:"
 
 // EnsureLocalBypassUser resolves the local bypass stand-in user, creating it on
-// first use. The fixed Google subject keeps repeated calls on the same user row.
-func EnsureLocalBypassUser(ctx context.Context, userRepository LocalBypassUserRepository) (domainuser.User, error) {
+// first use. The fixed subject keeps repeated calls on the same user row.
+func EnsureLocalBypassUser(ctx context.Context, signInRepository LocalBypassUserRepository) (domainuser.User, error) {
 	now := time.Now().UTC()
-	user, err := userRepository.ResolveGoogleAccount(ctx, domainuser.User{
-		ID:              newID(),
-		GoogleSubject:   localBypassSubjectPrefix + LocalBypassEmail,
-		Email:           LocalBypassEmail,
-		Name:            LocalBypassName,
-		DefaultCurrency: domainuser.DefaultCurrency,
-		CreatedAt:       now,
-		UpdatedAt:       now,
+	resolved, err := signInRepository.ResolveSignIn(ctx, domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:                 newID(),
+			Provider:           domainidentity.ProviderGoogle,
+			Subject:            localBypassSubjectPrefix + LocalBypassEmail,
+			Email:              LocalBypassEmail,
+			EmailVerified:      true,
+			EmailAuthoritative: true,
+			CreatedAt:          now,
+			UpdatedAt:          now,
+		},
+		NewUser: domainuser.User{
+			ID:              newID(),
+			Name:            LocalBypassName,
+			DefaultCurrency: domainuser.DefaultCurrency,
+			CreatedAt:       now,
+			UpdatedAt:       now,
+		},
 	})
 	if err != nil {
 		return domainuser.User{}, fmt.Errorf("resolve local bypass user: %w", err)
 	}
 
-	return user, nil
+	return resolved.User, nil
 }
 
 type LocalBypassServiceImpl struct {
-	userRepository    LocalBypassUserRepository
+	signInRepository  LocalBypassUserRepository
 	sessionRepository SessionRepository
 	sessionTTL        time.Duration
 	now               func() time.Time
 }
 
 func NewLocalBypassService(
-	userRepository LocalBypassUserRepository,
+	signInRepository LocalBypassUserRepository,
 	sessionRepository SessionRepository,
 	sessionTTL time.Duration,
 ) *LocalBypassServiceImpl {
 	return &LocalBypassServiceImpl{
-		userRepository:    userRepository,
+		signInRepository:  signInRepository,
 		sessionRepository: sessionRepository,
 		sessionTTL:        sessionTTL,
 		now:               func() time.Time { return time.Now().UTC() },
@@ -57,7 +68,7 @@ func NewLocalBypassService(
 }
 
 func (s *LocalBypassServiceImpl) EnsureUser(ctx context.Context) (domainuser.User, error) {
-	return EnsureLocalBypassUser(ctx, s.userRepository)
+	return EnsureLocalBypassUser(ctx, s.signInRepository)
 }
 
 func (s *LocalBypassServiceImpl) CreateSession(ctx context.Context) (LocalBypassSession, error) {

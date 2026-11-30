@@ -37,7 +37,7 @@ func newAuth(t *testing.T) *sharedapi.AuthServiceMock {
 
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
-		User: domainuser.User{ID: meID, Name: "Alex Rivera", GoogleSubject: "google-alex"},
+		User: domainuser.User{ID: meID, Name: "Alex Rivera", HasIdentity: true},
 	}, nil).Maybe()
 
 	return authSvc
@@ -49,7 +49,7 @@ func TestFriendsRoutes_List(t *testing.T) {
 	service := friendsapi.NewServiceMock(t)
 	service.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: meID}).Return(peopleservice.ListFriendsOutput{
 		Friends: []domainuser.User{
-			{ID: friendID, Name: "Sam Chen", Email: "sam@example.com", GoogleSubject: "google-sam"},
+			{ID: friendID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true},
 			{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000f003"), Name: "Grandma"},
 		},
 	}, nil)

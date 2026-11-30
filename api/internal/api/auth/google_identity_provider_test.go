@@ -34,22 +34,26 @@ func TestGoogleOAuthProviderExchangesAndProjectsValidatedIdentity(t *testing.T) 
 	identity, err := provider.ExchangeIdentity(t.Context(), "authorization-code")
 	require.NoError(t, err)
 	require.Equal(t, googleIdentity{
-		Subject: "google-subject", Email: "person@example.com",
+		Subject: "google-subject", Email: "person@example.com", EmailVerified: true,
 		Name: "Person", AvatarURL: "https://images.example.test/person.png",
 	}, identity)
 }
 
-func TestGoogleOAuthProviderIgnoresUnverifiedEmail(t *testing.T) {
+func TestGoogleOAuthProviderProjectsEmailClaims(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		claims    map[string]any
-		wantEmail string
+		name              string
+		claims            map[string]any
+		wantEmail         string
+		wantVerified      bool
+		wantAuthoritative bool
 	}{
-		{name: "verified", claims: map[string]any{"email": "person@example.com", "email_verified": true}, wantEmail: "person@example.com"},
-		{name: "unverified", claims: map[string]any{"email": "person@example.com", "email_verified": false}, wantEmail: ""},
-		{name: "absent", claims: map[string]any{"email": "person@example.com"}, wantEmail: ""},
+		{name: "verified consumer address", claims: map[string]any{"email": "person@example.com", "email_verified": true}, wantEmail: "person@example.com", wantVerified: true},
+		{name: "verified gmail address", claims: map[string]any{"email": "person@gmail.com", "email_verified": true}, wantEmail: "person@gmail.com", wantVerified: true, wantAuthoritative: true},
+		{name: "verified hosted domain", claims: map[string]any{"email": "person@company.com", "email_verified": true, "hd": "company.com"}, wantEmail: "person@company.com", wantVerified: true, wantAuthoritative: true},
+		{name: "gmail without the verification claim", claims: map[string]any{"email": "person@gmail.com"}, wantEmail: "person@gmail.com"},
+		{name: "unverified", claims: map[string]any{"email": "person@example.com", "email_verified": false}, wantEmail: "person@example.com"},
 	}
 
 	for _, tt := range tests {
@@ -66,6 +70,8 @@ func TestGoogleOAuthProviderIgnoresUnverifiedEmail(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, "google-subject", identity.Subject)
 			require.Equal(t, tt.wantEmail, identity.Email)
+			require.Equal(t, tt.wantVerified, identity.EmailVerified)
+			require.Equal(t, tt.wantAuthoritative, identity.EmailAuthoritative)
 		})
 	}
 }

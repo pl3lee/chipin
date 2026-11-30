@@ -285,8 +285,12 @@ func insertUser(t *testing.T, pool *pgxpool.Pool, person domainuser.User) {
 	t.Helper()
 
 	_, err := pool.Exec(context.Background(),
-		"INSERT INTO users (id, google_subject, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1, $2, $3, $4, '', 'USD', $5, $5)",
-		person.ID, "google:"+person.Email, person.Email, person.Name, createdAt)
+		"INSERT INTO users (id, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1, $2, $3, '', 'USD', $4, $4)",
+		person.ID, person.Email, person.Name, createdAt)
+	require.NoError(t, err)
+	_, err = pool.Exec(context.Background(),
+		"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'google', $2, $3, true, $4, $4)",
+		person.ID, "google:"+person.Email, person.Email, createdAt)
 	require.NoError(t, err)
 }
 

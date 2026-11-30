@@ -43,7 +43,7 @@ func newAuth(t *testing.T) *sharedapi.AuthServiceMock {
 
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
-		User: domainuser.User{ID: meID, Name: "Alex Rivera", GoogleSubject: "google-alex"},
+		User: domainuser.User{ID: meID, Name: "Alex Rivera", HasIdentity: true},
 	}, nil).Maybe()
 
 	return authSvc
@@ -81,7 +81,7 @@ func TestInvitesRoutes_AcceptClaim(t *testing.T) {
 	group := domaingroup.Group{
 		ID: groupID, Name: "Lisbon trip", Kind: domaingroup.KindTrip, DefaultCurrency: "EUR",
 		SimplifyDebts: true, InviteToken: "invite-token", CreatedByUserID: meID, CreatedAt: createdAt,
-		Members: []domaingroup.Member{{User: domainuser.User{ID: meID, Name: "Alex Rivera", GoogleSubject: "google-alex"}}},
+		Members: []domaingroup.Member{{User: domainuser.User{ID: meID, Name: "Alex Rivera", HasIdentity: true}}},
 	}
 	service := invitesapi.NewServiceMock(t)
 	service.EXPECT().AcceptInvite(mock.Anything, mock.MatchedBy(func(input groupservice.AcceptInviteInput) bool {

@@ -577,7 +577,6 @@ func createUser(t *testing.T, queries *sqlc.Queries, name, email string, now tim
 	_, err := queries.CreateUser(context.Background(), sqlc.CreateUserParams{
 		ID:              uuidValue(id),
 		Email:           text(email),
-		GoogleSubject:   text(subject),
 		Name:            name,
 		DefaultCurrency: "USD",
 		CreatedAt:       timestamp(now),
@@ -585,7 +584,21 @@ func createUser(t *testing.T, queries *sqlc.Queries, name, email string, now tim
 	})
 	require.NoError(t, err)
 
-	return domainuser.User{ID: id, Email: email, GoogleSubject: subject, Name: name, DefaultCurrency: "USD"}
+	if subject != "" {
+		_, identityErr := queries.CreateSignInIdentity(context.Background(), sqlc.CreateSignInIdentityParams{
+			ID:            uuidValue(mustV7(t)),
+			UserID:        uuidValue(id),
+			Provider:      "google",
+			Subject:       subject,
+			Email:         text(email),
+			EmailVerified: true,
+			CreatedAt:     timestamp(now),
+			UpdatedAt:     timestamp(now),
+		})
+		require.NoError(t, identityErr)
+	}
+
+	return domainuser.User{ID: id, Email: email, HasIdentity: true, Name: name, DefaultCurrency: "USD"}
 }
 
 func mustV7(t *testing.T) uuid.UUID {

@@ -27,10 +27,11 @@ import (
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
+	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
+	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
-	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
@@ -66,9 +67,10 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool)
 	queries := sqlc.New(pool)
 	transactor := repositorydb.NewPgxTransactor(pool)
 	activities := activityrepo.NewActivityRepository(queries, transactor)
-	userRepository := userrepo.NewUserRepository(queries, transactor)
+	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
+	userRepository := userrepo.NewUserRepository(queries)
 
-	dev, err := authservice.EnsureLocalBypassUser(ctx, userRepository)
+	dev, err := authservice.EnsureLocalBypassUser(ctx, signInRepository)
 	if err != nil {
 		return fmt.Errorf("resolve local bypass user: %w", err)
 	}
@@ -147,7 +149,7 @@ func resetDevData(ctx context.Context, pool *pgxpool.Pool, devID uuid.UUID) erro
 			sql: `
 				DELETE FROM users u
 				WHERE u.created_by_user_id = $1
-				  AND u.google_subject IS NULL
+				  AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
 				  AND NOT EXISTS (SELECT 1 FROM group_members gm WHERE gm.user_id = u.id)
 				  AND NOT EXISTS (SELECT 1 FROM expense_payers p WHERE p.user_id = u.id)
 				  AND NOT EXISTS (SELECT 1 FROM expense_shares s WHERE s.user_id = u.id)

@@ -47,7 +47,7 @@ GROUP BY g.id
 ORDER BY COALESCE(MAX(e.expense_date), g.created_at::date) DESC, g.created_at DESC, g.id DESC;
 
 -- name: ListGroupMembers :many
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
        gm.default_weight, gm.joined_at
 FROM group_members gm
@@ -150,26 +150,26 @@ WHERE group_id = sqlc.arg(group_id)::uuid
   AND removed_at IS NULL;
 
 -- name: ListNameOnlyPlaceholders :many
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM group_members gm
 JOIN users u ON u.id = gm.user_id
 WHERE gm.group_id = sqlc.arg(group_id)::uuid
   AND gm.removed_at IS NULL
-  AND u.google_subject IS NULL
+  AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
   AND u.email IS NULL
   AND u.deleted_at IS NULL
 ORDER BY lower(u.name), u.id;
 
 -- name: GetClaimablePlaceholder :one
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM users u
 JOIN group_members gm ON gm.user_id = u.id
     AND gm.group_id = sqlc.arg(group_id)::uuid
     AND gm.removed_at IS NULL
 WHERE u.id = sqlc.arg(person_id)::uuid
-  AND u.google_subject IS NULL
+  AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
   AND u.email IS NULL
   AND u.deleted_at IS NULL;
 
@@ -316,4 +316,4 @@ WHERE created_by_user_id = sqlc.arg(placeholder_id)::uuid;
 
 -- name: DeletePlaceholderUser :execrows
 DELETE FROM users
-WHERE id = sqlc.arg(id)::uuid AND google_subject IS NULL AND deleted_at IS NULL;
+WHERE id = sqlc.arg(id)::uuid AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id) AND deleted_at IS NULL;

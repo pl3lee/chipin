@@ -52,10 +52,18 @@ func insertUser(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, name, email, goo
 		subjectArg = googleSubject
 	}
 	_, err := pool.Exec(t.Context(), `
-		INSERT INTO users (id, email, google_subject, name, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, now(), now())
-	`, id, emailArg, subjectArg, name)
+		INSERT INTO users (id, email, name, created_at, updated_at)
+		VALUES ($1, $2, $3, now(), now())
+	`, id, emailArg, name)
 	require.NoError(t, err)
+
+	if subjectArg != nil {
+		_, err = pool.Exec(t.Context(), `
+			INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at)
+			VALUES (gen_random_uuid(), $1, 'google', $2, $3, true, now(), now())
+		`, id, subjectArg, emailArg)
+		require.NoError(t, err)
+	}
 }
 
 func seedReadFixture(t *testing.T) (*ActivityRepositoryImpl, *pgxpool.Pool) {

@@ -154,8 +154,8 @@ func toFeedItem(row sqlc.ListActivityFeedRow) (domainactivity.FeedItem, error) {
 		groupName:     row.GroupName,
 		myPaidMinor:   row.MyPaidMinor,
 		myOwedMinor:   row.MyOwedMinor,
-		actorPerson:   personFromActivityColumns(row.ActorRowID, row.ActorGoogleSubject, row.ActorEmail, row.ActorName, row.ActorAvatarUrl, row.ActorDefaultCurrency, row.ActorCreatedByUserID, row.ActorCreatedAt, row.ActorUpdatedAt, row.ActorDeletedAt),
-		subjectPerson: personFromActivityColumns(row.SubjectRowID, row.SubjectGoogleSubject, row.SubjectEmail, row.SubjectName, row.SubjectAvatarUrl, row.SubjectDefaultCurrency, row.SubjectCreatedByUserID, row.SubjectCreatedAt, row.SubjectUpdatedAt, row.SubjectDeletedAt),
+		actorPerson:   personFromActivityColumns(row.ActorRowID, row.ActorHasIdentity, row.ActorEmail, row.ActorName, row.ActorAvatarUrl, row.ActorDefaultCurrency, row.ActorCreatedByUserID, row.ActorCreatedAt, row.ActorUpdatedAt, row.ActorDeletedAt),
+		subjectPerson: personFromActivityColumns(row.SubjectRowID, row.SubjectHasIdentity, row.SubjectEmail, row.SubjectName, row.SubjectAvatarUrl, row.SubjectDefaultCurrency, row.SubjectCreatedByUserID, row.SubjectCreatedAt, row.SubjectUpdatedAt, row.SubjectDeletedAt),
 	})
 }
 
@@ -172,8 +172,8 @@ func toHistoryItem(row sqlc.ListExpenseHistoryRow) (domainactivity.FeedItem, err
 		groupName:     row.GroupName,
 		myPaidMinor:   row.MyPaidMinor,
 		myOwedMinor:   row.MyOwedMinor,
-		actorPerson:   personFromActivityColumns(row.ActorRowID, row.ActorGoogleSubject, row.ActorEmail, row.ActorName, row.ActorAvatarUrl, row.ActorDefaultCurrency, row.ActorCreatedByUserID, row.ActorCreatedAt, row.ActorUpdatedAt, row.ActorDeletedAt),
-		subjectPerson: personFromActivityColumns(row.SubjectRowID, row.SubjectGoogleSubject, row.SubjectEmail, row.SubjectName, row.SubjectAvatarUrl, row.SubjectDefaultCurrency, row.SubjectCreatedByUserID, row.SubjectCreatedAt, row.SubjectUpdatedAt, row.SubjectDeletedAt),
+		actorPerson:   personFromActivityColumns(row.ActorRowID, row.ActorHasIdentity, row.ActorEmail, row.ActorName, row.ActorAvatarUrl, row.ActorDefaultCurrency, row.ActorCreatedByUserID, row.ActorCreatedAt, row.ActorUpdatedAt, row.ActorDeletedAt),
+		subjectPerson: personFromActivityColumns(row.SubjectRowID, row.SubjectHasIdentity, row.SubjectEmail, row.SubjectName, row.SubjectAvatarUrl, row.SubjectDefaultCurrency, row.SubjectCreatedByUserID, row.SubjectCreatedAt, row.SubjectUpdatedAt, row.SubjectDeletedAt),
 	})
 }
 
@@ -213,10 +213,10 @@ func textFromPgtype(value pgtype.Text) string {
 	return value.String
 }
 
-func personFromActivityColumns(id pgtype.UUID, googleSubject pgtype.Text, email pgtype.Text, name pgtype.Text, avatarURL pgtype.Text, defaultCurrency pgtype.Text, createdByUserID pgtype.UUID, createdAt pgtype.Timestamptz, updatedAt pgtype.Timestamptz, deletedAt pgtype.Timestamptz) domainuser.User {
+func personFromActivityColumns(id pgtype.UUID, hasIdentity bool, email pgtype.Text, name pgtype.Text, avatarURL pgtype.Text, defaultCurrency pgtype.Text, createdByUserID pgtype.UUID, createdAt pgtype.Timestamptz, updatedAt pgtype.Timestamptz, deletedAt pgtype.Timestamptz) domainuser.User {
 	return domainuser.User{
 		ID:              uuidFromPgtype(id),
-		GoogleSubject:   textFromPgtype(googleSubject),
+		HasIdentity:     hasIdentity,
 		Email:           textFromPgtype(email),
 		Name:            textFromPgtype(name),
 		AvatarURL:       textFromPgtype(avatarURL),

@@ -43,7 +43,7 @@ func newAuth(t *testing.T) *sharedapi.AuthServiceMock {
 
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
-		User: domainuser.User{ID: meID, Name: "Alex Rivera", GoogleSubject: "google-alex"},
+		User: domainuser.User{ID: meID, Name: "Alex Rivera", HasIdentity: true},
 	}, nil).Maybe()
 
 	return authSvc
@@ -56,7 +56,7 @@ func sampleItem() domainactivity.FeedItem {
 	return domainactivity.FeedItem{
 		ID:            activityID,
 		Kind:          domainactivity.KindExpenseUpdated,
-		Actor:         domainuser.User{ID: actorID, Name: "Sam Chen", Email: "sam@example.com", GoogleSubject: "google-sam"},
+		Actor:         domainuser.User{ID: actorID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true},
 		ViaAgent:      true,
 		GroupID:       groupID,
 		GroupName:     "Flat",

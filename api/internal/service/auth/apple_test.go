@@ -2,14 +2,14 @@ package auth
 
 import (
 	"context"
-	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
-	domainappleidentity "github.com/pl3lee/chipin/api/internal/domain/appleidentity"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/stretchr/testify/mock"
@@ -25,8 +25,8 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 		name       string
 		input      LoginWithAppleInput
 		signupMode domainuser.SignupMode
-		// existingMember is an account whose email Apple verified for this
-		// sign-in but that has not signed in with Apple before.
+		// existingMember is a person whose stored identity was authoritative for
+		// the same address, so an authoritative Apple address links to them.
 		existingMember bool
 		// existingPlaceholder is a placeholder whose email matches the sign-in.
 		existingPlaceholder bool
@@ -34,18 +34,13 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 		signupAllowedEmails domainuser.SignupAllowlist
 		// currentInvite is a live group invite the sign-in followed.
 		currentInvite bool
-		wantLink      bool
 		wantName      string
-		// wantUserEmail is the address the new account is stored with: only an
-		// address Apple verified becomes it.
-		wantUserEmail string
-		wantPrivate   bool
 		wantErr       error
 	}{
 		{
 			name:    "missing subject",
 			input:   LoginWithAppleInput{Email: "person@example.com", EmailVerified: true},
-			wantErr: domainappleidentity.ErrInvalidAppleSubject,
+			wantErr: domainidentity.ErrInvalidSubject,
 		},
 		{
 			name:    "invalid email",
@@ -57,9 +52,7 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			input: LoginWithAppleInput{
 				AppleSubject: "apple-subject", Email: "Person@Example.com", EmailVerified: true, Name: "Ada Lovelace",
 			},
-			wantLink:      true,
-			wantName:      "Ada Lovelace",
-			wantUserEmail: "person@example.com",
+			wantName: "Ada Lovelace",
 		},
 		{
 			name: "unverified address never links",
@@ -73,18 +66,14 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			input: LoginWithAppleInput{
 				AppleSubject: "apple-subject", Email: "abc123@privaterelay.appleid.com", EmailVerified: true,
 			},
-			wantName:      "abc123",
-			wantUserEmail: "abc123@privaterelay.appleid.com",
-			wantPrivate:   true,
+			wantName: "abc123",
 		},
 		{
 			name: "name hidden by Apple falls back to the email local part",
 			input: LoginWithAppleInput{
 				AppleSubject: "apple-subject", Email: "ada@example.com", EmailVerified: true,
 			},
-			wantLink:      true,
-			wantName:      "ada",
-			wantUserEmail: "ada@example.com",
+			wantName: "ada",
 		},
 		{
 			name:     "no name and no address falls back to a neutral name",
@@ -104,9 +93,7 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			},
 			signupMode:     domainuser.SignupModeInvited,
 			existingMember: true,
-			wantLink:       true,
 			wantName:       "member",
-			wantUserEmail:  "member@example.com",
 		},
 		{
 			name: "invite-only server refuses an existing member's email Apple did not verify",
@@ -142,7 +129,6 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			},
 			signupMode:          domainuser.SignupModeInvited,
 			existingPlaceholder: true,
-			signupAllowedEmails: nil,
 			wantErr:             domainuser.ErrSignupClosed,
 		},
 	}
@@ -152,7 +138,7 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			t.Parallel()
 
 			now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
-			appleRepository := NewAppleIdentityRepositoryMock(t)
+			signInRepository := NewSignInIdentityRepositoryMock(t)
 			sessionRepository := NewSessionRepositoryMock(t)
 			inviteRepository := NewInviteRepositoryMock(t)
 			userRepository := NewUserRepositoryMock(t)
@@ -162,39 +148,39 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 				NewAPIKeyRepositoryMock(t),
 				sessionRepository,
 				inviteRepository,
-				appleRepository,
+				signInRepository,
 				nil,
 				domainuser.SignupPolicy{Mode: tt.signupMode, AllowedEmails: tt.signupAllowedEmails},
 				time.Hour,
 			)
 			service.now = func() time.Time { return now }
 
+			email := strings.ToLower(strings.TrimSpace(tt.input.Email))
+			isPrivate := tt.input.IsPrivateEmail || domainidentity.IsPrivateRelayEmail(email)
+			verifiedEmail := ""
+			if tt.input.EmailVerified {
+				verifiedEmail = email
+			}
+			authoritative := verifiedEmail != "" && !isPrivate
+
 			if tt.signupMode == domainuser.SignupModeInvited {
-				appleRepository.EXPECT().GetUserByAppleSubject(mock.Anything, domainappleidentity.Identity{Subject: "apple-subject"}).Return(domainuser.User{}, domainuser.ErrUserNotFound)
-				// An address Apple did not verify never reaches the email lookup,
-				// so only a verified one sets up the expectation.
-				knownEmail := domainuser.User{}
-				knownEmailErr := domainuser.ErrUserNotFound
-				switch {
-				case tt.existingMember:
-					knownEmail = domainuser.User{
-						ID:            personID,
-						Email:         "member@example.com",
-						GoogleSubject: "google-subject",
-						Name:          "Member",
+				signInRepository.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(domainuser.User{}, domainuser.ErrUserNotFound).Once()
+				if authoritative {
+					knownEmail := domainuser.User{}
+					knownEmailErr := domainuser.ErrUserNotFound
+					if tt.existingMember || tt.existingPlaceholder {
+						knownEmail = domainuser.User{ID: personID, Email: verifiedEmail, HasIdentity: tt.existingMember}
+						knownEmailErr = nil
 					}
-					knownEmailErr = nil
-				case tt.existingPlaceholder:
-					knownEmail = domainuser.User{
-						ID:              personID,
-						Email:           "grandma@example.com",
-						CreatedByUserID: personID,
-						Name:            "Grandma",
+					userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).Return(knownEmail, knownEmailErr).Once()
+
+					owner := domainuser.User{}
+					ownerErr := domainuser.ErrUserNotFound
+					if tt.existingMember {
+						owner = domainuser.User{ID: personID, Email: verifiedEmail, HasIdentity: true}
+						ownerErr = nil
 					}
-					knownEmailErr = nil
-				}
-				if tt.input.EmailVerified {
-					userRepository.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).Return(knownEmail, knownEmailErr)
+					signInRepository.EXPECT().GetUserByAuthoritativeEmail(mock.Anything, mock.Anything).Return(owner, ownerErr).Once()
 				}
 				if tt.currentInvite {
 					inviteRepository.EXPECT().GetGroupByInviteToken(mock.Anything, "invite-token").Return(domaingroup.Group{}, nil).Once()
@@ -202,15 +188,16 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			}
 
 			if tt.wantErr == nil {
-				appleRepository.EXPECT().ResolveAppleAccount(mock.Anything, mock.MatchedBy(func(input domainappleidentity.ResolveInput) bool {
-					return input.LinkByEmail == tt.wantLink &&
+				signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.MatchedBy(func(input domainidentity.ResolveInput) bool {
+					return input.Identity.NormalizedProvider() == domainidentity.ProviderApple &&
 						input.Identity.NormalizedSubject() == "apple-subject" &&
-						input.Identity.IsPrivateEmail == tt.wantPrivate &&
-						input.NewUser.Email == tt.wantUserEmail &&
+						input.Identity.NormalizedEmail() == verifiedEmail &&
+						input.Identity.EmailAuthoritative == authoritative &&
+						input.Identity.IsPrivateEmail == isPrivate &&
 						input.NewUser.Name == tt.wantName
-				})).Return(domainappleidentity.Resolved{
-					Identity: domainappleidentity.Identity{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a002")},
-					User:     domainuser.User{ID: personID, Email: "person@example.com", Name: tt.wantName},
+				})).Return(domainidentity.Resolved{
+					Identity: domainidentity.Identity{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a002")},
+					User:     domainuser.User{ID: personID, Email: "person@example.com", Name: tt.wantName, HasIdentity: true},
 				}, nil)
 				sessionRepository.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) {
 					return input, nil
@@ -229,89 +216,4 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			require.Empty(t, cmp.Diff(personID, output.Session.UserID))
 		})
 	}
-}
-
-func TestAuthServiceImpl_RevokeAppleIdentities(t *testing.T) {
-	t.Parallel()
-
-	userID := uuid.MustParse("0195df03-b401-7000-8000-00000000a003")
-
-	t.Run("revokes every stored refresh token", func(t *testing.T) {
-		t.Parallel()
-
-		appleRepository := NewAppleIdentityRepositoryMock(t)
-		appleRepository.EXPECT().ListAppleIdentitiesByUser(mock.Anything, domainappleidentity.Identity{UserID: userID}).Return([]domainappleidentity.Identity{
-			{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a004"), ClientID: "app.chipin.web", RefreshToken: "web-refresh-token"},
-			{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a005"), ClientID: "app.chipin.mobile", RefreshToken: ""},
-		}, nil)
-		// Only an identity with a stored refresh token is revoked; the empty one
-		// has no expectation, so a call would fail the test.
-		revoker := NewAppleTokenRevokerMock(t)
-		revoker.EXPECT().
-			RevokeRefreshToken(mock.Anything, "app.chipin.web", "web-refresh-token").
-			Return(nil).
-			Once()
-		service := newAppleRevokeService(t, appleRepository, revoker)
-
-		require.NoError(t, service.RevokeAppleIdentities(t.Context(), RevokeAppleIdentitiesInput{UserID: userID}))
-	})
-
-	t.Run("an Apple failure does not stop the deletion", func(t *testing.T) {
-		t.Parallel()
-
-		appleRepository := NewAppleIdentityRepositoryMock(t)
-		appleRepository.EXPECT().ListAppleIdentitiesByUser(mock.Anything, mock.Anything).Return([]domainappleidentity.Identity{
-			{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a006"), ClientID: "app.chipin.web", RefreshToken: "web-refresh-token"},
-		}, nil)
-		revoker := NewAppleTokenRevokerMock(t)
-		revoker.EXPECT().
-			RevokeRefreshToken(mock.Anything, "app.chipin.web", "web-refresh-token").
-			Return(errors.New("apple is down")).
-			Once()
-		service := newAppleRevokeService(t, appleRepository, revoker)
-
-		require.NoError(t, service.RevokeAppleIdentities(t.Context(), RevokeAppleIdentitiesInput{UserID: userID}))
-	})
-
-	t.Run("a storage failure is reported", func(t *testing.T) {
-		t.Parallel()
-
-		appleRepository := NewAppleIdentityRepositoryMock(t)
-		appleRepository.EXPECT().ListAppleIdentitiesByUser(mock.Anything, mock.Anything).Return(nil, errors.New("database unavailable"))
-		service := newAppleRevokeService(t, appleRepository, NewAppleTokenRevokerMock(t))
-
-		require.ErrorContains(t, service.RevokeAppleIdentities(t.Context(), RevokeAppleIdentitiesInput{UserID: userID}), "list apple identities")
-	})
-
-	t.Run("a server without Apple identities revokes nothing", func(t *testing.T) {
-		t.Parallel()
-
-		service := NewAuthService(
-			NewUserRepositoryMock(t),
-			NewAPIKeyRepositoryMock(t),
-			NewSessionRepositoryMock(t),
-			NewInviteRepositoryMock(t),
-			nil,
-			nil,
-			domainuser.SignupPolicy{},
-			time.Hour,
-		)
-
-		require.NoError(t, service.RevokeAppleIdentities(t.Context(), RevokeAppleIdentitiesInput{UserID: userID}))
-	})
-}
-
-func newAppleRevokeService(t *testing.T, appleRepository AppleIdentityRepository, revoker AppleTokenRevoker) *AuthServiceImpl {
-	t.Helper()
-
-	return NewAuthService(
-		NewUserRepositoryMock(t),
-		NewAPIKeyRepositoryMock(t),
-		NewSessionRepositoryMock(t),
-		NewInviteRepositoryMock(t),
-		appleRepository,
-		revoker,
-		domainuser.SignupPolicy{},
-		time.Hour,
-	)
 }

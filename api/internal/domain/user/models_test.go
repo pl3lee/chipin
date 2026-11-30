@@ -11,14 +11,13 @@ func TestUserIsPlaceholder(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name          string
-		googleSubject string
-		deletedAt     time.Time
-		want          bool
+		name        string
+		hasIdentity bool
+		deletedAt   time.Time
+		want        bool
 	}{
-		{name: "no subject is a placeholder", googleSubject: "", want: true},
-		{name: "blank subject is a placeholder", googleSubject: "   ", want: true},
-		{name: "google member is not a placeholder", googleSubject: "google-subject"},
+		{name: "no identity is a placeholder", want: true},
+		{name: "member with an identity is not a placeholder", hasIdentity: true},
 		{
 			name:      "deleted person is not a placeholder",
 			deletedAt: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC),
@@ -29,7 +28,7 @@ func TestUserIsPlaceholder(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			require.Equal(t, tt.want, User{GoogleSubject: tt.googleSubject, DeletedAt: tt.deletedAt}.IsPlaceholder())
+			require.Equal(t, tt.want, User{HasIdentity: tt.hasIdentity, DeletedAt: tt.deletedAt}.IsPlaceholder())
 		})
 	}
 }
@@ -40,13 +39,12 @@ func TestUserNormalizesInput(t *testing.T) {
 	user := User{
 		Email:           "  Person@Example.COM ",
 		Name:            "  Alex Rivera  ",
-		GoogleSubject:   "  google-subject ",
+		HasIdentity: true,
 		DefaultCurrency: "",
 	}
 
 	require.Equal(t, "person@example.com", user.NormalizedEmail())
 	require.Equal(t, "Alex Rivera", user.NormalizedName())
-	require.Equal(t, "google-subject", user.NormalizedGoogleSubject())
 	require.Equal(t, DefaultCurrency, user.NormalizedDefaultCurrency())
 	require.Equal(t, "EUR", User{DefaultCurrency: " eur "}.NormalizedDefaultCurrency())
 }

@@ -298,7 +298,7 @@ SELECT
     c.created_at,
     c.deleted_at,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -324,7 +324,7 @@ type GetExpenseCommentRow struct {
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	DeletedAt             pgtype.Timestamptz `json:"deleted_at"`
 	PersonID              pgtype.UUID        `json:"person_id"`
-	PersonGoogleSubject   pgtype.Text        `json:"person_google_subject"`
+	PersonHasIdentity     bool               `json:"person_has_identity"`
 	PersonEmail           pgtype.Text        `json:"person_email"`
 	PersonName            string             `json:"person_name"`
 	PersonAvatarUrl       string             `json:"person_avatar_url"`
@@ -345,7 +345,7 @@ func (q *Queries) GetExpenseComment(ctx context.Context, arg GetExpenseCommentPa
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.PersonID,
-		&i.PersonGoogleSubject,
+		&i.PersonHasIdentity,
 		&i.PersonEmail,
 		&i.PersonName,
 		&i.PersonAvatarUrl,
@@ -538,7 +538,7 @@ SELECT
     c.created_at,
     c.deleted_at,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -560,7 +560,7 @@ type ListExpenseCommentsRow struct {
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	DeletedAt             pgtype.Timestamptz `json:"deleted_at"`
 	PersonID              pgtype.UUID        `json:"person_id"`
-	PersonGoogleSubject   pgtype.Text        `json:"person_google_subject"`
+	PersonHasIdentity     bool               `json:"person_has_identity"`
 	PersonEmail           pgtype.Text        `json:"person_email"`
 	PersonName            string             `json:"person_name"`
 	PersonAvatarUrl       string             `json:"person_avatar_url"`
@@ -587,7 +587,7 @@ func (q *Queries) ListExpenseComments(ctx context.Context, expenseID pgtype.UUID
 			&i.CreatedAt,
 			&i.DeletedAt,
 			&i.PersonID,
-			&i.PersonGoogleSubject,
+			&i.PersonHasIdentity,
 			&i.PersonEmail,
 			&i.PersonName,
 			&i.PersonAvatarUrl,
@@ -639,7 +639,7 @@ SELECT
     i.expense_id,
     i.id AS item_id,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -659,7 +659,7 @@ type ListExpenseItemAssigneesByExpenseIDsRow struct {
 	ExpenseID             pgtype.UUID        `json:"expense_id"`
 	ItemID                pgtype.UUID        `json:"item_id"`
 	PersonID              pgtype.UUID        `json:"person_id"`
-	PersonGoogleSubject   pgtype.Text        `json:"person_google_subject"`
+	PersonHasIdentity     bool               `json:"person_has_identity"`
 	PersonEmail           pgtype.Text        `json:"person_email"`
 	PersonName            string             `json:"person_name"`
 	PersonAvatarUrl       string             `json:"person_avatar_url"`
@@ -683,7 +683,7 @@ func (q *Queries) ListExpenseItemAssigneesByExpenseIDs(ctx context.Context, expe
 			&i.ExpenseID,
 			&i.ItemID,
 			&i.PersonID,
-			&i.PersonGoogleSubject,
+			&i.PersonHasIdentity,
 			&i.PersonEmail,
 			&i.PersonName,
 			&i.PersonAvatarUrl,
@@ -741,7 +741,7 @@ SELECT
     p.expense_id,
     p.paid_minor,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -760,7 +760,7 @@ type ListExpensePayersByExpenseIDsRow struct {
 	ExpenseID             pgtype.UUID        `json:"expense_id"`
 	PaidMinor             int64              `json:"paid_minor"`
 	PersonID              pgtype.UUID        `json:"person_id"`
-	PersonGoogleSubject   pgtype.Text        `json:"person_google_subject"`
+	PersonHasIdentity     bool               `json:"person_has_identity"`
 	PersonEmail           pgtype.Text        `json:"person_email"`
 	PersonName            string             `json:"person_name"`
 	PersonAvatarUrl       string             `json:"person_avatar_url"`
@@ -784,7 +784,7 @@ func (q *Queries) ListExpensePayersByExpenseIDs(ctx context.Context, expenseIds 
 			&i.ExpenseID,
 			&i.PaidMinor,
 			&i.PersonID,
-			&i.PersonGoogleSubject,
+			&i.PersonHasIdentity,
 			&i.PersonEmail,
 			&i.PersonName,
 			&i.PersonAvatarUrl,
@@ -805,25 +805,38 @@ func (q *Queries) ListExpensePayersByExpenseIDs(ctx context.Context, expenseIds 
 }
 
 const listExpensePeopleByIDs = `-- name: ListExpensePeopleByIDs :many
-SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
+SELECT id, email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id) AS has_identity, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = ANY($1::uuid[])
 ORDER BY id
 `
 
-func (q *Queries) ListExpensePeopleByIDs(ctx context.Context, userIds []pgtype.UUID) ([]User, error) {
+type ListExpensePeopleByIDsRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	HasIdentity     bool               `json:"has_identity"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
+
+func (q *Queries) ListExpensePeopleByIDs(ctx context.Context, userIds []pgtype.UUID) ([]ListExpensePeopleByIDsRow, error) {
 	rows, err := q.db.Query(ctx, listExpensePeopleByIDs, userIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []User{}
+	items := []ListExpensePeopleByIDsRow{}
 	for rows.Next() {
-		var i User
+		var i ListExpensePeopleByIDsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
-			&i.GoogleSubject,
+			&i.HasIdentity,
 			&i.Name,
 			&i.AvatarUrl,
 			&i.DefaultCurrency,
@@ -1001,7 +1014,7 @@ SELECT
     s.owed_minor,
     s.input_value,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -1021,7 +1034,7 @@ type ListExpenseSharesByExpenseIDsRow struct {
 	OwedMinor             int64              `json:"owed_minor"`
 	InputValue            pgtype.Numeric     `json:"input_value"`
 	PersonID              pgtype.UUID        `json:"person_id"`
-	PersonGoogleSubject   pgtype.Text        `json:"person_google_subject"`
+	PersonHasIdentity     bool               `json:"person_has_identity"`
 	PersonEmail           pgtype.Text        `json:"person_email"`
 	PersonName            string             `json:"person_name"`
 	PersonAvatarUrl       string             `json:"person_avatar_url"`
@@ -1046,7 +1059,7 @@ func (q *Queries) ListExpenseSharesByExpenseIDs(ctx context.Context, expenseIds 
 			&i.OwedMinor,
 			&i.InputValue,
 			&i.PersonID,
-			&i.PersonGoogleSubject,
+			&i.PersonHasIdentity,
 			&i.PersonEmail,
 			&i.PersonName,
 			&i.PersonAvatarUrl,

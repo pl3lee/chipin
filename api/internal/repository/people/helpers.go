@@ -52,11 +52,11 @@ func timeFromPgtype(value pgtype.Timestamptz) time.Time {
 	return value.Time
 }
 
-func toDomainPerson(id pgtype.UUID, email pgtype.Text, googleSubject pgtype.Text, name string, avatarURL string, defaultCurrency string, createdByUserID pgtype.UUID, createdAt pgtype.Timestamptz, updatedAt pgtype.Timestamptz, deletedAt pgtype.Timestamptz) domainuser.User {
+func toDomainPerson(id pgtype.UUID, email pgtype.Text, hasIdentity bool, name string, avatarURL string, defaultCurrency string, createdByUserID pgtype.UUID, createdAt pgtype.Timestamptz, updatedAt pgtype.Timestamptz, deletedAt pgtype.Timestamptz) domainuser.User {
 	return domainuser.User{
 		ID:              uuidFromPgtype(id),
 		Email:           textFromPgtype(email),
-		GoogleSubject:   textFromPgtype(googleSubject),
+		HasIdentity:     hasIdentity,
 		Name:            name,
 		AvatarURL:       avatarURL,
 		DefaultCurrency: defaultCurrency,

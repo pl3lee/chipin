@@ -66,7 +66,7 @@ func pgtypeUUIDSlice(ids []uuid.UUID) []pgtype.UUID {
 
 func personFromRow(
 	id pgtype.UUID,
-	googleSubject pgtype.Text,
+	hasIdentity bool,
 	email pgtype.Text,
 	name string,
 	avatarURL string,
@@ -78,7 +78,7 @@ func personFromRow(
 ) domainuser.User {
 	return domainuser.User{
 		ID:              uuidFromPgtype(id),
-		GoogleSubject:   textFromPgtype(googleSubject),
+		HasIdentity:     hasIdentity,
 		Email:           textFromPgtype(email),
 		Name:            name,
 		AvatarURL:       avatarURL,

@@ -11,59 +11,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const claimPlaceholder = `-- name: ClaimPlaceholder :one
-UPDATE users
-SET google_subject = $2,
-    name = $3,
-    avatar_url = $4,
-    updated_at = $5
-WHERE email = $1
-  AND google_subject IS NULL
-  AND deleted_at IS NULL
-RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
-`
-
-type ClaimPlaceholderParams struct {
-	Email         pgtype.Text        `json:"email"`
-	GoogleSubject pgtype.Text        `json:"google_subject"`
-	Name          string             `json:"name"`
-	AvatarUrl     string             `json:"avatar_url"`
-	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
-}
-
-// Turns a placeholder into a member by attaching the Google subject. The
-// google_subject IS NULL guard keeps the claim single-winner: a second sign-in
-// with the same email finds no row and resolves by subject instead. A deleted
-// person has no email, so the claim can never land on one.
-func (q *Queries) ClaimPlaceholder(ctx context.Context, arg ClaimPlaceholderParams) (User, error) {
-	row := q.db.QueryRow(ctx, claimPlaceholder,
-		arg.Email,
-		arg.GoogleSubject,
-		arg.Name,
-		arg.AvatarUrl,
-		arg.UpdatedAt,
-	)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.GoogleSubject,
-		&i.Name,
-		&i.AvatarUrl,
-		&i.DefaultCurrency,
-		&i.CreatedByUserID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.DeletedAt,
-	)
-	return i, err
-}
-
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
     id,
     email,
-    google_subject,
     name,
     avatar_url,
     default_currency,
@@ -78,16 +29,15 @@ INSERT INTO users (
     $5,
     $6,
     $7,
-    $8,
-    $9
+    $8
 )
-RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, email, name, avatar_url, default_currency, created_by_user_id,
+          created_at, updated_at, deleted_at
 `
 
 type CreateUserParams struct {
 	ID              pgtype.UUID        `json:"id"`
 	Email           pgtype.Text        `json:"email"`
-	GoogleSubject   pgtype.Text        `json:"google_subject"`
 	Name            string             `json:"name"`
 	AvatarUrl       string             `json:"avatar_url"`
 	DefaultCurrency string             `json:"default_currency"`
@@ -100,7 +50,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	row := q.db.QueryRow(ctx, createUser,
 		arg.ID,
 		arg.Email,
-		arg.GoogleSubject,
 		arg.Name,
 		arg.AvatarUrl,
 		arg.DefaultCurrency,
@@ -112,7 +61,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
-		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
@@ -125,42 +73,34 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
-FROM users
-WHERE email = $1
+SELECT u.id, u.email, u.name, u.avatar_url, u.default_currency,
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
+       EXISTS (
+           SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id
+       ) AS has_identity
+FROM users u
+WHERE u.email = $1
 `
 
-func (q *Queries) GetUserByEmail(ctx context.Context, email pgtype.Text) (User, error) {
-	row := q.db.QueryRow(ctx, getUserByEmail, email)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.GoogleSubject,
-		&i.Name,
-		&i.AvatarUrl,
-		&i.DefaultCurrency,
-		&i.CreatedByUserID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.DeletedAt,
-	)
-	return i, err
+type GetUserByEmailRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+	HasIdentity     bool               `json:"has_identity"`
 }
 
-const getUserByGoogleSubject = `-- name: GetUserByGoogleSubject :one
-SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
-FROM users
-WHERE google_subject = $1
-`
-
-func (q *Queries) GetUserByGoogleSubject(ctx context.Context, googleSubject pgtype.Text) (User, error) {
-	row := q.db.QueryRow(ctx, getUserByGoogleSubject, googleSubject)
-	var i User
+func (q *Queries) GetUserByEmail(ctx context.Context, email pgtype.Text) (GetUserByEmailRow, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, email)
+	var i GetUserByEmailRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
-		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
@@ -168,23 +108,40 @@ func (q *Queries) GetUserByGoogleSubject(ctx context.Context, googleSubject pgty
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.HasIdentity,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
-FROM users
-WHERE id = $1
+SELECT u.id, u.email, u.name, u.avatar_url, u.default_currency,
+       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
+       EXISTS (
+           SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id
+       ) AS has_identity
+FROM users u
+WHERE u.id = $1
 `
 
-func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error) {
+type GetUserByIDRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+	HasIdentity     bool               `json:"has_identity"`
+}
+
+func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (GetUserByIDRow, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
-	var i User
+	var i GetUserByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
-		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
@@ -192,29 +149,23 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.HasIdentity,
 	)
 	return i, err
 }
 
-const lockGoogleAccount = `-- name: LockGoogleAccount :exec
-SELECT pg_advisory_xact_lock(hashtextextended($1, 0))
-`
-
-// Serializes Google sign-in attempts for one subject so a placeholder cannot be
-// claimed by two sign-ins at once. The lock is held until the transaction ends.
-func (q *Queries) LockGoogleAccount(ctx context.Context, hashtextextended string) error {
-	_, err := q.db.Exec(ctx, lockGoogleAccount, hashtextextended)
-	return err
-}
-
 const updateUserProfile = `-- name: UpdateUserProfile :one
-UPDATE users
-SET name = COALESCE($3, name),
-    default_currency = COALESCE($4, default_currency),
+UPDATE users u
+SET name = COALESCE($3, u.name),
+    default_currency = COALESCE($4, u.default_currency),
     updated_at = $2
-WHERE id = $1
-  AND deleted_at IS NULL
-RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
+WHERE u.id = $1
+  AND u.deleted_at IS NULL
+RETURNING u.id, u.email, u.name, u.avatar_url, u.default_currency,
+          u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
+          EXISTS (
+              SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id
+          ) AS has_identity
 `
 
 type UpdateUserProfileParams struct {
@@ -224,21 +175,33 @@ type UpdateUserProfileParams struct {
 	DefaultCurrency pgtype.Text        `json:"default_currency"`
 }
 
+type UpdateUserProfileRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+	HasIdentity     bool               `json:"has_identity"`
+}
+
 // Null arguments leave the current value alone so PATCH /v1/me can update the
 // name, the default currency, or both. A request that authenticated before the
 // deletion commits must not write a name back onto the deleted row.
-func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (UpdateUserProfileRow, error) {
 	row := q.db.QueryRow(ctx, updateUserProfile,
 		arg.ID,
 		arg.UpdatedAt,
 		arg.Name,
 		arg.DefaultCurrency,
 	)
-	var i User
+	var i UpdateUserProfileRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
-		&i.GoogleSubject,
 		&i.Name,
 		&i.AvatarUrl,
 		&i.DefaultCurrency,
@@ -246,6 +209,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.HasIdentity,
 	)
 	return i, err
 }

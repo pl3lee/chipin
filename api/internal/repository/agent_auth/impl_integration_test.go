@@ -37,8 +37,11 @@ func TestAgentAuthRepositoryImplRegistrationLifecycleIntegration(t *testing.T) {
 	coveringAPIKeyID := uuid.MustParse("019d37b8-7206-7aaa-8aaa-666666666666")
 	missingID := uuid.MustParse("019d37b8-7204-7aaa-8aaa-444444444444")
 
-	_, err := pool.Exec(ctx, `INSERT INTO users (id, google_subject, email, name, avatar_url, created_at, updated_at) VALUES ($1,$2,$3,$4,'',$5,$5)`,
-		userID, "test:agent-auth@example.com", "agent-auth@example.com", "Agent Auth User", now)
+	_, err := pool.Exec(ctx, `INSERT INTO users (id, email, name, avatar_url, created_at, updated_at) VALUES ($1,$2,$3,'',$4,$4)`,
+		userID, "agent-auth@example.com", "Agent Auth User", now)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'google', $2, $3, true, $4, $4)`,
+		userID, "test:agent-auth@example.com", "agent-auth@example.com", now)
 	require.NoError(t, err)
 
 	created, createErr := repo.CreateRegistration(ctx, domainagentauth.Registration{
@@ -314,8 +317,11 @@ func TestAgentAuthRepositoryImplCompleteClaimIntegration(t *testing.T) {
 		{otherUserID, "other@example.com"},
 	}
 	for _, user := range claimers {
-		_, err := pool.Exec(ctx, `INSERT INTO users (id, google_subject, email, name, avatar_url, created_at, updated_at) VALUES ($1,$2,$3,$4,'',$5,$5)`,
-			user.id, "test:"+user.email, user.email, "Claim User", now)
+		_, err := pool.Exec(ctx, `INSERT INTO users (id, email, name, avatar_url, created_at, updated_at) VALUES ($1,$2,$3,'',$4,$4)`,
+			user.id, user.email, "Claim User", now)
+		require.NoError(t, err)
+		_, err = pool.Exec(ctx, `INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'google', $2, $3, true, $4, $4)`,
+			user.id, "test:"+user.email, user.email, now)
 		require.NoError(t, err)
 	}
 

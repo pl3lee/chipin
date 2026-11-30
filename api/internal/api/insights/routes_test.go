@@ -54,7 +54,7 @@ func authenticate(t *testing.T) *sharedapi.AuthServiceMock {
 }
 
 func member(id uuid.UUID, name string) domainuser.User {
-	return domainuser.User{ID: id, Name: name, GoogleSubject: "google-" + name, DefaultCurrency: "USD"}
+	return domainuser.User{ID: id, Name: name, HasIdentity: true, DefaultCurrency: "USD"}
 }
 
 func people(id uuid.UUID, name string) persontransport.Person {

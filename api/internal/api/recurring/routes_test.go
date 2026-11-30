@@ -23,8 +23,8 @@ import (
 )
 
 var (
-	alex = domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c001"), Name: "Alex Rivera", Email: "alex@example.com", GoogleSubject: "google-alex"}
-	sam  = domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c002"), Name: "Sam Chen", Email: "sam@example.com", GoogleSubject: "google-sam"}
+	alex = domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c001"), Name: "Alex Rivera", Email: "alex@example.com", HasIdentity: true}
+	sam  = domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c002"), Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true}
 )
 
 func uid(value byte) uuid.UUID {

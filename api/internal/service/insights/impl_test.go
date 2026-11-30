@@ -31,7 +31,7 @@ var (
 )
 
 func testUser(id uuid.UUID, name string) domainuser.User {
-	return domainuser.User{ID: id, Name: name, GoogleSubject: "google-" + name, DefaultCurrency: "USD"}
+	return domainuser.User{ID: id, Name: name, HasIdentity: true, DefaultCurrency: "USD"}
 }
 
 func testEntry(id string, groupID uuid.UUID, kind domainexpense.Kind, entryCategory category.ID, currency money.Currency, date time.Time, payers []split.Payer, shares []split.Share) domainbalance.Entry {

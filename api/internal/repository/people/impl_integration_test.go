@@ -37,10 +37,18 @@ func insertUser(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, name, email, goo
 	t.Helper()
 
 	_, err := pool.Exec(t.Context(), `
-		INSERT INTO users (id, email, google_subject, name, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, now(), now())
-	`, id, nullableString(email), nullableString(googleSubject), name)
+		INSERT INTO users (id, email, name, created_at, updated_at)
+		VALUES ($1, $2, $3, now(), now())
+	`, id, nullableString(email), name)
 	require.NoError(t, err)
+
+	if googleSubject != "" {
+		_, err = pool.Exec(t.Context(), `
+			INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at)
+			VALUES (gen_random_uuid(), $1, 'google', $2, $3, true, now(), now())
+		`, id, googleSubject, nullableString(email))
+		require.NoError(t, err)
+	}
 }
 
 func insertGroup(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, name, inviteToken string, creatorID uuid.UUID) {

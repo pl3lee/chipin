@@ -107,7 +107,11 @@ func (r *LedgerEntryRepositoryImpl) ListGroupMembers(ctx context.Context, groupI
 	if err != nil {
 		return nil, fmt.Errorf("list group members: %w", err)
 	}
-	return toDomainUsers(rows), nil
+	members := make([]domainuser.User, 0, len(rows))
+	for _, row := range rows {
+		members = append(members, toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt))
+	}
+	return members, nil
 }
 
 func (r *LedgerEntryRepositoryImpl) ListFriends(ctx context.Context, personID uuid.UUID) ([]domainuser.User, error) {
@@ -115,7 +119,11 @@ func (r *LedgerEntryRepositoryImpl) ListFriends(ctx context.Context, personID uu
 	if err != nil {
 		return nil, fmt.Errorf("list friends: %w", err)
 	}
-	return toDomainUsers(rows), nil
+	friends := make([]domainuser.User, 0, len(rows))
+	for _, row := range rows {
+		friends = append(friends, toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt))
+	}
+	return friends, nil
 }
 
 func (r *LedgerEntryRepositoryImpl) GetPerson(ctx context.Context, personID uuid.UUID) (domainuser.User, error) {
@@ -126,7 +134,7 @@ func (r *LedgerEntryRepositoryImpl) GetPerson(ctx context.Context, personID uuid
 		}
 		return domainuser.User{}, fmt.Errorf("get person: %w", err)
 	}
-	return toDomainUser(row), nil
+	return toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt), nil
 }
 
 func (r *LedgerEntryRepositoryImpl) ListPersons(ctx context.Context, personIDs []uuid.UUID) ([]domainuser.User, error) {
@@ -137,7 +145,11 @@ func (r *LedgerEntryRepositoryImpl) ListPersons(ctx context.Context, personIDs [
 	if err != nil {
 		return nil, fmt.Errorf("list persons: %w", err)
 	}
-	return toDomainUsers(rows), nil
+	persons := make([]domainuser.User, 0, len(rows))
+	for _, row := range rows {
+		persons = append(persons, toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt))
+	}
+	return persons, nil
 }
 
 func (r *LedgerEntryRepositoryImpl) ListExpenseRecords(ctx context.Context, expenseIDs []uuid.UUID) ([]domainexpense.Expense, error) {
@@ -201,7 +213,7 @@ func (r *LedgerEntryRepositoryImpl) ListExpenseRecords(ctx context.Context, expe
 	}
 	persons := make(map[uuid.UUID]domainuser.User, len(personRows))
 	for _, row := range personRows {
-		persons[uuidFromPgtype(row.ID)] = toDomainUser(row)
+		persons[uuidFromPgtype(row.ID)] = toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt)
 	}
 
 	payersByExpense := make(map[uuid.UUID][]domainexpense.Payer)
@@ -337,10 +349,4 @@ func (r *LedgerEntryRepositoryImpl) loadEntries(ctx context.Context, headers []e
 	return entries, nil
 }
 
-func toDomainUsers(rows []sqlc.User) []domainuser.User {
-	users := make([]domainuser.User, 0, len(rows))
-	for _, row := range rows {
-		users = append(users, toDomainUser(row))
-	}
-	return users
-}
+

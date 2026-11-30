@@ -23,7 +23,7 @@ import (
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
-	appleidentityrepo "github.com/pl3lee/chipin/api/internal/repository/appleidentity"
+	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
@@ -153,10 +153,10 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		UploadDir:                 t.TempDir(),
 	}
 	transactor := repositorydb.NewPgxTransactor(pool)
-	userRepository := userrepo.NewUserRepository(queries, transactor)
+	userRepository := userrepo.NewUserRepository(queries)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
 	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
-	appleIdentityRepository := appleidentityrepo.NewAppleIdentityRepository(queries, transactor)
+	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
 	appleClient := applegateway.NewClient(applegateway.Config{
 		BaseURL:       cfg.AppleBaseURL,
 		BundleID:      cfg.AppleBundleID,
@@ -171,7 +171,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		apiKeyRepository,
 		sessionRepository,
 		nil,
-		appleIdentityRepository,
+		signInRepository,
 		appleClient,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
@@ -179,7 +179,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 
 	var localSession api.LocalSessionCreator
 	if cfg.LocalAuthBypass {
-		localBypassSvc := authservice.NewLocalBypassService(userRepository, sessionRepository, cfg.SessionTTL)
+		localBypassSvc := authservice.NewLocalBypassService(signInRepository, sessionRepository, cfg.SessionTTL)
 		_, err := localBypassSvc.EnsureUser(context.Background())
 		require.NoError(t, err)
 		localSession = localBypassSvc

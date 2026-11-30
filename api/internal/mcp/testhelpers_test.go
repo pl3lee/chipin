@@ -22,7 +22,7 @@ var (
 func testActor() domainuser.User {
 	return domainuser.User{
 		ID:              testActorID,
-		GoogleSubject:   "google-alex",
+		HasIdentity: true,
 		Email:           "alex@example.com",
 		Name:            "Alex Rivera",
 		DefaultCurrency: "USD",
@@ -32,7 +32,7 @@ func testActor() domainuser.User {
 func testSam() domainuser.User {
 	return domainuser.User{
 		ID:              testSamID,
-		GoogleSubject:   "google-sam",
+		HasIdentity: true,
 		Email:           "sam@example.com",
 		Name:            "Sam Chen",
 		DefaultCurrency: "USD",
@@ -42,7 +42,7 @@ func testSam() domainuser.User {
 func testJo() domainuser.User {
 	return domainuser.User{
 		ID:              testJoID,
-		GoogleSubject:   "google-jo",
+		HasIdentity: true,
 		Email:           "jo@example.com",
 		Name:            "Jo Park",
 		DefaultCurrency: "USD",

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
+	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/stretchr/testify/assert"
@@ -20,24 +21,27 @@ func TestLocalBypassServiceImpl_EnsureUser(t *testing.T) {
 	ctx := context.Background()
 	storedUser := domainuser.User{
 		ID:              uuid.MustParse("0195df03-b401-7000-8000-0000000000a1"),
-		GoogleSubject:   "local-bypass:" + LocalBypassEmail,
+		HasIdentity:     true,
 		Email:           LocalBypassEmail,
 		Name:            LocalBypassName,
 		DefaultCurrency: domainuser.DefaultCurrency,
 	}
 
-	userRepository := NewUserRepositoryMock(t)
-	userRepository.EXPECT().ResolveGoogleAccount(mock.Anything, mock.MatchedBy(func(input domainuser.User) bool {
-		return input.ID != uuid.Nil &&
-			input.GoogleSubject == "local-bypass:"+LocalBypassEmail &&
-			input.Email == LocalBypassEmail &&
-			input.Name == LocalBypassName &&
-			input.DefaultCurrency == domainuser.DefaultCurrency &&
-			!input.CreatedAt.IsZero() &&
-			input.UpdatedAt.Equal(input.CreatedAt)
-	})).Return(storedUser, nil)
+	signInRepository := NewSignInIdentityRepositoryMock(t)
+	signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.MatchedBy(func(input domainidentity.ResolveInput) bool {
+		return input.Identity.Provider == domainidentity.ProviderGoogle &&
+			input.Identity.Subject == "local-bypass:"+LocalBypassEmail &&
+			input.Identity.Email == LocalBypassEmail &&
+			input.Identity.EmailVerified &&
+			input.Identity.EmailAuthoritative &&
+			input.NewUser.ID != uuid.Nil &&
+			input.NewUser.Name == LocalBypassName &&
+			input.NewUser.DefaultCurrency == domainuser.DefaultCurrency &&
+			!input.NewUser.CreatedAt.IsZero() &&
+			input.NewUser.UpdatedAt.Equal(input.NewUser.CreatedAt)
+	})).Return(domainidentity.Resolved{User: storedUser}, nil)
 
-	service := NewLocalBypassService(userRepository, NewSessionRepositoryMock(t), time.Hour)
+	service := NewLocalBypassService(signInRepository, NewSessionRepositoryMock(t), time.Hour)
 
 	user, err := service.EnsureUser(ctx)
 
@@ -48,10 +52,10 @@ func TestLocalBypassServiceImpl_EnsureUser(t *testing.T) {
 func TestLocalBypassServiceImpl_EnsureUserError(t *testing.T) {
 	t.Parallel()
 
-	userRepository := NewUserRepositoryMock(t)
-	userRepository.EXPECT().ResolveGoogleAccount(mock.Anything, mock.Anything).Return(domainuser.User{}, assert.AnError)
+	signInRepository := NewSignInIdentityRepositoryMock(t)
+	signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.Anything).Return(domainidentity.Resolved{}, assert.AnError)
 
-	service := NewLocalBypassService(userRepository, NewSessionRepositoryMock(t), time.Hour)
+	service := NewLocalBypassService(signInRepository, NewSessionRepositoryMock(t), time.Hour)
 
 	_, err := service.EnsureUser(context.Background())
 
@@ -65,14 +69,14 @@ func TestLocalBypassServiceImpl_CreateSession(t *testing.T) {
 	sessionTTL := 24 * time.Hour
 	bypassUser := domainuser.User{
 		ID:              uuid.MustParse("0195df03-b401-7000-8000-0000000000a2"),
-		GoogleSubject:   "local-bypass:" + LocalBypassEmail,
+		HasIdentity:     true,
 		Email:           LocalBypassEmail,
 		Name:            LocalBypassName,
 		DefaultCurrency: domainuser.DefaultCurrency,
 	}
 
-	userRepository := NewUserRepositoryMock(t)
-	userRepository.EXPECT().ResolveGoogleAccount(mock.Anything, mock.Anything).Return(bypassUser, nil)
+	signInRepository := NewSignInIdentityRepositoryMock(t)
+	signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.Anything).Return(domainidentity.Resolved{User: bypassUser}, nil)
 
 	sessionRepository := NewSessionRepositoryMock(t)
 	sessionRepository.EXPECT().CreateSession(mock.Anything, mock.MatchedBy(func(input domainsession.Session) bool {
@@ -81,7 +85,7 @@ func TestLocalBypassServiceImpl_CreateSession(t *testing.T) {
 		return input, nil
 	})
 
-	service := NewLocalBypassService(userRepository, sessionRepository, sessionTTL)
+	service := NewLocalBypassService(signInRepository, sessionRepository, sessionTTL)
 
 	out, err := service.CreateSession(ctx)
 
@@ -96,13 +100,13 @@ func TestLocalBypassServiceImpl_CreateSession(t *testing.T) {
 func TestLocalBypassServiceImpl_CreateSessionError(t *testing.T) {
 	t.Parallel()
 
-	userRepository := NewUserRepositoryMock(t)
-	userRepository.EXPECT().ResolveGoogleAccount(mock.Anything, mock.Anything).Return(domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-0000000000a3")}, nil)
+	signInRepository := NewSignInIdentityRepositoryMock(t)
+	signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.Anything).Return(domainidentity.Resolved{User: domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-0000000000a3")}}, nil)
 
 	sessionRepository := NewSessionRepositoryMock(t)
 	sessionRepository.EXPECT().CreateSession(mock.Anything, mock.Anything).Return(domainsession.Session{}, assert.AnError)
 
-	service := NewLocalBypassService(userRepository, sessionRepository, time.Hour)
+	service := NewLocalBypassService(signInRepository, sessionRepository, time.Hour)
 
 	_, err := service.CreateSession(context.Background())
 

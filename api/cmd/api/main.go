@@ -22,7 +22,7 @@ import (
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
-	appleidentityrepo "github.com/pl3lee/chipin/api/internal/repository/appleidentity"
+	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
@@ -114,12 +114,12 @@ func run(ctx context.Context, cfg config.Config) error {
 	transactor := repositorydb.NewPgxTransactor(pool)
 	receiptStore := receiptstore.NewReceiptStore(cfg.UploadDir)
 	accountRepository := accountrepo.NewAccountRepository(queries, transactor)
-	userRepository := userrepo.NewUserRepository(queries, transactor)
+	userRepository := userrepo.NewUserRepository(queries)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
 	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
 	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
-	appleIdentityRepository := appleidentityrepo.NewAppleIdentityRepository(queries, transactor)
+	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
 	appleClient := applegateway.NewClient(applegateway.Config{
 		BaseURL:       cfg.AppleBaseURL,
 		BundleID:      cfg.AppleBundleID,
@@ -139,14 +139,14 @@ func run(ctx context.Context, cfg config.Config) error {
 		apiKeyRepository,
 		sessionRepository,
 		groupRepository,
-		appleIdentityRepository,
+		signInRepository,
 		appleClient,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
 	)
 	var localSession api.LocalSessionCreator
 	if cfg.LocalAuthBypass {
-		localBypassSvc := authservice.NewLocalBypassService(userRepository, sessionRepository, cfg.SessionTTL)
+		localBypassSvc := authservice.NewLocalBypassService(signInRepository, sessionRepository, cfg.SessionTTL)
 		bypassUser, err := localBypassSvc.EnsureUser(ctx)
 		if err != nil {
 			return fmt.Errorf("ensure local auth bypass user: %w", err)

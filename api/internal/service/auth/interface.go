@@ -5,17 +5,15 @@ import (
 
 	"github.com/google/uuid"
 	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
-	domainappleidentity "github.com/pl3lee/chipin/api/internal/domain/appleidentity"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
 type UserRepository interface {
-	ResolveGoogleAccount(ctx context.Context, input domainuser.User) (domainuser.User, error)
 	GetUserByID(ctx context.Context, input domainuser.User) (domainuser.User, error)
 	GetUserByEmail(ctx context.Context, input domainuser.User) (domainuser.User, error)
-	GetUserByGoogleSubject(ctx context.Context, input domainuser.User) (domainuser.User, error)
 	UpdateUser(ctx context.Context, input domainuser.User) (domainuser.User, error)
 }
 
@@ -23,12 +21,13 @@ type InviteRepository interface {
 	GetGroupByInviteToken(ctx context.Context, inviteToken string) (domaingroup.Group, error)
 }
 
-// AppleIdentityRepository stores the Sign in with Apple identities of a person
-// and the person each identity signs in.
-type AppleIdentityRepository interface {
-	GetUserByAppleSubject(ctx context.Context, input domainappleidentity.Identity) (domainuser.User, error)
-	ListAppleIdentitiesByUser(ctx context.Context, input domainappleidentity.Identity) ([]domainappleidentity.Identity, error)
-	ResolveAppleAccount(ctx context.Context, input domainappleidentity.ResolveInput) (domainappleidentity.Resolved, error)
+// SignInIdentityRepository stores every way a person signs in and resolves a
+// verified sign-in into the person who owns it. Both providers go through it so
+// the linking rule cannot drift between them.
+type SignInIdentityRepository interface {
+	GetUserByIdentity(ctx context.Context, input domainidentity.Identity) (domainuser.User, error)
+	GetUserByAuthoritativeEmail(ctx context.Context, input domainidentity.Identity) (domainuser.User, error)
+	ResolveSignIn(ctx context.Context, input domainidentity.ResolveInput) (domainidentity.Resolved, error)
 }
 
 // AppleTokenRevoker trades a stored Apple refresh token for the end of this
@@ -53,7 +52,7 @@ type SessionRepository interface {
 }
 
 type LocalBypassUserRepository interface {
-	ResolveGoogleAccount(ctx context.Context, input domainuser.User) (domainuser.User, error)
+	ResolveSignIn(ctx context.Context, input domainidentity.ResolveInput) (domainidentity.Resolved, error)
 }
 
 type LocalBypassSession struct {
@@ -65,8 +64,13 @@ type LocalBypassSession struct {
 type LoginWithGoogleInput struct {
 	GoogleSubject string
 	Email         string
-	Name          string
-	AvatarURL     string
+	// EmailVerified is Google's own claim that the person owns the address.
+	EmailVerified bool
+	// EmailAuthoritative says the address is a @gmail.com one or belongs to a
+	// hosted domain, which is when Google is strong enough to link by it.
+	EmailAuthoritative bool
+	Name               string
+	AvatarURL          string
 	// InviteToken is the group invite the sign-in followed, if any.
 	InviteToken string
 }
@@ -96,11 +100,6 @@ type LoginWithAppleInput struct {
 	RefreshToken   string
 	// InviteToken is the group invite the sign-in followed, if any.
 	InviteToken string
-}
-
-// RevokeAppleIdentitiesInput is the person whose Apple access to cut.
-type RevokeAppleIdentitiesInput struct {
-	UserID uuid.UUID
 }
 
 type CreateTestSessionInput struct {

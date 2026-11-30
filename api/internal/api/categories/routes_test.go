@@ -21,7 +21,7 @@ func TestListCategories(t *testing.T) {
 	t.Parallel()
 
 	authService := sharedapi.NewAuthServiceMock(t)
-	user := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000d001"), Name: "Alex Rivera", GoogleSubject: "google-alex"}
+	user := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000d001"), Name: "Alex Rivera", HasIdentity: true}
 	authService.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{User: user}, nil)
 
 	handler := apitest.NewHumaHandler(func(api huma.API) {

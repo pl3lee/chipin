@@ -10,7 +10,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/go-cmp/cmp"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
-	domainappleidentity "github.com/pl3lee/chipin/api/internal/domain/appleidentity"
+	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	"github.com/stretchr/testify/mock"
@@ -122,7 +122,7 @@ func TestAppleAppSignInMapsItsFailures(t *testing.T) {
 		},
 		{
 			name: "invalid subject",
-			err:  domainappleidentity.ErrInvalidAppleSubject,
+			err:  domainidentity.ErrInvalidSubject,
 			want: sharedapi.ErrorModel{
 				Detail: "invalid apple sign-in",
 				Key:    sharedapi.ErrorKeyInvalidRequest,

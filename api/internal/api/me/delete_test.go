@@ -25,7 +25,7 @@ func TestMeRoutes_DeleteMe(t *testing.T) {
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000006101")
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
-		User:    domainuser.User{ID: userID, GoogleSubject: "google-sub", Name: "Sam Chen"},
+		User:    domainuser.User{ID: userID, HasIdentity: true, Name: "Sam Chen"},
 		Session: domainsession.Session{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006102"), UserID: userID, TokenHash: "hash"},
 	}, nil)
 	accountSvc := meapi.NewAccountServiceMock(t)
@@ -57,7 +57,7 @@ func TestMeRoutes_DeleteMeRejectsAWrongConfirmation(t *testing.T) {
 			userID := uuid.MustParse("0195df03-b401-7000-8000-000000006111")
 			authSvc := sharedapi.NewAuthServiceMock(t)
 			authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
-				User:    domainuser.User{ID: userID, GoogleSubject: "google-sub"},
+				User:    domainuser.User{ID: userID, HasIdentity: true},
 				Session: domainsession.Session{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006112"), UserID: userID, TokenHash: "hash"},
 			}, nil)
 
@@ -99,7 +99,7 @@ func TestMeRoutes_DeleteMeRefusesAPIKeys(t *testing.T) {
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000006121")
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{APIKey: "unit-api-key"}).Return(authservice.AuthenticateOutput{
-		User:   domainuser.User{ID: userID, GoogleSubject: "google-sub"},
+		User:   domainuser.User{ID: userID, HasIdentity: true},
 		APIKey: domainapikey.APIKey{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006122"), UserID: userID},
 	}, nil)
 
@@ -133,7 +133,7 @@ func TestMeRoutes_DeleteMeOnADeletedPersonIsUnauthorized(t *testing.T) {
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000006131")
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
-		User:    domainuser.User{ID: userID, GoogleSubject: "google-sub"},
+		User:    domainuser.User{ID: userID, HasIdentity: true},
 		Session: domainsession.Session{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006132"), UserID: userID, TokenHash: "hash"},
 	}, nil)
 	accountSvc := meapi.NewAccountServiceMock(t)

@@ -8,8 +8,8 @@ import (
 	"context"
 
 	"github.com/pl3lee/chipin/api/internal/domain/api_key"
-	"github.com/pl3lee/chipin/api/internal/domain/appleidentity"
 	"github.com/pl3lee/chipin/api/internal/domain/group"
+	"github.com/pl3lee/chipin/api/internal/domain/identity"
 	"github.com/pl3lee/chipin/api/internal/domain/session"
 	"github.com/pl3lee/chipin/api/internal/domain/user"
 	mock "github.com/stretchr/testify/mock"
@@ -117,72 +117,6 @@ func (_c *UserRepositoryMock_GetUserByEmail_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
-// GetUserByGoogleSubject provides a mock function for the type UserRepositoryMock
-func (_mock *UserRepositoryMock) GetUserByGoogleSubject(ctx context.Context, input user.User) (user.User, error) {
-	ret := _mock.Called(ctx, input)
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetUserByGoogleSubject")
-	}
-
-	var r0 user.User
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) (user.User, error)); ok {
-		return returnFunc(ctx, input)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) user.User); ok {
-		r0 = returnFunc(ctx, input)
-	} else {
-		r0 = ret.Get(0).(user.User)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, user.User) error); ok {
-		r1 = returnFunc(ctx, input)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// UserRepositoryMock_GetUserByGoogleSubject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetUserByGoogleSubject'
-type UserRepositoryMock_GetUserByGoogleSubject_Call struct {
-	*mock.Call
-}
-
-// GetUserByGoogleSubject is a helper method to define mock.On call
-//   - ctx context.Context
-//   - input user.User
-func (_e *UserRepositoryMock_Expecter) GetUserByGoogleSubject(ctx any, input any) *UserRepositoryMock_GetUserByGoogleSubject_Call {
-	return &UserRepositoryMock_GetUserByGoogleSubject_Call{Call: _e.mock.On("GetUserByGoogleSubject", ctx, input)}
-}
-
-func (_c *UserRepositoryMock_GetUserByGoogleSubject_Call) Run(run func(ctx context.Context, input user.User)) *UserRepositoryMock_GetUserByGoogleSubject_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 user.User
-		if args[1] != nil {
-			arg1 = args[1].(user.User)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *UserRepositoryMock_GetUserByGoogleSubject_Call) Return(user1 user.User, err error) *UserRepositoryMock_GetUserByGoogleSubject_Call {
-	_c.Call.Return(user1, err)
-	return _c
-}
-
-func (_c *UserRepositoryMock_GetUserByGoogleSubject_Call) RunAndReturn(run func(ctx context.Context, input user.User) (user.User, error)) *UserRepositoryMock_GetUserByGoogleSubject_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // GetUserByID provides a mock function for the type UserRepositoryMock
 func (_mock *UserRepositoryMock) GetUserByID(ctx context.Context, input user.User) (user.User, error) {
 	ret := _mock.Called(ctx, input)
@@ -245,72 +179,6 @@ func (_c *UserRepositoryMock_GetUserByID_Call) Return(user1 user.User, err error
 }
 
 func (_c *UserRepositoryMock_GetUserByID_Call) RunAndReturn(run func(ctx context.Context, input user.User) (user.User, error)) *UserRepositoryMock_GetUserByID_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ResolveGoogleAccount provides a mock function for the type UserRepositoryMock
-func (_mock *UserRepositoryMock) ResolveGoogleAccount(ctx context.Context, input user.User) (user.User, error) {
-	ret := _mock.Called(ctx, input)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ResolveGoogleAccount")
-	}
-
-	var r0 user.User
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) (user.User, error)); ok {
-		return returnFunc(ctx, input)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) user.User); ok {
-		r0 = returnFunc(ctx, input)
-	} else {
-		r0 = ret.Get(0).(user.User)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, user.User) error); ok {
-		r1 = returnFunc(ctx, input)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// UserRepositoryMock_ResolveGoogleAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResolveGoogleAccount'
-type UserRepositoryMock_ResolveGoogleAccount_Call struct {
-	*mock.Call
-}
-
-// ResolveGoogleAccount is a helper method to define mock.On call
-//   - ctx context.Context
-//   - input user.User
-func (_e *UserRepositoryMock_Expecter) ResolveGoogleAccount(ctx any, input any) *UserRepositoryMock_ResolveGoogleAccount_Call {
-	return &UserRepositoryMock_ResolveGoogleAccount_Call{Call: _e.mock.On("ResolveGoogleAccount", ctx, input)}
-}
-
-func (_c *UserRepositoryMock_ResolveGoogleAccount_Call) Run(run func(ctx context.Context, input user.User)) *UserRepositoryMock_ResolveGoogleAccount_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 user.User
-		if args[1] != nil {
-			arg1 = args[1].(user.User)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *UserRepositoryMock_ResolveGoogleAccount_Call) Return(user1 user.User, err error) *UserRepositoryMock_ResolveGoogleAccount_Call {
-	_c.Call.Return(user1, err)
-	return _c
-}
-
-func (_c *UserRepositoryMock_ResolveGoogleAccount_Call) RunAndReturn(run func(ctx context.Context, input user.User) (user.User, error)) *UserRepositoryMock_ResolveGoogleAccount_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -483,17 +351,17 @@ func (_c *InviteRepositoryMock_GetGroupByInviteToken_Call) RunAndReturn(run func
 	return _c
 }
 
-// NewAppleIdentityRepositoryMock creates a new instance of AppleIdentityRepositoryMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// NewSignInIdentityRepositoryMock creates a new instance of SignInIdentityRepositoryMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
-func NewAppleIdentityRepositoryMock(t interface {
+func NewSignInIdentityRepositoryMock(t interface {
 	mock.TestingT
 	Cleanup(func())
-}) *AppleIdentityRepositoryMock {
+}) *SignInIdentityRepositoryMock {
 	if helper, ok := t.(interface{ Helper() }); ok {
 		helper.Helper()
 	}
 
-	mock := &AppleIdentityRepositoryMock{}
+	mock := &SignInIdentityRepositoryMock{}
 	mock.Mock.Test(t)
 
 	t.Cleanup(func() {
@@ -506,38 +374,38 @@ func NewAppleIdentityRepositoryMock(t interface {
 	return mock
 }
 
-// AppleIdentityRepositoryMock is an autogenerated mock type for the AppleIdentityRepository type
-type AppleIdentityRepositoryMock struct {
+// SignInIdentityRepositoryMock is an autogenerated mock type for the SignInIdentityRepository type
+type SignInIdentityRepositoryMock struct {
 	mock.Mock
 }
 
-type AppleIdentityRepositoryMock_Expecter struct {
+type SignInIdentityRepositoryMock_Expecter struct {
 	mock *mock.Mock
 }
 
-func (_m *AppleIdentityRepositoryMock) EXPECT() *AppleIdentityRepositoryMock_Expecter {
-	return &AppleIdentityRepositoryMock_Expecter{mock: &_m.Mock}
+func (_m *SignInIdentityRepositoryMock) EXPECT() *SignInIdentityRepositoryMock_Expecter {
+	return &SignInIdentityRepositoryMock_Expecter{mock: &_m.Mock}
 }
 
-// GetUserByAppleSubject provides a mock function for the type AppleIdentityRepositoryMock
-func (_mock *AppleIdentityRepositoryMock) GetUserByAppleSubject(ctx context.Context, input appleidentity.Identity) (user.User, error) {
+// GetUserByAuthoritativeEmail provides a mock function for the type SignInIdentityRepositoryMock
+func (_mock *SignInIdentityRepositoryMock) GetUserByAuthoritativeEmail(ctx context.Context, input identity.Identity) (user.User, error) {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetUserByAppleSubject")
+		panic("no return value specified for GetUserByAuthoritativeEmail")
 	}
 
 	var r0 user.User
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, appleidentity.Identity) (user.User, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, identity.Identity) (user.User, error)); ok {
 		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, appleidentity.Identity) user.User); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, identity.Identity) user.User); ok {
 		r0 = returnFunc(ctx, input)
 	} else {
 		r0 = ret.Get(0).(user.User)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, appleidentity.Identity) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, identity.Identity) error); ok {
 		r1 = returnFunc(ctx, input)
 	} else {
 		r1 = ret.Error(1)
@@ -545,27 +413,27 @@ func (_mock *AppleIdentityRepositoryMock) GetUserByAppleSubject(ctx context.Cont
 	return r0, r1
 }
 
-// AppleIdentityRepositoryMock_GetUserByAppleSubject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetUserByAppleSubject'
-type AppleIdentityRepositoryMock_GetUserByAppleSubject_Call struct {
+// SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetUserByAuthoritativeEmail'
+type SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call struct {
 	*mock.Call
 }
 
-// GetUserByAppleSubject is a helper method to define mock.On call
+// GetUserByAuthoritativeEmail is a helper method to define mock.On call
 //   - ctx context.Context
-//   - input appleidentity.Identity
-func (_e *AppleIdentityRepositoryMock_Expecter) GetUserByAppleSubject(ctx any, input any) *AppleIdentityRepositoryMock_GetUserByAppleSubject_Call {
-	return &AppleIdentityRepositoryMock_GetUserByAppleSubject_Call{Call: _e.mock.On("GetUserByAppleSubject", ctx, input)}
+//   - input identity.Identity
+func (_e *SignInIdentityRepositoryMock_Expecter) GetUserByAuthoritativeEmail(ctx any, input any) *SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call {
+	return &SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call{Call: _e.mock.On("GetUserByAuthoritativeEmail", ctx, input)}
 }
 
-func (_c *AppleIdentityRepositoryMock_GetUserByAppleSubject_Call) Run(run func(ctx context.Context, input appleidentity.Identity)) *AppleIdentityRepositoryMock_GetUserByAppleSubject_Call {
+func (_c *SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call) Run(run func(ctx context.Context, input identity.Identity)) *SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 appleidentity.Identity
+		var arg1 identity.Identity
 		if args[1] != nil {
-			arg1 = args[1].(appleidentity.Identity)
+			arg1 = args[1].(identity.Identity)
 		}
 		run(
 			arg0,
@@ -575,37 +443,35 @@ func (_c *AppleIdentityRepositoryMock_GetUserByAppleSubject_Call) Run(run func(c
 	return _c
 }
 
-func (_c *AppleIdentityRepositoryMock_GetUserByAppleSubject_Call) Return(user1 user.User, err error) *AppleIdentityRepositoryMock_GetUserByAppleSubject_Call {
+func (_c *SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call) Return(user1 user.User, err error) *SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call {
 	_c.Call.Return(user1, err)
 	return _c
 }
 
-func (_c *AppleIdentityRepositoryMock_GetUserByAppleSubject_Call) RunAndReturn(run func(ctx context.Context, input appleidentity.Identity) (user.User, error)) *AppleIdentityRepositoryMock_GetUserByAppleSubject_Call {
+func (_c *SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call) RunAndReturn(run func(ctx context.Context, input identity.Identity) (user.User, error)) *SignInIdentityRepositoryMock_GetUserByAuthoritativeEmail_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// ListAppleIdentitiesByUser provides a mock function for the type AppleIdentityRepositoryMock
-func (_mock *AppleIdentityRepositoryMock) ListAppleIdentitiesByUser(ctx context.Context, input appleidentity.Identity) ([]appleidentity.Identity, error) {
+// GetUserByIdentity provides a mock function for the type SignInIdentityRepositoryMock
+func (_mock *SignInIdentityRepositoryMock) GetUserByIdentity(ctx context.Context, input identity.Identity) (user.User, error) {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ListAppleIdentitiesByUser")
+		panic("no return value specified for GetUserByIdentity")
 	}
 
-	var r0 []appleidentity.Identity
+	var r0 user.User
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, appleidentity.Identity) ([]appleidentity.Identity, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, identity.Identity) (user.User, error)); ok {
 		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, appleidentity.Identity) []appleidentity.Identity); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, identity.Identity) user.User); ok {
 		r0 = returnFunc(ctx, input)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]appleidentity.Identity)
-		}
+		r0 = ret.Get(0).(user.User)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, appleidentity.Identity) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, identity.Identity) error); ok {
 		r1 = returnFunc(ctx, input)
 	} else {
 		r1 = ret.Error(1)
@@ -613,27 +479,27 @@ func (_mock *AppleIdentityRepositoryMock) ListAppleIdentitiesByUser(ctx context.
 	return r0, r1
 }
 
-// AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAppleIdentitiesByUser'
-type AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call struct {
+// SignInIdentityRepositoryMock_GetUserByIdentity_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetUserByIdentity'
+type SignInIdentityRepositoryMock_GetUserByIdentity_Call struct {
 	*mock.Call
 }
 
-// ListAppleIdentitiesByUser is a helper method to define mock.On call
+// GetUserByIdentity is a helper method to define mock.On call
 //   - ctx context.Context
-//   - input appleidentity.Identity
-func (_e *AppleIdentityRepositoryMock_Expecter) ListAppleIdentitiesByUser(ctx any, input any) *AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call {
-	return &AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call{Call: _e.mock.On("ListAppleIdentitiesByUser", ctx, input)}
+//   - input identity.Identity
+func (_e *SignInIdentityRepositoryMock_Expecter) GetUserByIdentity(ctx any, input any) *SignInIdentityRepositoryMock_GetUserByIdentity_Call {
+	return &SignInIdentityRepositoryMock_GetUserByIdentity_Call{Call: _e.mock.On("GetUserByIdentity", ctx, input)}
 }
 
-func (_c *AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call) Run(run func(ctx context.Context, input appleidentity.Identity)) *AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call {
+func (_c *SignInIdentityRepositoryMock_GetUserByIdentity_Call) Run(run func(ctx context.Context, input identity.Identity)) *SignInIdentityRepositoryMock_GetUserByIdentity_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 appleidentity.Identity
+		var arg1 identity.Identity
 		if args[1] != nil {
-			arg1 = args[1].(appleidentity.Identity)
+			arg1 = args[1].(identity.Identity)
 		}
 		run(
 			arg0,
@@ -643,35 +509,35 @@ func (_c *AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call) Run(run fu
 	return _c
 }
 
-func (_c *AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call) Return(identitys []appleidentity.Identity, err error) *AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call {
-	_c.Call.Return(identitys, err)
+func (_c *SignInIdentityRepositoryMock_GetUserByIdentity_Call) Return(user1 user.User, err error) *SignInIdentityRepositoryMock_GetUserByIdentity_Call {
+	_c.Call.Return(user1, err)
 	return _c
 }
 
-func (_c *AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call) RunAndReturn(run func(ctx context.Context, input appleidentity.Identity) ([]appleidentity.Identity, error)) *AppleIdentityRepositoryMock_ListAppleIdentitiesByUser_Call {
+func (_c *SignInIdentityRepositoryMock_GetUserByIdentity_Call) RunAndReturn(run func(ctx context.Context, input identity.Identity) (user.User, error)) *SignInIdentityRepositoryMock_GetUserByIdentity_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// ResolveAppleAccount provides a mock function for the type AppleIdentityRepositoryMock
-func (_mock *AppleIdentityRepositoryMock) ResolveAppleAccount(ctx context.Context, input appleidentity.ResolveInput) (appleidentity.Resolved, error) {
+// ResolveSignIn provides a mock function for the type SignInIdentityRepositoryMock
+func (_mock *SignInIdentityRepositoryMock) ResolveSignIn(ctx context.Context, input identity.ResolveInput) (identity.Resolved, error) {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ResolveAppleAccount")
+		panic("no return value specified for ResolveSignIn")
 	}
 
-	var r0 appleidentity.Resolved
+	var r0 identity.Resolved
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, appleidentity.ResolveInput) (appleidentity.Resolved, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, identity.ResolveInput) (identity.Resolved, error)); ok {
 		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, appleidentity.ResolveInput) appleidentity.Resolved); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, identity.ResolveInput) identity.Resolved); ok {
 		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(appleidentity.Resolved)
+		r0 = ret.Get(0).(identity.Resolved)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, appleidentity.ResolveInput) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, identity.ResolveInput) error); ok {
 		r1 = returnFunc(ctx, input)
 	} else {
 		r1 = ret.Error(1)
@@ -679,27 +545,27 @@ func (_mock *AppleIdentityRepositoryMock) ResolveAppleAccount(ctx context.Contex
 	return r0, r1
 }
 
-// AppleIdentityRepositoryMock_ResolveAppleAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResolveAppleAccount'
-type AppleIdentityRepositoryMock_ResolveAppleAccount_Call struct {
+// SignInIdentityRepositoryMock_ResolveSignIn_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResolveSignIn'
+type SignInIdentityRepositoryMock_ResolveSignIn_Call struct {
 	*mock.Call
 }
 
-// ResolveAppleAccount is a helper method to define mock.On call
+// ResolveSignIn is a helper method to define mock.On call
 //   - ctx context.Context
-//   - input appleidentity.ResolveInput
-func (_e *AppleIdentityRepositoryMock_Expecter) ResolveAppleAccount(ctx any, input any) *AppleIdentityRepositoryMock_ResolveAppleAccount_Call {
-	return &AppleIdentityRepositoryMock_ResolveAppleAccount_Call{Call: _e.mock.On("ResolveAppleAccount", ctx, input)}
+//   - input identity.ResolveInput
+func (_e *SignInIdentityRepositoryMock_Expecter) ResolveSignIn(ctx any, input any) *SignInIdentityRepositoryMock_ResolveSignIn_Call {
+	return &SignInIdentityRepositoryMock_ResolveSignIn_Call{Call: _e.mock.On("ResolveSignIn", ctx, input)}
 }
 
-func (_c *AppleIdentityRepositoryMock_ResolveAppleAccount_Call) Run(run func(ctx context.Context, input appleidentity.ResolveInput)) *AppleIdentityRepositoryMock_ResolveAppleAccount_Call {
+func (_c *SignInIdentityRepositoryMock_ResolveSignIn_Call) Run(run func(ctx context.Context, input identity.ResolveInput)) *SignInIdentityRepositoryMock_ResolveSignIn_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 appleidentity.ResolveInput
+		var arg1 identity.ResolveInput
 		if args[1] != nil {
-			arg1 = args[1].(appleidentity.ResolveInput)
+			arg1 = args[1].(identity.ResolveInput)
 		}
 		run(
 			arg0,
@@ -709,12 +575,12 @@ func (_c *AppleIdentityRepositoryMock_ResolveAppleAccount_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *AppleIdentityRepositoryMock_ResolveAppleAccount_Call) Return(resolved appleidentity.Resolved, err error) *AppleIdentityRepositoryMock_ResolveAppleAccount_Call {
+func (_c *SignInIdentityRepositoryMock_ResolveSignIn_Call) Return(resolved identity.Resolved, err error) *SignInIdentityRepositoryMock_ResolveSignIn_Call {
 	_c.Call.Return(resolved, err)
 	return _c
 }
 
-func (_c *AppleIdentityRepositoryMock_ResolveAppleAccount_Call) RunAndReturn(run func(ctx context.Context, input appleidentity.ResolveInput) (appleidentity.Resolved, error)) *AppleIdentityRepositoryMock_ResolveAppleAccount_Call {
+func (_c *SignInIdentityRepositoryMock_ResolveSignIn_Call) RunAndReturn(run func(ctx context.Context, input identity.ResolveInput) (identity.Resolved, error)) *SignInIdentityRepositoryMock_ResolveSignIn_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1513,25 +1379,25 @@ func (_m *LocalBypassUserRepositoryMock) EXPECT() *LocalBypassUserRepositoryMock
 	return &LocalBypassUserRepositoryMock_Expecter{mock: &_m.Mock}
 }
 
-// ResolveGoogleAccount provides a mock function for the type LocalBypassUserRepositoryMock
-func (_mock *LocalBypassUserRepositoryMock) ResolveGoogleAccount(ctx context.Context, input user.User) (user.User, error) {
+// ResolveSignIn provides a mock function for the type LocalBypassUserRepositoryMock
+func (_mock *LocalBypassUserRepositoryMock) ResolveSignIn(ctx context.Context, input identity.ResolveInput) (identity.Resolved, error) {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ResolveGoogleAccount")
+		panic("no return value specified for ResolveSignIn")
 	}
 
-	var r0 user.User
+	var r0 identity.Resolved
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) (user.User, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, identity.ResolveInput) (identity.Resolved, error)); ok {
 		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) user.User); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, identity.ResolveInput) identity.Resolved); ok {
 		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(user.User)
+		r0 = ret.Get(0).(identity.Resolved)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, user.User) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, identity.ResolveInput) error); ok {
 		r1 = returnFunc(ctx, input)
 	} else {
 		r1 = ret.Error(1)
@@ -1539,27 +1405,27 @@ func (_mock *LocalBypassUserRepositoryMock) ResolveGoogleAccount(ctx context.Con
 	return r0, r1
 }
 
-// LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResolveGoogleAccount'
-type LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call struct {
+// LocalBypassUserRepositoryMock_ResolveSignIn_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResolveSignIn'
+type LocalBypassUserRepositoryMock_ResolveSignIn_Call struct {
 	*mock.Call
 }
 
-// ResolveGoogleAccount is a helper method to define mock.On call
+// ResolveSignIn is a helper method to define mock.On call
 //   - ctx context.Context
-//   - input user.User
-func (_e *LocalBypassUserRepositoryMock_Expecter) ResolveGoogleAccount(ctx any, input any) *LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call {
-	return &LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call{Call: _e.mock.On("ResolveGoogleAccount", ctx, input)}
+//   - input identity.ResolveInput
+func (_e *LocalBypassUserRepositoryMock_Expecter) ResolveSignIn(ctx any, input any) *LocalBypassUserRepositoryMock_ResolveSignIn_Call {
+	return &LocalBypassUserRepositoryMock_ResolveSignIn_Call{Call: _e.mock.On("ResolveSignIn", ctx, input)}
 }
 
-func (_c *LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call) Run(run func(ctx context.Context, input user.User)) *LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call {
+func (_c *LocalBypassUserRepositoryMock_ResolveSignIn_Call) Run(run func(ctx context.Context, input identity.ResolveInput)) *LocalBypassUserRepositoryMock_ResolveSignIn_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 user.User
+		var arg1 identity.ResolveInput
 		if args[1] != nil {
-			arg1 = args[1].(user.User)
+			arg1 = args[1].(identity.ResolveInput)
 		}
 		run(
 			arg0,
@@ -1569,12 +1435,12 @@ func (_c *LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call) Run(run func(
 	return _c
 }
 
-func (_c *LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call) Return(user1 user.User, err error) *LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call {
-	_c.Call.Return(user1, err)
+func (_c *LocalBypassUserRepositoryMock_ResolveSignIn_Call) Return(resolved identity.Resolved, err error) *LocalBypassUserRepositoryMock_ResolveSignIn_Call {
+	_c.Call.Return(resolved, err)
 	return _c
 }
 
-func (_c *LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call) RunAndReturn(run func(ctx context.Context, input user.User) (user.User, error)) *LocalBypassUserRepositoryMock_ResolveGoogleAccount_Call {
+func (_c *LocalBypassUserRepositoryMock_ResolveSignIn_Call) RunAndReturn(run func(ctx context.Context, input identity.ResolveInput) (identity.Resolved, error)) *LocalBypassUserRepositoryMock_ResolveSignIn_Call {
 	_c.Call.Return(run)
 	return _c
 }

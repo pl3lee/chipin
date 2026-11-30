@@ -42,7 +42,7 @@ func TestPeopleServiceSearch(t *testing.T) {
 	t.Parallel()
 
 	service, personRepo, _, _, _ := newTestService(t)
-	friend := domainuser.User{ID: otherID, Name: "Sam Chen", Email: "sam@example.com", GoogleSubject: "google-sam"}
+	friend := domainuser.User{ID: otherID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true}
 	personRepo.EXPECT().SearchPeople(mock.Anything, meID, "sam").Return([]domainuser.User{friend}, nil)
 
 	result, err := service.Search(ctx, SearchPeopleInput{UserID: meID, Query: "  sam  "})
@@ -77,7 +77,7 @@ func TestPeopleServiceAddFriend(t *testing.T) {
 			name:  "existing person is befriended",
 			input: AddFriendInput{UserID: meID, Name: "Sam Chen", Email: stringPtr("  Sam@Example.com ")},
 			setup: func(repo *PersonRepositoryMock) {
-				existing := domainuser.User{ID: otherID, Name: "Sam Chen", Email: "sam@example.com", GoogleSubject: "google-sam"}
+				existing := domainuser.User{ID: otherID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true}
 				repo.EXPECT().FindPersonByEmail(mock.Anything, "sam@example.com").Return(existing, nil)
 				repo.EXPECT().AddFriend(mock.Anything, meID, otherID).Return(nil)
 			},
@@ -191,7 +191,7 @@ func TestPeopleServiceUpdatePerson(t *testing.T) {
 			name:  "members cannot be edited",
 			input: UpdatePersonInput{UserID: meID, PersonID: otherID, Name: stringPtr("Margaret")},
 			setup: func(repo *PersonRepositoryMock) {
-				repo.EXPECT().GetPerson(mock.Anything, otherID).Return(domainuser.User{ID: otherID, GoogleSubject: "google-grandma"}, nil)
+				repo.EXPECT().GetPerson(mock.Anything, otherID).Return(domainuser.User{ID: otherID, HasIdentity: true}, nil)
 				repo.EXPECT().IsKnownPerson(mock.Anything, meID, otherID).Return(true, nil)
 			},
 			assertion: func(t *testing.T, _ UpdatePersonOutput, err error) {

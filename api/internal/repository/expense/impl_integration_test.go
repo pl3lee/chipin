@@ -87,7 +87,6 @@ func createUser(t *testing.T, queries *sqlc.Queries, name, email string, now tim
 	_, err := queries.CreateUser(context.Background(), sqlc.CreateUserParams{
 		ID:              pgtypeUUID(id),
 		Email:           pgtypeText(email),
-		GoogleSubject:   pgtypeText(subject),
 		Name:            name,
 		DefaultCurrency: "USD",
 		CreatedAt:       pgtypeTimestamptz(now),
@@ -95,7 +94,21 @@ func createUser(t *testing.T, queries *sqlc.Queries, name, email string, now tim
 	})
 	require.NoError(t, err)
 
-	return domainuser.User{ID: id, Email: email, GoogleSubject: subject, Name: name, DefaultCurrency: "USD"}
+	if subject != "" {
+		_, identityErr := queries.CreateSignInIdentity(context.Background(), sqlc.CreateSignInIdentityParams{
+			ID:            pgtypeUUID(mustV7(t)),
+			UserID:        pgtypeUUID(id),
+			Provider:      "google",
+			Subject:       subject,
+			Email:         pgtypeText(email),
+			EmailVerified: true,
+			CreatedAt:     pgtypeTimestamptz(now),
+			UpdatedAt:     pgtypeTimestamptz(now),
+		})
+		require.NoError(t, identityErr)
+	}
+
+	return domainuser.User{ID: id, Email: email, HasIdentity: true, Name: name, DefaultCurrency: "USD"}
 }
 
 func (f *fixture) groupExpense(t *testing.T, date time.Time, total int64, paidBy domainuser.User) domainexpense.Expense {

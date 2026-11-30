@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
-	domainappleidentity "github.com/pl3lee/chipin/api/internal/domain/appleidentity"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/pl3lee/chipin/api/internal/token"
@@ -24,15 +24,15 @@ const maxNameLength = 80
 const unknownAppleName = "ChipIn user"
 
 type AuthServiceImpl struct {
-	userRepository          UserRepository
-	apiKeyRepository        APIKeyRepository
-	sessionRepository       SessionRepository
-	inviteRepository        InviteRepository
-	appleIdentityRepository AppleIdentityRepository
-	appleTokenRevoker       AppleTokenRevoker
-	signupPolicy            domainuser.SignupPolicy
-	sessionTTL              time.Duration
-	now                     func() time.Time
+	userRepository    UserRepository
+	apiKeyRepository  APIKeyRepository
+	sessionRepository SessionRepository
+	inviteRepository  InviteRepository
+	signInRepository  SignInIdentityRepository
+	appleTokenRevoker AppleTokenRevoker
+	signupPolicy      domainuser.SignupPolicy
+	sessionTTL        time.Duration
+	now               func() time.Time
 }
 
 func NewAuthService(
@@ -40,21 +40,21 @@ func NewAuthService(
 	apiKeyRepository APIKeyRepository,
 	sessionRepository SessionRepository,
 	inviteRepository InviteRepository,
-	appleIdentityRepository AppleIdentityRepository,
+	signInRepository SignInIdentityRepository,
 	appleTokenRevoker AppleTokenRevoker,
 	signupPolicy domainuser.SignupPolicy,
 	sessionTTL time.Duration,
 ) *AuthServiceImpl {
 	return &AuthServiceImpl{
-		userRepository:          userRepository,
-		apiKeyRepository:        apiKeyRepository,
-		sessionRepository:       sessionRepository,
-		inviteRepository:        inviteRepository,
-		appleIdentityRepository: appleIdentityRepository,
-		appleTokenRevoker:       appleTokenRevoker,
-		signupPolicy:            signupPolicy,
-		sessionTTL:              sessionTTL,
-		now:                     func() time.Time { return time.Now().UTC() },
+		userRepository:    userRepository,
+		apiKeyRepository:  apiKeyRepository,
+		sessionRepository: sessionRepository,
+		inviteRepository:  inviteRepository,
+		signInRepository:  signInRepository,
+		appleTokenRevoker: appleTokenRevoker,
+		signupPolicy:      signupPolicy,
+		sessionTTL:        sessionTTL,
+		now:               func() time.Time { return time.Now().UTC() },
 	}
 }
 
@@ -70,26 +70,45 @@ func (s *AuthServiceImpl) LoginWithGoogle(ctx context.Context, input LoginWithGo
 		return LoginWithGoogleOutput{}, fmt.Errorf("validate email: %w", domainuser.ErrInvalidEmail)
 	}
 
-	if err := s.authorizeSignup(ctx, email, s.googleSignIn(googleSubject), input.InviteToken); err != nil {
+	verifiedEmail := ""
+	if input.EmailVerified {
+		verifiedEmail = email
+	}
+	identity := domainidentity.Identity{
+		ID:                 newID(),
+		Provider:           domainidentity.ProviderGoogle,
+		Subject:            googleSubject,
+		Email:              email,
+		EmailVerified:      input.EmailVerified,
+		EmailAuthoritative: input.EmailAuthoritative && verifiedEmail != "",
+	}
+
+	if err := s.authorizeSignup(ctx, verifiedEmail, identity, input.InviteToken); err != nil {
 		return LoginWithGoogleOutput{}, fmt.Errorf("authorize signup: %w", err)
 	}
 
-	userValue, err := s.resolveGoogleAccount(ctx, domainuser.User{
-		GoogleSubject: googleSubject,
-		Email:         email,
-		Name:          strings.TrimSpace(input.Name),
-		AvatarURL:     strings.TrimSpace(input.AvatarURL),
+	now := s.now()
+	resolved, err := s.signInRepository.ResolveSignIn(ctx, domainidentity.ResolveInput{
+		Identity: identity,
+		NewUser: domainuser.User{
+			ID:              newID(),
+			Name:            displayName(input.Name, verifiedEmail),
+			AvatarURL:       strings.TrimSpace(input.AvatarURL),
+			DefaultCurrency: domainuser.DefaultCurrency,
+			CreatedAt:       now,
+			UpdatedAt:       now,
+		},
 	})
 	if err != nil {
 		return LoginWithGoogleOutput{}, fmt.Errorf("resolve google account: %w", err)
 	}
 
-	sessionValue, sessionToken, sessionErr := s.createSession(ctx, userValue.ID)
+	sessionValue, sessionToken, sessionErr := s.createSession(ctx, resolved.User.ID)
 	if sessionErr != nil {
 		return LoginWithGoogleOutput{}, fmt.Errorf("create session: %w", sessionErr)
 	}
 
-	return LoginWithGoogleOutput{User: userValue, Session: sessionValue, SessionToken: sessionToken}, nil
+	return LoginWithGoogleOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
 }
 
 func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTestSessionInput) (CreateTestSessionOutput, error) {
@@ -104,26 +123,39 @@ func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTes
 	}
 
 	googleSubject := fmt.Sprintf("test:%s", email)
-	if err := s.authorizeSignup(ctx, email, s.googleSignIn(googleSubject), ""); err != nil {
+	identity := domainidentity.Identity{
+		ID:                 newID(),
+		Provider:           domainidentity.ProviderGoogle,
+		Subject:            googleSubject,
+		Email:              email,
+		EmailVerified:      true,
+		EmailAuthoritative: true,
+	}
+	if err := s.authorizeSignup(ctx, email, identity, ""); err != nil {
 		return CreateTestSessionOutput{}, fmt.Errorf("authorize signup: %w", err)
 	}
 
-	userValue, err := s.resolveGoogleAccount(ctx, domainuser.User{
-		GoogleSubject: googleSubject,
-		Email:         email,
-		Name:          name,
-		AvatarURL:     "",
+	now := s.now()
+	resolved, err := s.signInRepository.ResolveSignIn(ctx, domainidentity.ResolveInput{
+		Identity: identity,
+		NewUser: domainuser.User{
+			ID:              newID(),
+			Name:            name,
+			DefaultCurrency: domainuser.DefaultCurrency,
+			CreatedAt:       now,
+			UpdatedAt:       now,
+		},
 	})
 	if err != nil {
-		return CreateTestSessionOutput{}, fmt.Errorf("resolve google account: %w", err)
+		return CreateTestSessionOutput{}, fmt.Errorf("resolve test account: %w", err)
 	}
 
-	sessionValue, sessionToken, sessionErr := s.createSession(ctx, userValue.ID)
+	sessionValue, sessionToken, sessionErr := s.createSession(ctx, resolved.User.ID)
 	if sessionErr != nil {
 		return CreateTestSessionOutput{}, fmt.Errorf("create session: %w", sessionErr)
 	}
 
-	return CreateTestSessionOutput{User: userValue, Session: sessionValue, SessionToken: sessionToken}, nil
+	return CreateTestSessionOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
 }
 
 func (s *AuthServiceImpl) Logout(ctx context.Context, input LogoutInput) (LogoutOutput, error) {
@@ -306,56 +338,52 @@ func (s *AuthServiceImpl) LoginWithApple(ctx context.Context, input LoginWithApp
 	appleSubject := strings.TrimSpace(input.AppleSubject)
 	email := strings.TrimSpace(strings.ToLower(input.Email))
 	if appleSubject == "" {
-		return LoginWithAppleOutput{}, fmt.Errorf("validate apple subject: %w", domainappleidentity.ErrInvalidAppleSubject)
+		return LoginWithAppleOutput{}, fmt.Errorf("validate apple subject: %w", domainidentity.ErrInvalidSubject)
 	}
 	if email != "" && !strings.Contains(email, "@") {
 		return LoginWithAppleOutput{}, fmt.Errorf("validate email: %w", domainuser.ErrInvalidEmail)
-	}
-	if s.appleIdentityRepository == nil {
-		return LoginWithAppleOutput{}, fmt.Errorf("log in with apple: %w", domainappleidentity.ErrNotConfigured)
 	}
 
 	// Only an address Apple proves and that the person did not hide identifies
 	// someone this server already knows: a relay address belongs to one Apple ID
 	// alone.
-	isPrivateEmail := input.IsPrivateEmail || domainappleidentity.IsPrivateRelayEmail(email)
-	linkByEmail := email != "" && input.EmailVerified && !isPrivateEmail
+	isPrivateEmail := input.IsPrivateEmail || domainidentity.IsPrivateRelayEmail(email)
+	verifiedEmail := ""
+	if input.EmailVerified {
+		verifiedEmail = email
+	}
+	authoritative := verifiedEmail != "" && !isPrivateEmail
+
+	identity := domainidentity.Identity{
+		ID:                 newID(),
+		Provider:           domainidentity.ProviderApple,
+		Subject:            appleSubject,
+		ClientID:           strings.TrimSpace(input.ClientID),
+		Email:              verifiedEmail,
+		EmailVerified:      input.EmailVerified,
+		EmailAuthoritative: authoritative,
+		IsPrivateEmail:     isPrivateEmail,
+		RefreshToken:       strings.TrimSpace(input.RefreshToken),
+	}
 
 	// Only the address Apple proved and did not hide may authorize an
 	// email-based signup, an allowlist match or a placeholder claim. An
 	// unverified address proves nothing, so it is left out and the person signs
 	// in by subject or by invite, as a stranger would.
 	signupEmail := ""
-	if linkByEmail {
-		signupEmail = email
-	}
-	newUserEmail := ""
-	if input.EmailVerified {
-		newUserEmail = email
+	if authoritative {
+		signupEmail = verifiedEmail
 	}
 
-	if err := s.authorizeSignup(ctx, signupEmail, s.appleSignIn(appleSubject, linkByEmail), input.InviteToken); err != nil {
+	if err := s.authorizeSignup(ctx, signupEmail, identity, input.InviteToken); err != nil {
 		return LoginWithAppleOutput{}, fmt.Errorf("authorize signup: %w", err)
 	}
 
 	now := s.now()
-	resolved, err := s.appleIdentityRepository.ResolveAppleAccount(ctx, domainappleidentity.ResolveInput{
-		Identity: domainappleidentity.Identity{
-			ID:             newID(),
-			Subject:        appleSubject,
-			ClientID:       strings.TrimSpace(input.ClientID),
-			Email:          email,
-			IsPrivateEmail: isPrivateEmail,
-			RefreshToken:   input.RefreshToken,
-			CreatedAt:      now,
-			UpdatedAt:      now,
-		},
-		LinkByEmail: linkByEmail,
+	resolved, err := s.signInRepository.ResolveSignIn(ctx, domainidentity.ResolveInput{
+		Identity: identity,
 		NewUser: domainuser.User{
-			ID: newID(),
-			// An address Apple did not verify is not this person's address: it
-			// must not become the one other sign-ins match them by.
-			Email:           newUserEmail,
+			ID:              newID(),
 			Name:            appleDisplayName(input.Name, email),
 			DefaultCurrency: domainuser.DefaultCurrency,
 			CreatedAt:       now,
@@ -374,44 +402,14 @@ func (s *AuthServiceImpl) LoginWithApple(ctx context.Context, input LoginWithApp
 	return LoginWithAppleOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
 }
 
-// RevokeAppleIdentities ends this server's access to every Apple account a
-// person signed in with, which is part of deleting their account. Revocation is
-// best effort: an Apple outage must not stop the deletion, so a failure is
-// logged and the rest continue.
-func (s *AuthServiceImpl) RevokeAppleIdentities(ctx context.Context, input RevokeAppleIdentitiesInput) error {
-	if s.appleIdentityRepository == nil {
-		return nil
-	}
-
-	identities, err := s.appleIdentityRepository.ListAppleIdentitiesByUser(ctx, domainappleidentity.Identity{UserID: input.UserID})
-	if err != nil {
-		return fmt.Errorf("list apple identities: %w", err)
-	}
-
-	if s.appleTokenRevoker == nil {
-		return nil
-	}
-
-	for _, identity := range identities {
-		if identity.RefreshToken == "" {
-			continue
-		}
-		if revokeErr := s.appleTokenRevoker.RevokeRefreshToken(ctx, identity.ClientID, identity.RefreshToken); revokeErr != nil {
-			slog.WarnContext(ctx, "revoke apple refresh token failed", "apple_identity_id", identity.ID.String(), "error", revokeErr.Error())
-		}
-	}
-
-	return nil
-}
-
 // authorizeSignup enforces SIGNUP_MODE=invited: a sign-in that would create an
 // account needs an existing person, a current invite, or an allowed email.
-func (s *AuthServiceImpl) authorizeSignup(ctx context.Context, email string, identity signInIdentity, inviteToken string) error {
+func (s *AuthServiceImpl) authorizeSignup(ctx context.Context, email string, identity domainidentity.Identity, inviteToken string) error {
 	if s.signupPolicy.Mode.Resolved() != domainuser.SignupModeInvited {
 		return nil
 	}
 
-	exists, err := s.accountExists(ctx, identity, email)
+	exists, err := s.accountExists(ctx, identity)
 	if err != nil {
 		return err
 	}
@@ -430,8 +428,12 @@ func (s *AuthServiceImpl) authorizeSignup(ctx context.Context, email string, ide
 	return domainuser.ErrSignupClosed
 }
 
-func (s *AuthServiceImpl) accountExists(ctx context.Context, identity signInIdentity, email string) (bool, error) {
-	_, subjectErr := identity.findUser(ctx)
+// accountExists answers whether this sign-in already belongs to a person the
+// server knows. It must agree with ResolveSignIn: a linked subject, a claimable
+// placeholder, or a member whose stored identity is authoritative for the same
+// address. Anything else would create a new person and needs an invite.
+func (s *AuthServiceImpl) accountExists(ctx context.Context, identity domainidentity.Identity) (bool, error) {
+	_, subjectErr := s.signInRepository.GetUserByIdentity(ctx, identity)
 	switch {
 	case subjectErr == nil:
 		return true, nil
@@ -439,16 +441,24 @@ func (s *AuthServiceImpl) accountExists(ctx context.Context, identity signInIden
 		return false, fmt.Errorf("find person by sign-in subject: %w", subjectErr)
 	}
 
-	if strings.TrimSpace(email) == "" {
-		return false, nil
+	if email := identity.ClaimableEmail(); email != "" {
+		byEmail, emailErr := s.userRepository.GetUserByEmail(ctx, domainuser.User{Email: email})
+		switch {
+		case emailErr == nil && byEmail.IsPlaceholder():
+			return true, nil
+		case emailErr != nil && !errors.Is(emailErr, domainuser.ErrUserNotFound):
+			return false, fmt.Errorf("find person by email: %w", emailErr)
+		}
 	}
 
-	byEmail, emailErr := s.userRepository.GetUserByEmail(ctx, domainuser.User{Email: email})
-	switch {
-	case emailErr == nil:
-		return byEmail.IsPlaceholder() || identity.claimsEmail, nil
-	case !errors.Is(emailErr, domainuser.ErrUserNotFound):
-		return false, fmt.Errorf("find person by email: %w", emailErr)
+	if identity.EmailAuthoritative && identity.NormalizedEmail() != "" {
+		_, ownerErr := s.signInRepository.GetUserByAuthoritativeEmail(ctx, identity)
+		switch {
+		case ownerErr == nil:
+			return true, nil
+		case !errors.Is(ownerErr, domainuser.ErrUserNotFound):
+			return false, fmt.Errorf("find person by authoritative email: %w", ownerErr)
+		}
 	}
 
 	return false, nil
@@ -469,24 +479,6 @@ func (s *AuthServiceImpl) inviteIsCurrent(ctx context.Context, inviteToken strin
 	}
 
 	return false, fmt.Errorf("check invite token: %w", err)
-}
-
-func (s *AuthServiceImpl) resolveGoogleAccount(ctx context.Context, candidate domainuser.User) (domainuser.User, error) {
-	now := s.now()
-	resolvedUser, err := s.userRepository.ResolveGoogleAccount(ctx, domainuser.User{
-		ID:              newID(),
-		GoogleSubject:   candidate.GoogleSubject,
-		Email:           candidate.Email,
-		Name:            displayName(candidate.Name, candidate.Email),
-		AvatarURL:       candidate.AvatarURL,
-		DefaultCurrency: domainuser.DefaultCurrency,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	})
-	if err != nil {
-		return domainuser.User{}, fmt.Errorf("resolve google account: %w", err)
-	}
-	return resolvedUser, nil
 }
 
 func (s *AuthServiceImpl) createSession(ctx context.Context, userID uuid.UUID) (domainsession.Session, string, error) {
@@ -525,31 +517,6 @@ func newAPIKeyToken() (string, string, error) {
 
 func hashToken(value string) string {
 	return token.Hash(value)
-}
-
-// signInIdentity is the provider subject a sign-in is keyed by, plus the lookup
-// that finds the person already linked to it.
-type signInIdentity struct {
-	findUser func(ctx context.Context) (domainuser.User, error)
-	// claimsEmail says this sign-in proved the email itself, as Apple's verified,
-	// non-relay address does, so the member who already has that email signs in
-	// as themselves. Google keeps the placeholder-only rule.
-	claimsEmail bool
-}
-
-func (s *AuthServiceImpl) googleSignIn(subject string) signInIdentity {
-	return signInIdentity{findUser: func(ctx context.Context) (domainuser.User, error) {
-		return s.userRepository.GetUserByGoogleSubject(ctx, domainuser.User{GoogleSubject: subject})
-	}}
-}
-
-func (s *AuthServiceImpl) appleSignIn(subject string, claimsEmail bool) signInIdentity {
-	return signInIdentity{
-		claimsEmail: claimsEmail,
-		findUser: func(ctx context.Context) (domainuser.User, error) {
-			return s.appleIdentityRepository.GetUserByAppleSubject(ctx, domainappleidentity.Identity{Subject: subject})
-		},
-	}
 }
 
 // appleDisplayName names a person Apple just signed in for the first time. Apple

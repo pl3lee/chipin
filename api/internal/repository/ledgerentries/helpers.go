@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
-	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
 
 func pgtypeUUID(value uuid.UUID) pgtype.UUID {
@@ -46,18 +45,29 @@ func timeFromPgtype(value pgtype.Timestamptz) time.Time {
 	return value.Time
 }
 
-func toDomainUser(row sqlc.User) domainuser.User {
+func toDomainUser(
+	id pgtype.UUID,
+	email pgtype.Text,
+	hasIdentity bool,
+	name string,
+	avatarURL string,
+	defaultCurrency string,
+	createdByUserID pgtype.UUID,
+	createdAt pgtype.Timestamptz,
+	updatedAt pgtype.Timestamptz,
+	deletedAt pgtype.Timestamptz,
+) domainuser.User {
 	return domainuser.User{
-		ID:              uuidFromPgtype(row.ID),
-		Email:           textFromPgtype(row.Email),
-		GoogleSubject:   textFromPgtype(row.GoogleSubject),
-		Name:            row.Name,
-		AvatarURL:       row.AvatarUrl,
-		DefaultCurrency: row.DefaultCurrency,
-		CreatedByUserID: uuidFromPgtype(row.CreatedByUserID),
-		CreatedAt:       timeFromPgtype(row.CreatedAt),
-		UpdatedAt:       timeFromPgtype(row.UpdatedAt),
-		DeletedAt:       timeFromPgtype(row.DeletedAt),
+		ID:              uuidFromPgtype(id),
+		HasIdentity:     hasIdentity,
+		Email:           textFromPgtype(email),
+		Name:            name,
+		AvatarURL:       avatarURL,
+		DefaultCurrency: defaultCurrency,
+		CreatedByUserID: uuidFromPgtype(createdByUserID),
+		CreatedAt:       timeFromPgtype(createdAt),
+		UpdatedAt:       timeFromPgtype(updatedAt),
+		DeletedAt:       timeFromPgtype(deletedAt),
 	}
 }
 

@@ -32,7 +32,7 @@ func TestMeRoutes_Me(t *testing.T) {
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000006001")
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{User: domainuser.User{
-		ID: userID, Name: "Sam Chen", Email: "sam@example.com", GoogleSubject: "google-sub", DefaultCurrency: "USD",
+		ID: userID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true, DefaultCurrency: "USD",
 	}}, nil)
 
 	handler := newMeHandler(t, authSvc, nil)
@@ -99,7 +99,7 @@ func TestMeRoutes_UpdateMe(t *testing.T) {
 		Name:            stringPtr("Alex Rivera"),
 		DefaultCurrency: stringPtr("EUR"),
 	}).Return(authservice.UpdateMeOutput{
-		User: domainuser.User{ID: userID, Name: "Alex Rivera", Email: "alex@example.com", GoogleSubject: "google-sub", DefaultCurrency: "EUR"},
+		User: domainuser.User{ID: userID, Name: "Alex Rivera", Email: "alex@example.com", HasIdentity: true, DefaultCurrency: "EUR"},
 	}, nil)
 
 	handler := newMeHandler(t, authSvc, nil)

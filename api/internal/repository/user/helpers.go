@@ -16,16 +16,8 @@ func pgtypeUUID(value uuid.UUID) pgtype.UUID {
 	return pgtype.UUID{Bytes: value, Valid: true}
 }
 
-func uuidFromPgtype(value pgtype.UUID) uuid.UUID {
-	if !value.Valid {
-		return uuid.Nil
-	}
-
-	return uuid.UUID(value.Bytes)
-}
-
 // pgtypeText maps the domain's empty string to SQL NULL, which is how a person
-// without an email or without a Google subject is stored.
+// without an email is stored.
 func pgtypeText(value string) pgtype.Text {
 	if value == "" {
 		return pgtype.Text{}
@@ -54,11 +46,22 @@ func timeFromPgtype(value pgtype.Timestamptz) time.Time {
 	return value.Time
 }
 
-func toDomainUser(id pgtype.UUID, email pgtype.Text, googleSubject pgtype.Text, name string, avatarURL string, defaultCurrency string, createdByUserID pgtype.UUID, createdAt pgtype.Timestamptz, updatedAt pgtype.Timestamptz, deletedAt pgtype.Timestamptz) domainuser.User {
+func toDomainUser(
+	id pgtype.UUID,
+	email pgtype.Text,
+	hasIdentity bool,
+	name string,
+	avatarURL string,
+	defaultCurrency string,
+	createdByUserID pgtype.UUID,
+	createdAt pgtype.Timestamptz,
+	updatedAt pgtype.Timestamptz,
+	deletedAt pgtype.Timestamptz,
+) domainuser.User {
 	return domainuser.User{
 		ID:              uuidFromPgtype(id),
+		HasIdentity:     hasIdentity,
 		Email:           textFromPgtype(email),
-		GoogleSubject:   textFromPgtype(googleSubject),
 		Name:            name,
 		AvatarURL:       avatarURL,
 		DefaultCurrency: defaultCurrency,
@@ -67,4 +70,12 @@ func toDomainUser(id pgtype.UUID, email pgtype.Text, googleSubject pgtype.Text, 
 		UpdatedAt:       timeFromPgtype(updatedAt),
 		DeletedAt:       timeFromPgtype(deletedAt),
 	}
+}
+
+func uuidFromPgtype(value pgtype.UUID) uuid.UUID {
+	if !value.Valid {
+		return uuid.Nil
+	}
+
+	return uuid.UUID(value.Bytes)
 }

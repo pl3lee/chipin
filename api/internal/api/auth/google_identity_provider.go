@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/pl3lee/chipin/api/internal/config"
 	"golang.org/x/oauth2"
@@ -12,10 +13,15 @@ import (
 )
 
 type googleIdentity struct {
-	Subject   string
-	Email     string
-	Name      string
-	AvatarURL string
+	Subject string
+	Email   string
+	// EmailVerified is Google's claim that the person owns the address.
+	EmailVerified bool
+	// EmailAuthoritative says Google is strong enough for this address to link
+	// an existing member: a @gmail.com address or one in a hosted domain.
+	EmailAuthoritative bool
+	Name               string
+	AvatarURL          string
 }
 
 type googleIdentityProvider interface {
@@ -69,15 +75,21 @@ func (p *googleOAuthProvider) ExchangeIdentity(ctx context.Context, code string)
 	}
 
 	email, _ := payload.Claims["email"].(string)
-	if verified, _ := payload.Claims["email_verified"].(bool); !verified {
-		email = ""
-	}
+	emailVerified, _ := payload.Claims["email_verified"].(bool)
+	hostedDomain, _ := payload.Claims["hd"].(string)
+	// An address Google merely verified could still be a consumer address
+	// someone typed; only a @gmail.com address or a hosted-domain account is
+	// authoritative enough to link to a member who already holds it.
+	emailAuthoritative := email != "" && emailVerified &&
+		(strings.HasSuffix(email, "@gmail.com") || hostedDomain != "")
 	name, _ := payload.Claims["name"].(string)
 	avatarURL, _ := payload.Claims["picture"].(string)
 	return googleIdentity{
-		Subject:   payload.Subject,
-		Email:     email,
-		Name:      name,
-		AvatarURL: avatarURL,
+		Subject:            payload.Subject,
+		Email:              email,
+		EmailVerified:      emailVerified,
+		EmailAuthoritative: emailAuthoritative,
+		Name:               name,
+		AvatarURL:          avatarURL,
 	}, nil
 }

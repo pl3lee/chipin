@@ -1,6 +1,6 @@
 -- name: ListFriends :many
 -- A deleted friend stays: the balances and their shared history stay correct.
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM friendships f
 JOIN users u ON u.id = CASE
@@ -26,7 +26,7 @@ WITH known AS (
     JOIN group_members other ON other.group_id = mine.group_id AND other.removed_at IS NULL
     WHERE mine.user_id = sqlc.arg(user_id)::uuid AND mine.removed_at IS NULL
 )
-SELECT u.id, u.email, u.google_subject, u.name, u.avatar_url, u.default_currency,
+SELECT u.id, u.email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS has_identity, u.name, u.avatar_url, u.default_currency,
        u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at
 FROM users u
 JOIN known k ON k.user_id = u.id
@@ -37,7 +37,7 @@ WHERE u.id <> sqlc.arg(user_id)::uuid
     OR u.name ILIKE '%' || sqlc.arg(query)::text || '%'
     OR u.email ILIKE '%' || sqlc.arg(query)::text || '%'
   )
-ORDER BY (u.google_subject IS NULL), lower(u.name), u.id
+ORDER BY (NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)), lower(u.name), u.id
 LIMIT 20;
 
 -- name: AddFriend :exec
@@ -92,7 +92,7 @@ SET name = sqlc.arg(name)::text,
     email = sqlc.narg('email'),
     updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id)::uuid
-  AND google_subject IS NULL
+  AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id)
   AND deleted_at IS NULL
-RETURNING id, email, google_subject, name, avatar_url, default_currency,
+RETURNING id, email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id) AS has_identity, name, avatar_url, default_currency,
           created_by_user_id, created_at, updated_at, deleted_at;

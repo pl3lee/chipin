@@ -23,7 +23,7 @@ import (
 )
 
 var (
-	alex    = domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c001"), Name: "Alex Rivera", Email: "alex@example.com", GoogleSubject: "google-alex"}
+	alex    = domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c001"), Name: "Alex Rivera", Email: "alex@example.com", HasIdentity: true}
 	groupID = uuid.MustParse("0195df03-b401-7000-8000-00000000c002")
 )
 

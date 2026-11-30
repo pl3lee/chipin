@@ -21,19 +21,18 @@ FOR UPDATE OF g;
 
 -- name: MarkPersonDeleted :one
 -- Turns a person into a deleted person: the row stays so shared records still
--- add up, but it keeps no identity (email, Google subject, avatar) and no
+-- add up, but it keeps no identity (email, avatar) and no
 -- profile settings, and deleted_at stops it being treated as a placeholder.
 UPDATE users
 SET name = sqlc.arg(name)::text,
     email = NULL,
-    google_subject = NULL,
     avatar_url = '',
     default_currency = sqlc.arg(default_currency)::text,
     deleted_at = sqlc.arg(deleted_at),
     updated_at = sqlc.arg(deleted_at)
 WHERE id = sqlc.arg(id)::uuid
   AND deleted_at IS NULL
-RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at;
+RETURNING id, email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id) AS has_identity, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at;
 
 -- name: ListPrivateGroupIDs :many
 -- Groups where nobody else has anything: no other person who signed in is or
@@ -48,7 +47,7 @@ WHERE gm.user_id = sqlc.arg(user_id)::uuid
       JOIN users u ON u.id = other.user_id
       WHERE other.group_id = gm.group_id
         AND other.user_id <> sqlc.arg(user_id)::uuid
-        AND u.google_subject IS NOT NULL
+        AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
         AND u.deleted_at IS NULL
   )
   AND NOT EXISTS (
@@ -62,7 +61,7 @@ WHERE gm.user_id = sqlc.arg(user_id)::uuid
                 JOIN users u ON u.id = p.user_id
                 WHERE p.expense_id = e.id
                   AND p.user_id <> sqlc.arg(user_id)::uuid
-                  AND u.google_subject IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
                   AND u.deleted_at IS NULL
             )
             OR EXISTS (
@@ -71,7 +70,7 @@ WHERE gm.user_id = sqlc.arg(user_id)::uuid
                 JOIN users u ON u.id = s.user_id
                 WHERE s.expense_id = e.id
                   AND s.user_id <> sqlc.arg(user_id)::uuid
-                  AND u.google_subject IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
                   AND u.deleted_at IS NULL
             )
             OR EXISTS (
@@ -81,7 +80,7 @@ WHERE gm.user_id = sqlc.arg(user_id)::uuid
                 JOIN users u ON u.id = a.user_id
                 WHERE i.expense_id = e.id
                   AND a.user_id <> sqlc.arg(user_id)::uuid
-                  AND u.google_subject IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
                   AND u.deleted_at IS NULL
             )
             OR EXISTS (
@@ -90,7 +89,7 @@ WHERE gm.user_id = sqlc.arg(user_id)::uuid
                 JOIN users u ON u.id = c.user_id
                 WHERE c.expense_id = e.id
                   AND c.user_id <> sqlc.arg(user_id)::uuid
-                  AND u.google_subject IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
                   AND u.deleted_at IS NULL
             )
         )
@@ -123,3 +122,4 @@ WHERE claimed_by_user_id = sqlc.arg(user_id)::uuid;
 -- name: DeleteAPIKeysForUser :exec
 DELETE FROM api_keys
 WHERE user_id = sqlc.arg(user_id)::uuid;
+

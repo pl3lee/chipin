@@ -39,11 +39,11 @@ func newTestService(t *testing.T) (*GroupServiceImpl, *GroupRepositoryMock, *Per
 }
 
 func me() domainuser.User {
-	return domainuser.User{ID: meID, Name: "Alex Rivera", Email: "alex@example.com", GoogleSubject: "google-alex"}
+	return domainuser.User{ID: meID, Name: "Alex Rivera", Email: "alex@example.com", HasIdentity: true}
 }
 
 func friend() domainuser.User {
-	return domainuser.User{ID: friendID, Name: "Sam Chen", Email: "sam@example.com", GoogleSubject: "google-sam"}
+	return domainuser.User{ID: friendID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true}
 }
 
 func TestGroupServiceCreateGroup(t *testing.T) {

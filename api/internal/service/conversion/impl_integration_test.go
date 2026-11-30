@@ -97,8 +97,12 @@ func seed(t *testing.T, pool *pgxpool.Pool, ctx context.Context) {
 		name  string
 	}{{alexID, "alex@example.com", "Alex"}, {beaID, "bea@example.com", "Bea"}} {
 		_, err := pool.Exec(ctx,
-			"INSERT INTO users (id, google_subject, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1, $2, $3, $4, '', 'USD', $5, $5)",
-			person.id, "google:"+person.email, person.email, person.name, createdAt)
+			"INSERT INTO users (id, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1, $2, $3, '', 'USD', $4, $4)",
+			person.id, person.email, person.name, createdAt)
+		require.NoError(t, err)
+		_, err = pool.Exec(ctx,
+			"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'google', $2, $3, true, $4, $4)",
+			person.id, "google:"+person.email, person.email, createdAt)
 		require.NoError(t, err)
 	}
 	_, err := pool.Exec(ctx,

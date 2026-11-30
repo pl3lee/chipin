@@ -123,11 +123,13 @@ func (s *googleSignIn) Complete(ctx context.Context, callback googleSignInCallba
 	}
 
 	loginResult, err := s.login.LoginWithGoogle(ctx, authservice.LoginWithGoogleInput{
-		GoogleSubject: identity.Subject,
-		Email:         identity.Email,
-		Name:          identity.Name,
-		AvatarURL:     identity.AvatarURL,
-		InviteToken:   storedState.invite,
+		GoogleSubject:      identity.Subject,
+		Email:              identity.Email,
+		EmailVerified:      identity.EmailVerified,
+		EmailAuthoritative: identity.EmailAuthoritative,
+		Name:               identity.Name,
+		AvatarURL:          identity.AvatarURL,
+		InviteToken:        storedState.invite,
 	})
 	if err != nil {
 		if errors.Is(err, domainuser.ErrSignupClosed) {

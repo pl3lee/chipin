@@ -115,7 +115,7 @@ SELECT
     p.expense_id,
     p.paid_minor,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -135,7 +135,7 @@ SELECT
     s.owed_minor,
     s.input_value,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -160,7 +160,7 @@ SELECT
     i.expense_id,
     i.id AS item_id,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -465,7 +465,7 @@ SELECT
     c.created_at,
     c.deleted_at,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -487,7 +487,7 @@ SELECT
     c.created_at,
     c.deleted_at,
     u.id AS person_id,
-    u.google_subject AS person_google_subject,
+    EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id) AS person_has_identity,
     u.email AS person_email,
     u.name AS person_name,
     u.avatar_url AS person_avatar_url,
@@ -512,7 +512,7 @@ WHERE group_id = $1 AND removed_at IS NULL
 ORDER BY user_id;
 
 -- name: ListExpensePeopleByIDs :many
-SELECT id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
+SELECT id, email, EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = users.id) AS has_identity, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 FROM users
 WHERE id = ANY(sqlc.arg(user_ids)::uuid[])
 ORDER BY id;
