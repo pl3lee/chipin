@@ -51,6 +51,7 @@ func TestGoogleOAuthProviderProjectsEmailClaims(t *testing.T) {
 	}{
 		{name: "verified consumer address", claims: map[string]any{"email": "person@example.com", "email_verified": true}, wantEmail: "person@example.com", wantVerified: true},
 		{name: "verified gmail address", claims: map[string]any{"email": "person@gmail.com", "email_verified": true}, wantEmail: "person@gmail.com", wantVerified: true, wantAuthoritative: true},
+		{name: "verified mixed-case gmail address", claims: map[string]any{"email": "Person@Gmail.com", "email_verified": true}, wantEmail: "Person@Gmail.com", wantVerified: true, wantAuthoritative: true},
 		{name: "verified hosted domain", claims: map[string]any{"email": "person@company.com", "email_verified": true, "hd": "company.com"}, wantEmail: "person@company.com", wantVerified: true, wantAuthoritative: true},
 		{name: "gmail without the verification claim", claims: map[string]any{"email": "person@gmail.com"}, wantEmail: "person@gmail.com"},
 		{name: "unverified", claims: map[string]any{"email": "person@example.com", "email_verified": false}, wantEmail: "person@example.com"},

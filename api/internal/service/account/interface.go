@@ -45,6 +45,9 @@ const (
 	// appleRevocationGiveUpAfter bounds the retries: an Apple outage is worth
 	// waiting out, a token Apple refuses for a week is not.
 	appleRevocationGiveUpAfter = 7 * 24 * time.Hour
+	// appleRevocationRequestTimeout bounds the delete request's own Apple calls;
+	// the worker retries whatever does not finish in time.
+	appleRevocationRequestTimeout = 3 * time.Second
 )
 
 type DeleteAccountInput struct {

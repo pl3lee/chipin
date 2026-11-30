@@ -81,7 +81,7 @@ func (p *googleOAuthProvider) ExchangeIdentity(ctx context.Context, code string)
 	// someone typed; only a @gmail.com address or a hosted-domain account is
 	// authoritative enough to link to a member who already holds it.
 	emailAuthoritative := email != "" && emailVerified &&
-		(strings.HasSuffix(email, "@gmail.com") || hostedDomain != "")
+		(strings.HasSuffix(strings.ToLower(email), "@gmail.com") || hostedDomain != "")
 	name, _ := payload.Claims["name"].(string)
 	avatarURL, _ := payload.Claims["picture"].(string)
 	return googleIdentity{

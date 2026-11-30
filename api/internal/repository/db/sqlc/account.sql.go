@@ -91,7 +91,7 @@ func (q *Queries) DeleteStaleAppleTokenRevocations(ctx context.Context, olderTha
 const listPendingAppleTokenRevocations = `-- name: ListPendingAppleTokenRevocations :many
 SELECT id, user_id, client_id, refresh_token, created_at, attempts, last_attempt_at
 FROM apple_token_revocations
-ORDER BY created_at
+ORDER BY last_attempt_at NULLS FIRST, created_at
 LIMIT 100
 `
 

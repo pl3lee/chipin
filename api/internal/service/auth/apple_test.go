@@ -191,7 +191,7 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 				signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.MatchedBy(func(input domainidentity.ResolveInput) bool {
 					return input.Identity.NormalizedProvider() == domainidentity.ProviderApple &&
 						input.Identity.NormalizedSubject() == "apple-subject" &&
-						input.Identity.NormalizedEmail() == verifiedEmail &&
+						input.Identity.NormalizedEmail() == email &&
 						input.Identity.EmailAuthoritative == authoritative &&
 						input.Identity.IsPrivateEmail == isPrivate &&
 						input.NewUser.Name == tt.wantName

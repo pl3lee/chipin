@@ -1,8 +1,7 @@
 -- +goose Up
 -- One row per way a person signs in. The subject is the provider's own id for
 -- the account, so a person may hold several identities, and a person is a
--- member exactly when a row points at them. This replaces users.google_subject
--- and the never-released apple_identities table.
+-- member exactly when a row points at them.
 CREATE TABLE sign_in_identities (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -20,13 +19,10 @@ CREATE TABLE sign_in_identities (
 );
 
 CREATE INDEX sign_in_identities_user_id_idx ON sign_in_identities (user_id);
-CREATE INDEX sign_in_identities_email_idx
-    ON sign_in_identities (email) WHERE email IS NOT NULL;
-
 -- Linking by email asks whether a member holds an identity that was recorded
 -- as authoritative for the address, so keep that lookup small.
 CREATE INDEX sign_in_identities_authoritative_email_idx
-    ON sign_in_identities (user_id, email)
+    ON sign_in_identities (email)
     WHERE email_authoritative AND email IS NOT NULL;
 
 -- Every existing member is a Google member: move the subject the users row kept

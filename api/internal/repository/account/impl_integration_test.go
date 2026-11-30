@@ -482,7 +482,7 @@ func TestSignInAfterDeletionCreatesANewPerson(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotEqual(t, first.User.ID, second.User.ID)
-	require.Empty(t, second.User.Email, "the deleted person's email is still in use, so the new person starts without it")
+	require.Equal(t, "again@example.com", second.User.Email, "the deleted person's email is free again")
 
 	var deletedAt *time.Time
 	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT deleted_at FROM users WHERE id = $1::uuid", first.User.ID).Scan(&deletedAt))
@@ -583,4 +583,128 @@ func TestDeleteAccountSerializesWithSignInForTheSamePerson(t *testing.T) {
 		return
 	}
 	require.NotEqual(t, uuid.Nil, resolved.User.ID)
+}
+
+// A refresh sign-in that commits before the deletion deletes the identities
+// stores a new token. It must be queued too, or Apple never hears about it.
+func TestDeleteAccountQueuesATokenRefreshedBeforeTheIdentityDelete(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	created, err := repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:           uuid.New(),
+			Provider:     domainidentity.ProviderApple,
+			Subject:      "apple-refresh-race",
+			ClientID:     "app.chipin.web",
+			RefreshToken: "old-token",
+			CreatedAt:    repository.now,
+			UpdatedAt:    repository.now,
+		},
+		NewUser: domainuser.User{ID: uuid.New(), Name: "Refresh User", CreatedAt: repository.now, UpdatedAt: repository.now},
+	})
+	require.NoError(t, err)
+
+	tx, err := repository.pool.BeginTx(t.Context(), pgx.TxOptions{})
+	require.NoError(t, err)
+	_, err = tx.Exec(t.Context(), "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", created.User.ID)
+	require.NoError(t, err)
+	_, err = tx.Exec(t.Context(), "INSERT INTO apple_token_revocations (id, user_id, client_id, refresh_token, created_at) SELECT gen_random_uuid(), user_id, client_id, refresh_token, $2 FROM sign_in_identities WHERE user_id = $1 AND provider = 'apple'", created.User.ID, repository.now)
+	require.NoError(t, err)
+
+	type result struct {
+		resolved domainidentity.Resolved
+		err      error
+	}
+	done := make(chan result, 1)
+	go func() {
+		resolved, signInErr := repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+			Identity: domainidentity.Identity{
+				ID:           uuid.New(),
+				Provider:     domainidentity.ProviderApple,
+				Subject:      "apple-refresh-race",
+				ClientID:     "app.chipin.web",
+				RefreshToken: "new-token",
+				CreatedAt:    repository.now,
+				UpdatedAt:    repository.now,
+			},
+			NewUser: domainuser.User{ID: uuid.New(), Name: "Refresh User", CreatedAt: repository.now, UpdatedAt: repository.now},
+		})
+		done <- result{resolved: resolved, err: signInErr}
+	}()
+
+	time.Sleep(700 * time.Millisecond)
+	_, err = tx.Exec(t.Context(), "DELETE FROM sign_in_identities WHERE user_id = $1", created.User.ID)
+	require.NoError(t, err)
+	_, err = tx.Exec(t.Context(), "UPDATE users SET email = NULL, deleted_at = $2 WHERE id = $1", created.User.ID, repository.now)
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit(t.Context()))
+	signIn := <-done
+
+	var queuedNew int
+	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT count(*) FROM apple_token_revocations WHERE refresh_token = 'new-token'").Scan(&queuedNew))
+	if signIn.err != nil {
+		require.ErrorIs(t, signIn.err, domainidentity.ErrPersonDeleted)
+		require.Zero(t, queuedNew)
+		return
+	}
+	require.Equal(t, 1, queuedNew, "a token stored before the identity delete must be revoked")
+}
+
+func TestDeleteAccountSerializesWithRefreshSignIn(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	created, err := repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:           uuid.New(),
+			Provider:     domainidentity.ProviderApple,
+			Subject:      "apple-refresh-lock",
+			ClientID:     "app.chipin.web",
+			RefreshToken: "first-token",
+			CreatedAt:    repository.now,
+			UpdatedAt:    repository.now,
+		},
+		NewUser: domainuser.User{ID: uuid.New(), Name: "Lock User", CreatedAt: repository.now, UpdatedAt: repository.now},
+	})
+	require.NoError(t, err)
+
+	var signInErr error
+	var deleteErr error
+	start := make(chan struct{})
+	done := make(chan struct{}, 2)
+	go func() {
+		defer func() { done <- struct{}{} }()
+		<-start
+		_, signInErr = repository.identities.ResolveSignIn(t.Context(), domainidentity.ResolveInput{
+			Identity: domainidentity.Identity{
+				ID:           uuid.New(),
+				Provider:     domainidentity.ProviderApple,
+				Subject:      "apple-refresh-lock",
+				ClientID:     "app.chipin.web",
+				RefreshToken: "second-token",
+				CreatedAt:    repository.now,
+				UpdatedAt:    repository.now,
+			},
+			NewUser: domainuser.User{ID: uuid.New(), Name: "Lock User", CreatedAt: repository.now, UpdatedAt: repository.now},
+		})
+	}()
+	go func() {
+		defer func() { done <- struct{}{} }()
+		<-start
+		_, deleteErr = repository.accounts.DeleteAccount(t.Context(), domainaccount.DeleteInput{
+			UserID:    created.User.ID,
+			DeletedAt: repository.now.Add(time.Minute),
+		})
+	}()
+
+	close(start)
+	<-done
+	<-done
+
+	require.NoError(t, deleteErr)
+	var pgErr *pgconn.PgError
+	if errors.As(signInErr, &pgErr) {
+		require.NotEqual(t, "40P01", pgErr.Code, "a deadlock between the refresh and the deletion")
+	}
 }

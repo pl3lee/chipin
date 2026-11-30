@@ -189,9 +189,19 @@ JOIN sign_in_identities si ON si.user_id = u.id
 WHERE u.email = $1::text
   AND si.email = u.email
   AND si.email_authoritative
+  AND NOT EXISTS (
+      SELECT 1 FROM sign_in_identities same
+      WHERE same.user_id = u.id
+        AND same.provider = $2::text
+  )
   AND u.deleted_at IS NULL
 LIMIT 1
 `
+
+type GetUserByAuthoritativeEmailParams struct {
+	Email    string `json:"email"`
+	Provider string `json:"provider"`
+}
 
 type GetUserByAuthoritativeEmailRow struct {
 	ID              pgtype.UUID        `json:"id"`
@@ -209,8 +219,8 @@ type GetUserByAuthoritativeEmailRow struct {
 // The member whose identity was recorded as authoritative for this address.
 // Linking a new identity to them needs both sides: this sign-in's own
 // authoritative claim (checked by the caller) and this stored one.
-func (q *Queries) GetUserByAuthoritativeEmail(ctx context.Context, email string) (GetUserByAuthoritativeEmailRow, error) {
-	row := q.db.QueryRow(ctx, getUserByAuthoritativeEmail, email)
+func (q *Queries) GetUserByAuthoritativeEmail(ctx context.Context, arg GetUserByAuthoritativeEmailParams) (GetUserByAuthoritativeEmailRow, error) {
+	row := q.db.QueryRow(ctx, getUserByAuthoritativeEmail, arg.Email, arg.Provider)
 	var i GetUserByAuthoritativeEmailRow
 	err := row.Scan(
 		&i.ID,
@@ -329,14 +339,34 @@ func (q *Queries) LockSignInSubject(ctx context.Context, hashtextextended string
 	return err
 }
 
+const lockUserForSignIn = `-- name: LockUserForSignIn :one
+SELECT id
+FROM users
+WHERE id = $1::uuid
+  AND deleted_at IS NULL
+FOR NO KEY UPDATE
+`
+
+// Serializes a sign-in that is about to attach to, or refresh, this person with
+// the account deletion, which takes the same lock first.
+func (q *Queries) LockUserForSignIn(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockUserForSignIn, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const updateSignInIdentityOnSignIn = `-- name: UpdateSignInIdentityOnSignIn :one
 UPDATE sign_in_identities
-SET client_id = $1,
-    email = COALESCE($2, email),
-    email_verified = COALESCE($3, email_verified),
-    email_authoritative = COALESCE($4, email_authoritative),
-    is_private_email = $5,
-    refresh_token = COALESCE($6, refresh_token),
+SET client_id = CASE
+        WHEN $1::text IS NULL THEN client_id
+        ELSE $2::text
+    END,
+    email = COALESCE($3, email),
+    email_verified = COALESCE($4, email_verified),
+    email_authoritative = COALESCE($5, email_authoritative),
+    is_private_email = $6,
+    refresh_token = COALESCE($1, refresh_token),
     updated_at = $7
 WHERE id = $8
 RETURNING id, user_id, provider, subject, client_id, email, email_verified,
@@ -344,12 +374,12 @@ RETURNING id, user_id, provider, subject, client_id, email, email_verified,
 `
 
 type UpdateSignInIdentityOnSignInParams struct {
+	RefreshToken       pgtype.Text        `json:"refresh_token"`
 	ClientID           string             `json:"client_id"`
 	Email              pgtype.Text        `json:"email"`
 	EmailVerified      pgtype.Bool        `json:"email_verified"`
 	EmailAuthoritative pgtype.Bool        `json:"email_authoritative"`
 	IsPrivateEmail     bool               `json:"is_private_email"`
-	RefreshToken       pgtype.Text        `json:"refresh_token"`
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 	ID                 pgtype.UUID        `json:"id"`
 }
@@ -358,12 +388,12 @@ type UpdateSignInIdentityOnSignInParams struct {
 // leaves out must not erase what an earlier sign-in stored.
 func (q *Queries) UpdateSignInIdentityOnSignIn(ctx context.Context, arg UpdateSignInIdentityOnSignInParams) (SignInIdentity, error) {
 	row := q.db.QueryRow(ctx, updateSignInIdentityOnSignIn,
+		arg.RefreshToken,
 		arg.ClientID,
 		arg.Email,
 		arg.EmailVerified,
 		arg.EmailAuthoritative,
 		arg.IsPrivateEmail,
-		arg.RefreshToken,
 		arg.UpdatedAt,
 		arg.ID,
 	)
@@ -383,4 +413,24 @@ func (q *Queries) UpdateSignInIdentityOnSignIn(ctx context.Context, arg UpdateSi
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const userHasIdentityOfProvider = `-- name: UserHasIdentityOfProvider :one
+SELECT EXISTS (
+    SELECT 1 FROM sign_in_identities
+    WHERE user_id = $1::uuid
+      AND provider = $2::text
+)
+`
+
+type UserHasIdentityOfProviderParams struct {
+	UserID   pgtype.UUID `json:"user_id"`
+	Provider string      `json:"provider"`
+}
+
+func (q *Queries) UserHasIdentityOfProvider(ctx context.Context, arg UserHasIdentityOfProviderParams) (bool, error) {
+	row := q.db.QueryRow(ctx, userHasIdentityOfProvider, arg.UserID, arg.Provider)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }

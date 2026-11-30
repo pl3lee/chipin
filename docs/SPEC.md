@@ -24,19 +24,23 @@ This file is the contract between the API, the web app and the MCP server. The s
 - Placeholders cannot sign in, so they never act; members act on their behalf.
 - Sign-up follows `SIGNUP_MODE`. `open` (the default) creates an account for any Google
   sign-in. `invited` is for a private server: a sign-in that would create an account succeeds only
-  when the verified Google email already belongs to a person (a placeholder is claimed, or an
-  existing account signs in), the sign-in carries a current group invite token, or the email or its
-  domain is in `SIGNUP_ALLOWED_EMAILS`. Otherwise the sign-in fails with `signup_closed`.
-  `LOCAL_AUTH_BYPASS` is unaffected. Agent registration never creates a person, so it needs no
-  rule of its own.
+  when the verified Google email already belongs to a person who has no Google identity (a
+  placeholder is claimed, or an Apple-only member signs in), the sign-in carries a current group
+  invite token, or the email or its domain is in `SIGNUP_ALLOWED_EMAILS`. Otherwise the sign-in
+  fails with `signup_closed`. `LOCAL_AUTH_BYPASS` is unaffected. Agent registration never creates
+  a person, so it needs no rule of its own.
 - Sign in with Apple is a second way in, when the server has Apple credentials. An Apple
   identity is keyed by Apple's `sub` claim, so a returning person always lands on their own
-  account. The first sign-in of an identity links to the person whose email Apple verified,
-  unless the address is a private relay address (`@privaterelay.appleid.com`, Hide My Email) or
-  Apple did not verify it: then a new person is created. An address that already belongs to
-  someone is never handed to a new person. Apple shares the name only on the first
-  authorization; a new person takes that name, else the local part of the email, else
+  account. The first sign-in follows the linking rule below. Apple shares the name only on the
+  first authorization; a new person takes that name, else the local part of the email, else
   "ChipIn user". `SIGNUP_MODE` applies to Apple exactly as it does to Google.
+- A sign-in links to an existing person only when its email is authoritative, that person holds
+  an identity recorded as authoritative for the same address, and the person has no identity of
+  the same provider. An authoritative email is one Google verified for a `@gmail.com` address
+  or a hosted domain, or one Apple verified and did not relay (`@privaterelay.appleid.com`,
+  Hide My Email). Otherwise the sign-in creates a separate person. A new person keeps the
+  sign-in's verified, non-relay email unless another person already owns it; linking always
+  needs an authoritative address on both sides.
 - A member can be removed from a group (or leave) only when their net balance in that group is
   zero in every currency. A friend can be removed only when the direct and group balances with
   them are zero; removing a friend removes only the explicit friendship, not shared groups.
@@ -54,10 +58,10 @@ expenses, activity, history, friendships and group memberships. The person's bal
 else therefore stays exactly as it was, and the other side can still settle it by recording a
 payment with the deleted person as the sender or receiver.
 
-Removed: name ("Deleted user"), email, avatar, Google subject, default currency, sessions, API keys,
-agent registrations, activity read state, and the recurring schedules the person owns. Because the
-Google subject is gone, the same Google account that signs up again becomes a new person with a new
-id, and a placeholder email can no longer claim the deleted row.
+Removed: name ("Deleted user"), email, avatar, every sign-in identity, default currency,
+sessions, API keys, agent registrations, activity read state, and the recurring schedules the
+person owns. Because the identities are gone, the same provider account that signs up again
+becomes a new person with a new id, and a placeholder email can no longer claim the deleted row.
 
 A group is deleted entirely, with its expenses and receipts, only when nobody else shared it: no
 other living person is or ever was a member, and no other living person is a payer, participant, item
@@ -253,8 +257,9 @@ the same PKCE challenge, app state and invite, and the sealed code comes back to
 same way as for Google. Old app builds send no provider and get Google.
 
 The authorization code is exchanged for a refresh token at sign-in and stored with the identity.
-Deleting a person's account revokes those tokens at Apple (`/auth/revoke`) best effort, so an
-Apple outage never blocks the deletion.
+Deleting a person's account queues those tokens in the same transaction, then revokes them at
+Apple (`/auth/revoke`); the API retries failures for up to seven days, so an Apple outage never
+blocks the deletion and a token is not lost with the identity row.
 
 ### Me
 

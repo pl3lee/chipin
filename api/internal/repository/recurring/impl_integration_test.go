@@ -239,7 +239,6 @@ func TestProcessNextDueStopsScheduleWhenATemplatePersonLeft(t *testing.T) {
 	require.False(t, claimed)
 }
 
-
 func TestProcessNextDueStopsScheduleWhenATemplatePersonDeleted(t *testing.T) {
 	t.Parallel()
 

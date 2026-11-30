@@ -11,12 +11,13 @@ import (
 )
 
 type AccountServiceImpl struct {
-	accountRepository     AccountRepository
-	sessionRepository     SessionRepository
-	receipts              ReceiptStore
-	appleTokenRevoker     AppleTokenRevoker
-	revocationRetryPeriod time.Duration
-	now                   func() time.Time
+	accountRepository        AccountRepository
+	sessionRepository        SessionRepository
+	receipts                 ReceiptStore
+	appleTokenRevoker        AppleTokenRevoker
+	revocationRetryPeriod    time.Duration
+	revocationRequestTimeout time.Duration
+	now                      func() time.Time
 }
 
 func NewAccountService(
@@ -26,12 +27,13 @@ func NewAccountService(
 	appleTokenRevoker AppleTokenRevoker,
 ) *AccountServiceImpl {
 	return &AccountServiceImpl{
-		accountRepository:     accountRepository,
-		sessionRepository:     sessionRepository,
-		receipts:              receipts,
-		appleTokenRevoker:     appleTokenRevoker,
-		revocationRetryPeriod: appleRevocationRetryInterval,
-		now:                   func() time.Time { return time.Now().UTC() },
+		accountRepository:        accountRepository,
+		sessionRepository:        sessionRepository,
+		receipts:                 receipts,
+		appleTokenRevoker:        appleTokenRevoker,
+		revocationRetryPeriod:    appleRevocationRetryInterval,
+		revocationRequestTimeout: appleRevocationRequestTimeout,
+		now:                      func() time.Time { return time.Now().UTC() },
 	}
 }
 
@@ -48,7 +50,11 @@ func (s *AccountServiceImpl) DeleteAccount(ctx context.Context, input DeleteAcco
 
 	s.deleteReceipts(ctx, result.ReceiptPaths)
 	s.revokeSessions(ctx, input.UserID)
-	s.revokeAppleTokens(ctx, result.AppleTokenRevocations)
+	if len(result.AppleTokenRevocations) > 0 {
+		revokeCtx, cancel := context.WithTimeout(ctx, s.revocationRequestTimeout)
+		s.revokeAppleTokens(revokeCtx, result.AppleTokenRevocations)
+		cancel()
+	}
 
 	return DeleteAccountOutput{Deleted: result}, nil
 }

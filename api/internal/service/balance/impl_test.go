@@ -540,4 +540,3 @@ func TestGetFriendBalanceConvertsTheGroupLines(t *testing.T) {
 	require.Len(t, output.Groups, 1)
 	require.Equal(t, &ConvertedBalances{Currency: "USD", AmountMinor: 1100, RatesDate: "2026-11-19"}, output.Groups[0].Converted)
 }
-

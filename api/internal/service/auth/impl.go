@@ -359,17 +359,16 @@ func (s *AuthServiceImpl) LoginWithApple(ctx context.Context, input LoginWithApp
 		Provider:           domainidentity.ProviderApple,
 		Subject:            appleSubject,
 		ClientID:           strings.TrimSpace(input.ClientID),
-		Email:              verifiedEmail,
+		Email:              email,
 		EmailVerified:      input.EmailVerified,
 		EmailAuthoritative: authoritative,
 		IsPrivateEmail:     isPrivateEmail,
 		RefreshToken:       strings.TrimSpace(input.RefreshToken),
 	}
 
-	// Only the address Apple proved and did not hide may authorize an
-	// email-based signup, an allowlist match or a placeholder claim. An
-	// unverified address proves nothing, so it is left out and the person signs
-	// in by subject or by invite, as a stranger would.
+	// Only an address Apple proved and did not hide may authorize an email-based
+	// signup; an unverified one is carried so a repeat sign-in can clear what the
+	// identity claimed before.
 	signupEmail := ""
 	if authoritative {
 		signupEmail = verifiedEmail

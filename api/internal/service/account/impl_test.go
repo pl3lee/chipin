@@ -121,3 +121,45 @@ func TestRunDrainsTheQueueUntilTheContextEnds(t *testing.T) {
 	cancel()
 	service.Run(ctx)
 }
+
+// Apple being slow must not hold the delete request: the rest of the queue is
+// left to the background worker.
+func TestDeleteAccountBoundsTheAppleWait(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.MustParse("0195df03-b401-7000-8000-00000000d006")
+	revocationID := uuid.MustParse("0195df03-b401-7000-8000-00000000d007")
+
+	accountRepository := NewAccountRepositoryMock(t)
+	sessionRepository := NewSessionRepositoryMock(t)
+	revoker := NewAppleTokenRevokerMock(t)
+	accountRepository.EXPECT().
+		DeleteAccount(mock.Anything, mock.Anything).
+		Return(domainaccount.DeleteResult{
+			AppleTokenRevocations: []domainaccount.AppleTokenRevocation{
+				{ID: revocationID, ClientID: "app.chipin.web", RefreshToken: "refresh-token"},
+			},
+		}, nil)
+	sessionRepository.EXPECT().RevokeSessionsForUser(mock.Anything, userID).Return(nil)
+	revoker.EXPECT().RevokeRefreshToken(mock.Anything, "app.chipin.web", "refresh-token").
+		RunAndReturn(func(ctx context.Context, _, _ string) error {
+			<-ctx.Done()
+			return ctx.Err()
+		}).Once()
+	accountRepository.EXPECT().RecordAppleTokenRevocationFailure(mock.Anything, revocationID, mock.Anything).Return(nil).Once()
+
+	service := NewAccountService(accountRepository, sessionRepository, NewReceiptStoreMock(t), revoker)
+	service.revocationRequestTimeout = 20 * time.Millisecond
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = service.DeleteAccount(t.Context(), DeleteAccountInput{UserID: userID})
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		require.FailNow(t, "DeleteAccount waited for Apple")
+	}
+}

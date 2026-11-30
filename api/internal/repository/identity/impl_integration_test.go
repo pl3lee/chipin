@@ -5,11 +5,14 @@ package identity
 
 import (
 	"context"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -18,6 +21,8 @@ import (
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/stretchr/testify/require"
 )
+
+var at = time.Date(2026, 7, 19, 12, 0, 0, 0, time.UTC)
 
 func newTestRepository(t *testing.T) (*SignInRepositoryImpl, *pgxpool.Pool) {
 	t.Helper()
@@ -319,4 +324,157 @@ func countIdentities(t *testing.T, pool *pgxpool.Pool, provider string, subject 
 	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM sign_in_identities WHERE provider = $1 AND subject = $2", provider, subject).Scan(&count))
 
 	return count
+}
+
+func TestResolveSignInDoesNotClaimAPlaceholderWithAnUnverifiedGoogleAddress(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := newTestRepository(t)
+	input := googleSignIn("unverified-google", "victim@example.com", false, false, at)
+	placeholderID := uuid.New()
+	_, err := pool.Exec(t.Context(), "INSERT INTO users (id, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1, 'victim@example.com', 'Victim', '', 'CAD', now(), now())", placeholderID)
+	require.NoError(t, err)
+
+	resolved, err := repository.ResolveSignIn(t.Context(), input)
+	require.NoError(t, err)
+	require.NotEqual(t, placeholderID, resolved.User.ID, "an unverified address must not claim the placeholder")
+	require.Empty(t, resolved.User.Email, "the placeholder still owns the address")
+}
+
+func TestResolveSignInDoesNotLinkASecondIdentityOfTheSameProvider(t *testing.T) {
+	t.Parallel()
+
+	repository, _ := newTestRepository(t)
+	first, err := repository.ResolveSignIn(t.Context(), googleSignIn("old-employee", "sam@corp.example", true, true, at))
+	require.NoError(t, err)
+	second, err := repository.ResolveSignIn(t.Context(), googleSignIn("new-employee", "sam@corp.example", true, true, at))
+	require.NoError(t, err)
+	require.NotEqual(t, first.User.ID, second.User.ID, "a second Google account must not take over the first member")
+	require.Empty(t, second.User.Email, "the first member still owns the address")
+}
+
+func TestResolveSignInLinksOneGoogleIdentityPerPerson(t *testing.T) {
+	t.Parallel()
+
+	repository, _ := newTestRepository(t)
+	owner, err := repository.ResolveSignIn(t.Context(), appleSignIn("apple-owner", "race@example.com", true, at))
+	require.NoError(t, err)
+
+	const signIns = 8
+	results := make([]domainidentity.Resolved, signIns)
+	errs := make([]error, signIns)
+	var wait sync.WaitGroup
+	start := make(chan struct{})
+	for i := 0; i < signIns; i++ {
+		wait.Add(1)
+		go func(i int) {
+			defer wait.Done()
+			<-start
+			results[i], errs[i] = repository.ResolveSignIn(t.Context(), googleSignIn(fmt.Sprintf("google-race-%d", i), "race@example.com", true, true, at))
+		}(i)
+	}
+	close(start)
+	wait.Wait()
+
+	linked := 0
+	for i, resolved := range results {
+		require.NoError(t, errs[i])
+		if resolved.User.ID == owner.User.ID {
+			linked++
+		} else {
+			require.Empty(t, resolved.User.Email, "the owner keeps the address")
+		}
+	}
+	require.Equal(t, 1, linked, "one person never holds two identities from the same provider")
+}
+
+func TestResolveSignInDoesNotLinkWhenTheMemberHasASameProviderIdentity(t *testing.T) {
+	t.Parallel()
+
+	repository, _ := newTestRepository(t)
+	google, err := repository.ResolveSignIn(t.Context(), googleSignIn("google-owner", "shared@gmail.com", true, true, at))
+	require.NoError(t, err)
+	apple, err := repository.ResolveSignIn(t.Context(), appleSignIn("apple-linked", "shared@gmail.com", true, at))
+	require.NoError(t, err)
+	require.Equal(t, google.User.ID, apple.User.ID, "an Apple identity links to the Google member")
+
+	other, err := repository.ResolveSignIn(t.Context(), googleSignIn("google-second", "shared@gmail.com", true, true, at))
+	require.NoError(t, err)
+	require.NotEqual(t, google.User.ID, other.User.ID, "the member already has a Google identity")
+	require.Empty(t, other.User.Email, "the member still owns the address")
+}
+
+func TestResolveSignInKeepsAVerifiedGoogleAddressNoOneOwns(t *testing.T) {
+	t.Parallel()
+
+	repository, _ := newTestRepository(t)
+	resolved, err := repository.ResolveSignIn(t.Context(), googleSignIn("verified-outlook", "me@outlook.example", true, false, at))
+	require.NoError(t, err)
+	require.Equal(t, "me@outlook.example", resolved.User.Email)
+}
+
+func TestResolveSignInDoesNotAttachToAPersonBeingDeleted(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := newTestRepository(t)
+	owner, err := repository.ResolveSignIn(t.Context(), googleSignIn("owner", "p@gmail.com", true, true, at))
+	require.NoError(t, err)
+
+	tx, err := pool.BeginTx(t.Context(), pgx.TxOptions{})
+	require.NoError(t, err)
+	for _, statement := range []string{
+		"SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE",
+		"DELETE FROM sign_in_identities WHERE user_id = $1",
+		"UPDATE users SET email = NULL, deleted_at = now() WHERE id = $1",
+	} {
+		_, err = tx.Exec(t.Context(), statement, owner.User.ID)
+		require.NoError(t, err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, signInErr := repository.ResolveSignIn(t.Context(), appleSignIn("late-apple", "p@gmail.com", true, at))
+		done <- signInErr
+	}()
+	time.Sleep(700 * time.Millisecond)
+	require.NoError(t, tx.Commit(t.Context()))
+	require.NoError(t, <-done)
+
+	var identities int
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM sign_in_identities WHERE user_id = $1", owner.User.ID).Scan(&identities))
+	require.Zero(t, identities, "the identity must not attach to a deleted person")
+
+	_, err = repository.ResolveSignIn(t.Context(), appleSignIn("late-apple", "p@gmail.com", true, at))
+	require.NoError(t, err, "the Apple ID must be able to sign in")
+}
+
+func TestResolveSignInKeepsClientIDWhenNoNewRefreshToken(t *testing.T) {
+	t.Parallel()
+
+	repository, _ := newTestRepository(t)
+	first := appleSignIn("apple-client", "p@x.example", true, at)
+	first.Identity.ClientID, first.Identity.RefreshToken = "bundle", "bundle-token"
+	_, err := repository.ResolveSignIn(t.Context(), first)
+	require.NoError(t, err)
+
+	second := appleSignIn("apple-client", "p@x.example", true, at)
+	second.Identity.ClientID = "services"
+	resolved, err := repository.ResolveSignIn(t.Context(), second)
+	require.NoError(t, err)
+	require.Equal(t, "bundle", resolved.Identity.ClientID, "the stored token belongs to the client it was issued to")
+}
+
+func TestResolveSignInClearsAuthoritativeWhenTheProviderReportsUnverified(t *testing.T) {
+	t.Parallel()
+
+	repository, _ := newTestRepository(t)
+	first := googleSignIn("changed-google", "person@gmail.com", true, true, at)
+	_, err := repository.ResolveSignIn(t.Context(), first)
+	require.NoError(t, err)
+
+	second := googleSignIn("changed-google", "person@gmail.com", false, false, at)
+	resolved, err := repository.ResolveSignIn(t.Context(), second)
+	require.NoError(t, err)
+	require.False(t, resolved.Identity.EmailVerified)
+	require.False(t, resolved.Identity.EmailAuthoritative)
 }

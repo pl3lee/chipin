@@ -35,8 +35,29 @@ JOIN sign_in_identities si ON si.user_id = u.id
 WHERE u.email = sqlc.arg('email')::text
   AND si.email = u.email
   AND si.email_authoritative
+  AND NOT EXISTS (
+      SELECT 1 FROM sign_in_identities same
+      WHERE same.user_id = u.id
+        AND same.provider = sqlc.arg('provider')::text
+  )
   AND u.deleted_at IS NULL
 LIMIT 1;
+
+-- name: LockUserForSignIn :one
+-- Serializes a sign-in that is about to attach to, or refresh, this person with
+-- the account deletion, which takes the same lock first.
+SELECT id
+FROM users
+WHERE id = sqlc.arg('id')::uuid
+  AND deleted_at IS NULL
+FOR NO KEY UPDATE;
+
+-- name: UserHasIdentityOfProvider :one
+SELECT EXISTS (
+    SELECT 1 FROM sign_in_identities
+    WHERE user_id = sqlc.arg('user_id')::uuid
+      AND provider = sqlc.arg('provider')::text
+);
 
 -- name: ClaimPlaceholder :one
 -- Turns a placeholder into a member by attaching an identity. The guard keeps
@@ -89,7 +110,10 @@ RETURNING id, user_id, provider, subject, client_id, email, email_verified,
 -- A repeat sign-in refreshes what the provider proves now. A claim the provider
 -- leaves out must not erase what an earlier sign-in stored.
 UPDATE sign_in_identities
-SET client_id = sqlc.arg('client_id'),
+SET client_id = CASE
+        WHEN sqlc.narg('refresh_token')::text IS NULL THEN client_id
+        ELSE sqlc.arg('client_id')::text
+    END,
     email = COALESCE(sqlc.narg('email'), email),
     email_verified = COALESCE(sqlc.narg('email_verified'), email_verified),
     email_authoritative = COALESCE(sqlc.narg('email_authoritative'), email_authoritative),
