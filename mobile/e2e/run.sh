@@ -170,8 +170,17 @@ if [ -n "${E2E_MOBILE_SHARD:-}" ]; then
 		fi
 		index=$(( index + 1 ))
 	done
-	flows=("${sharded[@]}")
+	flows=()
+	if [ "${#sharded[@]}" -gt 0 ]; then
+		flows=("${sharded[@]}")
+	fi
 	log "shard ${shard} of ${count}: ${#flows[@]} flows"
+fi
+
+# macOS runs bash 3.2, where an empty array trips set -u on expansion.
+if [ "${#flows[@]}" -eq 0 ]; then
+	log "nothing to run"
+	exit 0
 fi
 
 failures=()
