@@ -60,6 +60,8 @@ const authHeaders = (accept: string): Record<string, string> => {
 
 // expo-file-system uploads the picked CSV natively; the generated multipart
 // helper only types web Blobs.
+// On iOS, expo-file-system 58 creates its default background session off the
+// main thread, which stops the app.
 const uploadCsv = async (
   path: string,
   file: PickedCsv,
@@ -71,6 +73,7 @@ const uploadCsv = async (
     httpMethod: "POST",
     mimeType: file.mimeType,
     parameters,
+    sessionType: "foreground",
     uploadType: UploadType.MULTIPART,
   })
 
