@@ -66,7 +66,7 @@ export default function JoinGroupScreen() {
         label="Continue"
         onPress={() => {
           if (token) {
-            router.push(`/join/${token}`)
+            router.replace(`/join/${token}`)
           }
         }}
       />
