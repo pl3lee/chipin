@@ -114,3 +114,5 @@ cause to find.
    starts after the reset. `setup/harness.py` signs a second person in through
    `POST /test/auth/session`; `write_env` hands `INVITE_TOKEN` and `PASTE_TOKEN`
    to the flow.
+5. Call `subflows/warm-keyboard.yaml` before the first `inputText` or `eraseText`
+   of the flow, after the tap on the field.
