@@ -16,6 +16,7 @@ tags: [currency]
 - assertVisible: "Direct: owes you CA[$]200[.]00"
 
 # The direct balance converts to the default currency of the person converting.
+- waitForAnimationToEnd
 - tapOn: "More actions"
 - tapOn: "([\\uE000-\\uF8FF], )?Convert direct balance to one currency"
 - extendedWaitUntil:

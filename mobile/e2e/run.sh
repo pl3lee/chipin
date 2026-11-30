@@ -69,8 +69,8 @@ run_setup() {
 appearance="light"
 
 # A flow that wedges the device or a dialog it cannot see past would otherwise
-# hold the whole job open. The slowest flow here takes about three minutes.
-FLOW_TIMEOUT="${E2E_MOBILE_FLOW_TIMEOUT:-420}"
+# hold the whole job open. The slowest flow here takes about seven minutes on iOS.
+FLOW_TIMEOUT="${E2E_MOBILE_FLOW_TIMEOUT:-600}"
 
 # Runs the command in its own process group and stops the whole group when it
 # runs past the timeout, so a stuck Maestro driver cannot outlive the flow.

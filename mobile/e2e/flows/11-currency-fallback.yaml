@@ -17,6 +17,7 @@ tags: [currency]
     visible: "Priya owes you .*"
     timeout: 30000
 - assertVisible: "Priya owes you (¥2,400 and Priya owes you NT[$]480[.]00|NT[$]480[.]00 and Priya owes you ¥2,400)"
+- waitForAnimationToEnd
 - tapOn: "More actions"
 - tapOn: "([\\uE000-\\uF8FF], )?Convert direct balance to one currency"
 - extendedWaitUntil:

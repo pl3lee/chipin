@@ -6,6 +6,7 @@ appId: app.chipin.mobile
 - runFlow:
     when:
       platform: iOS
+      true: "${!output.keyboardWarm}"
     commands:
       - inputText: "|"
       - extendedWaitUntil:
@@ -15,3 +16,4 @@ appId: app.chipin.mobile
       - extendedWaitUntil:
           notVisible: ".*[|]"
           timeout: 20000
+      - evalScript: ${output.keyboardWarm = true}

@@ -119,6 +119,7 @@ tags: [people]
 - extendedWaitUntil:
     visible: "Sam owes you THB.600[.]00 and you owe Sam [$]386[.]21"
     timeout: 20000
+- waitForAnimationToEnd
 - tapOn: "More actions"
 - tapOn: "([\\uE000-\\uF8FF], )?Remind"
 - extendedWaitUntil:
@@ -195,6 +196,7 @@ tags: [people]
 - extendedWaitUntil:
     visible: "No expenses with Nana yet[.]"
     timeout: 20000
+- waitForAnimationToEnd
 - tapOn: "More actions"
 - tapOn: "([\\uE000-\\uF8FF], )?Remove friend"
 - tapOn:

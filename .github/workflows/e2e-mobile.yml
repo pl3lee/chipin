@@ -23,7 +23,7 @@ env:
   # Expo pins 2.4.0 on Android for the same reason.
   MAESTRO_VERSION_ANDROID: 2.4.0
   MAESTRO_CLI_NO_ANALYTICS: "1"
-  E2E_MOBILE_FLOW_TIMEOUT: 420
+  E2E_MOBILE_FLOW_TIMEOUT: 600
   # The harness origin as each platform reaches this machine, baked in as the
   # build's default server so the connect screen offers it before anyone types.
   E2E_IOS_ORIGIN: http://127.0.0.1:15173

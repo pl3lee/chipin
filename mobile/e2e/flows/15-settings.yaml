@@ -24,9 +24,13 @@ tags: [settings]
 - extendedWaitUntil:
     visible: "Search currencies"
     timeout: 20000
-- tapOn: "Search currencies"
+- tapOn:
+    id: "Search currencies"
 - inputText: "Euro"
 - pressKey: Enter
+- extendedWaitUntil:
+    notVisible: "(GBP, )?British Pound"
+    timeout: 20000
 - tapOn: "EUR(, Euro)?"
 - extendedWaitUntil:
     visible: "Default currency: EUR Euro"
@@ -159,6 +163,10 @@ tags: [settings]
 - extendedWaitUntil:
     visible: "No agent connections yet[.]"
     timeout: 20000
+- swipe:
+    start: "50%, 40%"
+    end: "50%, 85%"
+- waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 
 # The server line shows the origin the app is connected to.
