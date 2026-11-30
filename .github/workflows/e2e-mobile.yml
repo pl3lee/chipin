@@ -30,8 +30,8 @@ env:
   E2E_ANDROID_ORIGIN: http://10.0.2.2:15173
 
 # The app is built once per platform and tested in shards: a JS change only
-# pays for the build when the app's inputs changed, and no job carries all 17
-# flows.
+# pays for the build when the app's inputs changed, and no job carries the whole
+# suite.
 
 jobs:
   build-ios:
