@@ -111,6 +111,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ../.derived-data \
             CODE_SIGN_IDENTITY=- \
+            ARCHS=arm64 \
             build
           echo "BUILD_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_STEP_SUMMARY"
 
