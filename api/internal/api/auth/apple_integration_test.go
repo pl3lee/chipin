@@ -277,7 +277,12 @@ func TestAppleSignIn_Integration_AppFlowRefusesACodeAppleRejects(t *testing.T) {
 			}, &body)
 
 			require.Equal(t, http.StatusUnauthorized, response.StatusCode)
-			require.Equal(t, sharedapi.ErrorKeyInvalidCredentials, body.Key)
+			require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+				Detail: "invalid apple sign-in",
+				Key:    sharedapi.ErrorKeyInvalidCredentials,
+				Status: http.StatusUnauthorized,
+				Title:  "Unauthorized",
+			}, body))
 			require.Len(t, fake.TokenRequests(), tt.tokenRequests)
 		})
 	}
