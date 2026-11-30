@@ -32,7 +32,10 @@ export function ItemsSection({
     <DetailSection title="Items">
       {items.map((item) => (
         <View key={item.id} style={{ gap: 2 }}>
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+          <View
+            style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+            testID="item-line"
+          >
             <AppText style={{ flex: 1 }} variant="small">
               {item.name}
             </AppText>
@@ -49,7 +52,10 @@ export function ItemsSection({
       {expense.extras_minor > 0 ? (
         <View style={{ gap: 10, paddingTop: 2 }}>
           <Divider />
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+          <View
+            style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+            testID="item-line"
+          >
             <AppText style={{ flex: 1 }} tone="muted" variant="small">
               {"Tax, tip & fees"}
             </AppText>

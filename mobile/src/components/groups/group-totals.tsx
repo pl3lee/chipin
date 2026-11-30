@@ -131,6 +131,7 @@ export function GroupTotals({
                         flexDirection: "row",
                         gap: 10,
                       }}
+                      testID="category-line"
                     >
                       <CategoryIcon category={entry.category} size={28} />
                       <AppText
