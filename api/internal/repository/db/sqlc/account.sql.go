@@ -406,7 +406,7 @@ func (q *Queries) MarkPersonDeleted(ctx context.Context, arg MarkPersonDeletedPa
 
 const queueAppleTokenRevocationsForUser = `-- name: QueueAppleTokenRevocationsForUser :many
 INSERT INTO apple_token_revocations (id, user_id, client_id, refresh_token, created_at)
-SELECT gen_random_uuid(), si.user_id, si.client_id, si.refresh_token, $1
+SELECT uuid_generate_v7(), si.user_id, si.client_id, si.refresh_token, $1
 FROM sign_in_identities si
 WHERE si.user_id = $2::uuid
   AND si.provider = 'apple'

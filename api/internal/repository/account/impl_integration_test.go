@@ -383,6 +383,7 @@ func TestDeleteAccountRemovesIdentitiesAndQueuesAppleTokens(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, result.AppleTokenRevocations, 1)
 	require.Empty(t, cmp.Diff("apple-refresh-token", result.AppleTokenRevocations[0].RefreshToken))
+	require.Equal(t, uuid.Version(7), result.AppleTokenRevocations[0].ID.Version(), "queued revocations use time-ordered UUIDs")
 
 	var identities int
 	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT count(*) FROM sign_in_identities WHERE user_id = $1::uuid", resolved.User.ID).Scan(&identities))

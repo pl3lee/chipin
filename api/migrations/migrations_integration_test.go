@@ -170,7 +170,7 @@ func TestSignInIdentitiesMigrationMovesGoogleSubjects(t *testing.T) {
 
 	applyMigration(t, conn, "00004_sign_in_identities.sql")
 
-	rows, err := conn.Query(ctx, "SELECT user_id, provider, subject, email, email_verified, email_authoritative, is_private_email, client_id FROM sign_in_identities ORDER BY subject")
+	rows, err := conn.Query(ctx, "SELECT id, user_id, provider, subject, email, email_verified, email_authoritative, is_private_email, client_id FROM sign_in_identities ORDER BY subject")
 	require.NoError(t, err)
 	defer rows.Close()
 
@@ -187,7 +187,9 @@ func TestSignInIdentitiesMigrationMovesGoogleSubjects(t *testing.T) {
 	var identities []identityRow
 	for rows.Next() {
 		var row identityRow
-		require.NoError(t, rows.Scan(&row.userID, &row.provider, &row.subject, &row.email, &row.verified, &row.authoritative, &row.private, &row.clientID))
+		var identityID uuid.UUID
+		require.NoError(t, rows.Scan(&identityID, &row.userID, &row.provider, &row.subject, &row.email, &row.verified, &row.authoritative, &row.private, &row.clientID))
+		require.Equal(t, uuid.Version(7), identityID.Version(), "backfilled identities use time-ordered UUIDs")
 		identities = append(identities, row)
 	}
 	require.NoError(t, rows.Err())

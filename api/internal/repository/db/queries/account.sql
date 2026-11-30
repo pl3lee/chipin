@@ -165,7 +165,7 @@ WHERE user_id = sqlc.arg(user_id)::uuid;
 -- before the identities are deleted, and in the deletion's transaction, so a
 -- committed deletion can never lose a token it still has to revoke.
 INSERT INTO apple_token_revocations (id, user_id, client_id, refresh_token, created_at)
-SELECT gen_random_uuid(), si.user_id, si.client_id, si.refresh_token, sqlc.arg('created_at')
+SELECT uuid_generate_v7(), si.user_id, si.client_id, si.refresh_token, sqlc.arg('created_at')
 FROM sign_in_identities si
 WHERE si.user_id = sqlc.arg('user_id')::uuid
   AND si.provider = 'apple'
