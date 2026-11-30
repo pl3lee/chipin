@@ -315,7 +315,16 @@ func (s *AuthServiceImpl) LoginWithApple(ctx context.Context, input LoginWithApp
 	isPrivateEmail := input.IsPrivateEmail || domainappleidentity.IsPrivateRelayEmail(email)
 	linkByEmail := email != "" && input.EmailVerified && !isPrivateEmail
 
-	if err := s.authorizeSignup(ctx, email, s.appleSignIn(appleSubject, linkByEmail), input.InviteToken); err != nil {
+	// Only the address Apple proved and did not hide may authorize an
+	// email-based signup, an allowlist match or a placeholder claim. An
+	// unverified address proves nothing, so it is left out and the person signs
+	// in by subject or by invite, as a stranger would.
+	signupEmail := ""
+	if linkByEmail {
+		signupEmail = email
+	}
+
+	if err := s.authorizeSignup(ctx, signupEmail, s.appleSignIn(appleSubject, linkByEmail), input.InviteToken); err != nil {
 		return LoginWithAppleOutput{}, fmt.Errorf("authorize signup: %w", err)
 	}
 
