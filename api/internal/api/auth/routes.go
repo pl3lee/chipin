@@ -12,6 +12,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 )
 
@@ -213,12 +214,39 @@ func (h Handler) appleMobileSignIn(ctx context.Context, input *AppleMobileSignIn
 		return nil, sharedapi.Forbidden(sharedapi.ErrorKeySignupClosed, "this server is invite-only")
 	case errors.Is(err, domainidentity.ErrInvalidSubject), errors.Is(err, domainuser.ErrInvalidEmail):
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "invalid apple sign-in")
-	default:
+	case isAppleCredentialFailure(err):
 		slog.Warn("apple app sign-in failed", "error", err.Error())
 		return nil, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCredentials, "invalid apple sign-in")
+	default:
+		// A database or session-store failure is not a bad credential. Let the
+		// shared handler log it with the request context and return 500.
+		return nil, sharedapi.InternalError(ctx, err)
 	}
 
 	return &AppleMobileSignInOutput{Body: AppleMobileSignInResponseBody(result)}, nil
+}
+
+// isAppleCredentialFailure lists the gateway errors that mean the presented
+// Apple credential itself was bad. Everything else, including a failed code
+// exchange or an unavailable database, is an internal failure.
+func isAppleCredentialFailure(err error) bool {
+	for _, target := range []error{
+		applegateway.ErrMalformedToken,
+		applegateway.ErrInvalidSignature,
+		applegateway.ErrUnknownKeyID,
+		applegateway.ErrInvalidIssuer,
+		applegateway.ErrInvalidAudience,
+		applegateway.ErrExpiredToken,
+		applegateway.ErrInvalidNonce,
+		applegateway.ErrIdentityMismatch,
+		applegateway.ErrMissingNonce,
+	} {
+		if errors.Is(err, target) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (h Handler) testSession(ctx context.Context, input *TestSessionInput) (*TestSessionOutput, error) {

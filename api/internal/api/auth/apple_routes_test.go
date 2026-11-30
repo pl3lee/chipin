@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -138,6 +139,16 @@ func TestAppleAppSignInMapsItsFailures(t *testing.T) {
 				Key:    sharedapi.ErrorKeyInvalidCredentials,
 				Status: http.StatusUnauthorized,
 				Title:  "Unauthorized",
+			},
+		},
+		{
+			name: "unexpected infrastructure failure",
+			err:  errors.New("database unavailable"),
+			want: sharedapi.ErrorModel{
+				Detail: "Internal Server Error",
+				Key:    sharedapi.ErrorKeyInternalError,
+				Status: http.StatusInternalServerError,
+				Title:  "Internal Server Error",
 			},
 		},
 		{
