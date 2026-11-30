@@ -236,50 +236,34 @@ for flow in "${flows[@]}"; do
 	fi
 
 	log "running $name"
-	attempt=1
-	while :; do
-		started_at=$(date +%s)
-		if run_with_timeout "$FLOW_TIMEOUT" bash -c \
-			'set -o pipefail; "$@" 2>&1 | tee "$0"' \
-			"$out/maestro.log" "$MAESTRO" test "$flow" \
-			"${DEVICE_ARGS[@]}" \
-			"${flow_env[@]}" \
-			"${extra_env[@]}" \
-			--test-output-dir "$out/maestro" \
-			--debug-output "$out/debug" \
-			--format JUNIT \
-			--output "$out/junit.xml"; then
-			passed+=("$name")
-			break
-		fi
-
-		# A loaded machine can drop the emulator from adb for a moment, which
-		# fails the flow before its first step. Retries are only safe when the
-		# flow never got going, so retry runs that died early.
-		elapsed=$(( $(date +%s) - started_at ))
-		if [ "$attempt" -lt 3 ] && [ "$elapsed" -lt 30 ]; then
-			attempt=$((attempt + 1))
-			log "the run died after ${elapsed}s; retrying $name"
-			if [ "$PLATFORM" = android ]; then
-				wait_for_device || true
-			fi
-			continue
-		fi
-
+	if run_with_timeout "$FLOW_TIMEOUT" bash -c \
+		'set -o pipefail; "$@" 2>&1 | tee "$0"' \
+		"$out/maestro.log" "$MAESTRO" test "$flow" \
+		${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} \
+		"${flow_env[@]}" \
+		${extra_env[@]+"${extra_env[@]}"} \
+		--test-output-dir "$out/maestro" \
+		--debug-output "$out/debug" \
+		--format JUNIT \
+		--output "$out/junit.xml"; then
+		passed+=("$name")
+	else
 		failures+=("$name")
-		break
-	done
+	fi
 done
 
 set_appearance light
 
 printf '\n=== %s: %d passed, %d failed ===\n' "$PLATFORM" "${#passed[@]}" "${#failures[@]}"
-for name in "${passed[@]}"; do
+for name in ${passed[@]+"${passed[@]}"}; do
 	printf '  ok    %s\n' "$name"
 done
-for name in "${failures[@]}"; do
+for name in ${failures[@]+"${failures[@]}"}; do
 	printf '  FAIL  %s\n' "$name"
 done
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+	printf 'SUITE_SECONDS=%s\n' "$SECONDS" >>"$GITHUB_STEP_SUMMARY"
+fi
 if [ "${#failures[@]}" -gt 0 ]; then
 	exit 1
 fi
