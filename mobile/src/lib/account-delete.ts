@@ -2,8 +2,7 @@ export const DELETE_ACCOUNT_CONFIRM_WORD = "DELETE"
 
 export const DELETED_ACCOUNT_NOTICE = "Your account was deleted."
 
-// DeleteAccountPhase walks the confirmation screen from typing to the deleted
-// account: only "deleting" locks the screen, and only "failed" leaves a message.
+// Only "deleting" and "deleted" lock the screen.
 export type DeleteAccountPhase =
   | "confirming"
   | "failed"
@@ -38,7 +37,6 @@ export const deleteAccountReducer = (
         ...state,
         confirmation: event.confirmation,
         error: null,
-        // Editing after a failure is the retry: the screen is confirmable again.
         phase: state.phase === "failed" ? "confirming" : state.phase,
       }
     case "submit":
@@ -50,8 +48,7 @@ export const deleteAccountReducer = (
   }
 }
 
-// canSubmitDeleteAccount is what disables the destructive button: the word has
-// to match exactly, and nothing can be submitted twice.
+// A failure keeps the word the person typed, so the button is a retry.
 export const canSubmitDeleteAccount = (state: DeleteAccountState): boolean =>
-  state.phase === "confirming" &&
+  (state.phase === "confirming" || state.phase === "failed") &&
   state.confirmation === DELETE_ACCOUNT_CONFIRM_WORD

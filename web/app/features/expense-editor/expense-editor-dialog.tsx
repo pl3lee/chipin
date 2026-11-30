@@ -70,6 +70,7 @@ import { SentenceSummary } from "./sentence-summary"
 import { SplitPanel } from "./split-panel"
 import {
   type EditorPerson,
+  expensePeople,
   toEditorPerson,
   useEditorDirectory,
 } from "./use-editor-data"
@@ -228,6 +229,7 @@ export function ExpenseEditorDialog({
             initialState={initialState}
             me={me}
             onClose={onClose}
+            seedPeople={expense ? expensePeople(expense) : []}
           />
         ) : (
           <EditorSkeleton />
@@ -254,6 +256,7 @@ type ExpenseEditorFormProps = {
   initialState: ExpenseEditorState
   me: EditorPerson
   onClose: () => void
+  seedPeople: EditorPerson[]
 }
 
 function ExpenseEditorForm({
@@ -261,12 +264,13 @@ function ExpenseEditorForm({
   initialState,
   me,
   onClose,
+  seedPeople,
 }: ExpenseEditorFormProps) {
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
   const [withQuery, setWithQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
-  const [extraPeople, setExtraPeople] = useState<EditorPerson[]>([])
+  const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
   const [saveError, setSaveError] = useState<FieldError | null>(null)
   const [saving, setSaving] = useState(false)
   const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(

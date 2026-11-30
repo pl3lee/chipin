@@ -29,10 +29,6 @@ func NewAccountService(accountRepository AccountRepository, sessionRepository Se
 // DeleteAccount deletes the person's account. Shared records stay so other
 // people's balances do not move; the person becomes a deleted person.
 func (s *AccountServiceImpl) DeleteAccount(ctx context.Context, input DeleteAccountInput) (DeleteAccountOutput, error) {
-	if err := s.releaseProviderTokens(ctx, input.UserID); err != nil {
-		return DeleteAccountOutput{}, fmt.Errorf("release provider tokens: %w", err)
-	}
-
 	result, err := s.accountRepository.DeleteAccount(ctx, domainaccount.DeleteInput{
 		UserID:    input.UserID,
 		DeletedAt: s.now(),
@@ -45,15 +41,6 @@ func (s *AccountServiceImpl) DeleteAccount(ctx context.Context, input DeleteAcco
 	s.revokeSessions(ctx, input.UserID)
 
 	return DeleteAccountOutput{Deleted: result}, nil
-}
-
-// releaseProviderTokens revokes the tokens ChipIn holds at an external sign-in
-// provider. Google needs no call: deleting the account clears the stored
-// subject, and the account is gone at ChipIn's end. Sign in with Apple requires
-// revoking the Apple token, and that call belongs here, before the person row is
-// rewritten.
-func (s *AccountServiceImpl) releaseProviderTokens(_ context.Context, _ uuid.UUID) error {
-	return nil
 }
 
 func (s *AccountServiceImpl) deleteReceipts(ctx context.Context, paths []string) {

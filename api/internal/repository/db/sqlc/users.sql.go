@@ -213,6 +213,7 @@ SET name = COALESCE($3, name),
     default_currency = COALESCE($4, default_currency),
     updated_at = $2
 WHERE id = $1
+  AND deleted_at IS NULL
 RETURNING id, email, google_subject, name, avatar_url, default_currency, created_by_user_id, created_at, updated_at, deleted_at
 `
 
@@ -224,7 +225,8 @@ type UpdateUserProfileParams struct {
 }
 
 // Null arguments leave the current value alone so PATCH /v1/me can update the
-// name, the default currency, or both.
+// name, the default currency, or both. A request that authenticated before the
+// deletion commits must not write a name back onto the deleted row.
 func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
 	row := q.db.QueryRow(ctx, updateUserProfile,
 		arg.ID,

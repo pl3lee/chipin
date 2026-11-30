@@ -333,7 +333,8 @@ func TestPeopleServiceSendReminder(t *testing.T) {
 			return input.Kind == domainactivity.KindReminderSent &&
 				input.ActorUserID == meID &&
 				input.GroupID == uuid.Nil &&
-				input.Payload.SubjectPersonName == "Sam Chen" &&
+				input.Payload.SubjectPersonID != nil &&
+				*input.Payload.SubjectPersonID == otherID &&
 				input.Payload.GroupName == "" &&
 				cmp.Equal([]uuid.UUID{otherID}, input.Recipients) &&
 				input.CreatedAt.Equal(now)

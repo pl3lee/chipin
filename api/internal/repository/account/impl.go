@@ -34,12 +34,16 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 	var result domainaccount.DeleteResult
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
-		if err := queries.LockAccount(ctx, pgtypeUUID(input.UserID)); err != nil {
+		if _, err := queries.LockAccount(ctx, pgtypeUUID(input.UserID)); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return domainaccount.ErrPersonNotFound
 			}
 
 			return fmt.Errorf("lock account: %w", err)
+		}
+
+		if _, err := queries.LockMemberGroups(ctx, pgtypeUUID(input.UserID)); err != nil {
+			return fmt.Errorf("lock member groups: %w", err)
 		}
 
 		privateGroupIDs, err := queries.ListPrivateGroupIDs(ctx, pgtypeUUID(input.UserID))
@@ -70,6 +74,9 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 		}
 		if err := queries.DeleteAPIKeysForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("delete api keys: %w", err)
+		}
+		if err := queries.ScrubActivitySubjectName(ctx, input.UserID.String()); err != nil {
+			return fmt.Errorf("scrub activity subject name: %w", err)
 		}
 
 		deleted, err := queries.MarkPersonDeleted(ctx, sqlc.MarkPersonDeletedParams{

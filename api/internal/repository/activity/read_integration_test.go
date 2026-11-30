@@ -105,7 +105,7 @@ func seedReadFixture(t *testing.T) (*ActivityRepositoryImpl, *pgxpool.Pool) {
 	})
 	recordActivity(t, repository, domainactivity.NewActivity{
 		ID: strangerActivityID, ActorUserID: friendID, Kind: domainactivity.KindReminderSent,
-		Payload:    domainactivity.Payload{SubjectPersonName: "Stranger"},
+		Payload:    domainactivity.Payload{},
 		Recipients: []uuid.UUID{strangerID}, CreatedAt: baseTime.Add(3 * time.Minute),
 	})
 

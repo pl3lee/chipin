@@ -174,3 +174,38 @@ test("shows the public deletion request page", async ({ page }) => {
     page.getByRole("link", { name: "support@getchipin.app" })
   ).toBeVisible()
 })
+
+test("editing a direct expense still shows the deleted person", async ({
+  browser,
+  page,
+}) => {
+  const leaving = await signInAs(browser, "direct@example.com", "Leaving User")
+  const dev = await apiJson<{ id: string }>("/v1/me")
+  const expense = await apiJson<{ id: string }>(
+    "/v1/expenses",
+    jsonInit({
+      category: "dining",
+      currency: "USD",
+      date: "2026-11-20",
+      description: "Direct dinner",
+      payers: [{ paid_minor: 4000, person_id: dev.id }],
+      split: {
+        method: "equal",
+        participants: [{ person_id: dev.id }, { person_id: leaving.person.id }],
+      },
+      total_minor: 4000,
+    })
+  )
+
+  await deleteAccountFromSettings(leaving.page)
+  await leaving.context.close()
+
+  await page.goto(`/app?expense=${expense.id}`)
+  const detail = page.getByRole("dialog", { name: "Direct dinner" })
+  await expect(detail).toBeVisible()
+  await detail.getByRole("button", { name: "Edit" }).click()
+
+  const editor = page.getByRole("dialog", { name: "Edit expense" })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByText("Deleted user").first()).toBeVisible()
+})

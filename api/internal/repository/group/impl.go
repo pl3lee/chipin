@@ -307,6 +307,10 @@ func (r *GroupRepositoryImpl) AddMember(ctx context.Context, input domaingroup.M
 	var updated domaingroup.Group
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		if err := lockGroupTx(ctx, queries, input.GroupID); err != nil {
+			return err
+		}
+
 		current, err := loadGroupTx(ctx, queries, input.GroupID)
 		if err != nil {
 			return err
@@ -331,9 +335,8 @@ func (r *GroupRepositoryImpl) AddMember(ctx context.Context, input domaingroup.M
 		}
 
 		payload := domainactivity.Payload{
-			GroupName:         current.Name,
-			SubjectPersonID:   &input.Person.ID,
-			SubjectPersonName: input.Person.Name,
+			GroupName:       current.Name,
+			SubjectPersonID: &input.Person.ID,
 		}
 		if newWeight != nil {
 			payload.ChangedFields = []string{"default_weights"}
@@ -380,9 +383,8 @@ func (r *GroupRepositoryImpl) RemoveMember(ctx context.Context, input domaingrou
 
 		subjectID := input.Person.ID
 		if err := r.record(ctx, queries, current, input.ActorUserID, input.ViaAgent, domainactivity.KindMemberRemoved, domainactivity.Payload{
-			GroupName:         current.Name,
-			SubjectPersonID:   &subjectID,
-			SubjectPersonName: input.Person.Name,
+			GroupName:       current.Name,
+			SubjectPersonID: &subjectID,
 		}, input.RemovedAt); err != nil {
 			return err
 		}
@@ -408,6 +410,10 @@ func (r *GroupRepositoryImpl) Join(ctx context.Context, input domaingroup.Join) 
 	var joined domaingroup.Group
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		if err := lockGroupTx(ctx, queries, input.GroupID); err != nil {
+			return err
+		}
+
 		current, err := loadGroupTx(ctx, queries, input.GroupID)
 		if err != nil {
 			return err
@@ -459,16 +465,19 @@ func (r *GroupRepositoryImpl) ClaimPlaceholder(ctx context.Context, input domain
 	var claimed domaingroup.Group
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		if err := lockGroupTx(ctx, queries, input.GroupID); err != nil {
+			return err
+		}
+
 		current, err := loadGroupTx(ctx, queries, input.GroupID)
 		if err != nil {
 			return err
 		}
 
-		placeholderRow, err := queries.GetClaimablePlaceholder(ctx, sqlc.GetClaimablePlaceholderParams{
+		if _, err := queries.GetClaimablePlaceholder(ctx, sqlc.GetClaimablePlaceholderParams{
 			GroupID:  pgtypeUUID(input.GroupID),
 			PersonID: pgtypeUUID(input.PlaceholderID),
-		})
-		if err != nil {
+		}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return domaingroup.ErrClaimNotAllowed
 			}
@@ -567,6 +576,12 @@ func (r *GroupRepositoryImpl) ClaimPlaceholder(ctx context.Context, input domain
 		}); err != nil {
 			return err
 		}
+		if err := queries.ReassignActivitySubjectPeople(ctx, sqlc.ReassignActivitySubjectPeopleParams{
+			ClaimerID:     input.ClaimerID.String(),
+			PlaceholderID: input.PlaceholderID.String(),
+		}); err != nil {
+			return err
+		}
 		if err := queries.ReassignCreatedPeople(ctx, sqlc.ReassignCreatedPeopleParams{
 			ClaimerID:     pgtypeUUID(input.ClaimerID),
 			PlaceholderID: pgtypeUUID(input.PlaceholderID),
@@ -601,11 +616,11 @@ func (r *GroupRepositoryImpl) ClaimPlaceholder(ctx context.Context, input domain
 			return err
 		}
 
-		subjectID := input.PlaceholderID
+		// The placeholder row is gone by now; the person who remains is the claimer.
+		subjectID := input.ClaimerID
 		if err := r.record(ctx, queries, current, input.ActorUserID, input.ViaAgent, domainactivity.KindPlaceholderClaimed, domainactivity.Payload{
-			GroupName:         current.Name,
-			SubjectPersonID:   &subjectID,
-			SubjectPersonName: placeholderRow.Name,
+			GroupName:       current.Name,
+			SubjectPersonID: &subjectID,
 		}, input.ClaimedAt); err != nil {
 			return err
 		}
@@ -704,6 +719,21 @@ func (r *GroupRepositoryImpl) record(ctx context.Context, queries *sqlc.Queries,
 		Recipients:  recipients,
 		CreatedAt:   createdAt,
 	}); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// lockGroupTx holds the group row until the transaction ends. Account deletion
+// takes the same lock before it decides the group is empty, so a member who joins
+// while a person deletes either lands first (the group stays) or finds it gone.
+func lockGroupTx(ctx context.Context, queries *sqlc.Queries, groupID uuid.UUID) error {
+	if _, err := queries.LockGroup(ctx, pgtypeUUID(groupID)); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domaingroup.ErrGroupNotFound
+		}
+
 		return err
 	}
 

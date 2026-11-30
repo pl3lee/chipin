@@ -67,22 +67,64 @@ const listPrivateGroupIDs = `-- name: ListPrivateGroupIDs :many
 SELECT gm.group_id
 FROM group_members gm
 WHERE gm.user_id = $1::uuid
-  AND gm.removed_at IS NULL
   AND NOT EXISTS (
       SELECT 1
       FROM group_members other
       JOIN users u ON u.id = other.user_id
       WHERE other.group_id = gm.group_id
-        AND other.removed_at IS NULL
         AND other.user_id <> $1::uuid
         AND u.google_subject IS NOT NULL
         AND u.deleted_at IS NULL
   )
+  AND NOT EXISTS (
+      SELECT 1
+      FROM expenses e
+      WHERE e.group_id = gm.group_id
+        AND (
+            EXISTS (
+                SELECT 1
+                FROM expense_payers p
+                JOIN users u ON u.id = p.user_id
+                WHERE p.expense_id = e.id
+                  AND p.user_id <> $1::uuid
+                  AND u.google_subject IS NOT NULL
+                  AND u.deleted_at IS NULL
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM expense_shares s
+                JOIN users u ON u.id = s.user_id
+                WHERE s.expense_id = e.id
+                  AND s.user_id <> $1::uuid
+                  AND u.google_subject IS NOT NULL
+                  AND u.deleted_at IS NULL
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM expense_item_assignees a
+                JOIN expense_items i ON i.id = a.item_id
+                JOIN users u ON u.id = a.user_id
+                WHERE i.expense_id = e.id
+                  AND a.user_id <> $1::uuid
+                  AND u.google_subject IS NOT NULL
+                  AND u.deleted_at IS NULL
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM expense_comments c
+                JOIN users u ON u.id = c.user_id
+                WHERE c.expense_id = e.id
+                  AND c.user_id <> $1::uuid
+                  AND u.google_subject IS NOT NULL
+                  AND u.deleted_at IS NULL
+            )
+        )
+  )
 `
 
-// Groups where the person is the only current member who is not a placeholder
-// or a deleted person: nobody else has a balance or a record in them, so they
-// go with the person.
+// Groups where nobody else has anything: no other person who signed in is or
+// ever was a member, and no such person is on a record in the group. Those go
+// with the person; a group someone else shared stays, with Deleted user in it.
 func (q *Queries) ListPrivateGroupIDs(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listPrivateGroupIDs, userID)
 	if err != nil {
@@ -130,14 +172,48 @@ func (q *Queries) ListReceiptPathsForGroups(ctx context.Context, groupIds []pgty
 	return items, nil
 }
 
-const lockAccount = `-- name: LockAccount :exec
-SELECT 1 FROM users WHERE id = $1::uuid FOR UPDATE
+const lockAccount = `-- name: LockAccount :one
+SELECT id FROM users WHERE id = $1::uuid FOR UPDATE
 `
 
 // Holds the person row for the whole deletion so two deletes cannot interleave.
-func (q *Queries) LockAccount(ctx context.Context, id pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, lockAccount, id)
-	return err
+func (q *Queries) LockAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockAccount, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const lockMemberGroups = `-- name: LockMemberGroups :many
+SELECT g.id
+FROM groups g
+JOIN group_members gm ON gm.group_id = g.id
+WHERE gm.user_id = $1::uuid
+  AND gm.removed_at IS NULL
+ORDER BY g.id
+FOR UPDATE OF g
+`
+
+// Locks the groups the person is in, in one order, so a join or an add waits for
+// the deletion: whoever gets the lock first decides whether the group is empty.
+func (q *Queries) LockMemberGroups(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockMemberGroups, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markPersonDeleted = `-- name: MarkPersonDeleted :one
@@ -185,4 +261,18 @@ func (q *Queries) MarkPersonDeleted(ctx context.Context, arg MarkPersonDeletedPa
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const scrubActivitySubjectName = `-- name: ScrubActivitySubjectName :exec
+UPDATE activities
+SET payload = payload - 'subject_person_name'
+WHERE payload ->> 'subject_person_id' = $1::text
+`
+
+// The feed reads the subject's name from users, but rows written before this
+// change carry a copy in the payload. Drop the copy so the old name is gone from
+// the database and not only from the responses.
+func (q *Queries) ScrubActivitySubjectName(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, scrubActivitySubjectName, userID)
+	return err
 }

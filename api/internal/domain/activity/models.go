@@ -37,8 +37,12 @@ type Payload struct {
 	ChangedFields      []string   `json:"changed_fields,omitempty"`
 	CommentBody        string     `json:"comment_body,omitempty"`
 	SubjectPersonID    *uuid.UUID `json:"subject_person_id,omitempty"`
-	SubjectPersonName  string     `json:"subject_person_name,omitempty"`
-	GroupName          string     `json:"group_name,omitempty"`
+	// SubjectPersonName is set only when the subject row is about to disappear:
+	// a claim merges the placeholder into the claimer and deletes it, so the
+	// feed cannot read that name from users afterwards. Every other kind names a
+	// row that stays, and the feed reads the name from it.
+	SubjectPersonName string `json:"subject_person_name,omitempty"`
+	GroupName         string `json:"group_name,omitempty"`
 }
 
 type Activity struct {

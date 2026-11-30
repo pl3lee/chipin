@@ -52,7 +52,16 @@ describe("deleteAccountReducer", () => {
       error: "Can't reach your server. Check that it is running.",
       phase: "failed",
     })
-    expect(canSubmitDeleteAccount(failed)).toBe(false)
+    expect(canSubmitDeleteAccount(failed)).toBe(true)
+  })
+
+  it("leaves nothing to submit while deleting", () => {
+    const confirmed = {
+      ...initialDeleteAccountState,
+      confirmation: DELETE_ACCOUNT_CONFIRM_WORD,
+      phase: "deleting" as const,
+    }
+    expect(canSubmitDeleteAccount(confirmed)).toBe(false)
   })
 
   it("clears the last failure when the word is edited", () => {

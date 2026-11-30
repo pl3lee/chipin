@@ -218,3 +218,35 @@ describe("proxyStreamingApiRequest", () => {
     expect(init).toMatchObject({ duplex: "half", method: "GET" })
   })
 })
+
+describe("deleteAccount", () => {
+  const call = async (response: Response) => {
+    const { api, session } = await loadApi(false)
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(response))
+
+    return api.deleteAccount(
+      apiRequest(await staleSessionCookie(session), { method: "DELETE" })
+    )
+  }
+
+  it("clears the session cookie after the deletion", async () => {
+    const result = await call(new Response(null, { status: 204 }))
+
+    expect(result.ok).toBe(true)
+    expect(result.headers.get("Set-Cookie")).toContain("chipin_session=")
+  })
+
+  it("clears the session cookie when the API rejects it", async () => {
+    const result = await call(new Response(null, { status: 401 }))
+
+    expect(result.ok).toBe(false)
+    expect(result.headers.get("Set-Cookie")).toContain("chipin_session=")
+  })
+
+  it("keeps the session cookie when the deletion fails", async () => {
+    const result = await call(new Response(null, { status: 500 }))
+
+    expect(result.ok).toBe(false)
+    expect(result.headers.has("Set-Cookie")).toBe(false)
+  })
+})

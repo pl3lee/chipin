@@ -22,6 +22,11 @@ SELECT id, name, kind, default_currency, simplify_debts, invite_token,
 FROM groups
 WHERE id = sqlc.arg(id)::uuid;
 
+-- name: LockGroup :one
+-- Serializes membership writes against an account deletion: the deletion holds
+-- the same row while it decides whether the group is empty.
+SELECT id FROM groups WHERE id = sqlc.arg(id)::uuid FOR UPDATE;
+
 -- name: GetGroupByInviteToken :one
 SELECT id, name, kind, default_currency, simplify_debts, invite_token,
        created_by_user_id, archived_at, created_at, updated_at
@@ -247,6 +252,18 @@ FROM (
 ) pair
 WHERE pair.left_id <> pair.right_id
 ON CONFLICT DO NOTHING;
+
+-- name: ReassignActivitySubjectPeople :exec
+-- A claim deletes the placeholder row, so every activity that names it has to
+-- name the claimer instead. The feed reads the subject name from users, and the
+-- name a pre-claim row may carry stops being true once the rows merge.
+UPDATE activities
+SET payload = jsonb_set(
+    payload - 'subject_person_name',
+    '{subject_person_id}',
+    to_jsonb(sqlc.arg(claimer_id)::text)
+)
+WHERE payload ->> 'subject_person_id' = sqlc.arg(placeholder_id)::text;
 
 -- name: DeletePlaceholderFriendships :exec
 DELETE FROM friendships

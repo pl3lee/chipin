@@ -25,7 +25,7 @@ export const meta = () => [
 const whatIsRemoved = [
   "Your name, email address and photo.",
   "Your sessions on every device, your API keys, agent connections and recurring expenses.",
-  "Groups where nobody else has joined, together with their expenses.",
+  "Groups nobody else ever shared, together with their expenses.",
 ] as const
 
 const whatStays = [

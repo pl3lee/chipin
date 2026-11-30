@@ -61,7 +61,7 @@ func sampleItem() domainactivity.FeedItem {
 		GroupID:       groupID,
 		GroupName:     "Flat",
 		ExpenseID:     expenseID,
-		Payload:       domainactivity.Payload{ExpenseDescription: "Groceries", TotalMinor: &totalMinor, Currency: "USD", ChangedFields: []string{"total_minor"}, SubjectPersonID: &payloadSubjectID, SubjectPersonName: "Grandma"},
+		Payload:       domainactivity.Payload{ExpenseDescription: "Groceries", TotalMinor: &totalMinor, Currency: "USD", ChangedFields: []string{"total_minor"}, SubjectPersonID: &payloadSubjectID},
 		SubjectPerson: &domainuser.User{ID: subjectID, Name: "Grandma"},
 		MyEffectMinor: 4210,
 		CreatedAt:     createdAt,

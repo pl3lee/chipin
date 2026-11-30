@@ -5,16 +5,10 @@ import {
   useGetV1Me,
   useGetV1People,
 } from "@/generated/api/client"
-import type { Person } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
+import { type EditorPerson, toEditorPerson } from "@/lib/person"
 
-export type EditorPerson = {
-  email: string | null
-  id: string
-  isDeleted: boolean
-  isPlaceholder: boolean
-  name: string
-}
+export { type EditorPerson, toEditorPerson } from "@/lib/person"
 
 export type EditorGroupMember = EditorPerson & {
   weight: number | null
@@ -26,14 +20,6 @@ export type EditorGroup = {
   members: EditorGroupMember[]
   name: string
 }
-
-export const toEditorPerson = (person: Person): EditorPerson => ({
-  email: person.email ?? null,
-  id: person.id,
-  isDeleted: person.is_deleted,
-  isPlaceholder: person.is_placeholder,
-  name: person.name,
-})
 
 export const useEditorDirectory = (query: string) => {
   const meQuery = useGetV1Me()

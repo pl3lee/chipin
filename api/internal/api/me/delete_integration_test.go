@@ -4,6 +4,8 @@
 package me_test
 
 import (
+	"encoding/json"
+	"io"
 	"net/http"
 	"slices"
 	"testing"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	activityapi "github.com/pl3lee/chipin/api/internal/api/activity"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	balancesapi "github.com/pl3lee/chipin/api/internal/api/balances"
 	expensesapi "github.com/pl3lee/chipin/api/internal/api/expenses"
@@ -460,6 +463,135 @@ func TestDeleteMeRoutes_Integration_RefusesAPIKeyAuth(t *testing.T) {
 	require.Empty(t, cmp.Diff(before, after))
 }
 
+// A person who settled up and left still has records in the group. Deleting the
+// other member must not take them: the group stays, with its expenses and the
+// payment, even though no living person is a current member.
+func TestDeleteMeRoutes_Integration_KeepsAGroupAFormerMemberShared(t *testing.T) {
+	t.Parallel()
+
+	server := apitest.NewServer(t)
+	host := server.NewAuthenticatedClient(t, "host@example.com", "Host User")
+	former := server.NewAuthenticatedClient(t, "former@example.com", "Former Member")
+	group := seedSharedExpense(t, host, former, "Going away", 2000)
+
+	var payment expensetransport.Expense
+	resp := former.RequestJSON(t, http.MethodPost, "/v1/payments", map[string]any{
+		"group_id":       group.GroupID,
+		"from_person_id": former.UserID,
+		"to_person_id":   host.UserID,
+		"currency":       "USD",
+		"amount_minor":   1000,
+		"date":           "2026-11-21",
+	}, &payment)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+
+	resp = former.RequestJSON(t, http.MethodDelete, "/v1/groups/"+group.GroupID+"/members/"+former.UserID, nil, nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	resp = host.RequestJSON(t, http.MethodDelete, "/v1/me", map[string]string{"confirm": "DELETE"}, nil)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	var groups int
+	require.NoError(t, server.Pool().QueryRow(t.Context(), "SELECT count(*) FROM groups WHERE id = $1::uuid", group.GroupID).Scan(&groups))
+	require.Equal(t, 1, groups)
+
+	var expenses int
+	require.NoError(t, server.Pool().QueryRow(t.Context(), "SELECT count(*) FROM expenses WHERE group_id = $1::uuid", group.GroupID).Scan(&expenses))
+	require.Equal(t, 2, expenses)
+
+	var formerPaid int
+	require.NoError(t, server.Pool().QueryRow(t.Context(),
+		"SELECT count(*) FROM expense_payers WHERE expense_id = $1::uuid AND user_id = $2::uuid",
+		payment.ID, former.UserID,
+	).Scan(&formerPaid))
+	require.Equal(t, 1, formerPaid)
+
+	var rows int
+	require.NoError(t, server.Pool().QueryRow(t.Context(),
+		"SELECT count(*) FROM group_members WHERE group_id = $1::uuid AND user_id = $2::uuid AND removed_at IS NOT NULL",
+		group.GroupID, former.UserID,
+	).Scan(&rows))
+	require.Equal(t, 1, rows)
+}
+
+// The feed reads a subject's name from users. A name copied into the payload
+// when the row was written must not survive the deletion, in the database or in
+// anything another member can read.
+func TestDeleteMeRoutes_Integration_LeavesTheOldNameInNoRowOrResponse(t *testing.T) {
+	t.Parallel()
+
+	const oldName = "Beatrice Nightingale"
+
+	server := apitest.NewServer(t)
+	keeper := server.NewAuthenticatedClient(t, "keeper@example.com", "Keeper User")
+	leaving := server.NewAuthenticatedClient(t, "beatrice@example.com", oldName)
+	group := seedSharedExpense(t, keeper, leaving, "Shared flat", 2000)
+
+	resp := keeper.RequestJSON(t, http.MethodPost, "/v1/reminders", map[string]any{
+		"person_id": leaving.UserID,
+		"group_id":  group.GroupID,
+	}, nil)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	// A row written before the name stopped being copied into the payload.
+	_, err := server.Pool().Exec(t.Context(), `
+		UPDATE activities
+		SET payload = payload || jsonb_build_object('subject_person_name', $1::text)
+		WHERE kind = 'reminder_sent' AND payload ->> 'subject_person_id' = $2::text
+	`, oldName, leaving.UserID)
+	require.NoError(t, err)
+
+	var storedBefore int
+	require.NoError(t, server.Pool().QueryRow(t.Context(),
+		"SELECT count(*) FROM activities WHERE payload ->> 'subject_person_name' = $1", oldName,
+	).Scan(&storedBefore))
+	require.Equal(t, 1, storedBefore)
+
+	var before activityapi.ListActivitiesResponseBody
+	resp = keeper.RequestJSON(t, http.MethodGet, "/v1/activity", nil, &before)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Contains(t, marshalJSON(t, before), oldName)
+
+	resp = leaving.RequestJSON(t, http.MethodDelete, "/v1/me", map[string]string{"confirm": "DELETE"}, nil)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	var stored int
+	require.NoError(t, server.Pool().QueryRow(t.Context(),
+		"SELECT count(*) FROM activities WHERE payload::text LIKE '%' || $1 || '%'", oldName,
+	).Scan(&stored))
+	require.Zero(t, stored)
+
+	var keys int
+	require.NoError(t, server.Pool().QueryRow(t.Context(),
+		"SELECT count(*) FROM activities WHERE payload ? 'subject_person_name'",
+	).Scan(&keys))
+	require.Zero(t, keys)
+
+	var feed activityapi.ListActivitiesResponseBody
+	resp = keeper.RequestJSON(t, http.MethodGet, "/v1/activity", nil, &feed)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotContains(t, marshalJSON(t, feed), oldName)
+
+	var history activityapi.ExpenseHistoryResponseBody
+	resp = keeper.RequestJSON(t, http.MethodGet, "/v1/expenses/"+group.ExpenseID+"/history", nil, &history)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotContains(t, marshalJSON(t, history), oldName)
+
+	var shared groupsapi.GroupBody
+	resp = keeper.RequestJSON(t, http.MethodGet, "/v1/groups/"+group.GroupID, nil, &shared)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotContains(t, marshalJSON(t, shared), oldName)
+	require.Empty(t, cmp.Diff(deletedMemberGroup(shared, leaving.UserID), shared))
+
+	var people peopleapi.ListPeopleResponseBody
+	resp = keeper.RequestJSON(t, http.MethodGet, "/v1/people", nil, &people)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotContains(t, marshalJSON(t, people), oldName)
+
+	csv := requestCSV(t, keeper, "/v1/export/expenses.csv")
+	require.NotContains(t, csv, oldName)
+}
+
 func seedSharedExpense(t *testing.T, dev *apitest.Client, other *apitest.Client, name string, totalMinor int64) seededGroup {
 	t.Helper()
 
@@ -577,6 +709,33 @@ func personBody(personID string, name string, email string) persontransport.Pers
 		AvatarURL:     "",
 		IsPlaceholder: false,
 	}
+}
+
+func marshalJSON(t *testing.T, value any) string {
+	t.Helper()
+
+	encoded, err := json.Marshal(value)
+	require.NoError(t, err)
+
+	return string(encoded)
+}
+
+func requestCSV(t *testing.T, client *apitest.Client, path string) string {
+	t.Helper()
+
+	req, err := http.NewRequest(http.MethodGet, client.ServerURL()+path, nil)
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+client.SessionToken)
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, resp.Body.Close()) }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+
+	return string(body)
 }
 
 func today() string {

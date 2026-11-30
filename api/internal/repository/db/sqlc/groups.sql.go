@@ -545,6 +545,19 @@ func (q *Queries) ListNameOnlyPlaceholders(ctx context.Context, groupID pgtype.U
 	return items, nil
 }
 
+const lockGroup = `-- name: LockGroup :one
+SELECT id FROM groups WHERE id = $1::uuid FOR UPDATE
+`
+
+// Serializes membership writes against an account deletion: the deletion holds
+// the same row while it decides whether the group is empty.
+func (q *Queries) LockGroup(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockGroup, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const moveActivityRecipients = `-- name: MoveActivityRecipients :exec
 DELETE FROM activity_recipients ar
 WHERE ar.user_id = $1::uuid
@@ -645,6 +658,29 @@ type ReassignActivityRecipientsParams struct {
 
 func (q *Queries) ReassignActivityRecipients(ctx context.Context, arg ReassignActivityRecipientsParams) error {
 	_, err := q.db.Exec(ctx, reassignActivityRecipients, arg.ClaimerID, arg.PlaceholderID)
+	return err
+}
+
+const reassignActivitySubjectPeople = `-- name: ReassignActivitySubjectPeople :exec
+UPDATE activities
+SET payload = jsonb_set(
+    payload - 'subject_person_name',
+    '{subject_person_id}',
+    to_jsonb($1::text)
+)
+WHERE payload ->> 'subject_person_id' = $2::text
+`
+
+type ReassignActivitySubjectPeopleParams struct {
+	ClaimerID     string `json:"claimer_id"`
+	PlaceholderID string `json:"placeholder_id"`
+}
+
+// A claim deletes the placeholder row, so every activity that names it has to
+// name the claimer instead. The feed reads the subject name from users, and the
+// name a pre-claim row may carry stops being true once the rows merge.
+func (q *Queries) ReassignActivitySubjectPeople(ctx context.Context, arg ReassignActivitySubjectPeopleParams) error {
+	_, err := q.db.Exec(ctx, reassignActivitySubjectPeople, arg.ClaimerID, arg.PlaceholderID)
 	return err
 }
 

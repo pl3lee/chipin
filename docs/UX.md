@@ -197,7 +197,7 @@ It says what happens in plain sentences, no legal paragraph:
   and comments keep their history, and the people you shared them with keep the same balances."
 - "You stay in shared groups as **Deleted user**. Someone you owe can still record a payment to
   settle up."
-- "Groups where nobody else has joined are deleted with their expenses. Your API keys, agent
+- "Groups nobody else ever shared are deleted with their expenses. Your API keys, agent
   connections and recurring expenses are removed, and you are signed out everywhere."
 - "You cannot undo this. You can sign up again later with the same Google account, and you start
   fresh."

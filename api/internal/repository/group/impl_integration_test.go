@@ -4,6 +4,7 @@
 package group
 
 import (
+	"context"
 	"encoding/json"
 	"sort"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainconversion "github.com/pl3lee/chipin/api/internal/domain/conversion"
@@ -258,10 +260,58 @@ func TestGroupRepositoryAddMemberInheritsSmallestDefaultWeight(t *testing.T) {
 	require.NoError(t, pool.QueryRow(t.Context(), `
 		SELECT payload FROM activities WHERE kind = 'member_added' ORDER BY created_at DESC, id DESC LIMIT 1
 	`).Scan(&rawPayload))
-	var payload domainactivity.Payload
+	var payload map[string]any
 	require.NoError(t, json.Unmarshal(rawPayload, &payload))
-	require.Equal(t, []string{"default_weights"}, payload.ChangedFields)
-	require.Equal(t, "Grandma", payload.SubjectPersonName)
+	require.Equal(t, []any{"default_weights"}, payload["changed_fields"])
+	require.Equal(t, placeholderID.String(), payload["subject_person_id"])
+	require.NotContains(t, payload, "subject_person_name")
+}
+
+// A claim deletes the placeholder row, so every activity that named it has to
+// name the claimer: the feed reads the name from users.
+func TestGroupRepositoryClaimPlaceholderMovesSubjectActivitiesToTheClaimer(t *testing.T) {
+	repository, pool := newTestRepository(t)
+	insertUser(t, pool, ownerID, "Owner", "owner@example.com", "google-owner")
+	insertUser(t, pool, claimerID, "Claimer", "claimer@example.com", "google-claimer")
+	insertUser(t, pool, placeholderID, "Grandma", "", "")
+
+	weight := func(value int32) *int32 { return &value }
+	_, err := repository.CreateGroup(t.Context(), domaingroup.Group{
+		ID: groupID, Name: "Flat", Kind: domaingroup.KindHome, DefaultCurrency: "USD",
+		InviteToken: "invite-token", CreatedByUserID: ownerID,
+		CreatedAt: now, UpdatedAt: now,
+		Members: []domaingroup.Member{
+			{User: person(ownerID, "Owner"), DefaultWeight: weight(60)},
+		},
+	}, false)
+	require.NoError(t, err)
+
+	_, err = repository.AddMember(t.Context(), domaingroup.MemberAdd{
+		GroupID: groupID, Person: person(placeholderID, "Grandma"), ActorUserID: ownerID, JoinedAt: now,
+	})
+	require.NoError(t, err)
+
+	_, err = repository.ClaimPlaceholder(t.Context(), domaingroup.Claim{
+		GroupID:       groupID,
+		PlaceholderID: placeholderID,
+		ClaimerID:     claimerID,
+		ActorUserID:   claimerID,
+		ClaimedAt:     now,
+	})
+	require.NoError(t, err)
+
+	for _, kind := range []string{"member_added", "placeholder_claimed"} {
+		var payload map[string]any
+		require.NoError(t, pool.QueryRow(t.Context(),
+			"SELECT payload FROM activities WHERE kind = $1", kind,
+		).Scan(&payload))
+		require.Equal(t, claimerID.String(), payload["subject_person_id"], kind)
+		require.NotContains(t, payload, "subject_person_name", kind)
+	}
+
+	var rows int
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM users WHERE id = $1", placeholderID).Scan(&rows))
+	require.Zero(t, rows)
 }
 
 func TestGroupRepositoryJoin(t *testing.T) {
@@ -374,9 +424,9 @@ func TestGroupRepositoryClaimPlaceholder(t *testing.T) {
 	require.Equal(t, domainactivity.KindPlaceholderClaimed, kind)
 	require.Empty(t, cmp.Diff([]uuid.UUID{claimerID, ownerID}, recipients, cmpopts.SortSlices(func(a, b uuid.UUID) bool { return a.String() < b.String() })))
 
-	var subjectName string
-	require.NoError(t, pool.QueryRow(t.Context(), "SELECT payload ->> 'subject_person_name' FROM activities WHERE kind = 'placeholder_claimed'").Scan(&subjectName))
-	require.Equal(t, "Grandma", subjectName)
+	var subjectID string
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT payload ->> 'subject_person_id' FROM activities WHERE kind = 'placeholder_claimed'").Scan(&subjectID))
+	require.Equal(t, claimerID.String(), subjectID)
 
 	readAt, err := activityReadAt(t, pool, seedActivityID, claimerID)
 	require.NoError(t, err)
@@ -718,4 +768,86 @@ func activityReadAt(t *testing.T, pool *pgxpool.Pool, activityID, userID uuid.UU
 	}
 
 	return readAtValue{Valid: readAt != nil}, nil
+}
+
+// An add takes the same group row lock the deletion takes, so the deletion
+// cannot decide the group is empty between the add reading it and writing.
+func TestAddMemberTakesTheGroupLock(t *testing.T) {
+	repository, pool := newTestRepository(t)
+	owner, friend, group := uuid.New(), uuid.New(), uuid.New()
+
+	insertUser(t, pool, owner, "Owner User", "owner@example.com", "subject-owner")
+	insertUser(t, pool, friend, "Friend User", "friend@example.com", "subject-friend")
+	insertGroupRow(t, pool, group, "Shared flat", "invite-token", owner, now, nil)
+	insertGroupMember(t, pool, group, owner)
+
+	ctx := context.Background()
+
+	// Hold the friend row so the add stops after it takes the group lock, at the
+	// foreign key check of its group_members insert.
+	blocker, err := pool.Begin(ctx)
+	require.NoError(t, err)
+	_, err = blocker.Exec(ctx, "SELECT id FROM users WHERE id = $1 FOR UPDATE", friend)
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	go func() {
+		_, addErr := repository.AddMember(ctx, domaingroup.MemberAdd{
+			GroupID:     group,
+			Person:      domainuser.User{ID: friend, Name: "Friend User"},
+			ActorUserID: owner,
+			JoinedAt:    now,
+		})
+		done <- addErr
+	}()
+	t.Cleanup(func() {
+		_ = blocker.Rollback(ctx)
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+		}
+	})
+
+	waitForBlockedBackend(t, pool)
+
+	// FOR NO KEY UPDATE conflicts with the add's FOR UPDATE but not with the
+	// foreign key's KEY SHARE, so only the explicit lock makes this wait.
+	probe, err := pool.Begin(ctx)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = probe.Rollback(ctx) })
+	_, err = probe.Exec(ctx, "SET LOCAL lock_timeout = '300ms'")
+	require.NoError(t, err)
+	_, err = probe.Exec(ctx, "SELECT id FROM groups WHERE id = $1 FOR NO KEY UPDATE", group)
+	var pgErr *pgconn.PgError
+	require.ErrorAs(t, err, &pgErr, "add member did not take the group row lock")
+	require.Equal(t, "55P03", pgErr.Code)
+	require.NoError(t, probe.Rollback(ctx))
+
+	require.NoError(t, blocker.Rollback(ctx))
+	require.NoError(t, <-done)
+}
+
+// waitForBlockedBackend waits until another backend of this database waits on a
+// lock, which is the add stopped at the friend row.
+func waitForBlockedBackend(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var waiting int
+		require.NoError(t, pool.QueryRow(t.Context(), `
+			SELECT count(*)
+			FROM pg_stat_activity
+			WHERE datname = current_database()
+			  AND state = 'active'
+			  AND wait_event_type = 'Lock'
+		`).Scan(&waiting))
+		if waiting > 0 {
+			return
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatal("add member never blocked on the friend row")
 }

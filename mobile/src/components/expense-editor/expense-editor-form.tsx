@@ -69,18 +69,20 @@ export function ExpenseEditorForm({
   initialState,
   me,
   onClose,
+  seedPeople = [],
 }: {
   categories: readonly EditorCategory[]
   initialState: ExpenseEditorState
   me: EditorPerson
   onClose: () => void
+  seedPeople?: EditorPerson[]
 }) {
   const { colors, fonts } = useTheme()
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
   const [withQuery, setWithQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
-  const [extraPeople, setExtraPeople] = useState<EditorPerson[]>([])
+  const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
   const [saveError, setSaveError] = useState<FieldError | null>(null)
   const [saving, setSaving] = useState(false)
   const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(

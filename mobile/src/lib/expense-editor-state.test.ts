@@ -7,6 +7,7 @@ import {
   createEditorState,
   editorTotalMinor,
   expenseEditorReducer,
+  expensePeople,
   groupDefaultSplit,
   itemTotalMinor,
   liveMembers,
@@ -87,6 +88,34 @@ describe("createEditorState", () => {
     expect(
       state.participants.every((participant) => participant.included)
     ).toBe(true)
+  })
+})
+
+describe("expensePeople", () => {
+  it("keeps a deleted person who is only on the expense", () => {
+    const deleted: Person = {
+      ...alex,
+      email: null,
+      is_deleted: true,
+      name: "Deleted user",
+    }
+
+    const people = expensePeople(
+      expense({
+        payers: [{ paid_minor: 1000, person: deleted }],
+        shares: [
+          { owed_minor: 1000, person: deleted, value: "" },
+          { owed_minor: 1000, person: me, value: "" },
+        ],
+      })
+    )
+
+    expect(people.map((entry) => entry.id).sort()).toEqual(
+      [deleted.id, me.id].sort()
+    )
+    expect(people.find((entry) => entry.id === deleted.id)?.isDeleted).toBe(
+      true
+    )
   })
 })
 

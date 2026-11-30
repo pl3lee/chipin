@@ -40,7 +40,7 @@ func (r *UserRepositoryImpl) ResolveGoogleAccount(ctx context.Context, input dom
 
 		existing, findErr := queries.GetUserByGoogleSubject(ctx, pgtypeText(googleSubject))
 		if findErr == nil {
-			resolved = toDomainUser(existing)
+			resolved = toDomainUser(existing.ID, existing.Email, existing.GoogleSubject, existing.Name, existing.AvatarUrl, existing.DefaultCurrency, existing.CreatedByUserID, existing.CreatedAt, existing.UpdatedAt, existing.DeletedAt)
 			return nil
 		}
 		if !errors.Is(findErr, pgx.ErrNoRows) {
@@ -56,7 +56,7 @@ func (r *UserRepositoryImpl) ResolveGoogleAccount(ctx context.Context, input dom
 				UpdatedAt:     pgtypeTimestamptz(input.UpdatedAt),
 			})
 			if claimErr == nil {
-				resolved = toDomainUser(claimed)
+				resolved = toDomainUser(claimed.ID, claimed.Email, claimed.GoogleSubject, claimed.Name, claimed.AvatarUrl, claimed.DefaultCurrency, claimed.CreatedByUserID, claimed.CreatedAt, claimed.UpdatedAt, claimed.DeletedAt)
 				return nil
 			}
 			if !errors.Is(claimErr, pgx.ErrNoRows) {
@@ -86,14 +86,14 @@ func (r *UserRepositoryImpl) ResolveGoogleAccount(ctx context.Context, input dom
 			return createErr
 		}
 
-		resolved = toDomainUser(created)
+		resolved = toDomainUser(created.ID, created.Email, created.GoogleSubject, created.Name, created.AvatarUrl, created.DefaultCurrency, created.CreatedByUserID, created.CreatedAt, created.UpdatedAt, created.DeletedAt)
 		return nil
 	})
 	if txErr != nil {
 		if isUniqueViolation(txErr) {
 			existing, findErr := r.queries.GetUserByGoogleSubject(ctx, pgtypeText(googleSubject))
 			if findErr == nil {
-				return toDomainUser(existing), nil
+				return toDomainUser(existing.ID, existing.Email, existing.GoogleSubject, existing.Name, existing.AvatarUrl, existing.DefaultCurrency, existing.CreatedByUserID, existing.CreatedAt, existing.UpdatedAt, existing.DeletedAt), nil
 			}
 		}
 
@@ -113,7 +113,7 @@ func (r *UserRepositoryImpl) GetUserByEmail(ctx context.Context, input domainuse
 		return domainuser.User{}, fmt.Errorf("get user by email: %w", err)
 	}
 
-	return toDomainUser(row), nil
+	return toDomainUser(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt), nil
 }
 
 func (r *UserRepositoryImpl) GetUserByGoogleSubject(ctx context.Context, input domainuser.User) (domainuser.User, error) {
@@ -126,7 +126,7 @@ func (r *UserRepositoryImpl) GetUserByGoogleSubject(ctx context.Context, input d
 		return domainuser.User{}, fmt.Errorf("get user by google subject: %w", err)
 	}
 
-	return toDomainUser(row), nil
+	return toDomainUser(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt), nil
 }
 
 func (r *UserRepositoryImpl) GetUserByID(ctx context.Context, input domainuser.User) (domainuser.User, error) {
@@ -139,7 +139,7 @@ func (r *UserRepositoryImpl) GetUserByID(ctx context.Context, input domainuser.U
 		return domainuser.User{}, fmt.Errorf("get user by id: %w", err)
 	}
 
-	return toDomainUser(row), nil
+	return toDomainUser(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt), nil
 }
 
 // UpdateUser patches the profile fields the person owns. An empty domain field
@@ -159,7 +159,7 @@ func (r *UserRepositoryImpl) UpdateUser(ctx context.Context, input domainuser.Us
 		return domainuser.User{}, fmt.Errorf("update user: %w", err)
 	}
 
-	return toDomainUser(row), nil
+	return toDomainUser(row.ID, row.Email, row.GoogleSubject, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt), nil
 }
 
 func isUniqueViolation(err error) bool {

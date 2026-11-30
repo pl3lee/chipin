@@ -311,6 +311,7 @@ func newActivityPayloadBody(item domainactivity.FeedItem) ActivityPayloadBody {
 		subject := persontransport.New(*item.SubjectPerson)
 		payload.SubjectPerson = &subject
 	case item.Payload.SubjectPersonID != nil:
+		// A claim deletes the placeholder row, so the payload keeps its name.
 		payload.SubjectPerson = &persontransport.Person{
 			ID:            item.Payload.SubjectPersonID.String(),
 			Name:          item.Payload.SubjectPersonName,

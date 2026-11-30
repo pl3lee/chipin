@@ -241,8 +241,7 @@ func (s *PeopleServiceImpl) SendReminder(ctx context.Context, input SendReminder
 	}
 
 	payload := domainactivity.Payload{
-		SubjectPersonID:   &person.ID,
-		SubjectPersonName: person.Name,
+		SubjectPersonID: &person.ID,
 	}
 
 	if input.GroupID != uuid.Nil {

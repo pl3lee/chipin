@@ -51,8 +51,11 @@ agent registrations, activity read state, and the recurring schedules the person
 Google subject is gone, the same Google account that signs up again becomes a new person with a new
 id, and a placeholder email can no longer claim the deleted row.
 
-A group in which the person is the only current member who is neither a placeholder nor a deleted
-person is deleted entirely, with its expenses and receipts.
+A group is deleted entirely, with its expenses and receipts, only when nobody else shared it: no
+other living person is or ever was a member, and no other living person is a payer, participant, item
+assignee, payment or conversion party, or commenter on a record in it. Every other group stays, with
+the person in it as Deleted user, so a member who settled up and left keeps their history and
+balances.
 
 A deleted person cannot sign in (no session or API key authenticates: 401), cannot be added to a new
 expense, group, invite or friendship (422), cannot be claimed as a placeholder, and is left out of

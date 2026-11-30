@@ -210,8 +210,9 @@ export const proxyStreamingApiRequest = async (
 }
 
 // deleteAccount tells the API to delete the signed-in person's account. The
-// session cookie is cleared either way: after the 204 the token is worthless,
-// and after a failure the person can sign in again.
+// cookie is cleared after the 204, when the session is gone, and after a 401,
+// when it is already worthless. A 5xx means the account still exists, so the
+// person stays signed in and can try again.
 export const deleteAccount = async (request: Request) => {
   const { response } = await fetchApi(request, {
     body: JSON.stringify({ confirm: "DELETE" }),
@@ -222,15 +223,23 @@ export const deleteAccount = async (request: Request) => {
     method: "DELETE",
     pathname: "/v1/me",
   })
-  const headers = new Headers({
-    "Set-Cookie": await clearSession(request),
-  })
 
   if (response.ok) {
-    return { headers, ok: true as const }
+    return {
+      headers: new Headers({ "Set-Cookie": await clearSession(request) }),
+      ok: true as const,
+    }
   }
 
-  return { headers, ok: false as const, response }
+  if (response.status === 401) {
+    return {
+      headers: new Headers({ "Set-Cookie": await clearSession(request) }),
+      ok: false as const,
+      response,
+    }
+  }
+
+  return { headers: new Headers(), ok: false as const, response }
 }
 
 export const logoutUser = async (request: Request) => {

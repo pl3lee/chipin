@@ -159,9 +159,6 @@ export const markReady = (patch: Partial<SessionState> = {}) => {
   update({ message: null, notice: null, phase: "ready", ...patch })
 }
 
-// markAccountDeleted signs this device out after the person deleted their
-// account on the server. The token is worthless, so it is dropped and the
-// sign-in screen carries the one-line notice.
 export const markAccountDeleted = async (notice: string): Promise<void> => {
   await SecureStore.deleteItemAsync(TOKEN_KEY)
   update({

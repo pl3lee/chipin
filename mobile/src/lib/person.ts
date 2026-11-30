@@ -1,3 +1,5 @@
+import type { Person } from "@/generated/api/model"
+
 export type NamedPerson = {
   id: string
   name: string
@@ -41,3 +43,20 @@ export const midSentenceName = (
   const name = displayName(person, meId, fallback)
   return name === "You" ? "you" : name
 }
+
+// EditorPerson is the person shape the expense editor works with.
+export type EditorPerson = {
+  email: string | null
+  id: string
+  isDeleted: boolean
+  isPlaceholder: boolean
+  name: string
+}
+
+export const toEditorPerson = (person: Person): EditorPerson => ({
+  email: person.email ?? null,
+  id: person.id,
+  isDeleted: person.is_deleted,
+  isPlaceholder: person.is_placeholder,
+  name: person.name,
+})
