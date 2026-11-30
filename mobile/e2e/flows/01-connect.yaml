@@ -13,7 +13,14 @@ tags: [connect]
       notVisible: "Connect to your server"
     file: ../subflows/forget-server.yaml
 
+# The build has a default server, so the screen offers it first.
 - assertVisible: "Connect to your server"
+- assertVisible: "ChipIn runs on the official server. Continue, or connect to your own."
+- assertVisible: "Official ChipIn server"
+- assertVisible: "Continue"
+
+# "Use my own server" swaps the offer for the address field.
+- tapOn: "Use my own server"
 - assertVisible: "ChipIn runs on your own server. Enter its address."
 - assertVisible: "For example chipin.example.com"
 
@@ -44,7 +51,7 @@ tags: [connect]
 # Sign out, then sign in again with Continue.
 - tapOn: '(.*, )?Settings(, tab.*)?'
 - extendedWaitUntil:
-    visible: "Dev User"
+    visible: ".*Dev User.*"
     timeout: 45000
 - scrollUntilVisible:
     centerElement: true

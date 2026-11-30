@@ -1,13 +1,23 @@
 appId: app.chipin.mobile
 ---
-# The connect screen: type the harness origin and wait for the home screen.
-- tapOn:
-    id: "Server address"
-- eraseText: 60
-- inputText: "${SERVER_URL}"
-# Enter dismisses the keyboard, which otherwise sits over the button on iOS;
-# where it submits by itself the tap below is skipped.
-- pressKey: Enter
-- tapOn:
-    text: "Connect"
-    optional: true
+# The connect screen. A build with a default server offers "Continue"; one
+# without it opens straight on the address field.
+- runFlow:
+    when:
+      visible: "Official ChipIn server"
+    commands:
+      - tapOn: "Continue"
+- runFlow:
+    when:
+      visible: "ChipIn runs on your own server. Enter its address."
+    commands:
+      - tapOn:
+          id: "Server address"
+      - eraseText: 60
+      - inputText: "${SERVER_URL}"
+      # Enter dismisses the keyboard, which otherwise sits over the button on
+      # iOS; where it submits by itself the tap below is skipped.
+      - pressKey: Enter
+      - tapOn:
+          text: "Connect"
+          optional: true
