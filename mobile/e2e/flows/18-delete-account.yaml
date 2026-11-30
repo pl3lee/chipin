@@ -1,0 +1,69 @@
+appId: app.chipin.mobile
+name: Delete the account and sign in again
+tags: [account]
+---
+- runFlow: ../subflows/boot.yaml
+
+# A disposable person, so the ledger that is deleted has something in it.
+- tapOn: '(.*, )?Friends(, tab.*)?'
+- tapOn: "Add friend"
+- extendedWaitUntil:
+    visible: "Add a friend"
+    timeout: 20000
+- tapOn:
+    id: "Name"
+- inputText: "Wren Diaz"
+- pressKey: Enter
+- tapOn: "Add friend"
+- extendedWaitUntil:
+    visible: "Friend added"
+    timeout: 20000
+- tapOn: "OK"
+- extendedWaitUntil:
+    visible: ".*Wren Diaz.*"
+    timeout: 20000
+
+# Settings → Delete account states what stays and what goes.
+- tapOn: '(.*, )?Settings(, tab.*)?'
+- scrollUntilVisible:
+    centerElement: true
+    speed: 80
+    element:
+      text: "Delete account"
+    direction: DOWN
+- tapOn: "Delete account"
+- extendedWaitUntil:
+    visible: "This deletes your account for good."
+    timeout: 20000
+- assertVisible: ".*You stay in shared groups as Deleted user.*"
+- assertVisible: "Type DELETE to confirm"
+- assertVisible: "The word has to match exactly, in capitals."
+
+# The word is case sensitive, so a lower-case one does not delete anything.
+- tapOn:
+    id: "Type DELETE to confirm"
+- inputText: "delete"
+- pressKey: Enter
+- assertVisible: "This deletes your account for good."
+- assertNotVisible: "Your account was deleted."
+
+- eraseText: 20
+- inputText: "DELETE"
+- tapOn:
+    text: "Delete account"
+    below: "The word has to match exactly, in capitals."
+
+# Deleting signs out everywhere and says so on the sign-in screen.
+- extendedWaitUntil:
+    visible: "Your account was deleted."
+    timeout: 45000
+- assertVisible: "Sign in"
+- tapOn: "Continue"
+
+# The same server signs the stand-in in again, on an empty ledger.
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 45000
+- extendedWaitUntil:
+    visible: "You're all settled up"
+    timeout: 30000

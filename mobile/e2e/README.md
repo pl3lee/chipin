@@ -40,6 +40,7 @@ fails.
 | Settings: profile, recurring, export share sheet, agent keys, server | `15-settings.yaml` | ✅ | ✅ |
 | Home, group and expense detail in dark appearance | `16-dark.yaml` | ✅ | ✅ |
 | Attach a receipt photo and open it again | `17-expense-receipt.yaml` | ✅ | ✅ |
+| Delete the account, sign back in on an empty ledger | `18-delete-account.yaml` | ✅ | ✅ |
 
 CI builds the app once per platform (a Release .app for the simulator, a
 release APK for the emulator) and runs the flows in three shards per
