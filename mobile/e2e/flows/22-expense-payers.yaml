@@ -79,6 +79,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+- waitForAnimationToEnd
 
 # Maple Street splits 60 to 40: $54 is yours, and you paid $30 of it.
 - runFlow:

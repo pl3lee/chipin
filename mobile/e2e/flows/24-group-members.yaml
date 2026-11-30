@@ -78,6 +78,7 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - assertVisible: "Home · 3 people"
 
 # An expense now starts with the new member.
@@ -90,6 +91,7 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     visible: "New group"

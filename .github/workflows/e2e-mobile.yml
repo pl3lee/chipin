@@ -190,8 +190,16 @@ jobs:
           # It posts an Apple Intelligence banner over the app's header some
           # minutes after boot, and a tap on Back then opens Settings.
           xcrun simctl spawn "$device" launchctl disable system/com.apple.followupd
-          xcrun simctl spawn "$device" launchctl bootout system/com.apple.followupd || true
-          if xcrun simctl spawn "$device" launchctl list | grep com.apple.followupd; then
+          loaded=1
+          for _ in $(seq 1 15); do
+            xcrun simctl spawn "$device" launchctl bootout system/com.apple.followupd || true
+            if ! xcrun simctl spawn "$device" launchctl list | grep com.apple.followupd; then
+              loaded=0
+              break
+            fi
+            sleep 2
+          done
+          if [ "$loaded" = 1 ]; then
             echo "::error::followupd is still loaded"
             exit 1
           fi

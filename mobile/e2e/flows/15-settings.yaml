@@ -94,7 +94,7 @@ tags: [settings]
           visible: "chipin-all-.*[.]csv"
           timeout: 30000
       - tapOn:
-          point: "50%,6%"
+          id: "PopoverDismissRegion"
 - extendedWaitUntil:
     visible: "Export CSV"
     timeout: 20000

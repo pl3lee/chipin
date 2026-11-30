@@ -56,6 +56,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+- waitForAnimationToEnd
 
 # The image loads from the server, which a broken receipt would not.
 - runFlow:

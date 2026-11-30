@@ -81,6 +81,7 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+- waitForAnimationToEnd
 - assertVisible: "Beach house"
 - assertVisible: "Trip · 2 people"
 - assertVisible: "You.re settled up in this group[.]"
@@ -127,6 +128,7 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 - runFlow:
     file: ../subflows/row.yaml
@@ -143,6 +145,7 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - tapOn: "More group actions"
 - tapOn: "Settings"
 - extendedWaitUntil:

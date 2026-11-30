@@ -12,4 +12,7 @@ appId: app.chipin.mobile
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+# The pushed header moves up once its safe area is known, and a tap that aims
+# before that misses it.
+- waitForAnimationToEnd
 - assertVisible: "${NAME}"

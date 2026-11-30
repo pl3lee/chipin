@@ -104,6 +104,7 @@ tags: [settings]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - assertVisible: "Other · 6 people"
 - runFlow:
     file: ../subflows/expense.yaml

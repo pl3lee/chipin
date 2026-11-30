@@ -77,6 +77,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+- waitForAnimationToEnd
 - runFlow:
     file: ../subflows/expense.yaml
     env:
@@ -139,6 +140,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+- waitForAnimationToEnd
 - runFlow:
     file: ../subflows/expense.yaml
     env:
@@ -193,6 +195,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+- waitForAnimationToEnd
 - runFlow:
     file: ../subflows/expense.yaml
     env:
@@ -242,6 +245,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+- waitForAnimationToEnd
 - runFlow:
     file: ../subflows/expense.yaml
     env:
@@ -291,6 +295,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+- waitForAnimationToEnd
 - runFlow:
     file: ../subflows/expense.yaml
     env:
@@ -312,8 +317,8 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Add item"
-- tapOn: "Add item"
+      TARGET: "(., )?Add item"
+- tapOn: "(., )?Add item"
 - tapOn: "Item amount"
 - inputText: "100"
 - pressKey: Enter
@@ -335,6 +340,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 30000
+- waitForAnimationToEnd
 - runFlow:
     file: ../subflows/expense.yaml
     env:

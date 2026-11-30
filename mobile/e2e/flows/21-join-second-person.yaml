@@ -30,6 +30,7 @@ tags: [join]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - assertVisible: "Ski cabin"
 - assertVisible: "Trip · 2 people"
 - assertVisible: "You owe Mia Park [$]50[.]00"
@@ -114,6 +115,7 @@ tags: [join]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - assertVisible: "Book club"
 - assertVisible: "Other · 2 people"
 - assertVisible: "You.re settled up in this group[.]"

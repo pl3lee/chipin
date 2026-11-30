@@ -128,6 +128,7 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     visible: "New group"
@@ -143,6 +144,7 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - tapOn: "More group actions"
 - tapOn: "Balances & totals"
 - extendedWaitUntil:

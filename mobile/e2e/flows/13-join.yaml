@@ -29,6 +29,7 @@ tags: [join]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - assertVisible: "Sunday suppers"
 - assertVisible: "You owe Sam Rivera [$]386[.]21"
 

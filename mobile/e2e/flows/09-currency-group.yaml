@@ -26,6 +26,7 @@ tags: [currency]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- waitForAnimationToEnd
 - runFlow:
     file: ../subflows/expense.yaml
     env:
