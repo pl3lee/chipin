@@ -36,6 +36,9 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 		currentInvite bool
 		wantLink      bool
 		wantName      string
+		// wantUserEmail is the address the new account is stored with: only an
+		// address Apple verified becomes it.
+		wantUserEmail string
 		wantPrivate   bool
 		wantErr       error
 	}{
@@ -54,8 +57,9 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			input: LoginWithAppleInput{
 				AppleSubject: "apple-subject", Email: "Person@Example.com", EmailVerified: true, Name: "Ada Lovelace",
 			},
-			wantLink: true,
-			wantName: "Ada Lovelace",
+			wantLink:      true,
+			wantName:      "Ada Lovelace",
+			wantUserEmail: "person@example.com",
 		},
 		{
 			name: "unverified address never links",
@@ -69,16 +73,18 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			input: LoginWithAppleInput{
 				AppleSubject: "apple-subject", Email: "abc123@privaterelay.appleid.com", EmailVerified: true,
 			},
-			wantName:    "abc123",
-			wantPrivate: true,
+			wantName:      "abc123",
+			wantUserEmail: "abc123@privaterelay.appleid.com",
+			wantPrivate:   true,
 		},
 		{
 			name: "name hidden by Apple falls back to the email local part",
 			input: LoginWithAppleInput{
 				AppleSubject: "apple-subject", Email: "ada@example.com", EmailVerified: true,
 			},
-			wantLink: true,
-			wantName: "ada",
+			wantLink:      true,
+			wantName:      "ada",
+			wantUserEmail: "ada@example.com",
 		},
 		{
 			name:     "no name and no address falls back to a neutral name",
@@ -100,6 +106,7 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 			existingMember: true,
 			wantLink:       true,
 			wantName:       "member",
+			wantUserEmail:  "member@example.com",
 		},
 		{
 			name: "invite-only server refuses an existing member's email Apple did not verify",
@@ -199,6 +206,7 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 					return input.LinkByEmail == tt.wantLink &&
 						input.Identity.NormalizedSubject() == "apple-subject" &&
 						input.Identity.IsPrivateEmail == tt.wantPrivate &&
+						input.NewUser.Email == tt.wantUserEmail &&
 						input.NewUser.Name == tt.wantName
 				})).Return(domainappleidentity.Resolved{
 					Identity: domainappleidentity.Identity{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a002")},
@@ -236,11 +244,16 @@ func TestAuthServiceImpl_RevokeAppleIdentities(t *testing.T) {
 			{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a004"), ClientID: "app.chipin.web", RefreshToken: "web-refresh-token"},
 			{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a005"), ClientID: "app.chipin.mobile", RefreshToken: ""},
 		}, nil)
-		revoker := &appleTokenRevokerStub{}
+		// Only an identity with a stored refresh token is revoked; the empty one
+		// has no expectation, so a call would fail the test.
+		revoker := NewAppleTokenRevokerMock(t)
+		revoker.EXPECT().
+			RevokeRefreshToken(mock.Anything, "app.chipin.web", "web-refresh-token").
+			Return(nil).
+			Once()
 		service := newAppleRevokeService(t, appleRepository, revoker)
 
 		require.NoError(t, service.RevokeAppleIdentities(t.Context(), RevokeAppleIdentitiesInput{UserID: userID}))
-		require.Equal(t, []string{"app.chipin.web:web-refresh-token"}, revoker.revoked)
 	})
 
 	t.Run("an Apple failure does not stop the deletion", func(t *testing.T) {
@@ -250,11 +263,14 @@ func TestAuthServiceImpl_RevokeAppleIdentities(t *testing.T) {
 		appleRepository.EXPECT().ListAppleIdentitiesByUser(mock.Anything, mock.Anything).Return([]domainappleidentity.Identity{
 			{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a006"), ClientID: "app.chipin.web", RefreshToken: "web-refresh-token"},
 		}, nil)
-		revoker := &appleTokenRevokerStub{err: errors.New("apple is down")}
+		revoker := NewAppleTokenRevokerMock(t)
+		revoker.EXPECT().
+			RevokeRefreshToken(mock.Anything, "app.chipin.web", "web-refresh-token").
+			Return(errors.New("apple is down")).
+			Once()
 		service := newAppleRevokeService(t, appleRepository, revoker)
 
 		require.NoError(t, service.RevokeAppleIdentities(t.Context(), RevokeAppleIdentitiesInput{UserID: userID}))
-		require.Len(t, revoker.revoked, 1)
 	})
 
 	t.Run("a storage failure is reported", func(t *testing.T) {
@@ -262,7 +278,7 @@ func TestAuthServiceImpl_RevokeAppleIdentities(t *testing.T) {
 
 		appleRepository := NewAppleIdentityRepositoryMock(t)
 		appleRepository.EXPECT().ListAppleIdentitiesByUser(mock.Anything, mock.Anything).Return(nil, errors.New("database unavailable"))
-		service := newAppleRevokeService(t, appleRepository, &appleTokenRevokerStub{})
+		service := newAppleRevokeService(t, appleRepository, NewAppleTokenRevokerMock(t))
 
 		require.ErrorContains(t, service.RevokeAppleIdentities(t.Context(), RevokeAppleIdentitiesInput{UserID: userID}), "list apple identities")
 	})
@@ -283,16 +299,6 @@ func TestAuthServiceImpl_RevokeAppleIdentities(t *testing.T) {
 
 		require.NoError(t, service.RevokeAppleIdentities(t.Context(), RevokeAppleIdentitiesInput{UserID: userID}))
 	})
-}
-
-type appleTokenRevokerStub struct {
-	err     error
-	revoked []string
-}
-
-func (s *appleTokenRevokerStub) RevokeRefreshToken(_ context.Context, clientID string, refreshToken string) error {
-	s.revoked = append(s.revoked, clientID+":"+refreshToken)
-	return s.err
 }
 
 func newAppleRevokeService(t *testing.T, appleRepository AppleIdentityRepository, revoker AppleTokenRevoker) *AuthServiceImpl {
