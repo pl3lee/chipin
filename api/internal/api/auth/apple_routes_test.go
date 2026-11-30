@@ -95,6 +95,7 @@ func TestAppleAppSignInReturnsTheSessionToken(t *testing.T) {
 	response := api.Post("/v1/auth/apple/mobile", map[string]string{
 		"authorization_code": "authorization-code",
 		"identity_token":     "identity-token",
+		"invite":             "invite-token",
 		"name":               "Ada Lovelace",
 		"nonce":              "raw-nonce",
 	})
@@ -108,6 +109,7 @@ func TestAppleAppSignInReturnsTheSessionToken(t *testing.T) {
 		AuthorizationCode: "authorization-code",
 		Nonce:             "raw-nonce",
 		Name:              "Ada Lovelace",
+		Invite:            "invite-token",
 	}, protocol.mobileInput)
 }
 

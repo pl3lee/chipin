@@ -206,6 +206,7 @@ func TestAppleSignInCompletesTheAppProtocol(t *testing.T) {
 		AuthorizationCode: "authorization-code",
 		Nonce:             "raw-nonce",
 		Name:              " Ada Lovelace ",
+		Invite:            "invite-token",
 	})
 	require.NoError(t, err)
 	require.Equal(t, appleSignInResult{SessionToken: "session-token"}, result)
@@ -221,6 +222,7 @@ func TestAppleSignInCompletesTheAppProtocol(t *testing.T) {
 		Name:          "Ada Lovelace",
 		ClientID:      "app.chipin.mobile",
 		RefreshToken:  "refresh-token",
+		InviteToken:   "invite-token",
 	}}, login.inputs)
 }
 

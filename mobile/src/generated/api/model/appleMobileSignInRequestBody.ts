@@ -12,6 +12,8 @@ export interface AppleMobileSignInRequestBody {
   authorization_code: string;
   /** The identity token of the Apple credential. */
   identity_token: string;
+  /** The group invite the person followed, if any. */
+  invite?: string;
   /** The person's name, which Apple shares on the first authorization only. */
   name?: string;
   /** The raw nonce the app generated; Apple's token carries its SHA-256. */

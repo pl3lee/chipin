@@ -32,6 +32,18 @@ describe("appleSignInRequest", () => {
     })
   })
 
+  it("carries the group invite the person followed", () => {
+    expect(appleSignInRequest(credential, "raw-nonce", "invite-token")).toEqual(
+      {
+        authorization_code: "authorization-code",
+        identity_token: "identity-token",
+        invite: "invite-token",
+        name: "Ada Lovelace",
+        nonce: "raw-nonce",
+      }
+    )
+  })
+
   it("keeps a single name Apple shared", () => {
     expect(
       appleSignInRequest(
