@@ -219,8 +219,9 @@ Auth, API keys and agent registration:
   server is too old for it, and `signup_mode` says before sign-in whether a new account can be
   created there. `api_version` is an integer that moves only when a client written for the
   previous version can no longer work; a client accepts a server that reports a newer one.
-  `auth_providers` lists the sign-in methods the server offers, in display order. Today every
-  server offers `google`; a build that adds Apple or the reviewer login appends its entry.
+  `auth_providers` lists the sign-in methods the server offers, in display order. Every server
+  offers `google`; a server with the Sign in with Apple settings appends `apple`, and a
+  client shows a provider's button only when the list names it.
 
 `Person` shape used everywhere:
 `{ "id", "name", "email" (nullable), "avatar_url", "is_placeholder", "is_deleted" }`.

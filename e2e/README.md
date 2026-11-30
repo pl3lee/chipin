@@ -101,7 +101,7 @@ the browser projects it runs and the flows it leaves out on purpose.
 screen. Both clients validate the server with `GET <origin>/auth/mobile/discovery`, which answers:
 
 ```json
-{"service":"chipin","signIn":"local-bypass","signup":"open"}
+{"authProviders":["google"],"service":"chipin","signIn":"local-bypass","signup":"open"}
 ```
 
 The mobile app then takes its session from an anonymous `/v1/me` and stores it. Suites that need
