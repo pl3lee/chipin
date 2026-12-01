@@ -28,7 +28,7 @@ describe("readServerInfo", () => {
     stubFetch(
       jsonResponse({
         api_version: 1,
-        auth_providers: ["google", "apple", "carrier-pigeon"],
+        auth_providers: ["google", "apple", "review", "carrier-pigeon"],
         service: "chipin",
         signup_mode: "invited",
       })
@@ -37,11 +37,12 @@ describe("readServerInfo", () => {
     const serverInfo = await readServerInfo()
 
     expect(serverInfo).toEqual({
-      authProviders: ["google", "apple"],
+      authProviders: ["google", "apple", "review"],
       service: "chipin",
       signupMode: "invited",
     })
     expect(offersAuthProvider(serverInfo, "apple")).toBe(true)
+    expect(offersAuthProvider(serverInfo, "review")).toBe(true)
   })
 
   it("hides Apple on a server that only signs people in with Google", async () => {
@@ -58,6 +59,7 @@ describe("readServerInfo", () => {
 
     expect(offersAuthProvider(serverInfo, "apple")).toBe(false)
     expect(offersAuthProvider(serverInfo, "google")).toBe(true)
+    expect(offersAuthProvider(serverInfo, "review")).toBe(false)
   })
 
   it("falls back to Google when the server has no /v1/server", async () => {

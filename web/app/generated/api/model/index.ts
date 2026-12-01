@@ -167,6 +167,8 @@ export * from './ratesResponseBody';
 export * from './ratesResponseBodyRates';
 export * from './removeFriendOutputBody';
 export * from './removeMemberOutputBody';
+export * from './reviewSessionRequestBody';
+export * from './reviewSessionResponseBody';
 export * from './rotateInviteResponseBody';
 export * from './scheduleBody';
 export * from './sendReminderOutputBody';

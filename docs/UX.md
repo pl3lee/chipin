@@ -79,6 +79,32 @@ Apple's corner radius and no other branding inside the button. The mobile sign-i
 the same button under the Google one: iOS opens Apple's own sheet, while Android opens the same
 browser sheet as Google and keeps Apple's drawing, not ChipIn's pill.
 
+Under the block of provider buttons, a quiet text button **App Review sign-in**, shown only when
+the server lists `review`. It is deliberately the smallest thing on the screen — muted text, no
+border, no icon — because it is for App Review, not for most people. It opens the review page.
+
+### App Review sign-in
+
+A page of its own at `/app-review`, not a dialog on the landing page: it must survive a reload
+and it is not part of the normal way in. One form with **Email** and **Password**, a primary
+**Sign in**, and the line "This server has a review account for App Review. Sign in with the
+email and password from App Review Information." A link back to the landing page. A server that
+does not offer the review sign-in answers 404 here, so the page never advertises a way in that
+the API would refuse.
+
+Errors appear in the form, in place, without losing what was typed:
+
+| Answer | Words |
+| --- | --- |
+| 401 | "Wrong email or password." |
+| 429 | "Too many attempts. Try again in 15 minutes." |
+| anything else | "Sign-in failed. Try again." |
+
+Mobile draws the same form as a pushed screen from the sign-in screen, under its own header with
+a back button: the **App Review sign-in** text button sits under the provider buttons, the screen
+keeps the email when the password is refused, and the keyboard's Go key submits. The account it
+signs in is an ordinary person afterwards: nothing in the app marks them as a review account.
+
 ### Home `/app`
 
 - One headline sentence with the net position in my default currency: "Overall, you owe

@@ -94,6 +94,8 @@ import type {
   RatesResponseBody,
   RemoveFriendOutputBody,
   RemoveMemberOutputBody,
+  ReviewSessionRequestBody,
+  ReviewSessionResponseBody,
   RotateInviteResponseBody,
   SendReminderOutputBody,
   SendReminderRequestBody,
@@ -1732,6 +1734,97 @@ export const usePostV1AuthLogout = <TError = ErrorType<ErrorModel>,
       > => {
 
       const mutationOptions = getPostV1AuthLogoutMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Post v1 auth review session
+ */
+export type postV1AuthReviewSessionResponse200 = {
+  data: ReviewSessionResponseBody
+  status: 200
+}
+
+export type postV1AuthReviewSessionResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type postV1AuthReviewSessionResponseSuccess = (postV1AuthReviewSessionResponse200) & {
+  headers: Headers;
+};
+export type postV1AuthReviewSessionResponseError = (postV1AuthReviewSessionResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1AuthReviewSessionResponse = (postV1AuthReviewSessionResponseSuccess | postV1AuthReviewSessionResponseError)
+
+export const getPostV1AuthReviewSessionUrl = () => {
+
+
+  
+
+  return `/v1/auth/review/session`
+}
+
+export const postV1AuthReviewSession = async (reviewSessionRequestBody: NonReadonly<ReviewSessionRequestBody>, options?: RequestInit): Promise<postV1AuthReviewSessionResponse> => {
+  
+  return customFetch<postV1AuthReviewSessionResponse>(getPostV1AuthReviewSessionUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      reviewSessionRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1AuthReviewSessionMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthReviewSession>>, TError,{data: BodyType<NonReadonly<ReviewSessionRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1AuthReviewSession>>, TError,{data: BodyType<NonReadonly<ReviewSessionRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1AuthReviewSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1AuthReviewSession>>, {data: BodyType<NonReadonly<ReviewSessionRequestBody>>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1AuthReviewSession(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1AuthReviewSessionMutationResult = NonNullable<Awaited<ReturnType<typeof postV1AuthReviewSession>>>
+    export type PostV1AuthReviewSessionMutationBody = BodyType<NonReadonly<ReviewSessionRequestBody>>
+    export type PostV1AuthReviewSessionMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 auth review session
+ */
+export const usePostV1AuthReviewSession = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthReviewSession>>, TError,{data: BodyType<NonReadonly<ReviewSessionRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1AuthReviewSession>>,
+        TError,
+        {data: BodyType<NonReadonly<ReviewSessionRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1AuthReviewSessionMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

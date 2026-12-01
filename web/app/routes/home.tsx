@@ -1,6 +1,6 @@
 import { ArrowRight, Server, ShieldCheck, Sparkles } from "lucide-react"
 import type { LoaderFunctionArgs } from "react-router"
-import { data, redirect, useLoaderData } from "react-router"
+import { data, Link, redirect, useLoaderData } from "react-router"
 
 import { AppleSignInButton } from "~/components/apple-sign-in-button"
 import { Money } from "~/components/money"
@@ -8,6 +8,7 @@ import { buttonVariants } from "~/components/ui/button"
 import { LegalLinks } from "~/features/legal/legal-links"
 import { getOptionalUser } from "~/lib/auth.server"
 import { safeReturnToPath } from "~/lib/return-to"
+import { reviewSignInPath } from "~/lib/review-sign-in"
 import { offersAuthProvider, readServerInfo } from "~/lib/server-info.server"
 import { signInPath } from "~/lib/sign-in-links"
 import { cn } from "~/lib/utils"
@@ -36,6 +37,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       appleEnabled: offersAuthProvider(serverInfo, "apple"),
       authError: signInError(requestUrl.searchParams.get("error")),
       invite: requestUrl.searchParams.get("invite"),
+      reviewEnabled: offersAuthProvider(serverInfo, "review"),
       returnTo: safeReturnToPath(requestUrl.searchParams.get("return_to")),
     },
     { headers: result.headers }
@@ -106,7 +108,7 @@ const barcodeLines = [
 ]
 
 export default function Home() {
-  const { appleEnabled, authError, invite, returnTo } =
+  const { appleEnabled, authError, invite, reviewEnabled, returnTo } =
     useLoaderData<typeof loader>()
 
   return (
@@ -170,6 +172,14 @@ export default function Home() {
                   invite={invite}
                   returnTo={returnTo}
                 />
+              )}
+              {reviewEnabled && (
+                <Link
+                  className="self-start text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
+                  to={reviewSignInPath}
+                >
+                  App Review sign-in
+                </Link>
               )}
             </div>
 
