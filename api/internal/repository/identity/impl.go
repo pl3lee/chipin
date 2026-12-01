@@ -38,7 +38,7 @@ func (r *SignInRepositoryImpl) GetUserByIdentity(ctx context.Context, input doma
 		return domainuser.User{}, fmt.Errorf("get person by identity: %w", err)
 	}
 
-	return toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt), nil
+	return toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.OnboardedAt, row.DeletedAt), nil
 }
 
 // GetUserByAuthoritativeEmail returns the member whose stored identity was
@@ -58,7 +58,7 @@ func (r *SignInRepositoryImpl) GetUserByAuthoritativeEmail(ctx context.Context, 
 		return domainuser.User{}, fmt.Errorf("get person by authoritative email: %w", err)
 	}
 
-	return toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt), nil
+	return toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.OnboardedAt, row.DeletedAt), nil
 }
 
 func (r *SignInRepositoryImpl) ListIdentitiesByUser(ctx context.Context, userID uuid.UUID) ([]domainidentity.Identity, error) {
@@ -234,7 +234,7 @@ func (r *SignInRepositoryImpl) resolvePerson(
 			})
 			switch {
 			case claimErr == nil:
-				resolved.User = toDomainUser(claimed.ID, claimed.Email, true, claimed.Name, claimed.AvatarUrl, claimed.DefaultCurrency, claimed.CreatedByUserID, claimed.CreatedAt, claimed.UpdatedAt, claimed.DeletedAt)
+				resolved.User = toDomainUser(claimed.ID, claimed.Email, true, claimed.Name, claimed.AvatarUrl, claimed.DefaultCurrency, claimed.CreatedByUserID, claimed.CreatedAt, claimed.UpdatedAt, claimed.OnboardedAt, claimed.DeletedAt)
 				return uuidFromPgtype(claimed.ID), nil
 			case !errors.Is(claimErr, pgx.ErrNoRows):
 				return uuid.Nil, claimErr
@@ -294,7 +294,7 @@ func (r *SignInRepositoryImpl) resolvePerson(
 		return uuid.Nil, fmt.Errorf("create person: %w", createErr)
 	}
 
-	resolved.User = toDomainUser(created.ID, created.Email, false, created.Name, created.AvatarUrl, created.DefaultCurrency, created.CreatedByUserID, created.CreatedAt, created.UpdatedAt, created.DeletedAt)
+	resolved.User = toDomainUser(created.ID, created.Email, false, created.Name, created.AvatarUrl, created.DefaultCurrency, created.CreatedByUserID, created.CreatedAt, created.UpdatedAt, created.OnboardedAt, created.DeletedAt)
 	return uuidFromPgtype(created.ID), nil
 }
 
@@ -321,7 +321,7 @@ func (r *SignInRepositoryImpl) lockLiveUser(ctx context.Context, queries *sqlc.Q
 		return domainuser.User{}, domainidentity.ErrPersonDeleted
 	}
 
-	return toDomainUser(person.ID, person.Email, person.HasIdentity, person.Name, person.AvatarUrl, person.DefaultCurrency, person.CreatedByUserID, person.CreatedAt, person.UpdatedAt, person.DeletedAt), nil
+	return toDomainUser(person.ID, person.Email, person.HasIdentity, person.Name, person.AvatarUrl, person.DefaultCurrency, person.CreatedByUserID, person.CreatedAt, person.UpdatedAt, person.OnboardedAt, person.DeletedAt), nil
 }
 
 func isUniqueViolation(err error) bool {

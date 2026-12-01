@@ -22,7 +22,7 @@ WHERE u.email = $4
       SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id
   )
 RETURNING u.id, u.email, u.name, u.avatar_url, u.default_currency, u.created_by_user_id,
-          u.created_at, u.updated_at, u.deleted_at
+          u.created_at, u.updated_at, u.onboarded_at, u.deleted_at
 `
 
 type ClaimPlaceholderParams struct {
@@ -41,6 +41,7 @@ type ClaimPlaceholderRow struct {
 	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	OnboardedAt     pgtype.Timestamptz `json:"onboarded_at"`
 	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
 }
 
@@ -64,6 +65,7 @@ func (q *Queries) ClaimPlaceholder(ctx context.Context, arg ClaimPlaceholderPara
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OnboardedAt,
 		&i.DeletedAt,
 	)
 	return i, err
@@ -194,7 +196,8 @@ func (q *Queries) GetSignInIdentity(ctx context.Context, arg GetSignInIdentityPa
 
 const getUserByAuthoritativeEmail = `-- name: GetUserByAuthoritativeEmail :one
 SELECT u.id, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
+       u.created_by_user_id, u.created_at, u.updated_at, u.onboarded_at,
+       u.deleted_at,
        TRUE AS has_identity
 FROM users u
 JOIN sign_in_identities si ON si.user_id = u.id
@@ -224,6 +227,7 @@ type GetUserByAuthoritativeEmailRow struct {
 	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	OnboardedAt     pgtype.Timestamptz `json:"onboarded_at"`
 	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
 	HasIdentity     bool               `json:"has_identity"`
 }
@@ -243,6 +247,7 @@ func (q *Queries) GetUserByAuthoritativeEmail(ctx context.Context, arg GetUserBy
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OnboardedAt,
 		&i.DeletedAt,
 		&i.HasIdentity,
 	)
@@ -251,7 +256,8 @@ func (q *Queries) GetUserByAuthoritativeEmail(ctx context.Context, arg GetUserBy
 
 const getUserByIdentity = `-- name: GetUserByIdentity :one
 SELECT u.id, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
+       u.created_by_user_id, u.created_at, u.updated_at, u.onboarded_at,
+       u.deleted_at,
        EXISTS (
            SELECT 1 FROM sign_in_identities mine WHERE mine.user_id = u.id
        ) AS has_identity
@@ -276,6 +282,7 @@ type GetUserByIdentityRow struct {
 	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	OnboardedAt     pgtype.Timestamptz `json:"onboarded_at"`
 	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
 	HasIdentity     bool               `json:"has_identity"`
 }
@@ -292,6 +299,7 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OnboardedAt,
 		&i.DeletedAt,
 		&i.HasIdentity,
 	)

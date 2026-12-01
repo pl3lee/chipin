@@ -193,21 +193,15 @@ func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTes
 }
 
 // applyTestOnboarding moves a test account to the state the suite asked for and
-// returns the person as it now stands.
+// returns the person as it now stands. Both writes are idempotent, so the
+// answer is the requested state whatever the row held.
 func (s *AuthServiceImpl) applyTestOnboarding(ctx context.Context, person domainuser.User, needsOnboarding bool, now time.Time) (domainuser.User, error) {
 	if needsOnboarding {
-		if person.NeedsOnboarding() {
-			return person, nil
-		}
 		if err := s.userRepository.ResetOnboarding(ctx, person); err != nil {
 			return domainuser.User{}, fmt.Errorf("reset onboarding: %w", err)
 		}
 		person.OnboardedAt = time.Time{}
 
-		return person, nil
-	}
-
-	if !person.NeedsOnboarding() {
 		return person, nil
 	}
 

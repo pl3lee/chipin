@@ -13,7 +13,8 @@ SELECT pg_advisory_xact_lock(hashtextextended($1, 0));
 
 -- name: GetUserByIdentity :one
 SELECT u.id, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
+       u.created_by_user_id, u.created_at, u.updated_at, u.onboarded_at,
+       u.deleted_at,
        EXISTS (
            SELECT 1 FROM sign_in_identities mine WHERE mine.user_id = u.id
        ) AS has_identity
@@ -28,7 +29,8 @@ WHERE si.provider = $1
 -- Linking a new identity to them needs both sides: this sign-in's own
 -- authoritative claim (checked by the caller) and this stored one.
 SELECT u.id, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
+       u.created_by_user_id, u.created_at, u.updated_at, u.onboarded_at,
+       u.deleted_at,
        TRUE AS has_identity
 FROM users u
 JOIN sign_in_identities si ON si.user_id = u.id
@@ -83,7 +85,7 @@ WHERE u.email = sqlc.arg('email')
       SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id
   )
 RETURNING u.id, u.email, u.name, u.avatar_url, u.default_currency, u.created_by_user_id,
-          u.created_at, u.updated_at, u.deleted_at;
+          u.created_at, u.updated_at, u.onboarded_at, u.deleted_at;
 
 -- name: CreateSignInIdentity :one
 INSERT INTO sign_in_identities (
