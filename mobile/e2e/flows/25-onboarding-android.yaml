@@ -88,8 +88,14 @@ tags: [onboarding]
     visible: "New group"
     timeout: 30000
 
-# The flow is finished, so going back lands in the app.
-- runFlow: ../subflows/back.yaml
+# The flow is finished and out of the stack, so leaving the editor lands in the
+# app. Cancel is the editor's own control: the name field autofocuses, and a back
+# press with the keyboard open only puts the keyboard away.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Cancel"
+- tapOn: "Cancel"
 - extendedWaitUntil:
     visible: "Overall, you owe [$]741[.]86"
     timeout: 60000
