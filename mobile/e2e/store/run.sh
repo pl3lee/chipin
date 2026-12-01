@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Takes the Google Play screenshots from the seeded ledger and writes them to
-# .run/store/<run>/screenshots/. It runs one flow, not the suite: the pictures
-# are a release asset, so CI takes them only when someone asks for them.
-#
-#   mobile/e2e/store/run.sh
-#
-# The emulator is a Pixel 7 Pro at 1440 x 3120, which Play accepts: its longest
-# side is 2.17 times the shortest, under Play's 2.3 limit (see store/README.md).
 set -euo pipefail
 
 STORE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,12 +15,9 @@ mkdir -p "$OUT"
 export MAESTRO_CLI_NO_ANALYTICS=1
 export MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
-# A picture of a phone nobody owns: a full battery, full signal and no
-# notifications. Android's demo mode is the system's own way to fake these;
-# sysui_demo_allowed is what lets the broadcast through. The clock takes the
-# device's own time, so the status bar agrees with the times in the feed the
-# seed writes a minute earlier. fully is what removes the "no internet" mark
-# from the wifi icon.
+# Android's demo mode is the only way to fake the status bar without root, and
+# sysui_demo_allowed is the gate that lets the broadcast through. The clock
+# comes from the device so the times in the feed still agree with it.
 demo() {
 	clock="$(adb shell date +%H%M | tr -d '\r\n')"
 	case "$clock" in
@@ -54,7 +43,6 @@ log "resetting the seeded ledger"
 "$ROOT_DIR/e2e/reset.sh"
 
 adb wait-for-device
-# The store shows the app in its light appearance.
 adb shell cmd uimode night no >/dev/null
 demo
 

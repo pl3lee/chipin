@@ -2,13 +2,8 @@ appId: app.chipin.mobile
 name: Google Play screenshots from the seeded ledger
 tags: [store]
 ---
-# The five phone pictures the Play listing needs. Run it through store/run.sh,
-# which clears the status bar and sets the light appearance first; a normal
-# suite run never picks this file up, because it lives outside flows/.
 - runFlow: ../subflows/boot.yaml
 
-# Opening the feed marks it read, so no picture carries an unread badge on the
-# Activity tab.
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
     visible: "Today"
@@ -24,14 +19,11 @@ tags: [store]
 - waitForAnimationToEnd
 - takeScreenshot: 01-home
 
-# A group with its balances, then the expense editor with a split open.
 - runFlow:
     file: ../subflows/open-group.yaml
     env:
       NAME: "Lisbon trip"
       VALUE: "You are owed €127[.]73"
-# The seeded expenses are older than this month, so the totals need the whole
-# range to show spending rather than an empty range.
 - tapOn: "All time"
 - extendedWaitUntil:
     visible: "Spent €1,810[.]40 · your share ≈ [$]462[.]21"
@@ -39,33 +31,36 @@ tags: [store]
 - waitForAnimationToEnd
 - takeScreenshot: 02-group
 
+- back
+- waitForAnimationToEnd
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Maple Street"
+      VALUE: "You owe [$]780[.]31"
 - runFlow:
     file: ../subflows/start-expense.yaml
     env:
-      TITLE: "Taberna dinner"
-- tapOn: "Amount in EUR"
+      TITLE: "Groceries"
+- tapOn: "Amount in USD"
 - inputText: "100"
 - pressKey: Enter
 - tapOn: "\\s*equally"
 - extendedWaitUntil:
     visible: "Equally"
     timeout: 30000
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Split equally between 5 people"
+- extendedWaitUntil:
+    visible: "Split equally between 2 people"
+    timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: 03-expense-editor
 
-# Closing the sheet leaves the ledger untouched. A form with changes asks
-# before it throws them away.
 - back
 - tapOn: "(?i)discard"
 - waitForAnimationToEnd
 - back
 - waitForAnimationToEnd
 
-# Settle up, from the suggestion on Home.
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
     visible: "Overall, you owe [$]741[.]86"
@@ -78,8 +73,6 @@ tags: [store]
 - extendedWaitUntil:
     visible: "Record a manual payment"
     timeout: 20000
-# The first suggestion opens the form below it, filled with the amount Alex is
-# owed in the one currency that clears his balance.
 - tapOn:
     id: "suggestion-row"
 - scrollUntilVisible:
@@ -95,7 +88,6 @@ tags: [store]
     visible: "Overall, you owe [$]741[.]86"
     timeout: 30000
 
-# The activity feed, which the first step left read.
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
     visible: "Today"
