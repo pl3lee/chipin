@@ -3,8 +3,7 @@ import { useRouter } from "expo-router"
 
 import type { OnboardingTarget } from "@/lib/onboarding"
 
-// useTarget follows a step decision: back leaves the screen, navigate returns to
-// the app underneath the flow, and push and replace open the next screen.
+// useTarget follows a step decision.
 export const useTarget = (): ((target: OnboardingTarget) => void) => {
   const router = useRouter()
 

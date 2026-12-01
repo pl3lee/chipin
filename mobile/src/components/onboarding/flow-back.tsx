@@ -3,8 +3,7 @@ import { Pressable } from "react-native"
 
 import { useTheme } from "@/theme/use-theme"
 
-// FlowBack returns to the step before this one, or leaves the flow when the
-// stack has nothing behind it.
+// FlowBack returns to the previous step, or leaves the flow when there is none.
 export function FlowBack({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme()
 

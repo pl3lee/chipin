@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
@@ -22,7 +22,10 @@ import type { Person } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
+import { inviteReached } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
+import { clearPendingInvite } from "@/session/store"
+import { useSession } from "@/session/use-session"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -113,6 +116,13 @@ export default function JoinTokenScreen() {
   const groupsQuery = useGetV1Groups({})
   const meQuery = useGetV1Me()
   const accept = usePostV1InvitesByTokenAccept()
+  const session = useSession()
+
+  useEffect(() => {
+    if (inviteReached(session.pendingInvite, token)) {
+      void clearPendingInvite()
+    }
+  }, [session.pendingInvite, token])
 
   const leave = () => {
     if (router.canGoBack()) {

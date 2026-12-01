@@ -19,6 +19,12 @@ describe("regionCurrency", () => {
     expect(regionCurrency("XX")).toBeNull()
     expect(regionCurrency("")).toBeNull()
   })
+
+  it("moves Bulgaria to the euro on 1 January 2026", () => {
+    expect(regionCurrency("BG", new Date("2025-12-31T23:59:59Z"))).toBe("BGN")
+    expect(regionCurrency("bg", new Date("2026-01-01T00:00:00Z"))).toBe("EUR")
+    expect(regionCurrency("BG", new Date("2030-06-01T00:00:00Z"))).toBe("EUR")
+  })
 })
 
 describe("localeCurrency", () => {
@@ -40,6 +46,15 @@ describe("localeCurrency", () => {
 
   it("accepts an underscore separator like a platform reports", () => {
     expect(localeCurrency("pt_BR")).toBe("BRL")
+  })
+
+  it("reads Bulgaria's currency on the day it is asked", () => {
+    expect(localeCurrency("bg-BG", new Date("2025-06-01T00:00:00Z"))).toBe(
+      "BGN"
+    )
+    expect(localeCurrency("bg-BG", new Date("2026-06-01T00:00:00Z"))).toBe(
+      "EUR"
+    )
   })
 
   it("follows a region that is not the first country of the language", () => {

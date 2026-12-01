@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
-import { useLocalSearchParams } from "expo-router"
+import { useFocusEffect, useLocalSearchParams } from "expo-router"
 import type { ComponentRef } from "react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import {
   BackHandler,
   ScrollView,
@@ -11,10 +11,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
-import { useCompleteOnboarding } from "@/components/onboarding/complete"
 import { useTarget } from "@/components/onboarding/target"
 import { AppText } from "@/components/text"
+import { useGetV1Me } from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
 import { introNext, introSkip, ONBOARDING_INTRO_PAGES } from "@/lib/onboarding"
+import { useFinishOnboarding } from "@/session/onboarding"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -23,43 +25,52 @@ export default function IntroScreen() {
   const replay = params.replay === "1"
   const { colors } = useTheme()
   const { width } = useWindowDimensions()
-  const complete = useCompleteOnboarding()
+  const meQuery = useGetV1Me()
+  const me = successData(meQuery.data?.data)
+  const finish = useFinishOnboarding()
   const target = useTarget()
   const pager = useRef<ComponentRef<typeof ScrollView> | null>(null)
   const [page, setPage] = useState(0)
-  const [busy, setBusy] = useState(false)
+  const pageRef = useRef(page)
+  pageRef.current = page
 
   const last = page === ONBOARDING_INTRO_PAGES.length - 1
 
-  // Leaving through Skip or the phone's back button finishes the flow, whatever
-  // the answer: a person is never held on an introduction they walked away from,
-  // and a completion that failed shows the flow again next launch.
-  const leave = async () => {
-    if (replay) {
-      target(introSkip(true))
-      return
+  const leave = () => {
+    if (!replay) {
+      finish(me)
     }
-    setBusy(true)
-    await complete()
-    setBusy(false)
-    target(introSkip(false))
+    target(introSkip(replay))
   }
-  const leaveRef = useRef(leave)
-  leaveRef.current = leave
 
-  useEffect(() => {
-    if (replay) {
-      return
-    }
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        void leaveRef.current()
-        return true
+  const goBack = () => {
+    const previous = Math.max(0, pageRef.current - 1)
+    pager.current?.scrollTo({ animated: true, x: width * previous })
+    setPage(previous)
+  }
+  const backRef = useRef(goBack)
+  backRef.current = goBack
+
+  useFocusEffect(
+    useCallback(() => {
+      if (replay) {
+        return undefined
       }
-    )
-    return () => subscription.remove()
-  }, [replay])
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (pageRef.current > 0) {
+            backRef.current()
+            return true
+          }
+          // The introduction is the app's root, so back on page one leaves it.
+          BackHandler.exitApp()
+          return true
+        }
+      )
+      return () => subscription.remove()
+    }, [replay])
+  )
 
   const next = () => {
     if (!last) {
@@ -76,7 +87,7 @@ export default function IntroScreen() {
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
       <ScrollView
-        accessibilityLabel="Introduction"
+        accessibilityLabel={`Introduction, page ${page + 1} of ${ONBOARDING_INTRO_PAGES.length}`}
         horizontal
         onMomentumScrollEnd={(event) => {
           setPage(Math.round(event.nativeEvent.contentOffset.x / width))
@@ -86,15 +97,21 @@ export default function IntroScreen() {
         showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
       >
-        {ONBOARDING_INTRO_PAGES.map((introPage) => (
-          <View
-            key={introPage.title}
-            style={{
+        {ONBOARDING_INTRO_PAGES.map((introPage, index) => (
+          <ScrollView
+            accessibilityElementsHidden={index !== page}
+            contentContainerStyle={{
+              flexGrow: 1,
               gap: 16,
               justifyContent: "center",
               paddingHorizontal: 24,
-              width,
+              paddingVertical: 16,
             }}
+            importantForAccessibility={
+              index === page ? "auto" : "no-hide-descendants"
+            }
+            key={introPage.title}
+            style={{ width }}
           >
             <View
               style={{
@@ -110,14 +127,14 @@ export default function IntroScreen() {
             </View>
             <AppText variant="display">{introPage.title}</AppText>
             <AppText tone="muted">{introPage.body}</AppText>
-          </View>
+          </ScrollView>
         ))}
       </ScrollView>
 
       <View style={{ gap: 16, paddingBottom: 12, paddingHorizontal: 20 }}>
         <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
+          accessibilityLabel={`${page + 1} of ${ONBOARDING_INTRO_PAGES.length}`}
+          accessible
           style={{ flexDirection: "row", gap: 8, justifyContent: "center" }}
         >
           {ONBOARDING_INTRO_PAGES.map((introPage, index) => (
@@ -136,16 +153,10 @@ export default function IntroScreen() {
         <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
           <Button
             label={last ? "Get started" : "Next"}
-            loading={busy}
             onPress={next}
             style={{ flex: 1 }}
           />
-          <Button
-            disabled={busy}
-            label="Skip"
-            onPress={() => void leave()}
-            variant="ghost"
-          />
+          <Button label="Skip" onPress={leave} variant="ghost" />
         </View>
       </View>
     </SafeAreaView>

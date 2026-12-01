@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store"
+import type { OnboardingDone } from "@/lib/onboarding"
 import type { Discovery, DiscoveryMode, SignupMode } from "./api"
 import { DiscoveryError, discoverServer, fetchLocalBypassToken } from "./api"
 
@@ -8,6 +9,7 @@ const MODE_KEY = "chipin.signInMode"
 const SIGNUP_KEY = "chipin.signupMode"
 const PROVIDERS_KEY = "chipin.authProviders"
 const PENDING_INVITE_KEY = "chipin.pendingInvite"
+const ONBOARDING_DONE_KEY = "chipin.onboardingDone"
 
 export type SessionPhase = "loading" | "ready" | "needs-sign-in"
 
@@ -15,6 +17,7 @@ export type SessionState = {
   authProviders: string[]
   message: string | null
   notice: string | null
+  onboardingDone: OnboardingDone | null
   origin: string | null
   pendingInvite: string | null
   phase: SessionPhase
@@ -27,6 +30,7 @@ let state: SessionState = {
   authProviders: [],
   message: null,
   notice: null,
+  onboardingDone: null,
   origin: null,
   pendingInvite: null,
   phase: "loading",
@@ -73,8 +77,30 @@ export const persistToken = async (token: string): Promise<void> => {
 }
 
 export const clearToken = async (): Promise<void> => {
+  clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
   update({ token: null })
+}
+
+/** Records that this phone finished the flow for this person on this server. */
+export const markOnboardingDone = (personId: string): void => {
+  const { origin } = state
+  if (origin === null || personId === "") {
+    return
+  }
+  const done: OnboardingDone = { origin, personId }
+  update({ onboardingDone: done })
+  SecureStore.setItemAsync(ONBOARDING_DONE_KEY, JSON.stringify(done)).catch(
+    () => undefined
+  )
+}
+
+export const clearOnboardingDone = (): void => {
+  if (state.onboardingDone === null) {
+    return
+  }
+  update({ onboardingDone: null })
+  SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY).catch(() => undefined)
 }
 
 export const keepPendingInvite = (invite: string): void => {
@@ -102,6 +128,7 @@ export const adoptServer = async (
     ),
     SecureStore.setItemAsync(TOKEN_KEY, token),
   ])
+  clearOnboardingDone()
   update({
     authProviders: discovery.authProviders,
     message: null,
@@ -126,10 +153,12 @@ export const adoptServerForSignIn = async (
       JSON.stringify(discovery.authProviders)
     ),
     SecureStore.deleteItemAsync(TOKEN_KEY),
+    SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY),
   ])
   update({
     authProviders: discovery.authProviders,
     message: null,
+    onboardingDone: null,
     origin,
     phase: "needs-sign-in",
     signIn: discovery.signIn,
@@ -146,10 +175,12 @@ export const clearServer = async (): Promise<void> => {
     SecureStore.deleteItemAsync(SIGNUP_KEY),
     SecureStore.deleteItemAsync(PROVIDERS_KEY),
     SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
+    SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY),
   ])
   update({
     authProviders: [],
     message: null,
+    onboardingDone: null,
     origin: null,
     pendingInvite: null,
     phase: "ready",
@@ -175,6 +206,7 @@ export const markReady = (patch: Partial<SessionState> = {}) => {
 }
 
 export const markAccountDeleted = async (notice: string): Promise<void> => {
+  clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
   update({
     message: null,
@@ -199,6 +231,7 @@ let hydratePromise: Promise<void> | null = null
 type StoredSession = {
   authProviders: string[] | null
   mode: DiscoveryMode | null
+  onboardingDone: OnboardingDone | null
   origin: string | null
   pendingInvite: string | null
   signup: SignupMode
@@ -222,20 +255,60 @@ const readStoredProviders = (value: string | null): string[] | null => {
   }
 }
 
+const readStoredOnboardingDone = (
+  value: string | null
+): OnboardingDone | null => {
+  if (value === null) {
+    return null
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (typeof parsed !== "object" || parsed === null) {
+      return null
+    }
+    const { origin, personId } = parsed as {
+      origin?: unknown
+      personId?: unknown
+    }
+    if (
+      typeof origin === "string" &&
+      origin !== "" &&
+      typeof personId === "string" &&
+      personId !== ""
+    ) {
+      return { origin, personId }
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}
+
 const readStoredSession = async (): Promise<StoredSession> => {
-  const [origin, token, mode, signup, providers, pendingInvite] =
-    await Promise.all([
-      SecureStore.getItemAsync(ORIGIN_KEY),
-      SecureStore.getItemAsync(TOKEN_KEY),
-      SecureStore.getItemAsync(MODE_KEY),
-      SecureStore.getItemAsync(SIGNUP_KEY),
-      SecureStore.getItemAsync(PROVIDERS_KEY),
-      SecureStore.getItemAsync(PENDING_INVITE_KEY),
-    ])
+  const [
+    origin,
+    token,
+    mode,
+    signup,
+    providers,
+    pendingInvite,
+    onboardingDone,
+  ] = await Promise.all([
+    SecureStore.getItemAsync(ORIGIN_KEY),
+    SecureStore.getItemAsync(TOKEN_KEY),
+    SecureStore.getItemAsync(MODE_KEY),
+    SecureStore.getItemAsync(SIGNUP_KEY),
+    SecureStore.getItemAsync(PROVIDERS_KEY),
+    SecureStore.getItemAsync(PENDING_INVITE_KEY),
+    SecureStore.getItemAsync(ONBOARDING_DONE_KEY),
+  ])
 
   return {
     authProviders: readStoredProviders(providers),
     mode: mode === "google" || mode === "local-bypass" ? mode : null,
+    onboardingDone: readStoredOnboardingDone(onboardingDone),
     origin,
     pendingInvite,
     signup: signup === "invited" ? "invited" : "open",
@@ -261,6 +334,10 @@ const hydrate = async (): Promise<void> => {
 
   update({
     authProviders: stored.authProviders ?? [],
+    onboardingDone:
+      stored.onboardingDone?.origin === stored.origin
+        ? stored.onboardingDone
+        : null,
     origin: stored.origin,
     pendingInvite: state.pendingInvite ?? stored.pendingInvite,
     signIn: stored.mode,

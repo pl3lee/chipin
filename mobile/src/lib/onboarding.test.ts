@@ -1,23 +1,32 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   aboutNext,
   aboutPrefill,
   aboutSkip,
-  afterComplete,
   choiceDestination,
   introNext,
   introSkip,
+  inviteReached,
   inviteTokenFromPath,
   needsOnboarding,
-  ONBOARDING_COMPLETE_NOTICE,
   ONBOARDING_INTRO_PAGES,
+  onboardingDoneFor,
+  sendCompletion,
+  shouldShowFlow,
 } from "./onboarding"
 
 const person = (overrides: Record<string, unknown> = {}) => ({
   default_currency: "USD",
+  id: "person-a",
   name: "Ada Lovelace",
   needs_onboarding: true,
+  ...overrides,
+})
+
+const done = (overrides: Record<string, unknown> = {}) => ({
+  origin: "https://chipin.example",
+  personId: "person-a",
   ...overrides,
 })
 
@@ -33,6 +42,14 @@ describe("ONBOARDING_INTRO_PAGES", () => {
       expect(page.body).not.toBe("")
       expect(page.icon).not.toBe("")
     }
+  })
+
+  it("splits, settles up, then explains currencies", () => {
+    expect(ONBOARDING_INTRO_PAGES.map((page) => page.title)).toEqual([
+      "Split anything",
+      "Settle up",
+      "Every currency",
+    ])
   })
 })
 
@@ -52,6 +69,99 @@ describe("needsOnboarding", () => {
   it("does nothing without a person", () => {
     expect(needsOnboarding(undefined)).toBe(false)
     expect(needsOnboarding(null)).toBe(false)
+  })
+})
+
+describe("onboardingDoneFor", () => {
+  it("matches the person who finished on this server", () => {
+    expect(onboardingDoneFor(done(), person(), "https://chipin.example")).toBe(
+      true
+    )
+  })
+
+  it("does not match another person on the same phone", () => {
+    expect(
+      onboardingDoneFor(
+        done(),
+        person({ id: "person-b" }),
+        "https://chipin.example"
+      )
+    ).toBe(false)
+  })
+
+  it("does not match the same person on another server", () => {
+    expect(onboardingDoneFor(done(), person(), "https://other.example")).toBe(
+      false
+    )
+  })
+
+  it("does not match without a record, a person or a server", () => {
+    expect(onboardingDoneFor(null, person(), "https://chipin.example")).toBe(
+      false
+    )
+    expect(onboardingDoneFor(done(), null, "https://chipin.example")).toBe(
+      false
+    )
+    expect(onboardingDoneFor(done(), person(), null)).toBe(false)
+  })
+})
+
+describe("shouldShowFlow", () => {
+  it("shows the flow for an unfinished person with no record", () => {
+    expect(shouldShowFlow(person(), null, "https://chipin.example")).toBe(true)
+  })
+
+  it("keeps an unfinished person out of it once this phone finished", () => {
+    expect(shouldShowFlow(person(), done(), "https://chipin.example")).toBe(
+      false
+    )
+  })
+
+  it("shows the flow to another person who signs in on the same phone", () => {
+    expect(
+      shouldShowFlow(
+        person({ id: "person-b" }),
+        done(),
+        "https://chipin.example"
+      )
+    ).toBe(true)
+  })
+
+  it("never shows the flow to a person the server calls finished", () => {
+    expect(
+      shouldShowFlow(
+        person({ needs_onboarding: false }),
+        null,
+        "https://chipin.example"
+      )
+    ).toBe(false)
+  })
+})
+
+describe("sendCompletion", () => {
+  it("sends once and records the completion the server took", async () => {
+    const send = vi.fn().mockResolvedValue(undefined)
+    const onDone = vi.fn()
+
+    await expect(sendCompletion(send, onDone)).resolves.toBe(true)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the completion for the next start when the phone is offline", async () => {
+    const send = vi.fn().mockRejectedValue(new Error("Network request failed"))
+    const onDone = vi.fn()
+
+    await expect(sendCompletion(send, onDone)).resolves.toBe(false)
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it("answers a refused call instead of throwing", async () => {
+    const send = vi.fn().mockRejectedValue("offline")
+    const onDone = vi.fn()
+
+    await expect(sendCompletion(send, onDone)).resolves.toBe(false)
+    expect(onDone).not.toHaveBeenCalled()
   })
 })
 
@@ -103,10 +213,18 @@ describe("aboutNext", () => {
       path: "/join/tok_123",
     })
   })
+})
 
-  it("takes the same way out when the step is skipped", () => {
-    expect(aboutSkip(null)).toEqual(aboutNext(null))
-    expect(aboutSkip("tok_123")).toEqual(aboutNext("tok_123"))
+describe("aboutSkip", () => {
+  it("finishes the flow without saving for a person with no invite", () => {
+    expect(aboutSkip(null)).toEqual({ kind: "navigate", path: "/(tabs)" })
+  })
+
+  it("hands an invited person to the join screen too", () => {
+    expect(aboutSkip("tok_123")).toEqual({
+      kind: "replace",
+      path: "/join/tok_123",
+    })
   })
 })
 
@@ -127,6 +245,17 @@ describe("choiceDestination", () => {
   })
 })
 
+describe("inviteReached", () => {
+  it("ends the invite on the join screen it names", () => {
+    expect(inviteReached("tok_123", "tok_123")).toBe(true)
+  })
+
+  it("keeps the invite for another join screen or no invite", () => {
+    expect(inviteReached("tok_123", "tok_456")).toBe(false)
+    expect(inviteReached(null, "tok_123")).toBe(false)
+  })
+})
+
 describe("inviteTokenFromPath", () => {
   it("reads the token of a join screen", () => {
     expect(inviteTokenFromPath("/join/tok_123")).toBe("tok_123")
@@ -137,32 +266,5 @@ describe("inviteTokenFromPath", () => {
     expect(inviteTokenFromPath("/join")).toBeNull()
     expect(inviteTokenFromPath("/(tabs)")).toBeNull()
     expect(inviteTokenFromPath("/join/")).toBeNull()
-  })
-})
-
-describe("afterComplete", () => {
-  const target = { kind: "navigate", path: "/(tabs)" } as const
-
-  it("leaves once the server has the completion", () => {
-    expect(afterComplete("choice", true, target)).toEqual({
-      kind: "leave",
-      notice: null,
-      target,
-    })
-  })
-
-  it("keeps a choice on the step so the next tap retries", () => {
-    expect(afterComplete("choice", false, target)).toEqual({
-      kind: "stay",
-      notice: ONBOARDING_COMPLETE_NOTICE,
-    })
-  })
-
-  it("still lets a Skip leave, because the flow returns next launch", () => {
-    expect(afterComplete("skip", false, target)).toEqual({
-      kind: "leave",
-      notice: null,
-      target,
-    })
   })
 })

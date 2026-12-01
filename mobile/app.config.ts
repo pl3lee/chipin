@@ -71,6 +71,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
       package: "app.chipin.mobile",
       predictiveBackGestureEnabled: false,
+      // The window shrinks above the keyboard; forms scroll to their buttons.
+      softwareKeyboardLayoutMode: "resize",
     },
     plugins: [
       "expo-router",

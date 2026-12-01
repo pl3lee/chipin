@@ -50,7 +50,7 @@ is not verified green. The iOS column shows the flows written for both platforms
 | Multiple payers, a note, a comment added and deleted | `22-expense-payers.yaml` | ✅ | ✅ |
 | The no-rate message, a direct conversion undone and restored, its activity | `23-currency-no-rate.yaml` | ✅ | ✅ |
 | Group members: person, placeholder, removal; export of one group | `24-group-members.yaml` | ✅ | ✅ |
-| First run: the introduction, About you, a first group, kill and reopen, Settings replay | `25-onboarding-android.yaml` | ✅ | — |
+| First run: the introduction and its back button, About you and its back button, a first group, kill and reopen, Settings replay | `25-onboarding-android.yaml` | ✅ | — |
 
 On Android, CI builds a release APK for the emulator and runs the flows in four
 shards, so one slow flow does not hold the rest. Every flow runs under a

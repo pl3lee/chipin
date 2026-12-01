@@ -1,34 +1,34 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams } from "expo-router"
 import { useState } from "react"
-import { ScrollView, View } from "react-native"
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { useCompleteOnboarding } from "@/components/onboarding/complete"
 import { FlowBack } from "@/components/onboarding/flow-back"
 import { useTarget } from "@/components/onboarding/target"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
-import { useGetV1Me, usePatchV1Me } from "@/generated/api/client"
+import {
+  getGetV1MeQueryKey,
+  type getV1MeResponse,
+  useGetV1Me,
+  usePatchV1Me,
+} from "@/generated/api/client"
 import type { MeResponseBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { deviceCurrency } from "@/lib/locale-currency"
-import {
-  aboutNext,
-  aboutPrefill,
-  aboutSkip,
-  afterComplete,
-} from "@/lib/onboarding"
+import { aboutNext, aboutPrefill, aboutSkip } from "@/lib/onboarding"
 import {
   MAX_PROFILE_NAME_LENGTH,
   validateProfileName,
 } from "@/lib/settings-profile"
+import { useFinishOnboarding } from "@/session/onboarding"
 import { useTheme } from "@/theme/use-theme"
 
 export default function AboutScreen() {
@@ -57,27 +57,32 @@ export default function AboutScreen() {
         }}
         keyboardShouldPersistTaps="handled"
       >
-        <FlowBack onPress={() => target({ kind: "back" })} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ gap: 20 }}
+        >
+          <FlowBack onPress={() => target({ kind: "back" })} />
 
-        {meQuery.isLoading ? <SkeletonList rows={2} /> : null}
+          {meQuery.isLoading ? <SkeletonList rows={2} /> : null}
 
-        {!meQuery.isLoading && meQuery.error ? (
-          <ErrorNotice
-            message={describeError(meQuery.error)}
-            onRetry={() => void meQuery.refetch()}
-          />
-        ) : null}
+          {!meQuery.isLoading && meQuery.error ? (
+            <ErrorNotice
+              message={describeError(meQuery.error)}
+              onRetry={() => void meQuery.refetch()}
+            />
+          ) : null}
 
-        {me ? <AboutForm invite={invite} key={me.id} me={me} /> : null}
+          {me ? <AboutForm invite={invite} key={me.id} me={me} /> : null}
 
-        {!meQuery.isLoading && me === null && !meQuery.error ? (
-          <EmptyState
-            actionLabel="Go back"
-            body="Sign in again to finish setting up your account."
-            onAction={() => target({ kind: "back" })}
-            title="Your details are not available"
-          />
-        ) : null}
+          {!meQuery.isLoading && me === null && !meQuery.error ? (
+            <EmptyState
+              actionLabel="Go back"
+              body="Sign in again to finish setting up your account."
+              onAction={() => target({ kind: "back" })}
+              title="Your details are not available"
+            />
+          ) : null}
+        </KeyboardAvoidingView>
       </ScrollView>
     </SafeAreaView>
   )
@@ -92,14 +97,14 @@ function AboutForm({
 }) {
   const queryClient = useQueryClient()
   const updateMe = usePatchV1Me()
-  const complete = useCompleteOnboarding()
+  const finish = useFinishOnboarding()
   const target = useTarget()
   const [prefill] = useState(() => aboutPrefill(me, deviceCurrency()))
   const [name, setName] = useState(prefill.name)
   const [currency, setCurrency] = useState(prefill.currency)
   const [nameError, setNameError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const save = async () => {
     const error = validateProfileName(name)
@@ -108,32 +113,29 @@ function AboutForm({
       return
     }
 
-    setBusy(true)
+    setSaving(true)
     setNotice(null)
     try {
-      await updateMe.mutateAsync({
+      const updated = await updateMe.mutateAsync({
         data: { default_currency: currency, name: name.trim() },
       })
-      await queryClient.invalidateQueries()
+      queryClient.setQueryData<getV1MeResponse>(getGetV1MeQueryKey(), updated)
+      void queryClient.invalidateQueries()
+      if (invite !== null) {
+        finish(me)
+      }
       target(aboutNext(invite))
     } catch (caught) {
       setNotice(
         describeError(caught, "Your details were not saved. Try again.")
       )
-    } finally {
-      setBusy(false)
+      setSaving(false)
     }
   }
 
-  const skip = async () => {
-    setBusy(true)
-    setNotice(null)
-    const ok = await complete()
-    setBusy(false)
-    const outcome = afterComplete("skip", ok, aboutSkip(invite))
-    if (outcome.kind === "leave") {
-      target(outcome.target)
-    }
+  const skip = () => {
+    finish(me)
+    target(aboutSkip(invite))
   }
 
   return (
@@ -162,7 +164,7 @@ function AboutForm({
 
       <View style={{ gap: 6 }}>
         <CurrencyPicker
-          disabled={busy}
+          disabled={saving}
           onChange={setCurrency}
           value={currency}
         />
@@ -179,17 +181,12 @@ function AboutForm({
 
       <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
         <Button
-          label={busy ? "Saving…" : "Continue"}
-          loading={busy}
+          label={saving ? "Saving…" : "Continue"}
+          loading={saving}
           onPress={() => void save()}
           style={{ flex: 1 }}
         />
-        <Button
-          disabled={busy}
-          label="Skip"
-          onPress={() => void skip()}
-          variant="ghost"
-        />
+        <Button disabled={saving} label="Skip" onPress={skip} variant="ghost" />
       </View>
     </View>
   )

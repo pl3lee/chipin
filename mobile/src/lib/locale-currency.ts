@@ -1,14 +1,11 @@
 import { CURRENCY_OPTIONS } from "./currencies"
 
-// The currency a region uses day to day. ChipIn offers these codes, so the
-// first-run flow can start on one the person recognises before they pick.
 const REGION_CURRENCY: Record<string, string> = {
   AE: "AED",
   AR: "ARS",
   AT: "EUR",
   AU: "AUD",
   BE: "EUR",
-  BG: "BGN",
   BH: "BHD",
   BR: "BRL",
   CA: "CAD",
@@ -72,42 +69,55 @@ const REGION_CURRENCY: Record<string, string> = {
 
 const offered = new Set(CURRENCY_OPTIONS.map((option) => option.code))
 
-// regionCurrency answers the currency for a two-letter region, or null when
-// ChipIn does not offer one there.
-export const regionCurrency = (region: string): string | null => {
-  const currency = REGION_CURRENCY[region.trim().toUpperCase()]
+// Bulgaria adopts the euro on 1 January 2026.
+const BG_EUR_FROM = Date.UTC(2026, 0, 1)
+
+const currencyOf = (region: string, now: Date): string | undefined => {
+  if (region === "BG") {
+    return now.getTime() >= BG_EUR_FROM ? "EUR" : "BGN"
+  }
+  return REGION_CURRENCY[region]
+}
+
+/** Answers the currency of a two-letter region ChipIn offers, or null. */
+export const regionCurrency = (
+  region: string,
+  now: Date = new Date()
+): string | null => {
+  const currency = currencyOf(region.trim().toUpperCase(), now)
   if (currency === undefined || !offered.has(currency)) {
     return null
   }
   return currency
 }
 
-// localeCurrency reads a BCP 47 tag such as "en-CA" or "sr-Latn-RS": the last
-// two-letter subtag that names a region decides, so the language and the script
-// never stand in for it.
-export const localeCurrency = (locale: string): string | null => {
+/** Reads the region out of a BCP 47 tag such as "en-CA" or "sr-Latn-RS". */
+export const localeCurrency = (
+  locale: string,
+  now: Date = new Date()
+): string | null => {
   const subtags = locale.replace(/_/g, "-").split("-")
   for (let index = subtags.length - 1; index > 0; index -= 1) {
     const subtag = subtags[index] ?? ""
     if (!/^[A-Za-z]{2}$/.test(subtag)) {
       continue
     }
-    const currency = regionCurrency(subtag)
+    const currency = regionCurrency(subtag, now)
     if (currency !== null) {
       return currency
     }
-    // A two-letter subtag that names no region ChipIn knows (a language or a
-    // variant) is the end of the tag, so stop rather than read an earlier one.
     break
   }
   return null
 }
 
-// deviceCurrency reads the phone's own locale. Hermes ships Intl on both
-// platforms, but a build without it leaves the caller on the server's currency.
-export const deviceCurrency = (): string | null => {
+/** Reads the phone's own locale; a build without Intl answers null. */
+export const deviceCurrency = (now: Date = new Date()): string | null => {
   try {
-    return localeCurrency(new Intl.DateTimeFormat().resolvedOptions().locale)
+    return localeCurrency(
+      new Intl.DateTimeFormat().resolvedOptions().locale,
+      now
+    )
   } catch {
     return null
   }

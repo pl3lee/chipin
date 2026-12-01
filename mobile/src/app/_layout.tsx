@@ -93,7 +93,10 @@ function RootNavigator() {
             guard={session.origin !== null && session.token !== null}
           >
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="onboarding" />
+            <Stack.Screen
+              name="onboarding"
+              options={{ gestureEnabled: false }}
+            />
             <Stack.Screen name="convert" options={{ presentation: "modal" }} />
             <Stack.Screen name="conversion/[id]" />
             <Stack.Screen name="conversion/expense/[expenseId]" />

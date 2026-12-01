@@ -19,32 +19,54 @@ tags: [onboarding]
     commands:
       - tapOn: "Continue"
 
-# Step a: the three-page introduction.
+# Step a: the three-page introduction, and the phone's back button walks it.
 - extendedWaitUntil:
     visible: "Split anything"
     timeout: 60000
 - assertVisible: "Log what you paid, choose who shared it, and ChipIn keeps the running balance[.]"
 - tapOn: "Next"
-- assertVisible: "Every currency"
+- assertVisible: "See who owes whom in each group, then record the payment when someone sends it[.]"
 - tapOn: "Next"
-- assertVisible: "Settle up"
+- assertVisible: "Every amount keeps its own currency[.]"
+- back
+- assertVisible: "See who owes whom in each group, then record the payment when someone sends it[.]"
+- tapOn: "Next"
 - tapOn: "Get started"
 
-# Step b: the name and currency the phone already knows.
+# Step b: the name and currency the phone already knows. Back returns to the
+# introduction instead of finishing the flow.
 - extendedWaitUntil:
     visible: "About you"
     timeout: 30000
 - assertVisible: "Dev User"
 - assertVisible: "Default currency"
+- back
+- extendedWaitUntil:
+    visible: "Every amount keeps its own currency[.]"
+    timeout: 30000
+- assertNotVisible: "About you"
+- tapOn: "Get started"
+- extendedWaitUntil:
+    visible: "About you"
+    timeout: 30000
 - tapOn: "Continue"
 
-# Step c: a way into the app.
+# Step c: a way into the app. Back returns to the step before it.
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000
 - assertVisible: "Create a group"
 - assertVisible: "Add a friend"
 - assertVisible: "Look around"
+- back
+- extendedWaitUntil:
+    visible: "About you"
+    timeout: 30000
+- assertNotVisible: "Start with something"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Start with something"
+    timeout: 30000
 - tapOn: "Create a group"
 - extendedWaitUntil:
     visible: "New group"

@@ -1,20 +1,20 @@
 import { Ionicons } from "@expo/vector-icons"
-import { useState } from "react"
 import type { StyleProp, ViewStyle } from "react-native"
 import { Pressable, ScrollView, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
-import { useCompleteOnboarding } from "@/components/onboarding/complete"
 import { FlowBack } from "@/components/onboarding/flow-back"
 import { useTarget } from "@/components/onboarding/target"
 import { AppText } from "@/components/text"
+import { useGetV1Me } from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
 import {
-  afterComplete,
   choiceDestination,
   introSkip,
   type OnboardingChoice,
 } from "@/lib/onboarding"
+import { useFinishOnboarding } from "@/session/onboarding"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -46,35 +46,19 @@ const CHOICES: readonly {
 
 export default function StartScreen() {
   const { colors } = useTheme()
-  const complete = useCompleteOnboarding()
+  const meQuery = useGetV1Me()
+  const me = successData(meQuery.data?.data)
+  const finish = useFinishOnboarding()
   const target = useTarget()
-  const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
 
-  // Every tap asks the server to finish the flow again, so a choice that failed
-  // to reach it is simply a tap to retry.
-  const choose = async (choice: OnboardingChoice) => {
-    setBusy(true)
-    setNotice(null)
-    const ok = await complete()
-    setBusy(false)
-    const outcome = afterComplete("choice", ok, choiceDestination(choice))
-    if (outcome.kind === "leave") {
-      target(outcome.target)
-      return
-    }
-    setNotice(outcome.notice)
+  const choose = (choice: OnboardingChoice) => {
+    finish(me)
+    target(choiceDestination(choice))
   }
 
-  const skip = async () => {
-    setBusy(true)
-    setNotice(null)
-    const ok = await complete()
-    setBusy(false)
-    const outcome = afterComplete("skip", ok, introSkip(false))
-    if (outcome.kind === "leave") {
-      target(outcome.target)
-    }
+  const skip = () => {
+    finish(me)
+    target(introSkip(false))
   }
 
   return (
@@ -104,33 +88,15 @@ export default function StartScreen() {
           {CHOICES.map((choice) => (
             <ChoiceRow
               body={choice.body}
-              disabled={busy}
               icon={choice.icon}
               key={choice.value}
               label={choice.label}
-              onPress={() => void choose(choice.value)}
+              onPress={() => choose(choice.value)}
             />
           ))}
         </View>
 
-        {busy ? (
-          <AppText role="status" tone="muted" variant="small">
-            Opening ChipIn...
-          </AppText>
-        ) : null}
-
-        {notice ? (
-          <AppText role="alert" tone="owe" variant="small">
-            {notice}
-          </AppText>
-        ) : null}
-
-        <Button
-          disabled={busy}
-          label="Skip"
-          onPress={() => void skip()}
-          variant="ghost"
-        />
+        <Button label="Skip" onPress={skip} variant="ghost" />
       </ScrollView>
     </SafeAreaView>
   )
@@ -138,13 +104,11 @@ export default function StartScreen() {
 
 function ChoiceRow({
   body,
-  disabled,
   icon,
   label,
   onPress,
 }: {
   body: string
-  disabled: boolean
   icon: "compass-outline" | "people-outline" | "person-add-outline"
   label: string
   onPress: () => void
@@ -167,13 +131,8 @@ function ChoiceRow({
     <Pressable
       accessibilityHint={body}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        style,
-        { opacity: pressed || disabled ? 0.7 : 1 },
-      ]}
+      style={({ pressed }) => [style, { opacity: pressed ? 0.7 : 1 }]}
     >
       <View
         style={{

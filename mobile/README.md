@@ -31,10 +31,11 @@ app remembers the address. It covers the same product as the web app in `web/`.
 - **Activity** — the feed grouped by day with unread state and count, mark read or
   mark all read, and a tap opens the expense, group or person behind the entry.
 - **First run** — an introduction of three pages, then the name and default currency with the
-  phone's currency already chosen, then a first group, a first friend, or a look around. Skip
-  finishes it, a completion that fails leaves the step usable and retries on the next tap, and the
-  flow is offered again at the next launch. Settings keeps **Show introduction** to play the
-  introduction again.
+  phone's currency already chosen, then a first group, a first friend, or a look around. The phone's
+  back button walks the pager back and leaves the app from its first page. Leaving the flow records
+  the completion on the device and sends it in the background, and a call that did not get through
+  is sent again at the next start. Settings keeps **Show introduction** to play the introduction
+  again.
 - **Settings** — profile (name and default currency), recurring schedules,
   Splitwise CSV import with a person mapping step, CSV export through the share
   sheet, agent connections (create, rename and revoke API keys) with MCP snippets,
@@ -54,6 +55,10 @@ deliberate exceptions:
   `/welcome`, so web's Settings has no such row: there is no introduction to replay. The app also
   starts the default currency on the phone's locale, which a page served by the server does not
   read for a signed-in person.
+- **Leaving a half-finished flow without the server** — the app keeps the completion in SecureStore
+  under the person's id and sends it at the next start; web lets that person into `/app` through an
+  HttpOnly cookie and retries the call at the next page load. The two stores are the clients' own,
+  so neither form is shared.
 - **Theme switch** — web only. The app follows the system light or dark setting.
 - **Group charts** — web only. The app shows a category list, because it has no chart
   library.

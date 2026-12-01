@@ -116,6 +116,7 @@ export const createSessionActions = ({
 
     if (discovery.signIn === "local-bypass") {
       const token = await fetchLocalBypassToken(origin)
+      queryClient.clear()
       await adoptServer(origin, server, token)
       return
     }
@@ -124,6 +125,7 @@ export const createSessionActions = ({
   }
 
   const continueLocal = async () => {
+    queryClient.clear()
     await bootstrapLocalSession(requireOrigin())
   }
 
@@ -134,6 +136,7 @@ export const createSessionActions = ({
       const discovery = await discoverServer(origin)
       if (discovery.signIn === "local-bypass") {
         const token = await fetchLocalBypassToken(origin)
+        queryClient.clear()
         await adoptServer(origin, discovery, token)
         return
       }
