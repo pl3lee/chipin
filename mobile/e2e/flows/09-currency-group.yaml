@@ -200,13 +200,13 @@ tags: [currency]
     visible: "Remove Conversions filter"
     timeout: 20000
 - runFlow:
-    file: ../subflows/no-row.yaml
-    env:
-      ROW: "expense-row"
-      NAME: "Household supplies"
-- runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "expense-row"
       NAME: "Converted to USD"
       VALUE: ".* · Maple Street"
+- runFlow:
+    file: ../subflows/no-row.yaml
+    env:
+      ROW: "expense-row"
+      NAME: "Household supplies"
