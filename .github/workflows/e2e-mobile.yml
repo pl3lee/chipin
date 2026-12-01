@@ -107,7 +107,7 @@ jobs:
             echo "base_dir = $GITHUB_WORKSPACE"
             echo "hash_dir = false"
             echo "compiler_check = content"
-            echo "max_size = 1G"
+            echo "max_size = 700M"
           } >> "$RUNNER_TEMP/ccache.conf"
           echo "CCACHE_CONFIGPATH=$RUNNER_TEMP/ccache.conf" >> "$GITHUB_ENV"
           # https://github.com/react/react-native/issues/55381
