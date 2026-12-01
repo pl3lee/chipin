@@ -208,6 +208,18 @@ func runReset(args []string) {
 	}
 
 	printPlan(plan, *yes)
+
+	if *yes {
+		deleteReceipts(ctx, receiptstore.NewReceiptStore(cfg.UploadDir), plan.ReceiptPaths)
+	}
+}
+
+func deleteReceipts(ctx context.Context, receipts *receiptstore.ReceiptStoreImpl, paths []string) {
+	for _, path := range paths {
+		if err := receipts.Delete(ctx, path); err != nil {
+			log.Printf("delete receipt %s: %v", path, err)
+		}
+	}
 }
 
 func printPlan(plan reviewaccountrepo.ResetPlan, applied bool) {
@@ -234,6 +246,9 @@ func printPlan(plan reviewaccountrepo.ResetPlan, applied bool) {
 		fmt.Printf("    %s\n", id)
 	}
 	fmt.Printf("  %d activities about them\n", plan.Activities)
+	fmt.Printf("  %d api keys\n", plan.APIKeys)
+	fmt.Printf("  %d agent registrations\n", plan.AgentRegistrations)
+	fmt.Printf("  %d receipt files\n", len(plan.ReceiptPaths))
 
 	if !applied {
 		fmt.Println("Nothing was deleted. Run again with --yes to delete it.")

@@ -147,11 +147,14 @@ type ResetDirectExpense struct {
 }
 
 type ResetPlan struct {
-	Groups            []ResetGroup
-	DirectExpenses    []ResetDirectExpense
-	DirectConversions []uuid.UUID
-	PlaceholderIDs    []uuid.UUID
-	Activities        int
+	Groups             []ResetGroup
+	DirectExpenses     []ResetDirectExpense
+	DirectConversions  []uuid.UUID
+	PlaceholderIDs     []uuid.UUID
+	ReceiptPaths       []string
+	Activities         int
+	APIKeys            int
+	AgentRegistrations int
 }
 
 // ResetRefusal is the reason a reset deletes nothing: something it would delete
@@ -309,11 +312,23 @@ func (r *RepositoryImpl) Reset(ctx context.Context, input ResetInput) (ResetPlan
 		}
 	}
 
-	activities, err := deletePlanned(ctx, queries, person.ID, plan)
+	receipts, err := queries.ListReceiptPathsForReset(ctx, sqlc.ListReceiptPathsForResetParams{
+		GroupIds:      groupIDs,
+		ExpenseIds:    expenseIDs,
+		ConversionIds: conversionIDs,
+	})
 	if err != nil {
+		return ResetPlan{}, fmt.Errorf("list review receipts: %w", err)
+	}
+	for _, path := range receipts {
+		if path.String != "" {
+			plan.ReceiptPaths = append(plan.ReceiptPaths, path.String)
+		}
+	}
+
+	if err := deletePlanned(ctx, queries, person.ID, &plan); err != nil {
 		return ResetPlan{}, err
 	}
-	plan.Activities = activities
 
 	if !input.Apply {
 		return plan, nil
@@ -328,17 +343,17 @@ func (r *RepositoryImpl) Reset(ctx context.Context, input ResetInput) (ResetPlan
 
 // deletePlanned deletes what the plan lists and rolls back when a row it decided
 // to delete no longer matches.
-func deletePlanned(ctx context.Context, queries *sqlc.Queries, personID uuid.UUID, plan ResetPlan) (int, error) {
+func deletePlanned(ctx context.Context, queries *sqlc.Queries, personID uuid.UUID, plan *ResetPlan) error {
 	if len(plan.Groups) > 0 {
 		deleted, err := queries.DeleteGroupsForReset(ctx, sqlc.DeleteGroupsForResetParams{
 			GroupIds: pgtypeUUIDs(resetGroupIDs(plan.Groups)),
 			UserID:   pgtypeUUID(personID),
 		})
 		if err != nil {
-			return 0, fmt.Errorf("delete review groups: %w", err)
+			return fmt.Errorf("delete review groups: %w", err)
 		}
 		if len(deleted) != len(plan.Groups) {
-			return 0, fmt.Errorf("delete review groups: planned %d, deleted %d; nothing was deleted", len(plan.Groups), len(deleted))
+			return fmt.Errorf("delete review groups: planned %d, deleted %d; nothing was deleted", len(plan.Groups), len(deleted))
 		}
 	}
 	if len(plan.DirectExpenses) > 0 {
@@ -347,10 +362,10 @@ func deletePlanned(ctx context.Context, queries *sqlc.Queries, personID uuid.UUI
 			UserID:     pgtypeUUID(personID),
 		})
 		if err != nil {
-			return 0, fmt.Errorf("delete review direct expenses: %w", err)
+			return fmt.Errorf("delete review direct expenses: %w", err)
 		}
 		if len(deleted) != len(plan.DirectExpenses) {
-			return 0, fmt.Errorf("delete review direct expenses: planned %d, deleted %d; nothing was deleted", len(plan.DirectExpenses), len(deleted))
+			return fmt.Errorf("delete review direct expenses: planned %d, deleted %d; nothing was deleted", len(plan.DirectExpenses), len(deleted))
 		}
 	}
 	if len(plan.DirectConversions) > 0 {
@@ -359,33 +374,57 @@ func deletePlanned(ctx context.Context, queries *sqlc.Queries, personID uuid.UUI
 			UserID:        pgtypeUUID(personID),
 		})
 		if err != nil {
-			return 0, fmt.Errorf("delete review direct conversions: %w", err)
+			return fmt.Errorf("delete review direct conversions: %w", err)
 		}
 		if len(deleted) != len(plan.DirectConversions) {
-			return 0, fmt.Errorf("delete review direct conversions: planned %d, deleted %d; nothing was deleted", len(plan.DirectConversions), len(deleted))
+			return fmt.Errorf("delete review direct conversions: planned %d, deleted %d; nothing was deleted", len(plan.DirectConversions), len(deleted))
 		}
 	}
-	activities := 0
+	apiKeys, err := queries.DeleteAPIKeysForPerson(ctx, pgtypeUUID(personID))
+	if err != nil {
+		return fmt.Errorf("delete review api keys: %w", err)
+	}
+	plan.APIKeys = len(apiKeys)
+
+	registrations, err := queries.DeleteAgentRegistrationsForPerson(ctx, pgtypeUUID(personID))
+	if err != nil {
+		return fmt.Errorf("delete review agent registrations: %w", err)
+	}
+	plan.AgentRegistrations = len(registrations)
+
 	if len(plan.PlaceholderIDs) > 0 {
 		deletedActivities, err := queries.DeleteActivitiesForPeople(ctx, pgtypeUUIDs(plan.PlaceholderIDs))
 		if err != nil {
-			return 0, fmt.Errorf("delete review activities: %w", err)
+			return fmt.Errorf("delete review activities: %w", err)
 		}
-		activities = len(deletedActivities)
+		plan.Activities = len(deletedActivities)
 
 		deleted, err := queries.DeletePlaceholdersForReset(ctx, sqlc.DeletePlaceholdersForResetParams{
 			PlaceholderIds: pgtypeUUIDs(plan.PlaceholderIDs),
 			UserID:         pgtypeUUID(personID),
 		})
 		if err != nil {
-			return 0, fmt.Errorf("delete review placeholders: %w", err)
+			return fmt.Errorf("delete review placeholders: %w", err)
 		}
 		if len(deleted) != len(plan.PlaceholderIDs) {
-			return 0, fmt.Errorf("delete review placeholders: planned %d, deleted %d; nothing was deleted", len(plan.PlaceholderIDs), len(deleted))
+			return fmt.Errorf("delete review placeholders: planned %d, deleted %d; nothing was deleted", len(plan.PlaceholderIDs), len(deleted))
 		}
 	}
 
-	return activities, nil
+	remaining, err := queries.ListRemainingReferences(ctx, pgtypeUUID(personID))
+	if err != nil {
+		return fmt.Errorf("list remaining review data: %w", err)
+	}
+	if len(remaining) > 0 {
+		left := make([]string, 0, len(remaining))
+		for _, row := range remaining {
+			left = append(left, fmt.Sprintf("%s=%d", row.Kind, row.Total))
+		}
+
+		return fmt.Errorf("the reset would leave data behind (%s); nothing was deleted", strings.Join(left, ", "))
+	}
+
+	return nil
 }
 
 func resetGroupIDs(groups []ResetGroup) []uuid.UUID {

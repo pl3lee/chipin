@@ -57,12 +57,14 @@ JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = sqlc.arg('user_id')
 ORDER BY g.name, g.id;
 
 -- name: LockCreatedPlaceholders :many
+-- FOR UPDATE, not FOR NO KEY UPDATE: a new identity or friendship takes FOR
+-- KEY SHARE on the placeholder, which a weaker lock lets through.
 SELECT u.id
 FROM users u
 WHERE u.created_by_user_id = sqlc.arg('user_id')::uuid
   AND u.id <> sqlc.arg('user_id')::uuid
 ORDER BY u.id
-FOR NO KEY UPDATE;
+FOR UPDATE;
 
 -- name: LockDirectExpensesForReset :many
 SELECT e.id
@@ -136,7 +138,6 @@ SELECT cc.id,
        ) AS own_placeholders_only
 FROM currency_conversions cc
 WHERE cc.group_id IS NULL
-  AND cc.deleted_at IS NULL
   AND (cc.person_low_id = sqlc.arg('user_id')::uuid OR cc.person_high_id = sqlc.arg('user_id')::uuid)
 ORDER BY cc.id;
 
@@ -310,6 +311,83 @@ WHERE cc.id = ANY(sqlc.arg('conversion_ids')::uuid[])
         )
   )
 RETURNING cc.id;
+
+-- name: ListReceiptPathsForReset :many
+SELECT e.receipt_path
+FROM expenses e
+WHERE e.receipt_path IS NOT NULL
+  AND (
+      e.group_id = ANY(sqlc.arg('group_ids')::uuid[])
+      OR e.id = ANY(sqlc.arg('expense_ids')::uuid[])
+      OR e.conversion_id = ANY(sqlc.arg('conversion_ids')::uuid[])
+  )
+ORDER BY e.receipt_path;
+
+-- name: DeleteAPIKeysForPerson :many
+DELETE FROM api_keys k
+WHERE k.user_id = sqlc.arg('user_id')::uuid
+RETURNING k.id;
+
+-- name: DeleteAgentRegistrationsForPerson :many
+DELETE FROM agent_registrations r
+WHERE r.claimed_by_user_id = sqlc.arg('user_id')::uuid
+RETURNING r.id;
+
+-- name: ListRemainingReferences :many
+-- What a committed reset would leave behind, so it can refuse instead.
+SELECT kind, total FROM (
+    SELECT 'groups' AS kind, count(*) AS total
+    FROM groups g
+    WHERE g.created_by_user_id = sqlc.arg('user_id')::uuid
+       OR EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = g.id AND gm.user_id = sqlc.arg('user_id')::uuid)
+    UNION ALL
+    SELECT 'placeholders', count(*)
+    FROM users u
+    WHERE u.created_by_user_id = sqlc.arg('user_id')::uuid
+      AND u.id <> sqlc.arg('user_id')::uuid
+      AND u.deleted_at IS NULL
+    UNION ALL
+    SELECT 'expenses', count(*)
+    FROM expenses e
+    WHERE e.created_by_user_id = sqlc.arg('user_id')::uuid
+       OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = sqlc.arg('user_id')::uuid)
+       OR EXISTS (SELECT 1 FROM expense_shares s WHERE s.expense_id = e.id AND s.user_id = sqlc.arg('user_id')::uuid)
+       OR EXISTS (
+           SELECT 1 FROM expense_item_assignees a
+           JOIN expense_items i ON i.id = a.item_id
+           WHERE i.expense_id = e.id AND a.user_id = sqlc.arg('user_id')::uuid
+       )
+       OR EXISTS (SELECT 1 FROM expense_comments c WHERE c.expense_id = e.id AND c.user_id = sqlc.arg('user_id')::uuid)
+    UNION ALL
+    SELECT 'currency_conversions', count(*)
+    FROM currency_conversions cc
+    WHERE cc.created_by_user_id = sqlc.arg('user_id')::uuid
+       OR cc.person_low_id = sqlc.arg('user_id')::uuid
+       OR cc.person_high_id = sqlc.arg('user_id')::uuid
+    UNION ALL
+    SELECT 'friendships', count(*)
+    FROM friendships f
+    WHERE f.user_low_id = sqlc.arg('user_id')::uuid OR f.user_high_id = sqlc.arg('user_id')::uuid
+    UNION ALL
+    SELECT 'recurring_schedules', count(*)
+    FROM recurring_schedules rs
+    WHERE rs.created_by_user_id = sqlc.arg('user_id')::uuid
+    UNION ALL
+    SELECT 'activities', count(*)
+    FROM activities a
+    WHERE a.actor_user_id = sqlc.arg('user_id')::uuid
+       OR EXISTS (SELECT 1 FROM activity_recipients ar WHERE ar.activity_id = a.id AND ar.user_id = sqlc.arg('user_id')::uuid)
+    UNION ALL
+    SELECT 'api_keys', count(*)
+    FROM api_keys k
+    WHERE k.user_id = sqlc.arg('user_id')::uuid
+    UNION ALL
+    SELECT 'agent_registrations', count(*)
+    FROM agent_registrations r
+    WHERE r.claimed_by_user_id = sqlc.arg('user_id')::uuid
+) remaining
+WHERE total > 0
+ORDER BY kind;
 
 -- name: DeleteActivitiesForPeople :many
 DELETE FROM activities a

@@ -11,6 +11,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteAPIKeysForPerson = `-- name: DeleteAPIKeysForPerson :many
+DELETE FROM api_keys k
+WHERE k.user_id = $1::uuid
+RETURNING k.id
+`
+
+func (q *Queries) DeleteAPIKeysForPerson(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteAPIKeysForPerson, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteActivitiesForPeople = `-- name: DeleteActivitiesForPeople :many
 DELETE FROM activities a
 WHERE a.actor_user_id = ANY($1::uuid[])
@@ -23,6 +49,32 @@ RETURNING a.id
 
 func (q *Queries) DeleteActivitiesForPeople(ctx context.Context, userIds []pgtype.UUID) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteActivitiesForPeople, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteAgentRegistrationsForPerson = `-- name: DeleteAgentRegistrationsForPerson :many
+DELETE FROM agent_registrations r
+WHERE r.claimed_by_user_id = $1::uuid
+RETURNING r.id
+`
+
+func (q *Queries) DeleteAgentRegistrationsForPerson(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteAgentRegistrationsForPerson, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -328,7 +380,6 @@ SELECT cc.id,
        ) AS own_placeholders_only
 FROM currency_conversions cc
 WHERE cc.group_id IS NULL
-  AND cc.deleted_at IS NULL
   AND (cc.person_low_id = $1::uuid OR cc.person_high_id = $1::uuid)
 ORDER BY cc.id
 `
@@ -544,6 +595,126 @@ func (q *Queries) ListPlaceholdersWithOutsiderRows(ctx context.Context, arg List
 	return items, nil
 }
 
+const listReceiptPathsForReset = `-- name: ListReceiptPathsForReset :many
+SELECT e.receipt_path
+FROM expenses e
+WHERE e.receipt_path IS NOT NULL
+  AND (
+      e.group_id = ANY($1::uuid[])
+      OR e.id = ANY($2::uuid[])
+      OR e.conversion_id = ANY($3::uuid[])
+  )
+ORDER BY e.receipt_path
+`
+
+type ListReceiptPathsForResetParams struct {
+	GroupIds      []pgtype.UUID `json:"group_ids"`
+	ExpenseIds    []pgtype.UUID `json:"expense_ids"`
+	ConversionIds []pgtype.UUID `json:"conversion_ids"`
+}
+
+func (q *Queries) ListReceiptPathsForReset(ctx context.Context, arg ListReceiptPathsForResetParams) ([]pgtype.Text, error) {
+	rows, err := q.db.Query(ctx, listReceiptPathsForReset, arg.GroupIds, arg.ExpenseIds, arg.ConversionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.Text{}
+	for rows.Next() {
+		var receipt_path pgtype.Text
+		if err := rows.Scan(&receipt_path); err != nil {
+			return nil, err
+		}
+		items = append(items, receipt_path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRemainingReferences = `-- name: ListRemainingReferences :many
+SELECT kind, total FROM (
+    SELECT 'groups' AS kind, count(*) AS total
+    FROM groups g
+    WHERE g.created_by_user_id = $1::uuid
+       OR EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = g.id AND gm.user_id = $1::uuid)
+    UNION ALL
+    SELECT 'placeholders', count(*)
+    FROM users u
+    WHERE u.created_by_user_id = $1::uuid
+      AND u.id <> $1::uuid
+      AND u.deleted_at IS NULL
+    UNION ALL
+    SELECT 'expenses', count(*)
+    FROM expenses e
+    WHERE e.created_by_user_id = $1::uuid
+       OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = $1::uuid)
+       OR EXISTS (SELECT 1 FROM expense_shares s WHERE s.expense_id = e.id AND s.user_id = $1::uuid)
+       OR EXISTS (
+           SELECT 1 FROM expense_item_assignees a
+           JOIN expense_items i ON i.id = a.item_id
+           WHERE i.expense_id = e.id AND a.user_id = $1::uuid
+       )
+       OR EXISTS (SELECT 1 FROM expense_comments c WHERE c.expense_id = e.id AND c.user_id = $1::uuid)
+    UNION ALL
+    SELECT 'currency_conversions', count(*)
+    FROM currency_conversions cc
+    WHERE cc.created_by_user_id = $1::uuid
+       OR cc.person_low_id = $1::uuid
+       OR cc.person_high_id = $1::uuid
+    UNION ALL
+    SELECT 'friendships', count(*)
+    FROM friendships f
+    WHERE f.user_low_id = $1::uuid OR f.user_high_id = $1::uuid
+    UNION ALL
+    SELECT 'recurring_schedules', count(*)
+    FROM recurring_schedules rs
+    WHERE rs.created_by_user_id = $1::uuid
+    UNION ALL
+    SELECT 'activities', count(*)
+    FROM activities a
+    WHERE a.actor_user_id = $1::uuid
+       OR EXISTS (SELECT 1 FROM activity_recipients ar WHERE ar.activity_id = a.id AND ar.user_id = $1::uuid)
+    UNION ALL
+    SELECT 'api_keys', count(*)
+    FROM api_keys k
+    WHERE k.user_id = $1::uuid
+    UNION ALL
+    SELECT 'agent_registrations', count(*)
+    FROM agent_registrations r
+    WHERE r.claimed_by_user_id = $1::uuid
+) remaining
+WHERE total > 0
+ORDER BY kind
+`
+
+type ListRemainingReferencesRow struct {
+	Kind  string `json:"kind"`
+	Total int64  `json:"total"`
+}
+
+// What a committed reset would leave behind, so it can refuse instead.
+func (q *Queries) ListRemainingReferences(ctx context.Context, userID pgtype.UUID) ([]ListRemainingReferencesRow, error) {
+	rows, err := q.db.Query(ctx, listRemainingReferences, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRemainingReferencesRow{}
+	for rows.Next() {
+		var i ListRemainingReferencesRow
+		if err := rows.Scan(&i.Kind, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listResettablePlaceholders = `-- name: ListResettablePlaceholders :many
 SELECT u.id
 FROM users u
@@ -638,9 +809,11 @@ FROM users u
 WHERE u.created_by_user_id = $1::uuid
   AND u.id <> $1::uuid
 ORDER BY u.id
-FOR NO KEY UPDATE
+FOR UPDATE
 `
 
+// FOR UPDATE, not FOR NO KEY UPDATE: a new identity or friendship takes FOR
+// KEY SHARE on the placeholder, which a weaker lock lets through.
 func (q *Queries) LockCreatedPlaceholders(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, lockCreatedPlaceholders, userID)
 	if err != nil {
