@@ -74,6 +74,16 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool)
 		return fmt.Errorf("resolve local bypass user: %w", err)
 	}
 
+	// The seeded person has data to look at, so the first-run flow never stands
+	// between a developer and the sample ledger.
+	if dev.NeedsOnboarding() {
+		completed, completeErr := userRepository.CompleteOnboarding(ctx, domainuser.User{ID: dev.ID, UpdatedAt: time.Now().UTC()})
+		if completeErr != nil {
+			return fmt.Errorf("complete the dev person's onboarding: %w", completeErr)
+		}
+		dev = completed
+	}
+
 	if reset {
 		if err := resetDevData(ctx, pool, dev.ID); err != nil {
 			return err

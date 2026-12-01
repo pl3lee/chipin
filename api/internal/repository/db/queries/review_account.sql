@@ -2,7 +2,8 @@
 
 -- name: GetReviewPersonBySubject :one
 SELECT u.id, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
+       u.created_by_user_id, u.created_at, u.updated_at, u.onboarded_at,
+       u.deleted_at,
        TRUE AS has_identity
 FROM sign_in_identities si
 JOIN users u ON u.id = si.user_id

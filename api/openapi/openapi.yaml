@@ -1581,6 +1581,8 @@ components:
           type: boolean
         name:
           type: string
+        needs_onboarding:
+          type: boolean
       required:
         - id
         - name
@@ -1589,6 +1591,7 @@ components:
         - is_placeholder
         - is_deleted
         - default_currency
+        - needs_onboarding
       type: object
     MemberBalancesBody:
       additionalProperties: false
@@ -2119,6 +2122,8 @@ components:
           type: string
         name:
           type: string
+        needs_onboarding:
+          type: boolean
       required:
         - email
         - name
@@ -4863,6 +4868,7 @@ paths:
                     id: 019d37b7-0001-7aaa-8aaa-000000000001
                     is_placeholder: false
                     name: Alex Rivera
+                    needs_onboarding: false
               schema:
                 $ref: "#/components/schemas/MeResponseBody"
           description: OK
@@ -4912,6 +4918,7 @@ paths:
                     id: 019d37b7-0001-7aaa-8aaa-000000000001
                     is_placeholder: false
                     name: Alex Rivera
+                    needs_onboarding: false
               schema:
                 $ref: "#/components/schemas/MeResponseBody"
           description: OK
@@ -4922,6 +4929,28 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Patch v1 me
+  /v1/me/onboarding/complete:
+    post:
+      parameters:
+        - example: Bearer chs_session_example
+          in: header
+          name: Authorization
+          schema:
+            type: string
+        - example: cik_live_example
+          in: header
+          name: X-API-Key
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
   /v1/payments:
     post:
       operationId: post-v1-payments

@@ -52,6 +52,72 @@ func (_m *UserRepositoryMock) EXPECT() *UserRepositoryMock_Expecter {
 	return &UserRepositoryMock_Expecter{mock: &_m.Mock}
 }
 
+// CompleteOnboarding provides a mock function for the type UserRepositoryMock
+func (_mock *UserRepositoryMock) CompleteOnboarding(ctx context.Context, input user.User) (user.User, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CompleteOnboarding")
+	}
+
+	var r0 user.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) (user.User, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) user.User); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(user.User)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, user.User) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// UserRepositoryMock_CompleteOnboarding_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CompleteOnboarding'
+type UserRepositoryMock_CompleteOnboarding_Call struct {
+	*mock.Call
+}
+
+// CompleteOnboarding is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input user.User
+func (_e *UserRepositoryMock_Expecter) CompleteOnboarding(ctx any, input any) *UserRepositoryMock_CompleteOnboarding_Call {
+	return &UserRepositoryMock_CompleteOnboarding_Call{Call: _e.mock.On("CompleteOnboarding", ctx, input)}
+}
+
+func (_c *UserRepositoryMock_CompleteOnboarding_Call) Run(run func(ctx context.Context, input user.User)) *UserRepositoryMock_CompleteOnboarding_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 user.User
+		if args[1] != nil {
+			arg1 = args[1].(user.User)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *UserRepositoryMock_CompleteOnboarding_Call) Return(user1 user.User, err error) *UserRepositoryMock_CompleteOnboarding_Call {
+	_c.Call.Return(user1, err)
+	return _c
+}
+
+func (_c *UserRepositoryMock_CompleteOnboarding_Call) RunAndReturn(run func(ctx context.Context, input user.User) (user.User, error)) *UserRepositoryMock_CompleteOnboarding_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetUserByEmail provides a mock function for the type UserRepositoryMock
 func (_mock *UserRepositoryMock) GetUserByEmail(ctx context.Context, input user.User) (user.User, error) {
 	ret := _mock.Called(ctx, input)
@@ -180,6 +246,63 @@ func (_c *UserRepositoryMock_GetUserByID_Call) Return(user1 user.User, err error
 }
 
 func (_c *UserRepositoryMock_GetUserByID_Call) RunAndReturn(run func(ctx context.Context, input user.User) (user.User, error)) *UserRepositoryMock_GetUserByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ResetOnboarding provides a mock function for the type UserRepositoryMock
+func (_mock *UserRepositoryMock) ResetOnboarding(ctx context.Context, input user.User) error {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ResetOnboarding")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, user.User) error); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// UserRepositoryMock_ResetOnboarding_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResetOnboarding'
+type UserRepositoryMock_ResetOnboarding_Call struct {
+	*mock.Call
+}
+
+// ResetOnboarding is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input user.User
+func (_e *UserRepositoryMock_Expecter) ResetOnboarding(ctx any, input any) *UserRepositoryMock_ResetOnboarding_Call {
+	return &UserRepositoryMock_ResetOnboarding_Call{Call: _e.mock.On("ResetOnboarding", ctx, input)}
+}
+
+func (_c *UserRepositoryMock_ResetOnboarding_Call) Run(run func(ctx context.Context, input user.User)) *UserRepositoryMock_ResetOnboarding_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 user.User
+		if args[1] != nil {
+			arg1 = args[1].(user.User)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *UserRepositoryMock_ResetOnboarding_Call) Return(err error) *UserRepositoryMock_ResetOnboarding_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *UserRepositoryMock_ResetOnboarding_Call) RunAndReturn(run func(ctx context.Context, input user.User) error) *UserRepositoryMock_ResetOnboarding_Call {
 	_c.Call.Return(run)
 	return _c
 }

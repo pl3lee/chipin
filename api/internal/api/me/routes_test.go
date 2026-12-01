@@ -47,6 +47,7 @@ func TestMeRoutes_Me(t *testing.T) {
 		AvatarURL:       "",
 		IsPlaceholder:   false,
 		DefaultCurrency: "USD",
+		NeedsOnboarding: true,
 	}, body))
 }
 
@@ -72,6 +73,7 @@ func TestMeRoutes_PlaceholderHasNoEmail(t *testing.T) {
 		AvatarURL:       "",
 		IsPlaceholder:   true,
 		DefaultCurrency: "USD",
+		NeedsOnboarding: true,
 	}, body))
 }
 
@@ -117,6 +119,66 @@ func TestMeRoutes_UpdateMe(t *testing.T) {
 		AvatarURL:       "",
 		IsPlaceholder:   false,
 		DefaultCurrency: "EUR",
+		NeedsOnboarding: true,
+	}, body))
+}
+
+func TestMeRoutes_CompleteOnboarding(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.MustParse("0195df03-b401-7000-8000-000000006021")
+	authSvc := sharedapi.NewAuthServiceMock(t)
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
+		User: domainuser.User{ID: userID, HasIdentity: true},
+	}, nil)
+	authSvc.EXPECT().CompleteOnboarding(mock.Anything, authservice.CompleteOnboardingInput{UserID: userID}).Return(authservice.CompleteOnboardingOutput{
+		User: domainuser.User{ID: userID, HasIdentity: true},
+	}, nil)
+
+	handler := newMeHandler(t, authSvc, nil)
+
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/me/onboarding/complete", nil, nil, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	apitest.AssertStatus(t, resp, http.StatusNoContent)
+}
+
+func TestMeRoutes_CompleteOnboardingNeedsCredentials(t *testing.T) {
+	t.Parallel()
+
+	authSvc := sharedapi.NewAuthServiceMock(t)
+	handler := newMeHandler(t, authSvc, nil)
+
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/me/onboarding/complete", nil, &body)
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnauthorized,
+		Title:  "Unauthorized",
+		Detail: "missing credentials",
+		Key:    sharedapi.ErrorKeyMissingCredentials,
+	}, body))
+}
+
+func TestMeRoutes_CompleteOnboardingRejectsADeletedPerson(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.MustParse("0195df03-b401-7000-8000-000000006022")
+	authSvc := sharedapi.NewAuthServiceMock(t)
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{APIKey: "unit-api-key"}).Return(authservice.AuthenticateOutput{
+		User:   domainuser.User{ID: userID, HasIdentity: true},
+		APIKey: domainapikey.APIKey{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006023"), UserID: userID},
+	}, nil)
+	authSvc.EXPECT().CompleteOnboarding(mock.Anything, authservice.CompleteOnboardingInput{UserID: userID}).Return(authservice.CompleteOnboardingOutput{}, domainuser.ErrUserNotFound)
+
+	handler := newMeHandler(t, authSvc, nil)
+
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/me/onboarding/complete", nil, &body, apitest.WithHeader("X-API-Key", "unit-api-key"))
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnauthorized,
+		Title:  "Unauthorized",
+		Detail: "invalid session",
+		Key:    sharedapi.ErrorKeyInvalidSession,
 	}, body))
 }
 

@@ -121,6 +121,9 @@ func TestNewWithLocalAuthBypass(t *testing.T) {
 		Email:           authservice.LocalBypassEmail,
 		Name:            authservice.LocalBypassName,
 		DefaultCurrency: domainuser.DefaultCurrency,
+		// The local person is created complete, so the bypass never shows the
+		// first-run flow.
+		OnboardedAt: time.Now().UTC(),
 	}
 	bypassSession := authservice.LocalBypassSession{
 		User:    bypassUser,
@@ -149,6 +152,7 @@ func TestNewWithLocalAuthBypass(t *testing.T) {
 				"is_placeholder":   false,
 				"is_deleted":       false,
 				"default_currency": domainuser.DefaultCurrency,
+				"needs_onboarding": false,
 			},
 		},
 		{

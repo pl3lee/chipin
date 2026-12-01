@@ -86,6 +86,9 @@ type RedirectOutput struct {
 type TestSessionRequestBody struct {
 	Email string `json:"email"`
 	Name  string `json:"name"`
+	// NeedsOnboarding asks for a person who has not been through the first-run
+	// flow yet. Absent or false means the person is complete.
+	NeedsOnboarding bool `json:"needs_onboarding,omitempty"`
 }
 
 type TestSessionResponseBody struct {
@@ -264,8 +267,9 @@ func (h Handler) testSession(ctx context.Context, input *TestSessionInput) (*Tes
 	}
 
 	result, createErr := h.authService.CreateTestSession(ctx, authservice.CreateTestSessionInput{
-		Email: input.Body.Email,
-		Name:  input.Body.Name,
+		Email:           input.Body.Email,
+		Name:            input.Body.Name,
+		NeedsOnboarding: input.Body.NeedsOnboarding,
 	})
 	if createErr != nil {
 		if errors.Is(createErr, domainuser.ErrInvalidEmail) {

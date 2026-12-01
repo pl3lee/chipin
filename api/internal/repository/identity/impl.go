@@ -288,6 +288,7 @@ func (r *SignInRepositoryImpl) resolvePerson(
 		CreatedByUserID: pgtypeUUID(newUser.CreatedByUserID),
 		CreatedAt:       pgtypeTimestamptz(newUser.CreatedAt),
 		UpdatedAt:       pgtypeTimestamptz(newUser.UpdatedAt),
+		OnboardedAt:     nullableTimestamptz(newUser.OnboardedAt),
 	})
 	if createErr != nil {
 		return uuid.Nil, fmt.Errorf("create person: %w", createErr)

@@ -47,6 +47,16 @@ func nullableBool(value bool) pgtype.Bool {
 	return pgtype.Bool{Bool: value, Valid: true}
 }
 
+// nullableTimestamptz keeps the zero time as SQL NULL, which is how a person
+// who has not been through the first-run flow is stored.
+func nullableTimestamptz(value time.Time) pgtype.Timestamptz {
+	if value.IsZero() {
+		return pgtype.Timestamptz{}
+	}
+
+	return pgtype.Timestamptz{Time: value, Valid: true}
+}
+
 func pgtypeTimestamptz(value time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: value, Valid: true}
 }

@@ -81,6 +81,7 @@ func toDomainUser(
 	createdByUserID pgtype.UUID,
 	createdAt pgtype.Timestamptz,
 	updatedAt pgtype.Timestamptz,
+	onboardedAt pgtype.Timestamptz,
 	deletedAt pgtype.Timestamptz,
 ) domainuser.User {
 	return domainuser.User{
@@ -93,6 +94,7 @@ func toDomainUser(
 		CreatedByUserID: uuidFromPgtype(createdByUserID),
 		CreatedAt:       timeFromPgtype(createdAt),
 		UpdatedAt:       timeFromPgtype(updatedAt),
+		OnboardedAt:     timeFromPgtype(onboardedAt),
 		DeletedAt:       timeFromPgtype(deletedAt),
 	}
 }

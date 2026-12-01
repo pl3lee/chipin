@@ -32,17 +32,29 @@ type ClaimPlaceholderParams struct {
 	Email     pgtype.Text        `json:"email"`
 }
 
+type ClaimPlaceholderRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	Email           pgtype.Text        `json:"email"`
+	Name            string             `json:"name"`
+	AvatarUrl       string             `json:"avatar_url"`
+	DefaultCurrency string             `json:"default_currency"`
+	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
+
 // Turns a placeholder into a member by attaching an identity. The guard keeps
 // the claim single-winner: a person who already has an identity keeps it, and a
 // deleted person has no email to match. The caller inserts the identity row.
-func (q *Queries) ClaimPlaceholder(ctx context.Context, arg ClaimPlaceholderParams) (User, error) {
+func (q *Queries) ClaimPlaceholder(ctx context.Context, arg ClaimPlaceholderParams) (ClaimPlaceholderRow, error) {
 	row := q.db.QueryRow(ctx, claimPlaceholder,
 		arg.Name,
 		arg.AvatarUrl,
 		arg.UpdatedAt,
 		arg.Email,
 	)
-	var i User
+	var i ClaimPlaceholderRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,

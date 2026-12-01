@@ -58,6 +58,9 @@ func TestAppleSignIn_Integration_WebFlowSignsInANewPerson(t *testing.T) {
 		AvatarURL:       "",
 		IsPlaceholder:   false,
 		DefaultCurrency: domainuser.DefaultCurrency,
+		// A person who signs up after the first-run flow shipped has
+		// never seen it.
+		NeedsOnboarding: true,
 	}, person))
 
 	require.Len(t, fake.TokenRequests(), 1)
@@ -134,6 +137,9 @@ func TestAppleSignIn_Integration_LinksAPersonByVerifiedEmail(t *testing.T) {
 		AvatarURL:       "",
 		IsPlaceholder:   false,
 		DefaultCurrency: domainuser.DefaultCurrency,
+		// This person signed in before, so the Apple sign-in links to the row
+		// they already have and leaves the first-run flow behind.
+		NeedsOnboarding: false,
 	}, person))
 }
 
@@ -166,6 +172,9 @@ func TestAppleSignIn_Integration_CreatesANewPersonForARelayAddress(t *testing.T)
 		AvatarURL:       "",
 		IsPlaceholder:   false,
 		DefaultCurrency: domainuser.DefaultCurrency,
+		// A person who signs up after the first-run flow shipped has
+		// never seen it.
+		NeedsOnboarding: true,
 	}, person))
 }
 
@@ -222,6 +231,9 @@ func TestAppleSignIn_Integration_AppFlowExchangesTheCodeAndSignsIn(t *testing.T)
 		AvatarURL:       "",
 		IsPlaceholder:   false,
 		DefaultCurrency: domainuser.DefaultCurrency,
+		// A person who signs up after the first-run flow shipped has
+		// never seen it.
+		NeedsOnboarding: true,
 	}, person))
 
 	require.Len(t, fake.TokenRequests(), 1)

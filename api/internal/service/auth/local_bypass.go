@@ -32,10 +32,14 @@ func EnsureLocalBypassUser(ctx context.Context, signInRepository LocalBypassUser
 			CreatedAt:          now,
 			UpdatedAt:          now,
 		},
+		// The local person is made complete: a developer's first request must
+		// land in the app, not in a first-run flow that only the first launch
+		// after a reset would show.
 		NewUser: domainuser.User{
 			ID:              newID(),
 			Name:            LocalBypassName,
 			DefaultCurrency: domainuser.DefaultCurrency,
+			OnboardedAt:     now,
 			CreatedAt:       now,
 			UpdatedAt:       now,
 		},

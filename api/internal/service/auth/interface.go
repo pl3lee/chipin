@@ -15,6 +15,8 @@ type UserRepository interface {
 	GetUserByID(ctx context.Context, input domainuser.User) (domainuser.User, error)
 	GetUserByEmail(ctx context.Context, input domainuser.User) (domainuser.User, error)
 	UpdateUser(ctx context.Context, input domainuser.User) (domainuser.User, error)
+	CompleteOnboarding(ctx context.Context, input domainuser.User) (domainuser.User, error)
+	ResetOnboarding(ctx context.Context, input domainuser.User) error
 }
 
 type InviteRepository interface {
@@ -105,6 +107,10 @@ type LoginWithAppleInput struct {
 type CreateTestSessionInput struct {
 	Email string
 	Name  string
+	// NeedsOnboarding asks for a person who has not been through the first-run
+	// flow: a new person when the address is unknown, and the existing person
+	// put back at the start when it is not. Tests use it to drive the flow.
+	NeedsOnboarding bool
 }
 
 type CreateTestSessionOutput struct {
@@ -181,5 +187,15 @@ type UpdateMeInput struct {
 }
 
 type UpdateMeOutput struct {
+	User domainuser.User
+}
+
+// CompleteOnboardingInput names the person who finished, or skipped, the
+// first-run flow.
+type CompleteOnboardingInput struct {
+	UserID uuid.UUID
+}
+
+type CompleteOnboardingOutput struct {
 	User domainuser.User
 }

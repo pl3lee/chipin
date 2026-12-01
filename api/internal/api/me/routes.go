@@ -34,6 +34,7 @@ type MeResponseBody struct {
 	IsPlaceholder   bool    `json:"is_placeholder"`
 	IsDeleted       bool    `json:"is_deleted"`
 	DefaultCurrency string  `json:"default_currency"`
+	NeedsOnboarding bool    `json:"needs_onboarding"`
 }
 
 type UpdateMeRequestBody struct {
@@ -72,6 +73,13 @@ type DeleteMeInput struct {
 
 type DeleteMeOutput struct{}
 
+type CompleteOnboardingInput struct {
+	Authorization string `header:"Authorization"`
+	XAPIKey       string `header:"X-API-Key"`
+}
+
+type CompleteOnboardingOutput struct{}
+
 func RegisterRoutes(api huma.API, authService sharedapi.AuthService, accountService AccountService) {
 	h := Handler{authService: authService, accountService: accountService}
 	me := map[string]any{
@@ -81,6 +89,7 @@ func RegisterRoutes(api huma.API, authService sharedapi.AuthService, accountServ
 		"avatar_url":       "",
 		"is_placeholder":   false,
 		"default_currency": "USD",
+		"needs_onboarding": false,
 	}
 	huma.Get(api, "/v1/me", h.me, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: me,
@@ -89,6 +98,14 @@ func RegisterRoutes(api huma.API, authService sharedapi.AuthService, accountServ
 		Request:  map[string]any{"name": "Alex R.", "default_currency": "EUR"},
 		Response: me,
 	}))
+
+	completeOperation := huma.Operation{
+		Method:        http.MethodPost,
+		Path:          "/v1/me/onboarding/complete",
+		DefaultStatus: http.StatusNoContent,
+	}
+	sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{})(&completeOperation)
+	huma.Register(api, completeOperation, h.completeOnboarding)
 
 	deleteOperation := huma.Operation{
 		Method:        http.MethodDelete,
@@ -135,6 +152,26 @@ func (h Handler) updateMe(ctx context.Context, input *UpdateMeInput) (*UpdateMeO
 	return &UpdateMeOutput{Body: toMeResponseBody(result.User)}, nil
 }
 
+// completeOnboarding records that the person finished or skipped the first-run
+// flow. The same credentials as PATCH /v1/me work, so a person driving the app
+// through a key finishes it the same way, and a second call changes nothing.
+func (h Handler) completeOnboarding(ctx context.Context, input *CompleteOnboardingInput) (*CompleteOnboardingOutput, error) {
+	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	if authErr != nil {
+		return nil, authErr
+	}
+
+	if _, err := h.authService.CompleteOnboarding(ctx, authservice.CompleteOnboardingInput{UserID: authenticated.User.ID}); err != nil {
+		if errors.Is(err, domainuser.ErrUserNotFound) {
+			return nil, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidSession, "invalid session")
+		}
+
+		return nil, sharedapi.InternalError(ctx, err)
+	}
+
+	return &CompleteOnboardingOutput{}, nil
+}
+
 // deleteMe deletes the signed-in person's account. It needs a browser session:
 // an API key or agent token cannot delete the account it acts for.
 func (h Handler) deleteMe(ctx context.Context, input *DeleteMeInput) (*DeleteMeOutput, error) {
@@ -171,5 +208,6 @@ func toMeResponseBody(user domainuser.User) MeResponseBody {
 		IsPlaceholder:   person.IsPlaceholder,
 		IsDeleted:       person.IsDeleted,
 		DefaultCurrency: user.NormalizedDefaultCurrency(),
+		NeedsOnboarding: user.NeedsOnboarding(),
 	}
 }

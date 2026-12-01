@@ -88,6 +88,7 @@ func (r *RepositoryImpl) ensurePerson(ctx context.Context, queries *sqlc.Queries
 		DefaultCurrency: input.DefaultCurrency,
 		CreatedAt:       pgtypeTimestamptz(input.Now),
 		UpdatedAt:       pgtypeTimestamptz(input.Now),
+		OnboardedAt:     pgtypeTimestamptz(input.Now),
 	})
 	if err != nil {
 		return fmt.Errorf("create review person: %w", err)
@@ -107,7 +108,7 @@ func (r *RepositoryImpl) ensurePerson(ctx context.Context, queries *sqlc.Queries
 		return fmt.Errorf("create review identity: %w", err)
 	}
 
-	*result = toDomainUser(created.ID, created.Email, true, created.Name, created.AvatarUrl, created.DefaultCurrency, created.CreatedByUserID, created.CreatedAt, created.UpdatedAt, created.DeletedAt)
+	*result = toDomainUser(created.ID, created.Email, true, created.Name, created.AvatarUrl, created.DefaultCurrency, created.CreatedByUserID, created.CreatedAt, created.UpdatedAt, created.OnboardedAt, created.DeletedAt)
 
 	return nil
 }
@@ -130,7 +131,7 @@ func (r *RepositoryImpl) findPerson(ctx context.Context, queries *sqlc.Queries) 
 		return domainuser.User{}, fmt.Errorf("find review person: %w", err)
 	}
 
-	return toDomainUser(person.ID, person.Email, person.HasIdentity, person.Name, person.AvatarUrl, person.DefaultCurrency, person.CreatedByUserID, person.CreatedAt, person.UpdatedAt, person.DeletedAt), nil
+	return toDomainUser(person.ID, person.Email, person.HasIdentity, person.Name, person.AvatarUrl, person.DefaultCurrency, person.CreatedByUserID, person.CreatedAt, person.UpdatedAt, person.OnboardedAt, person.DeletedAt), nil
 }
 
 type ResetInput struct {

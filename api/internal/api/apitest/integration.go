@@ -143,6 +143,23 @@ type Client struct {
 	SessionToken string
 	UserID       string
 	Email        string
+	// NeedsOnboarding reports whether the test sign-in was asked for a person
+	// who has not been through the first-run flow yet.
+	NeedsOnboarding bool
+}
+
+type TestSignInOptions struct {
+	NeedsOnboarding bool
+}
+
+type TestSignInOption func(*TestSignInOptions)
+
+// WithNeedsOnboarding asks the test sign-in for a person who has not been
+// through the first-run flow yet.
+func WithNeedsOnboarding() TestSignInOption {
+	return func(options *TestSignInOptions) {
+		options.NeedsOnboarding = true
+	}
 }
 
 type TestSessionResponseBody struct {
@@ -285,19 +302,29 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	return &Server{url: server.URL, pool: pool, miniRedis: miniRedis}
 }
 
-func (s *Server) NewAuthenticatedClient(t *testing.T, email, name string) *Client {
+// NewAuthenticatedClient signs a person in through the test sign-in. The
+// person is complete unless the caller asks for a new one with
+// WithNeedsOnboarding.
+func (s *Server) NewAuthenticatedClient(t *testing.T, email, name string, opts ...TestSignInOption) *Client {
 	t.Helper()
 
+	options := TestSignInOptions{}
+	for _, option := range opts {
+		option(&options)
+	}
+
 	client := &Client{
-		server: s,
-		client: &http.Client{},
-		Email:  email,
+		server:          s,
+		client:          &http.Client{},
+		Email:           email,
+		NeedsOnboarding: options.NeedsOnboarding,
 	}
 
 	var body TestSessionResponseBody
-	resp := client.RequestJSON(t, http.MethodPost, "/test/auth/session", map[string]string{
-		"email": email,
-		"name":  name,
+	resp := client.RequestJSON(t, http.MethodPost, "/test/auth/session", map[string]any{
+		"email":            email,
+		"name":             name,
+		"needs_onboarding": options.NeedsOnboarding,
 	}, &body, WithHeader("X-Test-Auth-Secret", IntegrationSecret))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.NotEmpty(t, body.UserID)

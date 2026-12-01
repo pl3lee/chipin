@@ -35,6 +35,7 @@ import (
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	reviewaccountrepo "github.com/pl3lee/chipin/api/internal/repository/reviewaccount"
+	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	"github.com/pl3lee/chipin/api/internal/seed"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
@@ -146,6 +147,15 @@ func runSeed(args []string) {
 	}
 	if err != nil {
 		log.Fatalf("make the review person: %v", err)
+	}
+
+	// A reviewer opens the app to see what it does, not a first-run flow.
+	if person.NeedsOnboarding() {
+		completed, completeErr := userrepo.NewUserRepository(queries).CompleteOnboarding(ctx, domainuser.User{ID: person.ID, UpdatedAt: time.Now().UTC()})
+		if completeErr != nil {
+			log.Fatalf("complete the review person's onboarding: %v", completeErr)
+		}
+		person = completed
 	}
 
 	activities := activityrepo.NewActivityRepository(queries, transactor)

@@ -319,7 +319,8 @@ func (q *Queries) DeletePlaceholdersForReset(ctx context.Context, arg DeletePlac
 const getReviewPersonBySubject = `-- name: GetReviewPersonBySubject :one
 
 SELECT u.id, u.email, u.name, u.avatar_url, u.default_currency,
-       u.created_by_user_id, u.created_at, u.updated_at, u.deleted_at,
+       u.created_by_user_id, u.created_at, u.updated_at, u.onboarded_at,
+       u.deleted_at,
        TRUE AS has_identity
 FROM sign_in_identities si
 JOIN users u ON u.id = si.user_id
@@ -342,6 +343,7 @@ type GetReviewPersonBySubjectRow struct {
 	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	OnboardedAt     pgtype.Timestamptz `json:"onboarded_at"`
 	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
 	HasIdentity     bool               `json:"has_identity"`
 }
@@ -359,6 +361,7 @@ func (q *Queries) GetReviewPersonBySubject(ctx context.Context, arg GetReviewPer
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OnboardedAt,
 		&i.DeletedAt,
 		&i.HasIdentity,
 	)
