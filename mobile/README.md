@@ -179,7 +179,7 @@ field open, so the new address goes through the same check.
 
 ## Default server and HTTPS in release builds
 
-`app.config.ts` reads one input, `APP_VARIANT`, which `eas.json` sets per
+`app.config.ts` reads one build input, `APP_VARIANT`, which `eas.json` sets per
 profile, and writes `extra.buildKind`, `extra.defaultServerUrl`, the iOS ATS
 settings and the Android cleartext settings from it. A build is a release build
 when the kind is `preview` or `production`.
@@ -275,26 +275,227 @@ server address.
 | `pnpm --filter mobile lint` | Typecheck and Biome |
 | `pnpm --filter mobile test` | Vitest for the server check, the address rules, money parsing and the rest of `src/lib` |
 
-## EAS builds
+## Release builds
 
-`eas.json` has three profiles. Each sets `APP_VARIANT`, which is the one
-input `app.config.ts` reads for the network policy and the default server:
+`eas.json` has three profiles. Each sets `APP_VARIANT`, the build kind
+`app.config.ts` reads for the network policy and the default server:
 
 | Profile | Output | Default server | Network policy |
 | --- | --- | --- | --- |
 | `development` | Internal APK for development devices | none | plain http anywhere |
-| `preview` | Internal APK for testing a release build | `https://getchipin.app` | https, plus plain http on this device |
-| `production` | Android App Bundle with automatic version increment | `https://getchipin.app` | https, plus plain http on this device |
+| `preview` | Internal APK or ad-hoc IPA for testing a release build | `https://getchipin.app` | https, plus plain http on this device |
+| `production` | App Bundle and App Store IPA, `autoIncrement` | `https://getchipin.app` | https, plus plain http on this device |
 
-This machine is Linux, so iOS builds run on EAS too:
+A release goes through `.github/workflows/mobile-release.yml`. It starts in one
+of two ways:
+
+- **A tag** `mobile-v<version>`, where `<version>` is the `version` field of
+  `mobile/package.json`. Pushing it builds both platforms with the `production`
+  profile and submits them.
+- **A dispatch**, with `platform` (`all`, `ios`, `android`), `profile`
+  (`preview`, `production`) and `submit` (a boolean, off by default). A dispatch
+  runs from `main` only, and `submit` with `preview` is refused.
 
 ```bash
-npx eas-cli build --profile preview --platform android
-npx eas-cli build --profile preview --platform ios
+git tag mobile-v0.1.0   # after bumping "version" in mobile/package.json
+git push origin mobile-v0.1.0
 ```
 
-The first build asks to log in and to link an Expo project. The repository does
-not run EAS builds or store Expo credentials.
+Both starts are checked before anything builds: a dispatch from any ref other
+than `refs/heads/main`, a run whose commit is not on `origin/main`, a tag that
+does not name the version in `mobile/package.json`, a `preview` build asked to
+submit, a missing `EXPO_TOKEN`, project id or account, and a submit profile that
+would publish to a public Play track all fail with a message that names what is
+wrong. The rules live in `mobile/scripts/release-guard.mjs`, and
+`pnpm --filter mobile test` covers each one; the YAML only passes values in.
+Both jobs check out the commit the run is for, so a tag that moves mid-run does
+not change what is built.
+
+These checks catch a mistake; they are not a barrier. GitHub runs the workflow
+file of the tagged commit, so whoever can push a `mobile-v*` tag can push one
+whose workflow has no check at all. Step 4 below is the real limit: a reviewer
+on the environment, and a tag ruleset that only lets the release people create
+those tags.
+
+One release runs at a time. GitHub keeps a single pending run per group, so a
+second release waits for the first and a third replaces the waiting second one;
+a running release is never cancelled, and a cancelled run would not stop the EAS
+build anyway.
+
+The release job allows 360 minutes, GitHub's maximum, because the free EAS queue
+can be longer than that. If the job stops first, the build goes on at
+[expo.dev](https://expo.dev): read its page before starting the release again,
+because a second build of the same version would take a new remote build number
+and leave the first one stranded.
+
+### Versions
+
+- The marketing version has one source, `version` in `mobile/package.json`.
+  `app.config.ts` reads it, and the tag must equal `mobile-v` plus it. Bump it in
+  a normal pull request to `main`, then tag.
+- Build numbers stay remote: `cli.appVersionSource` is `remote` and the
+  `production` profile sets `autoIncrement`, so EAS stores `ios.buildNumber` and
+  `android.versionCode` and bumps them, starting at 1 for the first build.
+  `autoIncrement` does not touch the marketing `version`; it comes from the app
+  config
+  ([app versions](https://docs.expo.dev/build-reference/app-versions/#remote-version-source)).
+- `preview` does not increment and is not submitted: it is an installable build
+  for trying a release.
+
+### Where a build lands
+
+- **iOS**: TestFlight. The release to App Store review is a separate, manual step
+  in App Store Connect.
+- **Android**: a draft release on the Play `internal` track
+  (`submit.production` in `eas.json`). A person completes the rollout in the Play
+  Console, which is also what the first release needs while the app is a draft
+  there (step 12 below).
+
+Nothing in the pipeline promotes a build to the public: releasing to the App
+Store, to a Play production track, or rolling out an internal release is a
+person acting in the console. That is also why the guard refuses any other Play
+track.
+
+### No EAS Update, for now
+
+Without EAS Update there is one delivery path, so every installed version is a
+store build that went through review and no runtime version has to be managed.
+
+### The EAS CLI
+
+The workflow installs `eas-cli@27.11.0`, pinned exactly and outside the app's
+dependencies; the `cli.version` range in `eas.json` is satisfied by it. Run the
+same version by hand, from `mobile/` as the workflow does: EAS takes the git
+repository around the app directory
+([monorepos](https://docs.expo.dev/build-reference/build-with-monorepos/)). This
+machine is Linux, so iOS builds run on EAS too, and a local build needs the
+project id and account:
+
+```bash
+export EAS_PROJECT_ID=<project id> EXPO_OWNER=<account>
+npx eas-cli@27.11.0 build --profile preview --platform android
+npx eas-cli@27.11.0 build --profile preview --platform ios
+```
+
+With neither set the config has no `extra.eas.projectId` and no `owner`, which is
+what a local run, the tests and CI use.
+
+## Set up once
+
+Nothing below belongs in this repository: no credential is committed, in
+`eas.json` or anywhere else, and the only secret the workflow reads is
+`EXPO_TOKEN`. Do it in this order.
+
+1. **Accounts.** An Apple Developer Program membership, a Google Play Developer
+   account, and an Expo account that owns the project.
+2. **The Expo project.** `cd mobile && npx eas-cli@27.11.0 login`, then
+   `npx eas-cli@27.11.0 init`. `app.config.ts` is a dynamic config, so `eas init`
+   cannot write into it: it creates or links the project, then warns and prints
+   the `extra.eas.projectId` it would have added. Keep the project id and the
+   account name from that output, or read both on the project's page on
+   [expo.dev](https://expo.dev).
+3. **GitHub variables.** Repository variables `EAS_PROJECT_ID` (the project id)
+   and `EXPO_OWNER` (the account name). They are not secrets: the project id is
+   in every build's manifest.
+4. **The `mobile-release` environment, and who may tag.** This is the part that
+   actually holds. Settings → Environments → New environment, then:
+   - limit its deployment branches and tags to `main` and `mobile-v*`
+     ([deployment branches and tags](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#deployment-branches-and-tags)),
+     so a run from any other ref cannot reach its secret;
+   - add yourself under **Required reviewers**
+     ([required reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers)),
+     so every release waits for a person even when the workflow's own checks
+     pass. Both are available in a public repository on GitHub Free.
+
+   Then Settings → Rules → Rulesets → New tag ruleset for `mobile-v*` with the
+   **Restrict creations** rule, and the people who may release in its bypass
+   list
+   ([rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets),
+   [Restrict creations](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#restrict-creations)),
+   so a release tag can only be created by someone you chose. Rulesets are
+   available in public repositories on GitHub Free.
+5. **The access token.** Create an Expo access token
+   ([programmatic access](https://docs.expo.dev/accounts/programmatic-access/)),
+   for a robot user of the owning account if possible, so it does not depend on
+   one person. Add it to that environment as the secret `EXPO_TOKEN`.
+6. **The EAS environment variables.** Add `EAS_PROJECT_ID` and `EXPO_OWNER` as
+   **plain text** variables to the `production` and the `preview` environments,
+   on the project's **Environment variables** page or with
+   `eas env:set --name EAS_PROJECT_ID --value <id> --environment production --visibility plaintext`.
+   The `preview` and `production` profiles name their environment (`environment`
+   in `eas.json`). This second copy is not redundant: EAS evaluates
+   `app.config.ts` again on its builder, where the runner's environment does not
+   exist, and Expo's answer to whether CI variables reach a build is no
+   ([FAQ](https://docs.expo.dev/eas/environment-variables/faq/),
+   [usage](https://docs.expo.dev/eas/environment-variables/usage/#using-environment-variables-with-expo-build)).
+7. **iOS credentials.** `npx eas-cli@27.11.0 credentials --platform ios` and let
+   EAS generate the distribution certificate and the provisioning profile; they
+   live on Expo's servers
+   ([managed credentials](https://docs.expo.dev/app-signing/managed-credentials/)).
+   A `preview` iOS build is ad hoc, so it needs registered devices first:
+   `npx eas-cli@27.11.0 device:create` adds one, and the profile EAS generated
+   for `preview` picks it up on the next build
+   ([ad hoc
+   distribution](https://docs.expo.dev/build/internal-distribution/#ios-ad-hoc-distribution)).
+   A `preview` build for `android` needs nothing extra.
+8. **Android credentials.** `npx eas-cli@27.11.0 credentials --platform android`
+   and let EAS generate the keystore, which is the upload key for App Signing by
+   Google Play. Keep a copy somewhere safe outside the repository.
+9. **An App Store Connect API key**, so `eas submit` never prompts:
+   `npx eas-cli@27.11.0 credentials --platform ios` → **App Store Connect:
+   Manage your API Key** → **Set up your project to use an API Key for Expo
+   Submit**. A team key needs an Account Holder or an Admin, and an individual
+   key works for submissions only
+   ([API key types](https://docs.expo.dev/submit/ios/#choose-an-api-key-type)).
+10. **A Play service account key**: follow
+    [creating a Google Service Account key](https://expo.fyi/creating-google-service-account),
+    then assign it under **Credentials → Android → Service credentials** in the
+    Expo dashboard. A non-interactive `eas submit` uses the key assigned to the
+    app and fails without one
+    ([submit Android](https://docs.expo.dev/submit/android/#prerequisites)).
+11. **The app in both consoles.** Create it in App Store Connect and in the Play
+    Console with the identifiers from `app.config.ts` (`app.chipin.mobile` for
+    both). Then put the App Store Connect app id into
+    `submit.production.ios.ascAppId` in `mobile/eas.json`: a non-interactive
+    submit needs it
+    ([submit iOS](https://docs.expo.dev/submit/ios/#use-other-cicd-services)), and
+    the release check refuses an iOS submit without it. That is a change to
+    commit, not a secret.
+12. **The first Play release.** The Expo docs do not ask for a manual first
+    upload: `eas submit` creates the app's first release on the internal testing
+    track once the app exists in the Play Console
+    ([first-time submission](https://docs.expo.dev/submit/android/#first-time-submission)).
+    Google Play refuses a release that is not a draft while the app itself is
+    still a draft ("Only releases with status draft may be created on draft
+    app", [tracks](https://developers.google.com/android-publisher/tracks)), and
+    the app stays a draft until the store listing, the content rating and the
+    rest of the Play setup are done. That is why `submit.production.android` in
+    `eas.json` says `"releaseStatus": "draft"`: a submit saves a draft release on
+    the internal track, and a person opens the Play Console and completes the
+    rollout. **After the first release has gone out**, change `releaseStatus` to
+    `"completed"` in the same file so later submits roll out on the internal
+    track by themselves; leaving it out means the same thing, because EAS sends
+    `completed` by default
+    ([releaseStatus](https://docs.expo.dev/eas/json/#releasestatus)). The answers
+    for Play's **Data safety** form and Apple's privacy questionnaire are in
+    [`../docs/store-privacy.md`](../docs/store-privacy.md).
+13. **Android certificate fingerprints.** Nothing in this repository needs one
+    today: Google sign-in on Android uses the browser flow with PKCE, so there is
+    no Google Cloud Android OAuth client, and the app opens `chipin://` links
+    rather than App Links, so there is no `/.well-known/assetlinks.json`. When
+    something does need it, use the **App Signing** certificate's SHA-256 from
+    Play Console → App integrity, not the upload key's: Google Play re-signs the
+    app.
+14. **Export compliance.** Answer **Missing Compliance** in App Store Connect for
+    the first TestFlight build
+    ([TestFlight](https://docs.expo.dev/submit/testflight/)). A build without
+    `ITSAppUsesNonExemptEncryption` only warns and leaves the answer to a person,
+    which is deliberate: the key is a legal statement about the app and every
+    library it links, so it is set by whoever can make it, not by this
+    repository.
+
+With all of that in place, a release is a tag: bump `version` in
+`mobile/package.json` on `main`, then `git tag mobile-v<version>` and push it.
 
 ## API client
 
