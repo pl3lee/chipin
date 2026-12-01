@@ -1,81 +1,152 @@
 appId: app.chipin.mobile
-name: Google Play screenshots from the seeded ledger
+name: Google Play screenshots from the App Review ledger
 tags: [store]
 ---
 - runFlow: ../subflows/boot.yaml
-
+- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- extendedWaitUntil:
+    visible: "(Dev User|Dev User, .*)"
+    timeout: 45000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Sign out"
+- tapOn: "Sign out"
+- tapOn:
+    text: "Sign out"
+    below: "You can sign in again with the same server[.]"
+    rightOf: "Cancel"
+- extendedWaitUntil:
+    visible: "App Review sign-in"
+    timeout: 45000
+- tapOn: "App Review sign-in"
+- extendedWaitUntil:
+    visible: "Password"
+    timeout: 45000
+- tapOn:
+    id: "Email"
+- inputText: "${REVIEW_EMAIL}"
+- tapOn:
+    id: "Password"
+- inputText: "${REVIEW_PASSWORD}"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Overall, you're owed [$]684[.]63"
+    timeout: 45000
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
     visible: "Today"
     timeout: 45000
-- tapOn:
-    text: "Mark all read"
-    optional: true
 - waitForAnimationToEnd
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
-    timeout: 45000
+    visible: "Overall, you're owed [$]684[.]63"
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 01-home
-
 - runFlow:
     file: ../subflows/open-group.yaml
     env:
-      NAME: "Lisbon trip"
-      VALUE: "You are owed €127[.]73"
+      NAME: "Sunset apartment"
+      VALUE: "You are owed [$]831[.]59"
 - tapOn: "All time"
 - extendedWaitUntil:
-    visible: "Spent €1,810[.]40 · your share ≈ [$]462[.]21"
-    timeout: 20000
+    visible: "Spent .*"
+    timeout: 45000
 - waitForAnimationToEnd
 - takeScreenshot: 02-group
-
-- back
-- waitForAnimationToEnd
-- runFlow:
-    file: ../subflows/open-group.yaml
-    env:
-      NAME: "Maple Street"
-      VALUE: "You owe [$]780[.]31"
 - runFlow:
     file: ../subflows/start-expense.yaml
     env:
       TITLE: "Groceries"
 - tapOn: "Amount in USD"
-- inputText: "100"
+- inputText: "96"
 - pressKey: Enter
-- tapOn: "\\s*(equally|by shares)"
+- tapOn: "\\s*equally"
 - extendedWaitUntil:
     visible: "Itemize"
-    timeout: 30000
-- tapOn: "Equally"
+    timeout: 45000
 - extendedWaitUntil:
-    visible: "Split equally between 2 people"
-    timeout: 30000
+    visible: "Split equally between 3 people"
+    timeout: 45000
 - waitForAnimationToEnd
-- takeScreenshot: 03-expense-editor
-
+- takeScreenshot: 03-split
 - back
 - tapOn: "(?i)discard"
 - waitForAnimationToEnd
-- back
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Kyoto trip"
+      VALUE: "You owe [$]173[.]34"
 - waitForAnimationToEnd
-
-- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- takeScreenshot: 04-group-kyoto
+- tapOn: "All time"
+- waitForAnimationToEnd
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Converted to USD(, .*)?"
+- waitForAnimationToEnd
+- takeScreenshot: 04-kyoto-scrolled
+- tapOn: "Converted to USD(, .*)?"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Undo conversion"
     timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 04-conversion
+- runFlow: ../subflows/back.yaml
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Settle up with Alex Chen"
-- tapOn: "Settle up with Alex Chen"
+      TARGET: "More group actions"
+- tapOn: "More group actions"
+- tapOn: "Balances & totals"
+- extendedWaitUntil:
+    visible: "Record.*|Balances & totals"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 04-balances
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "All time"
+- tapOn: "All time"
+- waitForAnimationToEnd
+- takeScreenshot: 04-totals
+- runFlow: ../subflows/back.yaml
+- waitForAnimationToEnd
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Sunday suppers"
+      VALUE: "You owe [$]193[.]62"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Tasting menu"
+- tapOn: "Tasting menu"
+- extendedWaitUntil:
+    visible: "Chef's menu"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 04-items
+- runFlow: ../subflows/back.yaml
+- waitForAnimationToEnd
+- runFlow: ../subflows/back.yaml
+- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- extendedWaitUntil:
+    visible: "Overall, you're owed [$]684[.]63"
+    timeout: 60000
+- tapOn: "Settle up with Noor Haddad"
 - extendedWaitUntil:
     visible: "Record a manual payment"
-    timeout: 20000
+    timeout: 45000
 - tapOn:
     id: "suggestion-row"
+    index: 0
 - scrollUntilVisible:
     element:
       text: "Record payment"
@@ -83,15 +154,4 @@ tags: [store]
     speed: 60
     timeout: 30000
 - waitForAnimationToEnd
-- takeScreenshot: 04-settle-up
-- back
-- extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
-    timeout: 30000
-
-- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
-- extendedWaitUntil:
-    visible: "Today"
-    timeout: 45000
-- waitForAnimationToEnd
-- takeScreenshot: 05-activity
+- takeScreenshot: 05-settle-up

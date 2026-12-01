@@ -15,26 +15,24 @@ mkdir -p "$OUT"
 export MAESTRO_CLI_NO_ANALYTICS=1
 export MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
-# Android's demo mode is the only way to fake the status bar without root, and
-# sysui_demo_allowed is the gate that lets the broadcast through. The clock
-# comes from the device so the times in the feed still agree with it.
+# SystemUI drops a demo command that arrives before it has entered demo mode.
+# https://android.googlesource.com/platform/frameworks/base/+/master/packages/SystemUI/docs/demo_mode.md
 demo() {
-	clock="$(adb shell date +%H%M | tr -d '\r\n')"
-	case "$clock" in
-	[0-9][0-9][0-9][0-9]) ;;
-	*) clock=1000 ;;
-	esac
-
 	adb shell settings put global sysui_demo_allowed 1 >/dev/null
-	adb shell am broadcast -a com.android.systemui.demo -e command enter >/dev/null
-	adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm "$clock" >/dev/null
-	adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
-	adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e fully true >/dev/null
-	adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
+	demo_command enter
+	sleep 2
+	demo_command clock -e hhmm 1000
+	demo_command battery -e level 100 -e plugged false
+	demo_command network -e wifi show -e level 4 -e fully true
+	demo_command notifications -e visible false
+}
+
+demo_command() {
+	adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null
 }
 
 demo_exit() {
-	adb shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null 2>&1 || true
+	demo_command exit || true
 }
 
 trap demo_exit EXIT
@@ -50,6 +48,8 @@ log "taking the screenshots"
 "$MAESTRO" test "$STORE_DIR/android-screenshots.yaml" \
 	-e "PLATFORM=android" \
 	-e "SERVER_URL=$E2E_ANDROID_WEB_URL" \
+	-e "REVIEW_EMAIL=$E2E_REVIEW_EMAIL" \
+	-e "REVIEW_PASSWORD=$E2E_REVIEW_PASSWORD" \
 	--test-output-dir "$OUT"
 
 shots="$(find "$OUT" -type d -name screenshots -print -quit)"
