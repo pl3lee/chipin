@@ -415,9 +415,9 @@ func TestAuthServiceImpl_CreateTestSession(t *testing.T) {
 			input.NewUser.ID != uuid.Nil &&
 			input.NewUser.Name == "E2E User" &&
 			input.NewUser.DefaultCurrency == "USD" &&
-			// The row is created bare and completed below, so a claimed
-			// placeholder keeps the flow the placeholder never had.
-			input.NewUser.OnboardedAt.IsZero() &&
+			// A person the call creates is complete unless the caller asked
+			// for the first-run flow.
+			input.NewUser.OnboardedAt.Equal(now) &&
 			input.NewUser.CreatedAt.Equal(now) &&
 			input.NewUser.UpdatedAt.Equal(now)
 	})).Return(domainidentity.Resolved{User: createdUser}, nil)
@@ -470,36 +470,59 @@ func TestAuthServiceImpl_CreateTestSessionAsksForANewPerson(t *testing.T) {
 	require.Empty(t, cmp.Diff(CreateTestSessionOutput{User: createdUser, Session: out.Session, SessionToken: out.SessionToken}, out))
 }
 
-func TestAuthServiceImpl_CreateTestSessionPutsTheLocalPersonBackAtTheStart(t *testing.T) {
+func TestAuthServiceImpl_CreateTestSessionKeepsAnExistingPersonsOnboardingState(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC)
 
-	userID := uuid.MustParse("0195df03-b401-7000-8000-000000000006")
-	dev := domainuser.User{ID: userID, HasIdentity: true, Email: "dev@chipin.local", Name: "Dev User", DefaultCurrency: "USD", OnboardedAt: now.Add(-time.Hour)}
-
-	userRepository := NewUserRepositoryMock(t)
-	signInRepository := NewSignInIdentityRepositoryMock(t)
-	sessionRepository := NewSessionRepositoryMock(t)
-	signInRepository.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(dev, nil)
-	userRepository.EXPECT().ResetOnboarding(mock.Anything, dev).Return(nil)
-	sessionRepository.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) {
-		return input, nil
-	})
-
-	service := &AuthServiceImpl{
-		userRepository:    userRepository,
-		signInRepository:  signInRepository,
-		sessionRepository: sessionRepository,
-		sessionTTL:        24 * time.Hour,
-		now:               func() time.Time { return now },
+	tests := []struct {
+		name            string
+		person          domainuser.User
+		needsOnboarding bool
+		want            bool
+	}{
+		{
+			name:            "a complete person stays complete",
+			person:          domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-000000000006"), HasIdentity: true, Email: "done@example.com", Name: "Done Person", DefaultCurrency: "USD", OnboardedAt: now},
+			needsOnboarding: true,
+			want:            false,
+		},
+		{
+			name:            "an unfinished person stays unfinished",
+			person:          domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-000000000007"), HasIdentity: true, Email: "fresh@example.com", Name: "Fresh Person", DefaultCurrency: "USD"},
+			needsOnboarding: false,
+			want:            true,
+		},
 	}
 
-	out, err := service.CreateTestSession(ctx, CreateTestSessionInput{Email: "dev@chipin.local", Name: "Dev User", NeedsOnboarding: true})
-	require.NoError(t, err)
-	require.Equal(t, userID, out.User.ID)
-	require.True(t, out.User.NeedsOnboarding())
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			signInRepository := NewSignInIdentityRepositoryMock(t)
+			sessionRepository := NewSessionRepositoryMock(t)
+			// No user repository call is expected: the flag decides a person the
+			// call creates, never one it finds.
+			signInRepository.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(testCase.person, nil)
+			sessionRepository.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) {
+				return input, nil
+			})
+
+			service := &AuthServiceImpl{
+				userRepository:    NewUserRepositoryMock(t),
+				signInRepository:  signInRepository,
+				sessionRepository: sessionRepository,
+				sessionTTL:        24 * time.Hour,
+				now:               func() time.Time { return now },
+			}
+
+			out, err := service.CreateTestSession(ctx, CreateTestSessionInput{Email: testCase.person.Email, Name: "Test Person", NeedsOnboarding: testCase.needsOnboarding})
+			require.NoError(t, err)
+			require.Equal(t, testCase.person.ID, out.User.ID)
+			require.Equal(t, testCase.want, out.User.NeedsOnboarding())
+		})
+	}
 }
 
 func TestAuthServiceImpl_Logout(t *testing.T) {

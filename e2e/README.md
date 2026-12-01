@@ -120,6 +120,10 @@ placeholders, then seeds them again, and it clears the review sign-in's attempt 
 a test that spends the ten failures does not decide what the next one sees. Resetting does not
 restart the API or the web app, so a browser needs a reload to drop cached queries.
 
+Arguments go to the seed command. `e2e/reset.sh -needs-onboarding` leaves the dev user
+unfinished instead of complete, so the next app sign-in shows the mobile first-run flow; a later
+plain `e2e/reset.sh` puts them back, and the order of files does not matter.
+
 ## Seeded data
 
 The seed is deterministic: fixed names, amounts and split methods. Dates are relative to today

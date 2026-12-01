@@ -155,7 +155,8 @@ type TestSignInOptions struct {
 type TestSignInOption func(*TestSignInOptions)
 
 // WithNeedsOnboarding asks the test sign-in for a person who has not been
-// through the first-run flow yet.
+// through the first-run flow yet. It decides only a person the call creates: a
+// person that already exists keeps the onboarding state they have.
 func WithNeedsOnboarding() TestSignInOption {
 	return func(options *TestSignInOptions) {
 		options.NeedsOnboarding = true
@@ -302,8 +303,8 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	return &Server{url: server.URL, pool: pool, miniRedis: miniRedis}
 }
 
-// NewAuthenticatedClient signs a person in through the test sign-in. The
-// person is complete unless the caller asks for a new one with
+// NewAuthenticatedClient signs a person in through the test sign-in. A person
+// the call creates is complete unless the caller asks for a new one with
 // WithNeedsOnboarding.
 func (s *Server) NewAuthenticatedClient(t *testing.T, email, name string, opts ...TestSignInOption) *Client {
 	t.Helper()

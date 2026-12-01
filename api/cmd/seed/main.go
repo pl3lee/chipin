@@ -5,6 +5,8 @@
 // members and ledger entries the app would produce. Without -reset it refuses
 // to run a second time; -reset first deletes the dev user's groups, direct
 // expenses and placeholders and restores their name and default currency.
+// -needs-onboarding leaves the dev user unfinished, so an end-to-end test can
+// watch a first run at the next sign-in; every other run completes them.
 package main
 
 import (
@@ -39,6 +41,7 @@ import (
 
 func main() {
 	reset := flag.Bool("reset", false, "delete the dev user's groups, direct expenses and placeholders and restore their name and default currency before seeding")
+	needsOnboarding := flag.Bool("needs-onboarding", false, "leave the dev user unfinished, so the first-run flow shows at the next sign-in")
 	flag.Parse()
 
 	ctx := context.Background()
@@ -57,12 +60,12 @@ func main() {
 	}
 	defer pool.Close()
 
-	if err := run(ctx, pool, cfg, *reset); err != nil {
+	if err := run(ctx, pool, cfg, *reset, *needsOnboarding); err != nil {
 		log.Fatalf("seed local development data: %v", err)
 	}
 }
 
-func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool) error {
+func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool, needsOnboarding bool) error {
 	queries := sqlc.New(pool)
 	transactor := repositorydb.NewPgxTransactor(pool)
 	activities := activityrepo.NewActivityRepository(queries, transactor)
@@ -75,8 +78,17 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool)
 	}
 
 	// The seeded person has data to look at, so the first-run flow never stands
-	// between a developer and the sample ledger.
-	if dev.NeedsOnboarding() {
+	// between a developer and the sample ledger. An end-to-end test asks for the
+	// opposite, and both states are written the same way whether or not -reset
+	// follows, so a run that moves a person out of the flow leaves them out.
+	if needsOnboarding {
+		if !dev.NeedsOnboarding() {
+			if resetErr := userRepository.ResetOnboarding(ctx, dev); resetErr != nil {
+				return fmt.Errorf("unsettle the dev person's onboarding: %w", resetErr)
+			}
+			dev.OnboardedAt = time.Time{}
+		}
+	} else if dev.NeedsOnboarding() {
 		completed, completeErr := userRepository.CompleteOnboarding(ctx, domainuser.User{ID: dev.ID, UpdatedAt: time.Now().UTC()})
 		if completeErr != nil {
 			return fmt.Errorf("complete the dev person's onboarding: %w", completeErr)

@@ -141,22 +141,25 @@ func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTes
 		return CreateTestSessionOutput{}, fmt.Errorf("find test account: %w", findErr)
 	}
 
-	// A person who signed in through this same test identity keeps their row, so
-	// a suite can ask for the flow on an account it already made. Every other
-	// case goes through the sign-in below, which claims a placeholder or makes a
-	// person exactly as a provider sign-in does.
+	// A person who signed in through this same test identity keeps their row and
+	// their onboarding state: the flag only decides a person the call creates.
+	// Every other case goes through the sign-in below, which claims a placeholder
+	// or makes a person exactly as a provider sign-in does.
 	if findErr == nil && !existing.IsDeleted() {
-		expected, appliedErr := s.applyTestOnboarding(ctx, existing, input.NeedsOnboarding, now)
-		if appliedErr != nil {
-			return CreateTestSessionOutput{}, appliedErr
-		}
-
-		sessionValue, sessionToken, sessionErr := s.createSession(ctx, expected.ID)
+		sessionValue, sessionToken, sessionErr := s.createSession(ctx, existing.ID)
 		if sessionErr != nil {
 			return CreateTestSessionOutput{}, fmt.Errorf("create session: %w", sessionErr)
 		}
 
-		return CreateTestSessionOutput{User: expected, Session: sessionValue, SessionToken: sessionToken}, nil
+		return CreateTestSessionOutput{User: existing, Session: sessionValue, SessionToken: sessionToken}, nil
+	}
+
+	// Without the flag the person is created complete, which is what every other
+	// suite expects of the accounts it makes. A claimed placeholder keeps whatever
+	// the placeholder had, which is NULL, so the flow shows for a new person.
+	var onboardedAt time.Time
+	if !input.NeedsOnboarding {
+		onboardedAt = now
 	}
 
 	resolved, err := s.signInRepository.ResolveSignIn(ctx, domainidentity.ResolveInput{
@@ -165,6 +168,7 @@ func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTes
 			ID:              newID(),
 			Name:            name,
 			DefaultCurrency: domainuser.DefaultCurrency,
+			OnboardedAt:     onboardedAt,
 			CreatedAt:       now,
 			UpdatedAt:       now,
 		},
@@ -173,44 +177,12 @@ func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTes
 		return CreateTestSessionOutput{}, fmt.Errorf("resolve test account: %w", err)
 	}
 
-	// Without the flag the person is complete, which is what every other suite
-	// expects of the accounts it makes. A claimed placeholder keeps whatever the
-	// placeholder had, which is NULL, so the flow shows for a new person.
-	if !input.NeedsOnboarding && resolved.User.NeedsOnboarding() {
-		completed, completeErr := s.userRepository.CompleteOnboarding(ctx, domainuser.User{ID: resolved.User.ID, UpdatedAt: now})
-		if completeErr != nil {
-			return CreateTestSessionOutput{}, fmt.Errorf("complete onboarding: %w", completeErr)
-		}
-		resolved.User = completed
-	}
-
 	sessionValue, sessionToken, sessionErr := s.createSession(ctx, resolved.User.ID)
 	if sessionErr != nil {
 		return CreateTestSessionOutput{}, fmt.Errorf("create session: %w", sessionErr)
 	}
 
 	return CreateTestSessionOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
-}
-
-// applyTestOnboarding moves a test account to the state the suite asked for and
-// returns the person as it now stands. Both writes are idempotent, so the
-// answer is the requested state whatever the row held.
-func (s *AuthServiceImpl) applyTestOnboarding(ctx context.Context, person domainuser.User, needsOnboarding bool, now time.Time) (domainuser.User, error) {
-	if needsOnboarding {
-		if err := s.userRepository.ResetOnboarding(ctx, person); err != nil {
-			return domainuser.User{}, fmt.Errorf("reset onboarding: %w", err)
-		}
-		person.OnboardedAt = time.Time{}
-
-		return person, nil
-	}
-
-	completed, err := s.userRepository.CompleteOnboarding(ctx, domainuser.User{ID: person.ID, UpdatedAt: now})
-	if err != nil {
-		return domainuser.User{}, fmt.Errorf("complete onboarding: %w", err)
-	}
-
-	return completed, nil
 }
 
 func (s *AuthServiceImpl) Logout(ctx context.Context, input LogoutInput) (LogoutOutput, error) {
