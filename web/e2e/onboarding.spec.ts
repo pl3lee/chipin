@@ -2,7 +2,13 @@ import { expect, test } from "@playwright/test"
 
 import { seededGroup } from "./support/app"
 import { e2eEnv } from "./support/env"
-import { apiJsonAs, resetSeed, signInAs } from "./support/harness"
+import {
+  apiJsonAs,
+  hasWelcomeSkipped,
+  resetSeed,
+  setWelcomeSkipped,
+  signInAs,
+} from "./support/harness"
 
 test.beforeAll(async () => {
   await resetSeed()
@@ -152,6 +158,78 @@ test.describe("first-run onboarding", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     )
     expect(overflows).toBeLessThanOrEqual(1)
+    await person.context.close()
+  })
+})
+
+test.describe("first-run onboarding that could not be completed", () => {
+  test("lets the person in and finishes the call at the next page load", async ({
+    browser,
+  }) => {
+    const person = await signInAs(
+      browser,
+      personEmail("welcome-unreachable"),
+      "Unreachable Person",
+      { needsOnboarding: true }
+    )
+    await setWelcomeSkipped(person.context, person.person.id)
+
+    await person.page.goto("/app")
+
+    await expect(
+      person.page.getByRole("button", { name: /^Account:/ })
+    ).toBeVisible()
+    await expect(person.page).not.toHaveURL(/\/welcome/)
+
+    await expect
+      .poll(async () => {
+        const me = await apiJsonAs<{ needs_onboarding: boolean }>(
+          person.token,
+          "/v1/me"
+        )
+        return me.needs_onboarding
+      })
+      .toBe(false)
+    expect(await hasWelcomeSkipped(person.context)).toBe(false)
+    await person.context.close()
+  })
+
+  test("sends another person to the flow", async ({ browser }) => {
+    const first = await signInAs(
+      browser,
+      personEmail("welcome-cookie-owner"),
+      "Cookie Owner",
+      { needsOnboarding: true }
+    )
+    const second = await signInAs(
+      browser,
+      personEmail("welcome-cookie-other"),
+      "Other Person",
+      { needsOnboarding: true }
+    )
+
+    await setWelcomeSkipped(second.context, first.person.id)
+    await second.page.goto("/app")
+
+    await expect(second.page).toHaveURL(/\/welcome\?return_to=%2Fapp$/)
+    await expect(aboutHeading(second.page)).toBeVisible()
+    await first.context.close()
+    await second.context.close()
+  })
+
+  test("signing out forgets the person", async ({ browser }) => {
+    const person = await signInAs(
+      browser,
+      personEmail("welcome-sign-out"),
+      "Signing Out",
+      { needsOnboarding: true }
+    )
+    await setWelcomeSkipped(person.context, person.person.id)
+
+    const response = await person.context.request.post("/auth/logout")
+
+    expect(response.ok()).toBe(true)
+    expect(await hasWelcomeSkipped(person.context)).toBe(false)
     await person.context.close()
   })
 })

@@ -2,9 +2,8 @@ import { safeReturnToPath } from "~/lib/return-to"
 
 const APP_HOME = "/app"
 
-// The first-run page only sends a person back into the app they signed in for.
-// Anything else, including a path that normalises out of /app, becomes the app
-// home, so a crafted return target cannot turn the flow into an open redirect.
+// appReturnTo keeps the target inside /app, so the flow cannot become an open
+// redirect.
 export const appReturnTo = (value: unknown): string => {
   const path = safeReturnToPath(value)
   if (!path) {
@@ -21,6 +20,36 @@ export const appReturnTo = (value: unknown): string => {
   }
 
   return `${url.pathname}${url.search}`
+}
+
+export type WelcomeIntent = "complete" | "friend" | "group" | "save"
+
+/** Reads the button a form was submitted with; anything else is not an intent. */
+export const welcomeIntent = (value: unknown): WelcomeIntent | null => {
+  switch (value) {
+    case "save":
+    case "complete":
+    case "friend":
+    case "group":
+      return value
+    default:
+      return null
+  }
+}
+
+export const welcomeDestination = (
+  intent: WelcomeIntent,
+  returnTo: string
+): string => {
+  switch (intent) {
+    case "group":
+      return "/app/groups/new"
+    case "friend":
+      return "/app/friends"
+    case "save":
+    case "complete":
+      return returnTo
+  }
 }
 
 export type WelcomeStep = "about" | "start"

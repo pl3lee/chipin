@@ -15,22 +15,22 @@ import { Field, FieldDescription, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import {
   appReturnTo,
+  welcomeDestination,
+  welcomeIntent,
   welcomeNameError,
   welcomeStep,
 } from "~/features/onboarding/welcome"
-import {
-  completeOnboarding,
-  updateProfile,
-} from "~/features/onboarding/welcome.server"
+import { updateProfile } from "~/features/onboarding/welcome.server"
 import type { Me } from "~/features/settings/api"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
-import { getOptionalUser } from "~/lib/auth.server"
+import { completeOnboarding } from "~/lib/api.server"
+import { getOptionalUser, welcomeSkippedFor } from "~/lib/auth.server"
+import { clearWelcomeSkipped, skipWelcomeFor } from "~/lib/session.server"
 
 type WelcomeData = {
   me: Me
   returnTo: string
   step: "about" | "start"
-  completeFailed: boolean
 }
 
 type WelcomeActionData =
@@ -58,6 +58,11 @@ const readDetail = async (response: Response): Promise<string | undefined> => {
   }
 }
 
+export const meta = () => [
+  { title: "Get started — ChipIn" },
+  { content: "noindex", name: "robots" },
+]
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { headers, user } = await getOptionalUser(request)
 
@@ -65,9 +70,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     throw redirect("/", { headers })
   }
 
-  // A person who has finished the flow has nothing to see here: the same page
-  // would otherwise stay reachable from history and from a bookmark.
-  if (!user.needs_onboarding) {
+  // A finished or skipped person has nothing to see here.
+  if (!user.needs_onboarding || (await welcomeSkippedFor(request, user))) {
     throw redirect("/app", { headers })
   }
 
@@ -75,7 +79,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return data(
     {
-      completeFailed: url.searchParams.get("complete") === "failed",
       me: user,
       returnTo: appReturnTo(url.searchParams.get("return_to")),
       step: welcomeStep(url.searchParams.get("step")),
@@ -84,18 +87,39 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   )
 }
 
-// Each submit button carries one intent, so a form has a single destination
-// whatever the person clicked. Two buttons with the same field name would send
-// both values and make the first one win.
-const intentDestination: Record<string, string> = {
-  friend: "/app/friends",
-  group: "/app/groups/new",
+// finishFlow completes the flow and settles the skipped cookie: cleared once the
+// server has it, and set for this person when it does not.
+const finishFlow = async (request: Request) => {
+  const result = await completeOnboarding(request)
+  const headers = new Headers()
+  if (result.sessionCookie) {
+    headers.append("Set-Cookie", result.sessionCookie)
+  }
+
+  if (result.ok) {
+    headers.append("Set-Cookie", await clearWelcomeSkipped())
+    return headers
+  }
+
+  const lookup = await getOptionalUser(request)
+  if (lookup.user) {
+    headers.append("Set-Cookie", await skipWelcomeFor(lookup.user.id))
+  }
+  for (const cookie of lookup.headers.getSetCookie()) {
+    headers.append("Set-Cookie", cookie)
+  }
+
+  return headers
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const form = await request.formData()
-  const intent = String(form.get("intent") ?? "")
+  const intent = welcomeIntent(form.get("intent"))
   const returnTo = appReturnTo(form.get("return_to"))
+
+  if (intent === null) {
+    throw new Response("Unknown form", { status: 400 })
+  }
 
   if (intent === "save") {
     const name = String(form.get("name") ?? "")
@@ -137,29 +161,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return redirect(`/welcome?${next.toString()}`, { headers })
   }
 
-  if (intent === "complete" || intent in intentDestination) {
-    const go = appReturnTo(intentDestination[intent] ?? returnTo)
-    const result = await completeOnboarding(request)
-    const headers = new Headers()
-    if (result.sessionCookie) {
-      headers.append("Set-Cookie", result.sessionCookie)
-    }
-
-    if (!result.ok) {
-      // The person is never held on this page: returning to the step keeps the
-      // return target and says the flow will be offered again next time.
-      const failed = new URLSearchParams({
-        complete: "failed",
-        return_to: returnTo,
-        step: "start",
-      })
-      throw redirect(`/welcome?${failed.toString()}`, { headers })
-    }
-
-    return redirect(go, { headers })
-  }
-
-  throw new Response("Unknown form", { status: 400 })
+  return redirect(appReturnTo(welcomeDestination(intent, returnTo)), {
+    headers: await finishFlow(request),
+  })
 }
 
 function SkipButton({ label }: { label: string }) {
@@ -272,13 +276,7 @@ function StartChoice({
   )
 }
 
-function StartStep({
-  completeFailed,
-  returnTo,
-}: {
-  completeFailed: boolean
-  returnTo: string
-}) {
+function StartStep({ returnTo }: { returnTo: string }) {
   const navigation = useNavigation()
   const pending = navigation.state !== "idle"
 
@@ -322,19 +320,13 @@ function StartStep({
             Opening ChipIn...
           </p>
         ) : null}
-        {completeFailed && !pending ? (
-          <p className="text-destructive text-sm" role="alert">
-            ChipIn could not be reached, so your introduction will be offered
-            again next time.
-          </p>
-        ) : null}
       </Form>
     </div>
   )
 }
 
 export default function WelcomeRoute() {
-  const { completeFailed, me, returnTo, step } = useLoaderData<WelcomeData>()
+  const { me, returnTo, step } = useLoaderData<WelcomeData>()
 
   return (
     <main className="min-h-svh bg-background text-foreground">
@@ -349,7 +341,7 @@ export default function WelcomeRoute() {
         </span>
 
         {step === "start" ? (
-          <StartStep completeFailed={completeFailed} returnTo={returnTo} />
+          <StartStep returnTo={returnTo} />
         ) : (
           <AboutStep me={me} returnTo={returnTo} />
         )}

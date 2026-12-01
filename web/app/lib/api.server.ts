@@ -1,6 +1,7 @@
 import { env } from "~/lib/env.server"
 import {
   clearSession,
+  clearWelcomeSkipped,
   getSessionToken,
   setSessionToken,
 } from "~/lib/session.server"
@@ -99,7 +100,11 @@ export const fetchApi = async (
 ): Promise<FetchApiResult> => {
   const method = options.method ?? request.method
   const targetUrl = getApiUrl(request, options.pathname, options.search)
-  const body = options.body ?? (await readRequestBody(request))
+  const body =
+    options.body ??
+    (method === "GET" || method === "HEAD"
+      ? undefined
+      : await readRequestBody(request))
   const headers = await buildUpstreamHeaders(request, options.headers)
 
   const send = async (upstreamHeaders: Headers) =>
@@ -226,14 +231,14 @@ export const deleteAccount = async (request: Request) => {
 
   if (response.ok) {
     return {
-      headers: new Headers({ "Set-Cookie": await clearSession(request) }),
+      headers: await sessionEndedHeaders(request),
       ok: true as const,
     }
   }
 
   if (response.status === 401) {
     return {
-      headers: new Headers({ "Set-Cookie": await clearSession(request) }),
+      headers: await sessionEndedHeaders(request),
       ok: false as const,
       response,
     }
@@ -242,15 +247,33 @@ export const deleteAccount = async (request: Request) => {
   return { headers: new Headers(), ok: false as const, response }
 }
 
+const sessionEndedHeaders = async (request: Request) => {
+  const headers = new Headers({
+    "Set-Cookie": await clearSession(request),
+  })
+  headers.append("Set-Cookie", await clearWelcomeSkipped())
+  return headers
+}
+
+// completeOnboarding finishes the flow; the caller has read the request's form.
+export const completeOnboarding = async (request: Request) => {
+  const { response, sessionCookie } = await fetchApi(request, {
+    body: "",
+    headers: { Accept: "application/json" },
+    method: "POST",
+    pathname: "/v1/me/onboarding/complete",
+  })
+
+  return { ok: response.ok, response, sessionCookie }
+}
+
 export const logoutUser = async (request: Request) => {
   const { response } = await fetchApi(request, {
     headers: { Accept: "application/json" },
     method: "POST",
     pathname: "/v1/auth/logout",
   })
-  const headers = new Headers({
-    "Set-Cookie": await clearSession(request),
-  })
+  const headers = await sessionEndedHeaders(request)
 
   if (response.ok || response.status === 401) {
     return { headers, ok: true as const }

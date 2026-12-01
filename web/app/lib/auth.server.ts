@@ -1,9 +1,14 @@
 import { redirect } from "react-router"
 
 import type { Me } from "~/features/settings/api"
-import { fetchApi } from "~/lib/api.server"
+import { completeOnboarding, fetchApi } from "~/lib/api.server"
 import { env } from "~/lib/env.server"
-import { clearSession, getSessionToken } from "~/lib/session.server"
+import {
+  clearSession,
+  clearWelcomeSkipped,
+  getSessionToken,
+  getWelcomeSkipped,
+} from "~/lib/session.server"
 
 type UserLookupResult = {
   headers: Headers
@@ -57,9 +62,14 @@ export const getOptionalUser = async (
   }
 }
 
+// welcomeSkippedFor answers whether this browser's cookie belongs to this person.
+export const welcomeSkippedFor = async (
+  request: Request,
+  user: Me
+): Promise<boolean> => (await getWelcomeSkipped(request)) === user.id
+
 // requireUser is what every /app screen asks for: a signed-in person who has
-// finished the first-run flow. A person who has not is sent to /welcome with the
-// page they asked for, so finishing the flow returns them to it.
+// finished the first-run flow. A skipped person is retried once per page load.
 export const requireUser = async (
   request: Request
 ): Promise<RequiredUserLookupResult> => {
@@ -69,7 +79,14 @@ export const requireUser = async (
     throw redirect("/", { headers: result.headers })
   }
 
-  if (result.user.needs_onboarding) {
+  if (!result.user.needs_onboarding) {
+    if ((await getWelcomeSkipped(request)) !== null) {
+      result.headers.append("Set-Cookie", await clearWelcomeSkipped())
+    }
+    return { headers: result.headers, user: result.user }
+  }
+
+  if (!(await welcomeSkippedFor(request, result.user))) {
     const url = new URL(request.url)
     const returnTo = `${url.pathname}${url.search}`
     throw redirect(`/welcome?return_to=${encodeURIComponent(returnTo)}`, {
@@ -77,8 +94,13 @@ export const requireUser = async (
     })
   }
 
-  return {
-    headers: result.headers,
-    user: result.user,
+  const retried = await completeOnboarding(request)
+  if (retried.sessionCookie) {
+    result.headers.append("Set-Cookie", retried.sessionCookie)
   }
+  if (retried.ok) {
+    result.headers.append("Set-Cookie", await clearWelcomeSkipped())
+  }
+
+  return { headers: result.headers, user: result.user }
 }

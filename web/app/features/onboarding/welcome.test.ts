@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { appReturnTo, welcomeNameError, welcomeStep } from "./welcome"
+import {
+  appReturnTo,
+  welcomeDestination,
+  welcomeIntent,
+  welcomeNameError,
+  welcomeStep,
+} from "./welcome"
 
 describe("appReturnTo", () => {
   it("keeps a deep link inside the app, with its query string", () => {
@@ -43,6 +49,38 @@ describe("welcomeStep", () => {
     expect(welcomeStep("about")).toBe("about")
     expect(welcomeStep("start")).toBe("start")
     expect(welcomeStep("anything-else")).toBe("about")
+  })
+})
+
+describe("welcomeIntent", () => {
+  it("reads only the buttons the page draws", () => {
+    for (const intent of ["save", "complete", "friend", "group"]) {
+      expect(welcomeIntent(intent)).toBe(intent)
+    }
+  })
+
+  it("refuses object properties and anything else a form can send", () => {
+    expect(welcomeIntent("toString")).toBeNull()
+    expect(welcomeIntent("constructor")).toBeNull()
+    expect(welcomeIntent("__proto__")).toBeNull()
+    expect(welcomeIntent("hasOwnProperty")).toBeNull()
+    expect(welcomeIntent("")).toBeNull()
+    expect(welcomeIntent(null)).toBeNull()
+    expect(welcomeIntent(7)).toBeNull()
+  })
+})
+
+describe("welcomeDestination", () => {
+  it("opens the group editor and the friends screen", () => {
+    expect(welcomeDestination("group", "/app")).toBe("/app/groups/new")
+    expect(welcomeDestination("friend", "/app")).toBe("/app/friends")
+  })
+
+  it("goes back where the person asked for when the flow is over", () => {
+    expect(welcomeDestination("complete", "/app/groups/1?tab=x")).toBe(
+      "/app/groups/1?tab=x"
+    )
+    expect(welcomeDestination("save", "/app")).toBe("/app")
   })
 })
 
