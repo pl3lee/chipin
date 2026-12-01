@@ -16,21 +16,15 @@ clicks upload; nothing here talks to Apple, Google or Expo.
 | `../assets/icon-tinted.png` | iOS app icon, tinted | 1024x1024 PNG, greyscale | [Xcode, app icon variants](https://developer.apple.com/documentation/xcode/configuring-your-app-icon) ("Provide your tinted app icon as a grayscale image") |
 | `../assets/android-foreground.png` | Android adaptive icon, foreground | 1024x1024 PNG, transparent, every pixel inside the safe circle | [Android, adaptive icons](https://developer.android.com/develop/ui/views/launch/icon_design_adaptive): 108x108 dp layers, and the safe zone is a circle 66 dp across |
 | `../assets/android-monochrome.png` | Android themed icon | 1024x1024 PNG, transparent | Same page: one monochrome layer, tinted by the launcher |
-| `#F7F2E8` in `app.config.ts` | Android adaptive icon, background | colour | Same page: the background layer |
+| `#2F5D4B` in `app.config.ts` | Android adaptive icon, background | colour | Same page: the background layer |
 | `../assets/splash-icon.png` | Splash screen, light | 1024x1024 PNG, transparent, drawn at 180 pt | [expo-splash-screen](https://docs.expo.dev/versions/v58.0.0/sdk/splash-screen/): `imageWidth` is in points |
 | `../assets/splash-icon-dark.png` | Splash screen, dark | Same | Same |
 | `play-icon.png` | Play Store icon | 512x512 PNG, colour type 6, every pixel opaque, under 1024 KB | [Play, preview assets](https://support.google.com/googleplay/android-developer/answer/1078870): 32-bit PNG with alpha, 512 by 512, 1024 KB at most; [icon design](https://developer.android.com/distribute/google-play/resources/icon-design-specifications): a full square, Play adds the corner radius and the shadow |
 | `feature-graphic.png` | Play feature graphic | 1024x500 PNG, no alpha | [Play, preview assets](https://support.google.com/googleplay/android-developer/answer/1078870): JPEG or 24-bit PNG without alpha, 1024 by 500 |
-| `android/01-home.png` … `android/05-activity.png` | Play phone screenshots | 1440x3120 PNG | [Play, preview assets](https://support.google.com/googleplay/android-developer/answer/1078870): 2 to 8 screenshots, PNG or JPEG, 320 to 3840 px a side, up to 8 MB, the longest side at most 2.3 times the shortest |
-| `ios/medium/01-home.png` … `ios/medium/05-activity.png` | App Store iPhone screenshots, medium | 1206x2622 or 1179x2556 PNG, no alpha | [Apple, screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/): "You must include at least one screenshot" of the medium Dynamic Island size, 1 to 10 per size |
-| `ios/large/01-home.png` … `ios/large/05-activity.png` | App Store iPhone screenshots, large | 1320x2868, 1290x2796, 1260x2736, 1284x2778 or 1242x2688 PNG, no alpha | Same page: the large Face ID size is "Required if app runs on iPhone and screenshots for iPhone with Dynamic Island (large display) aren't provided" |
-
-### Why the emulator's 1440x3120 is accepted
-
-Play's rule is that the longest side is "not more than 2.3 times as long as the minimum dimension"
-([preview assets](https://support.google.com/googleplay/android-developer/answer/1078870)).
-3120 / 1440 is 2.17, under the limit, so the Pixel 7 Pro emulator needs no `wm size` override. The
-screenshot job prints `adb shell wm size` so the run's log records the resolution it used.
+| `raw/android/*.png` | Not uploaded: the five pictures from CI, unedited | 1440x3120 PNG | The Pixel 7 Pro emulator's own size |
+| `android/01-home.png` … `android/05-settle-up.png` | Play phone screenshots | 1440x2560 PNG, no alpha | [Play, preview assets](https://support.google.com/googleplay/android-developer/answer/9866151): 2 to 8 screenshots, 320 to 3840 px a side, up to 8 MB, the longest side at most 2.3 times the shortest. 9:16 and at least four pictures of 1080x1920 or more make them usable in Play's larger placements, and a tagline takes at most 20% of the picture |
+| `raw/ios/*.png` | Not uploaded: the five pictures from one iPhone | Any size in `IPHONE_SIZES` (`../scripts/image-targets.mjs`) | [screenshots-ios.md](screenshots-ios.md) |
+| `ios/medium/*.png`, `ios/large/*.png` | App Store iPhone screenshots | 1206x2622 and 1320x2868 PNG, no alpha | [Apple, screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/), quoted in [screenshots-ios.md](screenshots-ios.md) |
 
 ## How the images are made
 
@@ -39,6 +33,7 @@ Play images. The renderer is pinned, not installed globally:
 
 ```bash
 pnpm --filter mobile assets:render   # @resvg/resvg-js 2.6.2, a dev dependency
+pnpm --filter mobile store:compose   # the raw pictures under their captions
 pnpm --filter mobile store:check     # sizes, alpha channels, and the counts in listing.md
 ```
 
@@ -47,18 +42,25 @@ hand is pointless, because the next render replaces it.
 
 The light icon is opaque and reaches every edge of its square. iOS draws the rounded corners; an
 icon that carries its own corners shows a doubled edge, and App Store Connect rejects the alpha
-channel that such a corner needs. The mark is still the receipt with the check, measured back out of
-the `icon.png` this replaces: the card, the border, the two ruled lines and the stroke of the check
-sit within a few pixels of where they were.
+channel that such a corner needs.
+
+The mark is a receipt torn in two along a check: the gap is the check, and the two pieces are the
+shares of a split bill. It has one colour, so the light, dark, tinted, monochrome and splash images
+are the same shape. `../../web/public/favicon.svg` and `../../web/app/components/brand-mark.tsx`
+draw it on the web; change them together.
 
 The adaptive foreground keeps every pixel inside the safe circle: the inner 66 dp of the 108x108 dp
-layer is a **circle of radius 33 dp**, which at 1024 px is radius 313 around the centre. The card's
-corners, stroke included, sit 306.8 px out, so a round launcher mask never cuts them; `store:check`
-walks the pixels and fails on any that fall outside. The monochrome layer draws the same three
-shapes in one colour for themed icons.
+layer is a **circle of radius 33 dp**, which at 1024 px is radius 313 around the centre.
+`store:check` walks the pixels and fails on any that fall outside.
 
-The dark splash puts the dark card, the bronze border and the mint check on `#171512`, the same
-colours as the app's dark theme (`../src/theme/tokens.ts`), so the receipt reads on a dark screen.
+The feature graphic says one thing: one bill becomes three shares. It carries no app name and no
+mark, because Play shows it next to the icon and asks for no branding that repeats it. The bill and
+the middle share survive a square crop.
+
+A composed screenshot is the raw picture, unedited, in a rounded panel under one caption. The
+captions and their order are `SHOTS` in `../scripts/image-targets.mjs`. There is no drawn phone,
+because Play asks for no device imagery. The Play panel runs off the bottom edge to make the 9:16
+shape, and the iPhone panel shows the whole picture.
 
 ## Decisions
 
@@ -72,16 +74,14 @@ colours as the app's dark theme (`../src/theme/tokens.ts`), so the receipt reads
   ([screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications/)).
   Turning tablets on later means checking the layouts, setting the flag, and adding the iPad
   pictures.
-- **Android screenshots come from CI**, not from a design tool: `mobile/e2e/store` holds a Maestro
-  flow that walks the seeded ledger and takes the five pictures. It lives outside `e2e/flows`, so
-  the 25-flow suite never runs it, and the `store-screenshots` job in
-  `.github/workflows/e2e-mobile.yml` starts only from a `workflow_dispatch` with
-  `store_screenshots=true` (which also skips the flow shards, so taking pictures does not wait for
-  them).
+- **Android pictures come from CI**: `mobile/e2e/store` holds a Maestro flow that walks the App
+  Review ledger (`e2e/reset.sh -review`) and takes the five raw pictures. It lives outside
+  `e2e/flows`, and the `store-screenshots` job in `.github/workflows/e2e-mobile.yml` starts only
+  from a `workflow_dispatch` with `store_screenshots=true`, which also skips the flow shards.
 - **iPhone screenshots are not taken in CI.** iOS has no green CI run, and a picture from Android
   must never stand in for an iPhone one: [screenshots-ios.md](screenshots-ios.md) lists the sizes
-  Apple accepts and the five screens to capture from a TestFlight build. Apple wants a medium set
-  and a large set, so this task needs two phones or two simulators.
+  Apple accepts and the five screens to capture from a TestFlight build. One phone is enough:
+  `store:compose` draws the medium and the large set from the same five pictures.
 
 ## Taking the Android screenshots
 
@@ -91,14 +91,12 @@ gh run watch
 gh run download <run id> -n play-screenshots -D /tmp/shots
 ```
 
-The runner (`../e2e/store/run.sh`) resets the seeded ledger, sets the light appearance, and puts the
-status bar into Android's demo mode: full battery, no notification icons, and the device's own
-clock, so the status bar agrees with the times in the feed. The flow opens Activity first, so the tab
-bar carries no unread badge, and it closes the expense editor without saving, so the ledger is
-untouched. Copy the five files into `android/` and commit them; picture 3 uses Maple Street, whose
-two people fit under an uncut description.
+The runner (`../e2e/store/run.sh`) seeds the App Review ledger, sets the light appearance, and puts
+the status bar into Android's demo mode: 10:00, full battery and Wi-Fi, no notification icons. Play
+asks for that status bar. The flow opens Activity first, so the tab bar carries no unread badge, and
+it saves nothing. Copy the five files into `raw/android/`, run `store:compose`, and commit both
+folders.
 
-Look at each picture before committing it. The one check that catches a bad take is
-`pnpm --filter mobile store:check`, which refuses a missing file, a wrong size, a ratio Play would
-reject, a Play icon that is not 32-bit, an adaptive-icon pixel outside the safe circle, and an
-`ios/` folder missing either the medium or the large set.
+Look at each picture before committing it. `pnpm --filter mobile store:check` refuses a missing
+file, a wrong size, an alpha channel, a Play icon that is not 32-bit and an adaptive-icon pixel
+outside the safe circle. CI also draws every image again and fails if a committed file differs.

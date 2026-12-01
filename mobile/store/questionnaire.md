@@ -37,7 +37,7 @@ and 18+, plus content descriptors.
 | Digital purchases? | None. | |
 | Account deletion | In the app: Settings → Delete account (`mobile/src/app/settings`, delete screen) and on the web at https://getchipin.app/delete-account (`web/app/routes/delete-account.tsx`). | |
 | Data safety | The answers are in [`../../docs/store-privacy.md`](../../docs/store-privacy.md), row by row. | |
-| Permissions the manifest declares | Camera and photo library (receipts). Audio recording is **not** used: `expo-image-picker`'s plugin adds `RECORD_AUDIO` unless it is told otherwise, so `mobile/app.config.ts` passes `microphonePermission: false`. | |
+| Permissions the manifest declares | Camera and photo library (receipts). Audio recording is **not** used: `expo-image-picker`'s plugin adds `RECORD_AUDIO` unless it is told otherwise, so `mobile/app.config.ts` passes `microphonePermission: false`. The release APK built in CI also carries the install-time permissions `INTERNET`, `ACCESS_NETWORK_STATE`, `VIBRATE`, `USE_BIOMETRIC` and `USE_FINGERPRINT`, the legacy storage permissions (up to SDK 32), and `SYSTEM_ALERT_WINDOW`. | |
 | App access (review sign-in) | The review account and its credentials are issue #24; [listing.md](listing.md) says how a reviewer signs in without a Google account. | |
 | Ads declaration | No ads. | |
 | News app / COVID / financial features declarations | Not a news app. It is a ledger, and it does not move money (no payment provider in `api/go.mod`, `web/package.json` or `mobile/package.json`). | |

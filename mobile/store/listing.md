@@ -34,23 +34,23 @@ Google Play: 30 characters — [Play Console, store listing](https://support.goo
 ChipIn
 ```
 
-## Subtitle (28 of 30 characters)
+## Subtitle (27 of 30 characters)
 
 App Store only: 30 characters —
 [App Store Connect, App information](https://developer.apple.com/help/app-store-connect/reference/app-information/).
 
 ```text
-Split costs with your people
+Shared bills, kept straight
 ```
 
-## Promotional text (118 of 170 characters)
+## Promotional text (119 of 170 characters)
 
 App Store only: 170 characters —
 [App Store Connect, platform version information](https://developer.apple.com/help/app-store-connect/reference/platform-version-information/).
 It can be changed without a new review, so it carries the sentence about what the app does today.
 
 ```text
-Add an expense in a few taps, split it six ways, attach the receipt, and see what everyone owes in their own currency.
+Write down who paid and who shared it. ChipIn works out who owes whom, in any mix of currencies, and keeps the receipt.
 ```
 
 ## Keywords (96 of 100 bytes)
@@ -63,16 +63,16 @@ company names —
 expenses,shared,bills,split,balances,settle,owes,roommates,trip,receipts,currency,groceries,rent
 ```
 
-## Short description (71 of 80 characters)
+## Short description (66 of 80 characters)
 
 Google Play only: 80 characters —
 [Play Console, store listing](https://support.google.com/googleplay/android-developer/answer/9859152).
 
 ```text
-Split shared costs, track who owes what, and settle up in any currency.
+Write down shared bills, split them fairly, and see who owes whom.
 ```
 
-## Full description (1737 of 4000 characters)
+## Full description (1784 of 4000 characters)
 
 Both stores: 4000 characters, plain text —
 [App Store Connect](https://developer.apple.com/help/app-store-connect/reference/platform-version-information/),
@@ -80,10 +80,10 @@ Both stores: 4000 characters, plain text —
 The same words go into both consoles.
 
 ```text
-ChipIn keeps a shared ledger for the costs you split with other people: a household, a trip, a couple, a group of friends.
+Someone paid for dinner. Someone else paid the rent. ChipIn keeps one shared list of who paid for what, and works out who owes whom: at home, on a trip, as a couple or among friends.
 
 ADD AN EXPENSE
-- Say what it was for, how much, and who paid. More than one payer is fine.
+- Say what it was for, how much, and who paid. Two people can pay one bill.
 - Split it six ways: equally, by exact amounts, by percent, by shares, by adjustment, or by item.
 - Attach a receipt photo or a PDF, add a note, and let it repeat every week, every two weeks, every month or every year.
 
@@ -94,7 +94,7 @@ SEE WHO OWES WHOM
 
 SETTLE UP
 - Pick a suggestion, or record a payment between any two people.
-- Partial payments are fine. A payment is a ledger entry like any other, with its own date, note and currency.
+- Paid part of it? Record that part. A payment has its own date, note and currency.
 - ChipIn records what happened. It does not move money: you pay each other the way you already do.
 
 MANY CURRENCIES
@@ -104,7 +104,7 @@ MANY CURRENCIES
 ALSO
 - Comments and history on every expense.
 - An activity feed with unread counts.
-- Export everything as CSV, or import a CSV export from another expense app and map the people first.
+- Export your expenses as CSV, or import a CSV file that has one column for each person, and match the names first.
 - Sign in with Google or with Apple.
 
 RUN IT YOURSELF
@@ -131,6 +131,20 @@ Not a store field and not counted. It is what a reviewer reads before opening th
   The public page at https://getchipin.app/delete-account says the same thing for someone who cannot
   sign in.
 
+## Alt text
+
+Google Play asks for alt text of at most 140 characters for each screenshot and graphic
+([preview assets](https://support.google.com/googleplay/android-developer/answer/9866151)).
+
+| Image | Alt text |
+| --- | --- |
+| `feature-graphic.png` | A $96 dinner receipt torn into three equal shares of $32, for You, Avery and Riley. |
+| `01-home.png` | The Home screen lists three people and what each of them owes or is owed. |
+| `02-group.png` | A group for an apartment shows its balances, its totals and its expenses. |
+| `03-split.png` | A $96 grocery expense is split equally between three people, $32 each. |
+| `04-currency.png` | A trip group shows expenses in yen with their approximate value in dollars. |
+| `05-settle-up.png` | The Settle up screen records a payment that was already made to another person. |
+
 ## Basis for each claim
 
 | Sentence | Where it is true |
@@ -142,7 +156,7 @@ Not a store field and not counted. It is what a reviewer reads before opening th
 | A converted total shows its rates date, and the conversion can be undone | `mobile/src/lib/conversion.ts`, `mobile/src/components/conversion/conversion-detail.tsx` |
 | Comments and history on an expense | `expense_comments` and `activities` in `api/migrations/00001_init.sql` |
 | Activity feed with unread counts | `mobile/src/app/(tabs)/activity.tsx`, `api/migrations/00001_init.sql` (`activity_recipients`) |
-| CSV export, and importing another app's CSV export | `mobile/src/components/settings/export-section.tsx`, `import-section.tsx`, parsed by `api/internal/domain/splitwisecsv/parse.go` |
+| CSV export, and importing a CSV file with one column for each person | `mobile/src/components/settings/export-section.tsx`, `import-section.tsx`, parsed by `api/internal/domain/splitwisecsv/parse.go` |
 | Sign in with Google or Apple | `mobile/src/app/sign-in.tsx`, `api/migrations/00004_sign_in_identities.sql` |
 | Your own server over https, and plain http on the local network | `mobile/app.config.ts` (`NSAllowsArbitraryLoads: false`, `NSAllowsLocalNetworking: true`), `plugins/with-network-security-config.js` (cleartext only to `localhost`, `127.0.0.1`, `10.0.2.2`); the connect screen accepts `http://` only for those hosts and `.local` names (`mobile/src/lib/server-url.ts`), and Android's policy refuses a `.local` host over http |
 | Open source under the MIT license | `LICENSE` |
