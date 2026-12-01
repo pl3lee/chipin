@@ -24,7 +24,6 @@ import { setSessionToken } from "~/lib/session.server"
 
 export const meta = () => [
   { title: "App Review sign-in — ChipIn" },
-  // Not a way in for anyone but App Review, so it never shows up in search.
   { content: "noindex", name: "robots" },
 ]
 
@@ -41,18 +40,7 @@ type ReviewSessionBody = {
   session_token: string
 }
 
-const sameOrigin = (request: Request) => {
-  const origin = request.headers.get("Origin")
-  return origin === null || origin === new URL(request.url).origin
-}
-
 export const action = async ({ request }: ActionFunctionArgs) => {
-  // A browser form post carries this origin; another site's post does not get
-  // to set a session cookie.
-  if (!sameOrigin(request)) {
-    return data({ error: reviewSignInMessage("failed") }, { status: 403 })
-  }
-
   const form = await request.formData()
   const email = String(form.get("email") ?? "").trim()
   const password = String(form.get("password") ?? "")

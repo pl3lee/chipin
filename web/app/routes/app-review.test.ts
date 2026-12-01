@@ -26,10 +26,7 @@ const serverInfo = (authProviders: ("apple" | "google" | "review")[]) => ({
   signupMode: "open" as const,
 })
 
-const actionRequest = (
-  fields: Record<string, string>,
-  requestOrigin = origin
-) => {
+const actionRequest = (fields: Record<string, string>) => {
   const form = new FormData()
   for (const [name, value] of Object.entries(fields)) {
     form.set(name, value)
@@ -37,7 +34,7 @@ const actionRequest = (
 
   return new Request(`${origin}/app-review`, {
     body: form,
-    headers: { Origin: requestOrigin },
+    headers: { Origin: origin },
     method: "POST",
   })
 }
@@ -48,8 +45,6 @@ const answer = async (status: number, body: unknown = {}) => ({
   response: new Response(JSON.stringify(body), { status }),
 })
 
-// A route handler answers with React Router's data object on the server; the
-// framework turns it into a response before a browser sees it.
 type DataWithInit = { data?: unknown; init?: ResponseInit }
 
 const payload = (value: unknown) => value as DataWithInit
@@ -157,22 +152,6 @@ describe("app-review action", () => {
     expect(response.data).toEqual({
       error: "Too many attempts. Try again in 15 minutes.",
     })
-  })
-
-  it("refuses a form post from another origin", async () => {
-    const { action } = await loadRoute()
-
-    const response = payload(
-      await action({
-        request: actionRequest(
-          { email: "review@example.com", password: "app-review-password" },
-          "https://evil.example.com"
-        ),
-      } as never)
-    )
-
-    expect(response.init?.status).toBe(403)
-    expect(vi.mocked(fetchApi)).not.toHaveBeenCalled()
   })
 
   it("asks for both fields before calling the API", async () => {

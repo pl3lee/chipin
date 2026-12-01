@@ -1,5 +1,4 @@
-// The App Review sign-in is one quiet way in, next to Google and Apple. These
-// helpers keep the page and its action saying the same sentences.
+// The App Review sign-in is one quiet way in, next to Google and Apple.
 
 export const reviewSignInPath = "/app-review"
 

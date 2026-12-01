@@ -1,8 +1,6 @@
 import { env } from "~/lib/env.server"
 
 // AuthProvider is a sign-in method this server offers, from GET /v1/server.
-// A newer server may list a provider this build does not draw a button for, so
-// an unknown name is dropped here instead of reaching a screen.
 export type AuthProvider = "apple" | "google" | "review"
 
 export type ServerInfo = {
