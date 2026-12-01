@@ -4,15 +4,14 @@ import (
 	"context"
 
 	domaincategory "github.com/pl3lee/chipin/api/internal/domain/category"
+	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainmoney "github.com/pl3lee/chipin/api/internal/domain/money"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
-// ReviewPersonName is the name the App Review person is made with. The rest of
-// the person is an ordinary account: it can be edited, deleted and seeded
-// again.
+// ReviewPersonName is the name the App Review person is made with.
 const ReviewPersonName = "App Review"
 
 const (
@@ -25,9 +24,8 @@ const (
 	kyotoGroup    = "Kyoto trip"
 )
 
-// RunReview writes the App Review sample data for the review person: every
-// counterparty is a placeholder the review person made, so a reset can delete
-// all of it without touching anyone else.
+// RunReview writes the App Review sample data: every counterparty is a
+// placeholder the review person made.
 func RunReview(ctx context.Context, deps Deps, actor domainuser.User) (Report, error) {
 	return run(ctx, deps, actor, reviewPlan())
 }
@@ -48,9 +46,12 @@ func reviewPlan() plan {
 				members: []string{noorName, okaforName},
 			},
 		},
-		expenses:    reviewExpenses(),
-		payments:    reviewPayments(),
-		conversions: []conversionPlan{{group: kyotoGroup, currency: "USD"}},
+		expenses: reviewExpenses(),
+		payments: reviewPayments(),
+		conversions: []conversionPlan{
+			{person: rileyName, currency: "USD"},
+			{group: kyotoGroup, currency: "USD"},
+		},
 	}
 }
 
@@ -69,6 +70,7 @@ func reviewExpenses() []expenseFixture {
 				valueFixture{name: rileyName, value: "10"},
 			),
 			comments: []string{"The lease renews in the spring."},
+			repeat:   domainexpense.RepeatMonthly,
 		},
 		{
 			group: sunsetGroup, daysAgo: 12, description: "Groceries at the corner shop", category: domaincategory.Groceries, total: 12840,

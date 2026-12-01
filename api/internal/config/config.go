@@ -48,8 +48,7 @@ type Config struct {
 }
 
 // reviewAccountMinBcryptCost is the weakest password hash the App Review
-// sign-in accepts. The account sits on a production server and its password is
-// typed by someone else, so a cheap hash is refused at startup.
+// sign-in accepts.
 const reviewAccountMinBcryptCost = 12
 
 func Load() (Config, error) {
@@ -153,16 +152,13 @@ func Load() (Config, error) {
 }
 
 // ReviewAccountConfigured reports whether this server offers the App Review
-// sign-in. Both settings are needed and both are read together, so a server
-// that sets neither has no review route and lists no review provider.
+// sign-in. Both settings are needed together.
 func (c Config) ReviewAccountConfigured() bool {
 	return c.ReviewAccountEmail != "" && c.ReviewAccountPasswordHash != ""
 }
 
-// parseReviewAccount reads the App Review sign-in settings. Both unset leaves
-// the feature off; setting one alone, an address that is not an email, or a
-// hash that is not bcrypt at cost 12 or more refuses to start, because a
-// review account nobody can sign in to, or a weak one, is worse than none.
+// parseReviewAccount reads the App Review sign-in settings: both unset leaves
+// the feature off, and one alone, a bad address or a weak hash is an error.
 func parseReviewAccount(rawEmail string, rawHash string) (string, string, error) {
 	email := strings.TrimSpace(strings.ToLower(rawEmail))
 	hash := strings.TrimSpace(rawHash)

@@ -4,6 +4,8 @@ package reviewaccount_test
 
 import (
 	"context"
+	"fmt"
+	"sort"
 	"testing"
 	"time"
 
@@ -50,8 +52,7 @@ type harness struct {
 	signIn      *identityrepo.SignInRepositoryImpl
 }
 
-// fixedRates answers every table with the one quote a JPY group needs, so a
-// conversion can be recorded without a rate source.
+// fixedRates answers every table with the one quote a JPY group needs.
 type fixedRates struct{}
 
 func (fixedRates) GetRates(_ context.Context, base money.Currency) (domainfx.Rates, error) {
@@ -117,8 +118,7 @@ func (h *harness) seedReview(t *testing.T) (domainuser.User, seed.Report) {
 	return person, report
 }
 
-// signInPerson makes a real person with a Google identity, the way a Google
-// sign-in would, without a browser.
+// signInPerson makes a real person with a Google identity.
 func (h *harness) signInPerson(t *testing.T, email string, name string) domainuser.User {
 	t.Helper()
 
@@ -180,17 +180,20 @@ func TestReviewAccountSeedMakesThePersonAndEveryScreensData(t *testing.T) {
 
 	report, err := seed.RunReview(context.Background(), h.deps(), person)
 	require.NoError(t, err)
-	require.Empty(t, cmp.Diff(seed.Report{Groups: 3, Expenses: 20, Payments: 1, Comments: 4, Conversions: 1}, report))
+	require.Empty(t, cmp.Diff(seed.Report{Groups: 3, Expenses: 20, Payments: 1, Comments: 4, Conversions: 2, Schedules: 1}, report))
 
 	require.Equal(t, 3, h.count(t, `SELECT count(*) FROM groups`))
-	require.Equal(t, 1, h.count(t, `SELECT count(*) FROM currency_conversions`))
+	require.Equal(t, 2, h.count(t, `SELECT count(*) FROM currency_conversions`))
+	require.Equal(t, 1, h.count(t, `SELECT count(*) FROM recurring_schedules`))
 	require.Equal(t, 0, h.count(t, `SELECT count(*) FROM users WHERE created_by_user_id = $1 AND email IS NOT NULL`, person.ID))
-	// Every counterparty is a placeholder the review person made.
+
 	require.GreaterOrEqual(t, h.count(t, `SELECT count(*) FROM users WHERE created_by_user_id = $1`, person.ID), 4)
 	require.Equal(t, 0, h.count(t, `SELECT count(*) FROM users u WHERE u.created_by_user_id = $1 AND EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)`, person.ID))
-	// Friends, a direct expense, a payment and a conversation all exist.
+
 	require.GreaterOrEqual(t, h.count(t, `SELECT count(*) FROM friendships WHERE user_low_id = $1 OR user_high_id = $1`, person.ID), 4)
-	require.Equal(t, 2, h.count(t, `SELECT count(*) FROM expenses WHERE group_id IS NULL AND created_by_user_id = $1 AND deleted_at IS NULL`, person.ID))
+	require.Equal(t, 2, h.count(t, `SELECT count(*) FROM expenses WHERE group_id IS NULL AND conversion_id IS NULL AND created_by_user_id = $1 AND deleted_at IS NULL`, person.ID))
+	require.Equal(t, 5, h.count(t, `SELECT count(*) FROM expenses WHERE conversion_id IS NOT NULL`))
+	require.Equal(t, 1, h.count(t, `SELECT count(*) FROM currency_conversions WHERE group_id IS NULL AND person_low_id = $1`, person.ID))
 	require.Equal(t, 1, h.count(t, `SELECT count(*) FROM expenses WHERE kind = 'payment' AND created_by_user_id = $1`, person.ID))
 	require.GreaterOrEqual(t, h.count(t, `SELECT count(*) FROM expense_comments`), 3)
 	require.GreaterOrEqual(t, h.count(t, `SELECT count(*) FROM activities`), 20)
@@ -205,7 +208,6 @@ func TestReviewAccountResetDeletesOnlyTheReviewPersonsOwnData(t *testing.T) {
 	h := newHarness(t)
 	person, _ := h.seedReview(t)
 
-	// An unrelated person with a group and an expense of their own.
 	other := h.signInPerson(t, secondEmail, "Second Person")
 	otherGroup, err := h.groups.CreateGroup(context.Background(), groupservice.CreateGroupInput{
 		User: other, Name: "Other household", Kind: "home", DefaultCurrency: "USD",
@@ -223,31 +225,65 @@ func TestReviewAccountResetDeletesOnlyTheReviewPersonsOwnData(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	unrelated := snapshot(t, h.pool, other.ID)
+	unrelated := rowsMentioning(t, h.pool, other.ID)
+
+	require.Greater(t, h.count(t, "SELECT count(*) FROM expenses WHERE conversion_id IS NOT NULL"), 0)
 
 	dryRun, err := h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{})
 	require.NoError(t, err)
 	require.Len(t, dryRun.Groups, 3)
 	require.Len(t, dryRun.DirectExpenses, 2)
+	require.Len(t, dryRun.DirectConversions, 1)
 	require.GreaterOrEqual(t, len(dryRun.PlaceholderIDs), 4)
-	require.Equal(t, 3, h.count(t, `SELECT count(*) FROM groups WHERE created_by_user_id = $1`, person.ID))
+	require.Zero(t, dryRun.Activities)
+	require.Equal(t, 3, h.count(t, "SELECT count(*) FROM groups WHERE created_by_user_id = $1", person.ID))
 
 	plan, err := h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
 	require.NoError(t, err)
 	require.Empty(t, cmp.Diff(dryRun, plan))
 
-	require.Equal(t, 0, h.count(t, `SELECT count(*) FROM groups WHERE created_by_user_id = $1`, person.ID))
-	require.Equal(t, 0, h.count(t, `SELECT count(*) FROM expenses WHERE group_id IS NULL AND created_by_user_id = $1`, person.ID))
-	require.Equal(t, 0, h.count(t, `SELECT count(*) FROM users WHERE created_by_user_id = $1`, person.ID))
-	require.Equal(t, 1, h.count(t, `SELECT count(*) FROM sign_in_identities WHERE user_id = $1`, person.ID))
+	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM groups WHERE created_by_user_id = $1", person.ID))
+	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM expenses WHERE group_id IS NULL AND created_by_user_id = $1", person.ID))
+	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM expenses WHERE conversion_id IS NOT NULL"))
+	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM users WHERE created_by_user_id = $1", person.ID))
+	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM sign_in_identities WHERE user_id = $1", person.ID))
 
-	require.Empty(t, cmp.Diff(unrelated, snapshot(t, h.pool, other.ID)))
+	require.Empty(t, cmp.Diff(unrelated, rowsMentioning(t, h.pool, other.ID)))
 
-	// The person stays, so the command seeds them again after a reset.
 	require.Empty(t, cmp.Diff(person, h.ensurePerson(t)))
 	report, err := seed.RunReview(context.Background(), h.deps(), person)
 	require.NoError(t, err)
 	require.Equal(t, 3, report.Groups)
+}
+
+func TestReviewAccountResetLeavesEveryTableEmptyExceptThePerson(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	person, _ := h.seedReview(t)
+
+	before := tableCounts(t, h.pool)
+	for _, table := range []string{"activities", "currency_conversions", "expense_comments", "expense_shares", "recurring_schedules"} {
+		require.Positive(t, before[table], table)
+	}
+
+	_, err := h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
+	require.NoError(t, err)
+
+	kept := map[string]int{"users": 1, "sign_in_identities": 1}
+	after := tableCounts(t, h.pool)
+	for _, table := range sortedKeys(after) {
+		t.Logf("%-32s %d", table, after[table])
+		if table == "goose_db_version" {
+			continue
+		}
+		if want, ok := kept[table]; ok {
+			require.Equal(t, want, after[table], table)
+			continue
+		}
+		require.Equal(t, 0, after[table], "table %s still holds rows after a reset", table)
+	}
+	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM users WHERE id = $1", person.ID))
 }
 
 func TestReviewAccountResetRefusesASharedGroup(t *testing.T) {
@@ -266,14 +302,14 @@ func TestReviewAccountResetRefusesASharedGroup(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	before := snapshot(t, h.pool, person.ID)
+	before := snapshotAll(t, h.pool)
 	_, err = h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
 
 	var refusal *reviewaccountrepo.ResetRefusal
 	require.ErrorAs(t, err, &refusal)
 	require.Empty(t, cmp.Diff([]reviewaccountrepo.ResetGroup{{ID: shared.ID, Name: shared.Name}}, refusal.Groups))
 	require.Contains(t, refusal.Error(), shared.ID.String())
-	require.Empty(t, cmp.Diff(before, snapshot(t, h.pool, person.ID)))
+	require.Empty(t, cmp.Diff(before, snapshotAll(t, h.pool)))
 }
 
 func TestReviewAccountResetRefusesADirectExpenseWithARealPerson(t *testing.T) {
@@ -297,7 +333,7 @@ func TestReviewAccountResetRefusesADirectExpenseWithARealPerson(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	before := snapshot(t, h.pool, person.ID)
+	before := snapshotAll(t, h.pool)
 	_, err = h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
 
 	var refusal *reviewaccountrepo.ResetRefusal
@@ -305,7 +341,125 @@ func TestReviewAccountResetRefusesADirectExpenseWithARealPerson(t *testing.T) {
 	require.Len(t, refusal.DirectExpenses, 1)
 	require.Equal(t, created.ID, refusal.DirectExpenses[0].ID)
 	require.Contains(t, refusal.Error(), created.ID.String())
-	require.Empty(t, cmp.Diff(before, snapshot(t, h.pool, person.ID)))
+	require.Empty(t, cmp.Diff(before, snapshotAll(t, h.pool)))
+}
+
+func TestReviewAccountResetRefusesAGroupAFormerMemberDeletedTheirAccountIn(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	person, _ := h.seedReview(t)
+
+	groups, err := h.groups.ListGroups(context.Background(), groupservice.ListGroupsInput{UserID: person.ID})
+	require.NoError(t, err)
+	shared := groups.Groups[0]
+	former := h.memberOf(t, shared.ID, person.ID)
+
+	_, err = h.pool.Exec(context.Background(),
+		"UPDATE users SET email = NULL, avatar_url = '', deleted_at = now(), updated_at = now() WHERE id = $1", former)
+	require.NoError(t, err)
+
+	before := snapshotAll(t, h.pool)
+	_, err = h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
+
+	var refusal *reviewaccountrepo.ResetRefusal
+	require.ErrorAs(t, err, &refusal)
+	require.Contains(t, refusal.Groups, reviewaccountrepo.ResetGroup{ID: shared.ID, Name: shared.Name})
+	require.Empty(t, cmp.Diff(before, snapshotAll(t, h.pool)))
+
+	_, err = h.pool.Exec(context.Background(), "DELETE FROM group_members WHERE group_id = $1 AND user_id = $2", shared.ID, former)
+	require.NoError(t, err)
+
+	before = snapshotAll(t, h.pool)
+	_, err = h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
+	require.ErrorAs(t, err, &refusal)
+	require.Contains(t, refusal.Groups, reviewaccountrepo.ResetGroup{ID: shared.ID, Name: shared.Name})
+	require.Empty(t, cmp.Diff(before, snapshotAll(t, h.pool)))
+}
+
+func TestReviewAccountResetRefusesAPlaceholderAnotherPersonIsFriendsWith(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	person, _ := h.seedReview(t)
+
+	groups, err := h.groups.ListGroups(context.Background(), groupservice.ListGroupsInput{UserID: person.ID})
+	require.NoError(t, err)
+	placeholder := h.memberOf(t, groups.Groups[0].ID, person.ID)
+	stranger := h.signInPerson(t, secondEmail, "Second Person")
+
+	low, high := placeholder, stranger.ID
+	if high.String() < low.String() {
+		low, high = high, low
+	}
+	_, err = h.pool.Exec(context.Background(),
+		"INSERT INTO friendships (user_low_id, user_high_id) VALUES ($1, $2)", low, high)
+	require.NoError(t, err)
+
+	before := snapshotAll(t, h.pool)
+	_, err = h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
+
+	var refusal *reviewaccountrepo.ResetRefusal
+	require.ErrorAs(t, err, &refusal)
+	require.Empty(t, cmp.Diff([]uuid.UUID{placeholder}, refusal.Placeholders))
+	require.Contains(t, refusal.Error(), placeholder.String())
+	require.Empty(t, cmp.Diff(before, snapshotAll(t, h.pool)))
+}
+
+func TestReviewAccountResetWaitsForASignInThatClaimsAPlaceholder(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	person, _ := h.seedReview(t)
+
+	groups, err := h.groups.ListGroups(context.Background(), groupservice.ListGroupsInput{UserID: person.ID})
+	require.NoError(t, err)
+	claimedPlaceholder := h.memberOf(t, groups.Groups[0].ID, person.ID)
+
+	blocker, err := h.pool.Begin(context.Background())
+	require.NoError(t, err)
+	defer func() { _ = blocker.Rollback(context.Background()) }()
+	_, err = blocker.Exec(context.Background(), "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", person.ID)
+	require.NoError(t, err)
+
+	type result struct {
+		plan reviewaccountrepo.ResetPlan
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		plan, resetErr := h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
+		done <- result{plan: plan, err: resetErr}
+	}()
+
+	select {
+	case res := <-done:
+		t.Fatalf("reset finished while a sign-in was in flight: %v", res.err)
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	_, err = blocker.Exec(context.Background(),
+		"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, email_authoritative, created_at, updated_at) VALUES ($1, $2, 'google', $3, $4, TRUE, TRUE, now(), now())",
+		newID(t), claimedPlaceholder, "google-claimed", "claimed@example.com")
+	require.NoError(t, err)
+	require.NoError(t, blocker.Commit(context.Background()))
+
+	var res result
+	select {
+	case res = <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("reset did not finish after the claim committed")
+	}
+
+	var refusal *reviewaccountrepo.ResetRefusal
+	require.ErrorAs(t, res.err, &refusal)
+	require.Contains(t, refusal.Error(), groups.Groups[0].ID.String())
+
+	claimed := snapshotAll(t, h.pool)
+	_, err = h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
+	require.ErrorAs(t, err, &refusal)
+	require.Empty(t, cmp.Diff(claimed, snapshotAll(t, h.pool)))
+	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM sign_in_identities WHERE user_id = $1", claimedPlaceholder))
 }
 
 func TestReviewAccountSeedRefusesAnAddressAnotherPersonOwns(t *testing.T) {
@@ -326,140 +480,85 @@ func TestReviewAccountSeedRefusesAnAddressAnotherPersonOwns(t *testing.T) {
 	require.ErrorIs(t, err, reviewaccountrepo.ErrPersonNotFound)
 }
 
-type accountSnapshot struct {
-	Users       []userRow
-	Groups      []groupRow
-	Members     []memberRow
-	Expenses    []expenseRow
-	Payers      []payerRow
-	Shares      []shareRow
-	Conversions []conversionRow
-	Identities  []identityRow
-	Friendships []friendshipRow
-}
-
-type userRow struct {
-	ID              uuid.UUID
-	Email           *string
-	Name            string
-	DefaultCurrency string
-	DeletedAt       *time.Time
-}
-
-type groupRow struct {
-	ID       uuid.UUID
-	Name     string
-	Currency string
-}
-
-type memberRow struct {
-	GroupID   uuid.UUID
-	UserID    uuid.UUID
-	RemovedAt *time.Time
-}
-
-type expenseRow struct {
-	ID          uuid.UUID
-	GroupID     *uuid.UUID
-	Kind        string
-	Description string
-	Currency    string
-	TotalMinor  int64
-	DeletedAt   *time.Time
-}
-
-type payerRow struct {
-	ExpenseID uuid.UUID
-	UserID    uuid.UUID
-	PaidMinor int64
-}
-
-type shareRow struct {
-	ExpenseID uuid.UUID
-	UserID    uuid.UUID
-	OwedMinor int64
-}
-
-type conversionRow struct {
-	ID       uuid.UUID
-	GroupID  *uuid.UUID
-	Currency string
-}
-
-type identityRow struct {
-	ID       uuid.UUID
-	UserID   uuid.UUID
-	Provider string
-	Subject  string
-}
-
-type friendshipRow struct {
-	Low  uuid.UUID
-	High uuid.UUID
-}
-
-// snapshot reads the rows a reset could touch, for the person and the groups
-// they are in, so a refusal can be compared row for row with what was there.
-func snapshot(t *testing.T, pool *pgxpool.Pool, personID uuid.UUID) accountSnapshot {
+// memberOf finds a placeholder the person made in one of their groups.
+func (h *harness) memberOf(t *testing.T, groupID uuid.UUID, personID uuid.UUID) uuid.UUID {
 	t.Helper()
 
-	var snapshotValue accountSnapshot
+	var id uuid.UUID
+	require.NoError(t, h.pool.QueryRow(context.Background(),
+		"SELECT u.id FROM users u JOIN group_members gm ON gm.user_id = u.id WHERE gm.group_id = $1 AND u.id <> $2 AND u.created_by_user_id = $2 ORDER BY u.id LIMIT 1",
+		groupID, personID).Scan(&id))
 
-	snapshotValue.Users = queryRows(t, pool, `SELECT id, email::text, name, default_currency, deleted_at FROM users WHERE id = $1 OR created_by_user_id = $1 ORDER BY id`, func(row pgx.Rows) userRow {
-		var value userRow
-		require.NoError(t, row.Scan(&value.ID, &value.Email, &value.Name, &value.DefaultCurrency, &value.DeletedAt))
-		return value
-	}, personID)
+	return id
+}
 
-	snapshotValue.Groups = queryRows(t, pool, `SELECT g.id, g.name, g.default_currency FROM groups g WHERE g.created_by_user_id = $1 OR EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = g.id AND gm.user_id = $1) ORDER BY g.id`, func(row pgx.Rows) groupRow {
-		var value groupRow
-		require.NoError(t, row.Scan(&value.ID, &value.Name, &value.Currency))
-		return value
-	}, personID)
+// snapshotAll reads every public table.
+func snapshotAll(t *testing.T, pool *pgxpool.Pool) map[string][]string {
+	t.Helper()
 
-	snapshotValue.Members = queryRows(t, pool, `SELECT gm.group_id, gm.user_id, gm.removed_at FROM group_members gm WHERE gm.user_id = $1 OR gm.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1) ORDER BY gm.group_id, gm.user_id`, func(row pgx.Rows) memberRow {
-		var value memberRow
-		require.NoError(t, row.Scan(&value.GroupID, &value.UserID, &value.RemovedAt))
-		return value
-	}, personID)
+	tables := tableNames(t, pool)
+	snapshot := make(map[string][]string, len(tables))
+	for _, table := range tables {
+		snapshot[table] = queryRows(t, pool, fmt.Sprintf("SELECT to_jsonb(t)::text FROM %q t ORDER BY 1", table), func(row pgx.Rows) string {
+			var value string
+			require.NoError(t, row.Scan(&value))
+			return value
+		})
+	}
 
-	snapshotValue.Expenses = queryRows(t, pool, `SELECT e.id, e.group_id, e.kind, e.description, e.currency, e.total_minor, e.deleted_at FROM expenses e WHERE e.created_by_user_id = $1 OR e.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1) ORDER BY e.id`, func(row pgx.Rows) expenseRow {
-		var value expenseRow
-		require.NoError(t, row.Scan(&value.ID, &value.GroupID, &value.Kind, &value.Description, &value.Currency, &value.TotalMinor, &value.DeletedAt))
-		return value
-	}, personID)
+	return snapshot
+}
 
-	snapshotValue.Payers = queryRows(t, pool, `SELECT p.expense_id, p.user_id, p.paid_minor FROM expense_payers p JOIN expenses e ON e.id = p.expense_id WHERE e.created_by_user_id = $1 OR e.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1) ORDER BY p.expense_id, p.user_id`, func(row pgx.Rows) payerRow {
-		var value payerRow
-		require.NoError(t, row.Scan(&value.ExpenseID, &value.UserID, &value.PaidMinor))
-		return value
-	}, personID)
+// rowsMentioning reads the rows of every table that name one person.
+func rowsMentioning(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) map[string][]string {
+	t.Helper()
 
-	snapshotValue.Shares = queryRows(t, pool, `SELECT s.expense_id, s.user_id, s.owed_minor FROM expense_shares s JOIN expenses e ON e.id = s.expense_id WHERE e.created_by_user_id = $1 OR e.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1) ORDER BY s.expense_id, s.user_id`, func(row pgx.Rows) shareRow {
-		var value shareRow
-		require.NoError(t, row.Scan(&value.ExpenseID, &value.UserID, &value.OwedMinor))
-		return value
-	}, personID)
+	tables := tableNames(t, pool)
+	snapshot := make(map[string][]string, len(tables))
+	for _, table := range tables {
+		snapshot[table] = queryRows(t, pool, fmt.Sprintf("SELECT to_jsonb(t)::text FROM %q t WHERE to_jsonb(t)::text LIKE $1 ORDER BY 1", table), func(row pgx.Rows) string {
+			var value string
+			require.NoError(t, row.Scan(&value))
+			return value
+		}, "%"+id.String()+"%")
+	}
 
-	snapshotValue.Conversions = queryRows(t, pool, `SELECT id, group_id, currency FROM currency_conversions WHERE created_by_user_id = $1 ORDER BY id`, func(row pgx.Rows) conversionRow {
-		var value conversionRow
-		require.NoError(t, row.Scan(&value.ID, &value.GroupID, &value.Currency))
-		return value
-	}, personID)
+	return snapshot
+}
 
-	snapshotValue.Identities = queryRows(t, pool, `SELECT id, user_id, provider, subject FROM sign_in_identities WHERE user_id = $1 ORDER BY id`, func(row pgx.Rows) identityRow {
-		var value identityRow
-		require.NoError(t, row.Scan(&value.ID, &value.UserID, &value.Provider, &value.Subject))
-		return value
-	}, personID)
+func tableCounts(t *testing.T, pool *pgxpool.Pool) map[string]int {
+	t.Helper()
 
-	snapshotValue.Friendships = queryRows(t, pool, `SELECT user_low_id, user_high_id FROM friendships WHERE user_low_id = $1 OR user_high_id = $1 ORDER BY user_low_id, user_high_id`, func(row pgx.Rows) friendshipRow {
-		var value friendshipRow
-		require.NoError(t, row.Scan(&value.Low, &value.High))
-		return value
-	}, personID)
+	counts := make(map[string]int)
+	for _, table := range tableNames(t, pool) {
+		var count int
+		require.NoError(t, pool.QueryRow(context.Background(), fmt.Sprintf("SELECT count(*) FROM %q", table)).Scan(&count))
+		counts[table] = count
+	}
 
-	return snapshotValue
+	return counts
+}
+
+func tableNames(t *testing.T, pool *pgxpool.Pool) []string {
+	t.Helper()
+
+	return queryRows(t, pool,
+		"SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name",
+		func(row pgx.Rows) string {
+			var value string
+			require.NoError(t, row.Scan(&value))
+			return value
+		})
+}
+
+func sortedKeys[T any](values map[string]T) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+
+	return keys
 }
 
 func queryRows[T any](t *testing.T, pool *pgxpool.Pool, query string, scan func(pgx.Rows) T, args ...any) []T {

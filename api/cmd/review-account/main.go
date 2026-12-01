@@ -6,8 +6,7 @@
 //	review-account seed                  make the person, if absent, and its sample data
 //	review-account reset [--yes]         print what a reset deletes, and delete it with --yes
 //
-// It reads the same environment as the API and ships in the API image, so the
-// operator runs it with docker compose run.
+// It reads the same environment as the API and ships in the API image.
 package main
 
 import (
@@ -45,7 +44,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// bcryptCost is what the API refuses below, and what a hash for it is made at.
+// bcryptCost is what the API refuses below.
 const bcryptCost = 12
 
 // maxPasswordBytes is bcrypt's own input limit.
@@ -72,25 +71,27 @@ func main() {
 
 func usage() {
 	fmt.Fprint(os.Stderr, `usage:
-  review-account hash < password          print the bcrypt hash for REVIEW_ACCOUNT_PASSWORD_HASH
+  review-account hash < password          print the line for an env_file: REVIEW_ACCOUNT_PASSWORD_HASH='<bcrypt hash>'
   review-account seed                     make the review person, if absent, and its sample data
   review-account reset [--yes]            print what a reset deletes, and delete it with --yes
 `)
 }
 
-// runHash reads a password from stdin and prints the hash to set as
-// REVIEW_ACCOUNT_PASSWORD_HASH. The password itself is never printed or logged.
 func runHash() {
 	hash, err := hashPassword(os.Stdin)
 	if err != nil {
 		log.Fatalf("hash the password from stdin: %v", err)
 	}
 
-	fmt.Println(hash)
+	fmt.Println(envLine(hash))
 }
 
-// hashPassword reads one line from input and returns its bcrypt hash. The line
-// ending is dropped, so a shell pipe and a file give the same password.
+// envLine is the line to paste into an env_file: single-quoted, because Compose
+// reads that file as a shell file and would drop an unquoted hash's $ signs.
+func envLine(hash string) string {
+	return "REVIEW_ACCOUNT_PASSWORD_HASH='" + hash + "'"
+}
+
 func hashPassword(input io.Reader) (string, error) {
 	raw, err := io.ReadAll(io.LimitReader(input, maxPasswordBytes+2))
 	if err != nil {
@@ -175,8 +176,8 @@ func runSeed(args []string) {
 	}
 
 	fmt.Printf(
-		"seeded %d groups, %d expenses, %d payments, %d comments and %d conversions for %s\n",
-		report.Groups, report.Expenses, report.Payments, report.Comments, report.Conversions, cfg.ReviewAccountEmail,
+		"seeded %d groups, %d expenses, %d payments, %d comments, %d schedules and %d conversions for %s\n",
+		report.Groups, report.Expenses, report.Payments, report.Comments, report.Schedules, report.Conversions, cfg.ReviewAccountEmail,
 	)
 }
 
@@ -224,10 +225,15 @@ func printPlan(plan reviewaccountrepo.ResetPlan, applied bool) {
 	for _, expense := range plan.DirectExpenses {
 		fmt.Printf("    %s  %s\n", expense.ID, expense.Description)
 	}
+	fmt.Printf("  %d direct conversions\n", len(plan.DirectConversions))
+	for _, id := range plan.DirectConversions {
+		fmt.Printf("    %s\n", id)
+	}
 	fmt.Printf("  %d placeholders they made\n", len(plan.PlaceholderIDs))
 	for _, id := range plan.PlaceholderIDs {
 		fmt.Printf("    %s\n", id)
 	}
+	fmt.Printf("  %d activities about them\n", plan.Activities)
 
 	if !applied {
 		fmt.Println("Nothing was deleted. Run again with --yes to delete it.")

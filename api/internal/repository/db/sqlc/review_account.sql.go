@@ -11,24 +11,257 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteDirectExpenses = `-- name: DeleteDirectExpenses :exec
-DELETE FROM expenses
-WHERE id = ANY($1::uuid[])
+const deleteActivitiesForPeople = `-- name: DeleteActivitiesForPeople :many
+DELETE FROM activities a
+WHERE a.actor_user_id = ANY($1::uuid[])
+   OR EXISTS (
+       SELECT 1 FROM activity_recipients ar
+       WHERE ar.activity_id = a.id AND ar.user_id = ANY($1::uuid[])
+   )
+RETURNING a.id
 `
 
-func (q *Queries) DeleteDirectExpenses(ctx context.Context, expenseIds []pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, deleteDirectExpenses, expenseIds)
-	return err
+func (q *Queries) DeleteActivitiesForPeople(ctx context.Context, userIds []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteActivitiesForPeople, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const deleteUsers = `-- name: DeleteUsers :exec
-DELETE FROM users
-WHERE id = ANY($1::uuid[])
+const deleteDirectConversionsForReset = `-- name: DeleteDirectConversionsForReset :many
+DELETE FROM currency_conversions cc
+WHERE cc.id = ANY($1::uuid[])
+  AND cc.group_id IS NULL
+  AND NOT EXISTS (
+      SELECT 1
+      FROM users u
+      WHERE u.id IN (cc.person_low_id, cc.person_high_id)
+        AND u.id <> $2::uuid
+        AND (
+            u.created_by_user_id IS DISTINCT FROM $2::uuid
+            OR u.deleted_at IS NOT NULL
+            OR EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
+        )
+  )
+RETURNING cc.id
 `
 
-func (q *Queries) DeleteUsers(ctx context.Context, userIds []pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, deleteUsers, userIds)
-	return err
+type DeleteDirectConversionsForResetParams struct {
+	ConversionIds []pgtype.UUID `json:"conversion_ids"`
+	UserID        pgtype.UUID   `json:"user_id"`
+}
+
+func (q *Queries) DeleteDirectConversionsForReset(ctx context.Context, arg DeleteDirectConversionsForResetParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteDirectConversionsForReset, arg.ConversionIds, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteDirectExpensesForReset = `-- name: DeleteDirectExpensesForReset :many
+WITH named AS (
+    SELECT p.expense_id, p.user_id FROM expense_payers p
+    UNION
+    SELECT s.expense_id, s.user_id FROM expense_shares s
+    UNION
+    SELECT i.expense_id, ia.user_id FROM expense_item_assignees ia JOIN expense_items i ON i.id = ia.item_id
+    UNION
+    SELECT c.expense_id, c.user_id FROM expense_comments c
+    UNION
+    SELECT e.id, e.created_by_user_id FROM expenses e
+)
+DELETE FROM expenses e
+WHERE e.id = ANY($1::uuid[])
+  AND e.group_id IS NULL
+  AND e.conversion_id IS NULL
+  AND NOT EXISTS (
+      SELECT 1
+      FROM named
+      JOIN users u ON u.id = named.user_id
+      WHERE named.expense_id = e.id
+        AND named.user_id <> $2::uuid
+        AND (
+            u.created_by_user_id IS DISTINCT FROM $2::uuid
+            OR u.deleted_at IS NOT NULL
+            OR EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
+        )
+  )
+RETURNING e.id
+`
+
+type DeleteDirectExpensesForResetParams struct {
+	ExpenseIds []pgtype.UUID `json:"expense_ids"`
+	UserID     pgtype.UUID   `json:"user_id"`
+}
+
+func (q *Queries) DeleteDirectExpensesForReset(ctx context.Context, arg DeleteDirectExpensesForResetParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteDirectExpensesForReset, arg.ExpenseIds, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteGroupsForReset = `-- name: DeleteGroupsForReset :many
+WITH involved AS (
+    SELECT gm.group_id, gm.user_id FROM group_members gm
+    UNION
+    SELECT e.group_id, e.created_by_user_id FROM expenses e WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT e.group_id, p.user_id FROM expense_payers p JOIN expenses e ON e.id = p.expense_id WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT e.group_id, s.user_id FROM expense_shares s JOIN expenses e ON e.id = s.expense_id WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT e.group_id, ia.user_id
+    FROM expense_item_assignees ia
+    JOIN expense_items i ON i.id = ia.item_id
+    JOIN expenses e ON e.id = i.expense_id
+    WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT e.group_id, c.user_id FROM expense_comments c JOIN expenses e ON e.id = c.expense_id WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT g.id, g.created_by_user_id FROM groups g
+    UNION
+    SELECT e.group_id, rs.created_by_user_id
+    FROM recurring_schedules rs
+    JOIN expenses e ON e.id = rs.template_expense_id
+    WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT cc.group_id, cc.created_by_user_id FROM currency_conversions cc WHERE cc.group_id IS NOT NULL
+)
+DELETE FROM groups g
+WHERE g.id = ANY($1::uuid[])
+  AND EXISTS (
+      SELECT 1 FROM group_members gm
+      WHERE gm.group_id = g.id AND gm.user_id = $2::uuid
+  )
+  AND NOT EXISTS (
+      SELECT 1
+      FROM involved
+      JOIN users u ON u.id = involved.user_id
+      WHERE involved.group_id = g.id
+        AND involved.user_id <> $2::uuid
+        AND (
+            u.created_by_user_id IS DISTINCT FROM $2::uuid
+            OR u.deleted_at IS NOT NULL
+            OR EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
+        )
+  )
+RETURNING g.id
+`
+
+type DeleteGroupsForResetParams struct {
+	GroupIds []pgtype.UUID `json:"group_ids"`
+	UserID   pgtype.UUID   `json:"user_id"`
+}
+
+func (q *Queries) DeleteGroupsForReset(ctx context.Context, arg DeleteGroupsForResetParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteGroupsForReset, arg.GroupIds, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deletePlaceholdersForReset = `-- name: DeletePlaceholdersForReset :many
+DELETE FROM users u
+WHERE u.id = ANY($1::uuid[])
+  AND u.created_by_user_id = $2::uuid
+  AND u.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM group_members gm WHERE gm.user_id = u.id)
+  AND NOT EXISTS (
+      SELECT 1
+      FROM expenses e
+      WHERE e.created_by_user_id = u.id
+         OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = u.id)
+         OR EXISTS (SELECT 1 FROM expense_shares s WHERE s.expense_id = e.id AND s.user_id = u.id)
+         OR EXISTS (
+             SELECT 1 FROM expense_item_assignees ia
+             JOIN expense_items i ON i.id = ia.item_id
+             WHERE i.expense_id = e.id AND ia.user_id = u.id
+         )
+         OR EXISTS (SELECT 1 FROM expense_comments c WHERE c.expense_id = e.id AND c.user_id = u.id)
+  )
+  AND NOT EXISTS (SELECT 1 FROM groups g WHERE g.created_by_user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM recurring_schedules rs WHERE rs.created_by_user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM currency_conversions cc WHERE cc.created_by_user_id = u.id)
+RETURNING u.id
+`
+
+type DeletePlaceholdersForResetParams struct {
+	PlaceholderIds []pgtype.UUID `json:"placeholder_ids"`
+	UserID         pgtype.UUID   `json:"user_id"`
+}
+
+func (q *Queries) DeletePlaceholdersForReset(ctx context.Context, arg DeletePlaceholdersForResetParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, deletePlaceholdersForReset, arg.PlaceholderIds, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getReviewPersonBySubject = `-- name: GetReviewPersonBySubject :one
@@ -61,9 +294,7 @@ type GetReviewPersonBySubjectRow struct {
 	HasIdentity     bool               `json:"has_identity"`
 }
 
-// The App Review person and the data reset. Everything else about a person is
-// the ordinary account: this file only answers "who is the review person" and
-// "what of their own can a reset delete".
+// The App Review person and the data reset.
 func (q *Queries) GetReviewPersonBySubject(ctx context.Context, arg GetReviewPersonBySubjectParams) (GetReviewPersonBySubjectRow, error) {
 	row := q.db.QueryRow(ctx, getReviewPersonBySubject, arg.Provider, arg.Subject)
 	var i GetReviewPersonBySubjectRow
@@ -82,24 +313,70 @@ func (q *Queries) GetReviewPersonBySubject(ctx context.Context, arg GetReviewPer
 	return i, err
 }
 
+const listDirectConversionsForReset = `-- name: ListDirectConversionsForReset :many
+SELECT cc.id,
+       NOT EXISTS (
+           SELECT 1
+           FROM users u
+           WHERE u.id IN (cc.person_low_id, cc.person_high_id)
+             AND u.id <> $1::uuid
+             AND (
+                 u.created_by_user_id IS DISTINCT FROM $1::uuid
+                 OR u.deleted_at IS NOT NULL
+                 OR EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
+             )
+       ) AS own_placeholders_only
+FROM currency_conversions cc
+WHERE cc.group_id IS NULL
+  AND cc.deleted_at IS NULL
+  AND (cc.person_low_id = $1::uuid OR cc.person_high_id = $1::uuid)
+ORDER BY cc.id
+`
+
+type ListDirectConversionsForResetRow struct {
+	ID                  pgtype.UUID `json:"id"`
+	OwnPlaceholdersOnly bool        `json:"own_placeholders_only"`
+}
+
+func (q *Queries) ListDirectConversionsForReset(ctx context.Context, userID pgtype.UUID) ([]ListDirectConversionsForResetRow, error) {
+	rows, err := q.db.Query(ctx, listDirectConversionsForReset, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDirectConversionsForResetRow{}
+	for rows.Next() {
+		var i ListDirectConversionsForResetRow
+		if err := rows.Scan(&i.ID, &i.OwnPlaceholdersOnly); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDirectExpensesForReset = `-- name: ListDirectExpensesForReset :many
+WITH named AS (
+    SELECT p.expense_id, p.user_id FROM expense_payers p
+    UNION
+    SELECT s.expense_id, s.user_id FROM expense_shares s
+    UNION
+    SELECT i.expense_id, ia.user_id FROM expense_item_assignees ia JOIN expense_items i ON i.id = ia.item_id
+    UNION
+    SELECT c.expense_id, c.user_id FROM expense_comments c
+    UNION
+    SELECT e.id, e.created_by_user_id FROM expenses e
+)
 SELECT e.id, e.description,
        NOT EXISTS (
            SELECT 1
-           FROM (
-               SELECT p.user_id FROM expense_payers p WHERE p.expense_id = e.id
-               UNION
-               SELECT s.user_id FROM expense_shares s WHERE s.expense_id = e.id
-               UNION
-               SELECT a.user_id
-               FROM expense_item_assignees a
-               JOIN expense_items i ON i.id = a.item_id
-               WHERE i.expense_id = e.id
-               UNION
-               SELECT c.user_id FROM expense_comments c WHERE c.expense_id = e.id
-           ) named
+           FROM named
            JOIN users u ON u.id = named.user_id
-           WHERE named.user_id <> $1::uuid
+           WHERE named.expense_id = e.id
+             AND named.user_id <> $1::uuid
              AND (
                  u.created_by_user_id IS DISTINCT FROM $1::uuid
                  OR u.deleted_at IS NOT NULL
@@ -108,6 +385,7 @@ SELECT e.id, e.description,
        ) AS own_placeholders_only
 FROM expenses e
 WHERE e.group_id IS NULL
+  AND e.conversion_id IS NULL
   AND (
       e.created_by_user_id = $1::uuid
       OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = $1::uuid)
@@ -122,9 +400,8 @@ type ListDirectExpensesForResetRow struct {
 	OwnPlaceholdersOnly bool        `json:"own_placeholders_only"`
 }
 
-// Every direct expense the person is on, with whether the rest of it names only
-// their own placeholders: people they made, who never signed in and are not
-// deleted.
+// Direct expenses that are not conversion legs, with whether a reset may delete
+// them.
 func (q *Queries) ListDirectExpensesForReset(ctx context.Context, userID pgtype.UUID) ([]ListDirectExpensesForResetRow, error) {
 	rows, err := q.db.Query(ctx, listDirectExpensesForReset, userID)
 	if err != nil {
@@ -145,32 +422,121 @@ func (q *Queries) ListDirectExpensesForReset(ctx context.Context, userID pgtype.
 	return items, nil
 }
 
-const listMembershipGroups = `-- name: ListMembershipGroups :many
-SELECT DISTINCT g.id, g.name
+const listGroupsForReset = `-- name: ListGroupsForReset :many
+WITH involved AS (
+    SELECT gm.group_id, gm.user_id FROM group_members gm
+    UNION
+    SELECT e.group_id, e.created_by_user_id FROM expenses e WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT e.group_id, p.user_id FROM expense_payers p JOIN expenses e ON e.id = p.expense_id WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT e.group_id, s.user_id FROM expense_shares s JOIN expenses e ON e.id = s.expense_id WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT e.group_id, ia.user_id
+    FROM expense_item_assignees ia
+    JOIN expense_items i ON i.id = ia.item_id
+    JOIN expenses e ON e.id = i.expense_id
+    WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT e.group_id, c.user_id FROM expense_comments c JOIN expenses e ON e.id = c.expense_id WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT g.id, g.created_by_user_id FROM groups g
+    UNION
+    SELECT e.group_id, rs.created_by_user_id
+    FROM recurring_schedules rs
+    JOIN expenses e ON e.id = rs.template_expense_id
+    WHERE e.group_id IS NOT NULL
+    UNION
+    SELECT cc.group_id, cc.created_by_user_id FROM currency_conversions cc WHERE cc.group_id IS NOT NULL
+)
+SELECT g.id, g.name,
+       NOT EXISTS (
+           SELECT 1
+           FROM involved
+           JOIN users u ON u.id = involved.user_id
+           WHERE involved.group_id = g.id
+             AND involved.user_id <> $1::uuid
+             AND (
+                 u.created_by_user_id IS DISTINCT FROM $1::uuid
+                 OR u.deleted_at IS NOT NULL
+                 OR EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
+             )
+       ) AS resettable
 FROM groups g
-JOIN group_members gm ON gm.group_id = g.id
-WHERE gm.user_id = $1::uuid
+JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = $1::uuid
 ORDER BY g.name, g.id
 `
 
-type ListMembershipGroupsRow struct {
-	ID   pgtype.UUID `json:"id"`
-	Name string      `json:"name"`
+type ListGroupsForResetRow struct {
+	ID         pgtype.UUID `json:"id"`
+	Name       string      `json:"name"`
+	Resettable bool        `json:"resettable"`
 }
 
-func (q *Queries) ListMembershipGroups(ctx context.Context, userID pgtype.UUID) ([]ListMembershipGroupsRow, error) {
-	rows, err := q.db.Query(ctx, listMembershipGroups, userID)
+// Every group the person is in, with whether a reset may delete it: no other
+// person it names may have signed in, now or at any time.
+func (q *Queries) ListGroupsForReset(ctx context.Context, userID pgtype.UUID) ([]ListGroupsForResetRow, error) {
+	rows, err := q.db.Query(ctx, listGroupsForReset, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListMembershipGroupsRow{}
+	items := []ListGroupsForResetRow{}
 	for rows.Next() {
-		var i ListMembershipGroupsRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		var i ListGroupsForResetRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Resettable); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlaceholdersWithOutsiderRows = `-- name: ListPlaceholdersWithOutsiderRows :many
+SELECT DISTINCT u.id
+FROM users u
+WHERE u.id = ANY($1::uuid[])
+  AND (
+      EXISTS (
+          SELECT 1 FROM friendships f
+          WHERE (f.user_low_id = u.id OR f.user_high_id = u.id)
+            AND (CASE WHEN f.user_low_id = u.id THEN f.user_high_id ELSE f.user_low_id END) <> $2::uuid
+            AND (CASE WHEN f.user_low_id = u.id THEN f.user_high_id ELSE f.user_low_id END) <> ALL($1::uuid[])
+      )
+      OR EXISTS (
+          SELECT 1 FROM currency_conversions cc
+          WHERE (cc.person_low_id = u.id OR cc.person_high_id = u.id)
+            AND cc.id <> ALL($3::uuid[])
+            AND (CASE WHEN cc.person_low_id = u.id THEN cc.person_high_id ELSE cc.person_low_id END) <> $2::uuid
+            AND (CASE WHEN cc.person_low_id = u.id THEN cc.person_high_id ELSE cc.person_low_id END) <> ALL($1::uuid[])
+      )
+  )
+ORDER BY u.id
+`
+
+type ListPlaceholdersWithOutsiderRowsParams struct {
+	PlaceholderIds []pgtype.UUID `json:"placeholder_ids"`
+	UserID         pgtype.UUID   `json:"user_id"`
+	ConversionIds  []pgtype.UUID `json:"conversion_ids"`
+}
+
+// Placeholders whose friendships or direct conversions name an outsider.
+func (q *Queries) ListPlaceholdersWithOutsiderRows(ctx context.Context, arg ListPlaceholdersWithOutsiderRowsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listPlaceholdersWithOutsiderRows, arg.PlaceholderIds, arg.UserID, arg.ConversionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -182,22 +548,163 @@ const listResettablePlaceholders = `-- name: ListResettablePlaceholders :many
 SELECT u.id
 FROM users u
 WHERE u.created_by_user_id = $1::uuid
+  AND u.id <> $1::uuid
   AND u.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)
-  AND NOT EXISTS (SELECT 1 FROM group_members gm WHERE gm.user_id = u.id)
-  AND NOT EXISTS (SELECT 1 FROM expense_payers p WHERE p.user_id = u.id)
-  AND NOT EXISTS (SELECT 1 FROM expense_shares s WHERE s.user_id = u.id)
-  AND NOT EXISTS (SELECT 1 FROM expense_item_assignees ia WHERE ia.user_id = u.id)
-  AND NOT EXISTS (SELECT 1 FROM expense_comments c WHERE c.user_id = u.id)
-  AND NOT EXISTS (SELECT 1 FROM groups g WHERE g.created_by_user_id = u.id)
-  AND NOT EXISTS (SELECT 1 FROM recurring_schedules rs WHERE rs.created_by_user_id = u.id)
+  AND NOT EXISTS (
+      SELECT 1 FROM group_members gm
+      WHERE gm.user_id = u.id
+        AND NOT (gm.group_id = ANY($2::uuid[]))
+  )
+  AND NOT EXISTS (
+      SELECT 1
+      FROM expenses e
+      WHERE (
+          e.created_by_user_id = u.id
+          OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = u.id)
+          OR EXISTS (SELECT 1 FROM expense_shares s WHERE s.expense_id = e.id AND s.user_id = u.id)
+          OR EXISTS (
+              SELECT 1 FROM expense_item_assignees ia
+              JOIN expense_items i ON i.id = ia.item_id
+              WHERE i.expense_id = e.id AND ia.user_id = u.id
+          )
+          OR EXISTS (SELECT 1 FROM expense_comments c WHERE c.expense_id = e.id AND c.user_id = u.id)
+      )
+        AND NOT (
+            e.group_id = ANY($2::uuid[])
+            OR e.id = ANY($3::uuid[])
+            OR e.conversion_id = ANY($4::uuid[])
+        )
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM groups g
+      WHERE g.created_by_user_id = u.id
+        AND NOT (g.id = ANY($2::uuid[]))
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM recurring_schedules rs
+      WHERE rs.created_by_user_id = u.id
+        AND NOT (
+            rs.template_expense_id = ANY($3::uuid[])
+            OR rs.template_expense_id IN (
+                SELECT e.id FROM expenses e WHERE e.conversion_id = ANY($4::uuid[])
+            )
+        )
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM currency_conversions cc
+      WHERE cc.created_by_user_id = u.id
+        AND NOT (cc.group_id = ANY($2::uuid[]) OR cc.id = ANY($4::uuid[]))
+  )
 ORDER BY u.id
 `
 
-// Placeholders the person made that nothing names any more. It runs after their
-// groups and direct expenses are gone, so what is left is only theirs.
-func (q *Queries) ListResettablePlaceholders(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, listResettablePlaceholders, userID)
+type ListResettablePlaceholdersParams struct {
+	UserID        pgtype.UUID   `json:"user_id"`
+	GroupIds      []pgtype.UUID `json:"group_ids"`
+	ExpenseIds    []pgtype.UUID `json:"expense_ids"`
+	ConversionIds []pgtype.UUID `json:"conversion_ids"`
+}
+
+// Placeholders the person made that the planned deletions leave unreferenced.
+func (q *Queries) ListResettablePlaceholders(ctx context.Context, arg ListResettablePlaceholdersParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listResettablePlaceholders,
+		arg.UserID,
+		arg.GroupIds,
+		arg.ExpenseIds,
+		arg.ConversionIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockCreatedPlaceholders = `-- name: LockCreatedPlaceholders :many
+SELECT u.id
+FROM users u
+WHERE u.created_by_user_id = $1::uuid
+  AND u.id <> $1::uuid
+ORDER BY u.id
+FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockCreatedPlaceholders(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockCreatedPlaceholders, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDirectConversionsForReset = `-- name: LockDirectConversionsForReset :many
+SELECT cc.id
+FROM currency_conversions cc
+WHERE cc.group_id IS NULL
+  AND (cc.person_low_id = $1::uuid OR cc.person_high_id = $1::uuid)
+ORDER BY cc.id
+FOR UPDATE
+`
+
+func (q *Queries) LockDirectConversionsForReset(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockDirectConversionsForReset, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDirectExpensesForReset = `-- name: LockDirectExpensesForReset :many
+SELECT e.id
+FROM expenses e
+WHERE e.group_id IS NULL
+  AND (
+      e.created_by_user_id = $1::uuid
+      OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = $1::uuid)
+      OR EXISTS (SELECT 1 FROM expense_shares s WHERE s.expense_id = e.id AND s.user_id = $1::uuid)
+  )
+ORDER BY e.id
+FOR UPDATE
+`
+
+func (q *Queries) LockDirectExpensesForReset(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockDirectExpensesForReset, userID)
 	if err != nil {
 		return nil, err
 	}

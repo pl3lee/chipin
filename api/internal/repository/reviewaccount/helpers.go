@@ -24,6 +24,24 @@ func uuidFromPgtype(value pgtype.UUID) uuid.UUID {
 	return uuid.UUID(value.Bytes)
 }
 
+func pgtypeUUIDs(ids []uuid.UUID) []pgtype.UUID {
+	values := make([]pgtype.UUID, 0, len(ids))
+	for _, id := range ids {
+		values = append(values, pgtypeUUID(id))
+	}
+
+	return values
+}
+
+func uuidIDs(values []pgtype.UUID) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(values))
+	for _, value := range values {
+		ids = append(ids, uuidFromPgtype(value))
+	}
+
+	return ids
+}
+
 // pgtypeText maps the domain's empty string to SQL NULL.
 func pgtypeText(value string) pgtype.Text {
 	if value == "" {

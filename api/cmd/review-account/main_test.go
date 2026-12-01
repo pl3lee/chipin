@@ -43,3 +43,16 @@ func TestHashPassword(t *testing.T) {
 		})
 	}
 }
+
+func TestEnvLineQuotesTheHash(t *testing.T) {
+	t.Parallel()
+
+	hash, err := hashPassword(strings.NewReader("review password"))
+	require.NoError(t, err)
+
+	line := envLine(hash)
+	require.Equal(t, "REVIEW_ACCOUNT_PASSWORD_HASH='"+hash+"'", line)
+	require.Contains(t, line, "$2a$12$")
+	require.True(t, strings.HasPrefix(line, "REVIEW_ACCOUNT_PASSWORD_HASH='"))
+	require.True(t, strings.HasSuffix(line, "'"))
+}

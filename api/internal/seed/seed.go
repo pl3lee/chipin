@@ -1,7 +1,6 @@
 // Package seed writes sample data through the services, so every row it makes
 // carries the activity, members and ledger entries the app itself would
-// produce. The local development command seeds the dev person with it, and the
-// App Review command seeds the one person a reviewer signs in as.
+// produce.
 package seed
 
 import (
@@ -23,12 +22,10 @@ import (
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
 )
 
-// ErrAlreadySeeded means the person already has a group, so a seed would
-// duplicate the data instead of building it.
+// ErrAlreadySeeded means the person already has data to reset first.
 var ErrAlreadySeeded = errors.New("the person already has groups")
 
-// selfName keys the person being seeded in a plan, so one plan shape serves the
-// dev person and the App Review person without naming either.
+// selfName keys the person being seeded in a plan.
 const selfName = "me"
 
 type GroupWriter interface {
@@ -49,7 +46,7 @@ type ConversionWriter interface {
 }
 
 // Deps are the services a seed writes through. A nil Conversions leaves the
-// plan's conversions out, which is what a caller without exchange rates wants.
+// plan's conversions out.
 type Deps struct {
 	Groups      GroupWriter
 	Expenses    ExpenseWriter
@@ -64,6 +61,7 @@ type Report struct {
 	Payments    int
 	Comments    int
 	Conversions int
+	Schedules   int
 }
 
 type groupPlan struct {
@@ -83,6 +81,7 @@ type weightPlan struct {
 
 type conversionPlan struct {
 	group    string
+	person   string
 	currency domainmoney.Currency
 }
 
@@ -242,6 +241,9 @@ func (s *seeder) createExpenses(fixtures []expenseFixture) error {
 			return fmt.Errorf("create expense %q: %w", fixture.description, err)
 		}
 		s.report.Expenses++
+		if fixture.repeat.Active() {
+			s.report.Schedules++
+		}
 
 		if err := s.addComments(created.ID, fixture.comments); err != nil {
 			return err
@@ -347,13 +349,14 @@ func (s *seeder) createConversions(planned []conversionPlan) error {
 			log.Printf("skip conversion of %q: no exchange rates", conversion.group)
 			continue
 		}
-		group := s.groups[conversion.group]
-		if _, err := s.deps.Conversions.Create(s.ctx, conversionservice.Input{
-			Actor:    s.actor,
-			GroupID:  group.ID,
-			Currency: conversion.currency,
-		}); err != nil {
-			return fmt.Errorf("convert group %q to %s: %w", conversion.group, conversion.currency, err)
+		input := conversionservice.Input{Actor: s.actor, Currency: conversion.currency}
+		if conversion.person != "" {
+			input.PersonID = s.personID(conversion.person)
+		} else {
+			input.GroupID = s.groups[conversion.group].ID
+		}
+		if _, err := s.deps.Conversions.Create(s.ctx, input); err != nil {
+			return fmt.Errorf("convert %q to %s: %w", conversion.group+conversion.person, conversion.currency, err)
 		}
 		s.report.Conversions++
 	}
@@ -392,8 +395,7 @@ func dayStart(value time.Time) time.Time {
 	return time.Date(value.Year(), value.Month(), value.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// The fixture helpers keep a plan short: a split is a list of names, amounts or
-// weights, and one payer paid the rest of the total.
+// A split is a list of names, amounts or weights; one payer paid the rest.
 type expenseFixture struct {
 	group        string
 	daysAgo      int

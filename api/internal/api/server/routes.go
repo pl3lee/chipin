@@ -76,8 +76,7 @@ func AuthProviders(cfg config.Config) []string {
 	if cfg.AppleSignInConfigured() {
 		providers = append(providers, authProviderApple)
 	}
-	// App Review is last: it is a way in for one reviewer, not a method the
-	// person choosing a server expects at the top of the list.
+	// App Review is last: it is a way in for one reviewer.
 	if cfg.ReviewAccountConfigured() {
 		providers = append(providers, authProviderReview)
 	}

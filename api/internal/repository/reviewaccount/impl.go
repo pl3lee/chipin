@@ -1,6 +1,5 @@
-// Package reviewaccount owns the one person a server started with the App
-// Review settings lets in with a password: it makes the person and the identity
-// the admin command names, and it resets the data that person made.
+// Package reviewaccount owns the App Review person and the reset of the data
+// that person made.
 package reviewaccount
 
 import (
@@ -12,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -21,12 +19,10 @@ import (
 
 var (
 	// ErrEmailOwnedByAnotherPerson refuses to make the review person when
-	// someone else already holds the address: a review account is never made by
-	// taking over a person, and a sign-in is refused for the same reason.
+	// someone else already holds the address.
 	ErrEmailOwnedByAnotherPerson = errors.New("review account email is owned by another person")
 
-	// ErrPersonNotFound means no live person holds the review identity, so
-	// there is nothing to reset and no session to issue.
+	// ErrPersonNotFound means no live person holds the review identity.
 	ErrPersonNotFound = errors.New("review account person not found")
 )
 
@@ -46,10 +42,8 @@ type EnsureInput struct {
 	Now             time.Time
 }
 
-// EnsurePerson makes the App Review person and its fixed identity when the
-// server has neither, and returns the one already there otherwise. It never
-// claims, links or takes over a person by email: another person holding the
-// address is an error the command reports.
+// EnsurePerson makes the App Review person and its fixed identity when they are
+// missing, and returns the one already there otherwise.
 func (r *RepositoryImpl) EnsurePerson(ctx context.Context, input EnsureInput) (domainuser.User, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -59,8 +53,7 @@ func (r *RepositoryImpl) EnsurePerson(ctx context.Context, input EnsureInput) (d
 
 	queries := r.queries.WithTx(tx)
 
-	// The same lock a sign-in takes, so a person signing in and the command
-	// making the person cannot both create one.
+	// The same lock a sign-in takes, so the row cannot be made twice.
 	lockKey := string(domainidentity.ProviderReview) + ":" + domainidentity.ReviewSubject
 	if err := queries.LockSignInSubject(ctx, lockKey); err != nil {
 		return domainuser.User{}, fmt.Errorf("lock review account: %w", err)
@@ -97,9 +90,8 @@ func (r *RepositoryImpl) EnsurePerson(ctx context.Context, input EnsureInput) (d
 		return domainuser.User{}, fmt.Errorf("create review person: %w", err)
 	}
 
-	// The identity records the address it was made for but never claims it: the
-	// password did not prove the address, and no provider sign-in may use it to
-	// link to or claim this person.
+	// The identity records the address but never claims it: the password did not
+	// prove the address.
 	if _, err := queries.CreateSignInIdentity(ctx, sqlc.CreateSignInIdentityParams{
 		ID:        pgtypeUUID(newID()),
 		UserID:    created.ID,
@@ -141,8 +133,6 @@ func (r *RepositoryImpl) findPerson(ctx context.Context, queries *sqlc.Queries) 
 }
 
 type ResetInput struct {
-	// Apply deletes; a plan without Apply is rolled back, so a dry run reads the
-	// same rows a real reset would.
 	Apply bool
 }
 
@@ -156,43 +146,57 @@ type ResetDirectExpense struct {
 	Description string
 }
 
-// ResetPlan is what one reset deletes, computed inside the transaction that
-// would delete it.
 type ResetPlan struct {
-	Groups         []ResetGroup
-	DirectExpenses []ResetDirectExpense
-	PlaceholderIDs []uuid.UUID
+	Groups            []ResetGroup
+	DirectExpenses    []ResetDirectExpense
+	DirectConversions []uuid.UUID
+	PlaceholderIDs    []uuid.UUID
+	Activities        int
 }
 
-// ResetRefusal is the reason a reset deletes nothing: the review person shares
-// a group or a direct expense with another person who has a sign-in identity.
+// ResetRefusal is the reason a reset deletes nothing: something it would delete
+// names another person.
 type ResetRefusal struct {
-	Groups         []ResetGroup
-	DirectExpenses []ResetDirectExpense
+	Groups            []ResetGroup
+	DirectExpenses    []ResetDirectExpense
+	DirectConversions []uuid.UUID
+	Placeholders      []uuid.UUID
 }
 
 func (e *ResetRefusal) Error() string {
-	groups := make([]string, 0, len(e.Groups))
-	for _, group := range e.Groups {
-		groups = append(groups, group.ID.String())
+	sections := make([]string, 0, 4)
+	if len(e.Groups) > 0 {
+		ids := make([]string, 0, len(e.Groups))
+		for _, group := range e.Groups {
+			ids = append(ids, group.ID.String())
+		}
+		sections = append(sections, "groups: ["+strings.Join(ids, ", ")+"]")
 	}
-	expenses := make([]string, 0, len(e.DirectExpenses))
-	for _, expense := range e.DirectExpenses {
-		expenses = append(expenses, expense.ID.String())
+	if len(e.DirectExpenses) > 0 {
+		ids := make([]string, 0, len(e.DirectExpenses))
+		for _, expense := range e.DirectExpenses {
+			ids = append(ids, expense.ID.String())
+		}
+		sections = append(sections, "direct expenses: ["+strings.Join(ids, ", ")+"]")
+	}
+	if len(e.DirectConversions) > 0 {
+		ids := make([]string, 0, len(e.DirectConversions))
+		for _, id := range e.DirectConversions {
+			ids = append(ids, id.String())
+		}
+		sections = append(sections, "direct conversions: ["+strings.Join(ids, ", ")+"]")
+	}
+	if len(e.Placeholders) > 0 {
+		ids := make([]string, 0, len(e.Placeholders))
+		for _, id := range e.Placeholders {
+			ids = append(ids, id.String())
+		}
+		sections = append(sections, "placeholders with other people: ["+strings.Join(ids, ", ")+"]")
 	}
 
-	return fmt.Sprintf(
-		"the review account shares data with another person; groups: [%s]; direct expenses: [%s]",
-		strings.Join(groups, ", "),
-		strings.Join(expenses, ", "),
-	)
+	return "the review account shares data with another person; " + strings.Join(sections, "; ")
 }
 
-// Reset deletes the review person's own groups, direct expenses and the
-// placeholders they made that nothing else names. It runs in one transaction
-// and touches only the person the review identity names: a group or a direct
-// expense shared with anyone who signed in refuses the whole reset, and the
-// transaction rolls back.
 func (r *RepositoryImpl) Reset(ctx context.Context, input ResetInput) (ResetPlan, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -207,9 +211,6 @@ func (r *RepositoryImpl) Reset(ctx context.Context, input ResetInput) (ResetPlan
 		return ResetPlan{}, err
 	}
 
-	// The account deletion takes these locks in this order before it decides
-	// what is private; a reset takes them too, so a member joining or a
-	// placeholder signing in waits and the delete sees one state.
 	if _, err := queries.LockAccount(ctx, pgtypeUUID(person.ID)); err != nil {
 		return ResetPlan{}, fmt.Errorf("lock review person: %w", err)
 	}
@@ -225,36 +226,40 @@ func (r *RepositoryImpl) Reset(ctx context.Context, input ResetInput) (ResetPlan
 			return ResetPlan{}, fmt.Errorf("lock review group people: %w", err)
 		}
 	}
+	if _, err := queries.LockCreatedPlaceholders(ctx, pgtypeUUID(person.ID)); err != nil {
+		return ResetPlan{}, fmt.Errorf("lock review placeholders: %w", err)
+	}
+	if _, err := queries.LockDirectExpensesForReset(ctx, pgtypeUUID(person.ID)); err != nil {
+		return ResetPlan{}, fmt.Errorf("lock review direct expenses: %w", err)
+	}
+	if _, err := queries.LockDirectConversionsForReset(ctx, pgtypeUUID(person.ID)); err != nil {
+		return ResetPlan{}, fmt.Errorf("lock review direct conversions: %w", err)
+	}
 
-	memberships, err := queries.ListMembershipGroups(ctx, pgtypeUUID(person.ID))
+	groups, err := queries.ListGroupsForReset(ctx, pgtypeUUID(person.ID))
 	if err != nil {
 		return ResetPlan{}, fmt.Errorf("list review groups: %w", err)
 	}
-	privateIDs, err := queries.ListPrivateGroupIDs(ctx, pgtypeUUID(person.ID))
-	if err != nil {
-		return ResetPlan{}, fmt.Errorf("list review private groups: %w", err)
-	}
-	directExpenses, err := queries.ListDirectExpensesForReset(ctx, pgtypeUUID(person.ID))
+	expenses, err := queries.ListDirectExpensesForReset(ctx, pgtypeUUID(person.ID))
 	if err != nil {
 		return ResetPlan{}, fmt.Errorf("list review direct expenses: %w", err)
 	}
-
-	private := make(map[uuid.UUID]struct{}, len(privateIDs))
-	for _, id := range privateIDs {
-		private[uuidFromPgtype(id)] = struct{}{}
+	conversions, err := queries.ListDirectConversionsForReset(ctx, pgtypeUUID(person.ID))
+	if err != nil {
+		return ResetPlan{}, fmt.Errorf("list review direct conversions: %w", err)
 	}
 
 	var plan ResetPlan
 	refusal := &ResetRefusal{}
-	for _, group := range memberships {
+	for _, group := range groups {
 		entry := ResetGroup{ID: uuidFromPgtype(group.ID), Name: group.Name}
-		if _, ok := private[entry.ID]; ok {
+		if group.Resettable {
 			plan.Groups = append(plan.Groups, entry)
 			continue
 		}
 		refusal.Groups = append(refusal.Groups, entry)
 	}
-	for _, expense := range directExpenses {
+	for _, expense := range expenses {
 		entry := ResetDirectExpense{ID: uuidFromPgtype(expense.ID), Description: expense.Description}
 		if expense.OwnPlaceholdersOnly {
 			plan.DirectExpenses = append(plan.DirectExpenses, entry)
@@ -262,42 +267,53 @@ func (r *RepositoryImpl) Reset(ctx context.Context, input ResetInput) (ResetPlan
 		}
 		refusal.DirectExpenses = append(refusal.DirectExpenses, entry)
 	}
-	if len(refusal.Groups) > 0 || len(refusal.DirectExpenses) > 0 {
+	for _, conversion := range conversions {
+		id := uuidFromPgtype(conversion.ID)
+		if conversion.OwnPlaceholdersOnly {
+			plan.DirectConversions = append(plan.DirectConversions, id)
+			continue
+		}
+		refusal.DirectConversions = append(refusal.DirectConversions, id)
+	}
+	if len(refusal.Groups) > 0 || len(refusal.DirectExpenses) > 0 || len(refusal.DirectConversions) > 0 {
 		return ResetPlan{}, refusal
 	}
 
-	if len(plan.Groups) > 0 {
-		groupIDs := make([]pgtype.UUID, 0, len(plan.Groups))
-		for _, group := range plan.Groups {
-			groupIDs = append(groupIDs, pgtypeUUID(group.ID))
-		}
-		if err := queries.DeleteGroups(ctx, groupIDs); err != nil {
-			return ResetPlan{}, fmt.Errorf("delete review groups: %w", err)
-		}
-	}
-	if len(plan.DirectExpenses) > 0 {
-		expenseIDs := make([]pgtype.UUID, 0, len(plan.DirectExpenses))
-		for _, expense := range plan.DirectExpenses {
-			expenseIDs = append(expenseIDs, pgtypeUUID(expense.ID))
-		}
-		if err := queries.DeleteDirectExpenses(ctx, expenseIDs); err != nil {
-			return ResetPlan{}, fmt.Errorf("delete review direct expenses: %w", err)
-		}
-	}
+	groupIDs := pgtypeUUIDs(resetGroupIDs(plan.Groups))
+	expenseIDs := pgtypeUUIDs(resetExpenseIDs(plan.DirectExpenses))
+	conversionIDs := pgtypeUUIDs(plan.DirectConversions)
 
-	placeholderIDs, err := queries.ListResettablePlaceholders(ctx, pgtypeUUID(person.ID))
+	placeholders, err := queries.ListResettablePlaceholders(ctx, sqlc.ListResettablePlaceholdersParams{
+		UserID:        pgtypeUUID(person.ID),
+		GroupIds:      groupIDs,
+		ExpenseIds:    expenseIDs,
+		ConversionIds: conversionIDs,
+	})
 	if err != nil {
 		return ResetPlan{}, fmt.Errorf("list review placeholders: %w", err)
 	}
-	if len(placeholderIDs) > 0 {
-		plan.PlaceholderIDs = make([]uuid.UUID, 0, len(placeholderIDs))
-		for _, id := range placeholderIDs {
-			plan.PlaceholderIDs = append(plan.PlaceholderIDs, uuidFromPgtype(id))
+	plan.PlaceholderIDs = uuidIDs(placeholders)
+
+	if len(plan.PlaceholderIDs) > 0 {
+		outsiders, err := queries.ListPlaceholdersWithOutsiderRows(ctx, sqlc.ListPlaceholdersWithOutsiderRowsParams{
+			UserID:         pgtypeUUID(person.ID),
+			PlaceholderIds: pgtypeUUIDs(plan.PlaceholderIDs),
+			ConversionIds:  conversionIDs,
+		})
+		if err != nil {
+			return ResetPlan{}, fmt.Errorf("check review placeholder friendships: %w", err)
 		}
-		if err := queries.DeleteUsers(ctx, placeholderIDs); err != nil {
-			return ResetPlan{}, fmt.Errorf("delete review placeholders: %w", err)
+		if len(outsiders) > 0 {
+			refusal.Placeholders = uuidIDs(outsiders)
+			return ResetPlan{}, refusal
 		}
 	}
+
+	activities, err := deletePlanned(ctx, queries, person.ID, plan)
+	if err != nil {
+		return ResetPlan{}, err
+	}
+	plan.Activities = activities
 
 	if !input.Apply {
 		return plan, nil
@@ -308,6 +324,86 @@ func (r *RepositoryImpl) Reset(ctx context.Context, input ResetInput) (ResetPlan
 	}
 
 	return plan, nil
+}
+
+// deletePlanned deletes what the plan lists and rolls back when a row it decided
+// to delete no longer matches.
+func deletePlanned(ctx context.Context, queries *sqlc.Queries, personID uuid.UUID, plan ResetPlan) (int, error) {
+	if len(plan.Groups) > 0 {
+		deleted, err := queries.DeleteGroupsForReset(ctx, sqlc.DeleteGroupsForResetParams{
+			GroupIds: pgtypeUUIDs(resetGroupIDs(plan.Groups)),
+			UserID:   pgtypeUUID(personID),
+		})
+		if err != nil {
+			return 0, fmt.Errorf("delete review groups: %w", err)
+		}
+		if len(deleted) != len(plan.Groups) {
+			return 0, fmt.Errorf("delete review groups: planned %d, deleted %d; nothing was deleted", len(plan.Groups), len(deleted))
+		}
+	}
+	if len(plan.DirectExpenses) > 0 {
+		deleted, err := queries.DeleteDirectExpensesForReset(ctx, sqlc.DeleteDirectExpensesForResetParams{
+			ExpenseIds: pgtypeUUIDs(resetExpenseIDs(plan.DirectExpenses)),
+			UserID:     pgtypeUUID(personID),
+		})
+		if err != nil {
+			return 0, fmt.Errorf("delete review direct expenses: %w", err)
+		}
+		if len(deleted) != len(plan.DirectExpenses) {
+			return 0, fmt.Errorf("delete review direct expenses: planned %d, deleted %d; nothing was deleted", len(plan.DirectExpenses), len(deleted))
+		}
+	}
+	if len(plan.DirectConversions) > 0 {
+		deleted, err := queries.DeleteDirectConversionsForReset(ctx, sqlc.DeleteDirectConversionsForResetParams{
+			ConversionIds: pgtypeUUIDs(plan.DirectConversions),
+			UserID:        pgtypeUUID(personID),
+		})
+		if err != nil {
+			return 0, fmt.Errorf("delete review direct conversions: %w", err)
+		}
+		if len(deleted) != len(plan.DirectConversions) {
+			return 0, fmt.Errorf("delete review direct conversions: planned %d, deleted %d; nothing was deleted", len(plan.DirectConversions), len(deleted))
+		}
+	}
+	activities := 0
+	if len(plan.PlaceholderIDs) > 0 {
+		deletedActivities, err := queries.DeleteActivitiesForPeople(ctx, pgtypeUUIDs(plan.PlaceholderIDs))
+		if err != nil {
+			return 0, fmt.Errorf("delete review activities: %w", err)
+		}
+		activities = len(deletedActivities)
+
+		deleted, err := queries.DeletePlaceholdersForReset(ctx, sqlc.DeletePlaceholdersForResetParams{
+			PlaceholderIds: pgtypeUUIDs(plan.PlaceholderIDs),
+			UserID:         pgtypeUUID(personID),
+		})
+		if err != nil {
+			return 0, fmt.Errorf("delete review placeholders: %w", err)
+		}
+		if len(deleted) != len(plan.PlaceholderIDs) {
+			return 0, fmt.Errorf("delete review placeholders: planned %d, deleted %d; nothing was deleted", len(plan.PlaceholderIDs), len(deleted))
+		}
+	}
+
+	return activities, nil
+}
+
+func resetGroupIDs(groups []ResetGroup) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(groups))
+	for _, group := range groups {
+		ids = append(ids, group.ID)
+	}
+
+	return ids
+}
+
+func resetExpenseIDs(expenses []ResetDirectExpense) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(expenses))
+	for _, expense := range expenses {
+		ids = append(ids, expense.ID)
+	}
+
+	return ids
 }
 
 func newID() uuid.UUID {

@@ -17,14 +17,11 @@ type Provider string
 const (
 	ProviderGoogle Provider = "google"
 	ProviderApple  Provider = "apple"
-	// ProviderReview is the one App Review password sign-in. Its identity is
-	// made and removed by the admin command only, never by a sign-in that links
-	// or claims a person by address.
+	// ProviderReview is the App Review password sign-in.
 	ProviderReview Provider = "review"
 )
 
-// ReviewSubject is the fixed subject of the one App Review identity. The admin
-// command makes it and the password sign-in looks it up; nothing else does.
+// ReviewSubject is the fixed subject of the one App Review identity.
 const ReviewSubject = "app-review"
 
 // Identity is one way a person signs in: the provider's own subject for the
@@ -86,8 +83,7 @@ func (i Identity) ClaimableEmail() string {
 			return ""
 		}
 	case ProviderReview:
-		// The review identity is a fixed subject made by the admin command; a
-		// password sign-in never claims or links a person by address.
+		// A review identity never claims a person by address.
 		return ""
 	}
 
