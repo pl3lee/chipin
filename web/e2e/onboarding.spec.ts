@@ -8,6 +8,11 @@ test.beforeAll(async () => {
   await resetSeed()
 })
 
+// A test sign-in leaves an existing person's onboarding state alone, so every
+// run asks for people no earlier run made.
+const run = Date.now().toString(36)
+const personEmail = (name: string) => `${name}-${run}@example.com`
+
 const invitePath = async (groupName: string) => {
   const group = await seededGroup(groupName)
   return new URL(group.invite_url, "http://127.0.0.1").pathname
@@ -25,7 +30,7 @@ test.describe("first-run onboarding", () => {
   }) => {
     const person = await signInAs(
       browser,
-      "welcome-new@example.com",
+      personEmail("welcome-new"),
       "New Person",
       { needsOnboarding: true }
     )
@@ -40,7 +45,7 @@ test.describe("first-run onboarding", () => {
   test("returns a deep link after Continue and Skip", async ({ browser }) => {
     const person = await signInAs(
       browser,
-      "welcome-deep@example.com",
+      personEmail("welcome-deep"),
       "Deep Link",
       { needsOnboarding: true }
     )
@@ -84,7 +89,7 @@ test.describe("first-run onboarding", () => {
   test("skips the whole flow from the first step", async ({ browser }) => {
     const person = await signInAs(
       browser,
-      "welcome-skip@example.com",
+      personEmail("welcome-skip"),
       "Skip Person",
       { needsOnboarding: true }
     )
@@ -102,7 +107,7 @@ test.describe("first-run onboarding", () => {
   test("starts a group from the last step", async ({ browser }) => {
     const person = await signInAs(
       browser,
-      "welcome-group@example.com",
+      personEmail("welcome-group"),
       "Group Starter",
       { needsOnboarding: true }
     )
@@ -123,7 +128,7 @@ test.describe("first-run onboarding", () => {
   test("keeps the narrow screen usable at 200% text", async ({ browser }) => {
     const person = await signInAs(
       browser,
-      "welcome-narrow@example.com",
+      personEmail("welcome-narrow"),
       "Narrow Person",
       { needsOnboarding: true }
     )
@@ -164,7 +169,7 @@ test.describe("first-run onboarding return target", () => {
     test(`refuses ${target} and lands on the app`, async ({ browser }) => {
       const person = await signInAs(
         browser,
-        `welcome-target-${index}@example.com`,
+        personEmail(`welcome-target-${index}`),
         "Guarded Person",
         { needsOnboarding: true }
       )
@@ -184,7 +189,7 @@ test.describe("first-run onboarding stays out of the way", () => {
   test("shows an invite link instead of the flow", async ({ browser }) => {
     const person = await signInAs(
       browser,
-      "welcome-invite@example.com",
+      personEmail("welcome-invite"),
       "Invited Person",
       { needsOnboarding: true }
     )
@@ -203,7 +208,7 @@ test.describe("first-run onboarding stays out of the way", () => {
   }) => {
     const person = await signInAs(
       browser,
-      "welcome-claim@example.com",
+      personEmail("welcome-claim"),
       "Claiming Person",
       { needsOnboarding: true }
     )
