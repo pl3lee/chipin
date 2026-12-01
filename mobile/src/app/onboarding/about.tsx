@@ -129,6 +129,7 @@ function AboutForm({
       setNotice(
         describeError(caught, "Your details were not saved. Try again.")
       )
+    } finally {
       setSaving(false)
     }
   }
