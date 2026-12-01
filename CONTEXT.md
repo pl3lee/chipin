@@ -10,6 +10,13 @@ Anyone who can take part in an expense. A person is a **Member** (signed in at l
 **Placeholder** (added by name or email, has not signed in yet).
 _Avoid_: user (in UI copy), contact
 
+**First Run**:
+The introduction a person meets once, until they finish or skip it: how ChipIn splits costs, the
+name and default currency on their expenses, and a first group, friend or look around. It is
+local to each client (the web app's landing page is its introduction), it never blocks an API
+call, and a person who leaves it early meets it again on the next launch.
+_Avoid_: onboarding wizard, tutorial, welcome tour
+
 **Sign-in Provider**:
 The account a person proves who they are with: Google or Apple, or the server's **Review Account**.
 A server offers the providers it has credentials for, and an identity is keyed by the provider's

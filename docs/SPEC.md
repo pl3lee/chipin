@@ -293,8 +293,20 @@ with one, a malformed address or a hash below cost 12 the API refuses to start.
 
 ### Me
 
-- `GET /v1/me` → `Person` + `default_currency`.
-- `PATCH /v1/me` `{ name?, default_currency? }`.
+- `GET /v1/me` → `Person` + `default_currency` + `needs_onboarding`.
+  `needs_onboarding` is true while the person has not finished the first-run flow, and false
+  once they have: it comes from `users.onboarded_at`, the moment the flow was finished. The
+  column is nullable with no default, and migration `00007` backfills it for every person who
+  already had a sign-in identity, so the flow only ever shows for a person new to the server.
+  A person is never blocked anywhere by it: every endpoint answers as it does for a finished
+  person, and a client decides for itself whether to show the flow. The local development seed
+  and the App Review account are created finished.
+- `PATCH /v1/me` `{ name?, default_currency? }`. The first-run flow saves the name and currency
+  here, so a client needs no onboarding-specific write for them.
+- `POST /v1/me/onboarding/complete` → 204. Marks the flow finished and answers 204 again on a
+  second call: the first completion's timestamp is kept, so the flag cannot flip back. A session
+  or an API key may call it, like `PATCH /v1/me`; a deleted or unknown person gets 401
+  `invalid_session`.
 - `DELETE /v1/me` `{ confirm: "DELETE" }` → 204. Deletes the signed-in person's account as
   described under Deleted persons. Browser session only: an API key or agent token gets 403
   `session_required`, and any body without `confirm: "DELETE"` gets 422 `invalid_confirm`. The web
