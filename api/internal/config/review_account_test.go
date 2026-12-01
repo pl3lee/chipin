@@ -1,8 +1,10 @@
 package config
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/joho/godotenv"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -65,5 +67,26 @@ func TestLoadRefusesAnUnusableReviewAccount(t *testing.T) {
 			_, loadErr := Load()
 			require.Error(t, loadErr)
 		})
+	}
+}
+
+func TestDeployExamplesLoadTheReviewAccountOff(t *testing.T) {
+	for _, path := range []string{
+		"../../../deploy/.env.api.example",
+		"../../../deploy/production/.env.api.example",
+	} {
+		values, err := godotenv.Read(path)
+		require.NoError(t, err, path)
+
+		email := strings.TrimSpace(values["REVIEW_ACCOUNT_EMAIL"])
+		hash := strings.TrimSpace(values["REVIEW_ACCOUNT_PASSWORD_HASH"])
+		require.Empty(t, email, "%s sets REVIEW_ACCOUNT_EMAIL", path)
+		require.Empty(t, hash, "%s sets REVIEW_ACCOUNT_PASSWORD_HASH", path)
+
+		t.Setenv("REVIEW_ACCOUNT_EMAIL", email)
+		t.Setenv("REVIEW_ACCOUNT_PASSWORD_HASH", hash)
+		cfg, loadErr := Load()
+		require.NoError(t, loadErr, path)
+		require.False(t, cfg.ReviewAccountConfigured(), path)
 	}
 }
