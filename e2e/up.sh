@@ -133,6 +133,33 @@ seed_data() {
 	) > "$LOG_DIR/seed.log" 2>&1 || fail_with_log "seeding failed" "$LOG_DIR/seed.log"
 }
 
+# The review sign-in needs a person and a password hash before the API starts,
+# so this runs between migrations and start_api and leaves the hash in RUN_DIR.
+seed_review_account() {
+	log "seeding the App Review account"
+	( cd "$ROOT_DIR/api" && go build -o "$BIN_DIR/review-account" ./cmd/review-account ) \
+		> "$LOG_DIR/review-build.log" 2>&1 ||
+		fail_with_log "building the review-account command failed" "$LOG_DIR/review-build.log"
+
+	local hash
+	hash="$(printf '%s\n' "$E2E_REVIEW_PASSWORD" | "$BIN_DIR/review-account" hash)" ||
+		fail_with_log "hashing the App Review password failed"
+	printf '%s\n' "$hash" > "$E2E_REVIEW_PASSWORD_HASH_FILE"
+
+	(
+		cd "$ROOT_DIR/api"
+		env APP_ENV=test \
+			DATABASE_URL="$E2E_DATABASE_URL" \
+			REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
+			REVIEW_ACCOUNT_EMAIL="$E2E_REVIEW_EMAIL" \
+			REVIEW_ACCOUNT_PASSWORD_HASH="$hash" \
+			FX_BASE_URL="$E2E_FX_URL" \
+			FX_FALLBACK_BASE_URL="$E2E_FX_URL/v1/currencies" \
+			"$BIN_DIR/review-account" seed
+	) >> "$LOG_DIR/review-seed.log" 2>&1 ||
+		fail_with_log "seeding the App Review account failed" "$LOG_DIR/review-seed.log"
+}
+
 start_api() {
 	log "building and starting the API on port ${E2E_API_PORT}"
 	( cd "$ROOT_DIR/api" && go build -o "$BIN_DIR/api" ./cmd/api ) > "$LOG_DIR/api-build.log" 2>&1 ||
@@ -152,6 +179,8 @@ start_api() {
 			FX_BASE_URL="$E2E_FX_URL" \
 			FX_FALLBACK_BASE_URL="$E2E_FX_URL/v1/currencies" \
 			E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \
+			REVIEW_ACCOUNT_EMAIL="$E2E_REVIEW_EMAIL" \
+			REVIEW_ACCOUNT_PASSWORD_HASH="$(cat "$E2E_REVIEW_PASSWORD_HASH_FILE")" \
 			UPLOAD_DIR="$RUN_DIR/uploads" \
 			"$BIN_DIR/api"
 	) >> "$LOG_DIR/api.log" 2>&1 &
@@ -260,6 +289,7 @@ main() {
 	start_fx_stub
 	run_migrations
 	seed_data
+	seed_review_account
 	start_api
 	start_invited_api
 	start_web

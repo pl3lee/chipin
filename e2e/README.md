@@ -26,9 +26,12 @@ and Redis from Homebrew instead.
 | web app | `react-router build` + `react-router-serve`, bound to `0.0.0.0` | same |
 
 The API runs migrations with `make migrate-up` and then seeds with the `cmd/seed` binary and
-`-reset`. The web app runs its production build with `API_ORIGIN` pointing at the API, a fixed
-`SESSION_COOKIE_SECRET`, and `SESSION_COOKIE_SECURE=false` so the session cookie works over plain
-http.
+`-reset`. It then starts the API with a review account, so the App Review sign-in is on: `up.sh`
+makes a bcrypt hash of `E2E_REVIEW_PASSWORD` with `review-account hash`, runs
+`review-account seed` and passes both settings to the API. A suite that signs in through that form
+uses `E2E_REVIEW_EMAIL` and `E2E_REVIEW_PASSWORD`. The web app runs its production build with
+`API_ORIGIN` pointing at the API, a fixed `SESSION_COOKIE_SECRET`, and `SESSION_COOKIE_SECURE=false`
+so the session cookie works over plain http.
 
 PIDs, logs and build output live in `e2e/.run/` (git-ignored):
 
@@ -63,6 +66,8 @@ wants the same names.
 | `E2E_AUTH_SECRET` | `chipin-e2e-auth-secret` | fixed API `E2E_AUTH_SECRET` for the test sign-in path |
 | `E2E_INVITED_API_PORT` | `18081` | invite-only API listen port (`127.0.0.1`) |
 | `E2E_INVITED_EMAIL` | `invited@example.com` | the one email `SIGNUP_ALLOWED_EMAILS` lets through on that API |
+| `E2E_REVIEW_EMAIL` | `review@example.com` | the App Review account's address (`REVIEW_ACCOUNT_EMAIL`) |
+| `E2E_REVIEW_PASSWORD` | `app-review-password` | the App Review account's password; `up.sh` hashes it, so no hash is in the repository |
 
 `e2e/lib.sh` also exports the URLs a suite needs: `E2E_WEB_URL`, `E2E_API_URL`,
 `E2E_INVITED_API_URL`, `E2E_FX_URL` and `E2E_ANDROID_WEB_URL`.
@@ -101,7 +106,7 @@ the browser projects it runs and the flows it leaves out on purpose.
 screen. Both clients validate the server with `GET <origin>/auth/mobile/discovery`, which answers:
 
 ```json
-{"authProviders":["google"],"service":"chipin","signIn":"local-bypass","signup":"open"}
+{"authProviders":["google","review"],"service":"chipin","signIn":"local-bypass","signup":"open"}
 ```
 
 The mobile app then takes its session from an anonymous `/v1/me` and stores it. Suites that need
@@ -111,8 +116,9 @@ rest are proxied to the API.
 A suite waits for readiness by requesting `/auth/mobile/discovery` on the web origin;
 `e2e/up.sh` only exits once that responds with `signIn` `local-bypass`. Call `e2e/reset.sh`
 before a test or a file that changes data: it deletes the dev user's groups, direct expenses and
-placeholders, then seeds them again. Resetting does not restart the API or the web app, so a
-browser needs a reload to drop cached queries.
+placeholders, then seeds them again, and it clears the review sign-in's attempt window in Redis so
+a test that spends the ten failures does not decide what the next one sees. Resetting does not
+restart the API or the web app, so a browser needs a reload to drop cached queries.
 
 ## Seeded data
 
@@ -142,6 +148,13 @@ their currencies:
 | Cottage deposit | CAD | 400.00 | Alex Chen |
 | Bangkok night market | THB | 1,200.00 | Sam Rivera |
 | Taipei night market | TWD | 960.00 | Priya Nair |
+
+A second person, **App Review** (`review@example.com`, no default currency change), is signed in
+through the API's password form and owns data of its own: three groups (`Sunset apartment`,
+`Sunday suppers`, `Kyoto trip`), about twenty expenses covering every split method, a payment, two
+direct expenses and one group converted from JPY. Everyone else in that data is a placeholder with
+no email, so the review person shares nothing with the dev user. `e2e/reset.sh` leaves it alone;
+`review-account reset` empties it.
 
 `GET /v1/balances` therefore answers these totals, in minor units:
 

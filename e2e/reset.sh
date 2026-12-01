@@ -20,3 +20,15 @@ if ! ( cd "$ROOT_DIR/api" && env LOCAL_AUTH_BYPASS=true DATABASE_URL="$E2E_DATAB
 	exit 1
 fi
 log "seed reset complete"
+
+# The review sign-in refuses a server after ten failures in a quarter of an
+# hour. A suite starts with a clear window instead of inheriting one.
+clear_review_attempts() {
+	local key="review_sign_in:failures"
+	if command -v docker >/dev/null 2>&1 && docker inspect "$E2E_REDIS_CONTAINER" >/dev/null 2>&1; then
+		docker exec "$E2E_REDIS_CONTAINER" redis-cli DEL "$key" >/dev/null 2>&1 || true
+	elif command -v brew >/dev/null 2>&1 && [ -x "$(redis_bin)/redis-cli" ]; then
+		"$(redis_bin)/redis-cli" -h 127.0.0.1 -p "$E2E_REDIS_PORT" DEL "$key" >/dev/null 2>&1 || true
+	fi
+}
+clear_review_attempts
