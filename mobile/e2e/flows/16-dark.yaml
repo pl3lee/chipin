@@ -26,13 +26,13 @@ tags: [dark]
 - runFlow:
     file: ../subflows/expense.yaml
     env:
-      NAME: "Uber to the airport"
+      NAME: "Taxi to the airport"
       EFFECT: "You lent"
       AMOUNT: "€14[.]80"
-- tapOn: "Uber to the airport(, .*)?"
+- tapOn: "Taxi to the airport(, .*)?"
 - extendedWaitUntil:
     visible: "Paid by"
     timeout: 20000
-- assertVisible: "Uber to the airport"
+- assertVisible: "Taxi to the airport"
 - assertVisible: "€18[.]50"
 - takeScreenshot: dark-expense

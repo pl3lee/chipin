@@ -166,7 +166,7 @@ func devExpenses() []expenseFixture {
 			payers: paid(priyaName), method: domainsplit.MethodEqual, participants: equal(allLisbon...),
 		},
 		{
-			group: lisbonGroupName, daysAgo: 26, description: "Uber to the airport", category: domaincategory.Taxi, total: 1850,
+			group: lisbonGroupName, daysAgo: 26, description: "Taxi to the airport", category: domaincategory.Taxi, total: 1850,
 			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allLisbon...),
 		},
 		{
