@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest"
+
+import { appReturnTo, welcomeNameError, welcomeStep } from "./welcome"
+
+describe("appReturnTo", () => {
+  it("keeps a deep link inside the app, with its query string", () => {
+    expect(
+      appReturnTo("/app/groups/0195df03-b401-7000-8000-000000006001")
+    ).toBe("/app/groups/0195df03-b401-7000-8000-000000006001")
+    expect(appReturnTo("/app/friends/0195df03?tab=activity")).toBe(
+      "/app/friends/0195df03?tab=activity"
+    )
+    expect(appReturnTo("/app")).toBe("/app")
+  })
+
+  it("replaces a target outside the app with the app home", () => {
+    expect(appReturnTo("/join/abc123")).toBe("/app")
+    expect(appReturnTo("/claim?claim_attempt_token=cla_abc")).toBe("/app")
+    expect(appReturnTo("/")).toBe("/app")
+    expect(appReturnTo("/application")).toBe("/app")
+    expect(appReturnTo("/app/../join/abc")).toBe("/app")
+    expect(appReturnTo("/app/./settings")).toBe("/app/settings")
+  })
+
+  it("refuses values that would leave the site", () => {
+    expect(appReturnTo("//evil.example")).toBe("/app")
+    expect(appReturnTo("/\\evil.example")).toBe("/app")
+    expect(appReturnTo("https://evil.example/app")).toBe("/app")
+    expect(appReturnTo("javascript:alert(1)")).toBe("/app")
+    expect(appReturnTo("/app\nSet-Cookie: x=1")).toBe("/app")
+  })
+
+  it("falls back for empty and non-string values", () => {
+    expect(appReturnTo(undefined)).toBe("/app")
+    expect(appReturnTo("")).toBe("/app")
+    expect(appReturnTo(7)).toBe("/app")
+  })
+})
+
+describe("welcomeStep", () => {
+  it("opens on the about step and reaches the start step by name", () => {
+    expect(welcomeStep(null)).toBe("about")
+    expect(welcomeStep("about")).toBe("about")
+    expect(welcomeStep("start")).toBe("start")
+    expect(welcomeStep("anything-else")).toBe("about")
+  })
+})
+
+describe("welcomeNameError", () => {
+  it("refuses a blank name and a name that is too long", () => {
+    expect(welcomeNameError("   ")).toBe("Enter your name.")
+    expect(welcomeNameError("a".repeat(81))).toBe(
+      "Keep your name under 80 characters."
+    )
+  })
+
+  it("accepts an ordinary name", () => {
+    expect(welcomeNameError(" Ada Lovelace ")).toBeNull()
+  })
+})

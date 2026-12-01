@@ -7,6 +7,10 @@ export type Me = {
   avatar_url: string
   is_placeholder: boolean
   default_currency: string
+  // needs_onboarding is required by the API from the first-run release on. A
+  // server older than that omits it, and undefined is read as false so a
+  // complete person is never sent back to the introduction.
+  needs_onboarding?: boolean
 }
 
 export type ApiKey = {

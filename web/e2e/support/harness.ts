@@ -168,9 +168,19 @@ export const apiJsonAs = async <T>(
   return (await response.json()) as T
 }
 
-export const createTestUser = async (email: string, name: string) => {
+// needsOnboarding asks for a person who has not been through the first-run
+// flow, which is the person a real sign-up creates.
+export const createTestUser = async (
+  email: string,
+  name: string,
+  options: { needsOnboarding?: boolean } = {}
+) => {
   const session = await apiJson<ApiTestSession>("/test/auth/session", {
-    ...jsonInit({ email, name }),
+    ...jsonInit({
+      email,
+      name,
+      needs_onboarding: options.needsOnboarding ?? false,
+    }),
     headers: {
       "Content-Type": "application/json",
       "X-Test-Auth-Secret": e2eEnv.authSecret,
@@ -189,9 +199,10 @@ export const sessionCookie = async (sessionToken: string) => {
 export const signInAs = async (
   browser: Browser,
   email: string,
-  name: string
+  name: string,
+  options: { needsOnboarding?: boolean } = {}
 ): Promise<E2EUser> => {
-  const session = await createTestUser(email, name)
+  const session = await createTestUser(email, name, options)
   const context = await browser.newContext({
     baseURL: e2eEnv.webUrl,
     locale: "en-US",

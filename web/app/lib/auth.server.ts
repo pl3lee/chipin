@@ -57,6 +57,9 @@ export const getOptionalUser = async (
   }
 }
 
+// requireUser is what every /app screen asks for: a signed-in person who has
+// finished the first-run flow. A person who has not is sent to /welcome with the
+// page they asked for, so finishing the flow returns them to it.
 export const requireUser = async (
   request: Request
 ): Promise<RequiredUserLookupResult> => {
@@ -64,6 +67,14 @@ export const requireUser = async (
 
   if (!result.user) {
     throw redirect("/", { headers: result.headers })
+  }
+
+  if (result.user.needs_onboarding) {
+    const url = new URL(request.url)
+    const returnTo = `${url.pathname}${url.search}`
+    throw redirect(`/welcome?return_to=${encodeURIComponent(returnTo)}`, {
+      headers: result.headers,
+    })
   }
 
   return {

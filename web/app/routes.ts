@@ -22,6 +22,7 @@ export default [
     ]),
     route("settings", "routes/app.settings.tsx"),
   ]),
+  route("welcome", "routes/welcome.tsx"),
   route("join/:token", "routes/join.$token.tsx"),
   route("app-review", "routes/app-review.tsx"),
   route("auth/google/start", "routes/auth.google.start.ts"),
