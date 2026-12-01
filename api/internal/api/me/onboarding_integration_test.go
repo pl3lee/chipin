@@ -9,8 +9,12 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
+	apikeyapi "github.com/pl3lee/chipin/api/internal/api/api_key"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
+	groupsapi "github.com/pl3lee/chipin/api/internal/api/groups"
 	meapi "github.com/pl3lee/chipin/api/internal/api/me"
+	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/stretchr/testify/require"
@@ -85,15 +89,20 @@ func TestOnboardingRoutes_Integration_AClaimedPlaceholderSeesTheFlow(t *testing.
 	server := apitest.NewServer(t)
 	owner := server.NewAuthenticatedClient(t, "owner@example.com", "Owner Person")
 
-	var placeholder struct {
-		ID string `json:"id"`
-	}
+	var placeholder persontransport.Person
 	resp := owner.RequestJSON(t, http.MethodPost, "/v1/friends", map[string]string{
 		"name":  "Grandma",
 		"email": "grandma@example.com",
 	}, &placeholder)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.NotEmpty(t, placeholder.ID)
+	grandma := "grandma@example.com"
+	require.Empty(t, cmp.Diff(persontransport.Person{
+		Name:          "Grandma",
+		Email:         &grandma,
+		AvatarURL:     "",
+		IsPlaceholder: true,
+		IsDeleted:     false,
+	}, placeholder, cmpopts.IgnoreFields(persontransport.Person{}, "ID")))
 
 	claimed := server.NewAuthenticatedClient(t, "grandma@example.com", "Grandma", apitest.WithNeedsOnboarding())
 	require.Equal(t, placeholder.ID, claimed.UserID, "the sign-in claims the placeholder instead of making a person")
@@ -123,20 +132,30 @@ func TestOnboardingRoutes_Integration_CompletingWorksWithAnAPIKey(t *testing.T) 
 	server := apitest.NewServer(t)
 	client := server.NewAuthenticatedClient(t, "key@example.com", "Key Person", apitest.WithNeedsOnboarding())
 
-	var created struct {
-		APIKey string `json:"api_key"`
-	}
+	var created apikeyapi.CreateAPIKeyResponseBody
 	resp := client.RequestJSON(t, http.MethodPost, "/v1/auth/api-keys", map[string]string{"name": "laptop"}, &created)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.NotEmpty(t, created.APIKey)
+	require.Empty(t, cmp.Diff(apikeyapi.CreateAPIKeyResponseBody{
+		Name: "laptop",
+	}, created, cmpopts.IgnoreFields(apikeyapi.CreateAPIKeyResponseBody{}, "APIKey", "CreatedAt", "ID", "LastUsedAt", "Prefix")))
 
 	resp = server.RequestJSON(t, nil, http.MethodPost, "/v1/me/onboarding/complete", nil, nil, apitest.WithHeader("X-API-Key", created.APIKey))
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
+	email := "key@example.com"
 	var me meapi.MeResponseBody
 	resp = client.RequestJSON(t, http.MethodGet, "/v1/me", nil, &me)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.False(t, me.NeedsOnboarding)
+	require.Empty(t, cmp.Diff(meapi.MeResponseBody{
+		ID:              client.UserID,
+		Name:            "Key Person",
+		Email:           &email,
+		AvatarURL:       "",
+		IsPlaceholder:   false,
+		IsDeleted:       false,
+		DefaultCurrency: domainuser.DefaultCurrency,
+		NeedsOnboarding: false,
+	}, me))
 }
 
 // The server never refuses a call because the flow is unfinished: each person
@@ -147,9 +166,7 @@ func TestOnboardingRoutes_Integration_NothingWaitsForTheFlow(t *testing.T) {
 	server := apitest.NewServer(t)
 	client := server.NewAuthenticatedClient(t, "early@example.com", "Early Person", apitest.WithNeedsOnboarding())
 
-	var group struct {
-		ID string `json:"id"`
-	}
+	var group groupsapi.GroupBody
 	resp := client.RequestJSON(t, http.MethodPost, "/v1/groups", map[string]any{
 		"name":             "First flat",
 		"kind":             "home",
@@ -157,7 +174,19 @@ func TestOnboardingRoutes_Integration_NothingWaitsForTheFlow(t *testing.T) {
 		"members":          []map[string]string{},
 	}, &group)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.NotEmpty(t, group.ID)
+	email := "early@example.com"
+	require.Empty(t, cmp.Diff(groupsapi.GroupBody{
+		Name:            "First flat",
+		Kind:            "home",
+		DefaultCurrency: "USD",
+		SimplifyDebts:   true,
+		Members: []groupsapi.GroupMemberBody{{
+			Person: persontransport.Person{Name: "Early Person", Email: &email},
+		}},
+	}, group,
+		cmpopts.IgnoreFields(groupsapi.GroupBody{}, "ID", "CreatedAt", "InviteURL"),
+		cmpopts.IgnoreFields(groupsapi.GroupMemberBody{}, "DefaultWeight"),
+		cmpopts.IgnoreFields(persontransport.Person{}, "ID")))
 }
 
 func TestOnboardingRoutes_Integration_RequiresCredentials(t *testing.T) {
