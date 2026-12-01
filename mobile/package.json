@@ -49,6 +49,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.4.12",
     "@expo/repack-app": "0.10.4",
+    "@types/node": "^22.20.7",
     "@types/react": "~19.3.0",
     "orval": "^7.16.1",
     "typescript": "~6.0.3",

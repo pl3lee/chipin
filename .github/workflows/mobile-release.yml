@@ -1,0 +1,125 @@
+name: mobile-release
+
+# Only main starts a release. GitHub runs the workflow file of the tagged
+# commit, so these checks catch a mistake, they are not a barrier: the reviewer
+# on the mobile-release environment and the mobile-v* tag ruleset are.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        required: true
+        default: all
+        type: choice
+        options: [all, ios, android]
+      profile:
+        description: Build profile from mobile/eas.json
+        required: true
+        default: production
+        type: choice
+        options: [preview, production]
+      submit:
+        description: Submit the build to TestFlight and the Play internal track
+        required: true
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "mobile-v*"
+
+# A second release waits for the first and never cancels it: a cancelled run
+# does not stop the EAS build.
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      platform: ${{ steps.plan.outputs.platform }}
+      profile: ${{ steps.plan.outputs.profile }}
+      submit: ${{ steps.plan.outputs.submit }}
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The tag check walks the history back to main.
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Check the ref, the tag and the inputs
+        id: plan
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          RELEASE_PLATFORM: ${{ inputs.platform }}
+          RELEASE_PROFILE: ${{ inputs.profile }}
+          RELEASE_SUBMIT: ${{ inputs.submit }}
+        run: node mobile/scripts/release-guard.mjs ref >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Build and submit
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    environment: mobile-release
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Check the release settings
+        env:
+          EXPO_TOKEN_SET: ${{ secrets.EXPO_TOKEN != '' }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          RELEASE_PLATFORM: ${{ needs.check.outputs.platform }}
+          RELEASE_PROFILE: ${{ needs.check.outputs.profile }}
+          RELEASE_SUBMIT: ${{ needs.check.outputs.submit }}
+        run: node mobile/scripts/release-guard.mjs secrets
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the EAS CLI
+        env:
+          EAS_CLI_VERSION: 27.11.0
+        run: |
+          npm install --global "eas-cli@$EAS_CLI_VERSION"
+          eas --version
+
+      - name: Build and submit
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          RELEASE_PLATFORM: ${{ needs.check.outputs.platform }}
+          RELEASE_PROFILE: ${{ needs.check.outputs.profile }}
+          RELEASE_SUBMIT: ${{ needs.check.outputs.submit }}
+        run: |
+          args=(build --platform "$RELEASE_PLATFORM" --profile "$RELEASE_PROFILE" --non-interactive --wait)
+          if [ "$RELEASE_SUBMIT" = "true" ]; then
+            args+=(--auto-submit)
+          fi
+          eas "${args[@]}"
