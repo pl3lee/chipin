@@ -68,7 +68,9 @@ import { requireUser } from "~/lib/auth.server"
 import { cn } from "~/lib/utils"
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { headers, user } = await requireUser(request)
+  const { headers, user } = await requireUser(request, {
+    retryCompletion: true,
+  })
   const snapshot = await loadShellSnapshot(request)
 
   return data({ me: user, snapshot }, { headers })

@@ -69,9 +69,12 @@ export const welcomeSkippedFor = async (
 ): Promise<boolean> => (await getWelcomeSkipped(request)) === user.id
 
 // requireUser is what every /app screen asks for: a signed-in person who has
-// finished the first-run flow. A skipped person is retried once per page load.
+// finished the first-run flow. A skipped person is retried once per page load,
+// in the layout loader alone: the settings loader also asks, and two retries
+// would send the completion twice.
 export const requireUser = async (
-  request: Request
+  request: Request,
+  { retryCompletion = false }: { retryCompletion?: boolean } = {}
 ): Promise<RequiredUserLookupResult> => {
   const result = await getOptionalUser(request)
 
@@ -92,6 +95,10 @@ export const requireUser = async (
     throw redirect(`/welcome?return_to=${encodeURIComponent(returnTo)}`, {
       headers: result.headers,
     })
+  }
+
+  if (!retryCompletion) {
+    return { headers: result.headers, user: result.user }
   }
 
   const retried = await completeOnboarding(request)
