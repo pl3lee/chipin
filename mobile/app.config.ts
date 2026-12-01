@@ -56,9 +56,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     orientation: "portrait",
     scheme: "chipin",
     userInterfaceStyle: "automatic",
-    // The same receipt mark on every surface. The light image is opaque and
-    // full-bleed because the App Store rejects an icon with an alpha channel and
-    // draws the rounded corners itself; see assets/src and scripts/render-icons.mjs.
     icon: "./assets/icon.png",
     ios: {
       bundleIdentifier: "app.chipin.mobile",
@@ -80,11 +77,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
               NSAllowsArbitraryLoads: true,
             },
       },
+      supportsTablet: false,
       // Sign in with Apple needs the entitlement the plugin adds, and the flag
       // that tells iOS the app offers it.
-      // No iPad in version 1: nobody has checked the layouts on one, and Apple
-      // lets an app add iPad later but never remove it (store/README.md).
-      supportsTablet: false,
       usesAppleSignIn: true,
     },
     android: {
@@ -104,8 +99,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         {
           cameraPermission: "ChipIn uses the camera to photograph receipts.",
           photosPermission: "ChipIn attaches receipt photos to expenses.",
-          // Without this the plugin adds RECORD_AUDIO and NSMicrophoneUsageDescription,
-          // and the app never records sound: a receipt is a photo.
+          // The plugin adds RECORD_AUDIO and NSMicrophoneUsageDescription without
+          // this, and a receipt is a photo, never a recording.
           microphonePermission: false,
         },
       ],

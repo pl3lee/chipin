@@ -180,6 +180,9 @@ jobs:
       - name: Check the store images and the store text
         run: pnpm --filter mobile store:check
 
+      - name: Prove the images come from the sources
+        run: pnpm --filter mobile assets:render && git diff --exit-code
+
   web-build:
     name: Build web
     needs: detect

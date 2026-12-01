@@ -1,8 +1,3 @@
-// Reads and writes the PNG files the icon pipeline produces. resvg renders
-// every SVG as 8-bit RGBA, and the App Store icon must carry no alpha channel,
-// so the renderer re-encodes that one as 8-bit RGB. Everything else is copied
-// through unchanged.
-
 import { deflateSync, inflateSync } from "node:zlib"
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -151,7 +146,6 @@ export const readPng = (buffer) => {
   return { ...info, channels, pixels }
 }
 
-// Writes 8-bit RGB, which is the colour type with no alpha channel.
 export const writeRgbPng = ({ width, height, pixels }) => {
   const stride = width * 3
   const rows = Buffer.alloc(height * (stride + 1))
@@ -171,8 +165,6 @@ export const writeRgbPng = ({ width, height, pixels }) => {
   ])
 }
 
-// Drops the alpha channel from an RGBA image. Every pixel must already be
-// opaque, so the check below is what catches a source SVG with a hole in it.
 export const toRgb = ({ width, height, channels, pixels }) => {
   if (channels === 3) {
     return { width, height, pixels }

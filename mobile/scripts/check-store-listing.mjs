@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Counts every limited store field in store/listing.md and compares it with the
-// count written beside it and the store's limit. The headings carry both, so a
-// rewrite of the text cannot leave a stale number behind:
-//
-//   ## App name (6 of 30 characters)
-//
-// The unit is characters or bytes, because App Store keywords are counted in
-// bytes and everything else in characters.
 
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
@@ -16,7 +8,7 @@ const listingFile = fileURLToPath(
 )
 const lines = readFileSync(listingFile, "utf8").split("\n")
 
-// The fields the consoles will not save without, and the unit each is counted in.
+// https://developer.apple.com/help/app-store-connect/reference/platform-version-information/
 const REQUIRED = new Map([
   ["App name", "characters"],
   ["Subtitle", "characters"],
