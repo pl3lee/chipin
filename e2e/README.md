@@ -83,7 +83,10 @@ deployed API. `APP_ENV=test` turns on the test-only sign-in below; nothing else 
 `{"email","name"}` creates or reuses an account for that email and returns
 `{user_id, email, name, session_token}`. It exists only when `APP_ENV=test` and
 `E2E_AUTH_SECRET` is set, and a test suite uses it for multi-user flows: a second member's activity,
-another person joining an invite, or someone leaving a group.
+another person joining an invite, or someone leaving a group. An optional
+`"needs_onboarding": true` leaves the person unfinished, but only when this call creates them: a
+person who already exists keeps the state they have, so a suite that needs a first run asks for an
+address no earlier run made.
 
 The invite-only API is a second process of the same build on `E2E_INVITED_API_PORT`. It shares
 the database and Redis, runs with `SIGNUP_MODE=invited`, and sets

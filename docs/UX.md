@@ -90,32 +90,39 @@ it never blocks anything: every screen and every API call works while it is unfi
 
 The introduction is the landing page on web: signed out, it carries the headline, the proof points
 and the provider buttons as described above. The app has no landing page, so it shows its own
-introduction as a pager of at most three pages — "Split anything", "Every currency", "Settle up" —
+introduction as a pager of at most three pages — "Split anything", "Settle up", "Every currency" —
 one line of body text each, dots under it, and **Next** (**Get started** on the last page) with
-**Skip** beside it. The phone's back button on the first page leaves the flow exactly as **Skip**
-does. Settings keeps a **Show introduction** row that plays those pages again and returns to
-Settings; a finished person is never sent back through the rest of the flow.
+**Skip** beside it. On the app the phone's back button walks the pager back one page and leaves the
+app from the first page, and iOS does not swipe the flow away; a screen reader reads only the page
+in front of the person, and the dots announce "1 of 3". Settings keeps a **Show introduction** row
+that plays those pages again and returns to Settings; a finished person is never sent back through
+the rest of the flow.
 
 Both clients then ask the same two questions, web at `/welcome` and mobile as a pushed stack:
 
 - **About you** — name and default currency, filled in already, with "You can change both later in
   Settings." The currency starts on the phone's locale in the app and on the stored one on web.
-  **Continue** saves through `PATCH /v1/me`; **Skip** finishes without saving. A name that fails
-  the server's rule is answered in place, with what was typed kept.
+  **Continue** saves through `PATCH /v1/me`; **Skip** finishes the flow without saving. A name
+  that fails the server's rule is answered in place, with what was typed kept.
 - **Start with something** — three choices: **Create a group** (a household, a trip, or a couple),
   **Add a friend** (someone you split costs with), and **Look around** — then **Skip**. Each choice
   finishes the flow with `POST /v1/me/onboarding/complete` and opens that screen. **Look around**
   returns to the page the person asked for on web, and to the app on mobile.
 
-Finishing is idempotent, and a failure never traps anyone. If the completion call fails, web
-returns to the last step with "ChipIn could not be reached, so your introduction will be offered
-again next time."; the app stays on the step with the same words and its choices still enabled, so
-a tap retries, and **Skip** leaves anyway. The flag stays on the server, so the flow is offered
-again at the next launch.
+Finishing is idempotent, and a failure never traps anyone. Both clients record on the device that
+this person finished, open the screen they chose at once, and send the completion without waiting.
+If the call does not get through, the record stays: the app sends it again at the next start, and a
+web page load sends it again once, so the flag on the server catches up. A web person the record
+covers is let into `/app` and no one else is: the record names one person, it lives in an HttpOnly
+cookie without a lifetime, and signing out or deleting the account clears it.
 
 A person who followed a group invite link meets **About you** only, then the join screen — the
-group is why they are there. Agent claims, the App Review sign-in and an OAuth return never show
-the flow: those people are finished already. Asking for notification permission is not part of it.
+group is why they are there, and the invite stays with the flow until that screen opens, so an app
+killed on **About you** picks it up again. The agent claim page and the App Review sign-in never ask
+for the flow, because they do not read the signed-in app; an account the server creates for App
+Review is finished at creation, and a provider's return goes to the page that asked for it, where
+the flow opens only for a person who has not finished it. Asking for notification permission is not
+part of it.
 
 ### App Review sign-in
 
