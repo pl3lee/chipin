@@ -18,6 +18,8 @@ import (
 	meapi "github.com/pl3lee/chipin/api/internal/api/me"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
+	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	reviewaccountrepo "github.com/pl3lee/chipin/api/internal/repository/reviewaccount"
 	"github.com/pl3lee/chipin/api/internal/seed"
 	"github.com/stretchr/testify/require"
@@ -47,7 +49,8 @@ func newReviewServer(t *testing.T) *apitest.Server {
 func ensureReviewPerson(t *testing.T, server *apitest.Server) domainuser.User {
 	t.Helper()
 
-	person, err := reviewaccountrepo.NewReviewAccountRepository(server.Pool()).EnsurePerson(context.Background(), reviewaccountrepo.EnsureInput{
+	pool := server.Pool()
+	person, err := reviewaccountrepo.NewReviewAccountRepository(sqlc.New(pool), repositorydb.NewPgxTransactor(pool)).EnsurePerson(context.Background(), reviewaccountrepo.EnsureInput{
 		Email:           reviewITEmail,
 		Name:            seed.ReviewPersonName,
 		DefaultCurrency: domainuser.DefaultCurrency,
@@ -127,6 +130,7 @@ func TestReviewSignIn_SignsTheReviewPersonIn(t *testing.T) {
 
 	server := newReviewServer(t)
 	person := ensureReviewPerson(t, server)
+	email := reviewITEmail
 
 	var body authapi.ReviewSessionResponseBody
 	resp := server.RequestJSON(t, nil, http.MethodPost, "/v1/auth/review/session", authapi.ReviewSessionRequestBody{
@@ -138,10 +142,12 @@ func TestReviewSignIn_SignsTheReviewPersonIn(t *testing.T) {
 	var me meapi.MeResponseBody
 	resp = server.RequestJSON(t, nil, http.MethodGet, "/v1/me", nil, &me, apitest.WithHeader("Authorization", "Bearer "+body.SessionToken))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, person.ID.String(), me.ID)
-	require.Equal(t, seed.ReviewPersonName, me.Name)
-	require.NotNil(t, me.Email)
-	require.Equal(t, reviewITEmail, *me.Email)
+	require.Empty(t, cmp.Diff(meapi.MeResponseBody{
+		ID:              person.ID.String(),
+		Name:            seed.ReviewPersonName,
+		Email:           &email,
+		DefaultCurrency: domainuser.DefaultCurrency,
+	}, me))
 }
 
 func TestReviewSignIn_StopsAfterTenFailedAttempts(t *testing.T) {
@@ -239,7 +245,9 @@ func TestReviewSignIn_RefusesAPasswordLongerThanBcryptReads(t *testing.T) {
 		Email: reviewITEmail, Password: longPassword,
 	}, &body)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
-	require.Equal(t, sharedapi.ErrorKeyInvalidCredentials, body.Key)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnauthorized, Title: "Unauthorized", Detail: "invalid email or password", Key: sharedapi.ErrorKeyInvalidCredentials,
+	}, body))
 }
 
 func TestReviewSignIn_RefusesWhenTheAttemptCounterIsDown(t *testing.T) {

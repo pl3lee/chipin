@@ -82,7 +82,7 @@ func newHarness(t *testing.T) *harness {
 
 	return &harness{
 		pool:      pool,
-		repo:      reviewaccountrepo.NewReviewAccountRepository(pool),
+		repo:      reviewaccountrepo.NewReviewAccountRepository(queries, transactor),
 		signIn:    identityrepo.NewSignInRepository(queries, transactor),
 		recurring: recurringservice.NewRecurringService(recurringRepository),
 		groups:    groupservice.NewGroupService(groupRepository, people, balanceservice.NewBalanceService(ledgerEntries, nil)),
@@ -232,8 +232,10 @@ func TestReviewAccountResetDeletesOnlyTheReviewPersonsOwnData(t *testing.T) {
 
 	require.Greater(t, h.count(t, "SELECT count(*) FROM expenses WHERE conversion_id IS NOT NULL"), 0)
 
+	before := snapshotAll(t, h.pool)
 	dryRun, err := h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{})
 	require.NoError(t, err)
+	require.Empty(t, cmp.Diff(before, snapshotAll(t, h.pool)))
 	require.Len(t, dryRun.Groups, 3)
 	require.Len(t, dryRun.DirectExpenses, 2)
 	require.Len(t, dryRun.DirectConversions, 1)

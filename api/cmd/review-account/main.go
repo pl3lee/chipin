@@ -132,7 +132,9 @@ func runSeed(args []string) {
 	redisClient := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPass})
 	defer func() { _ = redisClient.Close() }()
 
-	repo := reviewaccountrepo.NewReviewAccountRepository(pool)
+	queries := sqlc.New(pool)
+	transactor := repositorydb.NewPgxTransactor(pool)
+	repo := reviewaccountrepo.NewReviewAccountRepository(queries, transactor)
 	person, err := repo.EnsurePerson(ctx, reviewaccountrepo.EnsureInput{
 		Email:           cfg.ReviewAccountEmail,
 		Name:            seed.ReviewPersonName,
@@ -146,8 +148,6 @@ func runSeed(args []string) {
 		log.Fatalf("make the review person: %v", err)
 	}
 
-	queries := sqlc.New(pool)
-	transactor := repositorydb.NewPgxTransactor(pool)
 	activities := activityrepo.NewActivityRepository(queries, transactor)
 	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
@@ -193,7 +193,8 @@ func runReset(args []string) {
 	pool := mustPool(ctx, cfg)
 	defer pool.Close()
 
-	repo := reviewaccountrepo.NewReviewAccountRepository(pool)
+	queries := sqlc.New(pool)
+	repo := reviewaccountrepo.NewReviewAccountRepository(queries, repositorydb.NewPgxTransactor(pool))
 	plan, err := repo.Reset(ctx, reviewaccountrepo.ResetInput{Apply: *yes})
 	var refusal *reviewaccountrepo.ResetRefusal
 	switch {

@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
 
@@ -27,13 +27,15 @@ var (
 )
 
 type RepositoryImpl struct {
-	pool    *pgxpool.Pool
-	queries *sqlc.Queries
+	queries    *sqlc.Queries
+	transactor repositorydb.Transactor
 }
 
-func NewReviewAccountRepository(pool *pgxpool.Pool) *RepositoryImpl {
-	return &RepositoryImpl{pool: pool, queries: sqlc.New(pool)}
+func NewReviewAccountRepository(queries *sqlc.Queries, transactor repositorydb.Transactor) *RepositoryImpl {
+	return &RepositoryImpl{queries: queries, transactor: transactor}
 }
+
+var errDryRun = errors.New("review account reset dry run")
 
 type EnsureInput struct {
 	Email           string
@@ -45,37 +47,38 @@ type EnsureInput struct {
 // EnsurePerson makes the App Review person and its fixed identity when they are
 // missing, and returns the one already there otherwise.
 func (r *RepositoryImpl) EnsurePerson(ctx context.Context, input EnsureInput) (domainuser.User, error) {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return domainuser.User{}, fmt.Errorf("begin review account seed: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	var person domainuser.User
 
-	queries := r.queries.WithTx(tx)
+	err := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		return r.ensurePerson(ctx, queries, input, &person)
+	})
 
+	return person, err
+}
+
+func (r *RepositoryImpl) ensurePerson(ctx context.Context, queries *sqlc.Queries, input EnsureInput, result *domainuser.User) error {
 	// The same lock a sign-in takes, so the row cannot be made twice.
 	lockKey := string(domainidentity.ProviderReview) + ":" + domainidentity.ReviewSubject
 	if err := queries.LockSignInSubject(ctx, lockKey); err != nil {
-		return domainuser.User{}, fmt.Errorf("lock review account: %w", err)
+		return fmt.Errorf("lock review account: %w", err)
 	}
 
 	person, err := r.findPerson(ctx, queries)
 	switch {
 	case err == nil:
-		if err := tx.Commit(ctx); err != nil {
-			return domainuser.User{}, fmt.Errorf("commit review account seed: %w", err)
-		}
-		return person, nil
+		*result = person
+
+		return nil
 	case !errors.Is(err, ErrPersonNotFound):
-		return domainuser.User{}, err
+		return err
 	}
 
 	_, err = queries.GetUserByEmail(ctx, pgtypeText(input.Email))
 	switch {
 	case err == nil:
-		return domainuser.User{}, ErrEmailOwnedByAnotherPerson
+		return ErrEmailOwnedByAnotherPerson
 	case !errors.Is(err, pgx.ErrNoRows):
-		return domainuser.User{}, fmt.Errorf("find owner of the review address: %w", err)
+		return fmt.Errorf("find owner of the review address: %w", err)
 	}
 
 	created, err := queries.CreateUser(ctx, sqlc.CreateUserParams{
@@ -87,7 +90,7 @@ func (r *RepositoryImpl) EnsurePerson(ctx context.Context, input EnsureInput) (d
 		UpdatedAt:       pgtypeTimestamptz(input.Now),
 	})
 	if err != nil {
-		return domainuser.User{}, fmt.Errorf("create review person: %w", err)
+		return fmt.Errorf("create review person: %w", err)
 	}
 
 	// The identity records the address but never claims it: the password did not
@@ -101,14 +104,12 @@ func (r *RepositoryImpl) EnsurePerson(ctx context.Context, input EnsureInput) (d
 		CreatedAt: pgtypeTimestamptz(input.Now),
 		UpdatedAt: pgtypeTimestamptz(input.Now),
 	}); err != nil {
-		return domainuser.User{}, fmt.Errorf("create review identity: %w", err)
+		return fmt.Errorf("create review identity: %w", err)
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return domainuser.User{}, fmt.Errorf("commit review account seed: %w", err)
-	}
+	*result = toDomainUser(created.ID, created.Email, true, created.Name, created.AvatarUrl, created.DefaultCurrency, created.CreatedByUserID, created.CreatedAt, created.UpdatedAt, created.DeletedAt)
 
-	return toDomainUser(created.ID, created.Email, true, created.Name, created.AvatarUrl, created.DefaultCurrency, created.CreatedByUserID, created.CreatedAt, created.UpdatedAt, created.DeletedAt), nil
+	return nil
 }
 
 // FindPerson returns the live person holding the review identity.
@@ -201,14 +202,31 @@ func (e *ResetRefusal) Error() string {
 }
 
 func (r *RepositoryImpl) Reset(ctx context.Context, input ResetInput) (ResetPlan, error) {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return ResetPlan{}, fmt.Errorf("begin review reset: %w", err)
+	var plan ResetPlan
+
+	err := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		planned, err := r.resetInTx(ctx, queries, input)
+		plan = planned
+		if err != nil {
+			return err
+		}
+		if !input.Apply {
+			return errDryRun
+		}
+
+		return nil
+	})
+	if errors.Is(err, errDryRun) {
+		return plan, nil
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	if err != nil {
+		return ResetPlan{}, err
+	}
 
-	queries := r.queries.WithTx(tx)
+	return plan, nil
+}
 
+func (r *RepositoryImpl) resetInTx(ctx context.Context, queries *sqlc.Queries, input ResetInput) (ResetPlan, error) {
 	person, err := r.findPerson(ctx, queries)
 	if err != nil {
 		return ResetPlan{}, err
@@ -328,14 +346,6 @@ func (r *RepositoryImpl) Reset(ctx context.Context, input ResetInput) (ResetPlan
 
 	if err := deletePlanned(ctx, queries, person.ID, &plan); err != nil {
 		return ResetPlan{}, err
-	}
-
-	if !input.Apply {
-		return plan, nil
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return ResetPlan{}, fmt.Errorf("commit review reset: %w", err)
 	}
 
 	return plan, nil
