@@ -5,19 +5,15 @@ import { useEffect, useRef } from "react"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import {
+  completionPending,
+  completionSent,
+  firstRunAction,
   inviteTokenFromPath,
   needsOnboarding,
-  shouldShowFlow,
 } from "@/lib/onboarding"
 import { useFinishOnboarding } from "@/session/onboarding"
 import { clearOnboardingDone, keepPendingInvite } from "@/session/store"
 import { useSession } from "@/session/use-session"
-
-let decided = false
-
-const reset = (): void => {
-  decided = false
-}
 
 /** Sends a person who has not finished the flow into it, and an invite to its second step. */
 export function FirstRunGate() {
@@ -29,15 +25,59 @@ export function FirstRunGate() {
   const invite = session.pendingInvite
   const meQuery = useGetV1Me({ query: { enabled: signedIn, retry: false } })
   const me = successData(meQuery.data?.data)
-  const flow = shouldShowFlow(me, session.onboardingDone, session.origin)
+  const decided = useRef(false)
+  const joinToken = inviteTokenFromPath(pathname)
 
   useEffect(() => {
     if (!signedIn) {
-      reset()
+      decided.current = false
     }
   }, [signedIn])
 
-  const retried = useRef<string | null>(null)
+  // One decision for every screen: the invite effect and the join-token effect
+  // disagreed on a cold start, and the introduction won over the join screen.
+  useEffect(() => {
+    const action = firstRunAction({
+      decided: decided.current,
+      done: session.onboardingDone,
+      invite,
+      joinToken,
+      me,
+      origin: session.origin,
+      pathname,
+      signedIn,
+    })
+
+    switch (action.kind) {
+      case "wait":
+      case "none":
+        return
+      case "intro":
+        decided.current = true
+        router.push("/onboarding" as Href)
+        return
+      case "about":
+        decided.current = true
+        keepPendingInvite(action.invite)
+        router.replace(`/onboarding/about?invite=${action.invite}` as Href)
+        return
+      case "join":
+        router.replace(`/join/${action.invite}` as Href)
+        return
+    }
+  }, [
+    invite,
+    joinToken,
+    me,
+    pathname,
+    router,
+    session.onboardingDone,
+    session.origin,
+    signedIn,
+  ])
+
+  // The finish call is sent once per launch, and only for the person the phone
+  // recorded: a late answer must not clear another person's record.
   useEffect(() => {
     if (me === null) {
       return
@@ -46,74 +86,21 @@ export function FirstRunGate() {
       clearOnboardingDone()
       return
     }
+    const done = session.onboardingDone
+    if (done === null) {
+      return
+    }
     if (
-      session.onboardingDone?.personId !== me.id ||
-      retried.current === me.id
+      completionPending({
+        done,
+        me,
+        origin: session.origin,
+        sent: completionSent(done),
+      })
     ) {
-      return
+      finish(me)
     }
-    retried.current = me.id
-    finish(me)
-  }, [finish, me, session.onboardingDone])
-
-  const onAuthScreen =
-    pathname.startsWith("/sign-in") ||
-    pathname.startsWith("/review-sign-in") ||
-    pathname.startsWith("/connect")
-
-  useEffect(() => {
-    if (!signedIn || onAuthScreen || pathname.startsWith("/onboarding")) {
-      return
-    }
-
-    if (invite !== null) {
-      if (me === null && !meQuery.isError) {
-        return
-      }
-      if (me !== null && flow) {
-        if (decided) {
-          return
-        }
-        decided = true
-        keepPendingInvite(invite)
-        router.replace(`/onboarding/about?invite=${invite}` as Href)
-        return
-      }
-      decided = true
-      const join = `/join/${invite}`
-      if (pathname !== join) {
-        router.replace(join as Href)
-      }
-      return
-    }
-
-    if (decided || me === null) {
-      return
-    }
-    decided = true
-    if (flow) {
-      router.push("/onboarding" as Href)
-    }
-  }, [
-    flow,
-    invite,
-    me,
-    meQuery.isError,
-    onAuthScreen,
-    pathname,
-    router,
-    signedIn,
-  ])
-
-  const joinToken = inviteTokenFromPath(pathname)
-  useEffect(() => {
-    if (joinToken === null || me === null || !flow || decided) {
-      return
-    }
-    decided = true
-    keepPendingInvite(joinToken)
-    router.replace(`/onboarding/about?invite=${joinToken}` as Href)
-  }, [flow, joinToken, me, router])
+  }, [finish, me, session.onboardingDone, session.origin])
 
   return null
 }

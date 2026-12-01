@@ -5,9 +5,13 @@ import {
   type getV1MeResponse,
   usePostV1MeOnboardingComplete,
 } from "@/generated/api/client"
-import { sendCompletion } from "@/lib/onboarding"
+import {
+  completionLanded,
+  noteCompletionSent,
+  sendCompletion,
+} from "@/lib/onboarding"
 
-import { clearOnboardingDone, markOnboardingDone } from "./store"
+import { clearOnboardingDone, getSession, markOnboardingDone } from "./store"
 
 /**
  * Leaves the flow at once: the phone records the completion, the call is sent
@@ -20,12 +24,29 @@ export const useFinishOnboarding = (): ((
   const complete = usePostV1MeOnboardingComplete()
 
   return (me: { id: string } | null) => {
-    if (me !== null) {
-      markOnboardingDone(me.id)
+    const origin = getSession().origin
+    const sent =
+      me === null || origin === null ? null : { origin, personId: me.id }
+
+    if (sent !== null) {
+      markOnboardingDone(sent.personId)
+      noteCompletionSent(sent)
     }
+
     void sendCompletion(
       () => complete.mutateAsync(undefined),
       () => {
+        const session = getSession()
+        if (
+          sent === null ||
+          !completionLanded({
+            done: session.onboardingDone,
+            origin: session.origin,
+            sent,
+          })
+        ) {
+          return
+        }
         clearOnboardingDone()
         queryClient.setQueryData<getV1MeResponse>(
           getGetV1MeQueryKey(),

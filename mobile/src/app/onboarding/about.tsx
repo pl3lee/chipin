@@ -47,19 +47,19 @@ export default function AboutScreen() {
       edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          gap: 20,
-          paddingBottom: 32,
-          paddingHorizontal: 20,
-          paddingTop: 8,
-        }}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={{ gap: 20 }}
+        <ScrollView
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={{
+            gap: 20,
+            paddingBottom: 32,
+            paddingHorizontal: 20,
+            paddingTop: 8,
+          }}
+          keyboardShouldPersistTaps="handled"
         >
           <FlowBack onPress={() => target({ kind: "back" })} />
 
@@ -82,8 +82,8 @@ export default function AboutScreen() {
               title="Your details are not available"
             />
           ) : null}
-        </KeyboardAvoidingView>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   )
 }

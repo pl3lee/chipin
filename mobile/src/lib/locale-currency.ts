@@ -6,6 +6,7 @@ const REGION_CURRENCY: Record<string, string> = {
   AT: "EUR",
   AU: "AUD",
   BE: "EUR",
+  BG: "EUR",
   BH: "BHD",
   BR: "BRL",
   CA: "CAD",
@@ -69,22 +70,9 @@ const REGION_CURRENCY: Record<string, string> = {
 
 const offered = new Set(CURRENCY_OPTIONS.map((option) => option.code))
 
-// Bulgaria adopts the euro on 1 January 2026.
-const BG_EUR_FROM = Date.UTC(2026, 0, 1)
-
-const currencyOf = (region: string, now: Date): string | undefined => {
-  if (region === "BG") {
-    return now.getTime() >= BG_EUR_FROM ? "EUR" : "BGN"
-  }
-  return REGION_CURRENCY[region]
-}
-
 /** Answers the currency of a two-letter region ChipIn offers, or null. */
-export const regionCurrency = (
-  region: string,
-  now: Date = new Date()
-): string | null => {
-  const currency = currencyOf(region.trim().toUpperCase(), now)
+export const regionCurrency = (region: string): string | null => {
+  const currency = REGION_CURRENCY[region.trim().toUpperCase()]
   if (currency === undefined || !offered.has(currency)) {
     return null
   }
@@ -92,17 +80,14 @@ export const regionCurrency = (
 }
 
 /** Reads the region out of a BCP 47 tag such as "en-CA" or "sr-Latn-RS". */
-export const localeCurrency = (
-  locale: string,
-  now: Date = new Date()
-): string | null => {
+export const localeCurrency = (locale: string): string | null => {
   const subtags = locale.replace(/_/g, "-").split("-")
   for (let index = subtags.length - 1; index > 0; index -= 1) {
     const subtag = subtags[index] ?? ""
     if (!/^[A-Za-z]{2}$/.test(subtag)) {
       continue
     }
-    const currency = regionCurrency(subtag, now)
+    const currency = regionCurrency(subtag)
     if (currency !== null) {
       return currency
     }
@@ -112,12 +97,9 @@ export const localeCurrency = (
 }
 
 /** Reads the phone's own locale; a build without Intl answers null. */
-export const deviceCurrency = (now: Date = new Date()): string | null => {
+export const deviceCurrency = (): string | null => {
   try {
-    return localeCurrency(
-      new Intl.DateTimeFormat().resolvedOptions().locale,
-      now
-    )
+    return localeCurrency(new Intl.DateTimeFormat().resolvedOptions().locale)
   } catch {
     return null
   }

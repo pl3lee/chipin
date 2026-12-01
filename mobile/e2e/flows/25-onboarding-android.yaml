@@ -27,7 +27,7 @@ tags: [onboarding]
 - tapOn: "Next"
 - assertVisible: "See who owes whom in each group, then record the payment when someone sends it[.]"
 - tapOn: "Next"
-- assertVisible: "Every amount keeps its own currency[.]"
+- assertVisible: "Every amount keeps its own currency[.] ChipIn converts at a rate you can see and undo[.]"
 - back
 - assertVisible: "See who owes whom in each group, then record the payment when someone sends it[.]"
 - tapOn: "Next"
@@ -42,22 +42,38 @@ tags: [onboarding]
 - assertVisible: "Default currency"
 - back
 - extendedWaitUntil:
-    visible: "Every amount keeps its own currency[.]"
+    visible: "Every amount keeps its own currency[.] ChipIn converts at a rate you can see and undo[.]"
     timeout: 30000
 - assertNotVisible: "About you"
 - tapOn: "Get started"
 - extendedWaitUntil:
     visible: "About you"
     timeout: 30000
+
+# Continue stays reachable while the keyboard is open: the field is typed into and
+# the button is tapped without hiding it.
+- tapOn:
+    id: "Name"
+- runFlow: ../subflows/warm-keyboard.yaml
+- eraseText: 60
+- eraseText: 60
+- inputText: "Dev User"
+- assertVisible: "Dev User"
+- scrollUntilVisible:
+    element:
+      text: "Continue"
+    direction: DOWN
+    speed: 40
+    timeout: 20000
 - tapOn: "Continue"
 
 # Step c: a way into the app. Back returns to the step before it.
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000
-- assertVisible: "Create a group"
-- assertVisible: "Add a friend"
-- assertVisible: "Look around"
+- assertVisible: "Create a group(, .*)?"
+- assertVisible: "Add a friend(, .*)?"
+- assertVisible: "Look around(, .*)?"
 - back
 - extendedWaitUntil:
     visible: "About you"
@@ -67,7 +83,7 @@ tags: [onboarding]
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000
-- tapOn: "Create a group"
+- tapOn: "Create a group(, .*)?"
 - extendedWaitUntil:
     visible: "New group"
     timeout: 30000
@@ -91,8 +107,8 @@ tags: [onboarding]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Show introduction"
-- tapOn: "Show introduction"
+      TARGET: "Show introduction(, .*)?"
+- tapOn: "Show introduction(, .*)?"
 - extendedWaitUntil:
     visible: "Split anything"
     timeout: 30000

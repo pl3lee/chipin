@@ -5,11 +5,16 @@ import {
   aboutPrefill,
   aboutSkip,
   choiceDestination,
+  completionLanded,
+  completionPending,
+  completionSent,
+  firstRunAction,
   introNext,
   introSkip,
   inviteReached,
   inviteTokenFromPath,
   needsOnboarding,
+  noteCompletionSent,
   ONBOARDING_INTRO_PAGES,
   onboardingDoneFor,
   sendCompletion,
@@ -162,6 +167,174 @@ describe("sendCompletion", () => {
 
     await expect(sendCompletion(send, onDone)).resolves.toBe(false)
     expect(onDone).not.toHaveBeenCalled()
+  })
+})
+
+const gate = (overrides: Record<string, unknown> = {}) =>
+  firstRunAction({
+    decided: false,
+    done: null,
+    invite: null,
+    joinToken: null,
+    me: person(),
+    origin: "https://chipin.example",
+    pathname: "/(tabs)",
+    signedIn: true,
+    ...overrides,
+  })
+
+describe("firstRunAction", () => {
+  it("opens step b from a join link the app was started on", () => {
+    // The link that started the app stores no pending invite while signed in,
+    // so the join token of the screen alone has to carry it.
+    expect(gate({ joinToken: "tok_123", pathname: "/join/tok_123" })).toEqual({
+      kind: "about",
+      invite: "tok_123",
+    })
+  })
+
+  it("opens step b for a person who restarted on the step and kept the invite", () => {
+    expect(gate({ invite: "tok_123", pathname: "/(tabs)" })).toEqual({
+      kind: "about",
+      invite: "tok_123",
+    })
+  })
+
+  it("starts the introduction for a person with no invite", () => {
+    expect(gate()).toEqual({ kind: "intro" })
+  })
+
+  it("does nothing once the gate has decided", () => {
+    expect(gate({ decided: true })).toEqual({ kind: "none" })
+    expect(gate({ decided: true, invite: "tok_123" })).toEqual({
+      kind: "none",
+    })
+  })
+
+  it("keeps the join screen for a person who has finished the flow", () => {
+    expect(
+      gate({
+        joinToken: "tok_123",
+        me: person({ needs_onboarding: false }),
+        pathname: "/join/tok_123",
+      })
+    ).toEqual({ kind: "none" })
+  })
+
+  it("opens a pending invite for a person who has finished the flow", () => {
+    expect(
+      gate({
+        invite: "tok_123",
+        me: person({ needs_onboarding: false }),
+        pathname: "/app",
+      })
+    ).toEqual({ kind: "join", invite: "tok_123" })
+  })
+
+  it("does not start the flow for a person this phone recorded", () => {
+    expect(gate({ done: done(), pathname: "/app" })).toEqual({ kind: "none" })
+  })
+
+  it("waits for the person the server sends", () => {
+    expect(gate({ me: null })).toEqual({ kind: "wait" })
+    expect(gate({ joinToken: "tok_123", me: null })).toEqual({ kind: "wait" })
+  })
+
+  it("does nothing for a signed-out phone, even with a person left over", () => {
+    expect(gate({ signedIn: false })).toEqual({ kind: "none" })
+    expect(gate({ invite: "tok_123", signedIn: false })).toEqual({
+      kind: "none",
+    })
+  })
+
+  it("leaves the flow and the sign-in screens alone", () => {
+    expect(gate({ pathname: "/onboarding" })).toEqual({ kind: "none" })
+    expect(gate({ pathname: "/onboarding/about" })).toEqual({ kind: "none" })
+    expect(gate({ pathname: "/sign-in" })).toEqual({ kind: "none" })
+    expect(gate({ pathname: "/review-sign-in" })).toEqual({ kind: "none" })
+    expect(gate({ pathname: "/connect" })).toEqual({ kind: "none" })
+  })
+})
+
+describe("completionPending", () => {
+  const pending = (overrides: Record<string, unknown> = {}) =>
+    completionPending({
+      done: done(),
+      me: person(),
+      origin: "https://chipin.example",
+      sent: false,
+      ...overrides,
+    })
+
+  it("sends a completion the phone recorded but the server still misses", () => {
+    expect(pending()).toBe(true)
+  })
+
+  it("sends nothing twice in one launch", () => {
+    expect(pending({ sent: true })).toBe(false)
+  })
+
+  it("sends nothing for a person the server calls finished", () => {
+    expect(pending({ me: person({ needs_onboarding: false }) })).toBe(false)
+  })
+
+  it("sends nothing without a record, a person or a server", () => {
+    expect(pending({ done: null })).toBe(false)
+    expect(pending({ me: null })).toBe(false)
+    expect(pending({ origin: null })).toBe(false)
+  })
+
+  it("sends nothing recorded for another person or another server", () => {
+    expect(pending({ me: person({ id: "person-b" }) })).toBe(false)
+    expect(pending({ origin: "https://other.example" })).toBe(false)
+  })
+})
+
+describe("noteCompletionSent", () => {
+  it("remembers one call per person and server", () => {
+    const record = { origin: "https://chipin.example", personId: "person-sent" }
+    expect(completionSent(record)).toBe(false)
+    noteCompletionSent(record)
+    expect(completionSent(record)).toBe(true)
+    expect(completionSent({ ...record, personId: "person-other" })).toBe(false)
+  })
+})
+
+describe("completionLanded", () => {
+  const sent = { origin: "https://chipin.example", personId: "person-a" }
+
+  it("lets the answer through for the person who sent it", () => {
+    expect(
+      completionLanded({
+        done: done(),
+        origin: "https://chipin.example",
+        sent,
+      })
+    ).toBe(true)
+  })
+
+  it("drops the answer after a sign-out", () => {
+    expect(completionLanded({ done: null, origin: null, sent })).toBe(false)
+  })
+
+  it("drops the answer after another person signed in", () => {
+    expect(
+      completionLanded({
+        done: done({ personId: "person-b" }),
+        origin: "https://chipin.example",
+        sent,
+      })
+    ).toBe(false)
+  })
+
+  it("drops the answer after the server changed", () => {
+    expect(
+      completionLanded({
+        done: done(),
+        origin: "https://other.example",
+        sent,
+      })
+    ).toBe(false)
   })
 })
 
