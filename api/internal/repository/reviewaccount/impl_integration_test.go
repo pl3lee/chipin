@@ -34,6 +34,7 @@ import (
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
+	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/stretchr/testify/require"
 )
@@ -49,6 +50,7 @@ type harness struct {
 	groups      *groupservice.GroupServiceImpl
 	expenses    *expenseservice.ExpenseServiceImpl
 	conversions *conversionservice.ConversionServiceImpl
+	recurring   *recurringservice.RecurringServiceImpl
 	signIn      *identityrepo.SignInRepositoryImpl
 }
 
@@ -79,10 +81,11 @@ func newHarness(t *testing.T) *harness {
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 
 	return &harness{
-		pool:   pool,
-		repo:   reviewaccountrepo.NewReviewAccountRepository(pool),
-		signIn: identityrepo.NewSignInRepository(queries, transactor),
-		groups: groupservice.NewGroupService(groupRepository, people, balanceservice.NewBalanceService(ledgerEntries, nil)),
+		pool:      pool,
+		repo:      reviewaccountrepo.NewReviewAccountRepository(pool),
+		signIn:    identityrepo.NewSignInRepository(queries, transactor),
+		recurring: recurringservice.NewRecurringService(recurringRepository),
+		groups:    groupservice.NewGroupService(groupRepository, people, balanceservice.NewBalanceService(ledgerEntries, nil)),
 		expenses: expenseservice.NewExpenseService(
 			expenseRepository, recurringRepository, nil, nil,
 		),
@@ -270,6 +273,15 @@ func TestReviewAccountResetLeavesEveryTableEmptyExceptThePerson(t *testing.T) {
 	_, err := h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
 	require.NoError(t, err)
 
+	h.requireOnlyThePersonLeft(t, person)
+	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM users WHERE id = $1", person.ID))
+}
+
+// requireOnlyThePersonLeft fails on any row a complete reset should have taken,
+// table by table.
+func (h *harness) requireOnlyThePersonLeft(t *testing.T, person domainuser.User) {
+	t.Helper()
+
 	kept := map[string]int{"users": 1, "sign_in_identities": 1}
 	after := tableCounts(t, h.pool)
 	for _, table := range sortedKeys(after) {
@@ -283,7 +295,6 @@ func TestReviewAccountResetLeavesEveryTableEmptyExceptThePerson(t *testing.T) {
 		}
 		require.Equal(t, 0, after[table], "table %s still holds rows after a reset", table)
 	}
-	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM users WHERE id = $1", person.ID))
 }
 
 func TestReviewAccountResetRefusesASharedGroup(t *testing.T) {
@@ -406,60 +417,247 @@ func TestReviewAccountResetRefusesAPlaceholderAnotherPersonIsFriendsWith(t *test
 	require.Empty(t, cmp.Diff(before, snapshotAll(t, h.pool)))
 }
 
-func TestReviewAccountResetWaitsForASignInThatClaimsAPlaceholder(t *testing.T) {
+func TestReviewAccountResetWaitsForASignInClaimAndThenRefuses(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t)
 	person, _ := h.seedReview(t)
+	ctx := context.Background()
 
-	groups, err := h.groups.ListGroups(context.Background(), groupservice.ListGroupsInput{UserID: person.ID})
-	require.NoError(t, err)
-	claimedPlaceholder := h.memberOf(t, groups.Groups[0].ID, person.ID)
+	email := "claim-" + newID(t).String() + "@example.com"
+	placeholder, expenseID := h.claimablePerson(t, person, email)
 
-	blocker, err := h.pool.Begin(context.Background())
+	// A second transaction holds the same (provider, subject) uncommitted, so
+	// the real sign-in claims the placeholder and then waits on the unique
+	// index, which leaves its row lock in place for the reset to meet.
+	blocker, err := h.pool.Begin(ctx)
 	require.NoError(t, err)
-	defer func() { _ = blocker.Rollback(context.Background()) }()
-	_, err = blocker.Exec(context.Background(), "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", person.ID)
+	defer func() { _ = blocker.Rollback(ctx) }()
+	_, err = blocker.Exec(ctx, "INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, email_authoritative, created_at, updated_at) VALUES ($1, $2, 'google', $3, $4, TRUE, FALSE, now(), now())",
+		newID(t), person.ID, claimSubject(email), email)
 	require.NoError(t, err)
 
-	type result struct {
-		plan reviewaccountrepo.ResetPlan
-		err  error
-	}
-	done := make(chan result, 1)
+	claimed := make(chan claimResult, 1)
+	go func() { claimed <- h.claim(email) }()
+	waitForABlockedStatement(t, h.pool)
+
+	reset := make(chan resetResult, 1)
 	go func() {
-		plan, resetErr := h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
-		done <- result{plan: plan, err: resetErr}
+		plan, resetErr := h.repo.Reset(ctx, reviewaccountrepo.ResetInput{Apply: true})
+		reset <- resetResult{plan: plan, err: resetErr}
 	}()
-
 	select {
-	case res := <-done:
-		t.Fatalf("reset finished while a sign-in was in flight: %v", res.err)
+	case result := <-reset:
+		t.Fatalf("the reset ran while the claim held the placeholder: %v", result.err)
 	case <-time.After(300 * time.Millisecond):
 	}
 
-	_, err = blocker.Exec(context.Background(),
-		"INSERT INTO sign_in_identities (id, user_id, provider, subject, email, email_verified, email_authoritative, created_at, updated_at) VALUES ($1, $2, 'google', $3, $4, TRUE, TRUE, now(), now())",
-		newID(t), claimedPlaceholder, "google-claimed", "claimed@example.com")
-	require.NoError(t, err)
-	require.NoError(t, blocker.Commit(context.Background()))
+	require.NoError(t, blocker.Rollback(ctx))
+	claim := <-claimed
+	require.NoError(t, claim.err)
+	require.Equal(t, placeholder, claim.user.ID)
 
-	var res result
+	result := <-reset
+	var refusal *reviewaccountrepo.ResetRefusal
+	require.ErrorAs(t, result.err, &refusal)
+	require.Contains(t, refusal.DirectExpenses, reviewaccountrepo.ResetDirectExpense{ID: expenseID, Description: directClaimDescription})
+
+	after := snapshotAll(t, h.pool)
+	_, err = h.repo.Reset(ctx, reviewaccountrepo.ResetInput{Apply: true})
+	require.ErrorAs(t, err, &refusal)
+	require.Empty(t, cmp.Diff(after, snapshotAll(t, h.pool)))
+}
+
+func TestReviewAccountResetHoldsItsLocksSoAClaimMakesANewPerson(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	person, _ := h.seedReview(t)
+	ctx := context.Background()
+
+	email := "claim-" + newID(t).String() + "@example.com"
+	placeholder, expenseID := h.claimablePerson(t, person, email)
+
+	// Holding an activity the reset deletes makes it wait after every lock it
+	// takes, with the placeholders locked and the plan already read.
+	activityID := h.idOf(t, "SELECT a.id FROM activities a JOIN activity_recipients ar ON ar.activity_id = a.id JOIN users u ON u.id = ar.user_id WHERE u.created_by_user_id = $1 LIMIT 1", person.ID)
+	blocker, err := h.pool.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = blocker.Rollback(ctx) }()
+	_, err = blocker.Exec(ctx, "SELECT id FROM activities WHERE id = $1 FOR UPDATE", activityID)
+	require.NoError(t, err)
+
+	reset := make(chan resetResult, 1)
+	go func() {
+		plan, resetErr := h.repo.Reset(ctx, reviewaccountrepo.ResetInput{Apply: true})
+		reset <- resetResult{plan: plan, err: resetErr}
+	}()
+	waitForABlockedStatement(t, h.pool)
+
+	claimed := make(chan claimResult, 1)
+	go func() { claimed <- h.claim(email) }()
 	select {
-	case res = <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("reset did not finish after the claim committed")
+	case claim := <-claimed:
+		t.Fatalf("the claim ran while the reset held the placeholder: %v", claim.err)
+	case <-time.After(300 * time.Millisecond):
 	}
 
-	var refusal *reviewaccountrepo.ResetRefusal
-	require.ErrorAs(t, res.err, &refusal)
-	require.Contains(t, refusal.Error(), groups.Groups[0].ID.String())
+	require.NoError(t, blocker.Rollback(ctx))
+	result := <-reset
+	require.NoError(t, result.err)
+	claim := <-claimed
+	require.NoError(t, claim.err)
+	require.NotEqual(t, placeholder, claim.user.ID)
+	require.Equal(t, email, claim.user.Email)
+	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM sign_in_identities WHERE user_id = $1", claim.user.ID))
+	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM expenses WHERE id = $1", expenseID))
+}
 
-	claimed := snapshotAll(t, h.pool)
-	_, err = h.repo.Reset(context.Background(), reviewaccountrepo.ResetInput{Apply: true})
-	require.ErrorAs(t, err, &refusal)
-	require.Empty(t, cmp.Diff(claimed, snapshotAll(t, h.pool)))
-	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM sign_in_identities WHERE user_id = $1", claimedPlaceholder))
+func TestReviewAccountResetHoldsItsPlaceholdersAgainstAnOutsideLink(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	person, _ := h.seedReview(t)
+	ctx := context.Background()
+
+	email := "claim-" + newID(t).String() + "@example.com"
+	placeholder, _ := h.claimablePerson(t, person, email)
+	other := h.signInPerson(t, secondEmail, "Second Person")
+
+	activityID := h.idOf(t, "SELECT a.id FROM activities a JOIN activity_recipients ar ON ar.activity_id = a.id JOIN users u ON u.id = ar.user_id WHERE u.created_by_user_id = $1 LIMIT 1", person.ID)
+	blocker, err := h.pool.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = blocker.Rollback(ctx) }()
+	_, err = blocker.Exec(ctx, "SELECT id FROM activities WHERE id = $1 FOR UPDATE", activityID)
+	require.NoError(t, err)
+
+	reset := make(chan resetResult, 1)
+	go func() {
+		plan, resetErr := h.repo.Reset(ctx, reviewaccountrepo.ResetInput{Apply: true})
+		reset <- resetResult{plan: plan, err: resetErr}
+	}()
+	waitForABlockedStatement(t, h.pool)
+
+	// Another person's row pointing at the placeholder takes only a key-share
+	// through its foreign key, so it must still wait for the reset.
+	low, high := placeholder, other.ID
+	if high.String() < low.String() {
+		low, high = high, low
+	}
+	linked := make(chan error, 1)
+	go func() {
+		_, linkErr := h.pool.Exec(context.Background(), "INSERT INTO friendships (user_low_id, user_high_id) VALUES ($1, $2)", low, high)
+		linked <- linkErr
+	}()
+	select {
+	case err := <-linked:
+		t.Fatalf("a friendship with the placeholder went through while the reset held it: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	require.NoError(t, blocker.Rollback(ctx))
+	require.NoError(t, (<-reset).err)
+
+	linkErr := <-linked
+	require.Error(t, linkErr)
+	require.ErrorContains(t, linkErr, "violates foreign key constraint")
+}
+
+const directClaimDescription = "Dinner with the direct friend"
+
+// claimablePerson makes a placeholder named only by a claim's address: no group,
+// one direct expense with the review person.
+func (h *harness) claimablePerson(t *testing.T, person domainuser.User, email string) (uuid.UUID, uuid.UUID) {
+	t.Helper()
+
+	ctx := context.Background()
+	placeholder := newID(t)
+	_, err := h.pool.Exec(ctx,
+		"INSERT INTO users (id, email, name, created_by_user_id, created_at, updated_at) VALUES ($1, $2, 'Direct Friend', $3, now(), now())",
+		placeholder, email, person.ID)
+	require.NoError(t, err)
+
+	low, high := placeholder, person.ID
+	if high.String() < low.String() {
+		low, high = high, low
+	}
+	_, err = h.pool.Exec(ctx, "INSERT INTO friendships (user_low_id, user_high_id) VALUES ($1, $2)", low, high)
+	require.NoError(t, err)
+
+	created, err := h.expenses.CreateExpense(ctx, expenseservice.CreateExpenseInput{
+		Actor: person,
+		Expense: domainexpense.Input{
+			Kind: domainexpense.KindExpense, Description: directClaimDescription,
+			Category: "dining", Currency: "USD", TotalMinor: 6000, Date: time.Now().UTC(),
+			Payers: []domainexpense.Payer{{Person: person, PaidMinor: 6000}},
+			Split: domainexpense.SplitInput{Method: "equal", Participants: []domainexpense.Participant{
+				{PersonID: person.ID},
+				{PersonID: placeholder},
+			}},
+		},
+	})
+	require.NoError(t, err)
+
+	return placeholder, created.ID
+}
+
+type claimResult struct {
+	user domainuser.User
+	err  error
+}
+
+// claim signs in with the real identity service, the way Google would with the
+// placeholder's address.
+func (h *harness) claim(email string) claimResult {
+	now := time.Now().UTC()
+	resolved, err := h.signIn.ResolveSignIn(context.Background(), domainidentity.ResolveInput{
+		Identity: domainidentity.Identity{
+			ID:            uuid.Must(uuid.NewV7()),
+			Provider:      domainidentity.ProviderGoogle,
+			Subject:       claimSubject(email),
+			Email:         email,
+			EmailVerified: true,
+			CreatedAt:     now,
+			UpdatedAt:     now,
+		},
+		NewUser: domainuser.User{
+			ID:              uuid.Must(uuid.NewV7()),
+			Name:            "Claimed Person",
+			DefaultCurrency: "USD",
+			CreatedAt:       now,
+			UpdatedAt:       now,
+		},
+	})
+
+	return claimResult{user: resolved.User, err: err}
+}
+
+func claimSubject(email string) string {
+	return "google-claim-" + email
+}
+
+type resetResult struct {
+	plan reviewaccountrepo.ResetPlan
+	err  error
+}
+
+// waitForABlockedStatement waits until a statement in this test's database is
+// waiting for a lock, so a test can act while it is held.
+func waitForABlockedStatement(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		var blocked int
+		require.NoError(t, pool.QueryRow(context.Background(),
+			"SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE NOT l.granted AND a.datname = current_database()").Scan(&blocked))
+		if blocked > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatal("no statement blocked in time")
 }
 
 func TestReviewAccountSeedRefusesAnAddressAnotherPersonOwns(t *testing.T) {
@@ -575,4 +773,119 @@ func queryRows[T any](t *testing.T, pool *pgxpool.Pool, query string, scan func(
 	require.NoError(t, rows.Err())
 
 	return values
+}
+
+func TestReviewAccountResetTakesUndoneConversionsDeletedExpensesArchivedGroupsAndStoppedSchedules(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	person, _ := h.seedReview(t)
+	ctx := context.Background()
+
+	directConversion := h.idOf(t, "SELECT id FROM currency_conversions WHERE group_id IS NULL")
+	groupConversion := h.idOf(t, "SELECT id FROM currency_conversions WHERE group_id IS NOT NULL")
+	_, err := h.conversions.Delete(ctx, conversionservice.DeleteInput{Actor: person, ConversionID: directConversion})
+	require.NoError(t, err)
+	_, err = h.conversions.Delete(ctx, conversionservice.DeleteInput{Actor: person, ConversionID: groupConversion})
+	require.NoError(t, err)
+
+	expenseID := h.idOf(t, "SELECT e.id FROM expenses e JOIN groups g ON g.id = e.group_id WHERE g.name = 'Sunset apartment' AND e.kind = 'expense' AND e.deleted_at IS NULL AND e.recurring_schedule_id IS NULL LIMIT 1")
+	_, err = h.expenses.DeleteExpense(ctx, expenseservice.DeleteExpenseInput{Actor: person, ExpenseID: expenseID})
+	require.NoError(t, err)
+	commentID := h.idOf(t, "SELECT c.id FROM expense_comments c JOIN expenses e ON e.id = c.expense_id WHERE c.deleted_at IS NULL AND e.deleted_at IS NULL LIMIT 1")
+	commentExpenseID := h.idOf(t, "SELECT expense_id FROM expense_comments WHERE id = $1", commentID)
+	require.NoError(t, h.expenses.DeleteComment(ctx, expenseservice.DeleteCommentInput{Actor: person, ExpenseID: commentExpenseID, CommentID: commentID}))
+
+	archived := h.idOf(t, "SELECT id FROM groups WHERE name = 'Kyoto trip'")
+	_, err = h.groups.SetArchived(ctx, groupservice.SetArchivedInput{UserID: person.ID, GroupID: archived, Archived: true})
+	require.NoError(t, err)
+	scheduleID := h.idOf(t, "SELECT id FROM recurring_schedules")
+	_, err = h.recurring.StopSchedule(ctx, recurringservice.StopScheduleInput{ActorID: person.ID, ScheduleID: scheduleID})
+	require.NoError(t, err)
+
+	require.Equal(t, 2, h.count(t, "SELECT count(*) FROM currency_conversions WHERE deleted_at IS NOT NULL"))
+	require.Positive(t, h.count(t, "SELECT count(*) FROM expenses WHERE deleted_at IS NOT NULL"))
+	require.Positive(t, h.count(t, "SELECT count(*) FROM expense_comments WHERE deleted_at IS NOT NULL"))
+	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM groups WHERE archived_at IS NOT NULL"))
+	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM recurring_schedules WHERE stopped_at IS NOT NULL"))
+
+	plan, err := h.repo.Reset(ctx, reviewaccountrepo.ResetInput{Apply: true})
+	require.NoError(t, err)
+	require.Len(t, plan.DirectConversions, 1)
+	require.Len(t, plan.Groups, 3)
+
+	h.requireOnlyThePersonLeft(t, person)
+
+	report, err := seed.RunReview(ctx, h.deps(), person)
+	require.NoError(t, err)
+	require.Equal(t, 3, report.Groups)
+}
+
+func TestReviewAccountResetRefusesToLeaveTheReviewPersonsOwnDataBehind(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	person, _ := h.seedReview(t)
+	ctx := context.Background()
+
+	// A group the person made that no longer has their membership row is not in
+	// the plan, so the reset cannot take it: it must refuse rather than commit
+	// the rest and leave the group behind.
+	_, err := h.pool.Exec(ctx,
+		"INSERT INTO groups (id, name, kind, default_currency, invite_token, created_by_user_id, created_at, updated_at) VALUES ($1, 'Left behind', 'other', 'USD', $2, $3, now(), now())",
+		newID(t), "left-behind-"+newID(t).String(), person.ID)
+	require.NoError(t, err)
+
+	before := snapshotAll(t, h.pool)
+	_, err = h.repo.Reset(ctx, reviewaccountrepo.ResetInput{Apply: true})
+	require.ErrorContains(t, err, "would leave data behind")
+	require.ErrorContains(t, err, "groups=1")
+	require.Empty(t, cmp.Diff(before, snapshotAll(t, h.pool)))
+}
+
+func TestReviewAccountResetTakesThePersonsReceiptsAPIKeysAndAgentRegistrations(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	person, _ := h.seedReview(t)
+	ctx := context.Background()
+
+	expenseID := h.idOf(t, "SELECT e.id FROM expenses e WHERE e.group_id IS NOT NULL AND e.receipt_path IS NULL LIMIT 1")
+	_, err := h.pool.Exec(ctx, "UPDATE expenses SET receipt_path = 'receipt.png' WHERE id = $1", expenseID)
+	require.NoError(t, err)
+	_, err = h.pool.Exec(ctx,
+		"INSERT INTO api_keys (id, user_id, name, token_hash, prefix) VALUES ($1, $2, 'Review key', $3, 'chipin_')",
+		newID(t), person.ID, "key-"+newID(t).String())
+	require.NoError(t, err)
+	_, err = h.pool.Exec(ctx,
+		"INSERT INTO agent_registrations (id, registration_type, status, login_hint, claim_token_hash, claim_token_expires_at, claimed_by_user_id, claimed_at) VALUES ($1, 'service_auth', 'claimed', $2, $3, now() + interval '1 hour', $4, now())",
+		newID(t), reviewEmail, "claim-"+newID(t).String(), person.ID)
+	require.NoError(t, err)
+
+	dryRun, err := h.repo.Reset(ctx, reviewaccountrepo.ResetInput{})
+	require.NoError(t, err)
+	require.Equal(t, []string{"receipt.png"}, dryRun.ReceiptPaths)
+	require.Equal(t, 1, dryRun.APIKeys)
+	require.Equal(t, 1, dryRun.AgentRegistrations)
+	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM api_keys"))
+
+	applied, err := h.repo.Reset(ctx, reviewaccountrepo.ResetInput{Apply: true})
+	require.NoError(t, err)
+	require.Empty(t, cmp.Diff(dryRun, applied))
+	require.Equal(t, 1, applied.APIKeys)
+	require.Equal(t, 1, applied.AgentRegistrations)
+	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM api_keys"))
+	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM agent_registrations"))
+
+	h.requireOnlyThePersonLeft(t, person)
+}
+
+// idOf reads one uuid a test needs to name a row it soft deleted.
+func (h *harness) idOf(t *testing.T, query string, args ...any) uuid.UUID {
+	t.Helper()
+
+	var id uuid.UUID
+	require.NoError(t, h.pool.QueryRow(context.Background(), query, args...).Scan(&id))
+
+	return id
 }

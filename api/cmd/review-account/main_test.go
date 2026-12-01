@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -55,4 +59,17 @@ func TestEnvLineQuotesTheHash(t *testing.T) {
 	require.Contains(t, line, "$2a$12$")
 	require.True(t, strings.HasPrefix(line, "REVIEW_ACCOUNT_PASSWORD_HASH='"))
 	require.True(t, strings.HasSuffix(line, "'"))
+}
+
+func TestDeleteReceiptsRemovesTheFilesOfDeletedExpenses(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	receipts := receiptstore.NewReceiptStore(dir)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "receipt.png"), []byte("png"), 0o600))
+
+	deleteReceipts(context.Background(), receipts, []string{"receipt.png", "already-gone.png"})
+
+	_, err := os.Stat(filepath.Join(dir, "receipt.png"))
+	require.ErrorIs(t, err, os.ErrNotExist)
 }
