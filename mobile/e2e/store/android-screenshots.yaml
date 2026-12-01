@@ -45,10 +45,11 @@ tags: [store]
 - tapOn: "Amount in USD"
 - inputText: "100"
 - pressKey: Enter
-- tapOn: "\\s*equally"
+- tapOn: "\\s*(equally|by shares)"
 - extendedWaitUntil:
-    visible: "Equally"
+    visible: "Itemize"
     timeout: 30000
+- tapOn: "Equally"
 - extendedWaitUntil:
     visible: "Split equally between 2 people"
     timeout: 30000
