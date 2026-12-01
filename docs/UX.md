@@ -116,13 +116,15 @@ web page load sends it again once, so the flag on the server catches up. A web p
 covers is let into `/app` and no one else is: the record names one person, it lives in an HttpOnly
 cookie without a lifetime, and signing out or deleting the account clears it.
 
-A person who followed a group invite link meets **About you** only, then the join screen — the
-group is why they are there, and the invite stays with the flow until that screen opens, so an app
-killed on **About you** picks it up again. The agent claim page and the App Review sign-in never ask
-for the flow, because they do not read the signed-in app; an account the server creates for App
-Review is finished at creation, and a provider's return goes to the page that asked for it, where
-the flow opens only for a person who has not finished it. Asking for notification permission is not
-part of it.
+A person who followed a group invite link meets **About you** only on the app, then the join
+screen — the group is why they are there, and the invite stays with the flow until that screen
+opens, so an app killed on **About you** picks it up again. On web the join page stays open while
+the flow is unfinished, because the link has to work before anything is filled in: joining shows the
+group, and the flow opens on the next page of `/app` and returns there. The agent claim page and
+the App Review sign-in never ask for the flow, because they do not read the signed-in app; an
+account the server creates for App Review is finished at creation, and a provider's return goes to
+the page that asked for it, where the flow opens only for a person who has not finished it. Asking
+for notification permission is not part of it.
 
 ### App Review sign-in
 
