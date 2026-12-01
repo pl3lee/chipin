@@ -136,27 +136,8 @@ func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTes
 	}
 
 	now := s.now()
-	existing, findErr := s.signInRepository.GetUserByIdentity(ctx, identity)
-	if findErr != nil && !errors.Is(findErr, domainuser.ErrUserNotFound) {
-		return CreateTestSessionOutput{}, fmt.Errorf("find test account: %w", findErr)
-	}
 
-	// A person who signed in through this same test identity keeps their row and
-	// their onboarding state: the flag only decides a person the call creates.
-	// Every other case goes through the sign-in below, which claims a placeholder
-	// or makes a person exactly as a provider sign-in does.
-	if findErr == nil && !existing.IsDeleted() {
-		sessionValue, sessionToken, sessionErr := s.createSession(ctx, existing.ID)
-		if sessionErr != nil {
-			return CreateTestSessionOutput{}, fmt.Errorf("create session: %w", sessionErr)
-		}
-
-		return CreateTestSessionOutput{User: existing, Session: sessionValue, SessionToken: sessionToken}, nil
-	}
-
-	// Without the flag the person is created complete, which is what every other
-	// suite expects of the accounts it makes. A claimed placeholder keeps whatever
-	// the placeholder had, which is NULL, so the flow shows for a new person.
+	// NewUser applies only when the sign-in creates a person.
 	var onboardedAt time.Time
 	if !input.NeedsOnboarding {
 		onboardedAt = now
@@ -304,10 +285,9 @@ func (s *AuthServiceImpl) UpdateMe(ctx context.Context, input UpdateMeInput) (Up
 	return UpdateMeOutput{User: updatedUser}, nil
 }
 
-// CompleteOnboarding marks the person as having finished, or skipped, the
-// first-run flow. It is idempotent: the first timestamp is the one kept.
+// CompleteOnboarding finishes the first-run flow; the first timestamp wins.
 func (s *AuthServiceImpl) CompleteOnboarding(ctx context.Context, input CompleteOnboardingInput) (CompleteOnboardingOutput, error) {
-	completed, err := s.userRepository.CompleteOnboarding(ctx, domainuser.User{ID: input.UserID, UpdatedAt: s.now()})
+	completed, err := s.userRepository.CompleteOnboarding(ctx, domainuser.User{ID: input.UserID, OnboardedAt: s.now()})
 	if err != nil {
 		return CompleteOnboardingOutput{}, fmt.Errorf("complete onboarding: %w", err)
 	}

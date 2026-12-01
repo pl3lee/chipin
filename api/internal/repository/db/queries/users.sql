@@ -1,8 +1,4 @@
 -- name: CreateUser :one
--- onboarded_at is set for the people a server creates already signed in: the
--- local development bypass, the App Review person, the seed commands and the
--- e2e test sign-in. A person who signs up through a provider leaves it NULL and
--- meets the first-run flow on their first start.
 INSERT INTO users (
     id,
     email,
@@ -64,17 +60,7 @@ RETURNING u.id, u.email, u.name, u.avatar_url, u.default_currency,
               SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id
           ) AS has_identity;
 
--- name: ResetOnboarding :exec
--- Test sign-in only: puts a person back at the start of the first-run flow, so
--- a suite can drive the flow for the single person the local bypass signs in.
-UPDATE users
-SET onboarded_at = NULL
-WHERE id = $1
-  AND deleted_at IS NULL;
-
 -- name: CompleteOnboarding :one
--- The first timestamp wins, so a second call changes nothing and the response
--- says when the person finished rather than when they last asked.
 UPDATE users u
 SET onboarded_at = COALESCE(u.onboarded_at, $2)
 WHERE u.id = $1

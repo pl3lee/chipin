@@ -65,22 +65,11 @@ func (r *UserRepositoryImpl) UpdateUser(ctx context.Context, input domainuser.Us
 	return toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.OnboardedAt, row.DeletedAt), nil
 }
 
-// ResetOnboarding puts a person back at the start of the first-run flow. Only
-// the test sign-in calls it.
-func (r *UserRepositoryImpl) ResetOnboarding(ctx context.Context, input domainuser.User) error {
-	if err := r.queries.ResetOnboarding(ctx, pgtypeUUID(input.ID)); err != nil {
-		return fmt.Errorf("reset onboarding: %w", err)
-	}
-
-	return nil
-}
-
-// CompleteOnboarding records when the person finished the first-run flow. The
-// first write wins: a second call leaves the stored timestamp alone.
+// CompleteOnboarding records when the person finished the first-run flow.
 func (r *UserRepositoryImpl) CompleteOnboarding(ctx context.Context, input domainuser.User) (domainuser.User, error) {
 	row, err := r.queries.CompleteOnboarding(ctx, sqlc.CompleteOnboardingParams{
 		ID:          pgtypeUUID(input.ID),
-		OnboardedAt: pgtypeTimestamptz(input.UpdatedAt),
+		OnboardedAt: pgtypeTimestamptz(input.OnboardedAt),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

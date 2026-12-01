@@ -86,8 +86,7 @@ type RedirectOutput struct {
 type TestSessionRequestBody struct {
 	Email string `json:"email"`
 	Name  string `json:"name"`
-	// NeedsOnboarding asks for a person who has not been through the first-run
-	// flow yet. Absent or false means the person is complete.
+	// NeedsOnboarding asks for a person who has not finished the flow.
 	NeedsOnboarding bool `json:"needs_onboarding,omitempty"`
 }
 

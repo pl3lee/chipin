@@ -28,8 +28,7 @@ type User struct {
 	CreatedByUserID uuid.UUID
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
-	// OnboardedAt is when the person finished, or skipped, the first-run flow.
-	// A zero value means the person has not seen it yet.
+	// OnboardedAt is when the person finished the first-run flow.
 	OnboardedAt time.Time
 	// DeletedAt is set when the person deleted their account. The row stays so
 	// shared records still add up, and the person reads as a deleted person.
@@ -50,9 +49,7 @@ func (u User) IsDeleted() bool {
 	return !u.DeletedAt.IsZero()
 }
 
-// NeedsOnboarding reports whether the person has not been through the first-run
-// flow. The flow is a client concern: no endpoint refuses a person because of
-// it, so a person who never finishes it can still use ChipIn.
+// NeedsOnboarding reports whether the person has not finished the first-run flow.
 func (u User) NeedsOnboarding() bool {
 	return !u.IsDeleted() && u.OnboardedAt.IsZero()
 }

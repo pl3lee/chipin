@@ -43,8 +43,6 @@ type CompleteOnboardingRow struct {
 	HasIdentity     bool               `json:"has_identity"`
 }
 
-// The first timestamp wins, so a second call changes nothing and the response
-// says when the person finished rather than when they last asked.
 func (q *Queries) CompleteOnboarding(ctx context.Context, arg CompleteOnboardingParams) (CompleteOnboardingRow, error) {
 	row := q.db.QueryRow(ctx, completeOnboarding, arg.ID, arg.OnboardedAt)
 	var i CompleteOnboardingRow
@@ -115,10 +113,6 @@ type CreateUserRow struct {
 	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
 }
 
-// onboarded_at is set for the people a server creates already signed in: the
-// local development bypass, the App Review person, the seed commands and the
-// e2e test sign-in. A person who signs up through a provider leaves it NULL and
-// meets the first-run flow on their first start.
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
 	row := q.db.QueryRow(ctx, createUser,
 		arg.ID,
@@ -233,20 +227,6 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (GetUserByIDR
 		&i.HasIdentity,
 	)
 	return i, err
-}
-
-const resetOnboarding = `-- name: ResetOnboarding :exec
-UPDATE users
-SET onboarded_at = NULL
-WHERE id = $1
-  AND deleted_at IS NULL
-`
-
-// Test sign-in only: puts a person back at the start of the first-run flow, so
-// a suite can drive the flow for the single person the local bypass signs in.
-func (q *Queries) ResetOnboarding(ctx context.Context, id pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, resetOnboarding, id)
-	return err
 }
 
 const updateUserProfile = `-- name: UpdateUserProfile :one

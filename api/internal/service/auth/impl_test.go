@@ -405,7 +405,6 @@ func TestAuthServiceImpl_CreateTestSession(t *testing.T) {
 	userRepository := NewUserRepositoryMock(t)
 	sessionRepository := NewSessionRepositoryMock(t)
 	createdUser := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-000000000003"), HasIdentity: true, Email: "e2e@example.com", Name: "E2E User", DefaultCurrency: "USD", CreatedAt: now, UpdatedAt: now, OnboardedAt: now}
-	signInRepository.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(domainuser.User{}, domainuser.ErrUserNotFound)
 	signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.MatchedBy(func(input domainidentity.ResolveInput) bool {
 		return input.Identity.Provider == domainidentity.ProviderGoogle &&
 			input.Identity.Subject == "test:e2e@example.com" &&
@@ -415,8 +414,6 @@ func TestAuthServiceImpl_CreateTestSession(t *testing.T) {
 			input.NewUser.ID != uuid.Nil &&
 			input.NewUser.Name == "E2E User" &&
 			input.NewUser.DefaultCurrency == "USD" &&
-			// A person the call creates is complete unless the caller asked
-			// for the first-run flow.
 			input.NewUser.OnboardedAt.Equal(now) &&
 			input.NewUser.CreatedAt.Equal(now) &&
 			input.NewUser.UpdatedAt.Equal(now)
@@ -449,7 +446,6 @@ func TestAuthServiceImpl_CreateTestSessionAsksForANewPerson(t *testing.T) {
 	userRepository := NewUserRepositoryMock(t)
 	sessionRepository := NewSessionRepositoryMock(t)
 	createdUser := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-000000000004"), HasIdentity: true, Email: "new@example.com", Name: "New Person", DefaultCurrency: "USD", CreatedAt: now, UpdatedAt: now}
-	signInRepository.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(domainuser.User{}, domainuser.ErrUserNotFound)
 	signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.MatchedBy(func(input domainidentity.ResolveInput) bool {
 		return input.NewUser.OnboardedAt.IsZero()
 	})).Return(domainidentity.Resolved{User: createdUser}, nil)
@@ -502,9 +498,9 @@ func TestAuthServiceImpl_CreateTestSessionKeepsAnExistingPersonsOnboardingState(
 
 			signInRepository := NewSignInIdentityRepositoryMock(t)
 			sessionRepository := NewSessionRepositoryMock(t)
-			// No user repository call is expected: the flag decides a person the
-			// call creates, never one it finds.
-			signInRepository.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(testCase.person, nil)
+			// The strict user repository has no expectation: an existing person
+			// is never written to.
+			signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.Anything).Return(domainidentity.Resolved{User: testCase.person}, nil)
 			sessionRepository.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) {
 				return input, nil
 			})

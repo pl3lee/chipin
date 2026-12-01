@@ -152,9 +152,7 @@ func (h Handler) updateMe(ctx context.Context, input *UpdateMeInput) (*UpdateMeO
 	return &UpdateMeOutput{Body: toMeResponseBody(result.User)}, nil
 }
 
-// completeOnboarding records that the person finished or skipped the first-run
-// flow. The same credentials as PATCH /v1/me work, so a person driving the app
-// through a key finishes it the same way, and a second call changes nothing.
+// completeOnboarding records that the person finished the first-run flow.
 func (h Handler) completeOnboarding(ctx context.Context, input *CompleteOnboardingInput) (*CompleteOnboardingOutput, error) {
 	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
 	if authErr != nil {

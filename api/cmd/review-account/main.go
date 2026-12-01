@@ -149,9 +149,8 @@ func runSeed(args []string) {
 		log.Fatalf("make the review person: %v", err)
 	}
 
-	// A reviewer opens the app to see what it does, not a first-run flow.
 	if person.NeedsOnboarding() {
-		completed, completeErr := userrepo.NewUserRepository(queries).CompleteOnboarding(ctx, domainuser.User{ID: person.ID, UpdatedAt: time.Now().UTC()})
+		completed, completeErr := userrepo.NewUserRepository(queries).CompleteOnboarding(ctx, domainuser.User{ID: person.ID, OnboardedAt: time.Now().UTC()})
 		if completeErr != nil {
 			log.Fatalf("complete the review person's onboarding: %v", completeErr)
 		}

@@ -143,8 +143,7 @@ type Client struct {
 	SessionToken string
 	UserID       string
 	Email        string
-	// NeedsOnboarding reports whether the test sign-in was asked for a person
-	// who has not been through the first-run flow yet.
+	// NeedsOnboarding asks for a person who has not finished the flow.
 	NeedsOnboarding bool
 }
 
@@ -154,13 +153,18 @@ type TestSignInOptions struct {
 
 type TestSignInOption func(*TestSignInOptions)
 
-// WithNeedsOnboarding asks the test sign-in for a person who has not been
-// through the first-run flow yet. It decides only a person the call creates: a
-// person that already exists keeps the onboarding state they have.
+// WithNeedsOnboarding asks for a new person who has not finished the flow; an
+// existing person keeps the state they have.
 func WithNeedsOnboarding() TestSignInOption {
 	return func(options *TestSignInOptions) {
 		options.NeedsOnboarding = true
 	}
+}
+
+type TestSessionRequestBody struct {
+	Email           string `json:"email"`
+	Name            string `json:"name"`
+	NeedsOnboarding bool   `json:"needs_onboarding"`
 }
 
 type TestSessionResponseBody struct {
@@ -303,9 +307,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	return &Server{url: server.URL, pool: pool, miniRedis: miniRedis}
 }
 
-// NewAuthenticatedClient signs a person in through the test sign-in. A person
-// the call creates is complete unless the caller asks for a new one with
-// WithNeedsOnboarding.
+// NewAuthenticatedClient signs a person in through the test sign-in.
 func (s *Server) NewAuthenticatedClient(t *testing.T, email, name string, opts ...TestSignInOption) *Client {
 	t.Helper()
 
@@ -322,10 +324,10 @@ func (s *Server) NewAuthenticatedClient(t *testing.T, email, name string, opts .
 	}
 
 	var body TestSessionResponseBody
-	resp := client.RequestJSON(t, http.MethodPost, "/test/auth/session", map[string]any{
-		"email":            email,
-		"name":             name,
-		"needs_onboarding": options.NeedsOnboarding,
+	resp := client.RequestJSON(t, http.MethodPost, "/test/auth/session", TestSessionRequestBody{
+		Email:           email,
+		Name:            name,
+		NeedsOnboarding: options.NeedsOnboarding,
 	}, &body, WithHeader("X-Test-Auth-Secret", IntegrationSecret))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.NotEmpty(t, body.UserID)
