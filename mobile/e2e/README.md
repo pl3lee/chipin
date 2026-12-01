@@ -21,6 +21,9 @@ fails.
 
 ## What the suite covers
 
+Android runs on each pull request and on each push to `main`. iOS runs only on request and
+is not verified green. The iOS column shows the flows written for both platforms.
+
 | Flow | File | Android | iOS |
 | --- | --- | --- | --- |
 | Connect, sign out, sign in, change server | `01-connect.yaml` | ✅ | ✅ |
@@ -48,9 +51,8 @@ fails.
 | The no-rate message, a direct conversion undone and restored, its activity | `23-currency-no-rate.yaml` | ✅ | ✅ |
 | Group members: person, placeholder, removal; export of one group | `24-group-members.yaml` | ✅ | ✅ |
 
-CI builds the app once per platform (a Release .app for the simulator, a
-release APK for the emulator) and runs the flows in four shards per
-platform, so one slow flow does not hold the rest. Every flow runs under a
+On Android, CI builds a release APK for the emulator and runs the flows in four
+shards, so one slow flow does not hold the rest. Every flow runs under a
 hard timeout, and a run that passes its budget fails with its screenshots,
 hierarchies and logs uploaded.
 
@@ -77,6 +79,18 @@ only the new screen has (`More group actions`, `Paid by`) after opening it.
 
 Each flow runs once. There is no retry: a flow that passes on a second try has a
 cause to find.
+
+### iOS, on request only
+
+Start iOS by hand: `gh workflow run e2e-mobile.yml --ref <branch> -f ios=true` (add
+`-f flows=01-connect,13-join` for a few flows). It needs five macOS runners.
+
+Open risks on iOS, not explained yet:
+
+- **Typed text loss**: the first letter of a controlled field can be lost after a
+  main-thread block. `warm-keyboard.yaml` avoids it, so the suite can hide it.
+- **Lost Back tap**: in one run the app did not react to a Back tap that UIKit received
+  (flow 20).
 
 ### The iOS build
 

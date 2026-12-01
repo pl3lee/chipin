@@ -10,6 +10,11 @@ on:
         description: Comma-separated flow names, empty runs the whole suite
         required: false
         type: string
+      ios:
+        description: Also build the iOS app and run the flows on a simulator (macOS runners)
+        required: false
+        default: false
+        type: boolean
       fresh_native:
         description: Build the native iOS app even when a cached one matches
         required: false
@@ -35,11 +40,12 @@ env:
   E2E_ANDROID_ORIGIN: http://10.0.2.2:15173
 
 # The app is built once per platform and tested in shards, so no job carries the
-# whole suite. On iOS a JS change goes into the native app that is already built.
+# whole suite. iOS runs only on a manual run with the `ios` input. On iOS a JS change goes into the native app that is already built.
 
 jobs:
   build-ios:
     name: iOS build
+    if: ${{ inputs.ios }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -188,6 +194,7 @@ jobs:
   test-ios:
     name: iOS flows ${{ matrix.shard }}/4
     needs: build-ios
+    if: ${{ inputs.ios }}
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
