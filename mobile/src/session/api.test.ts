@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
+  exchangeCodeForToken,
   fetchLocalBypassToken,
   REVIEW_RATE_LIMITED_MESSAGE,
+  requestAppleSession,
+  requestLogout,
   requestReviewSession,
   WRONG_REVIEW_CREDENTIALS_MESSAGE,
 } from "./api"
@@ -88,6 +91,48 @@ describe("requestReviewSession", () => {
     await expect(
       requestReviewSession("https://chipin.example.com", "a@b.com", "password")
     ).rejects.toThrow("That server did not return a session. Try again.")
+  })
+})
+
+describe("session requests", () => {
+  it("stay out of the device's cookie jar", async () => {
+    const mocked = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input)
+      if (url.endsWith("/auth/mobile/token")) {
+        return new Response(JSON.stringify({ sessionToken: "code-token" }))
+      }
+      if (url.endsWith("/v1/auth/apple/mobile")) {
+        return new Response(JSON.stringify({ session_token: "apple-token" }))
+      }
+      if (url.endsWith("/v1/auth/review/session")) {
+        return new Response(JSON.stringify({ session_token: "review-token" }))
+      }
+
+      return new Response(null, { status: 204 })
+    })
+    stubFetch(mocked)
+
+    const origin = "https://chipin.example.com"
+    await exchangeCodeForToken(origin, "handoff-code", "code-verifier")
+    await requestAppleSession(origin, {
+      authorization_code: "apple-code",
+      identity_token: "identity-token",
+      nonce: "raw-nonce",
+    })
+    await requestReviewSession(origin, "review@example.com", "password")
+    await requestLogout(origin, "session-token")
+
+    expect(
+      mocked.mock.calls.map(([input, init]) => [
+        String(input),
+        init?.credentials,
+      ])
+    ).toEqual([
+      [`${origin}/auth/mobile/token`, "omit"],
+      [`${origin}/v1/auth/apple/mobile`, "omit"],
+      [`${origin}/v1/auth/review/session`, "omit"],
+      [`${origin}/v1/auth/logout`, "omit"],
+    ])
   })
 })
 

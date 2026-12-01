@@ -32,11 +32,18 @@ const staleSessionCookie = async (session: SessionModule) => {
   return cookie.split(";")[0] ?? ""
 }
 
-const apiRequest = (cookie?: string, init: RequestInit = {}, path = "/v1/me") =>
-  new Request(`${API_ORIGIN}${path}`, {
-    ...init,
-    headers: cookie ? { Cookie: cookie } : {},
-  })
+const apiRequest = (
+  cookie?: string,
+  init: RequestInit = {},
+  path = "/v1/me"
+) => {
+  const headers = new Headers(init.headers)
+  if (cookie) {
+    headers.set("Cookie", cookie)
+  }
+
+  return new Request(`${API_ORIGIN}${path}`, { ...init, headers })
+}
 
 const headerOf = (call: [RequestInfo | URL, RequestInit?]) =>
   new Headers(call[1]?.headers ?? {})
@@ -125,6 +132,70 @@ describe("fetchApi with LOCAL_AUTH_BYPASS", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(result.response.status).toBe(401)
     expect(result.sessionCookie).toBeUndefined()
+  })
+})
+
+describe("fetchApi with the request's own Authorization", () => {
+  const withCallerToken = async (session: SessionModule) =>
+    apiRequest(await staleSessionCookie(session), {
+      headers: { Authorization: "Bearer review-session-token" },
+    })
+
+  it("keeps the caller's token instead of the cookie's", async () => {
+    const { api, session } = await loadApi(false)
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 200 }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await api.fetchApi(await withCallerToken(session))
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(headerOf(fetchMock.mock.calls[0]).get("Authorization")).toBe(
+      "Bearer review-session-token"
+    )
+  })
+
+  it("falls back to the cookie when the header is empty", async () => {
+    const { api, session } = await loadApi(false)
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 200 }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await api.fetchApi(
+      apiRequest(await staleSessionCookie(session), {
+        headers: { Authorization: "" },
+      })
+    )
+
+    expect(headerOf(fetchMock.mock.calls[0]).get("Authorization")).toBe(
+      "Bearer stale-session-token"
+    )
+  })
+
+  it("answers the caller's 401 instead of retrying as the bypass user", async () => {
+    const { api, session } = await loadApi(true)
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(unauthorized())
+    vi.stubGlobal("fetch", fetchMock)
+
+    const result = await api.fetchApi(await withCallerToken(session))
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(result.response.status).toBe(401)
+  })
+
+  it("gives the proxy's answer no session cookie", async () => {
+    const { api, session } = await loadApi(false)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(authenticated())
+    )
+
+    const response = await api.proxyApiRequest(await withCallerToken(session))
+
+    expect(response.headers.get("Set-Cookie")).toBeNull()
+    expect(response.headers.get("Authorization")).toBeNull()
   })
 })
 

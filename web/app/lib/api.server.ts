@@ -70,28 +70,39 @@ const extractBearerToken = (value: string | null) => {
   return sessionToken.length > 0 ? sessionToken : null
 }
 
+const hasAuthorization = (headers: Headers) =>
+  (headers.get("Authorization") ?? "").trim() !== ""
+
+type UpstreamRequest = {
+  hasCallerAuthorization: boolean
+  headers: Headers
+}
+
 const buildUpstreamHeaders = async (
   request: Request,
   headersOverride?: HeadersInit
-) => {
+): Promise<UpstreamRequest> => {
   const upstreamHeaders = new Headers(request.headers)
   for (const headerName of FORWARDED_REQUEST_HEADERS_TO_STRIP) {
     upstreamHeaders.delete(headerName)
   }
 
-  const sessionToken = await getSessionToken(request)
-  if (sessionToken) {
-    upstreamHeaders.set("Authorization", `Bearer ${sessionToken}`)
-  }
+  const overrideHeaders = new Headers(headersOverride)
+  const hasCallerAuthorization =
+    hasAuthorization(upstreamHeaders) || hasAuthorization(overrideHeaders)
 
-  if (headersOverride) {
-    const overrideHeaders = new Headers(headersOverride)
-    for (const [headerName, headerValue] of overrideHeaders) {
-      upstreamHeaders.set(headerName, headerValue)
+  if (!hasCallerAuthorization) {
+    const sessionToken = await getSessionToken(request)
+    if (sessionToken) {
+      upstreamHeaders.set("Authorization", `Bearer ${sessionToken}`)
     }
   }
 
-  return upstreamHeaders
+  for (const [headerName, headerValue] of overrideHeaders) {
+    upstreamHeaders.set(headerName, headerValue)
+  }
+
+  return { hasCallerAuthorization, headers: upstreamHeaders }
 }
 
 export const fetchApi = async (
@@ -105,7 +116,10 @@ export const fetchApi = async (
     (method === "GET" || method === "HEAD"
       ? undefined
       : await readRequestBody(request))
-  const headers = await buildUpstreamHeaders(request, options.headers)
+  const { hasCallerAuthorization, headers } = await buildUpstreamHeaders(
+    request,
+    options.headers
+  )
 
   const send = async (upstreamHeaders: Headers) =>
     await fetch(targetUrl, {
@@ -125,6 +139,7 @@ export const fetchApi = async (
   if (
     response.status === 401 &&
     env.localAuthBypass &&
+    !hasCallerAuthorization &&
     headers.has("Authorization")
   ) {
     const anonymousHeaders = new Headers(headers)
@@ -132,13 +147,14 @@ export const fetchApi = async (
     response = await send(anonymousHeaders)
   }
 
-  const sessionToken = extractBearerToken(response.headers.get("Authorization"))
+  const issuedToken = extractBearerToken(response.headers.get("Authorization"))
 
   return {
     response,
-    sessionCookie: sessionToken
-      ? await setSessionToken(sessionToken)
-      : undefined,
+    sessionCookie:
+      issuedToken && !hasCallerAuthorization
+        ? await setSessionToken(issuedToken)
+        : undefined,
   }
 }
 

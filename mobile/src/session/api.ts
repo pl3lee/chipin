@@ -127,6 +127,9 @@ export const discoverServer = async (origin: string): Promise<Discovery> => {
 
 type TokenResponse = { sessionToken?: unknown }
 
+// React Native keeps the cookies a server sets, and a local-bypass server puts
+// a session in a response header, so a request that signs in or out ignores the
+// device's cookie jar: the token in hand is the session it means to use.
 export const exchangeCodeForToken = async (
   origin: string,
   code: string,
@@ -134,6 +137,7 @@ export const exchangeCodeForToken = async (
 ): Promise<string> => {
   const result = await fetchWithTimeout(`${origin}/auth/mobile/token`, {
     body: JSON.stringify({ code, code_verifier: codeVerifier }),
+    credentials: "omit",
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -176,6 +180,7 @@ export const requestAppleSession = async (
 ): Promise<string> => {
   const result = await fetchWithTimeout(`${origin}/v1/auth/apple/mobile`, {
     body: JSON.stringify(request),
+    credentials: "omit",
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -213,6 +218,7 @@ export const requestReviewSession = async (
 ): Promise<string> => {
   const result = await fetchWithTimeout(`${origin}/v1/auth/review/session`, {
     body: JSON.stringify({ email, password }),
+    credentials: "omit",
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -294,6 +300,7 @@ export const requestLogout = async (
   token: string
 ): Promise<void> => {
   await fetchWithTimeout(`${origin}/v1/auth/logout`, {
+    credentials: "omit",
     headers: { Authorization: `Bearer ${token}` },
     method: "POST",
   })
