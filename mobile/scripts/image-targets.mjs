@@ -84,12 +84,19 @@ export const SCREENSHOT_LIMITS = {
   min: 2,
 }
 
-// App Store Connect's required iPhone size: "at least one screenshot for iPhone
-// with Dynamic Island (medium display)".
+// Apple's accepted iPhone screenshot sizes in portrait, from
 // https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications/
+// The first two are the required "iPhone with Dynamic Island (medium display)",
+// which is what a current phone shoots; the larger two are the big displays.
+export const APP_STORE_PHONE_SIZES = [
+  [1206, 2622],
+  [1179, 2556],
+  [1320, 2868],
+  [1290, 2796],
+]
+
 export const APP_STORE_SCREENSHOT_LIMITS = {
-  aspect: 2.3,
-  maxBytes: 8 * 1024 * 1024,
-  maxSide: 3840,
-  minSide: 320,
+  dir: "ios",
+  max: 10,
+  min: 1,
 }

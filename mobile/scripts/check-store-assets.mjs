@@ -10,7 +10,12 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { SCREENSHOT_LIMITS, TARGETS } from "./image-targets.mjs"
+import {
+  APP_STORE_PHONE_SIZES,
+  APP_STORE_SCREENSHOT_LIMITS,
+  SCREENSHOT_LIMITS,
+  TARGETS,
+} from "./image-targets.mjs"
 import { pngInfo } from "./png.mjs"
 
 const appDir = fileURLToPath(new URL("../", import.meta.url))
@@ -104,6 +109,41 @@ for (const name of screenshots) {
   }
 }
 
+// The iPhone screenshots a person takes from a TestFlight build. The folder is
+// absent until they take them, so its absence is not a failure; a file in it
+// that Apple would refuse is.
+const iphoneDir = join(appDir, APP_STORE_SCREENSHOT_LIMITS.dir)
+const iphone = existsSync(iphoneDir)
+  ? readdirSync(iphoneDir)
+      .filter((name) => name.endsWith(".png"))
+      .sort()
+  : []
+
+if (
+  iphone.length > 0 &&
+  (iphone.length < APP_STORE_SCREENSHOT_LIMITS.min ||
+    iphone.length > APP_STORE_SCREENSHOT_LIMITS.max)
+) {
+  fail(
+    `${APP_STORE_SCREENSHOT_LIMITS.dir} holds ${iphone.length} PNG files, and the App Store takes ${APP_STORE_SCREENSHOT_LIMITS.min} to ${APP_STORE_SCREENSHOT_LIMITS.max}`
+  )
+}
+
+for (const name of iphone) {
+  const info = pngInfo(readFileSync(join(iphoneDir, name)))
+  const size = APP_STORE_PHONE_SIZES.some(
+    ([width, height]) => info.width === width && info.height === height
+  )
+  if (!size) {
+    fail(
+      `${name} is ${info.width}x${info.height}, and the App Store accepts ${APP_STORE_PHONE_SIZES.map(([width, height]) => `${width}x${height}`).join(", ")}`
+    )
+  }
+  if (info.alpha) {
+    fail(`${name} has an alpha channel, and a store screenshot must be opaque`)
+  }
+}
+
 if (failures.length > 0) {
   for (const message of failures) {
     console.error(`store-assets: ${message}`)
@@ -112,5 +152,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `store-assets: ${TARGETS.length} images and ${screenshots.length} screenshots match their limits`
+  `store-assets: ${TARGETS.length} images, ${screenshots.length} Play screenshots and ${iphone.length} iPhone screenshots match their limits`
 )

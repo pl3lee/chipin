@@ -22,8 +22,8 @@ All four pages exist in the web app: `web/app/routes/support.tsx`, `privacy.tsx`
 
 ## Category
 
-**Finance**, in both consoles. It is the category the review teams ask about least: ChipIn is a
-ledger, it sells nothing, and it holds no money.
+**Finance**, in both consoles. ChipIn is a ledger: it sells nothing and it holds no money, so
+the finance category fits without any of the questions a bank, a wallet or a brokerage answers.
 
 ## App name (6 of 30 characters)
 
@@ -119,10 +119,10 @@ Not a store field and not counted. It is what a reviewer reads before opening th
 
 - **Where it starts.** The app opens on the official server, `https://getchipin.app`. Nobody has to
   type an address; the connect screen offers **Continue**.
-- **How to sign in.** Google, Sign in with Apple (iOS shows Apple's own sheet; Android opens the
-  same browser hand-off as Google), or the **App Review sign-in** link under the sign-in buttons,
-  which opens a page with an email and a password. The account, the credentials and the way to
-  reset its data are issue #24, and they are not in this repository.
+- **How to sign in.** Google; Sign in with Apple when the server has it enabled (iOS shows Apple's
+  own sheet, Android opens the same browser hand-off as Google); or the **App Review sign-in** link
+  under the sign-in buttons, which opens a page with an email and a password. The account, the
+  credentials and the way to reset its data are issue #24, and they are not in this repository.
 - **What is in the account.** The ledger the review account is seeded with: three groups, other
   people with balances in several currencies, a receipt, a recurring rent and a conversion.
 - **What cannot be bought.** Nothing. There is no purchase, subscription or ad anywhere in the app

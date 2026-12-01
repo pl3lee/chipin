@@ -24,6 +24,11 @@ fails.
 Android runs on each pull request and on each push to `main`. iOS runs only on request and
 is not verified green. The iOS column shows the flows written for both platforms.
 
+`store/` holds a second flow that is not in this list: it walks the seeded ledger and takes the five
+Google Play screenshots. Only a `workflow_dispatch` with `store_screenshots=true` starts it, and the
+runner clears the status bar and the light appearance first. See
+[`../store/README.md`](../store/README.md).
+
 | Flow | File | Android | iOS |
 | --- | --- | --- | --- |
 | Connect, sign out, sign in, change server | `01-connect.yaml` | ✅ | ✅ |

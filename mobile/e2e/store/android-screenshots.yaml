@@ -9,7 +9,7 @@ tags: [store]
 
 # Opening the feed marks it read, so no picture carries an unread badge on the
 # Activity tab.
-- tapOn: "([\uE000-\uF8FF], Activity(, .*)?|Activity, tab.*)"
+- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
     visible: "Today"
     timeout: 45000
@@ -17,7 +17,7 @@ tags: [store]
     text: "Mark all read"
     optional: true
 - waitForAnimationToEnd
-- tapOn: "([\uE000-\uF8FF], Home(, .*)?|Home, tab.*)"
+- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
     visible: "Overall, you owe [$]741[.]86"
     timeout: 45000
@@ -30,6 +30,12 @@ tags: [store]
     env:
       NAME: "Lisbon trip"
       VALUE: "You are owed €127[.]73"
+# The seeded expenses are older than this month, so the totals need the whole
+# range to show spending rather than an empty range.
+- tapOn: "All time"
+- extendedWaitUntil:
+    visible: "Spent €1,810[.]40 · your share ≈ [$]462[.]21"
+    timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 02-group
 
@@ -48,16 +54,19 @@ tags: [store]
     file: ../subflows/down.yaml
     env:
       TARGET: "Split equally between 5 people"
-- hideKeyboard
 - waitForAnimationToEnd
 - takeScreenshot: 03-expense-editor
 
-# Closing the sheet leaves the ledger untouched.
+# Closing the sheet leaves the ledger untouched. A form with changes asks
+# before it throws them away.
+- back
+- tapOn: "(?i)discard"
+- waitForAnimationToEnd
 - back
 - waitForAnimationToEnd
 
 # Settle up, from the suggestion on Home.
-- tapOn: "([\uE000-\uF8FF], Home(, .*)?|Home, tab.*)"
+- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
     visible: "Overall, you owe [$]741[.]86"
     timeout: 45000
@@ -75,7 +84,7 @@ tags: [store]
 - waitForAnimationToEnd
 
 # The activity feed, which the first step left read.
-- tapOn: "([\uE000-\uF8FF], Activity(, .*)?|Activity, tab.*)"
+- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
     visible: "Today"
     timeout: 45000

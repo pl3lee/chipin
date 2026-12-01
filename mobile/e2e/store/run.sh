@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Takes the Google Play screenshots from the seeded ledger and writes them to
-# store/.run/takeScreenshot/. It runs one flow, not the suite: the pictures are
-# a release asset, so CI takes them only when someone asks for them.
+# .run/store/<run>/screenshots/. It runs one flow, not the suite: the pictures
+# are a release asset, so CI takes them only when someone asks for them.
 #
 #   mobile/e2e/store/run.sh
 #
@@ -55,7 +55,7 @@ log "taking the screenshots"
 	-e "SERVER_URL=$E2E_ANDROID_WEB_URL" \
 	--test-output-dir "$OUT"
 
-shots="$(find "$OUT" -type d -name takeScreenshot -print -quit)"
+shots="$(find "$OUT" -type d -name screenshots -print -quit)"
 if [ -z "$shots" ]; then
 	log "Maestro wrote no screenshots"
 	exit 1

@@ -2,7 +2,7 @@
 
 The answers App Store Connect and the Google Play Console need before ChipIn can be listed:
 Apple's **App Privacy** questionnaire and Google Play's **Data safety** form. Every answer below
-was read out of this repository on 2026-11-29 and names where it comes from. They must match the
+was read out of this repository on 2026-12-01 and names where it comes from. They must match the
 public policy at `/privacy` ([web/app/features/legal/privacy-policy.tsx](../web/app/features/legal/privacy-policy.tsx));
 change both in the same pull request.
 
@@ -18,12 +18,13 @@ Two answers are the same for every row:
 
 | Data | Where it lives | Retention |
 | --- | --- | --- |
-| Name, email, Google account ID, avatar URL, default currency | `users` (`api/migrations/00001_init.sql:7`) | Until the account is deleted |
-| Apple account ID (Sign in with Apple, issue #22) | `users.apple_subject` when #22 lands | Until the account is deleted |
+| Name, email, avatar URL, default currency, when they finished the introduction | `users`, including `onboarded_at` (`api/migrations/00001_init.sql:7`, `00007_onboarding.sql`) | Until the account is deleted |
+| Sign-in identity: provider (Google, Apple, or the review account), the provider's subject, client id, the address the provider returned, whether it is verified, and an Apple refresh token | `sign_in_identities` (`api/migrations/00004_sign_in_identities.sql:33`, review added in `00006_review_sign_in_provider.sql`) | Until the account is deleted |
+| Friendships: which two people have a direct expense between them, and when | `friendships` (`00001_init.sql:67`) | Until deleted |
 | Group names and kinds, membership, default split weights | `groups`, `group_members` (`00001_init.sql:76`, `:94`) | Until deleted |
 | Placeholder names and emails | `users` rows with `created_by_user_id` set (`00001_init.sql:14`) | Until deleted or claimed |
 | Expenses and payments: description, amounts, currency, date, category, split inputs, itemized lines, notes | `expenses`, `expense_payers`, `expense_shares`, `expense_items`, `expense_item_assignees` (`00001_init.sql:107-172`) | Until deleted |
-| Receipt files (JPEG, PNG, WebP, HEIC, PDF; 10 MB cap) | Files under `UPLOAD_DIR` (`api/internal/gateway/receiptstore/impl.go`, `api/internal/config/config.go:108`); path on `expenses.receipt_path` | Until the expense or account is deleted |
+| Receipt files (JPEG, PNG, WebP, HEIC, PDF; 10 MB cap) | Files under `UPLOAD_DIR` (`api/internal/gateway/receiptstore/impl.go:19`, `:100`; `api/internal/config/config.go:140`); path on `expenses.receipt_path` | Until the expense or account is deleted |
 | Comments and per-expense history | `expense_comments` (`00001_init.sql:174`), `activities` (`:202`) | Until deleted |
 | Currency conversions and the rates they used | `currency_conversions` (`api/migrations/00002_currency_conversions.sql:7`) | Until deleted |
 | Activity feed and read state | `activities`, `activity_recipients` (`00001_init.sql:202`, `:215`) | Until deleted |
@@ -44,7 +45,7 @@ Answer "yes, we collect" only for these; everything else in the questionnaire is
 | Contact Info → Other User Contact Info (a placeholder's name and email, added by someone else) | Yes | Yes | No | App Functionality |
 | User Content → Photos or Videos (receipt images) | Yes | Yes | No | App Functionality |
 | User Content → Other User Content (expenses, payments, notes, comments, PDF receipts, imported CSV) | Yes | Yes | No | App Functionality |
-| Identifiers → User ID (account ID, Google or Apple subject, API key prefix) | Yes | Yes | No | App Functionality |
+| Identifiers → User ID (account ID, the Google or Apple subject in `sign_in_identities`, API key prefix) | Yes | Yes | No | App Functionality |
 | Usage Data → Product Interaction (the API request log) | Yes | Yes | No | App Functionality, Security |
 | Diagnostics → Other Diagnostic Data (IP address, client and user-agent strings, timings, status codes) | Yes | Yes | No | App Functionality, Security (rate limits and abuse) |
 
@@ -56,8 +57,10 @@ stored), Purchases, Device ID, Advertising Data, Crash Data, Performance Data.
 
 Notes for the reviewer:
 
-- Sign in with Apple (`users.apple_subject`) is the same row as the Google account ID: an
-  identifier used only for authentication.
+- Sign in with Apple and Google are the same row of `sign_in_identities`: a provider and the
+  subject it issued, used only for authentication. One person can hold both. The address the
+  provider returns is kept there as well, because it is what links a placeholder to the person who
+  signs in with that address; an Apple private relay address is stored as it arrives.
 - The IP address appears in two places only: agent registrations
   (`agent_registrations.client_ip`, `api/migrations/00001_init.sql:40`) and throttling and sign-in
   log lines (`api/internal/service/agent_auth/impl.go:78`). The HTTP request log does not record it
@@ -71,7 +74,7 @@ Notes for the reviewer:
 | --- | --- | --- | --- | --- | --- |
 | Personal info → Name | Yes | No | No | Required (account) | App functionality, Account management |
 | Personal info → Email address | Yes | No | No | Required (account) | App functionality, Account management |
-| Personal info → User IDs (account ID, Google or Apple subject, API key prefix) | Yes | No | No | Required (account) | App functionality, Account management |
+| Personal info → User IDs (account ID, the Google or Apple subject in `sign_in_identities`, API key prefix) | Yes | No | No | Required (account) | App functionality, Account management |
 | Personal info → Other info (IP address in agent sign-in records and logs) | Yes | No | No | Required (security) | App functionality, Fraud prevention and security |
 | Messages → Other in-app messages (comments on expenses) | Yes | No | No | Optional | App functionality |
 | Photos and videos → Photos (receipt images) | Yes | No | No | Optional | App functionality |
@@ -92,27 +95,27 @@ analytics SDK in either client, and the logs are not sent to a third party.
 | Question | Answer |
 | --- | --- |
 | Does your app collect or share any of the required user data types? | Yes |
-| Is any collected data shared with third parties? | No. Google and Apple only authenticate the sign-in; the exchange-rate services receive currency codes and nothing else (`api/internal/config/config.go:109`, `:122`); DigitalOcean and Cloudflare process the data for us and are not allowed to use it for themselves. |
+| Is any collected data shared with third parties? | No. Google and Apple only authenticate the sign-in; the exchange-rate services receive currency codes and nothing else (`api/internal/config/config.go:141`, `:92`); DigitalOcean and Cloudflare process the data for us and are not allowed to use it for themselves. |
 | Is all collected data encrypted in transit? | Yes. The site is HTTPS-only: `getchipin.app` is a `.app` domain, which is on the HSTS preload list; Cloudflare terminates TLS, Caddy serves the origin (`deploy/Caddyfile`), and the session cookie is `Secure` in production (`web/app/lib/env.server.ts:35`, `deploy/.env.web.example:10`). |
 | Do you provide a way for users to request that their data be deleted? | Yes, in the app (Settings → Delete account) and on the web at https://getchipin.app/delete-account |
 | Deletion request URL for the Play listing | `https://getchipin.app/delete-account` |
-| Does the app create accounts? | Yes, through Google or Apple sign-in; there is no separate password. |
+| Does the app create accounts? | Yes, through Google or Apple sign-in, and ordinary accounts have no password. The App Review account (#24) signs in with an email and a password on `/app-review`; a server without that account answers 404 there, so the page never advertises a way in that the API would refuse (`web/app/routes/app-review.tsx`, `mobile/app/review-sign-in.tsx`). |
 | Is a copy of the data available? | Yes, CSV export in Settings → Import & export. |
 | Data retention after deletion | Personal details are erased, sessions, API keys and agent connections are revoked, shared records stay under "Deleted user" so other members' balances keep adding up (issue #25), and backups age out within 30 days. |
 | Children | Not directed at children under 13. |
 
 ## Where each answer comes from
 
-- Data written by the API: `api/migrations/00001_init.sql`,
-  `api/migrations/00002_currency_conversions.sql`, and the services that fill them.
+- Data written by the API: `api/migrations/00001_init.sql`, `00002_currency_conversions.sql`,
+  `00004_sign_in_identities.sql` and `00007_onboarding.sql`, and the services that fill them.
 - Receipts and their file types: `api/internal/gateway/receiptstore/impl.go`,
-  `UPLOAD_DIR` in `api/internal/config/config.go:108`.
+  `UPLOAD_DIR` in `api/internal/config/config.go:140`.
 - Sessions in Redis: `api/internal/repository/session/impl.go`.
 - Request and response logging, with its redaction list: `api/internal/api/logging.go`.
 - Agent registration, client IP and rate limits: `api/internal/service/agent_auth/impl.go`,
   `agent_registrations` in `api/migrations/00001_init.sql:33`.
 - Exchange-rate providers: `FX_BASE_URL` and `FX_FALLBACK_BASE_URL` in
-  `api/internal/config/config.go:109`, `:122`.
+  `api/internal/config/config.go:141`, `:92`.
 - No analytics or ad SDKs: `web/package.json`, `mobile/package.json`, `web/app/root.tsx`,
   `mobile/app.config.ts`, and `grep -riE 'posthog|mixpanel|segment|sentry|amplitude|gtag|firebase|analytics|telemetry|umami|plausible' web/app mobile/src`
   (no matches).
@@ -126,5 +129,9 @@ analytics SDK in either client, and the logs are not sent to a third party.
 Re-read this file when a migration adds a table or column, when a dependency is added to either
 client (any analytics, crash reporting or advertising SDK changes the "no tracking" answer), when
 the deletion flow from issue #25 lands, or when the database moves away from DigitalOcean Toronto
-or the proxy away from Cloudflare. The public policy and the store forms change in the same pull
+or the proxy away from Cloudflare.
+
+The store listing text lives beside this file, in [`mobile/store/listing.md`](../mobile/store/listing.md),
+and the age rating, content rights and export compliance facts in
+[`mobile/store/questionnaire.md`](../mobile/store/questionnaire.md). The public policy and the store forms change in the same pull
 request as the code.
