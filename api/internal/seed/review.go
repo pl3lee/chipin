@@ -141,7 +141,7 @@ func reviewExpenses() []expenseFixture {
 				{name: "Dessert board", minor: 18000, people: allSuppers},
 			},
 			notes:    "Tax and tip are in the extras.",
-			comments: []string{"The dessert board was worth it.", "Noor put the whole table on her card."},
+			comments: []string{"The dessert board was worth it.", "Noor put the whole table on one card."},
 		},
 		{
 			group: suppersReview, daysAgo: 38, description: "Taxi home", category: domaincategory.Taxi, total: 2600,
@@ -162,7 +162,7 @@ func reviewExpenses() []expenseFixture {
 				amountFixture{name: okaforName, minor: -100},
 				amountFixture{name: averyName, minor: 300},
 			),
-			notes: "Avery picked the film, so she paid less of it.",
+			notes: "Avery picked the film and took a bigger share of it.",
 		},
 		{
 			group: kyotoGroup, daysAgo: 60, description: "Shinkansen tickets", category: domaincategory.Transit, total: 36000,

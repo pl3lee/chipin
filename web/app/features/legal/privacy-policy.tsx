@@ -97,7 +97,8 @@ export function PrivacyPolicy() {
             when it was last used, and the email an agent was approved with. An
             agent registration also keeps the IP address and browser or client
             string of the request that started it, until the account that
-            approved it is deleted.
+            approved it is deleted. A registration nobody approved is kept, with
+            its IP address and browser or client string.
           </li>
           <li>
             <strong className="font-medium">Sessions:</strong> a hash of your
@@ -161,9 +162,16 @@ export function PrivacyPolicy() {
         </p>
         <p>
           An expense, payment or comment you delete disappears from the ledger,
-          but its record and any receipt stay on the server until the group is
-          deleted. Names and email addresses of people you added who never
-          signed in stay too.
+          but its record stays on the server while its group exists. A record
+          between friends, outside a group, stays. Names and email addresses of
+          people you added who never signed in stay too.
+        </p>
+        <p>
+          Removing or replacing a receipt deletes its file. A receipt file you
+          did not remove first can stay on the server after the expense or the
+          group is deleted. When you delete your account, the groups that no
+          other signed-in person shares go with it, and so do the receipt files
+          of the expenses in them, including expenses you had deleted.
         </p>
         <p>
           Backups are kept for up to 30 days before they age out on their own.
