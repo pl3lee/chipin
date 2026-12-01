@@ -50,9 +50,11 @@ export function PrivacyPolicy() {
             the provider returns and whether it is verified, which app a Sign in
             with Apple token belongs to, whether that address came from Apple's
             private relay, and a refresh token the server keeps only to revoke
-            the Apple sign-in when you delete your account. We also record when
-            you finished the introduction, and which people have a direct
-            expense with each other so the app can offer them as friends.
+            the Apple sign-in when you delete your account. We also record
+            whether that address may link you to a placeholder, when you
+            finished the introduction, and who you share a group or an expense
+            with or have added, and since when, so the app can offer them as
+            friends.
           </li>
           <li>
             <strong className="font-medium">Groups and people:</strong> group
@@ -94,7 +96,8 @@ export function PrivacyPolicy() {
             the key's name and prefix, a hash of the key itself (never the key),
             when it was last used, and the email an agent was approved with. An
             agent registration also keeps the IP address and browser or client
-            string of the request that started it until it expires.
+            string of the request that started it, until the account that
+            approved it is deleted.
           </li>
           <li>
             <strong className="font-medium">Sessions:</strong> a hash of your
@@ -155,6 +158,12 @@ export function PrivacyPolicy() {
           other people, such as expenses, payments and comments, stay in place
           under the name "Deleted user", so everyone else's balances keep adding
           up.
+        </p>
+        <p>
+          An expense, payment or comment you delete disappears from the ledger,
+          but its record and any receipt stay on the server until the group is
+          deleted. Names and email addresses of people you added who never
+          signed in stay too.
         </p>
         <p>
           Backups are kept for up to 30 days before they age out on their own.

@@ -1,19 +1,21 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg fill="none" viewBox="0 0 1024 500" xmlns="http://www.w3.org/2000/svg">
-  <rect fill="#F7F2E8" height="500" width="1024" />
-  <rect fill="#FFFDF8" height="404" rx="14" stroke="#E4DACA" stroke-width="2" width="334" x="592" y="48" />
-  <rect fill="#DDD3C4" height="14" rx="3" width="150" x="640" y="130" />
-  <rect fill="#C3B8A6" height="14" rx="3" width="64" x="814" y="130" />
-  <rect fill="#DDD3C4" height="14" rx="3" width="116" x="640" y="182" />
-  <rect fill="#C3B8A6" height="14" rx="3" width="64" x="814" y="182" />
-  <rect fill="#DDD3C4" height="14" rx="3" width="168" x="640" y="234" />
-  <rect fill="#C3B8A6" height="14" rx="3" width="52" x="826" y="234" />
-  <rect fill="#DDD3C4" height="14" rx="3" width="132" x="640" y="286" />
-  <rect fill="#C3B8A6" height="14" rx="3" width="64" x="814" y="286" />
-  <rect fill="#E4DACA" height="2" width="270" x="624" y="330" />
-  <circle cx="860" cy="396" fill="#E4EDE6" r="34" />
-  <path d="M 844 397 L 855 409 L 877 383" fill="none" stroke="#2F5D4B" stroke-linecap="round" stroke-linejoin="round" stroke-width="7" />
-  <text fill="#2B2620" font-family="Bricolage Grotesque" font-size="124" font-weight="600" letter-spacing="-4" x="92" y="258">ChipIn</text>
-  <text fill="#7B7265" font-family="Geist" font-size="27" x="96" y="322">Split costs with the people</text>
-  <text fill="#7B7265" font-family="Geist" font-size="27" x="96" y="360">you live and travel with.</text>
+<svg viewBox="0 0 1024 500" xmlns="http://www.w3.org/2000/svg">
+  <rect fill="#2F5D4B" height="500" width="1024" />
+  <path d="M 164 -20 H 860 V 202 L 831 228 L 802 202 L 773 228 L 744 202 L 715 228 L 686 202 L 657 228 L 628 202 L 599 228 L 570 202 L 541 228 L 512 202 L 483 228 L 454 202 L 425 228 L 396 202 L 367 228 L 338 202 L 309 228 L 280 202 L 251 228 L 222 202 L 193 228 L 164 202 Z" fill="#FFFDF8" />
+  <text fill="#2B2620" font-family="Bricolage Grotesque" font-size="84" font-weight="600" letter-spacing="-3" x="274" y="148">Dinner</text>
+  <text fill="#2B2620" font-family="Geist Mono" font-weight="500" font-size="84" letter-spacing="-4" text-anchor="end" x="750" y="148">$96</text>
+  <g transform="translate(130 246) rotate(-3 116 260)">
+    <path d="M 0 0 L 29 26 L 58 0 L 87 26 L 116 0 L 145 26 L 174 0 L 203 26 L 232 0 V 320 H 0 Z" fill="#FFFDF8" />
+    <text fill="#7B7265" font-family="Geist" font-size="38" text-anchor="middle" x="116" y="96">You</text>
+    <text fill="#2F5D4B" font-family="Geist Mono" font-weight="500" font-size="68" letter-spacing="-3" text-anchor="middle" x="116" y="172">$32</text>
+  </g>
+  <g transform="translate(396 252) rotate(0 116 260)">
+    <path d="M 0 0 L 29 26 L 58 0 L 87 26 L 116 0 L 145 26 L 174 0 L 203 26 L 232 0 V 320 H 0 Z" fill="#FFFDF8" />
+    <text fill="#7B7265" font-family="Geist" font-size="38" text-anchor="middle" x="116" y="96">Avery</text>
+    <text fill="#2F5D4B" font-family="Geist Mono" font-weight="500" font-size="68" letter-spacing="-3" text-anchor="middle" x="116" y="172">$32</text>
+  </g>
+  <g transform="translate(662 246) rotate(3 116 260)">
+    <path d="M 0 0 L 29 26 L 58 0 L 87 26 L 116 0 L 145 26 L 174 0 L 203 26 L 232 0 V 320 H 0 Z" fill="#FFFDF8" />
+    <text fill="#7B7265" font-family="Geist" font-size="38" text-anchor="middle" x="116" y="96">Riley</text>
+    <text fill="#2F5D4B" font-family="Geist Mono" font-weight="500" font-size="68" letter-spacing="-3" text-anchor="middle" x="116" y="172">$32</text>
+  </g>
 </svg>

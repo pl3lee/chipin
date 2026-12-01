@@ -1,9 +1,6 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <g transform="translate(295.5 195.5) scale(1)">
-    <rect fill="#24211D" height="619" stroke="#6B5F4F" stroke-width="14" width="419" x="7" y="7" />
-    <path d="M 109 274 L 194 359 L 344 180" fill="none" stroke="#8FC7AC" stroke-linecap="round" stroke-linejoin="round" stroke-width="44" />
-    <rect fill="#6B5F4F" height="25" width="265" x="84" y="444" />
-    <rect fill="#6B5F4F" height="25" width="180" x="84" y="508" />
+  <g transform="translate(277.0 202.0) scale(1)" fill="#8FC7AC" stroke="#8FC7AC" stroke-linejoin="round" stroke-width="16">
+    <path d="M 0 20 Q 0 0 20 0 H 450 Q 470 0 470 20 V 43.1 L 169.4 343.8 L 0 194.7 Z" />
+    <path d="M 0 327.9 L 173.7 480.8 L 470 184.6 V 566 L 411.2 620 L 352.5 566 L 293.8 620 L 235 566 L 176.2 620 L 117.5 566 L 58.8 620 L 0 566 Z" />
   </g>
 </svg>

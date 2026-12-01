@@ -497,9 +497,6 @@ jobs:
         if: always()
         run: e2e/down.sh
 
-  # The five phone pictures in mobile/store/android. They are a release asset,
-  # so only a manual run asks for them: a pull request or a push to main never
-  # builds this job and never waits for it.
   store-screenshots:
     name: Play screenshots
     needs: build-android
@@ -553,8 +550,6 @@ jobs:
           name: android-apk
           path: ${{ runner.temp }}/apk
 
-      # The action runs each script line in its own shell, so the screenshot run
-      # has to be one line whose exit code is the run's.
       - name: Take the screenshots
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2.38.0

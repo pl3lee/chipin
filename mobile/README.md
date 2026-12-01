@@ -79,12 +79,12 @@ deliberate exceptions:
 
 What App Store Connect and Google Play take is in [`store/`](store/README.md): the store text with
 the count of every limited field, the age rating, content rights and export compliance facts, the
-five Play screenshots, and the iPhone screenshots that need a person with two phones (Apple wants a
-medium set and a large one). The data answers
-are [`../docs/store-privacy.md`](../docs/store-privacy.md).
+five Play screenshots, and the steps for the iPhone screenshots, which need a person with one phone.
+The data answers are [`../docs/store-privacy.md`](../docs/store-privacy.md).
 
 - `pnpm --filter mobile assets:render` redraws every icon, splash and store image from the SVG
   sources in `assets/src` and `store/src`.
+- `pnpm --filter mobile store:compose` sets each raw picture in `store/raw` under its caption.
 - `pnpm --filter mobile store:check` proves the sizes, the alpha channels, the Play icon's colour
   type, the adaptive icons' safe circle and the counts in the store text; CI runs it on every pull
   request, and then renders the images again and fails if the sources and the committed PNGs differ.

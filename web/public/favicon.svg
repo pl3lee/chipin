@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="9" fill="oklch(0.45 0.09 165)" />
-  <path
-    d="M16 7.5l1.9 4.6 4.6 1.9-4.6 1.9L16 20.5l-1.9-4.6L9.5 14l4.6-1.9L16 7.5z"
-    fill="oklch(0.99 0.005 165)"
-  />
-  <circle cx="23" cy="9" r="1.6" fill="oklch(0.99 0.005 165)" opacity="0.75" />
-  <circle cx="9" cy="23" r="1.2" fill="oklch(0.99 0.005 165)" opacity="0.6" />
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <rect fill="oklch(0.45 0.09 165)" height="1024" rx="288" width="1024" />
+  <g transform="translate(239.4 152.4) scale(1.16)" fill="oklch(0.99 0.005 165)" stroke="oklch(0.99 0.005 165)" stroke-linejoin="round" stroke-width="16">
+    <path d="M 0 20 Q 0 0 20 0 H 450 Q 470 0 470 20 V 34.7 L 169.1 335.6 L 0 186.7 Z" />
+    <path d="M 0 335.9 L 174 489 L 470 193 V 566 L 411.2 620 L 352.5 566 L 293.8 620 L 235 566 L 176.2 620 L 117.5 566 L 58.8 620 L 0 566 Z" />
+  </g>
 </svg>

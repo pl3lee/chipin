@@ -9,6 +9,7 @@
     "ios": "expo start --ios",
     "api:generate": "orval --config ./orval.config.ts",
     "assets:render": "node scripts/render-icons.mjs",
+    "store:compose": "node scripts/compose-screenshots.mjs",
     "store:check": "node scripts/check-store-assets.mjs && node scripts/check-store-listing.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "pnpm run typecheck && biome ci .",

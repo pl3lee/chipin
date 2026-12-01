@@ -77,7 +77,7 @@ standard encryption.
 
 | Fact | Where it comes from | Answer |
 | --- | --- | --- |
-| The app talks to its server over https, and in release builds plain http only to a machine on the local network (iOS) or to this device | `mobile/app.config.ts`: release builds set `NSAllowsArbitraryLoads: false` with `NSAllowsLocalNetworking: true`; Android sets `usesCleartextTraffic: false` and a network security config that allows `localhost`, `127.0.0.1` and `10.0.2.2` (`mobile/plugins/with-network-security-config.js`) | |
+| The app talks to its server over https. In release builds it also speaks plain http to a server on this device, and on iOS to a server on the local network by its `.local` name | `mobile/app.config.ts`: release builds set `NSAllowsArbitraryLoads: false` with `NSAllowsLocalNetworking: true`; Android sets `usesCleartextTraffic: false` and a network security config that allows `localhost`, `127.0.0.1` and `10.0.2.2` (`mobile/plugins/with-network-security-config.js`), so it refuses a `.local` host. The connect screen takes `http://` for those hosts and any `.local` name (`mobile/src/lib/server-url.ts`) | |
 | The app implements no cipher of its own | `mobile/src` imports no cryptography beyond `expo-crypto`, which computes a SHA-256 hash for the OAuth PKCE challenge and stores nothing (`mobile/src/session/pkce.ts`) | |
 | No key management in the app | The session token is kept in `expo-secure-store` (`mobile/src/session`), which is the platform keychain | |
 | The question is left to a person | `mobile/README.md`, "Set up once" step 14: `ITSAppUsesNonExemptEncryption` is deliberately unset, because the answer is a legal statement about the app and every library it links | |

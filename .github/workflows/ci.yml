@@ -181,7 +181,10 @@ jobs:
         run: pnpm --filter mobile store:check
 
       - name: Prove the images come from the sources
-        run: pnpm --filter mobile assets:render && git diff --exit-code
+        run: |
+          pnpm --filter mobile assets:render
+          pnpm --filter mobile store:compose
+          git diff --exit-code
 
   web-build:
     name: Build web

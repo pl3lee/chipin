@@ -3,6 +3,7 @@ import type { LoaderFunctionArgs } from "react-router"
 import { data, Link, redirect, useLoaderData } from "react-router"
 
 import { AppleSignInButton } from "~/components/apple-sign-in-button"
+import { BrandMark } from "~/components/brand-mark"
 import { Money } from "~/components/money"
 import { buttonVariants } from "~/components/ui/button"
 import { LegalLinks } from "~/features/legal/legal-links"
@@ -117,7 +118,7 @@ export default function Home() {
         <header className="flex items-center justify-between">
           <a className="flex items-center gap-2.5" href="/">
             <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
-              <Sparkles className="size-4" />
+              <BrandMark className="h-5" />
             </span>
             <span className="font-heading font-semibold text-[1.35rem] tracking-tight">
               ChipIn

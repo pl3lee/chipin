@@ -5,9 +5,9 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import {
-  APP_STORE_SCREENSHOT_LIMITS,
-  APP_STORE_SCREENSHOT_SETS,
   SCREENSHOT_LIMITS,
+  SCREENSHOT_SETS,
+  SHOTS,
   TARGETS,
 } from "./image-targets.mjs"
 import { pngInfo, readPng } from "./png.mjs"
@@ -19,8 +19,6 @@ const failures = []
 const fail = (message) => {
   failures.push(message)
 }
-
-const sizes = (list) => list.map(([width, height]) => `${width}x${height}`)
 
 const pngFiles = (dir) =>
   existsSync(dir)
@@ -156,39 +154,34 @@ for (const name of screenshots) {
   }
 }
 
-const iphoneRoot = join(appDir, "store/ios")
+const expectedNames = SHOTS.map((shot) => shot.file).join(", ")
 
-if (existsSync(iphoneRoot)) {
-  for (const name of pngFiles(iphoneRoot)) {
-    fail(
-      `store/ios/${name} sits outside the size folders, and Apple asks for one folder per display size`
-    )
-  }
-
-  for (const set of APP_STORE_SCREENSHOT_SETS) {
-    const dir = join(appDir, set.dir)
-    const files = pngFiles(dir)
+for (const set of SCREENSHOT_SETS) {
+  for (const output of set.outputs) {
+    const dir = join(appDir, output.dir)
+    const names = pngFiles(dir)
     if (
-      files.length < APP_STORE_SCREENSHOT_LIMITS.min ||
-      files.length > APP_STORE_SCREENSHOT_LIMITS.max
+      set.optional &&
+      names.length === 0 &&
+      pngFiles(join(appDir, set.raw)).length === 0
     ) {
+      continue
+    }
+    if (names.join(", ") !== expectedNames) {
       fail(
-        `${set.dir} holds ${files.length} PNG files, and the App Store takes ${APP_STORE_SCREENSHOT_LIMITS.min} to ${APP_STORE_SCREENSHOT_LIMITS.max} per size`
+        `${output.dir} holds ${names.join(", ") || "nothing"}, and it must hold ${expectedNames}; run pnpm --filter mobile store:compose`
       )
     }
-    for (const name of files) {
+    for (const name of names) {
       const info = pngInfo(readFileSync(join(dir, name)))
-      const accepted = set.sizes.some(
-        ([width, height]) => info.width === width && info.height === height
-      )
-      if (!accepted) {
+      if (info.width !== output.width || info.height !== output.height) {
         fail(
-          `${set.dir}/${name} is ${info.width}x${info.height}, and this folder takes ${sizes(set.sizes).join(", ")}`
+          `${output.dir}/${name} is ${info.width}x${info.height}, and it must be ${output.width}x${output.height}`
         )
       }
       if (info.alpha) {
         fail(
-          `${set.dir}/${name} has an alpha channel, and a store screenshot must be opaque`
+          `${output.dir}/${name} has an alpha channel, and a store screenshot must be opaque`
         )
       }
     }

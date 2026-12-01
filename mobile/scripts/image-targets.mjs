@@ -2,7 +2,6 @@
 // "Images can't include alpha channels or transparencies" for the App Store,
 // and Google Play asks for a 24-bit feature graphic:
 // https://support.google.com/googleplay/android-developer/answer/1078870
-// alpha "opaque" keeps the channel Play asks for and proves every pixel is solid.
 export const TARGETS = [
   {
     alpha: "none",
@@ -83,28 +82,43 @@ export const SCREENSHOT_LIMITS = {
   minSide: 320,
 }
 
-// https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/
-export const APP_STORE_SCREENSHOT_SETS = [
-  {
-    dir: "store/ios/medium",
-    sizes: [
-      [1206, 2622],
-      [1179, 2556],
-    ],
-  },
-  {
-    dir: "store/ios/large",
-    sizes: [
-      [1320, 2868],
-      [1290, 2796],
-      [1260, 2736],
-      [1284, 2778],
-      [1242, 2688],
-    ],
-  },
+export const SHOTS = [
+  { caption: "See who owes whom", file: "01-home.png" },
+  { caption: "Bills in one place", file: "02-group.png" },
+  { caption: "Split it your way", file: "03-split.png" },
+  { caption: "Mix currencies", file: "04-currency.png" },
+  { caption: "Record it when you pay", file: "05-settle-up.png" },
 ]
 
-export const APP_STORE_SCREENSHOT_LIMITS = {
-  max: 10,
-  min: 1,
-}
+// https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/
+const IPHONE_SIZES = [
+  [1179, 2556],
+  [1206, 2622],
+  [1242, 2688],
+  [1260, 2736],
+  [1284, 2778],
+  [1290, 2796],
+  [1320, 2868],
+]
+
+// Play's large-format placements take 9:16 portrait screenshots only:
+// https://support.google.com/googleplay/android-developer/answer/9866151
+export const SCREENSHOT_SETS = [
+  {
+    optional: false,
+    outputs: [
+      { dir: "store/android", height: 2560, panel: "bleed", width: 1440 },
+    ],
+    raw: "store/raw/android",
+    rawSizes: [[1440, 3120]],
+  },
+  {
+    optional: true,
+    outputs: [
+      { dir: "store/ios/medium", height: 2622, panel: "whole", width: 1206 },
+      { dir: "store/ios/large", height: 2868, panel: "whole", width: 1320 },
+    ],
+    raw: "store/raw/ios",
+    rawSizes: IPHONE_SIZES,
+  },
+]

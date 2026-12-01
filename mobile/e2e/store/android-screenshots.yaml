@@ -66,61 +66,12 @@ tags: [store]
     env:
       NAME: "Kyoto trip"
       VALUE: "You owe [$]173[.]34"
-- waitForAnimationToEnd
-- takeScreenshot: 04-group-kyoto
 - tapOn: "All time"
-- waitForAnimationToEnd
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Converted to USD(, .*)?"
-- waitForAnimationToEnd
-- takeScreenshot: 04-kyoto-scrolled
-- tapOn: "Converted to USD(, .*)?"
 - extendedWaitUntil:
-    visible: "Undo conversion"
+    visible: "Spent .*"
     timeout: 45000
 - waitForAnimationToEnd
-- takeScreenshot: 04-conversion
-- runFlow: ../subflows/back.yaml
-- runFlow:
-    file: ../subflows/top.yaml
-    env:
-      TARGET: "More group actions"
-- tapOn: "More group actions"
-- tapOn: "Balances & totals"
-- extendedWaitUntil:
-    visible: "Record.*|Balances & totals"
-    timeout: 45000
-- waitForAnimationToEnd
-- takeScreenshot: 04-balances
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "All time"
-- tapOn: "All time"
-- waitForAnimationToEnd
-- takeScreenshot: 04-totals
-- runFlow: ../subflows/back.yaml
-- waitForAnimationToEnd
-- runFlow: ../subflows/back.yaml
-- runFlow:
-    file: ../subflows/open-group.yaml
-    env:
-      NAME: "Sunday suppers"
-      VALUE: "You owe [$]193[.]62"
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Tasting menu"
-- tapOn: "Tasting menu"
-- extendedWaitUntil:
-    visible: "Chef's menu"
-    timeout: 45000
-- waitForAnimationToEnd
-- takeScreenshot: 04-items
-- runFlow: ../subflows/back.yaml
-- waitForAnimationToEnd
+- takeScreenshot: 04-currency
 - runFlow: ../subflows/back.yaml
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
