@@ -344,16 +344,21 @@ docker compose run --rm api review-account reset --yes  # deletes what the plan 
 ```
 
 `reset` prints what it would delete first: the groups, the direct expenses, the direct
-conversions, the placeholder people it owns and how many activities it clears. It deletes only
-groups where the review person is the only person who has ever signed in and is or was on a
-record, and only direct rows whose other people are all their own placeholders. A group or a
-direct row shared with a real person, or a placeholder another person is friends with, stops the
-whole reset before it deletes anything: it names what blocked it, exits non-zero and leaves the
-database untouched. If a row changes under it while it works, it rolls back and exits non-zero
-rather than delete half. The command has no flag for an email or a user ID; it finds the person
-through the review identity only, and it does its work in one transaction. Both commands are in
-the production API image, so `docker compose run` needs no extra tooling, and the reviewer's
-password stays in `.env.api` as a hash.
+conversions, the placeholder people it owns, how many activities it clears, API keys, agent
+registrations and receipt files. It deletes only groups where the review person is the only
+person who has ever signed in and is or was on a record, and only direct rows whose other people
+are all their own placeholders. A group or a direct row shared with a real person, a placeholder
+another person is friends with, or any row the command cannot reach leaves the reset refusing
+before it deletes anything: it names what blocked it, exits non-zero and leaves the database
+untouched. Rows that were already soft deleted, archived or stopped count too: the review person's
+undone conversions, deleted expenses and comments, archived groups and stopped schedules go with
+the rest. It deletes the row references in the transaction and the receipt files once it commits,
+as deleting a person does. Sessions are kept, so the reviewer stays signed in if they are looking
+at the app. If a row changes under it while it works, it rolls back and exits non-zero rather than
+delete half. The command has no flag for an email or a user ID; it finds the person through the
+review identity only, and it does its work in one transaction. Both commands are in the production
+API image, so `docker compose run` needs no extra tooling, and the reviewer's password stays
+in `.env.api` as a hash.
 
 Sign-in attempts are counted for the server, not for the address: ten wrong passwords in fifteen
 minutes answer 429 for the review sign-in to everyone until the window clears. With a single
