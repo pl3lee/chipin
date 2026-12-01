@@ -84,6 +84,21 @@ describe("checkServer", () => {
     })
   })
 
+  it("keeps a sign-in provider this build does not know", async () => {
+    const result = await checkServer("https://chipin.example.com", {
+      fetchImpl: respondWith(
+        info({ auth_providers: ["google", "review", "carrier-pigeon"] })
+      ),
+    })
+
+    expect(result).toEqual({
+      apiVersion: 1,
+      authProviders: ["google", "review", "carrier-pigeon"],
+      signupMode: "open",
+      status: "ok",
+    })
+  })
+
   it("reports an invite-only server", async () => {
     const result = await checkServer("https://chipin.example.com", {
       fetchImpl: respondWith(info({ signup_mode: "invited" })),
