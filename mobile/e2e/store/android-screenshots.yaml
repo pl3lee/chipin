@@ -1,0 +1,83 @@
+appId: app.chipin.mobile
+name: Google Play screenshots from the seeded ledger
+tags: [store]
+---
+# The five phone pictures the Play listing needs. Run it through store/run.sh,
+# which clears the status bar and sets the light appearance first; a normal
+# suite run never picks this file up, because it lives outside flows/.
+- runFlow: ../subflows/boot.yaml
+
+# Opening the feed marks it read, so no picture carries an unread badge on the
+# Activity tab.
+- tapOn: "([\uE000-\uF8FF], Activity(, .*)?|Activity, tab.*)"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 45000
+- tapOn:
+    text: "Mark all read"
+    optional: true
+- waitForAnimationToEnd
+- tapOn: "([\uE000-\uF8FF], Home(, .*)?|Home, tab.*)"
+- extendedWaitUntil:
+    visible: "Overall, you owe [$]741[.]86"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 01-home
+
+# A group with its balances, then the expense editor with a split open.
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Lisbon trip"
+      VALUE: "You are owed €127[.]73"
+- waitForAnimationToEnd
+- takeScreenshot: 02-group
+
+- runFlow:
+    file: ../subflows/start-expense.yaml
+    env:
+      TITLE: "Taberna dinner"
+- tapOn: "Amount in EUR"
+- inputText: "100"
+- pressKey: Enter
+- tapOn: "\\s*equally"
+- extendedWaitUntil:
+    visible: "Equally"
+    timeout: 30000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Split equally between 5 people"
+- hideKeyboard
+- waitForAnimationToEnd
+- takeScreenshot: 03-expense-editor
+
+# Closing the sheet leaves the ledger untouched.
+- back
+- waitForAnimationToEnd
+
+# Settle up, from the suggestion on Home.
+- tapOn: "([\uE000-\uF8FF], Home(, .*)?|Home, tab.*)"
+- extendedWaitUntil:
+    visible: "Overall, you owe [$]741[.]86"
+    timeout: 45000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Settle up with Alex Chen"
+- tapOn: "Settle up with Alex Chen"
+- extendedWaitUntil:
+    visible: "Record a manual payment"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 04-settle-up
+- back
+- waitForAnimationToEnd
+
+# The activity feed, which the first step left read.
+- tapOn: "([\uE000-\uF8FF], Activity(, .*)?|Activity, tab.*)"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 05-activity

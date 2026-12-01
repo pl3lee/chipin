@@ -8,6 +8,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "api:generate": "orval --config ./orval.config.ts",
+    "assets:render": "node scripts/render-icons.mjs",
+    "store:check": "node scripts/check-store-assets.mjs && node scripts/check-store-listing.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "pnpm run typecheck && biome ci .",
     "format": "biome check --write --unsafe .",
@@ -49,6 +51,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.4.12",
     "@expo/repack-app": "0.10.4",
+    "@resvg/resvg-js": "2.6.2",
     "@types/node": "^22.20.7",
     "@types/react": "~19.3.0",
     "orval": "^7.16.1",

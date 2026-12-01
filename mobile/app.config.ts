@@ -56,9 +56,17 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     orientation: "portrait",
     scheme: "chipin",
     userInterfaceStyle: "automatic",
+    // The same receipt mark on every surface. The light image is opaque and
+    // full-bleed because the App Store rejects an icon with an alpha channel and
+    // draws the rounded corners itself; see assets/src and scripts/render-icons.mjs.
     icon: "./assets/icon.png",
     ios: {
       bundleIdentifier: "app.chipin.mobile",
+      icon: {
+        light: "./assets/icon.png",
+        dark: "./assets/icon-dark.png",
+        tinted: "./assets/icon-tinted.png",
+      },
       infoPlist: {
         // A release build only opens TLS connections, plus plain http to the
         // local network for a server on this device. Expo Go brings its own
@@ -74,13 +82,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
       // Sign in with Apple needs the entitlement the plugin adds, and the flag
       // that tells iOS the app offers it.
-      supportsTablet: true,
+      // No iPad in version 1: nobody has checked the layouts on one, and Apple
+      // lets an app add iPad later but never remove it (store/README.md).
+      supportsTablet: false,
       usesAppleSignIn: true,
     },
     android: {
       adaptiveIcon: {
         backgroundColor: "#F7F2E8",
-        foregroundImage: "./assets/splash-icon.png",
+        foregroundImage: "./assets/android-foreground.png",
+        monochromeImage: "./assets/android-monochrome.png",
       },
       package: "app.chipin.mobile",
       predictiveBackGestureEnabled: false,
@@ -110,6 +121,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           backgroundColor: "#F7F2E8",
           dark: {
             backgroundColor: "#171512",
+            image: "./assets/splash-icon-dark.png",
           },
           image: "./assets/splash-icon.png",
           imageWidth: 180,
