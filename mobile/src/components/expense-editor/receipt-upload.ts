@@ -15,8 +15,6 @@ const parseBody = (body: string): unknown => {
 
 // expo-file-system uploads the picked file natively; the generated multipart
 // helper only types web Blobs.
-// On iOS, expo-file-system 58 creates its default background session off the
-// main thread, which stops the app.
 export const uploadReceiptFile = async (
   expenseId: string,
   receipt: EditorReceipt
@@ -42,6 +40,8 @@ export const uploadReceiptFile = async (
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       httpMethod: "PUT",
       mimeType: receipt.mimeType,
+      // On iOS, expo-file-system 58 creates its default background session off the
+      // main thread, which stops the app.
       sessionType: "foreground",
       uploadType: UploadType.MULTIPART,
     }

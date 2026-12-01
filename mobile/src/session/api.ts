@@ -208,16 +208,15 @@ const extractBearerToken = (value: string | null): string | null => {
 }
 
 // Local development servers authenticate anonymous requests as the stand-in
-// dev person and return the session in the response header. iOS drops that
-// header when a cached response is replayed, so this call never uses the cache.
+// dev person and return the session in the response header.
 export const fetchLocalBypassToken = async (
   origin: string
 ): Promise<string> => {
   const result = await fetchWithTimeout(`${origin}/v1/me`, {
     // No cookie: the token arrives in the Authorization response header, which
-    // the server only sends to a request it did not already know, and no cache:
-    // a replayed response carries no Authorization header on iOS.
+    // the server only sends to a request it did not already know.
     credentials: "omit",
+    // On iOS a replayed response carries no Authorization header.
     cache: "no-store",
     headers: { Accept: "application/json", "Cache-Control": "no-cache" },
   })
