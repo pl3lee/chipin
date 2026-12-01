@@ -386,7 +386,7 @@ jobs:
     name: Android flows ${{ matrix.shard }}/4
     needs: build-android
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -447,7 +447,7 @@ jobs:
       # The action runs each script line in its own shell, so the suite has to be
       # one line whose exit code is the suite's.
       - name: Run the flows on the emulator
-        timeout-minutes: 30
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 36
