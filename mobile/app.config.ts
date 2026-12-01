@@ -1,11 +1,21 @@
 import type { ConfigContext, ExpoConfig } from "expo/config"
 
+import packageJson from "./package.json"
+
 // The one input that decides what a build may do over the network and which
 // server it starts on. EAS sets it per profile in eas.json; a local run stays a
 // development build.
 type BuildKind = "development" | "preview" | "production"
 
 const OFFICIAL_SERVER_URL = "https://getchipin.app"
+
+// EAS resolves this file again on its builder, without the runner's
+// environment, so the build profile carries these as EAS environment variables.
+const readOptionalEnv = (value: string | undefined): string | null => {
+  const trimmed = value?.trim() ?? ""
+
+  return trimmed === "" ? null : trimmed
+}
 
 const readBuildKind = (value: string | undefined): BuildKind => {
   if (value === "preview" || value === "production") {
@@ -34,12 +44,15 @@ const readDefaultServerUrl = (buildKind: BuildKind): string => {
 export default ({ config }: ConfigContext): ExpoConfig => {
   const buildKind = readBuildKind(process.env.APP_VARIANT)
   const release = buildKind !== "development"
+  const owner = readOptionalEnv(process.env.EXPO_OWNER)
+  const projectId = readOptionalEnv(process.env.EAS_PROJECT_ID)
 
   return {
     ...config,
     name: "ChipIn",
     slug: "chipin",
-    version: "0.1.0",
+    version: packageJson.version,
+    ...(owner === null ? {} : { owner }),
     orientation: "portrait",
     scheme: "chipin",
     userInterfaceStyle: "automatic",
@@ -106,6 +119,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ],
     extra: {
       ...config.extra,
+      ...(projectId === null ? {} : { eas: { projectId } }),
       buildKind,
       defaultServerUrl: readDefaultServerUrl(buildKind),
     },
