@@ -4,7 +4,11 @@ package auth_test
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -113,7 +117,6 @@ func TestReviewSignIn_RefusesAWrongEmailAndAWrongPasswordTheSameWay(t *testing.T
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	require.Empty(t, cmp.Diff(expected, noPerson))
 
-	// The refusals never made a person.
 	var count int
 	require.NoError(t, server.Pool().QueryRow(context.Background(), "SELECT count(*) FROM users WHERE email = $1", reviewITEmail).Scan(&count))
 	require.Zero(t, count)
@@ -155,7 +158,6 @@ func TestReviewSignIn_StopsAfterTenFailedAttempts(t *testing.T) {
 		require.Equal(t, http.StatusUnauthorized, resp.StatusCode, "attempt %d", attempt)
 	}
 
-	// The right password is refused too until the window ends.
 	var limited sharedapi.ErrorModel
 	resp := server.RequestJSON(t, nil, http.MethodPost, "/v1/auth/review/session", authapi.ReviewSessionRequestBody{
 		Email: reviewITEmail, Password: reviewITPassword,
@@ -176,6 +178,68 @@ func TestReviewSignIn_StopsAfterTenFailedAttempts(t *testing.T) {
 	}, &body)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.NotEmpty(t, body.SessionToken)
+}
+
+func TestReviewSignIn_AParallelBurstOfWrongPasswordsStopsAtTheWindow(t *testing.T) {
+	t.Parallel()
+
+	server := newReviewServer(t)
+	ensureReviewPerson(t, server)
+
+	const (
+		attempts = 50
+		window   = 10
+	)
+	statuses := make([]int, attempts)
+	var wait sync.WaitGroup
+	for i := range attempts {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+
+			body := strings.NewReader(fmt.Sprintf(`{"email":%q,"password":"wrong password"}`, reviewITEmail))
+			resp, err := http.Post(server.URL()+"/v1/auth/review/session", "application/json", body)
+			if err != nil {
+				statuses[i] = 0
+				return
+			}
+			defer func() { _ = resp.Body.Close() }()
+			_, _ = io.Copy(io.Discard, resp.Body)
+			statuses[i] = resp.StatusCode
+		}()
+	}
+	wait.Wait()
+
+	unauthorized, limited := 0, 0
+	for _, status := range statuses {
+		switch status {
+		case http.StatusUnauthorized:
+			unauthorized++
+		case http.StatusTooManyRequests:
+			limited++
+		}
+	}
+	require.Equal(t, window, unauthorized)
+	require.Equal(t, attempts-window, limited)
+	require.Positive(t, server.RedisTTL("review_sign_in:failures"))
+}
+
+func TestReviewSignIn_RefusesAPasswordLongerThanBcryptReads(t *testing.T) {
+	t.Parallel()
+
+	longPassword := strings.Repeat("a", 72) + " and then some"
+	hash, err := bcrypt.GenerateFromPassword([]byte(longPassword[:72]), 12)
+	require.NoError(t, err)
+
+	server := apitest.NewServer(t, apitest.WithReviewAccount(reviewITEmail, string(hash)))
+	ensureReviewPerson(t, server)
+
+	var body sharedapi.ErrorModel
+	resp := server.RequestJSON(t, nil, http.MethodPost, "/v1/auth/review/session", authapi.ReviewSessionRequestBody{
+		Email: reviewITEmail, Password: longPassword,
+	}, &body)
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	require.Equal(t, sharedapi.ErrorKeyInvalidCredentials, body.Key)
 }
 
 func TestReviewSignIn_RefusesWhenTheAttemptCounterIsDown(t *testing.T) {
@@ -223,15 +287,12 @@ func TestReviewSignIn_RefusesAfterThePersonDeletedTheirAccount(t *testing.T) {
 		Status: http.StatusUnauthorized, Title: "Unauthorized", Detail: "invalid email or password", Key: sharedapi.ErrorKeyInvalidCredentials,
 	}, body))
 
-	// The command makes a new person after a deletion.
 	replacement := ensureReviewPerson(t, server)
 	require.NotEqual(t, person.ID, replacement.ID)
 	require.Equal(t, reviewITEmail, replacement.Email)
 }
 
-// googlePerson signs a person in through the Google test route. Unlike
-// NewAuthenticatedClient it does not expect the address to be kept, which is
-// the point of the review address being taken.
+// googlePerson signs a person in through the Google test route.
 func googlePerson(t *testing.T, server *apitest.Server, email string) apitest.TestSessionResponseBody {
 	t.Helper()
 
@@ -257,8 +318,7 @@ func TestGoogleSignIn_DoesNotClaimTheReviewPerson(t *testing.T) {
 	var me meapi.MeResponseBody
 	resp := server.RequestJSON(t, nil, http.MethodGet, "/v1/me", nil, &me, apitest.WithHeader("Authorization", "Bearer "+other.SessionToken))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	// The address belongs to the review person, so the new Google person keeps
-	// none of it: no link, no claim.
+
 	require.Nil(t, me.Email)
 
 	var body authapi.ReviewSessionResponseBody

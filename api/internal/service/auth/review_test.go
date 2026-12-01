@@ -43,8 +43,8 @@ func newReviewService(t *testing.T, account ReviewAccount) (*ReviewSignInService
 	return service, signInRepository, userRepository, sessionRepository, limiter
 }
 
-func expectAttempt(limiter *ReviewAttemptLimiterMock) {
-	limiter.EXPECT().Blocked(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit)).Return(false, nil)
+func expectReservedAttempt(limiter *ReviewAttemptLimiterMock) {
+	limiter.EXPECT().Reserve(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit), reviewAttemptWindow).Return(true, nil)
 }
 
 func TestReviewSignInServiceLoginRefusesBadCredentials(t *testing.T) {
@@ -95,8 +95,7 @@ func TestReviewSignInServiceLoginRefusesBadCredentials(t *testing.T) {
 			t.Parallel()
 
 			service, signIn, users, _, limiter := newReviewService(t, reviewAccount(t))
-			expectAttempt(limiter)
-			limiter.EXPECT().Record(mock.Anything, reviewAttemptKey, reviewAttemptWindow).Return(nil)
+			expectReservedAttempt(limiter)
 			test.setup(signIn, users)
 
 			_, err := service.Login(context.Background(), test.input)
@@ -110,7 +109,8 @@ func TestReviewSignInServiceLoginSignsInTheReviewPerson(t *testing.T) {
 
 	person := domainuser.User{ID: uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000001"), HasIdentity: true, Email: reviewEmail}
 	service, signIn, users, sessions, limiter := newReviewService(t, reviewAccount(t))
-	expectAttempt(limiter)
+	expectReservedAttempt(limiter)
+	limiter.EXPECT().Release(mock.Anything, reviewAttemptKey).Return(nil)
 	signIn.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(person, nil)
 	users.EXPECT().GetUserByEmail(mock.Anything, domainuser.User{Email: reviewEmail}).Return(person, nil)
 	sessions.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) {
@@ -124,31 +124,25 @@ func TestReviewSignInServiceLoginSignsInTheReviewPerson(t *testing.T) {
 	require.Equal(t, person.ID, out.Session.UserID)
 }
 
-func TestReviewSignInServiceLoginCutsThePasswordAtBcryptLimit(t *testing.T) {
+func TestReviewSignInServiceLoginRefusesAPasswordLongerThanBcryptReads(t *testing.T) {
 	t.Parallel()
 
 	longPassword := strings.Repeat("a", maxPasswordBytes) + " and then some"
 	hash, err := bcrypt.GenerateFromPassword([]byte(longPassword[:maxPasswordBytes]), 12)
 	require.NoError(t, err)
 
-	person := domainuser.User{ID: uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000001"), HasIdentity: true, Email: reviewEmail}
-	service, signIn, users, sessions, limiter := newReviewService(t, ReviewAccount{Email: reviewEmail, PasswordHash: string(hash)})
-	expectAttempt(limiter)
-	signIn.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(person, nil)
-	users.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).Return(person, nil)
-	sessions.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) {
-		return input, nil
-	})
+	service, _, _, _, limiter := newReviewService(t, ReviewAccount{Email: reviewEmail, PasswordHash: string(hash)})
+	expectReservedAttempt(limiter)
 
 	_, err = service.Login(context.Background(), ReviewSignInInput{Email: reviewEmail, Password: longPassword})
-	require.NoError(t, err)
+	require.ErrorIs(t, err, ErrReviewSignInInvalidCredentials)
 }
 
 func TestReviewSignInServiceLoginRefusesWhileTheWindowIsSpent(t *testing.T) {
 	t.Parallel()
 
 	service, _, _, _, limiter := newReviewService(t, reviewAccount(t))
-	limiter.EXPECT().Blocked(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit)).Return(true, nil)
+	limiter.EXPECT().Reserve(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit), reviewAttemptWindow).Return(false, nil)
 
 	_, err := service.Login(context.Background(), ReviewSignInInput{Email: reviewEmail, Password: reviewPassword})
 	require.ErrorIs(t, err, ErrReviewSignInRateLimited)
@@ -158,7 +152,7 @@ func TestReviewSignInServiceLoginRefusesWhenTheCounterIsUnavailable(t *testing.T
 	t.Parallel()
 
 	service, _, _, _, limiter := newReviewService(t, reviewAccount(t))
-	limiter.EXPECT().Blocked(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit)).Return(false, errors.New("redis down"))
+	limiter.EXPECT().Reserve(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit), reviewAttemptWindow).Return(false, errors.New("redis down"))
 
 	_, err := service.Login(context.Background(), ReviewSignInInput{Email: reviewEmail, Password: reviewPassword})
 	require.Error(t, err)
@@ -166,14 +160,19 @@ func TestReviewSignInServiceLoginRefusesWhenTheCounterIsUnavailable(t *testing.T
 	require.NotErrorIs(t, err, ErrReviewSignInRateLimited)
 }
 
-func TestReviewSignInServiceLoginRefusesWhenAFailureCannotBeRecorded(t *testing.T) {
+func TestReviewSignInServiceLoginRefusesWhenTheSlotCannotBeGivenBack(t *testing.T) {
 	t.Parallel()
 
-	service, _, _, _, limiter := newReviewService(t, reviewAccount(t))
-	expectAttempt(limiter)
-	limiter.EXPECT().Record(mock.Anything, reviewAttemptKey, reviewAttemptWindow).Return(errors.New("redis down"))
+	person := domainuser.User{ID: uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000001"), HasIdentity: true, Email: reviewEmail}
+	service, signIn, users, sessions, limiter := newReviewService(t, reviewAccount(t))
+	expectReservedAttempt(limiter)
+	limiter.EXPECT().Release(mock.Anything, reviewAttemptKey).Return(errors.New("redis down"))
+	signIn.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(person, nil)
+	users.EXPECT().GetUserByEmail(mock.Anything, mock.Anything).Return(person, nil)
+	sessions.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) {
+		return input, nil
+	})
 
-	_, err := service.Login(context.Background(), ReviewSignInInput{Email: reviewEmail, Password: "wrong"})
+	_, err := service.Login(context.Background(), ReviewSignInInput{Email: reviewEmail, Password: reviewPassword})
 	require.Error(t, err)
-	require.NotErrorIs(t, err, ErrReviewSignInInvalidCredentials)
 }

@@ -78,6 +78,16 @@ func (s *Server) AdvanceRedis(ahead time.Duration) {
 	s.miniRedis.FastForward(ahead)
 }
 
+// RedisTTL reports the time to live of a key the server keeps in Redis.
+func (s *Server) RedisTTL(key string) time.Duration {
+	return s.miniRedis.TTL(key)
+}
+
+// URL is the server's base address.
+func (s *Server) URL() string {
+	return s.url
+}
+
 type ServerOptions struct {
 	Apple                     AppleOptions
 	LocalAuthBypass           bool

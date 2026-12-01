@@ -9,9 +9,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// FailureCounter counts failed attempts in a fixed window and lets a route ask
-// before it does any work whether the window is spent. The route records only
-// failures, so a correct attempt never counts against the caller.
+// FailureCounter reserves failed attempts in a fixed window.
 type FailureCounter struct {
 	client redis.Cmdable
 }
@@ -20,31 +18,33 @@ func NewFailureCounter(client redis.Cmdable) *FailureCounter {
 	return &FailureCounter{client: client}
 }
 
-// Blocked reports whether the window already holds limit failures. A missing
-// counter is unblocked.
-func (c *FailureCounter) Blocked(ctx context.Context, key string, limit int64) (bool, error) {
-	count, err := c.client.Get(ctx, key).Int64()
-	if errors.Is(err, redis.Nil) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("read failed attempt counter: %w", err)
+// Reserve takes one slot of the window and reports whether it was free.
+func (c *FailureCounter) Reserve(ctx context.Context, key string, limit int64, window time.Duration) (bool, error) {
+	pipe := c.client.TxPipeline()
+	pipe.SetNX(ctx, key, 0, window)
+	count := pipe.Incr(ctx, key)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return false, fmt.Errorf("reserve failed attempt: %w", err)
 	}
 
-	return count >= limit, nil
+	if count.Val() <= 1 {
+		if err := c.client.Expire(ctx, key, window).Err(); err != nil {
+			return false, fmt.Errorf("start failed attempt window: %w", err)
+		}
+	}
+
+	return count.Val() <= limit, nil
 }
 
-// Record counts one failure. The first failure in a window starts it; the
-// window then runs from that failure to its end.
-func (c *FailureCounter) Record(ctx context.Context, key string, window time.Duration) error {
-	count, err := c.client.Incr(ctx, key).Result()
-	if err != nil {
-		return fmt.Errorf("increment failed attempt counter: %w", err)
+// Release gives a slot back.
+func (c *FailureCounter) Release(ctx context.Context, key string) error {
+	count, err := c.client.Decr(ctx, key).Result()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return fmt.Errorf("release failed attempt: %w", err)
 	}
-
-	if count == 1 {
-		if err := c.client.Expire(ctx, key, window).Err(); err != nil {
-			return fmt.Errorf("set failed attempt window: %w", err)
+	if count <= 0 {
+		if err := c.client.Del(ctx, key).Err(); err != nil {
+			return fmt.Errorf("clear failed attempt window: %w", err)
 		}
 	}
 

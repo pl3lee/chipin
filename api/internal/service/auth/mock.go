@@ -1482,46 +1482,104 @@ func (_m *ReviewAttemptLimiterMock) EXPECT() *ReviewAttemptLimiterMock_Expecter 
 	return &ReviewAttemptLimiterMock_Expecter{mock: &_m.Mock}
 }
 
-// Blocked provides a mock function for the type ReviewAttemptLimiterMock
-func (_mock *ReviewAttemptLimiterMock) Blocked(ctx context.Context, key string, limit int64) (bool, error) {
-	ret := _mock.Called(ctx, key, limit)
+// Release provides a mock function for the type ReviewAttemptLimiterMock
+func (_mock *ReviewAttemptLimiterMock) Release(ctx context.Context, key string) error {
+	ret := _mock.Called(ctx, key)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Blocked")
+		panic("no return value specified for Release")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, key)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// ReviewAttemptLimiterMock_Release_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Release'
+type ReviewAttemptLimiterMock_Release_Call struct {
+	*mock.Call
+}
+
+// Release is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+func (_e *ReviewAttemptLimiterMock_Expecter) Release(ctx any, key any) *ReviewAttemptLimiterMock_Release_Call {
+	return &ReviewAttemptLimiterMock_Release_Call{Call: _e.mock.On("Release", ctx, key)}
+}
+
+func (_c *ReviewAttemptLimiterMock_Release_Call) Run(run func(ctx context.Context, key string)) *ReviewAttemptLimiterMock_Release_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *ReviewAttemptLimiterMock_Release_Call) Return(err error) *ReviewAttemptLimiterMock_Release_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *ReviewAttemptLimiterMock_Release_Call) RunAndReturn(run func(ctx context.Context, key string) error) *ReviewAttemptLimiterMock_Release_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Reserve provides a mock function for the type ReviewAttemptLimiterMock
+func (_mock *ReviewAttemptLimiterMock) Reserve(ctx context.Context, key string, limit int64, window time.Duration) (bool, error) {
+	ret := _mock.Called(ctx, key, limit, window)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Reserve")
 	}
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) (bool, error)); ok {
-		return returnFunc(ctx, key, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64, time.Duration) (bool, error)); ok {
+		return returnFunc(ctx, key, limit, window)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) bool); ok {
-		r0 = returnFunc(ctx, key, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64, time.Duration) bool); ok {
+		r0 = returnFunc(ctx, key, limit, window)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int64) error); ok {
-		r1 = returnFunc(ctx, key, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int64, time.Duration) error); ok {
+		r1 = returnFunc(ctx, key, limit, window)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// ReviewAttemptLimiterMock_Blocked_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Blocked'
-type ReviewAttemptLimiterMock_Blocked_Call struct {
+// ReviewAttemptLimiterMock_Reserve_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Reserve'
+type ReviewAttemptLimiterMock_Reserve_Call struct {
 	*mock.Call
 }
 
-// Blocked is a helper method to define mock.On call
+// Reserve is a helper method to define mock.On call
 //   - ctx context.Context
 //   - key string
 //   - limit int64
-func (_e *ReviewAttemptLimiterMock_Expecter) Blocked(ctx any, key any, limit any) *ReviewAttemptLimiterMock_Blocked_Call {
-	return &ReviewAttemptLimiterMock_Blocked_Call{Call: _e.mock.On("Blocked", ctx, key, limit)}
+//   - window time.Duration
+func (_e *ReviewAttemptLimiterMock_Expecter) Reserve(ctx any, key any, limit any, window any) *ReviewAttemptLimiterMock_Reserve_Call {
+	return &ReviewAttemptLimiterMock_Reserve_Call{Call: _e.mock.On("Reserve", ctx, key, limit, window)}
 }
 
-func (_c *ReviewAttemptLimiterMock_Blocked_Call) Run(run func(ctx context.Context, key string, limit int64)) *ReviewAttemptLimiterMock_Blocked_Call {
+func (_c *ReviewAttemptLimiterMock_Reserve_Call) Run(run func(ctx context.Context, key string, limit int64, window time.Duration)) *ReviewAttemptLimiterMock_Reserve_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1535,84 +1593,26 @@ func (_c *ReviewAttemptLimiterMock_Blocked_Call) Run(run func(ctx context.Contex
 		if args[2] != nil {
 			arg2 = args[2].(int64)
 		}
+		var arg3 time.Duration
+		if args[3] != nil {
+			arg3 = args[3].(time.Duration)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *ReviewAttemptLimiterMock_Blocked_Call) Return(b bool, err error) *ReviewAttemptLimiterMock_Blocked_Call {
+func (_c *ReviewAttemptLimiterMock_Reserve_Call) Return(b bool, err error) *ReviewAttemptLimiterMock_Reserve_Call {
 	_c.Call.Return(b, err)
 	return _c
 }
 
-func (_c *ReviewAttemptLimiterMock_Blocked_Call) RunAndReturn(run func(ctx context.Context, key string, limit int64) (bool, error)) *ReviewAttemptLimiterMock_Blocked_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// Record provides a mock function for the type ReviewAttemptLimiterMock
-func (_mock *ReviewAttemptLimiterMock) Record(ctx context.Context, key string, window time.Duration) error {
-	ret := _mock.Called(ctx, key, window)
-
-	if len(ret) == 0 {
-		panic("no return value specified for Record")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Duration) error); ok {
-		r0 = returnFunc(ctx, key, window)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// ReviewAttemptLimiterMock_Record_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Record'
-type ReviewAttemptLimiterMock_Record_Call struct {
-	*mock.Call
-}
-
-// Record is a helper method to define mock.On call
-//   - ctx context.Context
-//   - key string
-//   - window time.Duration
-func (_e *ReviewAttemptLimiterMock_Expecter) Record(ctx any, key any, window any) *ReviewAttemptLimiterMock_Record_Call {
-	return &ReviewAttemptLimiterMock_Record_Call{Call: _e.mock.On("Record", ctx, key, window)}
-}
-
-func (_c *ReviewAttemptLimiterMock_Record_Call) Run(run func(ctx context.Context, key string, window time.Duration)) *ReviewAttemptLimiterMock_Record_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 time.Duration
-		if args[2] != nil {
-			arg2 = args[2].(time.Duration)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *ReviewAttemptLimiterMock_Record_Call) Return(err error) *ReviewAttemptLimiterMock_Record_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *ReviewAttemptLimiterMock_Record_Call) RunAndReturn(run func(ctx context.Context, key string, window time.Duration) error) *ReviewAttemptLimiterMock_Record_Call {
+func (_c *ReviewAttemptLimiterMock_Reserve_Call) RunAndReturn(run func(ctx context.Context, key string, limit int64, window time.Duration) (bool, error)) *ReviewAttemptLimiterMock_Reserve_Call {
 	_c.Call.Return(run)
 	return _c
 }

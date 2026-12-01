@@ -129,9 +129,7 @@ func registerRoutes(api huma.API, h Handler) {
 	// needs to repeat, so the operation stays out of the generated clients.
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/callback", DefaultStatus: http.StatusSeeOther, Hidden: true}, h.appleCallback)
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/mobile", DefaultStatus: http.StatusOK}, h.appleMobileSignIn)
-	// The App Review password sign-in answers 404 on a server that was not
-	// started with the review account, so the route is registered always and
-	// checks the configuration in the handler.
+	// Registered always: the handler answers 404 without the review account.
 	huma.Post(api, "/v1/auth/review/session", h.reviewSession, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{"session_token": "chs_session_example"},
 	}))
@@ -226,8 +224,7 @@ func (h Handler) appleMobileSignIn(ctx context.Context, input *AppleMobileSignIn
 		slog.Warn("apple app sign-in failed", "error", err.Error())
 		return nil, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCredentials, "invalid apple sign-in")
 	default:
-		// A database or session-store failure is not a bad credential. Let the
-		// shared handler log it with the request context and return 500.
+		// A store failure is not a bad credential.
 		return nil, sharedapi.InternalError(ctx, err)
 	}
 

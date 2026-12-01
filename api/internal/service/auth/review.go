@@ -17,15 +17,13 @@ import (
 const (
 	reviewAttemptLimit  = 10
 	reviewAttemptWindow = 15 * time.Minute
-	// bcrypt hashes the first 72 bytes of a password and refuses a longer one,
-	// so the password is cut first: a long password is then a wrong password,
-	// not a server error.
+	// bcrypt reads 72 bytes and refuses more, so a longer password is cut and
+	// then refused.
 	maxPasswordBytes = 72
 )
 
-// reviewAttemptKey is the counter of failed review sign-ins. It names no
-// person and no address: the limit is per server, not per caller, because the
-// API sits behind proxies whose client address means nothing.
+// reviewAttemptKey counts failed review sign-ins for the whole server: it names
+// no person and no address.
 const reviewAttemptKey = "review_sign_in:failures"
 
 // ReviewAccount is the App Review credential this server was started with.
@@ -49,16 +47,14 @@ type ReviewSignInOutput struct {
 	SessionToken string
 }
 
-// ReviewAttemptLimiter counts failed review sign-ins for the whole server.
+// ReviewAttemptLimiter reserves failed review sign-in attempts.
 type ReviewAttemptLimiter interface {
-	Blocked(ctx context.Context, key string, limit int64) (bool, error)
-	Record(ctx context.Context, key string, window time.Duration) error
+	Reserve(ctx context.Context, key string, limit int64, window time.Duration) (bool, error)
+	Release(ctx context.Context, key string) error
 }
 
-// ReviewSignInServiceImpl is the App Review password sign-in. It signs in the
-// one person whose review identity exists and never links, claims or takes over
-// a person by email: a password that matches signs in exactly the fixed subject
-// the admin command made, if that person still owns the address.
+// ReviewSignInServiceImpl signs in the fixed review identity and never links or
+// claims a person by email.
 type ReviewSignInServiceImpl struct {
 	account    ReviewAccount
 	limiter    ReviewAttemptLimiter
@@ -93,23 +89,28 @@ func (s *ReviewSignInServiceImpl) Login(ctx context.Context, input ReviewSignInI
 		return ReviewSignInOutput{}, errors.New("review account is not configured")
 	}
 
-	blocked, err := s.limiter.Blocked(ctx, reviewAttemptKey, reviewAttemptLimit)
+	allowed, err := s.limiter.Reserve(ctx, reviewAttemptKey, reviewAttemptLimit, reviewAttemptWindow)
 	if err != nil {
-		return ReviewSignInOutput{}, fmt.Errorf("check review sign-in attempts: %w", err)
+		return ReviewSignInOutput{}, fmt.Errorf("reserve review sign-in attempt: %w", err)
 	}
-	if blocked {
+	if !allowed {
 		return ReviewSignInOutput{}, ErrReviewSignInRateLimited
 	}
 
-	// Both checks always run, so a wrong address costs the same work as a wrong
-	// password and the one refusal says nothing about which was wrong.
+	// The address check and the hash check always run, so a refusal says nothing
+	// about which was wrong.
+	password := []byte(input.Password)
+	tooLong := len(password) > maxPasswordBytes
+	if tooLong {
+		password = password[:maxPasswordBytes]
+	}
 	emailMatches := subtle.ConstantTimeCompare(
 		[]byte(strings.TrimSpace(strings.ToLower(input.Email))),
 		[]byte(s.account.Email),
 	) == 1
-	passwordErr := bcrypt.CompareHashAndPassword([]byte(s.account.PasswordHash), truncatePassword(input.Password))
-	if !emailMatches || passwordErr != nil {
-		return ReviewSignInOutput{}, s.refuse(ctx)
+	passwordErr := bcrypt.CompareHashAndPassword([]byte(s.account.PasswordHash), password)
+	if !emailMatches || passwordErr != nil || tooLong {
+		return ReviewSignInOutput{}, ErrReviewSignInInvalidCredentials
 	}
 
 	person, err := s.signIn.GetUserByIdentity(ctx, domainidentity.Identity{
@@ -118,20 +119,18 @@ func (s *ReviewSignInServiceImpl) Login(ctx context.Context, input ReviewSignInI
 	})
 	switch {
 	case errors.Is(err, domainuser.ErrUserNotFound):
-		return ReviewSignInOutput{}, s.refuse(ctx)
+		return ReviewSignInOutput{}, ErrReviewSignInInvalidCredentials
 	case err != nil:
 		return ReviewSignInOutput{}, fmt.Errorf("find review person: %w", err)
 	}
 
-	// The address is claimed by the review person alone. If another person owns
-	// it, the sign-in refuses instead of taking the address over.
 	owner, err := s.users.GetUserByEmail(ctx, domainuser.User{Email: s.account.Email})
 	switch {
 	case errors.Is(err, domainuser.ErrUserNotFound):
 	case err != nil:
 		return ReviewSignInOutput{}, fmt.Errorf("find owner of the review address: %w", err)
 	case owner.ID != person.ID:
-		return ReviewSignInOutput{}, s.refuse(ctx)
+		return ReviewSignInOutput{}, ErrReviewSignInInvalidCredentials
 	}
 
 	session, token, err := createSession(ctx, s.sessions, person.ID, s.sessionTTL, s.now())
@@ -139,24 +138,9 @@ func (s *ReviewSignInServiceImpl) Login(ctx context.Context, input ReviewSignInI
 		return ReviewSignInOutput{}, err
 	}
 
+	if err := s.limiter.Release(ctx, reviewAttemptKey); err != nil {
+		return ReviewSignInOutput{}, fmt.Errorf("release review sign-in attempt: %w", err)
+	}
+
 	return ReviewSignInOutput{User: person, Session: session, SessionToken: token}, nil
-}
-
-// refuse records one failed attempt and answers the one refusal. A counter that
-// cannot be written refuses the sign-in too: without it the password could be
-// guessed without limit.
-func (s *ReviewSignInServiceImpl) refuse(ctx context.Context) error {
-	if err := s.limiter.Record(ctx, reviewAttemptKey, reviewAttemptWindow); err != nil {
-		return fmt.Errorf("record failed review sign-in: %w", err)
-	}
-
-	return ErrReviewSignInInvalidCredentials
-}
-
-func truncatePassword(password string) []byte {
-	if len(password) <= maxPasswordBytes {
-		return []byte(password)
-	}
-
-	return []byte(password[:maxPasswordBytes])
 }

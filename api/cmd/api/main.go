@@ -22,13 +22,13 @@ import (
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
+	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
-	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
+	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
-	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
@@ -156,7 +156,7 @@ func run(ctx context.Context, cfg config.Config) error {
 		cfg.SessionTTL,
 	)
 	if cfg.ReviewAccountConfigured() {
-		slog.Info("app review sign-in enabled", "email", cfg.ReviewAccountEmail)
+		slog.Info("app review sign-in enabled")
 	}
 
 	var localSession api.LocalSessionCreator

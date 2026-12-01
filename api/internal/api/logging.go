@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -25,16 +26,18 @@ const (
 var logTokenPathPattern = regexp.MustCompile(`(^|/)(clm_|cla_|cik_|reg_)[A-Za-z0-9._-]+`)
 
 // requestBodyOmittedPaths hold a credential the log must never see, not even
-// redacted key by key: the App Review sign-in posts a password next to an
-// address, and both are worse than useless in a log. The handler still reads
-// the body; only its copy is skipped.
+// redacted key by key.
 var requestBodyOmittedPaths = map[string]struct{}{
 	"/v1/auth/review/session": {},
 }
 
-func omitsLoggedRequestBody(path string) bool {
-	_, ok := requestBodyOmittedPaths[path]
+func omitsLoggedRequestBody(requestPath string) bool {
+	_, ok := requestBodyOmittedPaths[normalizeLogPath(requestPath)]
 	return ok
+}
+
+func normalizeLogPath(requestPath string) string {
+	return strings.ToLower(path.Clean("/" + requestPath))
 }
 
 // redactLogPath masks credentials that travel in the path rather than in a body

@@ -227,49 +227,62 @@ func TestRequestLoggingMiddlewareRedactsAppleSignInCredentials(t *testing.T) {
 }
 
 func TestRequestLoggingMiddlewareOmitsTheReviewSignInBody(t *testing.T) {
-	handler := newCaptureHandler()
+	const body = `{"email":"review@example.com","password":"review-password"}`
 
+	for _, path := range []string{
+		"/v1/auth/review/session",
+		"/v1/auth/review/session/",
+		"//v1/auth/review/session",
+		"/v1/AUTH/Review/Session",
+	} {
+		t.Run(path, func(t *testing.T) {
+			handler := newCaptureHandler()
+			previousDefault := slog.Default()
+			slog.SetDefault(slog.New(handler))
+			t.Cleanup(func() { slog.SetDefault(previousDefault) })
+
+			var handlerBody string
+			router := chi.NewRouter()
+			router.Use(requestLoggingMiddleware)
+			router.Post("/*", func(w http.ResponseWriter, r *http.Request) {
+				read, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				handlerBody = string(read)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"session_token":"session-token"}`))
+			})
+
+			req := httptest.NewRequest(http.MethodPost, "/v1/auth/review/session", strings.NewReader(body))
+			req.URL.Path = path
+			router.ServeHTTP(httptest.NewRecorder(), req)
+
+			require.Equal(t, body, handlerBody)
+
+			records := handler.Records()
+			require.Len(t, records, 1)
+			require.Nil(t, records[0].Attrs["request_body"])
+		})
+	}
+}
+
+func TestRequestLoggingMiddlewareKeepsTheBodyOfAnotherRoute(t *testing.T) {
+	handler := newCaptureHandler()
 	previousDefault := slog.Default()
 	slog.SetDefault(slog.New(handler))
-	t.Cleanup(func() {
-		slog.SetDefault(previousDefault)
-	})
+	t.Cleanup(func() { slog.SetDefault(previousDefault) })
 
-	var handlerBody string
 	router := chi.NewRouter()
 	router.Use(requestLoggingMiddleware)
-	router.Post("/v1/auth/review/session", func(w http.ResponseWriter, r *http.Request) {
-		body, err := io.ReadAll(r.Body)
-		require.NoError(t, err)
-		handlerBody = string(body)
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"session_token":"session-token"}`))
+	router.Post("/*", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
 	})
 
-	req := httptest.NewRequest(http.MethodPost, "/v1/auth/review/session",
-		strings.NewReader(`{"email":"review@example.com","password":"review-password"}`))
-	rec := httptest.NewRecorder()
-
-	router.ServeHTTP(rec, req)
-
-	require.Equal(t, http.StatusOK, rec.Code)
-	require.Equal(t, `{"email":"review@example.com","password":"review-password"}`, handlerBody)
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/google/callback", strings.NewReader("code=abc"))
+	router.ServeHTTP(httptest.NewRecorder(), req)
 
 	records := handler.Records()
 	require.Len(t, records, 1)
-	require.Empty(t, cmp.Diff(capturedRecord{
-		Level:   slog.LevelInfo,
-		Message: "HTTP request completed",
-		Attrs: map[string]any{
-			"method":        http.MethodPost,
-			"path":          "/v1/auth/review/session",
-			"query_params":  map[string][]string{},
-			"route":         "/v1/auth/review/session",
-			"request_body":  nil,
-			"response_body": map[string]any{"session_token": redactedLogValue},
-			"status":        int64(http.StatusOK),
-		},
-	}, records[0], ignoreDurationMS))
+	require.NotNil(t, records[0].Attrs["request_body"])
 }
 
 func TestRequestLoggingMiddlewareRedactsClaimCeremonySecrets(t *testing.T) {
