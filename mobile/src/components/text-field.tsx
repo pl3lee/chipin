@@ -1,3 +1,4 @@
+import type { ComponentRef, RefObject } from "react"
 import type { KeyboardTypeOptions, StyleProp, ViewStyle } from "react-native"
 import { StyleSheet, TextInput, View } from "react-native"
 import { radii } from "@/theme/tokens"
@@ -12,6 +13,7 @@ export function TextField({
   editable = true,
   error,
   hint,
+  inputRef,
   keyboardType,
   label,
   maxLength,
@@ -31,6 +33,7 @@ export function TextField({
   editable?: boolean
   error?: string | null
   hint?: string
+  inputRef?: RefObject<ComponentRef<typeof TextInput> | null>
   keyboardType?: KeyboardTypeOptions
   label: string
   maxLength?: number
@@ -65,6 +68,7 @@ export function TextField({
       >
         <TextInput
           accessibilityLabel={label}
+          ref={inputRef}
           autoCapitalize={autoCapitalize}
           autoCorrect={autoCorrect}
           autoFocus={autoFocus}

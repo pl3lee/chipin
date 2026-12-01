@@ -205,8 +205,7 @@ export const REVIEW_RATE_LIMITED_MESSAGE =
   "Too many attempts. Try again in 15 minutes."
 
 // requestReviewSession signs in the one App Review account a server lists in
-// auth_providers. It answers the same kind of session the provider sign-ins do,
-// and the server explains a wrong password and a spent attempt window itself.
+// auth_providers.
 export const requestReviewSession = async (
   origin: string,
   email: string,

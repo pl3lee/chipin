@@ -1,6 +1,11 @@
 import { useRouter } from "expo-router"
-import { useState } from "react"
-import { KeyboardAvoidingView, Platform, View } from "react-native"
+import { type ComponentRef, useRef, useState } from "react"
+import {
+  KeyboardAvoidingView,
+  Platform,
+  type TextInput,
+  View,
+} from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -21,6 +26,7 @@ export default function ReviewSignInScreen() {
   const [password, setPassword] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null)
   const origin = session.origin ?? ""
 
   const goBack = () => {
@@ -71,10 +77,14 @@ export default function ReviewSignInScreen() {
             keyboardType="email-address"
             label="Email"
             onChangeText={setEmail}
+            onSubmitEditing={() => passwordRef.current?.focus()}
             returnKeyType="next"
             value={email}
           />
           <TextField
+            autoCapitalize="none"
+            autoCorrect={false}
+            inputRef={passwordRef}
             label="Password"
             onChangeText={setPassword}
             onSubmitEditing={() => void submit()}
