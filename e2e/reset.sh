@@ -21,8 +21,7 @@ if ! ( cd "$ROOT_DIR/api" && env LOCAL_AUTH_BYPASS=true DATABASE_URL="$E2E_DATAB
 fi
 log "seed reset complete"
 
-# The review sign-in refuses a server after ten failures in a quarter of an
-# hour. A suite starts with a clear window instead of inheriting one.
+# A run starts with a clear sign-in failure window instead of inheriting one.
 clear_review_attempts() {
 	local key="review_sign_in:failures"
 	if command -v docker >/dev/null 2>&1 && docker inspect "$E2E_REDIS_CONTAINER" >/dev/null 2>&1; then

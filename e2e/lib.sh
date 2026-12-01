@@ -25,9 +25,8 @@ E2E_SESSION_SECRET="${E2E_SESSION_SECRET:-chipin-e2e-session-secret}"
 E2E_AUTH_SECRET="${E2E_AUTH_SECRET:-chipin-e2e-auth-secret}"
 # The only email the invite-only API lets through without an existing account.
 E2E_INVITED_EMAIL="${E2E_INVITED_EMAIL:-invited@example.com}"
-# The App Review account: the API offers the review sign-in for this one person,
-# and the suites sign in with a password that is a fixture, not a secret. up.sh
-# hashes it at start-up and keeps the hash, so no hash sits in the repository.
+# The App Review account. The password is a fixture, not a secret: up.sh hashes
+# it at start-up and keeps the hash, so no hash sits in the repository.
 E2E_REVIEW_EMAIL="${E2E_REVIEW_EMAIL:-review@example.com}"
 E2E_REVIEW_PASSWORD="${E2E_REVIEW_PASSWORD:-app-review-password}"
 E2E_REVIEW_PASSWORD_HASH_FILE="$RUN_DIR/review-password-hash"

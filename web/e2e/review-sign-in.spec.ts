@@ -5,9 +5,6 @@ import { resetSeed } from "./support/harness"
 
 const reviewPath = "/app-review"
 
-// The page is only reachable on a server that lists the review provider, and
-// the attempt window is per server: every test starts with a clean seed and an
-// unspent window so that one test never decides what the next one sees.
 test.beforeEach(async () => {
   await resetSeed()
 })
@@ -50,8 +47,6 @@ test.describe("App Review sign-in", () => {
   }) => {
     await page.goto(reviewPath)
 
-    // The window is per server, so spend it rather than count it: what the
-    // page has to explain is the refusal at the end, whenever it arrives.
     for (let attempt = 0; attempt < 10; attempt += 1) {
       await page.request.post("/v1/auth/review/session", {
         data: {

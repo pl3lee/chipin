@@ -133,17 +133,19 @@ seed_data() {
 	) > "$LOG_DIR/seed.log" 2>&1 || fail_with_log "seeding failed" "$LOG_DIR/seed.log"
 }
 
-# The review sign-in needs a person and a password hash before the API starts,
-# so this runs between migrations and start_api and leaves the hash in RUN_DIR.
+# Runs between migrations and start_api, and leaves the hash in RUN_DIR.
 seed_review_account() {
 	log "seeding the App Review account"
 	( cd "$ROOT_DIR/api" && go build -o "$BIN_DIR/review-account" ./cmd/review-account ) \
 		> "$LOG_DIR/review-build.log" 2>&1 ||
 		fail_with_log "building the review-account command failed" "$LOG_DIR/review-build.log"
 
-	local hash
-	hash="$(printf '%s\n' "$E2E_REVIEW_PASSWORD" | "$BIN_DIR/review-account" hash)" ||
+	local line hash
+	line="$(printf '%s\n' "$E2E_REVIEW_PASSWORD" | "$BIN_DIR/review-account" hash)" ||
 		fail_with_log "hashing the App Review password failed"
+	hash=${line#REVIEW_ACCOUNT_PASSWORD_HASH=}
+	hash=${hash#\'}
+	hash=${hash%\'}
 	printf '%s\n' "$hash" > "$E2E_REVIEW_PASSWORD_HASH_FILE"
 
 	(
