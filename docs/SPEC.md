@@ -275,8 +275,9 @@ cost 12 or more): with neither the route is not there and `auth_providers` has n
 with one, a malformed address or a hash below cost 12 the API refuses to start.
 
 - `POST /v1/auth/review/session` `{ email, password }` → `{ session_token }`, the same kind of
-  session the provider sign-ins return. The email is compared after trimming and lowercasing,
-  and the password is cut to 72 bytes before bcrypt looks at it.
+  session the provider sign-ins return. The email is compared after trimming and lowercasing.
+  A password longer than bcrypt's 72 bytes is refused whatever it matches, and the compared
+  prefix is cut first.
 - The sign-in always belongs to the identity `(provider "review", subject "app-review")`, never
   to whoever owns the address: it creates no person, and a Google or Apple sign-in with the same
   address finds its own person. If another person owns the address, the sign-in is refused the

@@ -297,14 +297,27 @@ Turn it on with two settings in `.env.api`:
 | Variable | Value |
 | --- | --- |
 | `REVIEW_ACCOUNT_EMAIL` | the address App Review signs in with, for example `review@example.com` |
-| `REVIEW_ACCOUNT_PASSWORD_HASH` | a bcrypt hash at cost 12 or more, made by the command below |
+| `REVIEW_ACCOUNT_PASSWORD_HASH` | a bcrypt hash at cost 12 or more, in single quotes, made by the command below |
+
+Make the hash without the password in the shell history and without Compose eating the hash's `$`:
 
 ```sh
-docker compose run --rm api review-account hash
+read -rs -p 'Review password: ' PASSWORD && echo
+printf '%s' "$PASSWORD" | docker compose run -T --rm api review-account hash
+unset PASSWORD
 ```
 
-`hash` reads the password from the standard input up to the first newline, so it stays out of the
-shell history, and prints only the hash. Paste the printed value into `REVIEW_ACCOUNT_PASSWORD_HASH`.
+`hash` reads the password from the standard input up to the first newline and prints the one line
+that goes into `.env.api`, single quotes included:
+
+```sh
+REVIEW_ACCOUNT_PASSWORD_HASH='$2a$12$...'
+```
+
+Keep the single quotes: `.env.api` is read as a shell file, so an unquoted hash loses everything
+from its first `$` and the API then refuses to start. `-T` is needed because the password
+arrives on a pipe rather than a terminal; `hash` reads nothing else and logs nothing.
+
 Set both variables or neither: with one of them set, with an address that is not an email, or with
 a hash that is not bcrypt at cost 12 or more, the API refuses to start and says which setting is
 wrong. With both set, `GET /v1/server` lists `review` last in `auth_providers`, and the web app and
@@ -316,10 +329,12 @@ Fill the account:
 docker compose run --rm api review-account seed
 ```
 
-It creates the person ("App Review") if it is missing and gives them three groups, twenty
-expenses across every split method, a payment, two direct expenses and one group converted from
-another currency. Every other person in that data is a placeholder with no email, so no real
-account is touched. `seed` refuses when the account already has data and says to reset first.
+It creates the person ("App Review") if it is missing, then fills the data every screen draws: a
+home group, a supper club and a trip, expenses across every split method (one of them monthly), a
+payment, a couple of direct expenses, and two conversions, one inside the trip's group and one
+direct with a friend. Every other person in that data is a placeholder with no email and no
+password, so no real account is touched. `seed` refuses when the account already has data
+and says to reset first.
 
 Empty it again before the next review, keeping the person and the password:
 
@@ -328,14 +343,25 @@ docker compose run --rm api review-account reset        # prints the plan, delet
 docker compose run --rm api review-account reset --yes  # deletes what the plan named
 ```
 
-`reset` prints what it would delete first: the groups, the direct expenses and the placeholder
-people it owns. It deletes only groups where the review person is the only person who has ever
-signed in, and only direct expenses whose other people are all their own placeholders. A group
-shared with a real person stops the whole reset before it deletes anything: it names the group
-IDs, exits non-zero and leaves the database untouched. The command has no flag for an email or a
-user ID; it finds the person through the review identity only, and it does its work in one
-transaction. Both commands are in the production API image, so `docker compose run` needs no
-extra tooling, and the reviewer's password stays in `.env.api` as a hash.
+`reset` prints what it would delete first: the groups, the direct expenses, the direct
+conversions, the placeholder people it owns and how many activities it clears. It deletes only
+groups where the review person is the only person who has ever signed in and is or was on a
+record, and only direct rows whose other people are all their own placeholders. A group or a
+direct row shared with a real person, or a placeholder another person is friends with, stops the
+whole reset before it deletes anything: it names what blocked it, exits non-zero and leaves the
+database untouched. If a row changes under it while it works, it rolls back and exits non-zero
+rather than delete half. The command has no flag for an email or a user ID; it finds the person
+through the review identity only, and it does its work in one transaction. Both commands are in
+the production API image, so `docker compose run` needs no extra tooling, and the reviewer's
+password stays in `.env.api` as a hash.
+
+Sign-in attempts are counted for the server, not for the address: ten wrong passwords in fifteen
+minutes answer 429 for the review sign-in to everyone until the window clears. With a single
+review account there is nobody else to lock out. To clear the counter before the window ends:
+
+```sh
+docker compose exec -T redis redis-cli DEL review_sign_in:failures
+```
 
 To turn the account off, remove both settings and restart the API:
 
@@ -346,16 +372,17 @@ docker compose up -d api
 The route then answers 404 and `auth_providers` drops `review`, so both clients stop offering it.
 Turning it off does **not** end the sessions the account already has: the reviewer keeps reading
 until their session expires (`SESSION_TTL`, seven days by default). To end them now, delete the
-person's sessions in Redis:
+person's sessions in Redis (a session is a `session:` key listed in the person's
+`user-sessions:` set):
 
 ```sh
 id="$(docker compose exec -T db psql -U chipin -d chipin -tAc "SELECT user_id FROM sign_in_identities WHERE provider = 'review' AND subject = 'app-review'")"
-docker compose exec -T redis sh -c "for key in \$(redis-cli SMEMBERS user-sessions:$id); do redis-cli DEL \"\$key\"; done; redis-cli DEL user-sessions:$id"
+docker compose exec -T redis redis-cli DEL $(docker compose exec -T redis redis-cli SMEMBERS "user-sessions:$id") "user-sessions:$id"
 ```
 
-Deleting the account in the app (Settings → Delete account) ends its sessions in the same
-transaction and leaves the person deleted; `seed` creates a new one with a new ID when the next
-review needs it.
+Deleting the account in the app (Settings → Delete account) revokes its sessions once the
+transaction commits and leaves the person deleted; `seed` creates a new one with a new ID
+when the next review needs it.
 
 ## Troubleshooting
 

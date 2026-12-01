@@ -150,11 +150,11 @@ their currencies:
 | Taipei night market | TWD | 960.00 | Priya Nair |
 
 A second person, **App Review** (`review@example.com`, no default currency change), is signed in
-through the API's password form and owns data of its own: three groups (`Sunset apartment`,
-`Sunday suppers`, `Kyoto trip`), about twenty expenses covering every split method, a payment, two
-direct expenses and one group converted from JPY. Everyone else in that data is a placeholder with
-no email, so the review person shares nothing with the dev user. `e2e/reset.sh` leaves it alone;
-`review-account reset` empties it.
+through the API's password form and owns data of its own: a home group, a supper club and a trip,
+expenses covering every split method (one of them a monthly schedule), a payment, direct expenses,
+and conversions both inside a group and direct with a friend. Everyone else in that data is a
+placeholder with no email, so the review person shares nothing with the dev user. `e2e/reset.sh`
+leaves it alone; `review-account reset` empties it.
 
 `GET /v1/balances` therefore answers these totals, in minor units:
 
