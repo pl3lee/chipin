@@ -46,6 +46,15 @@ export function PrivacyPolicy() {
             currency.
           </li>
           <li>
+            <strong className="font-medium">Sign-in:</strong> the email address
+            the provider returns and whether it is verified, which app a Sign in
+            with Apple token belongs to, whether that address came from Apple's
+            private relay, and a refresh token the server keeps only to revoke
+            the Apple sign-in when you delete your account. We also record when
+            you finished the introduction, and which people have a direct
+            expense with each other so the app can offer them as friends.
+          </li>
+          <li>
             <strong className="font-medium">Groups and people:</strong> group
             names and kinds, who belongs to each group, and the names and email
             addresses of placeholders someone added before that person signed
@@ -140,8 +149,9 @@ export function PrivacyPolicy() {
       <LegalSection title="How long we keep it">
         <p>
           Until you delete your account. Deleting it erases your personal
-          details — name, email address, avatar and sign-in links — and revokes
-          your sessions, API keys and agent connections. Records you share with
+          details — name, email address, avatar and sign-in links — revokes your
+          sessions, API keys and agent connections, and asks Apple to revoke the
+          sign-in token if you signed in with Apple. Records you share with
           other people, such as expenses, payments and comments, stay in place
           under the name "Deleted user", so everyone else's balances keep adding
           up.

@@ -72,7 +72,7 @@ Google Play only: 80 characters —
 Split shared costs, track who owes what, and settle up in any currency.
 ```
 
-## Full description (1715 of 4000 characters)
+## Full description (1737 of 4000 characters)
 
 Both stores: 4000 characters, plain text —
 [App Store Connect](https://developer.apple.com/help/app-store-connect/reference/platform-version-information/),
@@ -104,7 +104,7 @@ MANY CURRENCIES
 ALSO
 - Comments and history on every expense.
 - An activity feed with unread counts.
-- Export everything as CSV, or import a Splitwise CSV and map the people first.
+- Export everything as CSV, or import a CSV export from another expense app and map the people first.
 - Sign in with Google or with Apple.
 
 RUN IT YOURSELF
@@ -142,9 +142,9 @@ Not a store field and not counted. It is what a reviewer reads before opening th
 | A converted total shows its rates date, and the conversion can be undone | `mobile/src/lib/conversion.ts`, `mobile/src/components/conversion/conversion-detail.tsx` |
 | Comments and history on an expense | `expense_comments` and `activities` in `api/migrations/00001_init.sql` |
 | Activity feed with unread counts | `mobile/src/app/(tabs)/activity.tsx`, `api/migrations/00001_init.sql` (`activity_recipients`) |
-| CSV export and Splitwise CSV import | `mobile/src/components/settings/export-section.tsx`, `import-section.tsx` |
+| CSV export, and importing another app's CSV export | `mobile/src/components/settings/export-section.tsx`, `import-section.tsx`, parsed by `api/internal/domain/splitwisecsv/parse.go` |
 | Sign in with Google or Apple | `mobile/src/app/sign-in.tsx`, `api/migrations/00004_sign_in_identities.sql` |
-| Your own server over https | `mobile/app.config.ts` (`NSAllowsArbitraryLoads: false`), `plugins/with-network-security-config.js` |
+| Your own server over https, and plain http on the local network | `mobile/app.config.ts` (`NSAllowsArbitraryLoads: false`, `NSAllowsLocalNetworking: true`), `plugins/with-network-security-config.js` (cleartext only to `localhost`, `127.0.0.1`, `10.0.2.2`); the connect screen accepts `http://` only for those hosts and `.local` names (`mobile/src/lib/server-url.ts`), and Android's policy refuses a `.local` host over http |
 | Open source under the MIT license | `LICENSE` |
 | No ads, purchases or tracking | `mobile/package.json`, `web/package.json`, `docs/store-privacy.md` |
 | It does not move money | No payment provider is integrated anywhere: `api/go.mod`, `web/package.json`, `mobile/package.json` |

@@ -79,13 +79,15 @@ deliberate exceptions:
 
 What App Store Connect and Google Play take is in [`store/`](store/README.md): the store text with
 the count of every limited field, the age rating, content rights and export compliance facts, the
-five Play screenshots, and the iPhone screenshots that need a person with a phone. The data answers
+five Play screenshots, and the iPhone screenshots that need a person with two phones (Apple wants a
+medium set and a large one). The data answers
 are [`../docs/store-privacy.md`](../docs/store-privacy.md).
 
 - `pnpm --filter mobile assets:render` redraws every icon, splash and store image from the SVG
   sources in `assets/src` and `store/src`.
-- `pnpm --filter mobile store:check` proves the sizes, the alpha channels and the counts in the
-  store text; CI runs it on every pull request.
+- `pnpm --filter mobile store:check` proves the sizes, the alpha channels, the Play icon's colour
+  type, the adaptive icons' safe circle and the counts in the store text; CI runs it on every pull
+  request, and then renders the images again and fails if the sources and the committed PNGs differ.
 
 The app is iPhone only in version 1 (`supportsTablet: false`, [`app.config.ts`](app.config.ts)):
 nobody has checked the layouts on an iPad, and Apple lets an app add iPad later but never remove it.
@@ -287,7 +289,7 @@ server address.
 | `pnpm --filter mobile ios` | Start and open on an iOS simulator (macOS only) |
 | `pnpm --filter mobile api:generate` | Regenerate the Orval client from the OpenAPI file |
 | `pnpm --filter mobile assets:render` | Redraw the icons, splash screens and store images from their SVGs |
-| `pnpm --filter mobile store:check` | Check the image sizes, the alpha channels and the store text counts |
+| `pnpm --filter mobile store:check` | Check the image sizes and alpha channels, the Android safe circle and the store text counts |
 | `pnpm --filter mobile typecheck` | `tsc --noEmit` |
 | `pnpm --filter mobile lint` | Typecheck and Biome |
 | `pnpm --filter mobile test` | Vitest for the server check, the address rules, money parsing and the rest of `src/lib` |

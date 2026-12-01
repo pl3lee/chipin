@@ -64,8 +64,8 @@ developer has the rights to it.
 
 | Fact | Where it comes from | Answer |
 | --- | --- | --- |
-| Fonts | Bricolage Grotesque and Geist, SIL Open Font License, through `@expo-google-fonts/*` (`mobile/package.json`; the licence text ships in `mobile/node_modules/@expo-google-fonts/*/LICENSE`) | |
-| Icons | Ionicons through `@expo/vector-icons` and Lucide through `lucide-react-native` (`mobile/package.json`) | |
+| Fonts | Bricolage Grotesque, Geist and Geist Mono, SIL Open Font License 1.1, through `@expo-google-fonts/bricolage-grotesque`, `@expo-google-fonts/geist` and `@expo-google-fonts/geist-mono`; each package's `license` field reads `MIT AND OFL-1.1`, and the licence text ships in its `LICENSE` | |
+| Icons | Ionicons, MIT, through `@expo/vector-icons` (MIT, `mobile/package.json`); Lucide, ISC, through `lucide-react-native` (ISC) on the phone and `lucide-react` (ISC) on the web (`web/package.json`) | |
 | Artwork | The receipt mark and both store images are this repository's own SVGs (`mobile/assets/src`, `mobile/store/src`) | |
 | Photographs, logos, brand names of other products | None in the repository or the app | |
 | Content people upload | Their own receipts; the app only stores them for the group that can already see the expense (`api/internal/gateway/receiptstore/impl.go`) | |
@@ -77,7 +77,7 @@ standard encryption.
 
 | Fact | Where it comes from | Answer |
 | --- | --- | --- |
-| The app talks to its server over HTTPS only | `mobile/app.config.ts`: release builds set `NSAllowsArbitraryLoads: false` with `NSAllowsLocalNetworking: true`; Android sets `usesCleartextTraffic: false` and a network security config (`mobile/plugins/with-network-security-config.js`) | |
+| The app talks to its server over https, and in release builds plain http only to a machine on the local network (iOS) or to this device | `mobile/app.config.ts`: release builds set `NSAllowsArbitraryLoads: false` with `NSAllowsLocalNetworking: true`; Android sets `usesCleartextTraffic: false` and a network security config that allows `localhost`, `127.0.0.1` and `10.0.2.2` (`mobile/plugins/with-network-security-config.js`) | |
 | The app implements no cipher of its own | `mobile/src` imports no cryptography beyond `expo-crypto`, which computes a SHA-256 hash for the OAuth PKCE challenge and stores nothing (`mobile/src/session/pkce.ts`) | |
 | No key management in the app | The session token is kept in `expo-secure-store` (`mobile/src/session`), which is the platform keychain | |
 | The question is left to a person | `mobile/README.md`, "Set up once" step 14: `ITSAppUsesNonExemptEncryption` is deliberately unset, because the answer is a legal statement about the app and every library it links | |

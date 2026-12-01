@@ -19,8 +19,9 @@ Two answers are the same for every row:
 | Data | Where it lives | Retention |
 | --- | --- | --- |
 | Name, email, avatar URL, default currency, when they finished the introduction | `users`, including `onboarded_at` (`api/migrations/00001_init.sql:7`, `00007_onboarding.sql`) | Until the account is deleted |
-| Sign-in identity: provider (Google, Apple, or the review account), the provider's subject, client id, the address the provider returned, whether it is verified, and an Apple refresh token | `sign_in_identities` (`api/migrations/00004_sign_in_identities.sql:33`, review added in `00006_review_sign_in_provider.sql`) | Until the account is deleted |
-| Friendships: which two people have a direct expense between them, and when | `friendships` (`00001_init.sql:67`) | Until deleted |
+| Sign-in identity: provider (Google, Apple), the provider's subject, client id, the address the provider returned, whether it is verified, whether it is the authoritative address for linking a placeholder, whether it is an Apple private relay address, and a Sign in with Apple refresh token | `sign_in_identities` (`api/migrations/00004_sign_in_identities.sql:33`, review added in `00006_review_sign_in_provider.sql`) | Until the account is deleted |
+| Apple refresh tokens waiting for revocation | `apple_token_revocations` (`api/migrations/00005_apple_token_revocations.sql`) | Written when an account with Sign in with Apple is deleted; deleted once Apple accepts the revocation, and given up after 7 days (`api/internal/service/account/interface.go:47`) |
+| Friendships: which two people have a direct expense between them, and when (`created_at`) | `friendships` (`00001_init.sql:67`) | Until deleted |
 | Group names and kinds, membership, default split weights | `groups`, `group_members` (`00001_init.sql:76`, `:94`) | Until deleted |
 | Placeholder names and emails | `users` rows with `created_by_user_id` set (`00001_init.sql:14`) | Until deleted or claimed |
 | Expenses and payments: description, amounts, currency, date, category, split inputs, itemized lines, notes | `expenses`, `expense_payers`, `expense_shares`, `expense_items`, `expense_item_assignees` (`00001_init.sql:107-172`) | Until deleted |
@@ -60,7 +61,10 @@ Notes for the reviewer:
 - Sign in with Apple and Google are the same row of `sign_in_identities`: a provider and the
   subject it issued, used only for authentication. One person can hold both. The address the
   provider returns is kept there as well, because it is what links a placeholder to the person who
-  signs in with that address; an Apple private relay address is stored as it arrives.
+  signs in with that address; an Apple private relay address is stored as it arrives, flagged, and
+  the client id says which app the token belongs to.
+- The Apple refresh token is a credential, not a data type: it is what lets the server ask Apple to
+  revoke the sign-in once the account is deleted, and it is never sent to either client.
 - The IP address appears in two places only: agent registrations
   (`agent_registrations.client_ip`, `api/migrations/00001_init.sql:40`) and throttling and sign-in
   log lines (`api/internal/service/agent_auth/impl.go:78`). The HTTP request log does not record it
@@ -78,7 +82,7 @@ Notes for the reviewer:
 | Personal info → Other info (IP address in agent sign-in records and logs) | Yes | No | No | Required (security) | App functionality, Fraud prevention and security |
 | Messages → Other in-app messages (comments on expenses) | Yes | No | No | Optional | App functionality |
 | Photos and videos → Photos (receipt images) | Yes | No | No | Optional | App functionality |
-| Files and docs (PDF receipts, Splitwise CSV import) | Yes | No | No | Optional | App functionality |
+| Files and docs (PDF receipts, imported CSV) | Yes | No | No | Optional | App functionality |
 | App activity → App interactions (the API request log) | Yes | No | No | Required | App functionality, Fraud prevention and security |
 | App activity → Other user-generated content (expenses, payments, notes, group names) | Yes | No | No | Required | App functionality |
 
@@ -99,9 +103,9 @@ analytics SDK in either client, and the logs are not sent to a third party.
 | Is all collected data encrypted in transit? | Yes. The site is HTTPS-only: `getchipin.app` is a `.app` domain, which is on the HSTS preload list; Cloudflare terminates TLS, Caddy serves the origin (`deploy/Caddyfile`), and the session cookie is `Secure` in production (`web/app/lib/env.server.ts:35`, `deploy/.env.web.example:10`). |
 | Do you provide a way for users to request that their data be deleted? | Yes, in the app (Settings → Delete account) and on the web at https://getchipin.app/delete-account |
 | Deletion request URL for the Play listing | `https://getchipin.app/delete-account` |
-| Does the app create accounts? | Yes, through Google or Apple sign-in, and ordinary accounts have no password. The App Review account (#24) signs in with an email and a password on `/app-review`; a server without that account answers 404 there, so the page never advertises a way in that the API would refuse (`web/app/routes/app-review.tsx`, `mobile/app/review-sign-in.tsx`). |
+| Does the app create accounts? | Yes, through Google or Apple sign-in, and ordinary accounts have no password. The App Review account (#24) signs in with an email and a password on `/app-review`; a server without that account answers 404 there, so the page never advertises a way in that the API would refuse (`web/app/routes/app-review.tsx`, `mobile/src/app/review-sign-in.tsx`). |
 | Is a copy of the data available? | Yes, CSV export in Settings → Import & export. |
-| Data retention after deletion | Personal details are erased, sessions, API keys and agent connections are revoked, shared records stay under "Deleted user" so other members' balances keep adding up (issue #25), and backups age out within 30 days. |
+| Data retention after deletion | Personal details are erased, sessions, API keys and agent connections are revoked, an Apple refresh token is sent to Apple for revocation and dropped once Apple accepts it (or after 7 days), shared records stay under "Deleted user" so other members' balances keep adding up (issue #25), and backups age out within 30 days. |
 | Children | Not directed at children under 13. |
 
 ## Where each answer comes from
