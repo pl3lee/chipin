@@ -163,6 +163,40 @@ describe("getOptionalUser with LOCAL_AUTH_BYPASS", () => {
   })
 })
 
+describe("completeOnboarding", () => {
+  it("answers a completion the network never delivered", async () => {
+    const { api, session } = await loadApi(false)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockRejectedValue(new TypeError("fetch failed"))
+    )
+
+    const result = await api.completeOnboarding(
+      apiRequest(await staleSessionCookie(session), { method: "POST" })
+    )
+
+    expect(result.ok).toBe(false)
+    expect(result.response).toBeUndefined()
+  })
+
+  it("keeps the status of a refused completion", async () => {
+    const { api } = await loadApi(false)
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(new Response(null, { status: 503 }))
+    )
+
+    const result = await api.completeOnboarding(
+      apiRequest(undefined, { method: "POST" })
+    )
+
+    expect(result.ok).toBe(false)
+    expect(result.response?.status).toBe(503)
+  })
+})
+
 describe("proxyStreamingApiRequest", () => {
   it("streams the body and forwards Authorization unchanged", async () => {
     const { api } = await loadApi(false)

@@ -255,16 +255,30 @@ const sessionEndedHeaders = async (request: Request) => {
   return headers
 }
 
-// completeOnboarding finishes the flow; the caller has read the request's form.
-export const completeOnboarding = async (request: Request) => {
-  const { response, sessionCookie } = await fetchApi(request, {
-    body: "",
-    headers: { Accept: "application/json" },
-    method: "POST",
-    pathname: "/v1/me/onboarding/complete",
-  })
+type CompletionResult = {
+  ok: boolean
+  response: Response | undefined
+  sessionCookie: string | undefined
+}
 
-  return { ok: response.ok, response, sessionCookie }
+// completeOnboarding finishes the flow; the caller has read the request's form.
+// A call the network never delivered is a failure like any other: the caller
+// keeps its record and lets the person go.
+export const completeOnboarding = async (
+  request: Request
+): Promise<CompletionResult> => {
+  try {
+    const { response, sessionCookie } = await fetchApi(request, {
+      body: "",
+      headers: { Accept: "application/json" },
+      method: "POST",
+      pathname: "/v1/me/onboarding/complete",
+    })
+
+    return { ok: response.ok, response, sessionCookie }
+  } catch {
+    return { ok: false, response: undefined, sessionCookie: undefined }
+  }
 }
 
 export const logoutUser = async (request: Request) => {
