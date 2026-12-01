@@ -50,6 +50,7 @@ is not verified green. The iOS column shows the flows written for both platforms
 | Multiple payers, a note, a comment added and deleted | `22-expense-payers.yaml` | ✅ | ✅ |
 | The no-rate message, a direct conversion undone and restored, its activity | `23-currency-no-rate.yaml` | ✅ | ✅ |
 | Group members: person, placeholder, removal; export of one group | `24-group-members.yaml` | ✅ | ✅ |
+| First run: the introduction, About you, a first group, kill and reopen, Settings replay | `25-onboarding-android.yaml` | ✅ | — |
 
 On Android, CI builds a release APK for the emulator and runs the flows in four
 shards, so one slow flow does not hold the rest. Every flow runs under a
@@ -130,7 +131,9 @@ The `fresh_native` input of the workflow compiles even when the key is known.
 
 ## Adding a flow
 
-1. Drop `NN-name.yaml` into `flows/`. The runner picks it up in name order.
+1. Drop `NN-name.yaml` into `flows/`. The runner picks it up in name order. A flow that
+   belongs to one platform only is named `NN-name-android.yaml` or `NN-name-ios.yaml`, and the
+   runner skips it on the other one instead of running a placeholder that proves nothing.
 2. Start with `- runFlow: ../subflows/boot.yaml`, which connects the app to the
    harness, signs in and waits for Home.
 3. Reach for a `text`/regex first. Add a `testID` to the component only when a
@@ -138,6 +141,8 @@ The `fresh_native` input of the workflow compiles even when the key is known.
 4. Put server state that the flow needs in `setup/NN-name.py`, which the runner
    starts after the reset. `setup/harness.py` signs a second person in through
    `POST /test/auth/session`; `write_env` hands `INVITE_TOKEN` and `PASTE_TOKEN`
-   to the flow.
+   to the flow. A setup script may reseed through `e2e/reset.sh` — it gets
+   `E2E_DATABASE_URL` for that — and must fail when the reset does;
+   `setup/25-onboarding-android.py` is the example.
 5. Call `subflows/warm-keyboard.yaml` before the first `inputText` or `eraseText`
    of the flow, after the tap on the field.

@@ -5,13 +5,7 @@ import { GeistMono_400Regular } from "@expo-google-fonts/geist-mono/400Regular"
 import { GeistMono_500Medium } from "@expo-google-fonts/geist-mono/500Medium"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { useFonts } from "expo-font"
-import {
-  DarkTheme,
-  DefaultTheme,
-  Stack,
-  ThemeProvider,
-  useRouter,
-} from "expo-router"
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router"
 import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
 import { useEffect } from "react"
@@ -19,9 +13,9 @@ import { useColorScheme } from "react-native"
 
 import { queryClient } from "@/api/query-client"
 import "@/lib/build-commit"
+import { FirstRunGate } from "@/components/onboarding/first-run-gate"
 import { LoadingScreen } from "@/components/skeleton"
 import { SessionProvider } from "@/session/provider"
-import { clearPendingInvite } from "@/session/store"
 import { useSession } from "@/session/use-session"
 import { useTheme } from "@/theme/use-theme"
 
@@ -57,19 +51,8 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const session = useSession()
-  const router = useRouter()
   const scheme = useColorScheme() === "dark" ? "dark" : "light"
   const { colors } = useTheme()
-  const pendingInvite = session.pendingInvite
-
-  const signedIn = session.token !== null
-  useEffect(() => {
-    if (!signedIn || pendingInvite === null) {
-      return
-    }
-    void clearPendingInvite()
-    router.replace(`/join/${pendingInvite}`)
-  }, [pendingInvite, router, signedIn])
 
   const base = scheme === "dark" ? DarkTheme : DefaultTheme
   const theme = {
@@ -87,6 +70,7 @@ function RootNavigator() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <FirstRunGate />
       {session.phase === "loading" ? (
         <LoadingScreen />
       ) : (
@@ -109,6 +93,7 @@ function RootNavigator() {
             guard={session.origin !== null && session.token !== null}
           >
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="onboarding" />
             <Stack.Screen name="convert" options={{ presentation: "modal" }} />
             <Stack.Screen name="conversion/[id]" />
             <Stack.Screen name="conversion/expense/[expenseId]" />

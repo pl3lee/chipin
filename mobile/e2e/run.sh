@@ -87,7 +87,10 @@ for group in groups:
 }
 
 run_setup() {
+	# A setup script may reseed through e2e/reset.sh, which needs the database
+	# the stack is using, not the port defaults lib.sh would pick on its own.
 	E2E_API_URL="$E2E_API_URL" E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \
+		E2E_DATABASE_URL="$E2E_DATABASE_URL" \
 		PYTHONDONTWRITEBYTECODE=1 python3 "$SUITE_DIR/setup/$1.py"
 }
 
@@ -186,6 +189,23 @@ else
 	while IFS= read -r flow; do
 		flows+=("$flow")
 	done < <(find "$SUITE_DIR/flows" -maxdepth 1 -name '*.yaml' | sort)
+fi
+
+# A file named "*-android.yaml" runs only on Android and "*-ios.yaml" only on
+# iOS, for a screen or a behaviour the other platform does not have.
+on_platform=()
+for flow in "${flows[@]}"; do
+	case "$PLATFORM:$(basename "$flow")" in
+	ios:*-android.yaml | android:*-ios.yaml)
+		log "skipping $flow on $PLATFORM"
+		continue
+		;;
+	esac
+	on_platform+=("$flow")
+done
+flows=()
+if [ "${#on_platform[@]}" -gt 0 ]; then
+	flows=("${on_platform[@]}")
 fi
 
 # CI spreads the flows over shards so no job carries the whole suite. Taking

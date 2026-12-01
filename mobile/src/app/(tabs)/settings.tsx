@@ -108,6 +108,12 @@ export default function SettingsScreen() {
           label="Agents & API keys"
           onPress={() => router.push("/settings/agents")}
         />
+        <SettingsRow
+          accessibilityHint="Plays the introduction again"
+          detail="The tour you saw on your first run"
+          label="Show introduction"
+          onPress={() => router.push("/onboarding?replay=1")}
+        />
       </SettingsGroup>
 
       <SettingsGroup title="Server">

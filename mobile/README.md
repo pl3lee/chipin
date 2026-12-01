@@ -30,6 +30,11 @@ app remembers the address. It covers the same product as the web app in `web/`.
   group from an invite link or token.
 - **Activity** — the feed grouped by day with unread state and count, mark read or
   mark all read, and a tap opens the expense, group or person behind the entry.
+- **First run** — an introduction of three pages, then the name and default currency with the
+  phone's currency already chosen, then a first group, a first friend, or a look around. Skip
+  finishes it, a completion that fails leaves the step usable and retries on the next tap, and the
+  flow is offered again at the next launch. Settings keeps **Show introduction** to play the
+  introduction again.
 - **Settings** — profile (name and default currency), recurring schedules,
   Splitwise CSV import with a person mapping step, CSV export through the share
   sheet, agent connections (create, rename and revoke API keys) with MCP snippets,
@@ -43,6 +48,12 @@ app remembers the address. It covers the same product as the web app in `web/`.
 Features ship on web and mobile together (see [`AGENTS.md`](../AGENTS.md)). These are the
 deliberate exceptions:
 
+- **Introduction as a pager** — mobile only. The app has no landing page, so its first run opens
+  on its own three-page introduction, and Settings keeps a **Show introduction** row to play it
+  again. On web the landing page is the introduction and only the last two steps live at
+  `/welcome`, so web's Settings has no such row: there is no introduction to replay. The app also
+  starts the default currency on the phone's locale, which a page served by the server does not
+  read for a signed-in person.
 - **Theme switch** — web only. The app follows the system light or dark setting.
 - **Group charts** — web only. The app shows a category list, because it has no chart
   library.

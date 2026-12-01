@@ -6875,6 +6875,90 @@ export const usePatchV1Me = <TError = ErrorType<ErrorModel>,
       return useMutation(mutationOptions, queryClient);
     }
     
+export type postV1MeOnboardingCompleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1MeOnboardingCompleteResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type postV1MeOnboardingCompleteResponseSuccess = (postV1MeOnboardingCompleteResponse204) & {
+  headers: Headers;
+};
+export type postV1MeOnboardingCompleteResponseError = (postV1MeOnboardingCompleteResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1MeOnboardingCompleteResponse = (postV1MeOnboardingCompleteResponseSuccess | postV1MeOnboardingCompleteResponseError)
+
+export const getPostV1MeOnboardingCompleteUrl = () => {
+
+
+  
+
+  return `/v1/me/onboarding/complete`
+}
+
+export const postV1MeOnboardingComplete = async ( options?: RequestInit): Promise<postV1MeOnboardingCompleteResponse> => {
+  
+  return customFetch<postV1MeOnboardingCompleteResponse>(getPostV1MeOnboardingCompleteUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getPostV1MeOnboardingCompleteMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeOnboardingComplete>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1MeOnboardingComplete>>, TError,void, TContext> => {
+
+const mutationKey = ['postV1MeOnboardingComplete'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1MeOnboardingComplete>>, void> = () => {
+          
+
+          return  postV1MeOnboardingComplete(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1MeOnboardingCompleteMutationResult = NonNullable<Awaited<ReturnType<typeof postV1MeOnboardingComplete>>>
+    
+    export type PostV1MeOnboardingCompleteMutationError = ErrorType<ErrorModel>
+
+    export const usePostV1MeOnboardingComplete = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeOnboardingComplete>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1MeOnboardingComplete>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1MeOnboardingCompleteMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
 /**
  * @summary Post v1 payments
  */

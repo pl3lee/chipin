@@ -1,0 +1,81 @@
+appId: app.chipin.mobile
+name: Onboarding - a new person sees the flow once, and never again
+tags: [onboarding]
+---
+# The setup script reseeded with -needs-onboarding, so dev@chipin.local has not
+# finished the flow: the app is about to meet its first run.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "(Connect to your server|This server signs you in for local development.|Split anything)"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Connect to your server"
+    file: ../subflows/connect.yaml
+- runFlow:
+    when:
+      visible: "This server signs you in for local development."
+    commands:
+      - tapOn: "Continue"
+
+# Step a: the three-page introduction.
+- extendedWaitUntil:
+    visible: "Split anything"
+    timeout: 60000
+- assertVisible: "Log what you paid, choose who shared it, and ChipIn keeps the running balance[.]"
+- tapOn: "Next"
+- assertVisible: "Every currency"
+- tapOn: "Next"
+- assertVisible: "Settle up"
+- tapOn: "Get started"
+
+# Step b: the name and currency the phone already knows.
+- extendedWaitUntil:
+    visible: "About you"
+    timeout: 30000
+- assertVisible: "Dev User"
+- assertVisible: "Default currency"
+- tapOn: "Continue"
+
+# Step c: a way into the app.
+- extendedWaitUntil:
+    visible: "Start with something"
+    timeout: 30000
+- assertVisible: "Create a group"
+- assertVisible: "Add a friend"
+- assertVisible: "Look around"
+- tapOn: "Create a group"
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 30000
+
+# The flow is finished, so going back lands in the app.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Overall, you owe [$]741[.]86"
+    timeout: 60000
+
+# Killed and reopened, the app asks nothing.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Overall, you owe [$]741[.]86"
+    timeout: 60000
+- assertNotVisible: "Split anything"
+
+# Settings shows the introduction again, and only the introduction.
+- tapOn: "([\uE000-\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Show introduction"
+- tapOn: "Show introduction"
+- extendedWaitUntil:
+    visible: "Split anything"
+    timeout: 30000
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 30000
+- assertNotVisible: "About you"

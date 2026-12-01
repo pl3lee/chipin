@@ -16,4 +16,5 @@ export interface MeResponseBody {
   is_deleted: boolean;
   is_placeholder: boolean;
   name: string;
+  needs_onboarding: boolean;
 }
