@@ -180,6 +180,18 @@ jobs:
       - name: Build web
         run: pnpm --filter web build
 
+  web-image:
+    name: Build web image
+    needs: detect
+    if: needs.detect.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Build the web image
+        run: docker build -f web/Dockerfile .
+
   deploy-config:
     name: Validate deploy bundle
     needs: detect

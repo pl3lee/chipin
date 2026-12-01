@@ -11,6 +11,7 @@ RUN corepack enable
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches patches
 COPY web/package.json web/package.json
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --store-dir /pnpm/store --frozen-lockfile
 
@@ -23,6 +24,7 @@ FROM base AS runner
 ENV NODE_ENV=production
 ENV PORT=3000
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches patches
 COPY web/package.json web/package.json
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --store-dir /pnpm/store --frozen-lockfile --prod --filter web...
 COPY --from=build /app/web/build web/build
