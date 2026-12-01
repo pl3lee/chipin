@@ -37,30 +37,31 @@ import (
 )
 
 type Dependencies struct {
-	AuthService      sharedapi.AuthService
-	AccountService   meapi.AccountService
-	AgentAuthService sharedapi.AgentAuthService
-	PeopleService    peopleapi.Service
-	FriendsService   friendsapi.Service
-	GroupService     groupsapi.Service
-	InviteService    invitesapi.Service
-	ActivityService  activityapi.Service
-	ReminderService  remindersapi.Service
-	BalanceService   balancesapi.Service
-	FXService        fxapi.Service
-	InsightsService  insightsapi.Service
-	ExpenseService   expensesapi.ExpenseService
-	PaymentService   paymentsapi.PaymentService
-	ConversionService conversionsapi.Service
-	RecurringService recurringapi.RecurringService
-	CSVService       csvexchangeapi.Service
-	LocalSession     LocalSessionCreator
+	AuthService         sharedapi.AuthService
+	AccountService      meapi.AccountService
+	AgentAuthService    sharedapi.AgentAuthService
+	PeopleService       peopleapi.Service
+	FriendsService      friendsapi.Service
+	GroupService        groupsapi.Service
+	InviteService       invitesapi.Service
+	ActivityService     activityapi.Service
+	ReminderService     remindersapi.Service
+	BalanceService      balancesapi.Service
+	FXService           fxapi.Service
+	InsightsService     insightsapi.Service
+	ExpenseService      expensesapi.ExpenseService
+	PaymentService      paymentsapi.PaymentService
+	ConversionService   conversionsapi.Service
+	RecurringService    recurringapi.RecurringService
+	CSVService          csvexchangeapi.Service
+	ReviewSignInService sharedapi.ReviewSignInService
+	LocalSession        LocalSessionCreator
 }
 
 func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	healthapi.RegisterRoutes(api)
 	serverapi.RegisterRoutes(api, cfg)
-	authapi.RegisterRoutesWithConfig(api, cfg, deps.AuthService)
+	authapi.RegisterRoutesWithConfig(api, cfg, deps.AuthService, deps.ReviewSignInService)
 	apikeyapi.RegisterRoutes(api, deps.AuthService)
 	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService)
 	agentauthapi.RegisterRoutes(api, deps.AuthService, deps.AgentAuthService)

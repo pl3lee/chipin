@@ -211,7 +211,8 @@ registration or any API key (both are non-browser).
 Auth, API keys and agent registration:
 `GET /healthz`, `GET /v1/auth/google/start`, `GET /v1/auth/google/callback`,
 `GET /v1/auth/apple/start`, `POST /v1/auth/apple/callback`, `POST /v1/auth/apple/mobile`,
-`POST /v1/auth/logout`, API keys under `/v1/auth/api-keys`, agent registration
+`POST /v1/auth/review/session`, `POST /v1/auth/logout`, API keys under `/v1/auth/api-keys`,
+agent registration
 (`/auth.md`, `/.well-known/*`, `/agent/identity`, `/agent/identity/claim`, `/oauth2/token`,
 `/oauth2/revoke`). API key prefix `cik_`.
 
@@ -226,8 +227,10 @@ Auth, API keys and agent registration:
   created there. `api_version` is an integer that moves only when a client written for the
   previous version can no longer work; a client accepts a server that reports a newer one.
   `auth_providers` lists the sign-in methods the server offers, in display order. Every server
-  offers `google`; a server with the Sign in with Apple settings appends `apple`, and a
-  client shows a provider's button only when the list names it.
+  offers `google`; a server with the Sign in with Apple settings appends `apple`, and a server
+  with the App Review account appends `review` last. A client shows a provider's
+  control only when the list names it and ignores a name it does not know, so a server may add a
+  provider without breaking a client that predates it.
 
 `Person` shape used everywhere:
 `{ "id", "name", "email" (nullable), "avatar_url", "is_placeholder", "is_deleted" }`.
@@ -262,6 +265,30 @@ The authorization code is exchanged for a refresh token at sign-in and stored wi
 Deleting a person's account queues those tokens in the same transaction, then revokes them at
 Apple (`/auth/revoke`); the API retries failures for up to seven days, so an Apple outage never
 blocks the deletion and a token is not lost with the identity row.
+
+### App Review sign-in
+
+The App Review account is one person a server can sign in with an email and a password, so a
+store reviewer can open the app without a Google or Apple account. It exists only when the
+server sets both `REVIEW_ACCOUNT_EMAIL` and `REVIEW_ACCOUNT_PASSWORD_HASH` (a bcrypt hash at
+cost 12 or more): with neither the route is not there and `auth_providers` has no `review`;
+with one, a malformed address or a hash below cost 12 the API refuses to start.
+
+- `POST /v1/auth/review/session` `{ email, password }` → `{ session_token }`, the same kind of
+  session the provider sign-ins return. The email is compared after trimming and lowercasing,
+  and the password is cut to 72 bytes before bcrypt looks at it.
+- The sign-in always belongs to the identity `(provider "review", subject "app-review")`, never
+  to whoever owns the address: it creates no person, and a Google or Apple sign-in with the same
+  address finds its own person. If another person owns the address, the sign-in is refused the
+  same way a wrong password is. A deleted review person is refused; seeding re-creates one.
+- Every refusal is 401 `invalid_credentials` with the same body, whether the address is wrong,
+  the password is wrong, the person is missing or the address belongs to someone else; the
+  response time does not say which, because the comparison and the bcrypt check always run.
+- Ten failures inside fifteen minutes close the sign-in for the whole server, not for one
+  address or one client, with 429 `too_many_attempts`; the window starts again with the first
+  failure after it passes. The counter lives in Redis, and a Redis failure refuses the sign-in
+  (500) rather than letting it through.
+- This route never logs its request body.
 
 ### Me
 

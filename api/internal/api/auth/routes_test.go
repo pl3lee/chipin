@@ -94,6 +94,6 @@ func newAuthHTTPHandler(cfg config.Config, authSvc sharedapi.AuthService) http.H
 		cfg.SessionTTL = time.Hour
 	}
 	return apitest.NewHumaHandler(func(api huma.API) {
-		authapi.RegisterRoutesWithConfig(api, cfg, authSvc)
+		authapi.RegisterRoutesWithConfig(api, cfg, authSvc, nil)
 	})
 }

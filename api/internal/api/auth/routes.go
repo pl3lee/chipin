@@ -21,6 +21,7 @@ type Handler struct {
 	authService  sharedapi.AuthService
 	config       config.Config
 	googleSignIn googleSignInProtocol
+	reviewSignIn sharedapi.ReviewSignInService
 }
 
 type LogoutResponseBody struct {
@@ -112,11 +113,11 @@ type SignupOutput struct {
 }
 
 func RegisterRoutes(api huma.API, authService sharedapi.AuthService) {
-	RegisterRoutesWithConfig(api, config.Config{}, authService)
+	RegisterRoutesWithConfig(api, config.Config{}, authService, nil)
 }
 
-func RegisterRoutesWithConfig(api huma.API, cfg config.Config, authService sharedapi.AuthService) {
-	h := newHandler(cfg, authService)
+func RegisterRoutesWithConfig(api huma.API, cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService) {
+	h := newHandler(cfg, authService, reviewSignIn)
 	registerRoutes(api, h)
 }
 
@@ -128,6 +129,12 @@ func registerRoutes(api huma.API, h Handler) {
 	// needs to repeat, so the operation stays out of the generated clients.
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/callback", DefaultStatus: http.StatusSeeOther, Hidden: true}, h.appleCallback)
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/mobile", DefaultStatus: http.StatusOK}, h.appleMobileSignIn)
+	// The App Review password sign-in answers 404 on a server that was not
+	// started with the review account, so the route is registered always and
+	// checks the configuration in the handler.
+	huma.Post(api, "/v1/auth/review/session", h.reviewSession, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
+		Response: map[string]any{"session_token": "chs_session_example"},
+	}))
 	huma.Post(api, "/v1/auth/logout", h.logout, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{"status": "ok"},
 	}))
@@ -137,12 +144,13 @@ func registerRoutes(api huma.API, h Handler) {
 	}))
 }
 
-func newHandler(cfg config.Config, authService sharedapi.AuthService) Handler {
+func newHandler(cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService) Handler {
 	return Handler{
 		appleSignIn:  newAppleSignIn(cfg, authService),
 		authService:  authService,
 		config:       cfg,
 		googleSignIn: newGoogleSignIn(cfg, authService),
+		reviewSignIn: reviewSignIn,
 	}
 }
 

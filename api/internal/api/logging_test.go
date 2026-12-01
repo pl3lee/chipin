@@ -226,6 +226,52 @@ func TestRequestLoggingMiddlewareRedactsAppleSignInCredentials(t *testing.T) {
 	}, records[0], ignoreDurationMS))
 }
 
+func TestRequestLoggingMiddlewareOmitsTheReviewSignInBody(t *testing.T) {
+	handler := newCaptureHandler()
+
+	previousDefault := slog.Default()
+	slog.SetDefault(slog.New(handler))
+	t.Cleanup(func() {
+		slog.SetDefault(previousDefault)
+	})
+
+	var handlerBody string
+	router := chi.NewRouter()
+	router.Use(requestLoggingMiddleware)
+	router.Post("/v1/auth/review/session", func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		handlerBody = string(body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"session_token":"session-token"}`))
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/review/session",
+		strings.NewReader(`{"email":"review@example.com","password":"review-password"}`))
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, `{"email":"review@example.com","password":"review-password"}`, handlerBody)
+
+	records := handler.Records()
+	require.Len(t, records, 1)
+	require.Empty(t, cmp.Diff(capturedRecord{
+		Level:   slog.LevelInfo,
+		Message: "HTTP request completed",
+		Attrs: map[string]any{
+			"method":        http.MethodPost,
+			"path":          "/v1/auth/review/session",
+			"query_params":  map[string][]string{},
+			"route":         "/v1/auth/review/session",
+			"request_body":  nil,
+			"response_body": map[string]any{"session_token": redactedLogValue},
+			"status":        int64(http.StatusOK),
+		},
+	}, records[0], ignoreDurationMS))
+}
+
 func TestRequestLoggingMiddlewareRedactsClaimCeremonySecrets(t *testing.T) {
 	handler := newCaptureHandler()
 

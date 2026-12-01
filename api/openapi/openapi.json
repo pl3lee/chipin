@@ -2614,6 +2614,54 @@
         },
         "type": "object"
       },
+      "ReviewSessionRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReviewSessionRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "description": "The App Review account's email address.",
+            "type": "string"
+          },
+          "password": {
+            "description": "The App Review account's password.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
+      "ReviewSessionResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReviewSessionResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "session_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_token"
+        ],
+        "type": "object"
+      },
       "RotateInviteResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -3907,6 +3955,52 @@
           }
         },
         "summary": "Post v1 auth logout"
+      }
+    },
+    "/v1/auth/review/session": {
+      "post": {
+        "operationId": "post-v1-auth-review-session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSessionRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": {
+                      "session_token": "chs_session_example"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSessionResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Post v1 auth review session"
       }
     },
     "/v1/auth/signup": {

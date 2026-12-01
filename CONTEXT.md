@@ -11,9 +11,18 @@ Anyone who can take part in an expense. A person is a **Member** (signed in at l
 _Avoid_: user (in UI copy), contact
 
 **Sign-in Provider**:
-The account a person proves who they are with: Google or Apple. A server offers the providers it
-has credentials for, and an identity is keyed by the provider's own subject.
+The account a person proves who they are with: Google or Apple, or the server's **Review Account**.
+A server offers the providers it has credentials for, and an identity is keyed by the provider's
+own subject.
 _Avoid_: login method, OAuth flow (in UI copy)
+
+**Review Account**:
+The one person a server can sign in with an email and a password, so an App Review reviewer can
+open the app without Google or Apple. It is a sign-in provider of its own, `review`, whose identity
+has the fixed subject `app-review`; the password signs in that one person and never claims a
+placeholder by email, and a Google or Apple sign-in with the same address finds another person. A
+server with neither review setting has no `review` provider and answers 404 on its sign-in route.
+_Avoid_: test user, demo account, admin account
 
 **Placeholder**:
 A person added by someone else before they signed in. Signing in under the placeholder's email

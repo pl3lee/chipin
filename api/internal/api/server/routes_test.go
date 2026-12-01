@@ -50,6 +50,52 @@ func TestServerRoutes_Info(t *testing.T) {
 	}
 }
 
+func TestServerRoutes_InfoAdvertisesReviewLast(t *testing.T) {
+	t.Parallel()
+
+	appleAndReview := config.Config{
+		AppleKeyID:                "KEY1234567",
+		ApplePrivateKey:           "-----BEGIN PRIVATE KEY-----\nkey\n-----END PRIVATE KEY-----",
+		AppleRedirectURL:          "https://chipin.example.com/api/auth/apple/callback",
+		AppleServicesID:           "app.chipin.web",
+		AppleTeamID:               "TEAM123456",
+		ReviewAccountEmail:        "review@example.com",
+		ReviewAccountPasswordHash: "test-hash",
+	}
+
+	tests := []struct {
+		name     string
+		cfg      config.Config
+		expected []string
+	}{
+		{name: "no review account", cfg: config.Config{}, expected: []string{"google"}},
+		{name: "review alone", cfg: config.Config{
+			ReviewAccountEmail: appleAndReview.ReviewAccountEmail, ReviewAccountPasswordHash: appleAndReview.ReviewAccountPasswordHash,
+		}, expected: []string{"google", "review"}},
+		{name: "review after apple", cfg: appleAndReview, expected: []string{"google", "apple", "review"}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler := apitest.NewHumaHandler(func(api huma.API) {
+				serverapi.RegisterRoutes(api, test.cfg)
+			})
+
+			var body serverapi.ServerInfoBody
+			resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/server", nil, &body)
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			require.Empty(t, cmp.Diff(serverapi.ServerInfoBody{
+				Service:       "chipin",
+				APIVersion:    1,
+				SignupMode:    domainuser.SignupModeOpen,
+				AuthProviders: test.expected,
+			}, body))
+		})
+	}
+}
+
 func TestServerRoutes_InfoAdvertisesAppleOnlyWithAppleCredentials(t *testing.T) {
 	t.Parallel()
 

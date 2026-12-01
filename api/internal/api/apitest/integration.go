@@ -23,12 +23,12 @@ import (
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
-	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
+	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
@@ -55,8 +55,9 @@ const IntegrationSecret = "integration-secret"
 const MissingUUID = "019d37b7-ffff-7aaa-8aaa-ffffffffffff"
 
 type Server struct {
-	url  string
-	pool *pgxpool.Pool
+	url       string
+	pool      *pgxpool.Pool
+	miniRedis *miniredis.Miniredis
 }
 
 // Pool exposes the migrated database so a test can assert on rows no endpoint
@@ -65,10 +66,24 @@ func (s *Server) Pool() *pgxpool.Pool {
 	return s.pool
 }
 
+// StopRedis takes the session and attempt stores down, which a test uses to
+// prove a route that depends on them refuses instead of guessing.
+func (s *Server) StopRedis() {
+	s.miniRedis.Close()
+}
+
+// AdvanceRedis moves the session and attempt stores forward, so a test can
+// watch a rate-limit window end without sleeping.
+func (s *Server) AdvanceRedis(ahead time.Duration) {
+	s.miniRedis.FastForward(ahead)
+}
+
 type ServerOptions struct {
-	Apple           AppleOptions
-	LocalAuthBypass bool
-	SignupMode      domainuser.SignupMode
+	Apple                     AppleOptions
+	LocalAuthBypass           bool
+	ReviewAccountEmail        string
+	ReviewAccountPasswordHash string
+	SignupMode                domainuser.SignupMode
 }
 
 // AppleOptions points the server at a fake Apple identity service, so a test
@@ -90,6 +105,13 @@ type ServerOption func(*ServerOptions)
 func WithLocalAuthBypass() ServerOption {
 	return func(options *ServerOptions) {
 		options.LocalAuthBypass = true
+	}
+}
+
+func WithReviewAccount(email string, passwordHash string) ServerOption {
+	return func(options *ServerOptions) {
+		options.ReviewAccountEmail = email
+		options.ReviewAccountPasswordHash = passwordHash
 	}
 }
 
@@ -140,6 +162,8 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		SessionTTL:                24 * time.Hour,
 		E2EAuthSecret:             IntegrationSecret,
 		LocalAuthBypass:           options.LocalAuthBypass,
+		ReviewAccountEmail:        options.ReviewAccountEmail,
+		ReviewAccountPasswordHash: options.ReviewAccountPasswordHash,
 		SignupMode:                options.SignupMode,
 		AppleBaseURL:              options.Apple.BaseURL,
 		AppleBundleID:             options.Apple.BundleID,
@@ -174,6 +198,17 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		signInRepository,
 		appleClient,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
+		cfg.SessionTTL,
+	)
+	reviewSignInService := authservice.NewReviewSignInService(
+		authservice.ReviewAccount{
+			Email:        cfg.ReviewAccountEmail,
+			PasswordHash: cfg.ReviewAccountPasswordHash,
+		},
+		ratelimitgateway.NewFailureCounter(redisClient),
+		userRepository,
+		signInRepository,
+		sessionRepository,
 		cfg.SessionTTL,
 	)
 
@@ -216,27 +251,28 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	accountService := accountservice.NewAccountService(accountrepo.NewAccountRepository(queries, transactor), sessionRepository, receipts, appleClient)
 
 	server := httptest.NewServer(api.New(cfg, api.Dependencies{
-		AuthService:       authSvc,
-		AccountService:    accountService,
-		AgentAuthService:  agentAuthSvc,
-		PeopleService:     peopleService,
-		FriendsService:    peopleService,
-		GroupService:      groupService,
-		InviteService:     groupService,
-		ActivityService:   activityService,
-		ReminderService:   peopleService,
-		BalanceService:    balanceService,
-		InsightsService:   insightsService,
-		ExpenseService:    expenseService,
-		PaymentService:    expenseService,
-		ConversionService: conversionService,
-		RecurringService:  recurringService,
-		CSVService:        exchangeService,
-		LocalSession:      localSession,
+		AuthService:         authSvc,
+		AccountService:      accountService,
+		AgentAuthService:    agentAuthSvc,
+		PeopleService:       peopleService,
+		FriendsService:      peopleService,
+		GroupService:        groupService,
+		InviteService:       groupService,
+		ActivityService:     activityService,
+		ReminderService:     peopleService,
+		BalanceService:      balanceService,
+		InsightsService:     insightsService,
+		ExpenseService:      expenseService,
+		PaymentService:      expenseService,
+		ConversionService:   conversionService,
+		RecurringService:    recurringService,
+		CSVService:          exchangeService,
+		ReviewSignInService: reviewSignInService,
+		LocalSession:        localSession,
 	}))
 	t.Cleanup(server.Close)
 
-	return &Server{url: server.URL, pool: pool}
+	return &Server{url: server.URL, pool: pool, miniRedis: miniRedis}
 }
 
 func (s *Server) NewAuthenticatedClient(t *testing.T, email, name string) *Client {

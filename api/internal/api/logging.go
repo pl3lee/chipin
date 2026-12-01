@@ -24,6 +24,19 @@ const (
 
 var logTokenPathPattern = regexp.MustCompile(`(^|/)(clm_|cla_|cik_|reg_)[A-Za-z0-9._-]+`)
 
+// requestBodyOmittedPaths hold a credential the log must never see, not even
+// redacted key by key: the App Review sign-in posts a password next to an
+// address, and both are worse than useless in a log. The handler still reads
+// the body; only its copy is skipped.
+var requestBodyOmittedPaths = map[string]struct{}{
+	"/v1/auth/review/session": {},
+}
+
+func omitsLoggedRequestBody(path string) bool {
+	_, ok := requestBodyOmittedPaths[path]
+	return ok
+}
+
 // redactLogPath masks credentials that travel in the path rather than in a body
 // or query, such as the claim attempt token in
 // /v1/agent/claims/{claim_attempt_token}/complete.
@@ -39,7 +52,11 @@ func requestLoggingMiddleware(next http.Handler) http.Handler {
 		}
 
 		start := time.Now()
-		requestBody, requestBodyTruncated := captureRequestBody(r)
+		var requestBody []byte
+		requestBodyTruncated := false
+		if !omitsLoggedRequestBody(r.URL.Path) {
+			requestBody, requestBodyTruncated = captureRequestBody(r)
+		}
 		recorder := &responseRecorder{ResponseWriter: w}
 		next.ServeHTTP(recorder, r)
 

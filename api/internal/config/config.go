@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/mail"
 	"net/url"
 	"os"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/joho/godotenv"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type Config struct {
@@ -41,7 +43,14 @@ type Config struct {
 	OtelEnabled               bool
 	SignupMode                domainuser.SignupMode
 	SignupAllowedEmails       domainuser.SignupAllowlist
+	ReviewAccountEmail        string
+	ReviewAccountPasswordHash string
 }
+
+// reviewAccountMinBcryptCost is the weakest password hash the App Review
+// sign-in accepts. The account sits on a production server and its password is
+// typed by someone else, so a cheap hash is refused at startup.
+const reviewAccountMinBcryptCost = 12
 
 func Load() (Config, error) {
 	_ = godotenv.Load()
@@ -86,6 +95,14 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	reviewAccountEmail, reviewAccountPasswordHash, err := parseReviewAccount(
+		getEnv("REVIEW_ACCOUNT_EMAIL", ""),
+		getEnv("REVIEW_ACCOUNT_PASSWORD_HASH", ""),
+	)
+	if err != nil {
+		return Config{}, err
+	}
+
 	postgresDSN := getEnv("DATABASE_URL", "")
 	if postgresDSN == "" {
 		postgresDSN = fmt.Sprintf(
@@ -114,23 +131,82 @@ func Load() (Config, error) {
 		GoogleAuthFailureRedirect: getEnv("GOOGLE_AUTH_FAILURE_REDIRECT", "http://localhost:5173/auth/callback"),
 		// Sign in with Apple stays off unless the team, key, private key,
 		// services ID and return URL are all set; the bundle ID is the app's.
-		AppleBaseURL:             getEnv("APPLE_BASE_URL", "https://appleid.apple.com"),
-		AppleBundleID:            getEnv("APPLE_BUNDLE_ID", "app.chipin.mobile"),
-		AppleKeyID:               getEnv("APPLE_KEY_ID", ""),
-		ApplePrivateKey:          readApplePrivateKey(),
-		AppleRedirectURL:         getEnv("APPLE_REDIRECT_URL", ""),
-		AppleServicesID:          getEnv("APPLE_SERVICES_ID", ""),
-		AppleTeamID:              getEnv("APPLE_TEAM_ID", ""),
-		UploadDir:                getEnv("UPLOAD_DIR", "./data/uploads"),
-		FXBaseURL:                getEnv("FX_BASE_URL", "https://api.frankfurter.dev"),
-		FXFallbackBaseURLs:       fxFallbackBaseURLs,
-		AgentAuthRegistrationTTL: agentAuthRegistrationTTL,
-		E2EAuthSecret:            getEnv("E2E_AUTH_SECRET", ""),
-		LocalAuthBypass:          localAuthBypass,
-		OtelEnabled:              otelEnabled,
-		SignupMode:               signupMode,
-		SignupAllowedEmails:      signupAllowedEmails,
+		AppleBaseURL:              getEnv("APPLE_BASE_URL", "https://appleid.apple.com"),
+		AppleBundleID:             getEnv("APPLE_BUNDLE_ID", "app.chipin.mobile"),
+		AppleKeyID:                getEnv("APPLE_KEY_ID", ""),
+		ApplePrivateKey:           readApplePrivateKey(),
+		AppleRedirectURL:          getEnv("APPLE_REDIRECT_URL", ""),
+		AppleServicesID:           getEnv("APPLE_SERVICES_ID", ""),
+		AppleTeamID:               getEnv("APPLE_TEAM_ID", ""),
+		UploadDir:                 getEnv("UPLOAD_DIR", "./data/uploads"),
+		FXBaseURL:                 getEnv("FX_BASE_URL", "https://api.frankfurter.dev"),
+		FXFallbackBaseURLs:        fxFallbackBaseURLs,
+		AgentAuthRegistrationTTL:  agentAuthRegistrationTTL,
+		E2EAuthSecret:             getEnv("E2E_AUTH_SECRET", ""),
+		LocalAuthBypass:           localAuthBypass,
+		OtelEnabled:               otelEnabled,
+		SignupMode:                signupMode,
+		SignupAllowedEmails:       signupAllowedEmails,
+		ReviewAccountEmail:        reviewAccountEmail,
+		ReviewAccountPasswordHash: reviewAccountPasswordHash,
 	}, nil
+}
+
+// ReviewAccountConfigured reports whether this server offers the App Review
+// sign-in. Both settings are needed and both are read together, so a server
+// that sets neither has no review route and lists no review provider.
+func (c Config) ReviewAccountConfigured() bool {
+	return c.ReviewAccountEmail != "" && c.ReviewAccountPasswordHash != ""
+}
+
+// parseReviewAccount reads the App Review sign-in settings. Both unset leaves
+// the feature off; setting one alone, an address that is not an email, or a
+// hash that is not bcrypt at cost 12 or more refuses to start, because a
+// review account nobody can sign in to, or a weak one, is worse than none.
+func parseReviewAccount(rawEmail string, rawHash string) (string, string, error) {
+	email := strings.TrimSpace(strings.ToLower(rawEmail))
+	hash := strings.TrimSpace(rawHash)
+
+	switch {
+	case email == "" && hash == "":
+		return "", "", nil
+	case email == "":
+		return "", "", fmt.Errorf("REVIEW_ACCOUNT_EMAIL is required when REVIEW_ACCOUNT_PASSWORD_HASH is set")
+	case hash == "":
+		return "", "", fmt.Errorf("REVIEW_ACCOUNT_PASSWORD_HASH is required when REVIEW_ACCOUNT_EMAIL is set")
+	}
+
+	if !isEmailAddress(email) {
+		return "", "", fmt.Errorf("REVIEW_ACCOUNT_EMAIL must be an email address")
+	}
+
+	cost, err := bcrypt.Cost([]byte(hash))
+	if err != nil {
+		return "", "", fmt.Errorf("REVIEW_ACCOUNT_PASSWORD_HASH must be a bcrypt hash: %w", err)
+	}
+	if cost < reviewAccountMinBcryptCost {
+		return "", "", fmt.Errorf("REVIEW_ACCOUNT_PASSWORD_HASH must use a bcrypt cost of at least %d", reviewAccountMinBcryptCost)
+	}
+
+	return email, hash, nil
+}
+
+// isEmailAddress accepts a bare address a person can be mailed at: no display
+// name, one @, a dotted domain. It is the same shape the review account's
+// person row stores.
+func isEmailAddress(value string) bool {
+	parsed, err := mail.ParseAddress(value)
+	if err != nil || parsed.Name != "" || parsed.Address != value {
+		return false
+	}
+
+	local, domain, found := strings.Cut(value, "@")
+	if !found || local == "" {
+		return false
+	}
+
+	dot := strings.LastIndex(domain, ".")
+	return dot > 0 && dot < len(domain)-1
 }
 
 // AppleSignInConfigured reports whether this server has Sign in with Apple

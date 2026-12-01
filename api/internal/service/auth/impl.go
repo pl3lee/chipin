@@ -481,17 +481,28 @@ func (s *AuthServiceImpl) inviteIsCurrent(ctx context.Context, inviteToken strin
 }
 
 func (s *AuthServiceImpl) createSession(ctx context.Context, userID uuid.UUID) (domainsession.Session, string, error) {
-	now := s.now()
+	return createSession(ctx, s.sessionRepository, userID, s.sessionTTL, s.now())
+}
+
+// createSession issues the session every sign-in path returns: a random token
+// the client keeps and the store only sees as its hash.
+func createSession(
+	ctx context.Context,
+	sessionRepository SessionRepository,
+	userID uuid.UUID,
+	sessionTTL time.Duration,
+	now time.Time,
+) (domainsession.Session, string, error) {
 	sessionToken, tokenHash, err := newSessionToken()
 	if err != nil {
 		return domainsession.Session{}, "", err
 	}
 
-	createdSession, sessionErr := s.sessionRepository.CreateSession(ctx, domainsession.Session{
+	createdSession, sessionErr := sessionRepository.CreateSession(ctx, domainsession.Session{
 		ID:        newID(),
 		UserID:    userID,
 		TokenHash: tokenHash,
-		ExpiresAt: now.Add(s.sessionTTL),
+		ExpiresAt: now.Add(sessionTTL),
 		CreatedAt: now,
 	})
 	if sessionErr != nil {

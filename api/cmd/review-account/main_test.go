@@ -1,0 +1,45 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
+)
+
+func TestHashPassword(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		input     string
+		wantError bool
+	}{
+		{name: "one line", input: "review password\n"},
+		{name: "a file without a line ending", input: "review password"},
+		{name: "a windows line ending", input: "review password\r\n"},
+		{name: "the bcrypt limit", input: strings.Repeat("a", 72) + "\n"},
+		{name: "empty input", input: "", wantError: true},
+		{name: "only a line ending", input: "\n", wantError: true},
+		{name: "past the bcrypt limit", input: strings.Repeat("a", 73) + "\n", wantError: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			hash, err := hashPassword(strings.NewReader(test.input))
+			if test.wantError {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+
+			cost, err := bcrypt.Cost([]byte(hash))
+			require.NoError(t, err)
+			require.Equal(t, bcryptCost, cost)
+			require.NoError(t, bcrypt.CompareHashAndPassword([]byte(hash), []byte(strings.TrimRight(test.input, "\r\n"))))
+		})
+	}
+}

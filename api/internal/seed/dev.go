@@ -1,17 +1,18 @@
-package main
+package seed
 
 import (
+	"context"
 	"strconv"
-	"time"
 
 	domaincategory "github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainmoney "github.com/pl3lee/chipin/api/internal/domain/money"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
+	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
 const (
-	devName     = "Dev User"
 	samName     = "Sam Rivera"
 	alexName    = "Alex Chen"
 	priyaName   = "Priya Nair"
@@ -23,60 +24,36 @@ const (
 	suppersGroupName = "Sunday suppers"
 )
 
-type expenseFixture struct {
-	group        string
-	daysAgo      int
-	atMonthStart bool
-	description  string
-	category     domaincategory.ID
-	currency     domainmoney.Currency
-	total        int64
-	payers       []payerFixture
-	method       domainsplit.Method
-	participants []participantFixture
-	items        []itemFixture
-	extras       int64
-	notes        string
-	comments     []string
-	repeat       domainexpense.Repeat
-	deleted      bool
+// RunDev writes the local development sample data for the local bypass person,
+// through the same services the app uses. It refuses a person who already has
+// groups, so a second run cannot duplicate them.
+func RunDev(ctx context.Context, deps Deps, actor domainuser.User) (Report, error) {
+	return run(ctx, deps, actor, devPlan())
 }
 
-// payerFixture is one payer. A zero amount means the person paid the rest of the
-// total, which keeps single-payer fixtures short.
-type payerFixture struct {
-	name  string
-	minor int64
-}
+func devPlan() plan {
+	simplifyDebts := false
 
-type participantFixture struct {
-	name  string
-	value string
-}
-
-type itemFixture struct {
-	name   string
-	minor  int64
-	people []string
-}
-
-type amountFixture struct {
-	name  string
-	minor int64
-}
-
-type valueFixture struct {
-	name  string
-	value string
-}
-
-type paymentFixture struct {
-	group   string
-	daysAgo int
-	from    string
-	to      string
-	amount  int64
-	notes   string
+	return plan{
+		groups: []groupPlan{
+			{
+				key: lisbonGroupName, name: lisbonGroupName, kind: domaingroup.KindTrip, currency: "EUR",
+				members: []string{samName, alexName, priyaName, jordanName},
+			},
+			{
+				key: mapleGroupName, name: mapleGroupName, kind: domaingroup.KindHome, currency: "USD",
+				members:        []string{alexName},
+				simplifyDebts:  &simplifyDebts,
+				defaultWeights: []weightPlan{{name: selfName, weight: 60}, {name: alexName, weight: 40}},
+			},
+			{
+				key: suppersGroupName, name: suppersGroupName, kind: domaingroup.KindOther, currency: "USD",
+				members: []string{samName, priyaName, jordanName, grandmaName},
+			},
+		},
+		expenses: devExpenses(),
+		payments: devPayments(),
+	}
 }
 
 func equal(names ...string) []participantFixture {
@@ -127,15 +104,15 @@ func paidBy(amounts ...amountFixture) []payerFixture {
 	return payers
 }
 
-func (s *seeder) expenseFixtures() []expenseFixture {
-	allLisbon := []string{devName, samName, alexName, priyaName, jordanName}
-	allMaple := []string{devName, alexName}
-	allSuppers := []string{devName, samName, priyaName, jordanName, grandmaName}
+func devExpenses() []expenseFixture {
+	allLisbon := []string{selfName, samName, alexName, priyaName, jordanName}
+	allMaple := []string{selfName, alexName}
+	allSuppers := []string{selfName, samName, priyaName, jordanName, grandmaName}
 
 	return []expenseFixture{
 		{
 			group: lisbonGroupName, daysAgo: 104, description: "Flights to Lisbon", category: domaincategory.Flights, total: 41200,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allLisbon...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allLisbon...),
 			comments: []string{"Booked during the seat sale."},
 		},
 		{
@@ -152,7 +129,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: lisbonGroupName, daysAgo: 29, description: "Time Out Market lunch", category: domaincategory.Dining, total: 8460,
-			payers: paidBy(amountFixture{name: devName, minor: 5000}, amountFixture{name: samName}), method: domainsplit.MethodEqual, participants: equal(allLisbon...),
+			payers: paidBy(amountFixture{name: selfName, minor: 5000}, amountFixture{name: samName}), method: domainsplit.MethodEqual, participants: equal(allLisbon...),
 		},
 		{
 			group: lisbonGroupName, daysAgo: 28, description: "Sintra train tickets", category: domaincategory.Transit, total: 3200,
@@ -162,7 +139,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 			group: lisbonGroupName, daysAgo: 28, description: "Taberna do Mar dinner", category: domaincategory.Dining, total: 8140,
 			payers: paid(alexName), method: domainsplit.MethodItemized, extras: 740,
 			items: []itemFixture{
-				{name: "Bacalhau a bras", minor: 2400, people: []string{devName, samName}},
+				{name: "Bacalhau a bras", minor: 2400, people: []string{selfName, samName}},
 				{name: "Arroz de marisco", minor: 3200, people: []string{alexName, priyaName}},
 				{name: "Vinho verde", minor: 1800, people: allLisbon},
 			},
@@ -171,9 +148,9 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: lisbonGroupName, daysAgo: 27, description: "Wine tasting at Vinhos", category: domaincategory.Drinks, total: 6200,
-			payers: paid(devName), method: domainsplit.MethodShares,
+			payers: paid(selfName), method: domainsplit.MethodShares,
 			participants: shares(
-				valueFixture{name: devName, value: "2"},
+				valueFixture{name: selfName, value: "2"},
 				valueFixture{name: samName, value: "2"},
 				valueFixture{name: alexName, value: "1"},
 				valueFixture{name: priyaName, value: "1"},
@@ -190,13 +167,13 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: lisbonGroupName, daysAgo: 26, description: "Uber to the airport", category: domaincategory.Taxi, total: 1850,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allLisbon...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allLisbon...),
 		},
 		{
 			group: lisbonGroupName, daysAgo: 25, description: "Apartment cleaning fee", category: domaincategory.Household, total: 4000,
 			payers: paid(jordanName), method: domainsplit.MethodPercent,
 			participants: percents(
-				valueFixture{name: devName, value: "30"},
+				valueFixture{name: selfName, value: "30"},
 				valueFixture{name: samName, value: "20"},
 				valueFixture{name: alexName, value: "20"},
 				valueFixture{name: priyaName, value: "20"},
@@ -208,7 +185,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 			payers: paid(samName), method: domainsplit.MethodAdjustment,
 			participants: adjustments(
 				amountFixture{name: samName, minor: 1000},
-				amountFixture{name: devName, minor: -250},
+				amountFixture{name: selfName, minor: -250},
 				amountFixture{name: alexName, minor: -250},
 				amountFixture{name: priyaName, minor: -250},
 				amountFixture{name: jordanName, minor: -250},
@@ -221,20 +198,20 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: mapleGroupName, daysAgo: 113, description: "Birthday cake for Alex", category: domaincategory.Gifts, total: 4200,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
 		},
 		{
 			group: mapleGroupName, daysAgo: 112, description: "IKEA bookshelf", category: domaincategory.Furniture, total: 24900,
-			payers: paid(devName), method: domainsplit.MethodShares,
+			payers: paid(selfName), method: domainsplit.MethodShares,
 			participants: shares(
-				valueFixture{name: devName, value: "3"},
+				valueFixture{name: selfName, value: "3"},
 				valueFixture{name: alexName, value: "2"},
 			),
 			notes: "Sits in the shared study.",
 		},
 		{
 			group: mapleGroupName, daysAgo: 100, description: "Internet setup", category: domaincategory.Internet, total: 8900,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
 		},
 		{
 			group: mapleGroupName, daysAgo: 95, description: "Costco run", category: domaincategory.Groceries, total: 21450,
@@ -242,7 +219,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: mapleGroupName, daysAgo: 88, description: "Hydro bill", category: domaincategory.Utilities, total: 12400,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
 		},
 		{
 			group: mapleGroupName, daysAgo: 81, description: "Lawn mower", category: domaincategory.Maintenance, total: 18900,
@@ -254,16 +231,16 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: mapleGroupName, daysAgo: 70, description: "Plumber call", category: domaincategory.Maintenance, total: 9500,
-			payers: paid(devName), method: domainsplit.MethodAdjustment,
+			payers: paid(selfName), method: domainsplit.MethodAdjustment,
 			participants: adjustments(
-				amountFixture{name: devName, minor: -250},
+				amountFixture{name: selfName, minor: -250},
 				amountFixture{name: alexName, minor: -250},
 			),
 			notes: "The bathroom tap had to be replaced.",
 		},
 		{
 			group: mapleGroupName, daysAgo: 64, description: "House cleaning", category: domaincategory.Household, total: 15000,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
 		},
 		{
 			group: mapleGroupName, daysAgo: 58, description: "Costco membership renewal", category: domaincategory.Subscriptions, total: 6000,
@@ -273,7 +250,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 			group: mapleGroupName, daysAgo: 56, description: "Dinner with the neighbours", category: domaincategory.Dining, total: 9860,
 			payers: paid(alexName), method: domainsplit.MethodExact,
 			participants: exact(
-				amountFixture{name: devName, minor: 4860},
+				amountFixture{name: selfName, minor: 4860},
 				amountFixture{name: alexName, minor: 5000},
 			),
 			comments: []string{"Alex had the steak, hence the extra."},
@@ -282,16 +259,16 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 			group: mapleGroupName, daysAgo: 49, description: "Furnace replacement", category: domaincategory.Maintenance, total: 320000,
 			payers: paid(alexName), method: domainsplit.MethodShares,
 			participants: shares(
-				valueFixture{name: devName, value: "3"},
+				valueFixture{name: selfName, value: "3"},
 				valueFixture{name: alexName, value: "2"},
 			),
 			notes: "Half up front, the rest on delivery.",
 		},
 		{
 			group: mapleGroupName, atMonthStart: true, description: "Rent", category: domaincategory.Rent, total: 240000,
-			payers: paid(devName), method: domainsplit.MethodShares,
+			payers: paid(selfName), method: domainsplit.MethodShares,
 			participants: shares(
-				valueFixture{name: devName, value: "60"},
+				valueFixture{name: selfName, value: "60"},
 				valueFixture{name: alexName, value: "40"},
 			),
 			repeat:   domainexpense.RepeatMonthly,
@@ -303,9 +280,9 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: mapleGroupName, daysAgo: 35, description: "Coffee table", category: domaincategory.Furniture, total: 12800,
-			payers: paid(devName), method: domainsplit.MethodPercent,
+			payers: paid(selfName), method: domainsplit.MethodPercent,
 			participants: percents(
-				valueFixture{name: devName, value: "50"},
+				valueFixture{name: selfName, value: "50"},
 				valueFixture{name: alexName, value: "50"},
 			),
 		},
@@ -315,7 +292,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: mapleGroupName, daysAgo: 21, description: "Internet bill", category: domaincategory.Internet, total: 6500,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
 		},
 		{
 			group: mapleGroupName, daysAgo: 14, description: "Movie night snacks", category: domaincategory.Groceries, total: 2140,
@@ -323,7 +300,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: mapleGroupName, daysAgo: 9, description: "Hydro bill", category: domaincategory.Utilities, total: 11800,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
 		},
 		{
 			group: mapleGroupName, daysAgo: 5, description: "Renters insurance", category: domaincategory.Insurance, total: 2450,
@@ -332,7 +309,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: mapleGroupName, daysAgo: 3, description: "Household supplies", category: domaincategory.Household, total: 3675,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allMaple...),
 		},
 		{
 			group: suppersGroupName, daysAgo: 107, description: "Supper club pizza night", category: domaincategory.Dining, total: 7250,
@@ -340,13 +317,13 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: suppersGroupName, daysAgo: 96, description: "Sushi takeout", category: domaincategory.Dining, total: 9600,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allSuppers...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allSuppers...),
 		},
 		{
 			group: suppersGroupName, daysAgo: 90, description: "Wine for supper", category: domaincategory.Drinks, total: 4800,
 			payers: paid(priyaName), method: domainsplit.MethodShares,
 			participants: shares(
-				valueFixture{name: devName, value: "1"},
+				valueFixture{name: selfName, value: "1"},
 				valueFixture{name: samName, value: "1"},
 				valueFixture{name: priyaName, value: "1"},
 				valueFixture{name: jordanName, value: "2"},
@@ -354,7 +331,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: suppersGroupName, daysAgo: 77, description: "Movie rental", category: domaincategory.Entertainment, total: 1800,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allSuppers...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allSuppers...),
 		},
 		{
 			group: suppersGroupName, daysAgo: 76, description: "Taco night", category: domaincategory.Dining, total: 6410,
@@ -363,7 +340,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: suppersGroupName, daysAgo: 68, description: "Farmers market", category: domaincategory.Groceries, total: 5320,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allSuppers...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allSuppers...),
 		},
 		{
 			group: suppersGroupName, daysAgo: 60, description: "Winery supper", category: domaincategory.Dining, total: 90000,
@@ -378,7 +355,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 			group: suppersGroupName, daysAgo: 48, description: "Board game night", category: domaincategory.Games, total: 3600,
 			payers: paid(priyaName), method: domainsplit.MethodExact,
 			participants: exact(
-				amountFixture{name: devName, minor: 1200},
+				amountFixture{name: selfName, minor: 1200},
 				amountFixture{name: samName, minor: 1200},
 				amountFixture{name: priyaName, minor: 600},
 				amountFixture{name: jordanName, minor: 600},
@@ -399,7 +376,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			group: suppersGroupName, daysAgo: 19, description: "Thai delivery", category: domaincategory.Dining, total: 8150,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(allSuppers...),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(allSuppers...),
 		},
 		{
 			group: suppersGroupName, daysAgo: 11, description: "Ice cream run", category: domaincategory.Coffee, total: 2240,
@@ -409,7 +386,7 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 			group: suppersGroupName, daysAgo: 4, description: "Sunday roast", category: domaincategory.Groceries, total: 6375,
 			payers: paid(priyaName), method: domainsplit.MethodPercent,
 			participants: percents(
-				valueFixture{name: devName, value: "30"},
+				valueFixture{name: selfName, value: "30"},
 				valueFixture{name: samName, value: "30"},
 				valueFixture{name: priyaName, value: "25"},
 				valueFixture{name: jordanName, value: "15"},
@@ -417,51 +394,35 @@ func (s *seeder) expenseFixtures() []expenseFixture {
 		},
 		{
 			daysAgo: 12, description: "Concert tickets", category: domaincategory.Entertainment, currency: domainmoney.Currency("USD"), total: 12000,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(devName, jordanName),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(selfName, jordanName),
 			notes: "Direct split with Jordan for the Friday show.",
 		},
 		{
 			daysAgo: 6, description: "Ramen in Tokyo", category: domaincategory.Dining, currency: domainmoney.Currency("JPY"), total: 4800,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(devName, priyaName),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(selfName, priyaName),
 			notes: "Direct split with Priya from the Tokyo trip.",
 		},
 		{
 			daysAgo: 20, description: "Cottage deposit", category: domaincategory.Lodging, currency: domainmoney.Currency("CAD"), total: 40000,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(devName, alexName),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(selfName, alexName),
 			notes: "Direct split with Alex for the lake cottage.",
 		},
 		{
 			daysAgo: 15, description: "Bangkok night market", category: domaincategory.Dining, currency: domainmoney.Currency("THB"), total: 120000,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(devName, samName),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(selfName, samName),
 			notes: "Direct split with Sam from the Bangkok trip.",
 		},
 		{
 			daysAgo: 10, description: "Taipei night market", category: domaincategory.Dining, currency: domainmoney.Currency("TWD"), total: 96000,
-			payers: paid(devName), method: domainsplit.MethodEqual, participants: equal(devName, priyaName),
+			payers: paid(selfName), method: domainsplit.MethodEqual, participants: equal(selfName, priyaName),
 			notes: "Direct split with Priya from the Taipei trip.",
 		},
 	}
 }
 
-func (s *seeder) paymentFixtures() []paymentFixture {
+func devPayments() []paymentFixture {
 	return []paymentFixture{
-		{group: lisbonGroupName, daysAgo: 22, from: priyaName, to: devName, amount: 4500, notes: "Flights share"},
-		{group: mapleGroupName, daysAgo: 8, from: devName, to: alexName, amount: 12000, notes: "Deposit share"},
+		{group: lisbonGroupName, daysAgo: 22, from: priyaName, to: selfName, amount: 4500, notes: "Flights share"},
+		{group: mapleGroupName, daysAgo: 8, from: selfName, to: alexName, amount: 12000, notes: "Deposit share"},
 	}
-}
-
-func (s *seeder) fixtureDate(fixture expenseFixture) time.Time {
-	if fixture.atMonthStart {
-		return monthStart(s.anchor)
-	}
-
-	return dayStart(s.anchor.AddDate(0, 0, -fixture.daysAgo))
-}
-
-func monthStart(anchor time.Time) time.Time {
-	return time.Date(anchor.Year(), anchor.Month(), 1, 0, 0, 0, 0, time.UTC)
-}
-
-func dayStart(value time.Time) time.Time {
-	return time.Date(value.Year(), value.Month(), value.Day(), 0, 0, 0, 0, time.UTC)
 }

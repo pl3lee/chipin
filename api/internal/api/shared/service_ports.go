@@ -21,6 +21,12 @@ type AuthService interface {
 	UpdateMe(ctx context.Context, input authservice.UpdateMeInput) (authservice.UpdateMeOutput, error)
 }
 
+// ReviewSignInService is the App Review password sign-in. It is separate from
+// AuthService because it never links or claims a person by address.
+type ReviewSignInService interface {
+	Login(ctx context.Context, input authservice.ReviewSignInInput) (authservice.ReviewSignInOutput, error)
+}
+
 type AgentAuthService interface {
 	Register(ctx context.Context, input agentauthservice.RegisterInput) (agentauthservice.RegisterOutput, error)
 	StartClaim(ctx context.Context, input agentauthservice.StartClaimInput) (agentauthservice.StartClaimOutput, error)

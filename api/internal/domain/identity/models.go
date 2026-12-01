@@ -17,7 +17,15 @@ type Provider string
 const (
 	ProviderGoogle Provider = "google"
 	ProviderApple  Provider = "apple"
+	// ProviderReview is the one App Review password sign-in. Its identity is
+	// made and removed by the admin command only, never by a sign-in that links
+	// or claims a person by address.
+	ProviderReview Provider = "review"
 )
+
+// ReviewSubject is the fixed subject of the one App Review identity. The admin
+// command makes it and the password sign-in looks it up; nothing else does.
+const ReviewSubject = "app-review"
 
 // Identity is one way a person signs in: the provider's own subject for the
 // account, the address that provider last proved, and whatever refresh token the
@@ -61,7 +69,7 @@ func (i Identity) IsValid() bool {
 	provider := i.NormalizedProvider()
 
 	return i.NormalizedSubject() != "" &&
-		(provider == ProviderGoogle || provider == ProviderApple)
+		(provider == ProviderGoogle || provider == ProviderApple || provider == ProviderReview)
 }
 
 // ClaimableEmail is the address this identity may claim a placeholder by:
@@ -72,7 +80,14 @@ func (i Identity) ClaimableEmail() string {
 	if email == "" || !i.EmailVerified {
 		return ""
 	}
-	if i.NormalizedProvider() == ProviderApple && !i.EmailAuthoritative {
+	switch i.NormalizedProvider() {
+	case ProviderApple:
+		if !i.EmailAuthoritative {
+			return ""
+		}
+	case ProviderReview:
+		// The review identity is a fixed subject made by the admin command; a
+		// password sign-in never claims or links a person by address.
 		return ""
 	}
 

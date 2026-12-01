@@ -119,6 +119,7 @@ cp .env.web.example .env.web
 | `APPLE_SERVICES_ID` | empty, or the Services ID whose return URL is below |
 | `APPLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/apple/callback` |
 | `APPLE_BUNDLE_ID` | `app.chipin.mobile` |
+| `REVIEW_ACCOUNT_EMAIL`, `REVIEW_ACCOUNT_PASSWORD_HASH` | empty (the App Review account is off without them); see section 9 |
 | `UPLOAD_DIR` | `/data/uploads` (the `uploads` volume) |
 | `FX_BASE_URL` | `https://api.frankfurter.dev` |
 | `FX_FALLBACK_BASE_URL` | comma-separated rate sources tried in order, `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies,https://latest.currency-api.pages.dev/v1/currencies` by default. They supply the currencies Frankfurter does not publish, such as TWD. Empty switches the fallback off |
@@ -284,6 +285,77 @@ there is no Google round trip for the app to complete.
 `/auth/mobile/start` accept Expo Go's `exp:` and `exps:` redirect URIs against a
 server that signs in with Google. Leave it off on a deployed instance: any
 `exp://` host would otherwise receive the handoff code after a person signs in.
+
+## 9. The App Review account (optional)
+
+Apple has to open the app during App Review. The review account is one person on the server who
+signs in with an email and a password instead of Google or Apple, and whose data belongs to them
+alone, so a reviewer never sees another person's expenses.
+
+Turn it on with two settings in `.env.api`:
+
+| Variable | Value |
+| --- | --- |
+| `REVIEW_ACCOUNT_EMAIL` | the address App Review signs in with, for example `review@example.com` |
+| `REVIEW_ACCOUNT_PASSWORD_HASH` | a bcrypt hash at cost 12 or more, made by the command below |
+
+```sh
+docker compose run --rm api review-account hash
+```
+
+`hash` reads the password from the standard input up to the first newline, so it stays out of the
+shell history, and prints only the hash. Paste the printed value into `REVIEW_ACCOUNT_PASSWORD_HASH`.
+Set both variables or neither: with one of them set, with an address that is not an email, or with
+a hash that is not bcrypt at cost 12 or more, the API refuses to start and says which setting is
+wrong. With both set, `GET /v1/server` lists `review` last in `auth_providers`, and the web app and
+the mobile app show a quiet **App Review sign-in** link under the Google and Apple buttons.
+
+Fill the account:
+
+```sh
+docker compose run --rm api review-account seed
+```
+
+It creates the person ("App Review") if it is missing and gives them three groups, twenty
+expenses across every split method, a payment, two direct expenses and one group converted from
+another currency. Every other person in that data is a placeholder with no email, so no real
+account is touched. `seed` refuses when the account already has data and says to reset first.
+
+Empty it again before the next review, keeping the person and the password:
+
+```sh
+docker compose run --rm api review-account reset        # prints the plan, deletes nothing
+docker compose run --rm api review-account reset --yes  # deletes what the plan named
+```
+
+`reset` prints what it would delete first: the groups, the direct expenses and the placeholder
+people it owns. It deletes only groups where the review person is the only person who has ever
+signed in, and only direct expenses whose other people are all their own placeholders. A group
+shared with a real person stops the whole reset before it deletes anything: it names the group
+IDs, exits non-zero and leaves the database untouched. The command has no flag for an email or a
+user ID; it finds the person through the review identity only, and it does its work in one
+transaction. Both commands are in the production API image, so `docker compose run` needs no
+extra tooling, and the reviewer's password stays in `.env.api` as a hash.
+
+To turn the account off, remove both settings and restart the API:
+
+```sh
+docker compose up -d api
+```
+
+The route then answers 404 and `auth_providers` drops `review`, so both clients stop offering it.
+Turning it off does **not** end the sessions the account already has: the reviewer keeps reading
+until their session expires (`SESSION_TTL`, seven days by default). To end them now, delete the
+person's sessions in Redis:
+
+```sh
+id="$(docker compose exec -T db psql -U chipin -d chipin -tAc "SELECT user_id FROM sign_in_identities WHERE provider = 'review' AND subject = 'app-review'")"
+docker compose exec -T redis sh -c "for key in \$(redis-cli SMEMBERS user-sessions:$id); do redis-cli DEL \"\$key\"; done; redis-cli DEL user-sessions:$id"
+```
+
+Deleting the account in the app (Settings → Delete account) ends its sessions in the same
+transaction and leaves the person deleted; `seed` creates a new one with a new ID when the next
+review needs it.
 
 ## Troubleshooting
 

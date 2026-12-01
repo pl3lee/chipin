@@ -22,6 +22,7 @@ const (
 	ErrorKeyMissingCredentials  ErrorKey = "missing_credentials"
 	ErrorKeyMultipleCredentials ErrorKey = "multiple_credentials"
 	ErrorKeyInvalidCredentials  ErrorKey = "invalid_credentials"
+	ErrorKeyTooManyAttempts     ErrorKey = "too_many_attempts"
 	ErrorKeyMissingSession      ErrorKey = "missing_session"
 	ErrorKeyInvalidSession      ErrorKey = "invalid_session"
 
@@ -95,6 +96,10 @@ func NotFound(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusNotFound, key, detail)
 }
 
+func TooManyRequests(key ErrorKey, detail string) huma.StatusError {
+	return newError(http.StatusTooManyRequests, key, detail)
+}
+
 func Forbidden(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusForbidden, key, detail)
 }
@@ -144,6 +149,8 @@ func errorKeyForStatus(status int) ErrorKey {
 		return ErrorKeyInvalidCredentials
 	case http.StatusNotFound:
 		return ErrorKeyNotFound
+	case http.StatusTooManyRequests:
+		return ErrorKeyTooManyAttempts
 	case http.StatusInternalServerError:
 		return ErrorKeyInternalError
 	default:
