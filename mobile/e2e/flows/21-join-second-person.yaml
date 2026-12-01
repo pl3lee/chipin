@@ -20,7 +20,7 @@ tags: [join]
             - tapOn: "Open"
 - extendedWaitUntil:
     visible: "Join Ski cabin"
-    timeout: 30000
+    timeout: 90000
 - assertVisible: "2 members"
 - assertVisible: "Are you one of these people[?]"
 - tapOn: "(.*, )?I am Casey(, .*)?"

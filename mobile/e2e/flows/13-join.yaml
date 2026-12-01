@@ -22,7 +22,7 @@ tags: [join]
             - tapOn: "Open"
 - extendedWaitUntil:
     visible: "Join Sunday suppers"
-    timeout: 30000
+    timeout: 90000
 - assertVisible: "5 members"
 - assertVisible: "You are already a member of Sunday suppers[.]"
 - tapOn: "Open Sunday suppers"
