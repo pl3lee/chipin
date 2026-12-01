@@ -269,7 +269,7 @@ for flow in "${flows[@]}"; do
 		wait_for_device
 	fi
 
-	log "running $name (load $(uptime | sed 's/.*load average[s]*: //'))"
+	log "running $name"
 	if run_with_timeout "$FLOW_TIMEOUT" bash -c \
 		'set -o pipefail; "$@" 2>&1 | tee "$0"' \
 		"$out/maestro.log" "$MAESTRO" test "$flow" \
