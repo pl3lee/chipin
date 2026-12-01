@@ -43,10 +43,28 @@ fi
 
 # Maestro finds the driver that an earlier run left only on an explicit port:
 # https://github.com/mobile-dev-inc/Maestro/blob/cli-2.10.0/maestro-cli/src/main/java/maestro/cli/command/TestCommand.kt#L534-L545
+DRIVER_PORT="${E2E_MOBILE_DRIVER_PORT:-22187}"
 DRIVER_ARGS=()
 if [ "$PLATFORM" = ios ]; then
-	DRIVER_ARGS=(--no-reinstall-driver --driver-host-port "${E2E_MOBILE_DRIVER_PORT:-22187}")
+	DRIVER_ARGS=(--no-reinstall-driver --driver-host-port "$DRIVER_PORT")
 fi
+
+driver_pids() {
+	lsof -nP -t -iTCP:"$DRIVER_PORT" -sTCP:LISTEN || true
+}
+
+stop_ios_driver() {
+	local pids
+	for _ in $(seq 1 15); do
+		pids="$(driver_pids)"
+		[ -z "$pids" ] && return 0
+		log "stopping the Maestro driver: $(printf '%s' "$pids" | tr '\n' ' ')"
+		printf '%s\n' "$pids" | xargs kill -KILL 2>/dev/null || true
+		sleep 1
+	done
+	log "the Maestro driver still listens on port $DRIVER_PORT"
+	return 1
+}
 
 # The invite token of a seeded group, so flows can open a real invite link.
 invite_token_for() {
@@ -268,6 +286,9 @@ for flow in "${flows[@]}"; do
 		failures+=("$name")
 		if [ "$PLATFORM" = android ]; then
 			adb logcat -d -t 5000 >"$out/logcat.log" 2>&1 || log "no device log for $name"
+		fi
+		if [ "$PLATFORM" = ios ]; then
+			stop_ios_driver
 		fi
 	fi
 done
