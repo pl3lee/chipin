@@ -19,6 +19,7 @@ export function TextField({
   onSubmitEditing,
   placeholder,
   returnKeyType,
+  secureTextEntry = false,
   style,
   suffix,
   testID,
@@ -37,6 +38,7 @@ export function TextField({
   onSubmitEditing?: () => void
   placeholder?: string
   returnKeyType?: "done" | "go" | "next" | "search"
+  secureTextEntry?: boolean
   style?: StyleProp<ViewStyle>
   suffix?: string
   testID?: string
@@ -74,6 +76,7 @@ export function TextField({
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
           returnKeyType={returnKeyType}
+          secureTextEntry={secureTextEntry}
           selectionColor={colors.accent}
           style={[
             styles.input,

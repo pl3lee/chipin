@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons"
+import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
 
@@ -18,6 +19,7 @@ import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 export default function SignInScreen() {
+  const router = useRouter()
   const session = useSession()
   const actions = useSessionActions()
   const { colors } = useTheme()
@@ -27,6 +29,7 @@ export default function SignInScreen() {
   const isLocal = session.signIn === "local-bypass"
   const appleAvailable = useAppleSignInAvailable()
   const showApple = appleAvailable && session.authProviders.includes("apple")
+  const showReview = session.authProviders.includes("review")
 
   const run = async (action: () => Promise<void>) => {
     if (busy) {
@@ -128,6 +131,22 @@ export default function SignInScreen() {
       )}
 
       {message ? <ErrorNotice message={message} /> : null}
+
+      {showReview ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => router.push("/review-sign-in")}
+          style={({ pressed }) => ({
+            alignSelf: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <AppText tone="muted" variant="small">
+            App Review sign-in
+          </AppText>
+        </Pressable>
+      ) : null}
 
       <Button
         label="Change server"

@@ -198,6 +198,57 @@ export const requestAppleSession = async (
   }
 }
 
+type ReviewSessionResponse = { session_token?: unknown }
+
+export const WRONG_REVIEW_CREDENTIALS_MESSAGE = "Wrong email or password."
+export const REVIEW_RATE_LIMITED_MESSAGE =
+  "Too many attempts. Try again in 15 minutes."
+
+// requestReviewSession signs in the one App Review account a server lists in
+// auth_providers. It answers the same kind of session the provider sign-ins do,
+// and the server explains a wrong password and a spent attempt window itself.
+export const requestReviewSession = async (
+  origin: string,
+  email: string,
+  password: string
+): Promise<string> => {
+  const result = await fetchWithTimeout(`${origin}/v1/auth/review/session`, {
+    body: JSON.stringify({ email, password }),
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    method: "POST",
+  })
+
+  if (!result.ok) {
+    throw result.error
+  }
+
+  if (result.response.status === 401) {
+    throw new Error(WRONG_REVIEW_CREDENTIALS_MESSAGE)
+  }
+  if (result.response.status === 429) {
+    throw new Error(REVIEW_RATE_LIMITED_MESSAGE)
+  }
+  if (!result.response.ok) {
+    throw new Error("Sign-in failed. Try again.")
+  }
+
+  let data: ReviewSessionResponse
+  try {
+    data = (await result.response.json()) as ReviewSessionResponse
+  } catch {
+    throw new Error("That server did not return a session. Try again.")
+  }
+
+  if (typeof data.session_token !== "string" || data.session_token === "") {
+    throw new Error("That server did not return a session. Try again.")
+  }
+
+  return data.session_token
+}
+
 const extractBearerToken = (value: string | null): string | null => {
   if (!value?.startsWith("Bearer ")) {
     return null
