@@ -87,8 +87,9 @@ Start iOS by hand: `gh workflow run e2e-mobile.yml --ref <branch> -f ios=true` (
 
 Open risks on iOS, not explained yet:
 
-- **Typed text loss**: the first letter of a controlled field can be lost after a
-  main-thread block. `warm-keyboard.yaml` avoids it, so the suite can hide it.
+- **Typed text loss**: after a slow first key press (1 to 3 s), the app kept only the
+  first letter of the text ("S" of "Split equal", "k" of an invite token). The cause is
+  not proven. `warm-keyboard.yaml` avoids the condition, so the suite can hide it.
 - **Lost Back tap**: in one run the app did not react to a Back tap that UIKit received
   (flow 20).
 
