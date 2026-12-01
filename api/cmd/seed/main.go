@@ -5,6 +5,7 @@
 // members and ledger entries the app would produce. Without -reset it refuses
 // to run a second time; -reset first deletes the dev user's groups, direct
 // expenses and placeholders and restores their name and default currency.
+// -review writes the App Review sample data in place of the development data.
 package main
 
 import (
@@ -19,8 +20,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
+	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
@@ -33,13 +36,16 @@ import (
 	"github.com/pl3lee/chipin/api/internal/seed"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
+	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
 	reset := flag.Bool("reset", false, "delete the dev user's groups, direct expenses and placeholders and restore their name and default currency before seeding")
 	needsOnboarding := flag.Bool("needs-onboarding", false, "leave the dev user unfinished")
+	review := flag.Bool("review", false, "write the App Review sample data instead of the development sample data")
 	flag.Parse()
 
 	ctx := context.Background()
@@ -58,12 +64,18 @@ func main() {
 	}
 	defer pool.Close()
 
-	if err := run(ctx, pool, cfg, *reset, *needsOnboarding); err != nil {
+	if err := run(ctx, pool, cfg, options{reset: *reset, needsOnboarding: *needsOnboarding, review: *review}); err != nil {
 		log.Fatalf("seed local development data: %v", err)
 	}
 }
 
-func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool, needsOnboarding bool) error {
+type options struct {
+	reset           bool
+	needsOnboarding bool
+	review          bool
+}
+
+func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, opts options) error {
 	queries := sqlc.New(pool)
 	transactor := repositorydb.NewPgxTransactor(pool)
 	activities := activityrepo.NewActivityRepository(queries, transactor)
@@ -75,7 +87,7 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool,
 		return fmt.Errorf("resolve local bypass user: %w", err)
 	}
 
-	if needsOnboarding {
+	if opts.needsOnboarding {
 		if !dev.NeedsOnboarding() {
 			if resetErr := resetOnboarding(ctx, pool, dev.ID); resetErr != nil {
 				return resetErr
@@ -90,7 +102,7 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool,
 		dev = completed
 	}
 
-	if reset {
+	if opts.reset {
 		if err := resetDevData(ctx, pool, dev.ID); err != nil {
 			return err
 		}
@@ -111,10 +123,23 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, reset bool,
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil)
 
-	report, err := seed.RunDev(ctx, seed.Deps{
+	deps := seed.Deps{
 		Groups:   groupService,
 		Expenses: expenseService,
-	}, dev)
+	}
+	runSample := seed.RunDev
+	if opts.review {
+		redisClient := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPass})
+		defer func() { _ = redisClient.Close() }()
+		deps.Conversions = conversionservice.NewConversionService(
+			ledgerEntries,
+			conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries),
+			fxgateway.NewFXGateway(cfg.FXBaseURL, cfg.FXFallbackBaseURLs, redisClient, nil),
+		)
+		runSample = seed.RunReview
+	}
+
+	report, err := runSample(ctx, deps, dev)
 	if errors.Is(err, seed.ErrAlreadySeeded) {
 		log.Printf("local development data already seeded for %s", dev.Email)
 		return nil

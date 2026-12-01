@@ -2,36 +2,22 @@ appId: app.chipin.mobile
 name: Google Play screenshots from the App Review ledger
 tags: [store]
 ---
-- runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- launchApp:
+    stopApp: true
 - extendedWaitUntil:
-    visible: "(Dev User|Dev User, .*)"
-    timeout: 45000
+    visible: "(Connect to your server|This server signs you in for local development.|Home)"
+    timeout: 30000
 - runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Sign out"
-- tapOn: "Sign out"
-- tapOn:
-    text: "Sign out"
-    below: "You can sign in again with the same server[.]"
-    rightOf: "Cancel"
+    when:
+      visible: "Connect to your server"
+    file: ../subflows/connect.yaml
+- runFlow:
+    when:
+      visible: "This server signs you in for local development."
+    commands:
+      - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "App Review sign-in"
-    timeout: 45000
-- tapOn: "App Review sign-in"
-- extendedWaitUntil:
-    visible: "Password"
-    timeout: 45000
-- tapOn:
-    id: "Email"
-- inputText: "${REVIEW_EMAIL}"
-- tapOn:
-    id: "Password"
-- inputText: "${REVIEW_PASSWORD}"
-- pressKey: Enter
-- extendedWaitUntil:
-    visible: "Overall, you're owed [$]684[.]63"
+    visible: "(.*, )?Overall, you're owed [$]684[.]63(, .*)?"
     timeout: 45000
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
@@ -40,7 +26,7 @@ tags: [store]
 - waitForAnimationToEnd
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "Overall, you're owed [$]684[.]63"
+    visible: "(.*, )?Overall, you're owed [$]684[.]63(, .*)?"
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 01-home
@@ -138,7 +124,7 @@ tags: [store]
 - runFlow: ../subflows/back.yaml
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "Overall, you're owed [$]684[.]63"
+    visible: "(.*, )?Overall, you're owed [$]684[.]63(, .*)?"
     timeout: 60000
 - tapOn: "Settle up with Noor Haddad"
 - extendedWaitUntil:

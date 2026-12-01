@@ -15,7 +15,7 @@ mkdir -p "$OUT"
 export MAESTRO_CLI_NO_ANALYTICS=1
 export MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
-# SystemUI drops a demo command that arrives before it has entered demo mode.
+# SystemUI enters demo mode asynchronously and draws no Wi-Fi icon without the pause.
 # https://android.googlesource.com/platform/frameworks/base/+/master/packages/SystemUI/docs/demo_mode.md
 demo() {
 	adb shell settings put global sysui_demo_allowed 1 >/dev/null
@@ -37,8 +37,8 @@ demo_exit() {
 
 trap demo_exit EXIT
 
-log "resetting the seeded ledger"
-"$ROOT_DIR/e2e/reset.sh"
+log "seeding the App Review ledger"
+"$ROOT_DIR/e2e/reset.sh" -review
 
 adb wait-for-device
 adb shell cmd uimode night no >/dev/null
@@ -48,8 +48,6 @@ log "taking the screenshots"
 "$MAESTRO" test "$STORE_DIR/android-screenshots.yaml" \
 	-e "PLATFORM=android" \
 	-e "SERVER_URL=$E2E_ANDROID_WEB_URL" \
-	-e "REVIEW_EMAIL=$E2E_REVIEW_EMAIL" \
-	-e "REVIEW_PASSWORD=$E2E_REVIEW_PASSWORD" \
 	--test-output-dir "$OUT"
 
 shots="$(find "$OUT" -type d -name screenshots -print -quit)"
