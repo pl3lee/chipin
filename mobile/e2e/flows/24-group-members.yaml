@@ -28,9 +28,10 @@ tags: [groups]
     env:
       TARGET: "Priya Nair(, .*)?"
 - tapOn: "Priya Nair(, .*)?"
-- extendedWaitUntil:
-    visible: "Remove Priya Nair"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Remove Priya Nair"
 
 # A placeholder with an email.
 - runFlow:
@@ -58,9 +59,10 @@ tags: [groups]
     env:
       TARGET: "Add placeholder"
 - tapOn: "Add placeholder"
-- extendedWaitUntil:
-    visible: "Remove Lee"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Remove Lee"
 - assertVisible: "lee@example[.]com · placeholder"
 
 # A person who is settled up can be removed.
@@ -69,10 +71,22 @@ tags: [groups]
     text: "Remove"
     below: "They lose access to this group's expenses[.] Their past expenses stay on the ledger[.]"
     rightOf: "Cancel"
+# The alert covers the list while it is open, so the removal has landed once its
+# body is gone.
+- extendedWaitUntil:
+    notVisible: "They lose access to this group's expenses[.] Their past expenses stay on the ledger[.]"
+    timeout: 20000
+# Closing the add form left the page scrolled past the list. Bring the rows back
+# first: Lee sat between you and Priya, so with the heading and Priya on the
+# screen a row missing from that stretch is gone, not out of view.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Members"
+- assertVisible: "Remove Priya Nair"
 - extendedWaitUntil:
     notVisible: "Remove Lee"
     timeout: 20000
-- assertVisible: "Remove Priya Nair"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     visible: "More group actions"
