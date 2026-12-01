@@ -197,7 +197,8 @@ tags: [expenses]
     env:
       TARGET: "(Sunday roast|Sunday roast, .*)"
 
-# Dates: Sunday roast is four days old. Rent can be dated today, so a search leaves it out.
+# Dates: Sunday roast is 4 days old and Roast chicken 60. The picked day, the 15th of the
+# previous month, is between them on every run date.
 - tapOn: "Search expenses"
 - inputText: "roast"
 - pressKey: Enter
@@ -218,6 +219,9 @@ tags: [expenses]
     when:
       platform: Android
     commands:
+      - tapOn: "Previous month"
+      - waitForAnimationToEnd
+      - tapOn: "15( .*)?"
       - tapOn: "OK"
 - runFlow:
     when:
@@ -230,9 +234,28 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Remove since .* filter"
     timeout: 20000
-- extendedWaitUntil:
-    visible: "No matching expenses[.]"
-    timeout: 20000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow:
+          file: ../subflows/no-row.yaml
+          env:
+            ROW: "expense-row"
+            NAME: "Roast chicken"
+      - runFlow:
+          file: ../subflows/row.yaml
+          env:
+            ROW: "expense-row"
+            NAME: "Sunday roast"
+            VALUE: "You paid .*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "No matching expenses[.]"
+          timeout: 20000
 - tapOn: "Remove since .* filter"
 - runFlow:
     file: ../subflows/top.yaml
@@ -244,7 +267,7 @@ tags: [expenses]
     env:
       TARGET: "(Household supplies|Household supplies, .*)"
 
-# An end date a month or more ago leaves the roast out.
+# The same day as the end date keeps the other roast.
 - tapOn: "Search expenses"
 - inputText: "roast"
 - pressKey: Enter
@@ -285,9 +308,28 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Remove until .* filter"
     timeout: 20000
-- extendedWaitUntil:
-    visible: "No matching expenses[.]"
-    timeout: 20000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow:
+          file: ../subflows/no-row.yaml
+          env:
+            ROW: "expense-row"
+            NAME: "Sunday roast"
+      - runFlow:
+          file: ../subflows/row.yaml
+          env:
+            ROW: "expense-row"
+            NAME: "Roast chicken"
+            VALUE: "You paid .*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "No matching expenses[.]"
+          timeout: 20000
 - tapOn: "Remove until .* filter"
 - runFlow:
     file: ../subflows/top.yaml

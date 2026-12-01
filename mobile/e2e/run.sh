@@ -91,7 +91,7 @@ run_setup() {
 		PYTHONDONTWRITEBYTECODE=1 python3 "$SUITE_DIR/setup/$1.py"
 }
 
-appearance="light"
+appearance=""
 
 # A flow that wedges the device or a dialog it cannot see past would otherwise
 # hold the whole job open. The slowest flow here takes about seven minutes on iOS.
@@ -145,17 +145,24 @@ wait_for_device() {
 set_appearance() {
 	local want="$1"
 	[ "$want" = "$appearance" ] && return 0
-	appearance="$want"
 	if [ "$PLATFORM" = android ]; then
-		local serial_args=()
+		local serial_args=() night=no
+		[ "$want" = dark ] && night=yes
 		if [ -n "${ANDROID_SERIAL:-}" ]; then
 			serial_args=(-s "$ANDROID_SERIAL")
 		fi
 		adb wait-for-device
-		adb "${serial_args[@]}" shell cmd uimode night "$([ "$want" = dark ] && echo yes || echo no)" >/dev/null
+		adb "${serial_args[@]}" shell cmd uimode night "$night" >/dev/null
+		local got
+		got="$(adb "${serial_args[@]}" shell cmd uimode night | tr -d '\r')"
+		if [ "$got" != "Night mode: $night" ]; then
+			log "the device reports '$got' instead of $want appearance"
+			return 1
+		fi
 	else
 		xcrun simctl ui "${MAESTRO_UDID:-booted}" appearance "$want" >/dev/null
 	fi
+	appearance="$want"
 	sleep 2
 }
 
@@ -216,11 +223,14 @@ for flow in "${flows[@]}"; do
 	rm -rf "$out"
 	mkdir -p "$out"
 
+	want=light
 	if [[ "$name" == *dark* ]]; then
-		set_appearance dark
-	else
-		set_appearance light
+		want=dark
 	fi
+	set_appearance "$want" || {
+		failures+=("$name (appearance not $want)")
+		continue
+	}
 
 	log "resetting the data for $name"
 	"$ROOT_DIR/e2e/reset.sh" >>"$out/reset.log" 2>&1 || {
@@ -293,7 +303,7 @@ for flow in "${flows[@]}"; do
 	fi
 done
 
-set_appearance light
+set_appearance light || failures+=("light appearance was not restored")
 
 printf '\n=== %s: %d passed, %d failed ===\n' "$PLATFORM" "${#passed[@]}" "${#failures[@]}"
 for name in ${passed[@]+"${passed[@]}"}; do

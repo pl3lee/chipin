@@ -77,8 +77,13 @@ class Client:
         self._call("POST", f"/v1/groups/{group_id}/members", {"person_id": person_id})
 
     def add_expense(
-        self, group_id: str, description: str, shares: List[Share]
+        self,
+        group_id: str,
+        description: str,
+        shares: List[Share],
+        days_ago: int = 0,
     ) -> Expense:
+        today = datetime.datetime.now(datetime.timezone.utc).date()
         return self._call(
             "POST",
             "/v1/expenses",
@@ -88,7 +93,7 @@ class Client:
                 "category": "general",
                 "currency": "USD",
                 "total_minor": sum(share.owed_minor for share in shares),
-                "date": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
+                "date": (today - datetime.timedelta(days=days_ago)).isoformat(),
                 "payers": [
                     {"person_id": share.person_id, "paid_minor": share.paid_minor}
                     for share in shares

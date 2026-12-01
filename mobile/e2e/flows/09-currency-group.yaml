@@ -173,3 +173,40 @@ tags: [currency]
 - extendedWaitUntil:
     visible: ".*You converted Maple Street balances to USD.*"
     timeout: 20000
+
+# The conversions filter keeps the conversion and drops the expenses.
+- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- tapOn: "Search expenses"
+- extendedWaitUntil:
+    visible: "All expenses"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "(Household supplies|Household supplies, .*)"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Filters"
+- tapOn: "Filters"
+- extendedWaitUntil:
+    visible: "Kind: Everything"
+    timeout: 20000
+- tapOn: "Kind: Everything"
+- tapOn: "Conversions"
+- assertVisible: "Kind: Conversions"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Remove Conversions filter"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/no-row.yaml
+    env:
+      ROW: "expense-row"
+      NAME: "Household supplies"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "expense-row"
+      NAME: "Converted to USD"
+      VALUE: ".* · Maple Street"

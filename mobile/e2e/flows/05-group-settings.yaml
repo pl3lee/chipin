@@ -196,6 +196,48 @@ tags: [groups]
     file: ../subflows/top.yaml
     env:
       TARGET: "This group is archived"
+
+# The list hides the archived group until it is asked for.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 20000
+- waitForAnimationToEnd
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Lisbon trip"
+      VALUE: "You are owed €127[.]73"
+- runFlow:
+    file: ../subflows/no-row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Sunday dinners.*"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Show 1 archived group"
+- tapOn: "Show 1 archived group"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Sunday dinners · archived"
+      VALUE: "You owe [$]386[.]21"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: "More group actions"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Group details"
+    timeout: 20000
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -209,3 +251,21 @@ tags: [groups]
     env:
       TARGET: "Group details"
 - assertNotVisible: "This group is archived"
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 20000
+- waitForAnimationToEnd
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Sunday dinners"
+      VALUE: "You owe [$]386[.]21"
+- extendedWaitUntil:
+    notVisible: ".* archived group"
+    timeout: 20000
