@@ -95,8 +95,15 @@ export const APP_STORE_PHONE_SIZES = [
   [1290, 2796],
 ]
 
+// At least one picture must be one of these: the larger displays are accepted
+// but do not replace the required medium size.
+export const APP_STORE_REQUIRED_PHONE_SIZES = [
+  [1206, 2622],
+  [1179, 2556],
+]
+
 export const APP_STORE_SCREENSHOT_LIMITS = {
-  dir: "ios",
+  dir: "store/ios",
   max: 10,
   min: 1,
 }

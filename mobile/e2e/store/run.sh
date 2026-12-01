@@ -23,15 +23,24 @@ mkdir -p "$OUT"
 export MAESTRO_CLI_NO_ANALYTICS=1
 export MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
-# A picture of a phone nobody owns: a fixed clock, a full battery, full signal
-# and no notifications. Android's demo mode is the system's own way to fake
-# these; sysui_demo_allowed is what lets the broadcast through.
+# A picture of a phone nobody owns: a full battery, full signal and no
+# notifications. Android's demo mode is the system's own way to fake these;
+# sysui_demo_allowed is what lets the broadcast through. The clock takes the
+# device's own time, so the status bar agrees with the times in the feed the
+# seed writes a minute earlier. fully is what removes the "no internet" mark
+# from the wifi icon.
 demo() {
+	clock="$(adb shell date +%H%M | tr -d '\r\n')"
+	case "$clock" in
+	[0-9][0-9][0-9][0-9]) ;;
+	*) clock=1000 ;;
+	esac
+
 	adb shell settings put global sysui_demo_allowed 1 >/dev/null
 	adb shell am broadcast -a com.android.systemui.demo -e command enter >/dev/null
-	adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1000 >/dev/null
+	adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm "$clock" >/dev/null
 	adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
-	adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
+	adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e fully true >/dev/null
 	adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
 }
 

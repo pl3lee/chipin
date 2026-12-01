@@ -22,6 +22,7 @@ clicks upload; nothing here talks to Apple, Google or Expo.
 | `play-icon.png` | Play Store icon | 512x512 PNG with alpha, under 1024 KB | [Play, preview assets](https://support.google.com/googleplay/android-developer/answer/1078870): 32-bit PNG with alpha, 512 by 512, 1024 KB at most; [icon design](https://developer.android.com/distribute/google-play/resources/icon-design-specifications): a full square, Play adds the corner radius and the shadow |
 | `feature-graphic.png` | Play feature graphic | 1024x500 PNG, no alpha | [Play, preview assets](https://support.google.com/googleplay/android-developer/answer/1078870): JPEG or 24-bit PNG without alpha, 1024 by 500 |
 | `android/01-home.png` … `android/05-activity.png` | Play phone screenshots | 1440x3120 PNG | [Play, preview assets](https://support.google.com/googleplay/android-developer/answer/1078870): 2 to 8 screenshots, PNG or JPEG, 320 to 3840 px a side, up to 8 MB, the longest side at most 2.3 times the shortest |
+| `ios/01-home.png` … `ios/05-activity.png` | App Store iPhone screenshots | 1206x2622 or 1179x2556 PNG, no alpha | [Apple, screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications/): 1 to 10 per size, and the required size today is iPhone with Dynamic Island (medium display) |
 
 ### Why the emulator's 1440x3120 is accepted
 
@@ -88,10 +89,11 @@ gh run download <run id> -n play-screenshots -D /tmp/shots
 ```
 
 The runner (`../e2e/store/run.sh`) resets the seeded ledger, sets the light appearance, and puts the
-status bar into Android's demo mode: 10:00, full battery, full signal, no notification icons. The
-flow opens Activity first, so the tab bar carries no unread badge, and it closes the expense editor
-without saving, so the ledger is untouched. Copy the five files into `android/` and commit them.
+status bar into Android's demo mode: full battery, full signal, no notification icons, and the
+device's own clock, so the status bar agrees with the times in the feed. The flow opens Activity
+first, so the tab bar carries no unread badge, and it closes the expense editor without saving, so
+the ledger is untouched. Copy the five files into `android/` and commit them.
 
 Look at each picture before committing it. The one check that catches a bad take is
-`pnpm --filter mobile store:check`, which refuses a missing file, a wrong size, or a ratio Play
-would reject.
+`pnpm --filter mobile store:check`, which refuses a missing file, a wrong size, a ratio Play would
+reject, and an `ios/` folder without one of the medium iPhone sizes Apple requires.

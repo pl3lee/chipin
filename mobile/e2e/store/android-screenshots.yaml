@@ -78,10 +78,21 @@ tags: [store]
 - extendedWaitUntil:
     visible: "Record a manual payment"
     timeout: 20000
+# The first suggestion opens the form below it, filled with the amount Alex is
+# owed in the one currency that clears his balance.
+- tapOn: "You owe Alex Chen"
+- scrollUntilVisible:
+    element:
+      text: "Record payment"
+    direction: DOWN
+    speed: 60
+    timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: 04-settle-up
 - back
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Overall, you owe [$]741[.]86"
+    timeout: 30000
 
 # The activity feed, which the first step left read.
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"

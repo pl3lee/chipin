@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url"
 
 import {
   APP_STORE_PHONE_SIZES,
+  APP_STORE_REQUIRED_PHONE_SIZES,
   APP_STORE_SCREENSHOT_LIMITS,
   SCREENSHOT_LIMITS,
   TARGETS,
@@ -129,6 +130,8 @@ if (
   )
 }
 
+const sizes = (list) => list.map(([width, height]) => `${width}x${height}`)
+
 for (const name of iphone) {
   const info = pngInfo(readFileSync(join(iphoneDir, name)))
   const size = APP_STORE_PHONE_SIZES.some(
@@ -136,12 +139,24 @@ for (const name of iphone) {
   )
   if (!size) {
     fail(
-      `${name} is ${info.width}x${info.height}, and the App Store accepts ${APP_STORE_PHONE_SIZES.map(([width, height]) => `${width}x${height}`).join(", ")}`
+      `${name} is ${info.width}x${info.height}, and the App Store accepts ${sizes(APP_STORE_PHONE_SIZES).join(", ")}`
     )
   }
   if (info.alpha) {
     fail(`${name} has an alpha channel, and a store screenshot must be opaque`)
   }
+}
+
+const required = iphone.some((name) => {
+  const info = pngInfo(readFileSync(join(iphoneDir, name)))
+  return APP_STORE_REQUIRED_PHONE_SIZES.some(
+    ([width, height]) => info.width === width && info.height === height
+  )
+})
+if (iphone.length > 0 && !required) {
+  fail(
+    `${APP_STORE_SCREENSHOT_LIMITS.dir} holds no ${sizes(APP_STORE_REQUIRED_PHONE_SIZES).join(" or ")} picture, and Apple requires the iPhone with Dynamic Island (medium display) size`
+  )
 }
 
 if (failures.length > 0) {
