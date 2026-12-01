@@ -238,6 +238,7 @@ jobs:
 
       - name: Boot a simulator and install the app
         run: |
+          set -x
           sudo xcode-select -s /Applications/Xcode_26.4.1.app
           xcrun simctl erase all
           device="$(xcrun simctl list devices available | grep -E 'iPhone 1[6-9]|iPhone 2[0-9]' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')"
