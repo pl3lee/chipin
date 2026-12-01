@@ -41,6 +41,13 @@ if [ -n "${MAESTRO_UDID:-}" ]; then
 	DEVICE_ARGS=(--udid "$MAESTRO_UDID")
 fi
 
+# Maestro finds the driver that an earlier run left only on an explicit port:
+# https://github.com/mobile-dev-inc/Maestro/blob/cli-2.10.0/maestro-cli/src/main/java/maestro/cli/command/TestCommand.kt#L534-L545
+DRIVER_ARGS=()
+if [ "$PLATFORM" = ios ]; then
+	DRIVER_ARGS=(--no-reinstall-driver --driver-host-port "${E2E_MOBILE_DRIVER_PORT:-22187}")
+fi
+
 # The invite token of a seeded group, so flows can open a real invite link.
 invite_token_for() {
 	local name="$1" groups
@@ -249,6 +256,7 @@ for flow in "${flows[@]}"; do
 		'set -o pipefail; "$@" 2>&1 | tee "$0"' \
 		"$out/maestro.log" "$MAESTRO" test "$flow" \
 		${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} \
+		${DRIVER_ARGS[@]+"${DRIVER_ARGS[@]}"} \
 		"${flow_env[@]}" \
 		${extra_env[@]+"${extra_env[@]}"} \
 		--test-output-dir "$out/maestro" \
