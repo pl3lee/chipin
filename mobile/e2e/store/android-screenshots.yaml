@@ -80,7 +80,8 @@ tags: [store]
     timeout: 20000
 # The first suggestion opens the form below it, filled with the amount Alex is
 # owed in the one currency that clears his balance.
-- tapOn: "You owe Alex Chen"
+- tapOn:
+    id: "suggestion-row"
 - scrollUntilVisible:
     element:
       text: "Record payment"

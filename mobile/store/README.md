@@ -89,8 +89,8 @@ gh run download <run id> -n play-screenshots -D /tmp/shots
 ```
 
 The runner (`../e2e/store/run.sh`) resets the seeded ledger, sets the light appearance, and puts the
-status bar into Android's demo mode: full battery, full signal, no notification icons, and the
-device's own clock, so the status bar agrees with the times in the feed. The flow opens Activity
+status bar into Android's demo mode: full battery, no notification icons, and the device's own
+clock, so the status bar agrees with the times in the feed. The flow opens Activity
 first, so the tab bar carries no unread badge, and it closes the expense editor without saving, so
 the ledger is untouched. Copy the five files into `android/` and commit them.
 
