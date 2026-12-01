@@ -1,3 +1,6 @@
+// React Native keeps cookies, and a local-bypass server sets a session cookie
+// on any anonymous request.
+
 import type { SignupMode } from "@/lib/server-check"
 
 import type { AppleSignInRequest } from "./apple"
@@ -127,9 +130,6 @@ export const discoverServer = async (origin: string): Promise<Discovery> => {
 
 type TokenResponse = { sessionToken?: unknown }
 
-// React Native keeps the cookies a server sets, and a local-bypass server puts
-// a session in a response header, so a request that signs in or out ignores the
-// device's cookie jar: the token in hand is the session it means to use.
 export const exchangeCodeForToken = async (
   origin: string,
   code: string,
