@@ -47,6 +47,7 @@ import type {
   ErrorModel,
   Expense,
   ExpenseHistoryResponseBody,
+  FinishSignInMethodConnectRequestBody,
   FriendBalanceResponseBody,
   GetV1ActivityParams,
   GetV1AuthAppleStartParams,
@@ -7164,6 +7165,91 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
 
       const mutationOptions = getPostV1MeSignInMethodsAppleMobileMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+export type postV1MeSignInMethodsConnectFinishResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1MeSignInMethodsConnectFinishResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type postV1MeSignInMethodsConnectFinishResponseSuccess = (postV1MeSignInMethodsConnectFinishResponse204) & {
+  headers: Headers;
+};
+export type postV1MeSignInMethodsConnectFinishResponseError = (postV1MeSignInMethodsConnectFinishResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1MeSignInMethodsConnectFinishResponse = (postV1MeSignInMethodsConnectFinishResponseSuccess | postV1MeSignInMethodsConnectFinishResponseError)
+
+export const getPostV1MeSignInMethodsConnectFinishUrl = () => {
+
+
+  
+
+  return `/v1/me/sign-in-methods/connect/finish`
+}
+
+export const postV1MeSignInMethodsConnectFinish = async (finishSignInMethodConnectRequestBody: NonReadonly<FinishSignInMethodConnectRequestBody>, options?: RequestInit): Promise<postV1MeSignInMethodsConnectFinishResponse> => {
+  
+  return customFetch<postV1MeSignInMethodsConnectFinishResponse>(getPostV1MeSignInMethodsConnectFinishUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      finishSignInMethodConnectRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1MeSignInMethodsConnectFinishMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsConnectFinish>>, TError,{data: BodyType<NonReadonly<FinishSignInMethodConnectRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsConnectFinish>>, TError,{data: BodyType<NonReadonly<FinishSignInMethodConnectRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1MeSignInMethodsConnectFinish'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1MeSignInMethodsConnectFinish>>, {data: BodyType<NonReadonly<FinishSignInMethodConnectRequestBody>>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1MeSignInMethodsConnectFinish(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1MeSignInMethodsConnectFinishMutationResult = NonNullable<Awaited<ReturnType<typeof postV1MeSignInMethodsConnectFinish>>>
+    export type PostV1MeSignInMethodsConnectFinishMutationBody = BodyType<NonReadonly<FinishSignInMethodConnectRequestBody>>
+    export type PostV1MeSignInMethodsConnectFinishMutationError = ErrorType<ErrorModel>
+
+    export const usePostV1MeSignInMethodsConnectFinish = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsConnectFinish>>, TError,{data: BodyType<NonReadonly<FinishSignInMethodConnectRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1MeSignInMethodsConnectFinish>>,
+        TError,
+        {data: BodyType<NonReadonly<FinishSignInMethodConnectRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1MeSignInMethodsConnectFinishMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -3,25 +3,23 @@ import { expect, type Page, test } from "@playwright/test"
 import { expectToast, openApp } from "./support/app"
 import {
   attachTestIdentity,
+  beginTestConnectGrant,
+  createTestUser,
   detachSignInMethod,
   devApi,
   resetSeed,
 } from "./support/harness"
 
-// The person the harness signs in as already resolves to a Google identity, so
-// the section starts with one method and nothing to seed. A real Apple consent
-// screen cannot run here, so the identity a finished Apple connect would add is
-// attached through the test-only route.
 const APPLE = {
   email: "dev@privaterelay.appleid.com",
   provider: "apple",
   subject: "e2e-apple-dev",
 }
 
+const signInMethodsPath = (query = "") => `/app/settings?tab=profile${query}`
+
 test.beforeAll(async () => {
   await resetSeed()
-  // The seed keeps the identities it made, so a rerun starts by dropping the one
-  // this suite attaches.
   await detachSignInMethod("apple")
 })
 
@@ -81,6 +79,51 @@ test.describe("sign-in methods", () => {
       "apple",
     ])
     expect(methods.map((method) => method.connected)).toEqual([true, false])
+  })
+
+  test("finishes the connect for the person who started it", async ({
+    page,
+  }) => {
+    const me = await devApi.me()
+    const code = await beginTestConnectGrant({ ...APPLE, user_id: me.id })
+
+    await page.goto(signInMethodsPath(`&connect_code=${code}`))
+
+    await expectToast(page, "Connected. You can sign in with it now.")
+    await expect(rowFor(page, "Apple")).toContainText("Hidden by Apple")
+    await expect(page).not.toHaveURL(/connect_code/)
+
+    await detachSignInMethod("apple")
+  })
+
+  test("refuses a connect another person started", async ({ page }) => {
+    const other = await createTestUser("other@example.test", "Other Person")
+    const code = await beginTestConnectGrant({
+      email: "other-apple@example.test",
+      provider: "apple",
+      subject: "e2e-apple-other",
+      user_id: other.user_id,
+    })
+
+    await page.goto(signInMethodsPath(`&connect_code=${code}`))
+
+    await expectToast(
+      page,
+      "That connect belongs to another account, so nothing changed."
+    )
+    await expect(rowFor(page, "Apple")).toContainText("Not connected")
+    await expect(page).not.toHaveURL(/connect_code/)
+  })
+
+  test("explains a connect code that is already spent", async ({ page }) => {
+    await page.goto(signInMethodsPath("&connect_code=spent-code"))
+
+    await expectToast(
+      page,
+      "That took too long, so nothing changed. Try again."
+    )
+    await expect(rowFor(page, "Apple")).toContainText("Not connected")
+    await expect(page).not.toHaveURL(/connect_code/)
   })
 
   test("disconnects a sign-in method once another one remains", async ({

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { KeyRound } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 
@@ -19,11 +19,15 @@ import {
   useDeleteV1MeSignInMethodsProvider,
   useGetV1MeSignInMethods,
   usePostV1MeSignInMethodsByProviderConnect,
+  usePostV1MeSignInMethodsConnectFinish,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 
 import {
-  connectResultNotice,
+  CONNECT_CODE_PARAM,
+  CONNECT_RESULT_PARAM,
+  CONNECTED_MESSAGE,
+  connectFailureMessage,
   isSignInMethodsUnavailable,
   methodAddress,
   providerLabel,
@@ -31,40 +35,70 @@ import {
   signInMethodErrorMessage,
 } from "./sign-in-methods"
 
-const CONNECT_RESULT_PARAM = "connect"
-
 export function SignInMethodsSection() {
   const queryClient = useQueryClient()
   const methodsQuery = useGetV1MeSignInMethods()
   const startConnect = usePostV1MeSignInMethodsByProviderConnect()
+  const finishConnect = usePostV1MeSignInMethodsConnectFinish()
   const disconnectProvider = useDeleteV1MeSignInMethodsProvider()
   const [searchParams, setSearchParams] = useSearchParams()
   const [pendingProvider, setPendingProvider] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<SignInMethod | null>(null)
+  const settledCode = useRef<string | null>(null)
 
   const methods = successData(methodsQuery.data?.data)?.methods ?? []
+  const code = searchParams.get(CONNECT_CODE_PARAM)
   const result = searchParams.get(CONNECT_RESULT_PARAM)
 
-  // A finished browser connect lands back here with one word in the URL. It is
-  // read once and dropped, so a reload does not repeat the message.
   useEffect(() => {
-    const notice = connectResultNotice(result)
-    if (!notice) {
+    if (!code && !result) {
       return
     }
 
-    if (notice.tone === "success") {
-      toast.success(notice.message)
-      void queryClient.invalidateQueries()
-    } else {
-      toast.error(notice.message)
+    const settle = () => {
+      const next = new URLSearchParams(searchParams)
+      next.delete(CONNECT_CODE_PARAM)
+      next.delete(CONNECT_RESULT_PARAM)
+      setSearchParams(next, { replace: true })
     }
 
-    const next = new URLSearchParams(searchParams)
-    next.delete(CONNECT_RESULT_PARAM)
-    setSearchParams(next, { replace: true })
-  }, [queryClient, result, searchParams, setSearchParams])
+    const failure = connectFailureMessage(result)
+    if (failure) {
+      toast.error(failure)
+      settle()
+      return
+    }
+    if (!code) {
+      settle()
+      return
+    }
+    if (settledCode.current === code) {
+      return
+    }
+    settledCode.current = code
+
+    void (async () => {
+      try {
+        await finishConnect.mutateAsync({ data: { code } })
+        toast.success(CONNECTED_MESSAGE)
+        await queryClient.invalidateQueries()
+        await methodsQuery.refetch()
+      } catch (error) {
+        toast.error(signInMethodErrorMessage(error))
+      } finally {
+        settle()
+      }
+    })()
+  }, [
+    code,
+    finishConnect,
+    methodsQuery,
+    queryClient,
+    result,
+    searchParams,
+    setSearchParams,
+  ])
 
   const connect = async (provider: string) => {
     setRefusal(null)
@@ -76,8 +110,6 @@ export function SignInMethodsSection() {
       if (!body) {
         throw new Error("Connecting failed. Try again.")
       }
-      // The server answers a path on this origin, so the browser keeps the
-      // session cookie it started with.
       window.location.assign(
         new URL(body.start_url, window.location.origin).toString()
       )

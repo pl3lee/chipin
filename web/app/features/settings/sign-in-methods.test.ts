@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { ApiError } from "~/lib/orval-fetch"
 
 import {
-  connectResultNotice,
+  connectFailureMessage,
   isSignInMethodsUnavailable,
   methodAddress,
   providerLabel,
@@ -64,29 +64,23 @@ describe("methodAddress", () => {
   })
 })
 
-describe("connectResultNotice", () => {
-  it("says what a finished connect did", () => {
-    expect(connectResultNotice("connected")).toEqual({
-      message: "Connected. You can sign in with it now.",
-      tone: "success",
-    })
-  })
-
+describe("connectFailureMessage", () => {
   it("explains each refusal in plain words", () => {
     for (const result of [
-      "identity_in_use",
       "already_connected",
       "connect_expired",
-      "not_available",
       "connect_failed",
+      "connect_mismatch",
+      "identity_in_use",
+      "not_available",
     ]) {
-      expect(connectResultNotice(result)?.tone).toBe("error")
+      expect(connectFailureMessage(result)).not.toBeNull()
     }
   })
 
   it("ignores a word it does not know, or none at all", () => {
-    expect(connectResultNotice(null)).toBeNull()
-    expect(connectResultNotice("something-new")).toBeNull()
+    expect(connectFailureMessage(null)).toBeNull()
+    expect(connectFailureMessage("something-new")).toBeNull()
   })
 })
 
@@ -94,6 +88,12 @@ describe("signInMethodErrorMessage", () => {
   it("explains the refusal the server answered", () => {
     expect(signInMethodErrorMessage(refusal("last_sign_in_method"))).toBe(
       "This is your only way to sign in. Connect another one before disconnecting it."
+    )
+  })
+
+  it("explains a connect finished by another person", () => {
+    expect(signInMethodErrorMessage(refusal("connect_mismatch", 403))).toBe(
+      "That connect belongs to another account, so nothing changed."
     )
   })
 
