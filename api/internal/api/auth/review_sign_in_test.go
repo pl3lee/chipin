@@ -19,7 +19,7 @@ func newReviewHandler(t *testing.T, cfg config.Config, reviewSignIn sharedapi.Re
 	t.Helper()
 
 	return apitest.NewHumaHandler(func(api huma.API) {
-		authapi.RegisterRoutesWithConfig(api, cfg, sharedapi.NewAuthServiceMock(t), reviewSignIn)
+		authapi.RegisterRoutesWithConfig(api, cfg, sharedapi.NewAuthServiceMock(t), reviewSignIn, nil)
 	})
 }
 

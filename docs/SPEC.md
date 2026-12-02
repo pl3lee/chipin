@@ -35,6 +35,10 @@ This file is the contract between the API, the web app and the MCP server. The s
   account. The first sign-in follows the linking rule below. Apple shares the name only on the
   first authorization; a new person takes that name, else the local part of the email, else
   "ChipIn user". `SIGNUP_MODE` applies to Apple exactly as it does to Google.
+- Connecting a provider from Settings is not a sign-in: it adds one identity to the signed-in
+  person and nothing else. It never claims a placeholder, never creates or merges a person, never
+  changes the person's name, email or avatar and issues no session, so `SIGNUP_MODE` does not
+  apply. The linking rule below belongs to sign-in alone.
 - A sign-in uses the person whose subject is already linked. Otherwise its verified email claims
   a matching placeholder when it may. Otherwise it links to an existing person only when its email
   is authoritative, that person holds an identity recorded as authoritative for the same address,
@@ -73,7 +77,9 @@ balances.
 
 A deleted person cannot sign in (no session or API key authenticates: 401), cannot be added to a new
 expense, group, invite or friendship (422), cannot be claimed as a placeholder, and is left out of
-`GET /v1/people`. Reminders to a deleted person are refused (422). A payment settles an existing
+`GET /v1/people`. Their identities went with the account, so the provider account they used can be
+connected to another person afterwards; the refusal below only covers the identity rows the server
+still holds. Reminders to a deleted person are refused (422). A payment settles an existing
 balance with them as described above, and an expense they are already on can still be edited by the
 survivors as long as they are not added to a different one. A recurring schedule whose template names
 a deleted person is stopped on its next run instead of charging them again (the same rule that
@@ -312,6 +318,52 @@ with one, a malformed address or a hash below cost 12 the API refuses to start.
   `session_required`, and any body without `confirm: "DELETE"` gets 422 `invalid_confirm`. The web
   app clears its session cookie and the mobile app clears its stored token after the 204. There is
   no rate limit.
+
+### Sign-in methods
+
+A person who signed in with one provider adds another from Settings, and takes one away while
+another remains. Every route here needs a browser session: an API key or an agent token gets 403
+`session_required`, because these change how the account is taken over. The App Review person gets
+403 `not_available` on all of them, and the review identity is never a method.
+
+`SignInMethod`: `{ provider, connected, email (nullable), is_private_email }`. The list names one
+row per provider the server offers (`auth_providers`, without `review`) in that order, so a
+provider a server does not have appears nowhere. `email` is the address that provider proved and is
+absent until connected; `is_private_email` marks Apple's Hide My Email address, which a client shows
+as hidden rather than as the relay address.
+
+- `GET /v1/me/sign-in-methods` → `{ methods: [SignInMethod] }`.
+- `POST /v1/me/sign-in-methods/{provider}/connect` `{ redirect_uri?, state? }` → `{ start_url }`.
+  Creates a single-use connect intent for the signed-in person and provider in Redis for ten
+  minutes, then answers the provider's authorization URL bound to that intent. `redirect_uri` is the
+  app handoff: a `chipin:` URI (and, outside production, an Expo Go `exp:` one) that receives
+  `connect` and the app `state` when the browser comes back; without it the result goes to the web
+  app's `/app/settings`. Any other redirect is 422 `invalid_request`. 403 `not_available` for a
+  provider the server does not offer.
+- `POST /v1/me/sign-in-methods/apple/mobile` `{ identity_token, authorization_code, nonce }` → 204.
+  The iOS app's own Apple sheet: the credential is verified exactly as `POST /v1/auth/apple/mobile`
+  verifies one (audience, nonce, issuer, expiry) and added to the signed-in person. A bad credential
+  is 401 `invalid_credentials`. Google and Android Apple connect through the browser.
+- `DELETE /v1/me/sign-in-methods/{provider}` → 204. Refused while it is the person's only Google or
+  Apple identity (409 `last_sign_in_method`), because they could not sign in again; existing
+  sessions keep working. Disconnecting Apple queues its refresh token in `apple_token_revocations`
+  in the same transaction, so the worker revokes it. Disconnecting Google revokes nothing.
+
+The provider callback finishes a connect from the intent its OAuth state names, never from a
+session: a callback without a live intent (expired, used, or another provider's) consumes nothing and
+returns `connect=connect_expired`, and a state this server never issued connects nothing and lands on
+the sign-in failure page. It verifies the provider's proof first (Apple's nonce, issuer, audience and
+expiry are unchanged from sign-in) and then adds the identity. The result travels as one query
+parameter, `connect`, on the web app's `/app/settings` or the app's own redirect: `connected`, or
+one of the refusals below. The same identity on the same person is `connected` and changes nothing.
+
+| Answer | Meaning |
+| --- | --- |
+| 409 `identity_in_use` | the provider identity already belongs to another person, deleted ones included |
+| 409 `already_connected` | the person already signs in with that provider |
+| 409 `last_sign_in_method` | disconnecting it would leave no Google or Apple identity |
+| 410 `connect_expired` | the connect flow expired or was already used |
+| 403 `not_available` | the App Review person, or a provider this server does not offer |
 
 ### People and friends
 

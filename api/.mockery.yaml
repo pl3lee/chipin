@@ -23,6 +23,8 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/auth:
     config: { all: true }
+  github.com/pl3lee/chipin/api/internal/service/signinmethod:
+    config: { all: true }
   github.com/pl3lee/chipin/api/internal/api/auth:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/api/me:

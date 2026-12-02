@@ -255,6 +255,38 @@
         ],
         "type": "object"
       },
+      "AppleSignInMethodConnectRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/AppleSignInMethodConnectRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "authorization_code": {
+            "description": "The authorization code of the same credential.",
+            "type": "string"
+          },
+          "identity_token": {
+            "description": "The identity token of the Apple credential.",
+            "type": "string"
+          },
+          "nonce": {
+            "description": "The raw nonce the app generated; Apple's token carries its SHA-256.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identity_token",
+          "authorization_code",
+          "nonce"
+        ],
+        "type": "object"
+      },
       "BalancesResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -2109,6 +2141,33 @@
         ],
         "type": "object"
       },
+      "ListSignInMethodsResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListSignInMethodsResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/SignInMethodBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "methods"
+        ],
+        "type": "object"
+      },
       "LogoutResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -2842,6 +2901,41 @@
         ],
         "type": "object"
       },
+      "SignInMethodBody": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "description": "Whether the signed-in person already signs in with it.",
+            "type": "boolean"
+          },
+          "email": {
+            "description": "The address the provider proved, when it is connected.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_private_email": {
+            "description": "Apple hid the address, so the client shows it as hidden.",
+            "type": "boolean"
+          },
+          "provider": {
+            "description": "The sign-in provider this server offers.",
+            "enum": [
+              "google",
+              "apple"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "connected",
+          "email",
+          "is_private_email"
+        ],
+        "type": "object"
+      },
       "SignupResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -2899,6 +2993,51 @@
         },
         "required": [
           "method"
+        ],
+        "type": "object"
+      },
+      "StartSignInMethodConnectRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StartSignInMethodConnectRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "redirect_uri": {
+            "description": "The app redirect the browser sends the result to. The web app omits it.",
+            "type": "string"
+          },
+          "state": {
+            "description": "The app state returned with the result.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "StartSignInMethodConnectResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StartSignInMethodConnectResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "start_url": {
+            "description": "The provider's authorization URL, a path on this server when it does not know its public origin.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_url"
         ],
         "type": "object"
       },
@@ -2993,6 +3132,35 @@
           "email",
           "name",
           "session_token"
+        ],
+        "type": "object"
+      },
+      "TestSignInIdentityRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "provider",
+          "subject"
         ],
         "type": "object"
       },
@@ -7467,6 +7635,239 @@
             "description": "Error"
           }
         }
+      }
+    },
+    "/v1/me/sign-in-methods": {
+      "get": {
+        "operationId": "get-v1-me-sign-in-methods",
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "cik_live_example",
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": {
+                      "methods": [
+                        {
+                          "connected": true,
+                          "email": "alex@example.com",
+                          "is_private_email": false,
+                          "provider": "google"
+                        },
+                        {
+                          "connected": false,
+                          "email": null,
+                          "is_private_email": false,
+                          "provider": "apple"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ListSignInMethodsResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get v1 me sign in methods"
+      }
+    },
+    "/v1/me/sign-in-methods/apple/mobile": {
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleSignInMethodConnectRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
+      }
+    },
+    "/v1/me/sign-in-methods/{provider}": {
+      "delete": {
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "cik_live_example",
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The provider to disconnect: google or apple.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "description": "The provider to disconnect: google or apple.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
+      }
+    },
+    "/v1/me/sign-in-methods/{provider}/connect": {
+      "post": {
+        "operationId": "post-v1-me-sign-in-methods-by-provider-connect",
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "cik_live_example",
+            "in": "header",
+            "name": "X-API-Key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The provider to connect: google or apple.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "description": "The provider to connect: google or apple.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSignInMethodConnectRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": {
+                      "start_url": "https://accounts.google.com/o/oauth2/auth?client_id=example"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/StartSignInMethodConnectResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Post v1 me sign in methods by provider connect"
       }
     },
     "/v1/payments": {

@@ -7,8 +7,10 @@ package auth
 import (
 	"context"
 
+	"github.com/pl3lee/chipin/api/internal/domain/identity"
 	"github.com/pl3lee/chipin/api/internal/gateway/apple"
 	"github.com/pl3lee/chipin/api/internal/service/auth"
+	"github.com/pl3lee/chipin/api/internal/service/signinmethod"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -362,6 +364,57 @@ func (_c *appleSignInProtocolMock_Begin_Call) RunAndReturn(run func(start appleS
 	return _c
 }
 
+// BeginConnect provides a mock function for the type appleSignInProtocolMock
+func (_mock *appleSignInProtocolMock) BeginConnect(start connectStart) string {
+	ret := _mock.Called(start)
+
+	if len(ret) == 0 {
+		panic("no return value specified for BeginConnect")
+	}
+
+	var r0 string
+	if returnFunc, ok := ret.Get(0).(func(connectStart) string); ok {
+		r0 = returnFunc(start)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	return r0
+}
+
+// appleSignInProtocolMock_BeginConnect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BeginConnect'
+type appleSignInProtocolMock_BeginConnect_Call struct {
+	*mock.Call
+}
+
+// BeginConnect is a helper method to define mock.On call
+//   - start connectStart
+func (_e *appleSignInProtocolMock_Expecter) BeginConnect(start any) *appleSignInProtocolMock_BeginConnect_Call {
+	return &appleSignInProtocolMock_BeginConnect_Call{Call: _e.mock.On("BeginConnect", start)}
+}
+
+func (_c *appleSignInProtocolMock_BeginConnect_Call) Run(run func(start connectStart)) *appleSignInProtocolMock_BeginConnect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 connectStart
+		if args[0] != nil {
+			arg0 = args[0].(connectStart)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *appleSignInProtocolMock_BeginConnect_Call) Return(s string) *appleSignInProtocolMock_BeginConnect_Call {
+	_c.Call.Return(s)
+	return _c
+}
+
+func (_c *appleSignInProtocolMock_BeginConnect_Call) RunAndReturn(run func(start connectStart) string) *appleSignInProtocolMock_BeginConnect_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Complete provides a mock function for the type appleSignInProtocolMock
 func (_mock *appleSignInProtocolMock) Complete(ctx context.Context, callback appleSignInCallback) string {
 	ret := _mock.Called(ctx, callback)
@@ -485,6 +538,72 @@ func (_c *appleSignInProtocolMock_CompleteMobile_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// CompleteMobileConnect provides a mock function for the type appleSignInProtocolMock
+func (_mock *appleSignInProtocolMock) CompleteMobileConnect(ctx context.Context, request appleMobileSignInRequest) (identity.Identity, error) {
+	ret := _mock.Called(ctx, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CompleteMobileConnect")
+	}
+
+	var r0 identity.Identity
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, appleMobileSignInRequest) (identity.Identity, error)); ok {
+		return returnFunc(ctx, request)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, appleMobileSignInRequest) identity.Identity); ok {
+		r0 = returnFunc(ctx, request)
+	} else {
+		r0 = ret.Get(0).(identity.Identity)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, appleMobileSignInRequest) error); ok {
+		r1 = returnFunc(ctx, request)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// appleSignInProtocolMock_CompleteMobileConnect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CompleteMobileConnect'
+type appleSignInProtocolMock_CompleteMobileConnect_Call struct {
+	*mock.Call
+}
+
+// CompleteMobileConnect is a helper method to define mock.On call
+//   - ctx context.Context
+//   - request appleMobileSignInRequest
+func (_e *appleSignInProtocolMock_Expecter) CompleteMobileConnect(ctx any, request any) *appleSignInProtocolMock_CompleteMobileConnect_Call {
+	return &appleSignInProtocolMock_CompleteMobileConnect_Call{Call: _e.mock.On("CompleteMobileConnect", ctx, request)}
+}
+
+func (_c *appleSignInProtocolMock_CompleteMobileConnect_Call) Run(run func(ctx context.Context, request appleMobileSignInRequest)) *appleSignInProtocolMock_CompleteMobileConnect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 appleMobileSignInRequest
+		if args[1] != nil {
+			arg1 = args[1].(appleMobileSignInRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *appleSignInProtocolMock_CompleteMobileConnect_Call) Return(identity1 identity.Identity, err error) *appleSignInProtocolMock_CompleteMobileConnect_Call {
+	_c.Call.Return(identity1, err)
+	return _c
+}
+
+func (_c *appleSignInProtocolMock_CompleteMobileConnect_Call) RunAndReturn(run func(ctx context.Context, request appleMobileSignInRequest) (identity.Identity, error)) *appleSignInProtocolMock_CompleteMobileConnect_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // newAppleLoginMock creates a new instance of appleLoginMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func newAppleLoginMock(t interface {
@@ -583,6 +702,174 @@ func (_c *appleLoginMock_LoginWithApple_Call) Return(loginWithAppleOutput auth.L
 }
 
 func (_c *appleLoginMock_LoginWithApple_Call) RunAndReturn(run func(ctx context.Context, input auth.LoginWithAppleInput) (auth.LoginWithAppleOutput, error)) *appleLoginMock_LoginWithApple_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// newConnectSessionMock creates a new instance of connectSessionMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func newConnectSessionMock(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *connectSessionMock {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
+	mock := &connectSessionMock{}
+	mock.Mock.Test(t)
+
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
+
+	return mock
+}
+
+// connectSessionMock is an autogenerated mock type for the connectSession type
+type connectSessionMock struct {
+	mock.Mock
+}
+
+type connectSessionMock_Expecter struct {
+	mock *mock.Mock
+}
+
+func (_m *connectSessionMock) EXPECT() *connectSessionMock_Expecter {
+	return &connectSessionMock_Expecter{mock: &_m.Mock}
+}
+
+// Connect provides a mock function for the type connectSessionMock
+func (_mock *connectSessionMock) Connect(ctx context.Context, input signinmethod.ConnectInput) (signinmethod.ConnectOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Connect")
+	}
+
+	var r0 signinmethod.ConnectOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ConnectInput) (signinmethod.ConnectOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ConnectInput) signinmethod.ConnectOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(signinmethod.ConnectOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, signinmethod.ConnectInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// connectSessionMock_Connect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Connect'
+type connectSessionMock_Connect_Call struct {
+	*mock.Call
+}
+
+// Connect is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input signinmethod.ConnectInput
+func (_e *connectSessionMock_Expecter) Connect(ctx any, input any) *connectSessionMock_Connect_Call {
+	return &connectSessionMock_Connect_Call{Call: _e.mock.On("Connect", ctx, input)}
+}
+
+func (_c *connectSessionMock_Connect_Call) Run(run func(ctx context.Context, input signinmethod.ConnectInput)) *connectSessionMock_Connect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 signinmethod.ConnectInput
+		if args[1] != nil {
+			arg1 = args[1].(signinmethod.ConnectInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *connectSessionMock_Connect_Call) Return(connectOutput signinmethod.ConnectOutput, err error) *connectSessionMock_Connect_Call {
+	_c.Call.Return(connectOutput, err)
+	return _c
+}
+
+func (_c *connectSessionMock_Connect_Call) RunAndReturn(run func(ctx context.Context, input signinmethod.ConnectInput) (signinmethod.ConnectOutput, error)) *connectSessionMock_Connect_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ConsumeConnect provides a mock function for the type connectSessionMock
+func (_mock *connectSessionMock) ConsumeConnect(ctx context.Context, input signinmethod.ConsumeConnectInput) (signinmethod.ConsumeConnectOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ConsumeConnect")
+	}
+
+	var r0 signinmethod.ConsumeConnectOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ConsumeConnectInput) (signinmethod.ConsumeConnectOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ConsumeConnectInput) signinmethod.ConsumeConnectOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(signinmethod.ConsumeConnectOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, signinmethod.ConsumeConnectInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// connectSessionMock_ConsumeConnect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ConsumeConnect'
+type connectSessionMock_ConsumeConnect_Call struct {
+	*mock.Call
+}
+
+// ConsumeConnect is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input signinmethod.ConsumeConnectInput
+func (_e *connectSessionMock_Expecter) ConsumeConnect(ctx any, input any) *connectSessionMock_ConsumeConnect_Call {
+	return &connectSessionMock_ConsumeConnect_Call{Call: _e.mock.On("ConsumeConnect", ctx, input)}
+}
+
+func (_c *connectSessionMock_ConsumeConnect_Call) Run(run func(ctx context.Context, input signinmethod.ConsumeConnectInput)) *connectSessionMock_ConsumeConnect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 signinmethod.ConsumeConnectInput
+		if args[1] != nil {
+			arg1 = args[1].(signinmethod.ConsumeConnectInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *connectSessionMock_ConsumeConnect_Call) Return(consumeConnectOutput signinmethod.ConsumeConnectOutput, err error) *connectSessionMock_ConsumeConnect_Call {
+	_c.Call.Return(consumeConnectOutput, err)
+	return _c
+}
+
+func (_c *connectSessionMock_ConsumeConnect_Call) RunAndReturn(run func(ctx context.Context, input signinmethod.ConsumeConnectInput) (signinmethod.ConsumeConnectOutput, error)) *connectSessionMock_ConsumeConnect_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -867,6 +1154,57 @@ func (_c *googleSignInProtocolMock_Begin_Call) Return(s string) *googleSignInPro
 }
 
 func (_c *googleSignInProtocolMock_Begin_Call) RunAndReturn(run func(start googleSignInStart) string) *googleSignInProtocolMock_Begin_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// BeginConnect provides a mock function for the type googleSignInProtocolMock
+func (_mock *googleSignInProtocolMock) BeginConnect(start connectStart) string {
+	ret := _mock.Called(start)
+
+	if len(ret) == 0 {
+		panic("no return value specified for BeginConnect")
+	}
+
+	var r0 string
+	if returnFunc, ok := ret.Get(0).(func(connectStart) string); ok {
+		r0 = returnFunc(start)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	return r0
+}
+
+// googleSignInProtocolMock_BeginConnect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BeginConnect'
+type googleSignInProtocolMock_BeginConnect_Call struct {
+	*mock.Call
+}
+
+// BeginConnect is a helper method to define mock.On call
+//   - start connectStart
+func (_e *googleSignInProtocolMock_Expecter) BeginConnect(start any) *googleSignInProtocolMock_BeginConnect_Call {
+	return &googleSignInProtocolMock_BeginConnect_Call{Call: _e.mock.On("BeginConnect", start)}
+}
+
+func (_c *googleSignInProtocolMock_BeginConnect_Call) Run(run func(start connectStart)) *googleSignInProtocolMock_BeginConnect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 connectStart
+		if args[0] != nil {
+			arg0 = args[0].(connectStart)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *googleSignInProtocolMock_BeginConnect_Call) Return(s string) *googleSignInProtocolMock_BeginConnect_Call {
+	_c.Call.Return(s)
+	return _c
+}
+
+func (_c *googleSignInProtocolMock_BeginConnect_Call) RunAndReturn(run func(start connectStart) string) *googleSignInProtocolMock_BeginConnect_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1169,5 +1507,371 @@ func (_c *googleStateStoreMock_Store_Call) Return() *googleStateStoreMock_Store_
 
 func (_c *googleStateStoreMock_Store_Call) RunAndReturn(run func(state string, value oauthState)) *googleStateStoreMock_Store_Call {
 	_c.Run(run)
+	return _c
+}
+
+// NewSignInMethodServiceMock creates a new instance of SignInMethodServiceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func NewSignInMethodServiceMock(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *SignInMethodServiceMock {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
+	mock := &SignInMethodServiceMock{}
+	mock.Mock.Test(t)
+
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
+
+	return mock
+}
+
+// SignInMethodServiceMock is an autogenerated mock type for the SignInMethodService type
+type SignInMethodServiceMock struct {
+	mock.Mock
+}
+
+type SignInMethodServiceMock_Expecter struct {
+	mock *mock.Mock
+}
+
+func (_m *SignInMethodServiceMock) EXPECT() *SignInMethodServiceMock_Expecter {
+	return &SignInMethodServiceMock_Expecter{mock: &_m.Mock}
+}
+
+// Connect provides a mock function for the type SignInMethodServiceMock
+func (_mock *SignInMethodServiceMock) Connect(ctx context.Context, input signinmethod.ConnectInput) (signinmethod.ConnectOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Connect")
+	}
+
+	var r0 signinmethod.ConnectOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ConnectInput) (signinmethod.ConnectOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ConnectInput) signinmethod.ConnectOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(signinmethod.ConnectOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, signinmethod.ConnectInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// SignInMethodServiceMock_Connect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Connect'
+type SignInMethodServiceMock_Connect_Call struct {
+	*mock.Call
+}
+
+// Connect is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input signinmethod.ConnectInput
+func (_e *SignInMethodServiceMock_Expecter) Connect(ctx any, input any) *SignInMethodServiceMock_Connect_Call {
+	return &SignInMethodServiceMock_Connect_Call{Call: _e.mock.On("Connect", ctx, input)}
+}
+
+func (_c *SignInMethodServiceMock_Connect_Call) Run(run func(ctx context.Context, input signinmethod.ConnectInput)) *SignInMethodServiceMock_Connect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 signinmethod.ConnectInput
+		if args[1] != nil {
+			arg1 = args[1].(signinmethod.ConnectInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_Connect_Call) Return(connectOutput signinmethod.ConnectOutput, err error) *SignInMethodServiceMock_Connect_Call {
+	_c.Call.Return(connectOutput, err)
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_Connect_Call) RunAndReturn(run func(ctx context.Context, input signinmethod.ConnectInput) (signinmethod.ConnectOutput, error)) *SignInMethodServiceMock_Connect_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ConsumeConnect provides a mock function for the type SignInMethodServiceMock
+func (_mock *SignInMethodServiceMock) ConsumeConnect(ctx context.Context, input signinmethod.ConsumeConnectInput) (signinmethod.ConsumeConnectOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ConsumeConnect")
+	}
+
+	var r0 signinmethod.ConsumeConnectOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ConsumeConnectInput) (signinmethod.ConsumeConnectOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ConsumeConnectInput) signinmethod.ConsumeConnectOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(signinmethod.ConsumeConnectOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, signinmethod.ConsumeConnectInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// SignInMethodServiceMock_ConsumeConnect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ConsumeConnect'
+type SignInMethodServiceMock_ConsumeConnect_Call struct {
+	*mock.Call
+}
+
+// ConsumeConnect is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input signinmethod.ConsumeConnectInput
+func (_e *SignInMethodServiceMock_Expecter) ConsumeConnect(ctx any, input any) *SignInMethodServiceMock_ConsumeConnect_Call {
+	return &SignInMethodServiceMock_ConsumeConnect_Call{Call: _e.mock.On("ConsumeConnect", ctx, input)}
+}
+
+func (_c *SignInMethodServiceMock_ConsumeConnect_Call) Run(run func(ctx context.Context, input signinmethod.ConsumeConnectInput)) *SignInMethodServiceMock_ConsumeConnect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 signinmethod.ConsumeConnectInput
+		if args[1] != nil {
+			arg1 = args[1].(signinmethod.ConsumeConnectInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_ConsumeConnect_Call) Return(consumeConnectOutput signinmethod.ConsumeConnectOutput, err error) *SignInMethodServiceMock_ConsumeConnect_Call {
+	_c.Call.Return(consumeConnectOutput, err)
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_ConsumeConnect_Call) RunAndReturn(run func(ctx context.Context, input signinmethod.ConsumeConnectInput) (signinmethod.ConsumeConnectOutput, error)) *SignInMethodServiceMock_ConsumeConnect_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Disconnect provides a mock function for the type SignInMethodServiceMock
+func (_mock *SignInMethodServiceMock) Disconnect(ctx context.Context, input signinmethod.DisconnectInput) (signinmethod.DisconnectOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Disconnect")
+	}
+
+	var r0 signinmethod.DisconnectOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.DisconnectInput) (signinmethod.DisconnectOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.DisconnectInput) signinmethod.DisconnectOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(signinmethod.DisconnectOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, signinmethod.DisconnectInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// SignInMethodServiceMock_Disconnect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Disconnect'
+type SignInMethodServiceMock_Disconnect_Call struct {
+	*mock.Call
+}
+
+// Disconnect is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input signinmethod.DisconnectInput
+func (_e *SignInMethodServiceMock_Expecter) Disconnect(ctx any, input any) *SignInMethodServiceMock_Disconnect_Call {
+	return &SignInMethodServiceMock_Disconnect_Call{Call: _e.mock.On("Disconnect", ctx, input)}
+}
+
+func (_c *SignInMethodServiceMock_Disconnect_Call) Run(run func(ctx context.Context, input signinmethod.DisconnectInput)) *SignInMethodServiceMock_Disconnect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 signinmethod.DisconnectInput
+		if args[1] != nil {
+			arg1 = args[1].(signinmethod.DisconnectInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_Disconnect_Call) Return(disconnectOutput signinmethod.DisconnectOutput, err error) *SignInMethodServiceMock_Disconnect_Call {
+	_c.Call.Return(disconnectOutput, err)
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_Disconnect_Call) RunAndReturn(run func(ctx context.Context, input signinmethod.DisconnectInput) (signinmethod.DisconnectOutput, error)) *SignInMethodServiceMock_Disconnect_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListSignInMethods provides a mock function for the type SignInMethodServiceMock
+func (_mock *SignInMethodServiceMock) ListSignInMethods(ctx context.Context, input signinmethod.ListSignInMethodsInput) (signinmethod.ListSignInMethodsOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSignInMethods")
+	}
+
+	var r0 signinmethod.ListSignInMethodsOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ListSignInMethodsInput) (signinmethod.ListSignInMethodsOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.ListSignInMethodsInput) signinmethod.ListSignInMethodsOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(signinmethod.ListSignInMethodsOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, signinmethod.ListSignInMethodsInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// SignInMethodServiceMock_ListSignInMethods_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSignInMethods'
+type SignInMethodServiceMock_ListSignInMethods_Call struct {
+	*mock.Call
+}
+
+// ListSignInMethods is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input signinmethod.ListSignInMethodsInput
+func (_e *SignInMethodServiceMock_Expecter) ListSignInMethods(ctx any, input any) *SignInMethodServiceMock_ListSignInMethods_Call {
+	return &SignInMethodServiceMock_ListSignInMethods_Call{Call: _e.mock.On("ListSignInMethods", ctx, input)}
+}
+
+func (_c *SignInMethodServiceMock_ListSignInMethods_Call) Run(run func(ctx context.Context, input signinmethod.ListSignInMethodsInput)) *SignInMethodServiceMock_ListSignInMethods_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 signinmethod.ListSignInMethodsInput
+		if args[1] != nil {
+			arg1 = args[1].(signinmethod.ListSignInMethodsInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_ListSignInMethods_Call) Return(listSignInMethodsOutput signinmethod.ListSignInMethodsOutput, err error) *SignInMethodServiceMock_ListSignInMethods_Call {
+	_c.Call.Return(listSignInMethodsOutput, err)
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_ListSignInMethods_Call) RunAndReturn(run func(ctx context.Context, input signinmethod.ListSignInMethodsInput) (signinmethod.ListSignInMethodsOutput, error)) *SignInMethodServiceMock_ListSignInMethods_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// StartConnect provides a mock function for the type SignInMethodServiceMock
+func (_mock *SignInMethodServiceMock) StartConnect(ctx context.Context, input signinmethod.StartConnectInput) (signinmethod.StartConnectOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for StartConnect")
+	}
+
+	var r0 signinmethod.StartConnectOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.StartConnectInput) (signinmethod.StartConnectOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.StartConnectInput) signinmethod.StartConnectOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(signinmethod.StartConnectOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, signinmethod.StartConnectInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// SignInMethodServiceMock_StartConnect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StartConnect'
+type SignInMethodServiceMock_StartConnect_Call struct {
+	*mock.Call
+}
+
+// StartConnect is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input signinmethod.StartConnectInput
+func (_e *SignInMethodServiceMock_Expecter) StartConnect(ctx any, input any) *SignInMethodServiceMock_StartConnect_Call {
+	return &SignInMethodServiceMock_StartConnect_Call{Call: _e.mock.On("StartConnect", ctx, input)}
+}
+
+func (_c *SignInMethodServiceMock_StartConnect_Call) Run(run func(ctx context.Context, input signinmethod.StartConnectInput)) *SignInMethodServiceMock_StartConnect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 signinmethod.StartConnectInput
+		if args[1] != nil {
+			arg1 = args[1].(signinmethod.StartConnectInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_StartConnect_Call) Return(startConnectOutput signinmethod.StartConnectOutput, err error) *SignInMethodServiceMock_StartConnect_Call {
+	_c.Call.Return(startConnectOutput, err)
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_StartConnect_Call) RunAndReturn(run func(ctx context.Context, input signinmethod.StartConnectInput) (signinmethod.StartConnectOutput, error)) *SignInMethodServiceMock_StartConnect_Call {
+	_c.Call.Return(run)
 	return _c
 }

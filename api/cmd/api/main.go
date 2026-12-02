@@ -22,13 +22,14 @@ import (
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
-	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
+	connectintentrepo "github.com/pl3lee/chipin/api/internal/repository/connectintent"
+	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
-	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
+	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
@@ -46,6 +47,7 @@ import (
 	insightsservice "github.com/pl3lee/chipin/api/internal/service/insights"
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
 	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
+	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 	"github.com/redis/go-redis/extra/redisotel/v9"
 	"github.com/redis/go-redis/v9"
 )
@@ -191,6 +193,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptStore, fxGateway)
 	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore, appleClient)
+	signInMethodService := signinmethodservice.NewSignInMethodService(signInRepository, connectintentrepo.NewConnectIntentRepository(redisClient))
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, fxGateway)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
@@ -219,6 +222,7 @@ func run(ctx context.Context, cfg config.Config) error {
 		RecurringService:    recurringService,
 		CSVService:          exchangeService,
 		ReviewSignInService: reviewSignIn,
+		SignInMethodService: signInMethodService,
 		LocalSession:        localSession,
 	})
 	slog.Info("api listening", "addr", cfg.AppAddr)

@@ -23,6 +23,13 @@ A server offers the providers it has credentials for, and an identity is keyed b
 own subject.
 _Avoid_: login method, OAuth flow (in UI copy)
 
+**Sign-in Method**:
+One provider a person signs in with, and the address that provider proved: what Settings lists as
+Google or Apple, connected or ready to connect. A person adds a method from Settings to the account
+they are already signed in to, which adds the identity and nothing else: it never claims a
+placeholder, creates a person, merges two people or changes the name and email on the account.
+_Avoid_: linked account, OAuth connection, login method
+
 **Review Account**:
 The one person a server can sign in with an email and a password, so an App Review reviewer can
 open the app without Google or Apple. It is a sign-in provider of its own, `review`, whose identity

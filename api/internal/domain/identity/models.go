@@ -97,6 +97,60 @@ func (i Identity) LockKey() string {
 	return string(i.NormalizedProvider()) + ":" + i.NormalizedSubject()
 }
 
+// SignInMethod is one way a signed-in person can sign in, as Settings lists it:
+// the provider and the address that provider proved when the person connected
+// it. The App Review identity is a sign-in but never a method: a person cannot
+// connect one, and a server lists none for the review person.
+type SignInMethod struct {
+	Provider       Provider
+	Email          string
+	IsPrivateEmail bool
+}
+
+// SignInMethodOf is the Settings shape of a stored identity, and false for a
+// provider Settings does not offer.
+func (i Identity) SignInMethodOf() (SignInMethod, bool) {
+	switch i.NormalizedProvider() {
+	case ProviderGoogle, ProviderApple:
+		return SignInMethod{
+			Provider:       i.NormalizedProvider(),
+			Email:          i.NormalizedEmail(),
+			IsPrivateEmail: i.IsPrivateEmail,
+		}, true
+	default:
+		return SignInMethod{}, false
+	}
+}
+
+// ConnectIntent is one browser round trip that adds a provider identity to the
+// person who started it. It is single-use and short-lived, so a callback that
+// arrives without a live intent connects nothing.
+type ConnectIntent struct {
+	ID       uuid.UUID
+	UserID   uuid.UUID
+	Provider Provider
+	// AppRedirect and AppState return the result to the app that started the
+	// flow; both are empty for the web app, which reads the result on Settings.
+	AppRedirect string
+	AppState    string
+}
+
+// AttachInput is one provider identity a signed-in person connects from
+// Settings. The identity carries its own id, provider, subject and the address
+// the provider proved.
+type AttachInput struct {
+	Identity Identity
+}
+
+// DetachInput disconnects one provider from a person. At is the moment the
+// disconnect is recorded, so one clock decides every timestamp the transaction
+// writes.
+type DetachInput struct {
+	UserID   uuid.UUID
+	Provider Provider
+	At       time.Time
+}
+
 // ResolveInput is a verified sign-in to turn into the person who owns it.
 type ResolveInput struct {
 	Identity Identity

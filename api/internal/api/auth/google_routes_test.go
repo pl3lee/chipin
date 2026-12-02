@@ -15,11 +15,18 @@ type googleSignInProtocolStub struct {
 	beginTarget    string
 	completeInput  googleSignInCallback
 	completeTarget string
+	connectInput   connectStart
+	connectTarget  string
 }
 
 func (s *googleSignInProtocolStub) Begin(start googleSignInStart) string {
 	s.beginInput = start
 	return s.beginTarget
+}
+
+func (s *googleSignInProtocolStub) BeginConnect(start connectStart) string {
+	s.connectInput = start
+	return s.connectTarget
 }
 
 func (s *googleSignInProtocolStub) Complete(_ context.Context, callback googleSignInCallback) string {

@@ -245,9 +245,22 @@ revoke; create key; copy-paste MCP config snippets for Claude Code / Claude Desk
 CSV export), Recurring (list schedules, stop). Under the tabs, below a hairline, the same three
 policy links as the landing footer.
 
-On mobile, Settings ends with an **About** group above Sign out: Privacy policy, Terms of use,
-Support (the support row shows the address, all three open the official site's page in the in-app
-browser, never the self-hosted server in use) and the app version as a plain row.
+Under the Profile tab, a **Sign-in methods** section lists one row per provider the server offers
+(spec: `auth_providers`, in that order): the provider's name, then the address it proved as a muted
+line — "Hidden by Apple" for Apple's relay address, "Not connected" until it is in use — and one
+outline button, **Connect** or **Disconnect**. The section says one thing above the rows: "Every way
+you can sign in to this ChipIn account." Disconnect asks first ("Disconnect Google?"), then the row
+becomes "Not connected". Refusals are answered in place, in the words the API's keys stand for, and
+never as a code or a raw sentence: the last method keeps its row with "This is your only way to
+sign in. Connect another one before disconnecting it." A finished browser connect lands back on
+this page with `?connect=` and says "Connected. You can sign in with it now." above the rows; the
+App Review person has no section at all.
+
+On mobile, the Profile group holds a **Sign-in methods** row ("Google and Apple") that opens a
+pushed screen with the same list, a destructive-style confirmation alert before a disconnect, and
+Apple's own sheet on iOS. Settings ends with an **About** group above Sign out: Privacy policy,
+Terms of use, Support (the support row shows the address, all three open the official site's page
+in the in-app browser, never the self-hosted server in use) and the app version as a plain row.
 
 ### Policy and support `/privacy`, `/terms`, `/support`
 

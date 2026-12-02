@@ -14,14 +14,26 @@ import (
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
+	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 )
 
 type Handler struct {
-	appleSignIn  appleSignInProtocol
-	authService  sharedapi.AuthService
-	config       config.Config
-	googleSignIn googleSignInProtocol
-	reviewSignIn sharedapi.ReviewSignInService
+	appleSignIn   appleSignInProtocol
+	authService   sharedapi.AuthService
+	config        config.Config
+	googleSignIn  googleSignInProtocol
+	reviewSignIn  sharedapi.ReviewSignInService
+	signInMethods SignInMethodService
+}
+
+// SignInMethodService is the Settings list of ways in, and the connect and
+// disconnect that change it.
+type SignInMethodService interface {
+	ListSignInMethods(ctx context.Context, input signinmethodservice.ListSignInMethodsInput) (signinmethodservice.ListSignInMethodsOutput, error)
+	StartConnect(ctx context.Context, input signinmethodservice.StartConnectInput) (signinmethodservice.StartConnectOutput, error)
+	ConsumeConnect(ctx context.Context, input signinmethodservice.ConsumeConnectInput) (signinmethodservice.ConsumeConnectOutput, error)
+	Connect(ctx context.Context, input signinmethodservice.ConnectInput) (signinmethodservice.ConnectOutput, error)
+	Disconnect(ctx context.Context, input signinmethodservice.DisconnectInput) (signinmethodservice.DisconnectOutput, error)
 }
 
 type LogoutResponseBody struct {
@@ -114,12 +126,12 @@ type SignupOutput struct {
 	Body SignupResponseBody
 }
 
-func RegisterRoutes(api huma.API, authService sharedapi.AuthService) {
-	RegisterRoutesWithConfig(api, config.Config{}, authService, nil)
+func RegisterRoutes(api huma.API, authService sharedapi.AuthService, signInMethods SignInMethodService) {
+	RegisterRoutesWithConfig(api, config.Config{}, authService, nil, signInMethods)
 }
 
-func RegisterRoutesWithConfig(api huma.API, cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService) {
-	h := newHandler(cfg, authService, reviewSignIn)
+func RegisterRoutesWithConfig(api huma.API, cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) {
+	h := newHandler(cfg, authService, reviewSignIn, signInMethods)
 	registerRoutes(api, h)
 }
 
@@ -138,19 +150,22 @@ func registerRoutes(api huma.API, h Handler) {
 	huma.Post(api, "/v1/auth/logout", h.logout, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{"status": "ok"},
 	}))
+	registerSignInMethodRoutes(api, h)
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/test/auth/session", Hidden: true}, h.testSession)
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/test/auth/identity", DefaultStatus: http.StatusNoContent, Hidden: true}, h.testSignInIdentity)
 	huma.Get(api, "/v1/auth/signup", h.signup, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{"mode": "open"},
 	}))
 }
 
-func newHandler(cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService) Handler {
+func newHandler(cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) Handler {
 	return Handler{
-		appleSignIn:  newAppleSignIn(cfg, authService),
-		authService:  authService,
-		config:       cfg,
-		googleSignIn: newGoogleSignIn(cfg, authService),
-		reviewSignIn: reviewSignIn,
+		appleSignIn:   newAppleSignIn(cfg, authService, signInMethods),
+		authService:   authService,
+		config:        cfg,
+		googleSignIn:  newGoogleSignIn(cfg, authService, signInMethods),
+		reviewSignIn:  reviewSignIn,
+		signInMethods: signInMethods,
 	}
 }
 

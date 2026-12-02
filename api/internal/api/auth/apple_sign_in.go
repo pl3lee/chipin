@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
@@ -100,8 +101,10 @@ type appleIdentityProvider interface {
 
 type appleSignInProtocol interface {
 	Begin(start appleSignInStart) string
+	BeginConnect(start connectStart) string
 	Complete(ctx context.Context, callback appleSignInCallback) string
 	CompleteMobile(ctx context.Context, request appleMobileSignInRequest) (appleSignInResult, error)
+	CompleteMobileConnect(ctx context.Context, request appleMobileSignInRequest) (domainidentity.Identity, error)
 }
 
 type appleLogin interface {
@@ -109,6 +112,7 @@ type appleLogin interface {
 }
 
 type appleSignIn struct {
+	connect         connectSession
 	failureRedirect string
 	generateNonce   func() (string, error)
 	generateState   func() (string, error)
@@ -118,7 +122,7 @@ type appleSignIn struct {
 	successRedirect string
 }
 
-func newAppleSignIn(cfg config.Config, login appleLogin) *appleSignIn {
+func newAppleSignIn(cfg config.Config, login appleLogin, connect connectSession) *appleSignIn {
 	provider := applegateway.NewClient(applegateway.Config{
 		BaseURL:       cfg.AppleBaseURL,
 		BundleID:      cfg.AppleBundleID,
@@ -133,6 +137,7 @@ func newAppleSignIn(cfg config.Config, login appleLogin) *appleSignIn {
 	}
 
 	return &appleSignIn{
+		connect:         connect,
 		failureRedirect: cfg.GoogleAuthFailureRedirect,
 		generateNonce:   func() (string, error) { return randomToken(24) },
 		generateState:   func() (string, error) { return randomToken(24) },
@@ -170,6 +175,32 @@ func (s *appleSignIn) Begin(start appleSignInStart) string {
 	return s.provider.AuthorizationURL(applegateway.AuthorizationInput{Nonce: nonce, State: state})
 }
 
+// BeginConnect starts the Apple round trip that adds Apple to the person who
+// asked for it. The nonce stays bound to the state exactly as a sign-in binds it,
+// so the identity token this flow returns is verified for this request alone.
+func (s *appleSignIn) BeginConnect(start connectStart) string {
+	if !s.provider.Configured() {
+		slog.Warn("apple connect start missing configuration")
+		return connectResultURL(start.intent, connectResultFailed)
+	}
+
+	state, err := s.generateState()
+	if err != nil || state == "" {
+		slog.Warn("apple connect start failed to generate state", "error", err)
+		return connectResultURL(start.intent, connectResultFailed)
+	}
+
+	nonce, err := s.generateNonce()
+	if err != nil || nonce == "" {
+		slog.Warn("apple connect start failed to generate nonce", "error", err)
+		return connectResultURL(start.intent, connectResultFailed)
+	}
+
+	s.stateStore.Store(state, oauthState{connect: &start.intent, nonce: nonce})
+
+	return s.provider.AuthorizationURL(applegateway.AuthorizationInput{Nonce: nonce, State: state})
+}
+
 func (s *appleSignIn) Complete(ctx context.Context, callback appleSignInCallback) string {
 	storedState, ok := s.stateStore.Consume(callback.State)
 	if !ok {
@@ -180,6 +211,10 @@ func (s *appleSignIn) Complete(ctx context.Context, callback appleSignInCallback
 			"oauth_error", callback.Error,
 		)
 		return s.failureURL(appleAuthFailedErrorCode)
+	}
+
+	if storedState.connect != nil {
+		return s.completeConnect(ctx, *storedState.connect, storedState.nonce, callback)
 	}
 
 	if callback.Error != "" {
@@ -226,14 +261,38 @@ func (s *appleSignIn) Complete(ctx context.Context, callback appleSignInCallback
 	return s.successURL(storedState.webState, loginResult.SessionToken)
 }
 
-func (s *appleSignIn) CompleteMobile(ctx context.Context, request appleMobileSignInRequest) (appleSignInResult, error) {
-	identity, err := s.provider.CompleteNativeSignIn(ctx, applegateway.NativeSignInInput{
-		Code:          request.AuthorizationCode,
-		IdentityToken: request.IdentityToken,
-		RawNonce:      request.Nonce,
+func (s *appleSignIn) completeConnect(ctx context.Context, connect connectRequest, nonce string, callback appleSignInCallback) string {
+	if callback.Error != "" {
+		slog.Warn("apple connect provider denied callback", "oauth_error", callback.Error)
+		return connectResultURL(connect, connectResultFailed)
+	}
+
+	intent, failed := consumeConnect(ctx, s.connect, connect, domainidentity.ProviderApple)
+	if failed != "" {
+		return failed
+	}
+
+	if strings.TrimSpace(callback.Code) == "" {
+		slog.Warn("apple connect callback is missing the authorization code")
+		return connectResultURL(connect, connectResultFailed)
+	}
+
+	identity, err := s.provider.CompleteWebSignIn(ctx, applegateway.WebSignInInput{
+		Code:  callback.Code,
+		Nonce: nonce,
 	})
 	if err != nil {
-		return appleSignInResult{}, fmt.Errorf("verify apple identity token: %w", err)
+		slog.Warn("apple connect code exchange or identity token verification failed", "error", err.Error())
+		return connectResultURL(connect, connectResultFailed)
+	}
+
+	return finishConnect(ctx, s.connect, intent, connect, appleConnectIdentity(identity))
+}
+
+func (s *appleSignIn) CompleteMobile(ctx context.Context, request appleMobileSignInRequest) (appleSignInResult, error) {
+	identity, err := s.CompleteMobileIdentity(ctx, request)
+	if err != nil {
+		return appleSignInResult{}, err
 	}
 
 	loginResult, err := s.login.LoginWithApple(ctx, authservice.LoginWithAppleInput{
@@ -254,6 +313,34 @@ func (s *appleSignIn) CompleteMobile(ctx context.Context, request appleMobileSig
 	}
 
 	return appleSignInResult{SessionToken: loginResult.SessionToken}, nil
+}
+
+// CompleteMobileConnect verifies the credential the app's own Apple sheet
+// returned and hands back the identity it proves, for the signed-in person to
+// add to their account. No session is issued.
+func (s *appleSignIn) CompleteMobileConnect(ctx context.Context, request appleMobileSignInRequest) (domainidentity.Identity, error) {
+	identity, err := s.CompleteMobileIdentity(ctx, request)
+	if err != nil {
+		return domainidentity.Identity{}, err
+	}
+
+	return appleConnectIdentity(identity), nil
+}
+
+// CompleteMobileIdentity verifies a native Apple credential against the raw
+// nonce the app kept, then exchanges its code for the refresh token the identity
+// stores.
+func (s *appleSignIn) CompleteMobileIdentity(ctx context.Context, request appleMobileSignInRequest) (applegateway.Identity, error) {
+	identity, err := s.provider.CompleteNativeSignIn(ctx, applegateway.NativeSignInInput{
+		Code:          request.AuthorizationCode,
+		IdentityToken: request.IdentityToken,
+		RawNonce:      request.Nonce,
+	})
+	if err != nil {
+		return applegateway.Identity{}, fmt.Errorf("verify apple identity token: %w", err)
+	}
+
+	return identity, nil
 }
 
 func (s *appleSignIn) successURL(webState string, sessionToken string) string {

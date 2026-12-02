@@ -55,13 +55,14 @@ type Dependencies struct {
 	RecurringService    recurringapi.RecurringService
 	CSVService          csvexchangeapi.Service
 	ReviewSignInService sharedapi.ReviewSignInService
+	SignInMethodService authapi.SignInMethodService
 	LocalSession        LocalSessionCreator
 }
 
 func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	healthapi.RegisterRoutes(api)
 	serverapi.RegisterRoutes(api, cfg)
-	authapi.RegisterRoutesWithConfig(api, cfg, deps.AuthService, deps.ReviewSignInService)
+	authapi.RegisterRoutesWithConfig(api, cfg, deps.AuthService, deps.ReviewSignInService, deps.SignInMethodService)
 	apikeyapi.RegisterRoutes(api, deps.AuthService)
 	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService)
 	agentauthapi.RegisterRoutes(api, deps.AuthService, deps.AgentAuthService)

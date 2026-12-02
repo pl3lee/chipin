@@ -23,6 +23,7 @@ import (
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
+	connectintentrepo "github.com/pl3lee/chipin/api/internal/repository/connectintent"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
@@ -46,6 +47,7 @@ import (
 	insightsservice "github.com/pl3lee/chipin/api/internal/service/insights"
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
 	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
+	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
@@ -281,6 +283,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 	exchangeService := csvexchangeservice.NewExchangeService(expenseRepository, groupService)
 	accountService := accountservice.NewAccountService(accountrepo.NewAccountRepository(queries, transactor), sessionRepository, receipts, appleClient)
+	signInMethodService := signinmethodservice.NewSignInMethodService(signInRepository, connectintentrepo.NewConnectIntentRepository(redisClient))
 
 	server := httptest.NewServer(api.New(cfg, api.Dependencies{
 		AuthService:         authSvc,
@@ -300,6 +303,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		RecurringService:    recurringService,
 		CSVService:          exchangeService,
 		ReviewSignInService: reviewSignInService,
+		SignInMethodService: signInMethodService,
 		LocalSession:        localSession,
 	}))
 	t.Cleanup(server.Close)

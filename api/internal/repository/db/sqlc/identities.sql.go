@@ -71,6 +71,22 @@ func (q *Queries) ClaimPlaceholder(ctx context.Context, arg ClaimPlaceholderPara
 	return i, err
 }
 
+const countUserSignInMethods = `-- name: CountUserSignInMethods :one
+SELECT count(*)
+FROM sign_in_identities
+WHERE user_id = $1::uuid
+  AND provider IN ('google', 'apple')
+`
+
+// Google and Apple identities are the ways in a person can lose one of; the App
+// Review identity is the server's and goes with the review account.
+func (q *Queries) CountUserSignInMethods(ctx context.Context, userID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countUserSignInMethods, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createSignInIdentity = `-- name: CreateSignInIdentity :one
 INSERT INTO sign_in_identities (
     id,
@@ -159,6 +175,19 @@ WHERE user_id = $1::uuid
 func (q *Queries) DeleteSignInIdentitiesForUser(ctx context.Context, userID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteSignInIdentitiesForUser, userID)
 	return err
+}
+
+const deleteSignInIdentity = `-- name: DeleteSignInIdentity :execrows
+DELETE FROM sign_in_identities
+WHERE id = $1::uuid
+`
+
+func (q *Queries) DeleteSignInIdentity(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSignInIdentity, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getSignInIdentity = `-- name: GetSignInIdentity :one
@@ -302,6 +331,41 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 		&i.OnboardedAt,
 		&i.DeletedAt,
 		&i.HasIdentity,
+	)
+	return i, err
+}
+
+const getUserSignInIdentity = `-- name: GetUserSignInIdentity :one
+SELECT id, user_id, provider, subject, client_id, email, email_verified,
+       email_authoritative, is_private_email, refresh_token, created_at, updated_at
+FROM sign_in_identities
+WHERE user_id = $1::uuid
+  AND provider = $2::text
+`
+
+type GetUserSignInIdentityParams struct {
+	UserID   pgtype.UUID `json:"user_id"`
+	Provider string      `json:"provider"`
+}
+
+// The identity a person holds for one provider. Attaching a second one is
+// refused, so this also answers whether the provider is connected.
+func (q *Queries) GetUserSignInIdentity(ctx context.Context, arg GetUserSignInIdentityParams) (SignInIdentity, error) {
+	row := q.db.QueryRow(ctx, getUserSignInIdentity, arg.UserID, arg.Provider)
+	var i SignInIdentity
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Provider,
+		&i.Subject,
+		&i.ClientID,
+		&i.Email,
+		&i.EmailVerified,
+		&i.EmailAuthoritative,
+		&i.IsPrivateEmail,
+		&i.RefreshToken,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
