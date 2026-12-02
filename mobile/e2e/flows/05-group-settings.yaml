@@ -214,6 +214,10 @@ tags: [groups]
       NAME: "Lisbon trip"
       VALUE: "You are owed €127[.]73"
 - runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "New group"
+- runFlow:
     file: ../subflows/no-row.yaml
     env:
       ROW: "group-row"
@@ -266,6 +270,10 @@ tags: [groups]
       ROW: "group-row"
       NAME: "Sunday dinners"
       VALUE: "You owe [$]386[.]21"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "New group"
 - extendedWaitUntil:
     notVisible: ".* archived group"
     timeout: 20000

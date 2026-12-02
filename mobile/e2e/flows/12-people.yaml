@@ -217,6 +217,10 @@ tags: [people]
       NAME: "Grandma"
       VALUE: "settled up"
 - runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
+- runFlow:
     file: ../subflows/no-row.yaml
     env:
       ROW: "friend-row"

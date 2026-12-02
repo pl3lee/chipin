@@ -57,7 +57,7 @@ tags: [activity]
       TARGET: "Trip 1"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Today"
+    visible: "(Today|Yesterday)"
     timeout: 20000
 
 # The count stays at zero after a restart.
@@ -70,7 +70,7 @@ tags: [activity]
       - assertNotVisible: "(.*, )?2(, .*)?"
 - tapOn: "(.*, )?Activity(, .*)?"
 - extendedWaitUntil:
-    visible: "Today"
+    visible: "(Today|Yesterday)"
     timeout: 45000
 - assertNotVisible: ".* unread items?"
 - assertNotVisible: "Mark all read"

@@ -83,6 +83,10 @@ tags: [home]
       NAME: "You owe Alex Chen [$]780[.]31"
       VALUE: "Maple Street"
 - runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Settle up"
+- runFlow:
     file: ../subflows/no-row.yaml
     env:
       ROW: "suggestion-row"

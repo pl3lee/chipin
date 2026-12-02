@@ -28,6 +28,10 @@ tags: [settings]
     id: "Search currencies"
 - inputText: "Euro"
 - pressKey: Enter
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "EUR(, .*)?"
 - extendedWaitUntil:
     notVisible: "(GBP, )?British Pound"
     timeout: 20000

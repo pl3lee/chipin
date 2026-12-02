@@ -171,6 +171,10 @@ tags: [groups]
       NAME: "Lisbon trip"
       VALUE: "You are owed €127[.]73"
 - runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "New group"
+- runFlow:
     file: ../subflows/no-row.yaml
     env:
       ROW: "group-row"

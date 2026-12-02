@@ -1,0 +1,26 @@
+appId: app.chipin.mobile
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "${ROW}"
+            text: "${NAME}, (.*, )?${VALUE}(, .*)?"
+          direction: UP
+          speed: 60
+          timeout: 30000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "${ROW}"
+            containsDescendants:
+              - text: "${NAME}"
+              - text: "${VALUE}"
+          direction: UP
+          speed: 60
+          timeout: 30000

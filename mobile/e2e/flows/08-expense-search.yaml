@@ -20,6 +20,12 @@ tags: [expenses]
 - inputText: "Rent"
 - pressKey: Enter
 - runFlow:
+    file: ../subflows/top-row.yaml
+    env:
+      ROW: "expense-row"
+      NAME: "Rent"
+      VALUE: "You lent"
+- runFlow:
     file: ../subflows/no-row.yaml
     env:
       ROW: "expense-row"
@@ -49,6 +55,10 @@ tags: [expenses]
     visible: "Remove Maple Street filter"
     timeout: 20000
 - runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Household supplies|Household supplies, .*)"
+- runFlow:
     file: ../subflows/no-row.yaml
     env:
       ROW: "expense-row"
@@ -75,6 +85,10 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Remove with Sam Rivera filter"
     timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Sunday roast|Sunday roast, .*)"
 - runFlow:
     file: ../subflows/no-row.yaml
     env:
@@ -116,6 +130,12 @@ tags: [expenses]
     visible: "Remove Rent filter"
     timeout: 20000
 - runFlow:
+    file: ../subflows/top-row.yaml
+    env:
+      ROW: "expense-row"
+      NAME: "Rent"
+      VALUE: "You lent"
+- runFlow:
     file: ../subflows/no-row.yaml
     env:
       ROW: "expense-row"
@@ -151,6 +171,10 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Remove Payments filter"
     timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "You paid Alex Chen [$]120[.]00(, .*)?"
 - runFlow:
     file: ../subflows/no-row.yaml
     env:
@@ -203,13 +227,14 @@ tags: [expenses]
 - inputText: "roast"
 - pressKey: Enter
 - runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(Sunday roast|Sunday roast, .*)"
+- runFlow:
     file: ../subflows/no-row.yaml
     env:
       ROW: "expense-row"
       NAME: "Household supplies"
-- extendedWaitUntil:
-    visible: "(Sunday roast|Sunday roast, .*)"
-    timeout: 20000
 - tapOn: "Filters"
 - extendedWaitUntil:
     visible: "From: Any date"
@@ -239,7 +264,7 @@ tags: [expenses]
       platform: Android
     commands:
       - runFlow:
-          file: ../subflows/row.yaml
+          file: ../subflows/top-row.yaml
           env:
             ROW: "expense-row"
             NAME: "Sunday roast"
@@ -313,7 +338,7 @@ tags: [expenses]
       platform: Android
     commands:
       - runFlow:
-          file: ../subflows/row.yaml
+          file: ../subflows/top-row.yaml
           env:
             ROW: "expense-row"
             NAME: "Roast chicken"

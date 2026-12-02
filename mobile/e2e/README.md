@@ -77,6 +77,10 @@ is one merged accessibility label on iOS ("Lisbon trip, 5 people, You are owed
 the amount in the same row. A bare amount or name elsewhere on the screen does
 not satisfy it. Write `[$]` and `[.]` in those values: they are regexes.
 
+A check that a row is gone scrolls the list to a fixed point before it looks, so
+the row cannot hide off the screen: `top.yaml` for a heading or button above it,
+`top-row.yaml` for the row that would sit beside it.
+
 A plain line that pairs a person with an amount needs `collapsable={false}`
 beside its `testID`: React Native otherwise lifts the texts out of the view, and
 no device then reports them as its descendants.

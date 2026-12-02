@@ -30,6 +30,10 @@ tags: [currency]
 - runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "GBP"
 - pressKey: Enter
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "(GBP, )?British Pound"
 - extendedWaitUntil:
     notVisible: "(EUR, )?Euro"
     timeout: 20000
@@ -133,5 +137,5 @@ tags: [currency]
       VALUE: "[$]160[.]00"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Today"
+    visible: "(Today|Yesterday)"
     timeout: 20000

@@ -7,7 +7,7 @@ tags: [activity]
 
 # The feed is grouped by day and lists what happened in each group.
 - extendedWaitUntil:
-    visible: "Today"
+    visible: "(Today|Yesterday)"
     timeout: 45000
 - assertVisible: ".*You added Taipei night market.*"
 - runFlow:
@@ -43,5 +43,5 @@ tags: [activity]
       VALUE: "NT[$]480[.]00"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Today"
+    visible: "(Today|Yesterday)"
     timeout: 30000

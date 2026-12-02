@@ -200,7 +200,7 @@ tags: [currency]
     visible: "Remove Conversions filter"
     timeout: 20000
 - runFlow:
-    file: ../subflows/row.yaml
+    file: ../subflows/top-row.yaml
     env:
       ROW: "expense-row"
       NAME: "Converted to USD"
