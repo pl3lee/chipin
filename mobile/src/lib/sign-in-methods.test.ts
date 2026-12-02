@@ -62,17 +62,12 @@ describe("methodDetail", () => {
 })
 
 describe("connectResultMessage", () => {
-  it("says what a finished connect did", () => {
-    expect(connectResultMessage("connected")).toBe(
-      "Connected. You can sign in with it now."
-    )
-  })
-
   it("explains each refusal in plain words", () => {
     for (const result of [
       "already_connected",
       "connect_expired",
       "connect_failed",
+      "connect_mismatch",
       "identity_in_use",
       "not_available",
     ]) {
@@ -90,6 +85,12 @@ describe("signInMethodErrorMessage", () => {
   it("explains the refusal the server answered", () => {
     expect(signInMethodErrorMessage(refusal("last_sign_in_method"))).toBe(
       "This is your only way to sign in. Connect another one before disconnecting it."
+    )
+  })
+
+  it("explains a connect finished by another person", () => {
+    expect(signInMethodErrorMessage(refusal("connect_mismatch", 403))).toBe(
+      "That connect belongs to another account, so nothing changed."
     )
   })
 
@@ -135,19 +136,21 @@ describe("appleConnectRequest", () => {
 })
 
 describe("readConnectReturn", () => {
-  it("reads the result its own state came back with", () => {
+  it("reads the code its own state came back with", () => {
     expect(
-      readConnectReturn({ connect: "connected", state: "abc" }, "abc")
-    ).toBe("connected")
+      readConnectReturn({ connect_code: "abc123", state: "abc" }, "abc")
+    ).toEqual({ code: "abc123", result: null })
   })
 
-  it("keeps a missing result as nothing to say", () => {
-    expect(readConnectReturn({ state: "abc" }, "abc")).toBeNull()
+  it("keeps a failed start's word", () => {
+    expect(
+      readConnectReturn({ connect: "connect_expired", state: "abc" }, "abc")
+    ).toEqual({ code: null, result: "connect_expired" })
   })
 
   it("refuses an answer another request started", () => {
     expect(() =>
-      readConnectReturn({ connect: "connected", state: "other" }, "abc")
+      readConnectReturn({ connect_code: "abc123", state: "other" }, "abc")
     ).toThrow("The answer did not match this request. Try connecting again.")
   })
 })

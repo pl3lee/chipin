@@ -18,12 +18,14 @@ import {
   useGetV1MeSignInMethods,
   usePostV1MeSignInMethodsAppleMobile,
   usePostV1MeSignInMethodsByProviderConnect,
+  usePostV1MeSignInMethodsConnectFinish,
 } from "@/generated/api/client"
 import type { SignInMethodBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import {
   appleConnectRequest,
+  CONNECTED_MESSAGE,
   connectResultMessage,
   methodDetail,
   providerLabel,
@@ -34,8 +36,6 @@ import { isAppleSignInCancellation } from "@/session/apple"
 import { createNonce, createState } from "@/session/pkce"
 import { useSession } from "@/session/use-session"
 
-// The browser sends the connect back through this path of the app's own scheme,
-// which the server only accepts from a build that owns it.
 const CONNECT_REDIRECT_PATH = "settings/connect"
 
 export default function SignInMethodsScreen() {
@@ -45,6 +45,7 @@ export default function SignInMethodsScreen() {
   const methodsQuery = useGetV1MeSignInMethods()
   const startConnect = usePostV1MeSignInMethodsByProviderConnect()
   const connectApple = usePostV1MeSignInMethodsAppleMobile()
+  const finishConnect = usePostV1MeSignInMethodsConnectFinish()
   const disconnectMethod = useDeleteV1MeSignInMethodsProvider()
   const [busyProvider, setBusyProvider] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -59,8 +60,6 @@ export default function SignInMethodsScreen() {
     router.replace("/(tabs)/settings")
   }
 
-  // connectThroughBrowser hands the provider page to an auth session bound to
-  // this app, so the callback lands here with one word and this app's state.
   const connectThroughBrowser = async (provider: string) => {
     setMessage(null)
     setBusyProvider(provider)
@@ -90,16 +89,16 @@ export default function SignInMethodsScreen() {
 
       const params = Linking.parse(result.url).queryParams ?? {}
       const outcome = readConnectReturn(params, expectedState)
-      await queryClient.invalidateQueries()
-
-      const connected = connectResultMessage(outcome)
-      setMessage(connected)
-      if (outcome !== "connected") {
-        Alert.alert(
-          "Could not connect",
-          connected ?? "Connecting stopped before it finished. Try again."
+      if (!outcome.code) {
+        throw new Error(
+          connectResultMessage(outcome.result) ??
+            "Connecting stopped before it finished. Try again."
         )
       }
+
+      await finishConnect.mutateAsync({ data: { code: outcome.code } })
+      await queryClient.invalidateQueries()
+      setMessage(CONNECTED_MESSAGE)
     } catch (error) {
       Alert.alert("Could not connect", signInMethodErrorMessage(error))
     } finally {
@@ -107,8 +106,6 @@ export default function SignInMethodsScreen() {
     }
   }
 
-  // iOS keeps Apple's own sheet: it proves the identity here and the server
-  // verifies the same credential it verifies for a sign-in.
   const connectThroughAppleSheet = async () => {
     setMessage(null)
     setBusyProvider("apple")
@@ -137,7 +134,7 @@ export default function SignInMethodsScreen() {
 
       await connectApple.mutateAsync({ data: request })
       await queryClient.invalidateQueries()
-      setMessage("Connected. You can sign in with it now.")
+      setMessage(CONNECTED_MESSAGE)
     } catch (error) {
       Alert.alert("Could not connect", signInMethodErrorMessage(error))
     } finally {
@@ -233,12 +230,6 @@ export default function SignInMethodsScreen() {
           ))}
         </SettingsGroup>
       ) : null}
-
-      <AppText tone="muted" variant="small">
-        {Platform.OS === "ios"
-          ? "Apple uses its own sheet here. Google opens in the browser and comes back to this app."
-          : "Both providers open in the browser and come back to this app."}
-      </AppText>
     </Screen>
   )
 }

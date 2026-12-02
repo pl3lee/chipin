@@ -2,6 +2,9 @@ import { ApiError } from "@/api/api-error"
 import type { SignInMethodBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 
+export const CONNECT_CODE_PARAM = "connect_code"
+export const CONNECTED_MESSAGE = "Connected. You can sign in with it now."
+
 const providerLabels: Record<string, string> = {
   apple: "Apple",
   google: "Google",
@@ -10,8 +13,6 @@ const providerLabels: Record<string, string> = {
 export const providerLabel = (provider: string): string =>
   providerLabels[provider] ?? provider
 
-// methodDetail is the line under a provider's name: the address it proved, the
-// words that stand in for Apple's relay address, or the fact it is not in use.
 export const methodDetail = (method: SignInMethodBody): string => {
   if (!method.connected) {
     return "Not connected"
@@ -22,33 +23,25 @@ export const methodDetail = (method: SignInMethodBody): string => {
   return method.email ?? ""
 }
 
-const resultMessages: Record<string, string> = {
+const refusalMessages: Record<string, string> = {
   already_connected: "That provider already signs you in.",
   connect_expired: "That took too long, so nothing changed. Try again.",
   connect_failed: "Connecting failed. Try again.",
-  connected: "Connected. You can sign in with it now.",
-  identity_in_use:
-    "That account already signs in to another ChipIn account, so nothing changed.",
-  not_available: "This server does not offer that sign-in.",
-}
-
-// connectResultMessage turns the one word a finished connect comes back with
-// into the sentence a person reads, or null for a word this app does not know.
-export const connectResultMessage = (result: string | null): string | null => {
-  if (result === null) {
-    return null
-  }
-  return resultMessages[result] ?? null
-}
-
-const refusalMessages: Record<string, string> = {
-  already_connected: "That provider already signs you in.",
+  connect_mismatch:
+    "That connect belongs to another account, so nothing changed.",
   identity_in_use:
     "That account already signs in to another ChipIn account, so nothing changed.",
   last_sign_in_method:
     "This is your only way to sign in. Connect another one before disconnecting it.",
-  not_available: "This server does not offer that sign-in method.",
+  not_available: "This server does not offer that sign-in.",
   session_required: "Sign in again to change your sign-in methods.",
+}
+
+export const connectResultMessage = (result: string | null): string | null => {
+  if (result === null) {
+    return null
+  }
+  return refusalMessages[result] ?? null
 }
 
 const errorKey = (error: unknown): string | null => {
@@ -88,8 +81,6 @@ export type AppleConnectRequest = {
   nonce: string
 }
 
-// appleConnectRequest is what the app sends to the iOS connect route, or null
-// when Apple returned a credential without the code or token to verify.
 export const appleConnectRequest = (
   credential: AppleConnectCredential,
   rawNonce: string
@@ -106,6 +97,11 @@ export const appleConnectRequest = (
 
 export type ConnectReturnParams = Record<string, string | string[] | undefined>
 
+export type ConnectReturn = {
+  code: string | null
+  result: string | null
+}
+
 const singleParam = (value: string | string[] | undefined): string | null => {
   if (typeof value === "string") {
     return value
@@ -116,17 +112,19 @@ const singleParam = (value: string | string[] | undefined): string | null => {
   return null
 }
 
-// readConnectReturn reads the words the browser came back with. The state it
-// carries proves the answer belongs to the connect this app started.
 export const readConnectReturn = (
   params: ConnectReturnParams,
   expectedState: string
-): string | null => {
+): ConnectReturn => {
   const state = singleParam(params.state)
   if (state !== expectedState) {
     throw new Error(
       "The answer did not match this request. Try connecting again."
     )
   }
-  return singleParam(params.connect)
+
+  return {
+    code: singleParam(params[CONNECT_CODE_PARAM]),
+    result: singleParam(params.connect),
+  }
 }
