@@ -186,6 +186,12 @@ type RecurringSchedule struct {
 	StoppedAt         pgtype.Timestamptz `json:"stopped_at"`
 }
 
+type SignInDisconnection struct {
+	UserID         pgtype.UUID        `json:"user_id"`
+	Provider       string             `json:"provider"`
+	DisconnectedAt pgtype.Timestamptz `json:"disconnected_at"`
+}
+
 type SignInIdentity struct {
 	ID                 pgtype.UUID        `json:"id"`
 	UserID             pgtype.UUID        `json:"user_id"`

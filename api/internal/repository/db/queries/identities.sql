@@ -42,6 +42,11 @@ WHERE u.email = sqlc.arg('email')::text
       WHERE same.user_id = u.id
         AND same.provider = sqlc.arg('provider')::text
   )
+  AND NOT EXISTS (
+      SELECT 1 FROM sign_in_disconnections disconnected
+      WHERE disconnected.user_id = u.id
+        AND disconnected.provider = sqlc.arg('provider')::text
+  )
   AND u.deleted_at IS NULL
 LIMIT 1;
 
@@ -163,3 +168,13 @@ WHERE user_id = sqlc.arg(user_id)::uuid
 -- name: DeleteSignInIdentity :execrows
 DELETE FROM sign_in_identities
 WHERE id = sqlc.arg(id)::uuid;
+
+-- name: RecordSignInDisconnection :exec
+INSERT INTO sign_in_disconnections (user_id, provider, disconnected_at)
+VALUES (sqlc.arg('user_id')::uuid, sqlc.arg('provider')::text, sqlc.arg('disconnected_at'))
+ON CONFLICT (user_id, provider) DO NOTHING;
+
+-- name: ClearSignInDisconnection :exec
+DELETE FROM sign_in_disconnections
+WHERE user_id = sqlc.arg('user_id')::uuid
+  AND provider = sqlc.arg('provider')::text;

@@ -242,6 +242,30 @@ func TestResolveSignInLinksAcrossProvidersInBothOrders(t *testing.T) {
 
 }
 
+func TestResolveSignInDoesNotLinkBackAProviderThePersonDisconnected(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 7, 19, 14, 0, 0, 0, time.UTC)
+	repository, _ := newTestRepository(t)
+
+	google, err := repository.ResolveSignIn(t.Context(), googleSignIn("google-person", "person@gmail.com", true, true, now))
+	require.NoError(t, err)
+	apple, err := repository.ResolveSignIn(t.Context(), appleSignIn("apple-person", "person@gmail.com", true, now.Add(time.Hour)))
+	require.NoError(t, err)
+	require.Equal(t, google.User.ID, apple.User.ID)
+
+	_, err = repository.DetachIdentity(t.Context(), domainidentity.DetachInput{
+		UserID:   google.User.ID,
+		Provider: domainidentity.ProviderGoogle,
+		At:       now.Add(2 * time.Hour),
+	})
+	require.NoError(t, err)
+
+	again, err := repository.ResolveSignIn(t.Context(), googleSignIn("google-person", "person@gmail.com", true, true, now.Add(3*time.Hour)))
+	require.NoError(t, err)
+	require.NotEqual(t, google.User.ID, again.User.ID)
+}
+
 func TestResolveSignInDoesNotClaimAPlaceholderWithAnUnauthoritativeAppleAddress(t *testing.T) {
 	t.Parallel()
 

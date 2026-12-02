@@ -196,7 +196,7 @@ func (r *SignInRepositoryImpl) AttachIdentity(ctx context.Context, input domaini
 			// The same identity on the same person is the state the person
 			// asked for, so a second attempt after a lost response succeeds.
 			attached = toDomainIdentity(existing)
-			return nil
+			return r.clearDisconnection(ctx, queries, signIn.UserID, signIn.Provider)
 		case !errors.Is(err, pgx.ErrNoRows):
 			return fmt.Errorf("read identity before connect: %w", err)
 		}
@@ -235,13 +235,24 @@ func (r *SignInRepositoryImpl) AttachIdentity(ctx context.Context, input domaini
 		}
 
 		attached = toDomainIdentity(created)
-		return nil
+		return r.clearDisconnection(ctx, queries, signIn.UserID, signIn.Provider)
 	})
 	if txErr != nil {
 		return domainidentity.Identity{}, fmt.Errorf("attach identity: %w", txErr)
 	}
 
 	return attached, nil
+}
+
+func (r *SignInRepositoryImpl) clearDisconnection(ctx context.Context, queries *sqlc.Queries, userID uuid.UUID, provider domainidentity.Provider) error {
+	if err := queries.ClearSignInDisconnection(ctx, sqlc.ClearSignInDisconnectionParams{
+		UserID:   pgtypeUUID(userID),
+		Provider: string(provider),
+	}); err != nil {
+		return fmt.Errorf("clear sign-in disconnection: %w", err)
+	}
+
+	return nil
 }
 
 // DetachIdentity refuses the last Google or Apple identity and queues the Apple
@@ -297,6 +308,14 @@ func (r *SignInRepositoryImpl) DetachIdentity(ctx context.Context, input domaini
 		}
 		if deleted == 0 {
 			return domainidentity.ErrSignInMethodNotConnected
+		}
+
+		if err := queries.RecordSignInDisconnection(ctx, sqlc.RecordSignInDisconnectionParams{
+			UserID:         pgtypeUUID(input.UserID),
+			Provider:       string(provider),
+			DisconnectedAt: pgtypeTimestamptz(input.At),
+		}); err != nil {
+			return fmt.Errorf("record sign-in disconnection: %w", err)
 		}
 
 		detached = toDomainIdentity(held)

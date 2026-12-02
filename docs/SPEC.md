@@ -352,8 +352,11 @@ as hidden rather than as the relay address.
   Android Apple connect through the browser.
 - `DELETE /v1/me/sign-in-methods/{provider}` → 204. Refused while it is the person's only Google or
   Apple identity (409 `last_sign_in_method`), because they could not sign in again; existing
-  sessions keep working. Disconnecting Apple queues its refresh token in `apple_token_revocations`
-  in the same transaction, so the worker revokes it. Disconnecting Google revokes nothing.
+  sessions keep working. A provider a person disconnected is not linked back by the address its
+  identity proved: a later sign-in with that provider starts fresh or is refused by the sign-up
+  policy, and only a deliberate connect from Settings adds it to the person again. Disconnecting
+  Apple queues its refresh token in `apple_token_revocations` in the same transaction, so the
+  worker revokes it. Disconnecting Google revokes nothing.
 
 A connect link is worth nothing to whoever it is forwarded to, because the browser callback cannot
 prove who is signed in. The callback finishes the flow its OAuth state names: a callback without a
