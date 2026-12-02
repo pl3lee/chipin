@@ -56,6 +56,7 @@ runner clears the status bar and the light appearance first. See
 | The no-rate message, a direct conversion undone and restored, its activity | `23-currency-no-rate.yaml` | ✅ | ✅ |
 | Group members: person, placeholder, removal; export of one group | `24-group-members.yaml` | ✅ | ✅ |
 | First run: the introduction and its back button, About you and its back button, a first group, kill and reopen, Settings replay | `25-onboarding-android.yaml` | ✅ | — |
+| Sign-in methods: the offered providers and the refused last disconnect | `26-sign-in-methods.yaml` | ✅ | ✅ |
 
 On Android, CI builds a release APK for the emulator and runs the flows in four
 shards, so one slow flow does not hold the rest. Every flow runs under a
@@ -116,6 +117,10 @@ The `fresh_native` input of the workflow compiles even when the key is known.
 - **Camera receipt capture** (`Camera` beside `Photos`) has no purpose in a
   headless runner: the emulator's virtual camera has no scene. The photo
   picker path stands in for it.
+- **A finished sign-in method connect** needs Google's or Apple's own consent
+  screen, which Maestro cannot drive here either. `26-sign-in-methods.yaml`
+  covers the list and the refused last disconnect, and the API integration
+  suite covers a finished connect through the fake providers.
 - **OAuth sign-in** is the web app's consent screen; the mobile app links out
   to a browser, which Maestro cannot drive here. The suite covers the local
   bypass and the token the server hands back.

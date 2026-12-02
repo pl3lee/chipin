@@ -1,0 +1,44 @@
+appId: app.chipin.mobile
+name: Settings - sign-in methods, and the refused last disconnect
+tags: [settings]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- extendedWaitUntil:
+    visible: "(Dev User|Dev User, .*)"
+    timeout: 45000
+
+# Sign-in methods names every provider the server offers and marks the one in
+# use with the address it proved.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Sign-in methods(, .*)?"
+- tapOn: "Sign-in methods(, .*)?"
+- extendedWaitUntil:
+    visible: "Not connected"
+    timeout: 20000
+- assertVisible: "dev@chipin.local"
+- assertVisible: "Disconnect"
+
+# The person's only way in is refused, so they can still sign in tomorrow.
+- tapOn: "Disconnect"
+- extendedWaitUntil:
+    visible: "^Disconnect Google$"
+    timeout: 20000
+- tapOn: "^Disconnect Google$"
+- extendedWaitUntil:
+    visible: "This is your only way to sign in[.] Connect another one before disconnecting it[.]"
+    timeout: 20000
+- assertVisible: "Could not disconnect"
+- tapOn: "OK"
+- extendedWaitUntil:
+    visible: "dev@chipin.local"
+    timeout: 20000
+- assertVisible: "Disconnect"
+
+# Back on Settings the row is still the way in to this screen.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Sign-in methods(, .*)?"
+    timeout: 20000

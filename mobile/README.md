@@ -64,6 +64,10 @@ deliberate exceptions:
   library.
 - **Agent claim page** — web only. An agent's sign-in link opens in a browser.
 - **Receipt camera and share sheet** — mobile only. The web app uploads files and copies links.
+- **Connecting Apple from Settings** — the app keeps Apple's own sheet on iOS, which proves the
+  identity to Apple before the app hands the credential to the server; Android has no Apple sheet,
+  so it takes the browser the way Google does. Both come back through the app's own
+  `chipin:` scheme with one result word, while web lands back on `/app/settings`.
 - **Server choice** — mobile only. The web app is served by its own ChipIn server, so it has no
   address to choose and always talks to the one that served it. The app's connect screen, the
   `/v1/server` check and the default server per build have no web counterpart.

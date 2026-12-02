@@ -109,6 +109,11 @@ export default function SettingsScreen() {
           onPress={() => router.push("/settings/agents")}
         />
         <SettingsRow
+          detail="Google and Apple"
+          label="Sign-in methods"
+          onPress={() => router.push("/settings/sign-in-methods")}
+        />
+        <SettingsRow
           accessibilityHint="Plays the introduction again"
           detail="The tour you saw on your first run"
           label="Show introduction"
