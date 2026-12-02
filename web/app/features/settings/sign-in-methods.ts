@@ -34,6 +34,7 @@ const refusalMessages: Record<string, string> = {
     "That connect belongs to another account, so nothing changed.",
   identity_in_use:
     "That account already signs in to another ChipIn account, so nothing changed.",
+  invalid_credentials: "Apple did not accept that sign-in. Try again.",
   last_sign_in_method:
     "This is your only way to sign in. Connect another one before disconnecting it.",
   not_available: "This server does not offer that sign-in.",
