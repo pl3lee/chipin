@@ -235,7 +235,6 @@ export default function SignInMethodsScreen() {
       ) : null}
 
       <AppText tone="muted" variant="small">
-        $
         {Platform.OS === "ios"
           ? "Apple uses its own sheet here. Google opens in the browser and comes back to this app."
           : "Both providers open in the browser and come back to this app."}
