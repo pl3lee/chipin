@@ -2,6 +2,8 @@ package signinmethod
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -11,14 +13,18 @@ import (
 )
 
 type SignInMethodServiceImpl struct {
+	grants     ConnectGrantRepository
+	grantTTL   time.Duration
 	identities IdentityRepository
 	intents    ConnectIntentRepository
 	intentTTL  time.Duration
 	now        func() time.Time
 }
 
-func NewSignInMethodService(identities IdentityRepository, intents ConnectIntentRepository) *SignInMethodServiceImpl {
+func NewSignInMethodService(identities IdentityRepository, intents ConnectIntentRepository, grants ConnectGrantRepository) *SignInMethodServiceImpl {
 	return &SignInMethodServiceImpl{
+		grants:     grants,
+		grantTTL:   ConnectGrantTTL,
 		identities: identities,
 		intents:    intents,
 		intentTTL:  ConnectIntentTTL,
@@ -26,43 +32,23 @@ func NewSignInMethodService(identities IdentityRepository, intents ConnectIntent
 	}
 }
 
-// ListSignInMethods is what Settings shows: every Google and Apple identity the
-// person holds. The App Review identity is never a method, and the person it
-// signs in cannot manage methods at all.
 func (s *SignInMethodServiceImpl) ListSignInMethods(ctx context.Context, input ListSignInMethodsInput) (ListSignInMethodsOutput, error) {
-	identities, err := s.identities.ListIdentitiesByUser(ctx, input.UserID)
+	methods, err := s.methodsOf(ctx, input.UserID)
 	if err != nil {
-		return ListSignInMethodsOutput{}, fmt.Errorf("list sign-in methods: %w", err)
-	}
-	if hasReviewIdentity(identities) {
-		return ListSignInMethodsOutput{}, domainidentity.ErrSignInMethodsNotAvailable
-	}
-
-	methods := make([]domainidentity.SignInMethod, 0, len(identities))
-	for _, held := range identities {
-		method, ok := held.SignInMethodOf()
-		if ok {
-			methods = append(methods, method)
-		}
+		return ListSignInMethodsOutput{}, err
 	}
 
 	return ListSignInMethodsOutput{Methods: methods}, nil
 }
 
-// StartConnect records that this person may add this provider once, then the
-// caller sends the browser to the provider with that intent in the state.
 func (s *SignInMethodServiceImpl) StartConnect(ctx context.Context, input StartConnectInput) (StartConnectOutput, error) {
 	provider, err := connectableProvider(input.Provider)
 	if err != nil {
 		return StartConnectOutput{}, err
 	}
 
-	identities, err := s.identities.ListIdentitiesByUser(ctx, input.UserID)
-	if err != nil {
-		return StartConnectOutput{}, fmt.Errorf("list sign-in methods: %w", err)
-	}
-	if hasReviewIdentity(identities) {
-		return StartConnectOutput{}, domainidentity.ErrSignInMethodsNotAvailable
+	if _, err := s.methodsOf(ctx, input.UserID); err != nil {
+		return StartConnectOutput{}, err
 	}
 
 	intent := domainidentity.ConnectIntent{
@@ -79,10 +65,6 @@ func (s *SignInMethodServiceImpl) StartConnect(ctx context.Context, input StartC
 	return StartConnectOutput{Intent: intent}, nil
 }
 
-// ConsumeConnect takes the intent a callback names. The intent is the whole
-// authorization: the OAuth state carries only its id, and the person in it is
-// the one the browser was opened for. The provider must match, so a state from
-// one provider's flow cannot finish another's.
 func (s *SignInMethodServiceImpl) ConsumeConnect(ctx context.Context, input ConsumeConnectInput) (ConsumeConnectOutput, error) {
 	intent, err := s.intents.Consume(ctx, input.IntentID)
 	if err != nil {
@@ -97,8 +79,46 @@ func (s *SignInMethodServiceImpl) ConsumeConnect(ctx context.Context, input Cons
 	return ConsumeConnectOutput{Intent: intent}, nil
 }
 
-// Connect attaches a verified identity to the signed-in person, which is how
-// the app adds Apple from its native sheet.
+func (s *SignInMethodServiceImpl) HoldConnect(ctx context.Context, input HoldConnectInput) (HoldConnectOutput, error) {
+	code, err := newConnectCode()
+	if err != nil {
+		return HoldConnectOutput{}, err
+	}
+
+	if err := s.grants.Create(ctx, domainidentity.ConnectGrant{
+		Code:     code,
+		UserID:   input.Intent.UserID,
+		Identity: input.Identity,
+	}, s.grantTTL); err != nil {
+		return HoldConnectOutput{}, fmt.Errorf("hold connect: %w", err)
+	}
+
+	return HoldConnectOutput{Code: code}, nil
+}
+
+// FinishConnect spends the code whether or not it adds the identity, so a
+// refused redeem cannot be retried.
+func (s *SignInMethodServiceImpl) FinishConnect(ctx context.Context, input FinishConnectInput) (FinishConnectOutput, error) {
+	if _, err := s.methodsOf(ctx, input.UserID); err != nil {
+		return FinishConnectOutput{}, err
+	}
+
+	grant, err := s.grants.Consume(ctx, strings.TrimSpace(input.Code))
+	if err != nil {
+		return FinishConnectOutput{}, err
+	}
+	if grant.UserID != input.UserID {
+		return FinishConnectOutput{}, domainidentity.ErrConnectNotYours
+	}
+
+	method, err := s.connect(ctx, grant.UserID, grant.Identity)
+	if err != nil {
+		return FinishConnectOutput{}, err
+	}
+
+	return FinishConnectOutput{Method: method}, nil
+}
+
 func (s *SignInMethodServiceImpl) Connect(ctx context.Context, input ConnectInput) (ConnectOutput, error) {
 	if _, err := connectableProvider(input.Identity.NormalizedProvider()); err != nil {
 		return ConnectOutput{}, err
@@ -112,21 +132,14 @@ func (s *SignInMethodServiceImpl) Connect(ctx context.Context, input ConnectInpu
 	return ConnectOutput{Method: method}, nil
 }
 
-// Disconnect removes one provider from the person, refusing the last Google or
-// Apple identity: a person with none could not sign in again. Existing sessions
-// keep working, because they are not identities.
 func (s *SignInMethodServiceImpl) Disconnect(ctx context.Context, input DisconnectInput) (DisconnectOutput, error) {
 	provider, err := connectableProvider(input.Provider)
 	if err != nil {
 		return DisconnectOutput{}, err
 	}
 
-	identities, err := s.identities.ListIdentitiesByUser(ctx, input.UserID)
-	if err != nil {
-		return DisconnectOutput{}, fmt.Errorf("list sign-in methods: %w", err)
-	}
-	if hasReviewIdentity(identities) {
-		return DisconnectOutput{}, domainidentity.ErrSignInMethodsNotAvailable
+	if _, err := s.methodsOf(ctx, input.UserID); err != nil {
+		return DisconnectOutput{}, err
 	}
 
 	detached, err := s.identities.DetachIdentity(ctx, domainidentity.DetachInput{
@@ -143,12 +156,8 @@ func (s *SignInMethodServiceImpl) Disconnect(ctx context.Context, input Disconne
 }
 
 func (s *SignInMethodServiceImpl) connect(ctx context.Context, userID uuid.UUID, verified domainidentity.Identity) (domainidentity.SignInMethod, error) {
-	identities, err := s.identities.ListIdentitiesByUser(ctx, userID)
-	if err != nil {
-		return domainidentity.SignInMethod{}, fmt.Errorf("list sign-in methods: %w", err)
-	}
-	if hasReviewIdentity(identities) {
-		return domainidentity.SignInMethod{}, domainidentity.ErrSignInMethodsNotAvailable
+	if _, err := s.methodsOf(ctx, userID); err != nil {
+		return domainidentity.SignInMethod{}, err
 	}
 
 	now := s.now()
@@ -174,8 +183,26 @@ func (s *SignInMethodServiceImpl) connect(ctx context.Context, userID uuid.UUID,
 	return method, nil
 }
 
-// connectableProvider names the providers Settings can add and remove. The
-// review identity is the server's own way in and never a method.
+func (s *SignInMethodServiceImpl) methodsOf(ctx context.Context, userID uuid.UUID) ([]domainidentity.SignInMethod, error) {
+	identities, err := s.identities.ListIdentitiesByUser(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list sign-in methods: %w", err)
+	}
+	if hasReviewIdentity(identities) {
+		return nil, domainidentity.ErrSignInMethodsNotAvailable
+	}
+
+	methods := make([]domainidentity.SignInMethod, 0, len(identities))
+	for _, held := range identities {
+		method, ok := held.SignInMethodOf()
+		if ok {
+			methods = append(methods, method)
+		}
+	}
+
+	return methods, nil
+}
+
 func connectableProvider(provider domainidentity.Provider) (domainidentity.Provider, error) {
 	normalized := domainidentity.Provider(strings.TrimSpace(string(provider)))
 	switch normalized {
@@ -194,6 +221,15 @@ func hasReviewIdentity(identities []domainidentity.Identity) bool {
 	}
 
 	return false
+}
+
+func newConnectCode() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("generate connect code: %w", err)
+	}
+
+	return hex.EncodeToString(raw), nil
 }
 
 func newID() uuid.UUID {

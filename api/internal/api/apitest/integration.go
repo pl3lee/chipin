@@ -23,6 +23,7 @@ import (
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
+	connectgrantrepo "github.com/pl3lee/chipin/api/internal/repository/connectgrant"
 	connectintentrepo "github.com/pl3lee/chipin/api/internal/repository/connectintent"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
@@ -283,7 +284,11 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 	exchangeService := csvexchangeservice.NewExchangeService(expenseRepository, groupService)
 	accountService := accountservice.NewAccountService(accountrepo.NewAccountRepository(queries, transactor), sessionRepository, receipts, appleClient)
-	signInMethodService := signinmethodservice.NewSignInMethodService(signInRepository, connectintentrepo.NewConnectIntentRepository(redisClient))
+	signInMethodService := signinmethodservice.NewSignInMethodService(
+		signInRepository,
+		connectintentrepo.NewConnectIntentRepository(redisClient),
+		connectgrantrepo.NewConnectGrantRepository(redisClient),
+	)
 
 	server := httptest.NewServer(api.New(cfg, api.Dependencies{
 		AuthService:         authSvc,

@@ -148,8 +148,6 @@ DELETE FROM sign_in_identities
 WHERE user_id = sqlc.arg(user_id)::uuid;
 
 -- name: GetUserSignInIdentity :one
--- The identity a person holds for one provider. Attaching a second one is
--- refused, so this also answers whether the provider is connected.
 SELECT id, user_id, provider, subject, client_id, email, email_verified,
        email_authoritative, is_private_email, refresh_token, created_at, updated_at
 FROM sign_in_identities
@@ -157,8 +155,6 @@ WHERE user_id = sqlc.arg(user_id)::uuid
   AND provider = sqlc.arg(provider)::text;
 
 -- name: CountUserSignInMethods :one
--- Google and Apple identities are the ways in a person can lose one of; the App
--- Review identity is the server's and goes with the review account.
 SELECT count(*)
 FROM sign_in_identities
 WHERE user_id = sqlc.arg(user_id)::uuid

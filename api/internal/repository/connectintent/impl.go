@@ -1,5 +1,5 @@
-// Package connectintent keeps the single-use record that binds one browser
-// round trip to the person who started it.
+// Package connectintent stores the single-use record a started connect carries
+// through its provider round trip.
 package connectintent
 
 import (
@@ -49,8 +49,7 @@ func (r *ConnectIntentRepositoryImpl) Create(ctx context.Context, input domainid
 	return nil
 }
 
-// Consume reads the intent and removes it in one step, so a second callback for
-// the same state can never connect a second identity.
+// Consume deletes the intent in the same step that reads it.
 func (r *ConnectIntentRepositoryImpl) Consume(ctx context.Context, id uuid.UUID) (domainidentity.ConnectIntent, error) {
 	payload, err := r.redisClient.GetDel(ctx, redisConnectIntentKey(id)).Bytes()
 	if err != nil {

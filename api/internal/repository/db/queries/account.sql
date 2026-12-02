@@ -175,9 +175,6 @@ ON CONFLICT (client_id, refresh_token) DO NOTHING
 RETURNING id, user_id, client_id, refresh_token, created_at, attempts, last_attempt_at;
 
 -- name: QueueAppleTokenRevocation :exec
--- Queues one token the person disconnecting Apple still has to have revoked. It
--- runs in the delete's transaction, so a committed disconnect can never lose the
--- token the identity row held.
 INSERT INTO apple_token_revocations (id, user_id, client_id, refresh_token, created_at)
 SELECT uuid_generate_v7(), sqlc.arg('user_id')::uuid, sqlc.arg('client_id'), sqlc.arg('refresh_token'), sqlc.arg('created_at')
 WHERE sqlc.arg('client_id')::text <> ''

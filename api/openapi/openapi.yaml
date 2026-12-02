@@ -858,6 +858,22 @@ components:
       required:
         - activities
       type: object
+    FinishSignInMethodConnectRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/FinishSignInMethodConnectRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        code:
+          description: The one-time code a finished connect returned with.
+          type: string
+      required:
+        - code
+      type: object
     FriendBalanceBody:
       additionalProperties: false
       properties:
@@ -2216,6 +2232,14 @@ components:
         - currency
         - amount_minor
         - group_id
+      type: object
+    TestConnectGrantResponseBody:
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+      required:
+        - code
       type: object
     TestSessionRequestBody:
       additionalProperties: false
@@ -5130,6 +5154,32 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/AppleSignInMethodConnectRequestBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+  /v1/me/sign-in-methods/connect/finish:
+    post:
+      parameters:
+        - in: header
+          name: Authorization
+          schema:
+            type: string
+        - in: header
+          name: X-API-Key
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinishSignInMethodConnectRequestBody"
         required: true
       responses:
         "204":

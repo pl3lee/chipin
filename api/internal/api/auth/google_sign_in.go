@@ -95,8 +95,6 @@ func (s *googleSignIn) Begin(start googleSignInStart) string {
 	return s.provider.AuthorizationURL(state)
 }
 
-// BeginConnect starts the provider round trip that adds Google to the person who
-// asked for it. The intent is in the state; the provider only proves the subject.
 func (s *googleSignIn) BeginConnect(start connectStart) string {
 	if !s.provider.Configured() {
 		slog.Warn("google connect start missing oauth config")
@@ -205,7 +203,7 @@ func (s *googleSignIn) completeConnect(ctx context.Context, connect connectReque
 		return connectResultURL(connect, connectResultFailed)
 	}
 
-	return finishConnect(ctx, s.connect, intent, connect, googleConnectIdentity(identity))
+	return holdConnect(ctx, s.connect, intent, connect, googleConnectIdentity(identity))
 }
 
 func (s *googleSignIn) failureURL(errorCode string) string {

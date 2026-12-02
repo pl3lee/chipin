@@ -78,8 +78,6 @@ WHERE user_id = $1::uuid
   AND provider IN ('google', 'apple')
 `
 
-// Google and Apple identities are the ways in a person can lose one of; the App
-// Review identity is the server's and goes with the review account.
 func (q *Queries) CountUserSignInMethods(ctx context.Context, userID pgtype.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countUserSignInMethods, userID)
 	var count int64
@@ -348,8 +346,6 @@ type GetUserSignInIdentityParams struct {
 	Provider string      `json:"provider"`
 }
 
-// The identity a person holds for one provider. Attaching a second one is
-// refused, so this also answers whether the provider is connected.
 func (q *Queries) GetUserSignInIdentity(ctx context.Context, arg GetUserSignInIdentityParams) (SignInIdentity, error) {
 	row := q.db.QueryRow(ctx, getUserSignInIdentity, arg.UserID, arg.Provider)
 	var i SignInIdentity

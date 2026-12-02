@@ -10,9 +10,9 @@ import (
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 )
 
-// TestSignInIdentityRequestBody adds a provider identity to an existing person
-// without a provider round trip. Only a test server has this route: the
-// end-to-end suites cannot complete a real Google or Apple consent screen.
+// TestSignInIdentityRequestBody backs two hidden test-only routes: one adds an
+// identity, the other mints the code a finished connect would leave. No suite can
+// complete a real Google or Apple consent screen.
 type TestSignInIdentityRequestBody struct {
 	UserID       string `json:"user_id"`
 	Provider     string `json:"provider"`
@@ -30,37 +30,78 @@ type TestSignInIdentityInput struct {
 type TestSignInIdentityOutput struct{}
 
 func (h Handler) testSignInIdentity(ctx context.Context, input *TestSignInIdentityInput) (*TestSignInIdentityOutput, error) {
-	if h.config.AppEnv != "test" {
-		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "not found")
-	}
-	if h.config.E2EAuthSecret == "" || input.XTestAuthSecret != h.config.E2EAuthSecret {
-		return nil, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCredentials, "unauthorized")
+	if err := h.testAuthSecret(input.XTestAuthSecret); err != nil {
+		return nil, err
 	}
 
-	userID, err := uuid.Parse(strings.TrimSpace(input.Body.UserID))
+	userID, identity, err := testIdentity(input.Body)
 	if err != nil {
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "user_id must be a person id")
+		return nil, err
 	}
 
-	email := strings.TrimSpace(strings.ToLower(input.Body.Email))
 	if _, err := h.signInMethods.Connect(ctx, signinmethodservice.ConnectInput{
-		UserID: userID,
-		Identity: domainidentity.Identity{
-			ClientID:           strings.TrimSpace(input.Body.ClientID),
-			Email:              email,
-			EmailAuthoritative: email != "",
-			EmailVerified:      email != "",
-			// A relay address stays recorded as private, the way a finished
-			// Apple connect records it, so the suite sees the same words a
-			// person would.
-			IsPrivateEmail: domainidentity.IsPrivateRelayEmail(email),
-			Provider:       domainidentity.Provider(strings.TrimSpace(input.Body.Provider)),
-			RefreshToken:   strings.TrimSpace(input.Body.RefreshToken),
-			Subject:        strings.TrimSpace(input.Body.Subject),
-		},
+		UserID:   userID,
+		Identity: identity,
 	}); err != nil {
 		return nil, signInMethodError(ctx, err)
 	}
 
 	return &TestSignInIdentityOutput{}, nil
+}
+
+type TestConnectGrantResponseBody struct {
+	Code string `json:"code"`
+}
+
+type TestConnectGrantOutput struct {
+	Body TestConnectGrantResponseBody
+}
+
+func (h Handler) testConnectGrant(ctx context.Context, input *TestSignInIdentityInput) (*TestConnectGrantOutput, error) {
+	if err := h.testAuthSecret(input.XTestAuthSecret); err != nil {
+		return nil, err
+	}
+
+	userID, identity, err := testIdentity(input.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	held, err := h.signInMethods.HoldConnect(ctx, signinmethodservice.HoldConnectInput{
+		Intent:   domainidentity.ConnectIntent{UserID: userID},
+		Identity: identity,
+	})
+	if err != nil {
+		return nil, signInMethodError(ctx, err)
+	}
+
+	return &TestConnectGrantOutput{Body: TestConnectGrantResponseBody{Code: held.Code}}, nil
+}
+
+func (h Handler) testAuthSecret(given string) error {
+	if h.config.AppEnv != "test" || h.config.E2EAuthSecret == "" || given != h.config.E2EAuthSecret {
+		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "not found")
+	}
+
+	return nil
+}
+
+func testIdentity(body TestSignInIdentityRequestBody) (uuid.UUID, domainidentity.Identity, error) {
+	userID, err := uuid.Parse(strings.TrimSpace(body.UserID))
+	if err != nil {
+		return uuid.Nil, domainidentity.Identity{}, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "user_id must be a person id")
+	}
+
+	email := strings.TrimSpace(strings.ToLower(body.Email))
+
+	return userID, domainidentity.Identity{
+		ClientID:           strings.TrimSpace(body.ClientID),
+		Email:              email,
+		EmailAuthoritative: email != "",
+		EmailVerified:      email != "",
+		IsPrivateEmail:     domainidentity.IsPrivateRelayEmail(email),
+		Provider:           domainidentity.Provider(strings.TrimSpace(body.Provider)),
+		RefreshToken:       strings.TrimSpace(body.RefreshToken),
+		Subject:            strings.TrimSpace(body.Subject),
+	}, nil
 }

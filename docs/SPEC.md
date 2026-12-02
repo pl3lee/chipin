@@ -336,10 +336,14 @@ as hidden rather than as the relay address.
 - `POST /v1/me/sign-in-methods/{provider}/connect` `{ redirect_uri?, state? }` → `{ start_url }`.
   Creates a single-use connect intent for the signed-in person and provider in Redis for ten
   minutes, then answers the provider's authorization URL bound to that intent. `redirect_uri` is the
-  app handoff: a `chipin:` URI (and, outside production, an Expo Go `exp:` one) that receives
-  `connect` and the app `state` when the browser comes back; without it the result goes to the web
+  app handoff: a `chipin:` URI (and, outside production, an Expo Go `exp:` one) that receives the
+  result and the app `state` when the browser comes back; without it the result goes to the web
   app's `/app/settings`. Any other redirect is 422 `invalid_request`. 403 `not_available` for a
   provider the server does not offer.
+- `POST /v1/me/sign-in-methods/connect/finish` `{ code }` → 204. Redeems the one-time code a finished
+  browser connect left for this person and adds the held identity. Only the person the connect was
+  started for may redeem it; anyone else spends the code and gets 403 `connect_mismatch` with
+  nothing added. A code that is expired or already spent is 410 `connect_expired`.
 - `POST /v1/me/sign-in-methods/apple/mobile` `{ identity_token, authorization_code, nonce }` → 204.
   The iOS app's own Apple sheet: the credential is verified exactly as `POST /v1/auth/apple/mobile`
   verifies one (audience, nonce, issuer, expiry) and added to the signed-in person. A bad credential
@@ -349,20 +353,28 @@ as hidden rather than as the relay address.
   sessions keep working. Disconnecting Apple queues its refresh token in `apple_token_revocations`
   in the same transaction, so the worker revokes it. Disconnecting Google revokes nothing.
 
-The provider callback finishes a connect from the intent its OAuth state names, never from a
-session: a callback without a live intent (expired, used, or another provider's) consumes nothing and
-returns `connect=connect_expired`, and a state this server never issued connects nothing and lands on
-the sign-in failure page. It verifies the provider's proof first (Apple's nonce, issuer, audience and
-expiry are unchanged from sign-in) and then adds the identity. The result travels as one query
-parameter, `connect`, on the web app's `/app/settings` or the app's own redirect: `connected`, or
-one of the refusals below. The same identity on the same person is `connected` and changes nothing.
+A connect link is worth nothing to whoever it is forwarded to, because the browser callback cannot
+prove who is signed in. The callback finishes the flow its OAuth state names: a callback without a
+live intent (expired, used, or another provider's) consumes nothing and returns
+`connect=connect_expired`, and a state this server never issued connects nothing and lands on the
+sign-in failure page. It verifies the provider's proof (Apple's nonce, issuer, audience and expiry
+are unchanged from sign-in), holds the identity in Redis under a random one-time code for five
+minutes, and adds nothing yet. It writes `connect_code` (not the intent id) and, for an app, the
+app `state` to the web app's `/app/settings` or the app's own redirect. Apple's web callback is a
+cross-site form POST, so the callback must not expect a session cookie; the redeem call carries the
+session and decides the person.
+
+A client that comes back with `connect_code` redeems it from the signed-in session and then shows
+the result: `Connected. You can sign in with it now.`, or one of the refusals below. The same
+identity on the same person is a success that changes nothing.
 
 | Answer | Meaning |
 | --- | --- |
-| 409 `identity_in_use` | the provider identity already belongs to another person, deleted ones included |
+| 409 `identity_in_use` | the provider identity already belongs to another person |
 | 409 `already_connected` | the person already signs in with that provider |
 | 409 `last_sign_in_method` | disconnecting it would leave no Google or Apple identity |
-| 410 `connect_expired` | the connect flow expired or was already used |
+| 403 `connect_mismatch` | the code was issued for a different person; the code is spent |
+| 410 `connect_expired` | the connect intent or the code expired, or the code was already used |
 | 403 `not_available` | the App Review person, or a provider this server does not offer |
 
 ### People and friends

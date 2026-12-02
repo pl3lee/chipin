@@ -311,6 +311,72 @@ func TestSignInMethodsDisconnectRemovesTheProvider(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 }
 
+func TestSignInMethodsFinishAddsTheHeldIdentity(t *testing.T) {
+	t.Parallel()
+
+	handler, parts := newSignInMethodHandler(t, offeredConfig())
+	parts.signInMethods.EXPECT().
+		FinishConnect(mock.Anything, signinmethodservice.FinishConnectInput{Code: "connect-code", UserID: signInMethodUserID}).
+		Return(signinmethodservice.FinishConnectOutput{}, nil)
+
+	resp := requestJSON(t, handler, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", FinishSignInMethodConnectRequestBody{
+		Code: "connect-code",
+	}, nil, sessionHeaders)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+}
+
+func TestSignInMethodsFinishRefusesAnotherPersonsCode(t *testing.T) {
+	t.Parallel()
+
+	handler, parts := newSignInMethodHandler(t, offeredConfig())
+	parts.signInMethods.EXPECT().
+		FinishConnect(mock.Anything, mock.Anything).
+		Return(signinmethodservice.FinishConnectOutput{}, domainidentity.ErrConnectNotYours)
+
+	resp := requestJSON(t, handler, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", FinishSignInMethodConnectRequestBody{
+		Code: "connect-code",
+	}, nil, sessionHeaders)
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Detail: "that connect belongs to another person",
+		Key:    sharedapi.ErrorKeyConnectMismatch,
+		Status: http.StatusForbidden,
+		Title:  "Forbidden",
+	}, decodeError(t, resp)))
+}
+
+func TestSignInMethodsFinishRefusesAnExpiredCode(t *testing.T) {
+	t.Parallel()
+
+	handler, parts := newSignInMethodHandler(t, offeredConfig())
+	parts.signInMethods.EXPECT().
+		FinishConnect(mock.Anything, mock.Anything).
+		Return(signinmethodservice.FinishConnectOutput{}, domainidentity.ErrConnectGrantNotFound)
+
+	resp := requestJSON(t, handler, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", FinishSignInMethodConnectRequestBody{
+		Code: "connect-code",
+	}, nil, sessionHeaders)
+	require.Equal(t, http.StatusGone, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Detail: "that connect expired or was already used",
+		Key:    sharedapi.ErrorKeyConnectExpired,
+		Status: http.StatusGone,
+		Title:  "Gone",
+	}, decodeError(t, resp)))
+}
+
+func TestSignInMethodsFinishRefusesAnAPIKey(t *testing.T) {
+	t.Parallel()
+
+	handler, _ := newSignInMethodHandler(t, offeredConfig())
+
+	resp := requestJSON(t, handler, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", FinishSignInMethodConnectRequestBody{
+		Code: "connect-code",
+	}, nil, map[string]string{"X-API-Key": "cik_test"})
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	require.Equal(t, sharedapi.ErrorKeySessionRequired, decodeError(t, resp).Key)
+}
+
 func TestAppleSignInMethodConnectAddsTheVerifiedIdentity(t *testing.T) {
 	t.Parallel()
 

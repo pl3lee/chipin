@@ -48,6 +48,7 @@ const (
 	ErrorKeyIdentityInUse    ErrorKey = "identity_in_use"
 	ErrorKeyAlreadyConnected ErrorKey = "already_connected"
 	ErrorKeyConnectExpired   ErrorKey = "connect_expired"
+	ErrorKeyConnectMismatch  ErrorKey = "connect_mismatch"
 	ErrorKeyLastSignInMethod ErrorKey = "last_sign_in_method"
 )
 

@@ -253,8 +253,10 @@ you can sign in to this ChipIn account." Disconnect asks first ("Disconnect Goog
 becomes "Not connected". Refusals are answered in place, in the words the API's keys stand for, and
 never as a code or a raw sentence: the last method keeps its row with "This is your only way to
 sign in. Connect another one before disconnecting it." A finished browser connect lands back on
-this page with `?connect=` and says "Connected. You can sign in with it now." above the rows; the
-App Review person has no section at all.
+this page with `?connect_code=`, redeems it, and says "Connected. You can sign in with it now."
+above the rows; a code that belongs to another account answers "That connect belongs to another
+account, so nothing changed." and one that is spent answers "That took too long, so nothing changed.
+Try again." The App Review person has no section at all.
 
 On mobile, the Profile group holds a **Sign-in methods** row ("Google and Apple") that opens a
 pushed screen with the same list, a destructive-style confirmation alert before a disconnect, and

@@ -419,9 +419,6 @@ type QueueAppleTokenRevocationParams struct {
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 }
 
-// Queues one token the person disconnecting Apple still has to have revoked. It
-// runs in the delete's transaction, so a committed disconnect can never lose the
-// token the identity row held.
 func (q *Queries) QueueAppleTokenRevocation(ctx context.Context, arg QueueAppleTokenRevocationParams) error {
 	_, err := q.db.Exec(ctx, queueAppleTokenRevocation,
 		arg.UserID,

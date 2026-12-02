@@ -9,10 +9,9 @@ import (
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 )
 
-// The connect result travels to the client as one word: connected, or the key of
-// the refusal. A client shows the key in its own words and never needs a token.
 const (
-	connectResultConnected        = "connected"
+	connectResultParam            = "connect"
+	connectCodeParam              = "connect_code"
 	connectResultFailed           = "connect_failed"
 	connectResultExpired          = "connect_expired"
 	connectResultIdentityInUse    = "identity_in_use"
@@ -20,27 +19,31 @@ const (
 	connectResultNotAvailable     = "not_available"
 )
 
-// connectStart is one connect flow ready to be sent to a provider: the intent it
-// finishes travels in the OAuth state, never in the provider's own parameters.
+// connectStart carries the intent in the OAuth state, never in the provider's own
+// parameters.
 type connectStart struct {
 	intent connectRequest
 }
 
-// connectSession finishes a browser connect: it consumes the intent the callback
-// names, then adds what the provider proved to the person in that intent.
 type connectSession interface {
 	ConsumeConnect(ctx context.Context, input signinmethodservice.ConsumeConnectInput) (signinmethodservice.ConsumeConnectOutput, error)
-	Connect(ctx context.Context, input signinmethodservice.ConnectInput) (signinmethodservice.ConnectOutput, error)
+	HoldConnect(ctx context.Context, input signinmethodservice.HoldConnectInput) (signinmethodservice.HoldConnectOutput, error)
 }
 
-// connectResultURL is where a connect round trip ends: the app that started it,
-// or the web app's Settings screen. Both read the result and nothing else.
 func connectResultURL(connect connectRequest, result string) string {
+	return connectURL(connect, connectResultParam, result)
+}
+
+func connectCodeURL(connect connectRequest, code string) string {
+	return connectURL(connect, connectCodeParam, code)
+}
+
+func connectURL(connect connectRequest, key string, value string) string {
 	if connect.appRedirect == "" {
-		return appendRedirectQuery("/app/settings", "connect", result)
+		return appendRedirectQuery("/app/settings", key, value)
 	}
 
-	target := appendRedirectQuery(connect.appRedirect, "connect", result)
+	target := appendRedirectQuery(connect.appRedirect, key, value)
 	if connect.appState != "" {
 		target = appendRedirectQuery(target, "state", connect.appState)
 	}
@@ -48,9 +51,6 @@ func connectResultURL(connect connectRequest, result string) string {
 	return target
 }
 
-// consumeConnect takes the intent before the provider is called, so a callback
-// whose intent expired, was used, or names another provider never reaches the
-// provider and connects nothing.
 func consumeConnect(ctx context.Context, session connectSession, connect connectRequest, provider domainidentity.Provider) (domainidentity.ConnectIntent, string) {
 	if session == nil {
 		return domainidentity.ConnectIntent{}, connectResultURL(connect, connectResultFailed)
@@ -67,24 +67,24 @@ func consumeConnect(ctx context.Context, session connectSession, connect connect
 	return intent.Intent, ""
 }
 
-// finishConnect adds the identity the provider proved to the person the intent
-// named. The intent, not the browser, decides who gains it.
-func finishConnect(ctx context.Context, session connectSession, intent domainidentity.ConnectIntent, connect connectRequest, proven domainidentity.Identity) string {
+// holdConnect answers the one-time code the person the intent names redeems from
+// Settings. A browser callback cannot prove who is signed in.
+func holdConnect(ctx context.Context, session connectSession, intent domainidentity.ConnectIntent, connect connectRequest, proven domainidentity.Identity) string {
 	if session == nil {
 		return connectResultURL(connect, connectResultFailed)
 	}
 
-	if _, err := session.Connect(ctx, signinmethodservice.ConnectInput{
-		UserID:   intent.UserID,
+	held, err := session.HoldConnect(ctx, signinmethodservice.HoldConnectInput{
+		Intent:   intent,
 		Identity: proven,
-	}); err != nil {
+	})
+	if err != nil {
 		return connectResultURL(connect, connectErrorResult(err))
 	}
 
-	return connectResultURL(connect, connectResultConnected)
+	return connectCodeURL(connect, held.Code)
 }
 
-// connectErrorResult names the refusal a client shows in plain words.
 func connectErrorResult(err error) string {
 	switch {
 	case errors.Is(err, domainidentity.ErrConnectIntentNotFound):
@@ -100,8 +100,6 @@ func connectErrorResult(err error) string {
 	}
 }
 
-// googleConnectIdentity is the identity a finished Google connect adds: the
-// subject, the address Google proved, and nothing that could rename the person.
 func googleConnectIdentity(proven googleIdentity) domainidentity.Identity {
 	return domainidentity.Identity{
 		Provider:           domainidentity.ProviderGoogle,
@@ -112,8 +110,6 @@ func googleConnectIdentity(proven googleIdentity) domainidentity.Identity {
 	}
 }
 
-// appleConnectIdentity is the identity a finished Apple connect adds. The address
-// Apple hid stays recorded as private, exactly as a sign-in records it.
 func appleConnectIdentity(proven applegateway.Identity) domainidentity.Identity {
 	return domainidentity.Identity{
 		Provider:           domainidentity.ProviderApple,

@@ -158,10 +158,8 @@ func (r *SignInRepositoryImpl) ResolveSignIn(ctx context.Context, input domainid
 	}
 }
 
-// AttachIdentity adds one provider identity to the signed-in person from
-// Settings. It never claims a placeholder, never moves an identity from one
-// person to another and never touches the person's name or email: the only row
-// it writes is the new identity.
+// AttachIdentity writes one new identity row and touches nothing else on the
+// person.
 func (r *SignInRepositoryImpl) AttachIdentity(ctx context.Context, input domainidentity.AttachInput) (domainidentity.Identity, error) {
 	signIn := input.Identity
 	signIn.Provider = signIn.NormalizedProvider()
@@ -246,10 +244,8 @@ func (r *SignInRepositoryImpl) AttachIdentity(ctx context.Context, input domaini
 	return attached, nil
 }
 
-// DetachIdentity disconnects one provider from a person. It refuses the last
-// Google or Apple identity, because a person with none could not sign in again,
-// and it queues the Apple refresh token in the same transaction as the delete so
-// the worker revokes it after the commit.
+// DetachIdentity refuses the last Google or Apple identity and queues the Apple
+// refresh token in the same transaction as the delete.
 func (r *SignInRepositoryImpl) DetachIdentity(ctx context.Context, input domainidentity.DetachInput) (domainidentity.Identity, error) {
 	provider := domainidentity.Provider(strings.TrimSpace(string(input.Provider)))
 

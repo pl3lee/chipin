@@ -16,7 +16,7 @@ import (
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 )
 
-// appStateMaxLength matches the app state the mobile sign-in handoff accepts.
+// appStateMaxLength is the app state the mobile sign-in handoff accepts.
 const appStateMaxLength = 256
 
 type ListSignInMethodsInput struct {
@@ -73,6 +73,18 @@ type AppleSignInMethodConnectInput struct {
 
 type AppleSignInMethodConnectOutput struct{}
 
+type FinishSignInMethodConnectRequestBody struct {
+	Code string `json:"code" doc:"The one-time code a finished connect returned with."`
+}
+
+type FinishSignInMethodConnectInput struct {
+	Authorization string `header:"Authorization"`
+	XAPIKey       string `header:"X-API-Key"`
+	Body          FinishSignInMethodConnectRequestBody
+}
+
+type FinishSignInMethodConnectOutput struct{}
+
 type DisconnectSignInMethodInput struct {
 	Authorization string `header:"Authorization"`
 	XAPIKey       string `header:"X-API-Key"`
@@ -92,6 +104,7 @@ func registerSignInMethodRoutes(api huma.API, h Handler) {
 		Response: map[string]any{"start_url": "https://accounts.google.com/o/oauth2/auth?client_id=example"},
 	}))
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/me/sign-in-methods/apple/mobile", DefaultStatus: http.StatusNoContent}, h.connectAppleSignInMethod)
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/me/sign-in-methods/connect/finish", DefaultStatus: http.StatusNoContent}, h.finishSignInMethodConnect)
 	operation := huma.Operation{Method: http.MethodDelete, Path: "/v1/me/sign-in-methods/{provider}", DefaultStatus: http.StatusNoContent}
 	sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{})(&operation)
 	huma.Register(api, operation, h.disconnectSignInMethod)
@@ -150,9 +163,6 @@ func (h Handler) startSignInMethodConnect(ctx context.Context, input *StartSignI
 	return &StartSignInMethodConnectOutput{Body: StartSignInMethodConnectResponseBody{StartURL: startURL}}, nil
 }
 
-// connectAppleSignInMethod is the app's own Apple sheet: the credential it
-// returns is verified exactly as an Apple sign-in verifies one, then added to
-// the person the request is signed in as. No session is issued.
 func (h Handler) connectAppleSignInMethod(ctx context.Context, input *AppleSignInMethodConnectInput) (*AppleSignInMethodConnectOutput, error) {
 	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization, input.XAPIKey)
 	if authErr != nil {
@@ -190,6 +200,22 @@ func (h Handler) connectAppleSignInMethod(ctx context.Context, input *AppleSignI
 	return &AppleSignInMethodConnectOutput{}, nil
 }
 
+func (h Handler) finishSignInMethodConnect(ctx context.Context, input *FinishSignInMethodConnectInput) (*FinishSignInMethodConnectOutput, error) {
+	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization, input.XAPIKey)
+	if authErr != nil {
+		return nil, authErr
+	}
+
+	if _, err := h.signInMethods.FinishConnect(ctx, signinmethodservice.FinishConnectInput{
+		Code:   input.Body.Code,
+		UserID: authenticated.User.ID,
+	}); err != nil {
+		return nil, signInMethodError(ctx, err)
+	}
+
+	return &FinishSignInMethodConnectOutput{}, nil
+}
+
 func (h Handler) disconnectSignInMethod(ctx context.Context, input *DisconnectSignInMethodInput) (*DisconnectSignInMethodOutput, error) {
 	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization, input.XAPIKey)
 	if authErr != nil {
@@ -211,8 +237,8 @@ func (h Handler) disconnectSignInMethod(ctx context.Context, input *DisconnectSi
 	return &DisconnectSignInMethodOutput{}, nil
 }
 
-// signInMethodSession refuses an API key or an agent token: these routes change
-// how the account is signed in to, so only a browser session may call them.
+// signInMethodSession refuses an API key or an agent token: only a browser
+// session may change how the account is signed in to.
 func (h Handler) signInMethodSession(ctx context.Context, authorization string, apiKey string) (sharedapi.Principal, error) {
 	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, authorization, apiKey)
 	if err != nil {
@@ -225,12 +251,10 @@ func (h Handler) signInMethodSession(ctx context.Context, authorization string, 
 	return authenticated, nil
 }
 
-// offeredProviders is the server's own list, in display order.
 func (h Handler) offeredProviders() []string {
 	return serverapi.AuthProviders(h.config)
 }
 
-// connectableProvider answers whether Settings may add and remove this provider.
 func (h Handler) connectableProvider(raw string) (domainidentity.Provider, error) {
 	provider := domainidentity.Provider(strings.TrimSpace(strings.ToLower(raw)))
 	switch provider {
@@ -262,6 +286,10 @@ func signInMethodError(ctx context.Context, err error) error {
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "that sign-in method is not connected")
 	case errors.Is(err, domainidentity.ErrConnectIntentNotFound):
 		return sharedapi.Gone(sharedapi.ErrorKeyConnectExpired, "that connect flow expired or was already used")
+	case errors.Is(err, domainidentity.ErrConnectGrantNotFound):
+		return sharedapi.Gone(sharedapi.ErrorKeyConnectExpired, "that connect expired or was already used")
+	case errors.Is(err, domainidentity.ErrConnectNotYours):
+		return sharedapi.Forbidden(sharedapi.ErrorKeyConnectMismatch, "that connect belongs to another person")
 	case errors.Is(err, domainidentity.ErrPersonDeleted):
 		return sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidSession, "invalid session")
 	default:
@@ -269,9 +297,6 @@ func signInMethodError(ctx context.Context, err error) error {
 	}
 }
 
-// signInMethodBodies lists one row per provider this server offers, in the order
-// it offers them. A provider the server does not offer never appears, and the App
-// Review identity is never a method.
 func signInMethodBodies(offered []string, methods []domainidentity.SignInMethod) []SignInMethodBody {
 	bodies := make([]SignInMethodBody, 0, len(offered))
 	for _, name := range offered {
@@ -298,16 +323,13 @@ func signInMethodBodies(offered []string, methods []domainidentity.SignInMethod)
 	return bodies
 }
 
-// appRedirectError is the one refusal an app handoff can get: a redirect this
-// server would never send a browser to.
 type appRedirectError struct{}
 
 func (appRedirectError) Error() string {
 	return "redirect_uri must use the chipin: scheme"
 }
 
-// validateAppRedirect checks the app handoff a connect may carry: an absolute URI
-// the app registers, never an arbitrary web address. Expo Go's development
+// validateAppRedirect accepts only a scheme the app registers. Expo Go's exp:
 // redirects are accepted outside production, where the app has no chipin: scheme.
 func validateAppRedirect(rawRedirect string, rawState string, allowDevelopmentRedirects bool) (string, string, error) {
 	redirect := strings.TrimSpace(rawRedirect)

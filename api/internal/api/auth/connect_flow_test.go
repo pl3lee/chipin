@@ -17,6 +17,7 @@ import (
 const (
 	connectTestIntentID = "0195df03-b401-7000-8000-0000000f0011"
 	connectTestUserID   = "0195df03-b401-7000-8000-0000000f0012"
+	connectTestCode     = "connect-test-code"
 )
 
 func mustParseUUID(t *testing.T, value string) uuid.UUID {
@@ -43,14 +44,14 @@ func connectExpectations(t *testing.T, connector *SignInMethodServiceMock, provi
 		}}, nil).
 		Once()
 	connector.EXPECT().
-		Connect(mock.Anything, mock.MatchedBy(func(input signinmethodservice.ConnectInput) bool {
-			return input.UserID == mustParseUUID(t, connectTestUserID) && input.Identity.Provider == provider
+		HoldConnect(mock.Anything, mock.MatchedBy(func(input signinmethodservice.HoldConnectInput) bool {
+			return input.Intent.UserID == mustParseUUID(t, connectTestUserID) && input.Identity.Provider == provider
 		})).
-		Return(signinmethodservice.ConnectOutput{}, nil).
+		Return(signinmethodservice.HoldConnectOutput{Code: connectTestCode}, nil).
 		Once()
 }
 
-func TestGoogleConnectAddsTheIdentityAndReturnsToSettings(t *testing.T) {
+func TestGoogleConnectHoldsTheIdentityAndReturnsToSettings(t *testing.T) {
 	t.Parallel()
 
 	store := newOAuthStateStore(time.Minute)
@@ -75,14 +76,14 @@ func TestGoogleConnectAddsTheIdentityAndReturnsToSettings(t *testing.T) {
 		provider: domainidentity.ProviderGoogle,
 	}})
 
-	require.Equal(t, "/app/settings?connect=connected", signIn.Complete(t.Context(), googleSignInCallback{
+	require.Equal(t, "/app/settings?connect_code="+connectTestCode, signIn.Complete(t.Context(), googleSignInCallback{
 		Code:  "authorization-code",
 		State: stateFromProviderURL(t, target),
 	}))
 	require.Empty(t, login.inputs, "a connect must not sign anyone in")
 }
 
-func TestGoogleConnectReturnsToTheAppWithTheResult(t *testing.T) {
+func TestGoogleConnectReturnsToTheAppWithTheCode(t *testing.T) {
 	t.Parallel()
 
 	store := newOAuthStateStore(time.Minute)
@@ -107,7 +108,7 @@ func TestGoogleConnectReturnsToTheAppWithTheResult(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "chipin", parsed.Scheme)
 	require.Equal(t, "sign-in", parsed.Host)
-	require.Equal(t, "connected", parsed.Query().Get("connect"))
+	require.Equal(t, connectTestCode, parsed.Query().Get("connect_code"))
 	require.Equal(t, "app-state", parsed.Query().Get("state"))
 }
 
@@ -186,8 +187,12 @@ func TestAppleConnectVerifiesTheNonceOfTheConnectState(t *testing.T) {
 		}}, nil).
 		Once()
 	connector.EXPECT().
-		Connect(mock.Anything, signinmethodservice.ConnectInput{
-			UserID: mustParseUUID(t, connectTestUserID),
+		HoldConnect(mock.Anything, signinmethodservice.HoldConnectInput{
+			Intent: domainidentity.ConnectIntent{
+				ID:       mustParseUUID(t, connectTestIntentID),
+				Provider: domainidentity.ProviderApple,
+				UserID:   mustParseUUID(t, connectTestUserID),
+			},
 			Identity: domainidentity.Identity{
 				ClientID:           "app.chipin.web",
 				Email:              "person@example.com",
@@ -198,7 +203,7 @@ func TestAppleConnectVerifiesTheNonceOfTheConnectState(t *testing.T) {
 				Subject:            "apple-subject",
 			},
 		}).
-		Return(signinmethodservice.ConnectOutput{}, nil).
+		Return(signinmethodservice.HoldConnectOutput{Code: connectTestCode}, nil).
 		Once()
 
 	signIn := testAppleSignIn(provider, newAppleLoginMock(t))
@@ -208,7 +213,7 @@ func TestAppleConnectVerifiesTheNonceOfTheConnectState(t *testing.T) {
 		intentID: mustParseUUID(t, connectTestIntentID),
 		provider: domainidentity.ProviderApple,
 	}}))
-	require.Equal(t, "/app/settings?connect=connected", signIn.Complete(t.Context(), appleSignInCallback{
+	require.Equal(t, "/app/settings?connect_code="+connectTestCode, signIn.Complete(t.Context(), appleSignInCallback{
 		Code:  "authorization-code",
 		State: "apple-state",
 	}))

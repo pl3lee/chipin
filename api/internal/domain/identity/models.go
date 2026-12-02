@@ -97,18 +97,15 @@ func (i Identity) LockKey() string {
 	return string(i.NormalizedProvider()) + ":" + i.NormalizedSubject()
 }
 
-// SignInMethod is one way a signed-in person can sign in, as Settings lists it:
-// the provider and the address that provider proved when the person connected
-// it. The App Review identity is a sign-in but never a method: a person cannot
-// connect one, and a server lists none for the review person.
+// SignInMethod is one way a signed-in person can sign in. The App Review
+// identity is a sign-in but never a method.
 type SignInMethod struct {
 	Provider       Provider
 	Email          string
 	IsPrivateEmail bool
 }
 
-// SignInMethodOf is the Settings shape of a stored identity, and false for a
-// provider Settings does not offer.
+// SignInMethodOf answers false for a provider Settings does not offer.
 func (i Identity) SignInMethodOf() (SignInMethod, bool) {
 	switch i.NormalizedProvider() {
 	case ProviderGoogle, ProviderApple:
@@ -123,8 +120,7 @@ func (i Identity) SignInMethodOf() (SignInMethod, bool) {
 }
 
 // ConnectIntent is one browser round trip that adds a provider identity to the
-// person who started it. It is single-use and short-lived, so a callback that
-// arrives without a live intent connects nothing.
+// person who started it.
 type ConnectIntent struct {
 	ID       uuid.UUID
 	UserID   uuid.UUID
@@ -135,16 +131,18 @@ type ConnectIntent struct {
 	AppState    string
 }
 
-// AttachInput is one provider identity a signed-in person connects from
-// Settings. The identity carries its own id, provider, subject and the address
-// the provider proved.
+// ConnectGrant is the identity a finished provider round trip proved, held for
+// the person who started it until that person redeems Code.
+type ConnectGrant struct {
+	Code     string
+	UserID   uuid.UUID
+	Identity Identity
+}
+
 type AttachInput struct {
 	Identity Identity
 }
 
-// DetachInput disconnects one provider from a person. At is the moment the
-// disconnect is recorded, so one clock decides every timestamp the transaction
-// writes.
 type DetachInput struct {
 	UserID   uuid.UUID
 	Provider Provider

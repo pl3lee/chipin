@@ -26,12 +26,12 @@ type Handler struct {
 	signInMethods SignInMethodService
 }
 
-// SignInMethodService is the Settings list of ways in, and the connect and
-// disconnect that change it.
 type SignInMethodService interface {
 	ListSignInMethods(ctx context.Context, input signinmethodservice.ListSignInMethodsInput) (signinmethodservice.ListSignInMethodsOutput, error)
 	StartConnect(ctx context.Context, input signinmethodservice.StartConnectInput) (signinmethodservice.StartConnectOutput, error)
 	ConsumeConnect(ctx context.Context, input signinmethodservice.ConsumeConnectInput) (signinmethodservice.ConsumeConnectOutput, error)
+	HoldConnect(ctx context.Context, input signinmethodservice.HoldConnectInput) (signinmethodservice.HoldConnectOutput, error)
+	FinishConnect(ctx context.Context, input signinmethodservice.FinishConnectInput) (signinmethodservice.FinishConnectOutput, error)
 	Connect(ctx context.Context, input signinmethodservice.ConnectInput) (signinmethodservice.ConnectOutput, error)
 	Disconnect(ctx context.Context, input signinmethodservice.DisconnectInput) (signinmethodservice.DisconnectOutput, error)
 }
@@ -153,6 +153,7 @@ func registerRoutes(api huma.API, h Handler) {
 	registerSignInMethodRoutes(api, h)
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/test/auth/session", Hidden: true}, h.testSession)
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/test/auth/identity", DefaultStatus: http.StatusNoContent, Hidden: true}, h.testSignInIdentity)
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/test/auth/connect-grant", Hidden: true}, h.testConnectGrant)
 	huma.Get(api, "/v1/auth/signup", h.signup, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{"mode": "open"},
 	}))

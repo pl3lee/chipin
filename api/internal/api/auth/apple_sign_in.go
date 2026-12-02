@@ -175,9 +175,6 @@ func (s *appleSignIn) Begin(start appleSignInStart) string {
 	return s.provider.AuthorizationURL(applegateway.AuthorizationInput{Nonce: nonce, State: state})
 }
 
-// BeginConnect starts the Apple round trip that adds Apple to the person who
-// asked for it. The nonce stays bound to the state exactly as a sign-in binds it,
-// so the identity token this flow returns is verified for this request alone.
 func (s *appleSignIn) BeginConnect(start connectStart) string {
 	if !s.provider.Configured() {
 		slog.Warn("apple connect start missing configuration")
@@ -286,7 +283,7 @@ func (s *appleSignIn) completeConnect(ctx context.Context, connect connectReques
 		return connectResultURL(connect, connectResultFailed)
 	}
 
-	return finishConnect(ctx, s.connect, intent, connect, appleConnectIdentity(identity))
+	return holdConnect(ctx, s.connect, intent, connect, appleConnectIdentity(identity))
 }
 
 func (s *appleSignIn) CompleteMobile(ctx context.Context, request appleMobileSignInRequest) (appleSignInResult, error) {
@@ -315,9 +312,6 @@ func (s *appleSignIn) CompleteMobile(ctx context.Context, request appleMobileSig
 	return appleSignInResult{SessionToken: loginResult.SessionToken}, nil
 }
 
-// CompleteMobileConnect verifies the credential the app's own Apple sheet
-// returned and hands back the identity it proves, for the signed-in person to
-// add to their account. No session is issued.
 func (s *appleSignIn) CompleteMobileConnect(ctx context.Context, request appleMobileSignInRequest) (domainidentity.Identity, error) {
 	identity, err := s.CompleteMobileIdentity(ctx, request)
 	if err != nil {
@@ -327,9 +321,6 @@ func (s *appleSignIn) CompleteMobileConnect(ctx context.Context, request appleMo
 	return appleConnectIdentity(identity), nil
 }
 
-// CompleteMobileIdentity verifies a native Apple credential against the raw
-// nonce the app kept, then exchanges its code for the refresh token the identity
-// stores.
 func (s *appleSignIn) CompleteMobileIdentity(ctx context.Context, request appleMobileSignInRequest) (applegateway.Identity, error) {
 	identity, err := s.provider.CompleteNativeSignIn(ctx, applegateway.NativeSignInInput{
 		Code:          request.AuthorizationCode,

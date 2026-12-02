@@ -33,17 +33,19 @@ func TestSignInMethods_Integration_ConnectAppleAddsTheIdentity(t *testing.T) {
 		PrivateRelay:  true,
 		Subject:       "apple-subject", Nonce: nonce})
 
+	// The callback cannot prove who is signed in, so it only holds the identity.
 	target := completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}})
 	require.Equal(t, "/app/settings", target.Path)
-	require.Equal(t, "connected", target.Query().Get("connect"))
+	require.NotEmpty(t, target.Query().Get("connect_code"))
+	require.False(t, methodConnected(t, person, "apple"))
+
+	finishConnect(t, person, target)
 
 	require.Empty(t, cmp.Diff(authapi.ListSignInMethodsResponseBody{Methods: []authapi.SignInMethodBody{
 		{Connected: true, Email: stringPointer("person@example.test"), Provider: "google"},
 		{Connected: true, Email: stringPointer("hidden@privaterelay.appleid.com"), IsPrivateEmail: true, Provider: "apple"},
 	}}, listSignInMethods(t, person)))
 
-	// A connect is not a sign-in: the person keeps their name, address and the
-	// Apple token the server may need to revoke later.
 	var me meapi.MeResponseBody
 	resp := person.RequestJSON(t, http.MethodGet, "/v1/me", nil, &me)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
@@ -75,11 +77,8 @@ func TestSignInMethods_Integration_ConnectingNeverClaimsAPlaceholder(t *testing.
 		Email:         "grandma@example.test",
 		EmailVerified: true,
 		Subject:       "apple-subject", Nonce: nonce})
-	target := completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}})
-	require.Equal(t, "connected", target.Query().Get("connect"))
+	finishConnect(t, person, completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}}))
 
-	// The connect added the address to the person's own account and left the
-	// placeholder exactly as it was.
 	require.Equal(t, []friendBody{placeholder}, fetchFriends(t, person))
 
 	var me meapi.MeResponseBody
@@ -123,7 +122,13 @@ func TestSignInMethods_Integration_ConnectRefusesAnIdentityAnotherPersonHas(t *t
 		Subject:       "apple-shared", Nonce: nonce})
 	target := completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}})
 
-	require.Equal(t, "identity_in_use", target.Query().Get("connect"))
+	expectFinishRefused(t, person, target, http.StatusConflict, sharedapi.ErrorModel{
+		Detail: "that sign-in method belongs to another person",
+		Key:    sharedapi.ErrorKeyIdentityInUse,
+		Status: http.StatusConflict,
+		Title:  "Conflict",
+	})
+
 	require.Empty(t, cmp.Diff(authapi.ListSignInMethodsResponseBody{Methods: []authapi.SignInMethodBody{
 		{Connected: true, Email: stringPointer("person@example.test"), Provider: "google"},
 		{Provider: "apple"},
@@ -139,11 +144,17 @@ func TestSignInMethods_Integration_ConnectRefusesASecondIdentityOfTheSameProvide
 
 	first, firstNonce := beginAppleConnect(t, person)
 	fake.ExpectCode("first-code", applefake.Identity{Email: "first@example.test", EmailVerified: true, Subject: "apple-first", Nonce: firstNonce})
-	require.Equal(t, "connected", completeAppleWebSignIn(t, server, url.Values{"code": {"first-code"}, "state": {first}}).Query().Get("connect"))
+	finishConnect(t, person, completeAppleWebSignIn(t, server, url.Values{"code": {"first-code"}, "state": {first}}))
 
 	second, secondNonce := beginAppleConnect(t, person)
 	fake.ExpectCode("second-code", applefake.Identity{Email: "second@example.test", EmailVerified: true, Subject: "apple-second", Nonce: secondNonce})
-	require.Equal(t, "already_connected", completeAppleWebSignIn(t, server, url.Values{"code": {"second-code"}, "state": {second}}).Query().Get("connect"))
+	expectFinishRefused(t, person, completeAppleWebSignIn(t, server, url.Values{"code": {"second-code"}, "state": {second}}),
+		http.StatusConflict, sharedapi.ErrorModel{
+			Detail: "that sign-in method is already connected",
+			Key:    sharedapi.ErrorKeyAlreadyConnected,
+			Status: http.StatusConflict,
+			Title:  "Conflict",
+		})
 
 	require.Empty(t, cmp.Diff(authapi.ListSignInMethodsResponseBody{Methods: []authapi.SignInMethodBody{
 		{Connected: true, Email: stringPointer("person@example.test"), Provider: "google"},
@@ -160,10 +171,9 @@ func TestSignInMethods_Integration_ConnectRefusesAReplayedIntent(t *testing.T) {
 
 	state, nonce := beginAppleConnect(t, person)
 	fake.ExpectCode("connect-code", applefake.Identity{Email: "apple@example.test", EmailVerified: true, Subject: "apple-subject", Nonce: nonce})
-	require.Equal(t, "connected", completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}}).Query().Get("connect"))
+	finishConnect(t, person, completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}}))
 
-	// The same state again reaches the sign-in failure page: its one-time state
-	// is gone, so nothing is exchanged and nothing is connected.
+	// The one-time state is gone, so the replay exchanges nothing.
 	replay := completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}})
 	require.Equal(t, integrationAppleFailure, replay.Scheme+"://"+replay.Host+replay.Path)
 	require.Equal(t, "apple_auth_failed", replay.Query().Get("error"))
@@ -196,7 +206,38 @@ func TestSignInMethods_Integration_ConnectRefusesAnExpiredIntent(t *testing.T) {
 	}}, listSignInMethods(t, person)))
 }
 
-func TestSignInMethods_Integration_TheIntentDecidesThePersonNotTheBrowser(t *testing.T) {
+func TestSignInMethods_Integration_AnotherPersonCannotFinishTheConnect(t *testing.T) {
+	t.Parallel()
+
+	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: integrationAppleBundleID, ServicesID: integrationAppleServicesID})
+	server := newAppleTestServer(t, fake, privateKeyPEM)
+	person := server.NewAuthenticatedClient(t, "person@example.test", "Person")
+	other := server.NewAuthenticatedClient(t, "other@example.test", "Other")
+
+	state, nonce := beginAppleConnect(t, person)
+	fake.ExpectCode("connect-code", applefake.Identity{Email: "apple@example.test", EmailVerified: true, Subject: "apple-subject", Nonce: nonce})
+	target := completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}})
+
+	expectFinishRefused(t, other, target, http.StatusForbidden, sharedapi.ErrorModel{
+		Detail: "that connect belongs to another person",
+		Key:    sharedapi.ErrorKeyConnectMismatch,
+		Status: http.StatusForbidden,
+		Title:  "Forbidden",
+	})
+	require.False(t, methodConnected(t, person, "apple"))
+	require.False(t, methodConnected(t, other, "apple"))
+
+	// The refused redeem spends the code, so the person it was held for cannot
+	// add the identity with a code someone else has already seen.
+	expectFinishRefused(t, person, target, http.StatusGone, sharedapi.ErrorModel{
+		Detail: "that connect expired or was already used",
+		Key:    sharedapi.ErrorKeyConnectExpired,
+		Status: http.StatusGone,
+		Title:  "Gone",
+	})
+}
+
+func TestSignInMethods_Integration_TheIntentDecidesThePersonNotTheBrowserSession(t *testing.T) {
 	t.Parallel()
 
 	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: integrationAppleBundleID, ServicesID: integrationAppleServicesID})
@@ -216,7 +257,9 @@ func TestSignInMethods_Integration_TheIntentDecidesThePersonNotTheBrowser(t *tes
 	require.Equal(t, http.StatusSeeOther, response.StatusCode)
 	target, err := url.Parse(response.Header.Get("Location"))
 	require.NoError(t, err)
-	require.Equal(t, "connected", target.Query().Get("connect"))
+	require.NotEmpty(t, target.Query().Get("connect_code"))
+
+	finishConnect(t, person, target)
 
 	require.True(t, methodConnected(t, person, "apple"))
 	require.False(t, methodConnected(t, other, "apple"))
@@ -247,6 +290,10 @@ func TestSignInMethods_Integration_AnAPIKeyCannotManageMethods(t *testing.T) {
 	resp = server.RequestJSON(t, nil, http.MethodDelete, "/v1/me/sign-in-methods/google", nil, &body, apitest.WithHeader("X-API-Key", created.APIKey))
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	require.Equal(t, sharedapi.ErrorKeySessionRequired, body.Key)
+
+	resp = server.RequestJSON(t, nil, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", map[string]string{"code": "connect-code"}, &body, apitest.WithHeader("X-API-Key", created.APIKey))
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	require.Equal(t, sharedapi.ErrorKeySessionRequired, body.Key)
 }
 
 func TestSignInMethods_Integration_TheReviewPersonCannotManageMethods(t *testing.T) {
@@ -273,6 +320,10 @@ func TestSignInMethods_Integration_TheReviewPersonCannotManageMethods(t *testing
 		Status: http.StatusForbidden,
 		Title:  "Forbidden",
 	}, body))
+
+	resp = server.RequestJSON(t, nil, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", map[string]string{"code": "connect-code"}, &body, apitest.WithHeader("Authorization", "Bearer "+session.SessionToken))
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	require.Equal(t, sharedapi.ErrorKeyNotAvailable, body.Key)
 }
 
 func TestSignInMethods_Integration_DisconnectRefusesTheLastMethod(t *testing.T) {
@@ -305,7 +356,7 @@ func TestSignInMethods_Integration_DisconnectAppleQueuesTheToken(t *testing.T) {
 
 	state, nonce := beginAppleConnect(t, person)
 	fake.ExpectCode("connect-code", applefake.Identity{Email: "apple@example.test", EmailVerified: true, Subject: "apple-subject", Nonce: nonce})
-	require.Equal(t, "connected", completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}}).Query().Get("connect"))
+	finishConnect(t, person, completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}}))
 
 	resp := person.RequestJSON(t, http.MethodDelete, "/v1/me/sign-in-methods/apple", nil, nil)
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
@@ -340,6 +391,26 @@ func beginAppleConnect(t *testing.T, client *apitest.Client) (string, string) {
 	require.NotEmpty(t, nonce)
 
 	return state, nonce
+}
+
+func finishConnect(t *testing.T, client *apitest.Client, target *url.URL) {
+	t.Helper()
+
+	resp := client.RequestJSON(t, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", map[string]string{
+		"code": target.Query().Get("connect_code"),
+	}, nil)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+}
+
+func expectFinishRefused(t *testing.T, client *apitest.Client, target *url.URL, status int, expected sharedapi.ErrorModel) {
+	t.Helper()
+
+	var body sharedapi.ErrorModel
+	resp := client.RequestJSON(t, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", map[string]string{
+		"code": target.Query().Get("connect_code"),
+	}, &body)
+	require.Equal(t, status, resp.StatusCode)
+	require.Empty(t, cmp.Diff(expected, body))
 }
 
 func listSignInMethods(t *testing.T, client *apitest.Client) authapi.ListSignInMethodsResponseBody {

@@ -1,7 +1,7 @@
-// Package signinmethod lets a signed-in person add a second way to sign in, and
-// take one away while another remains. Connecting only ever adds an identity to
-// the person who asked: it never claims a placeholder, never creates or merges a
-// person, never changes the name or email on the account and issues no session.
+// Package signinmethod is Settings' list of ways in, and the connect and
+// disconnect that change it. Connecting adds an identity and nothing else: no
+// placeholder claim, no person created or merged, no name or email change, no
+// session.
 package signinmethod
 
 import (
@@ -12,22 +12,32 @@ import (
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 )
 
-// ConnectIntentTTL is how long a person has to finish the provider round trip
-// a connect started. It matches the OAuth state lifetime.
+// ConnectIntentTTL is the window in which a started connect may come back from
+// the provider. It matches the OAuth state lifetime.
 const ConnectIntentTTL = 10 * time.Minute
 
-// IdentityRepository reads and writes the identities a person signs in with.
+// ConnectGrantTTL is the window in which a finished connect may be redeemed
+// from Settings.
+const ConnectGrantTTL = 5 * time.Minute
+
 type IdentityRepository interface {
 	ListIdentitiesByUser(ctx context.Context, userID uuid.UUID) ([]domainidentity.Identity, error)
 	AttachIdentity(ctx context.Context, input domainidentity.AttachInput) (domainidentity.Identity, error)
 	DetachIdentity(ctx context.Context, input domainidentity.DetachInput) (domainidentity.Identity, error)
 }
 
-// ConnectIntentRepository keeps the single-use connect intents. It lives
-// outside PostgreSQL so an intent cannot outlive its TTL.
+// ConnectIntentRepository lives outside PostgreSQL so an intent cannot outlive
+// its TTL.
 type ConnectIntentRepository interface {
 	Create(ctx context.Context, input domainidentity.ConnectIntent, ttl time.Duration) error
 	Consume(ctx context.Context, id uuid.UUID) (domainidentity.ConnectIntent, error)
+}
+
+// ConnectGrantRepository holds one code per finished connect. Consume deletes
+// the grant, so a code adds an identity at most once.
+type ConnectGrantRepository interface {
+	Create(ctx context.Context, grant domainidentity.ConnectGrant, ttl time.Duration) error
+	Consume(ctx context.Context, code string) (domainidentity.ConnectGrant, error)
 }
 
 type ListSignInMethodsInput struct {
@@ -38,8 +48,6 @@ type ListSignInMethodsOutput struct {
 	Methods []domainidentity.SignInMethod
 }
 
-// StartConnectInput begins one connect flow for the person who asked for it.
-// AppRedirect and AppState are the app handoff; the web app leaves both empty.
 type StartConnectInput struct {
 	UserID      uuid.UUID
 	Provider    domainidentity.Provider
@@ -51,8 +59,6 @@ type StartConnectOutput struct {
 	Intent domainidentity.ConnectIntent
 }
 
-// ConsumeConnectInput is the intent a browser callback names, and the provider
-// the callback came from.
 type ConsumeConnectInput struct {
 	IntentID uuid.UUID
 	Provider domainidentity.Provider
@@ -62,14 +68,30 @@ type ConsumeConnectOutput struct {
 	Intent domainidentity.ConnectIntent
 }
 
-// ConnectInput attaches a verified identity to the signed-in person, which is
-// how the app connects Apple from its native sheet.
 type ConnectInput struct {
 	UserID   uuid.UUID
 	Identity domainidentity.Identity
 }
 
 type ConnectOutput struct {
+	Method domainidentity.SignInMethod
+}
+
+type HoldConnectInput struct {
+	Intent   domainidentity.ConnectIntent
+	Identity domainidentity.Identity
+}
+
+type HoldConnectOutput struct {
+	Code string
+}
+
+type FinishConnectInput struct {
+	Code   string
+	UserID uuid.UUID
+}
+
+type FinishConnectOutput struct {
 	Method domainidentity.SignInMethod
 }
 

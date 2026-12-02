@@ -8,10 +8,6 @@ import (
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 )
 
-// oauthState is what one sign-in carries from start to callback: the group
-// invite it followed, the web app's return state, and the nonce that binds an
-// Apple identity token to this request. A connect carries the intent it is
-// finishing instead, and never signs anyone in.
 type oauthState struct {
 	connect  *connectRequest
 	invite   string
@@ -19,9 +15,6 @@ type oauthState struct {
 	webState string
 }
 
-// connectRequest is the connect round trip this browser is in the middle of. The
-// intent itself lives in the store and is what authorizes the change; this copy
-// tells the callback where to send the result, even once the intent has expired.
 type connectRequest struct {
 	intentID    uuid.UUID
 	provider    domainidentity.Provider

@@ -23,6 +23,7 @@ import (
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
 	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
+	connectgrantrepo "github.com/pl3lee/chipin/api/internal/repository/connectgrant"
 	connectintentrepo "github.com/pl3lee/chipin/api/internal/repository/connectintent"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
@@ -193,7 +194,11 @@ func run(ctx context.Context, cfg config.Config) error {
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptStore, fxGateway)
 	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore, appleClient)
-	signInMethodService := signinmethodservice.NewSignInMethodService(signInRepository, connectintentrepo.NewConnectIntentRepository(redisClient))
+	signInMethodService := signinmethodservice.NewSignInMethodService(
+		signInRepository,
+		connectintentrepo.NewConnectIntentRepository(redisClient),
+		connectgrantrepo.NewConnectGrantRepository(redisClient),
+	)
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, fxGateway)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
