@@ -3,6 +3,8 @@ package auth
 import (
 	"context"
 	"errors"
+	"net/url"
+	"strings"
 
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
@@ -25,6 +27,24 @@ type connectStart struct {
 	intent connectRequest
 }
 
+// settingsBase is where a browser connect without an app redirect lands: the
+// web app's Settings page on the web origin, because the callback answers on the
+// API's origin.
+func settingsBase(publicOrigin string, successRedirect string) string {
+	base := strings.TrimRight(strings.TrimSpace(publicOrigin), "/")
+	if base == "" {
+		parsed, err := url.Parse(strings.TrimSpace(successRedirect))
+		if err == nil && parsed.Scheme != "" && parsed.Host != "" {
+			base = parsed.Scheme + "://" + parsed.Host
+		}
+	}
+	if base == "" {
+		return "/app/settings"
+	}
+
+	return base + "/app/settings"
+}
+
 type connectSession interface {
 	ConsumeConnect(ctx context.Context, input signinmethodservice.ConsumeConnectInput) (signinmethodservice.ConsumeConnectOutput, error)
 	HoldConnect(ctx context.Context, input signinmethodservice.HoldConnectInput) (signinmethodservice.HoldConnectOutput, error)
@@ -40,7 +60,11 @@ func connectCodeURL(connect connectRequest, code string) string {
 
 func connectURL(connect connectRequest, key string, value string) string {
 	if connect.appRedirect == "" {
-		return appendRedirectQuery("/app/settings", key, value)
+		target := connect.settingsBase
+		if target == "" {
+			target = "/app/settings"
+		}
+		return appendRedirectQuery(target, key, value)
 	}
 
 	target := appendRedirectQuery(connect.appRedirect, key, value)

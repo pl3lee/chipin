@@ -398,6 +398,7 @@ func testAppleSignIn(provider appleIdentityProvider, login appleLogin) *appleSig
 		generateState:   okAppleState(),
 		login:           login,
 		provider:        provider,
+		settingsBase:    "https://app.example.test/app/settings",
 		stateStore:      newOAuthStateStore(time.Minute),
 		successRedirect: "https://app.example.test/auth/callback",
 	}

@@ -209,6 +209,7 @@ func testGoogleSignIn(provider googleIdentityProvider, login googleLogin, store 
 		generateState:   func() (string, error) { return "oauth-state", nil },
 		login:           login,
 		provider:        provider,
+		settingsBase:    "https://app.example.test/app/settings",
 		stateStore:      store,
 		successRedirect: "https://app.example.test/auth/callback",
 	}

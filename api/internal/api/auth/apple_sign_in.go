@@ -118,6 +118,7 @@ type appleSignIn struct {
 	generateState   func() (string, error)
 	login           appleLogin
 	provider        appleIdentityProvider
+	settingsBase    string
 	stateStore      *oauthStateStore
 	successRedirect string
 }
@@ -143,6 +144,7 @@ func newAppleSignIn(cfg config.Config, login appleLogin, connect connectSession)
 		generateState:   func() (string, error) { return randomToken(24) },
 		login:           login,
 		provider:        provider,
+		settingsBase:    settingsBase(cfg.PublicAppOrigin, cfg.GoogleAuthSuccessRedirect),
 		stateStore:      newOAuthStateStore(appleOAuthStateTTL),
 		successRedirect: cfg.GoogleAuthSuccessRedirect,
 	}
@@ -176,6 +178,7 @@ func (s *appleSignIn) Begin(start appleSignInStart) string {
 }
 
 func (s *appleSignIn) BeginConnect(start connectStart) string {
+	start.intent.settingsBase = s.settingsBase
 	if !s.provider.Configured() {
 		slog.Warn("apple connect start missing configuration")
 		return connectResultURL(start.intent, connectResultFailed)

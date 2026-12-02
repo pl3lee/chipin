@@ -360,7 +360,8 @@ live intent (expired, used, or another provider's) consumes nothing and returns
 sign-in failure page. It verifies the provider's proof (Apple's nonce, issuer, audience and expiry
 are unchanged from sign-in), holds the identity in Redis under a random one-time code for five
 minutes, and adds nothing yet. It writes `connect_code` (not the intent id) and, for an app, the
-app `state` to the web app's `/app/settings` or the app's own redirect. Apple's web callback is a
+app `state` to the web app's `/app/settings` on the web app's own origin (`PUBLIC_APP_ORIGIN`, or
+the sign-in redirect's origin when that is unset) or to the app's own redirect. Apple's web callback is a
 cross-site form POST, so the callback must not expect a session cookie; the redeem call carries the
 session and decides the person.
 

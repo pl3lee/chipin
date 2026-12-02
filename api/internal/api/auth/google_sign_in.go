@@ -60,6 +60,7 @@ type googleSignIn struct {
 	generateState   func() (string, error)
 	login           googleLogin
 	provider        googleIdentityProvider
+	settingsBase    string
 	stateStore      googleStateStore
 	successRedirect string
 }
@@ -71,6 +72,7 @@ func newGoogleSignIn(cfg config.Config, login googleLogin, connect connectSessio
 		generateState:   func() (string, error) { return randomToken(24) },
 		login:           login,
 		provider:        newGoogleOAuthProvider(cfg),
+		settingsBase:    settingsBase(cfg.PublicAppOrigin, cfg.GoogleAuthSuccessRedirect),
 		stateStore:      newOAuthStateStore(googleOAuthStateTTL),
 		successRedirect: cfg.GoogleAuthSuccessRedirect,
 	}
@@ -96,6 +98,7 @@ func (s *googleSignIn) Begin(start googleSignInStart) string {
 }
 
 func (s *googleSignIn) BeginConnect(start connectStart) string {
+	start.intent.settingsBase = s.settingsBase
 	if !s.provider.Configured() {
 		slog.Warn("google connect start missing oauth config")
 		return connectResultURL(start.intent, connectResultFailed)

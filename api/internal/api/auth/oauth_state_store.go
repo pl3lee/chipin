@@ -16,10 +16,11 @@ type oauthState struct {
 }
 
 type connectRequest struct {
-	intentID    uuid.UUID
-	provider    domainidentity.Provider
-	appRedirect string
-	appState    string
+	intentID     uuid.UUID
+	provider     domainidentity.Provider
+	appRedirect  string
+	appState     string
+	settingsBase string
 }
 
 type oauthStateStore struct {
