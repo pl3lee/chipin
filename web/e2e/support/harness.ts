@@ -58,6 +58,13 @@ export type ApiExpense = {
   shares: { person: ApiPerson; owed_minor: number }[]
 }
 
+export type ApiSignInMethod = {
+  connected: boolean
+  email: string | null
+  is_private_email: boolean
+  provider: string
+}
+
 export type ApiTestSession = {
   user_id: string
   email: string
@@ -137,6 +144,47 @@ export const devApi = {
     await apiJson<ApiPerson & { default_currency: string }>("/v1/me"),
   patchMe: async (body: { name?: string; default_currency?: string }) =>
     await apiJson("/v1/me", jsonInit(body, "PATCH")),
+  signInMethods: async () =>
+    (await apiJson<{ methods: ApiSignInMethod[] }>("/v1/me/sign-in-methods"))
+      .methods,
+}
+
+export type TestSignInIdentity = {
+  user_id: string
+  provider: string
+  subject: string
+  email?: string
+  client_id?: string
+  refresh_token?: string
+}
+
+// attachTestIdentity adds a provider identity to a person the way a finished
+// provider connect would. Only a test server answers it, because no suite can
+// walk a real Google or Apple consent screen.
+export const attachTestIdentity = async (body: TestSignInIdentity) => {
+  // The route answers 204, so it is read as an acknowledgement and not as JSON.
+  await apiFetch("/test/auth/identity", {
+    ...jsonInit(body),
+    headers: {
+      "Content-Type": "application/json",
+      "X-Test-Auth-Secret": e2eEnv.authSecret,
+    },
+  })
+}
+
+// detachSignInMethod drops a method a suite attached, so a rerun starts from the
+// same place. The server refuses the last method (409), which a cleanup accepts:
+// the state it leaves is the one the seed gives a person.
+export const detachSignInMethod = async (provider: string) => {
+  const response = await e2eFetch(`/v1/me/sign-in-methods/${provider}`, {
+    method: "DELETE",
+  })
+  if (response.ok || response.status === 404 || response.status === 409) {
+    return
+  }
+  throw new Error(
+    `DELETE /v1/me/sign-in-methods/${provider}: ${response.status} ${await response.text()}`
+  )
 }
 
 export const apiAs = async (

@@ -37,6 +37,16 @@ E2E_WEB_URL="http://127.0.0.1:${E2E_WEB_PORT}"
 E2E_FX_URL="http://127.0.0.1:${E2E_FX_PORT}"
 E2E_ANDROID_WEB_URL="http://10.0.2.2:${E2E_WEB_PORT}"
 
+# The harness offers Sign in with Apple so a client can list it, connect it and
+# disconnect it. The key is a placeholder: no suite starts an Apple flow, because
+# Apple's consent screen cannot run here, and the gateway only parses the key
+# when one does.
+E2E_APPLE_KEY_ID="${E2E_APPLE_KEY_ID:-e2e-apple-key}"
+E2E_APPLE_TEAM_ID="${E2E_APPLE_TEAM_ID:-e2e-apple-team}"
+E2E_APPLE_SERVICES_ID="${E2E_APPLE_SERVICES_ID:-app.chipin.e2e}"
+E2E_APPLE_PRIVATE_KEY="${E2E_APPLE_PRIVATE_KEY:-placeholder-apple-p8-key}"
+E2E_APPLE_REDIRECT_URL="${E2E_APPLE_REDIRECT_URL:-${E2E_WEB_URL}/v1/auth/apple/callback}"
+
 log() {
 	printf '[e2e] %s\n' "$*" >&2
 }
