@@ -424,11 +424,11 @@ func TestAppleSignInMethodConnectRefusesABadCredential(t *testing.T) {
 		IdentityToken:     "identity-token",
 		Nonce:             "wrong-nonce",
 	}, nil, sessionHeaders)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
-		Detail: "invalid apple sign-in",
+		Detail: "apple did not accept that sign-in",
 		Key:    sharedapi.ErrorKeyInvalidCredentials,
-		Status: http.StatusUnauthorized,
-		Title:  "Unauthorized",
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
 	}, decodeError(t, resp)))
 }

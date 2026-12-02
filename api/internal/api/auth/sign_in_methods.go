@@ -181,7 +181,7 @@ func (h Handler) connectAppleSignInMethod(ctx context.Context, input *AppleSignI
 	if err != nil {
 		if isAppleCredentialFailure(err) {
 			slog.Warn("apple sign-in method connect failed", "error", err.Error())
-			return nil, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCredentials, "invalid apple sign-in")
+			return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCredentials, "apple did not accept that sign-in")
 		}
 		if errors.Is(err, applegateway.ErrUnconfigured) {
 			return nil, sharedapi.Forbidden(sharedapi.ErrorKeyNotAvailable, "this server does not offer apple sign-in")

@@ -346,8 +346,10 @@ as hidden rather than as the relay address.
   nothing added. A code that is expired or already spent is 410 `connect_expired`.
 - `POST /v1/me/sign-in-methods/apple/mobile` `{ identity_token, authorization_code, nonce }` → 204.
   The iOS app's own Apple sheet: the credential is verified exactly as `POST /v1/auth/apple/mobile`
-  verifies one (audience, nonce, issuer, expiry) and added to the signed-in person. A bad credential
-  is 401 `invalid_credentials`. Google and Android Apple connect through the browser.
+  verifies one (audience, nonce, issuer, expiry) and added to the signed-in person. A rejected
+  credential is 422 `invalid_credentials` and changes nothing: it says the sheet's answer was bad,
+  not that the session ended, so the app keeps the person signed in and offers a retry. Google and
+  Android Apple connect through the browser.
 - `DELETE /v1/me/sign-in-methods/{provider}` → 204. Refused while it is the person's only Google or
   Apple identity (409 `last_sign_in_method`), because they could not sign in again; existing
   sessions keep working. Disconnecting Apple queues its refresh token in `apple_token_revocations`
@@ -374,6 +376,7 @@ identity on the same person is a success that changes nothing.
 | 409 `identity_in_use` | the provider identity already belongs to another person |
 | 409 `already_connected` | the person already signs in with that provider |
 | 409 `last_sign_in_method` | disconnecting it would leave no Google or Apple identity |
+| 422 `invalid_credentials` | the app's own Apple sheet returned a credential Apple rejected |
 | 403 `connect_mismatch` | the code was issued for a different person; the code is spent |
 | 410 `connect_expired` | the connect intent or the code expired, or the code was already used |
 | 403 `not_available` | the App Review person, or a provider this server does not offer |

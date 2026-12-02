@@ -256,7 +256,8 @@ sign in. Connect another one before disconnecting it." A finished browser connec
 this page with `?connect_code=`, redeems it, and says "Connected. You can sign in with it now."
 above the rows; a code that belongs to another account answers "That connect belongs to another
 account, so nothing changed." and one that is spent answers "That took too long, so nothing changed.
-Try again." The App Review person has no section at all.
+Try again." A rejected Apple credential in the app's own sheet answers "Apple did not accept that
+sign-in. Try again." and leaves the session alone. The App Review person has no section at all.
 
 On mobile, the Profile group holds a **Sign-in methods** row ("Google and Apple") that opens a
 pushed screen with the same list, a destructive-style confirmation alert before a disconnect, and
