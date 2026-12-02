@@ -9,6 +9,7 @@ import { DeleteAccountSection } from "~/features/settings/delete-account-section
 import { ImportExportTab } from "~/features/settings/import-export-tab"
 import { ProfileTab } from "~/features/settings/profile-tab"
 import { RecurringTab } from "~/features/settings/recurring-tab"
+import { SignInMethodsSection } from "~/features/settings/sign-in-methods-section"
 import { requireUser } from "~/lib/auth.server"
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -81,6 +82,7 @@ export default function SettingsRoute() {
         </TabsList>
         <TabsContent className="mt-6 min-w-0" value="profile">
           <ProfileTab me={me} />
+          <SignInMethodsSection />
         </TabsContent>
         <TabsContent className="mt-6" value="agents">
           <AgentsTab origin={origin} />

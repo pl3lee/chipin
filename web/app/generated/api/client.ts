@@ -30,6 +30,7 @@ import type {
   AddFriendRequestBody,
   AppleMobileSignInRequestBody,
   AppleMobileSignInResponseBody,
+  AppleSignInMethodConnectRequestBody,
   BalancesResponseBody,
   ClaimViewResponseBody,
   CommentBody,
@@ -78,6 +79,7 @@ import type {
   ListGroupsResponseBody,
   ListPeopleResponseBody,
   ListSchedulesResponseBody,
+  ListSignInMethodsResponseBody,
   LogoutResponseBody,
   MarkReadOutputBody,
   MarkReadRequestBody,
@@ -102,6 +104,8 @@ import type {
   ServerInfoBody,
   SettleUpResponseBody,
   SignupResponseBody,
+  StartSignInMethodConnectRequestBody,
+  StartSignInMethodConnectResponseBody,
   UnreadCountResponseBody,
   UpdateGroupRequestBody,
   UpdateMeRequestBody,
@@ -6955,6 +6959,387 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
 
       const mutationOptions = getPostV1MeOnboardingCompleteMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Get v1 me sign in methods
+ */
+export type getV1MeSignInMethodsResponse200 = {
+  data: ListSignInMethodsResponseBody
+  status: 200
+}
+
+export type getV1MeSignInMethodsResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1MeSignInMethodsResponseSuccess = (getV1MeSignInMethodsResponse200) & {
+  headers: Headers;
+};
+export type getV1MeSignInMethodsResponseError = (getV1MeSignInMethodsResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1MeSignInMethodsResponse = (getV1MeSignInMethodsResponseSuccess | getV1MeSignInMethodsResponseError)
+
+export const getGetV1MeSignInMethodsUrl = () => {
+
+
+  
+
+  return `/v1/me/sign-in-methods`
+}
+
+export const getV1MeSignInMethods = async ( options?: RequestInit): Promise<getV1MeSignInMethodsResponse> => {
+  
+  return customFetch<getV1MeSignInMethodsResponse>(getGetV1MeSignInMethodsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1MeSignInMethodsQueryKey = () => {
+    return [
+    `/v1/me/sign-in-methods`
+    ] as const;
+    }
+
+    
+export const getGetV1MeSignInMethodsQueryOptions = <TData = Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError = ErrorType<ErrorModel>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1MeSignInMethodsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1MeSignInMethods>>> = ({ signal }) => getV1MeSignInMethods({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1MeSignInMethodsQueryResult = NonNullable<Awaited<ReturnType<typeof getV1MeSignInMethods>>>
+export type GetV1MeSignInMethodsQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1MeSignInMethods<TData = Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError = ErrorType<ErrorModel>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1MeSignInMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getV1MeSignInMethods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1MeSignInMethods<TData = Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1MeSignInMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getV1MeSignInMethods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1MeSignInMethods<TData = Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 me sign in methods
+ */
+
+export function useGetV1MeSignInMethods<TData = Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeSignInMethods>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1MeSignInMethodsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+export type postV1MeSignInMethodsAppleMobileResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1MeSignInMethodsAppleMobileResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type postV1MeSignInMethodsAppleMobileResponseSuccess = (postV1MeSignInMethodsAppleMobileResponse204) & {
+  headers: Headers;
+};
+export type postV1MeSignInMethodsAppleMobileResponseError = (postV1MeSignInMethodsAppleMobileResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1MeSignInMethodsAppleMobileResponse = (postV1MeSignInMethodsAppleMobileResponseSuccess | postV1MeSignInMethodsAppleMobileResponseError)
+
+export const getPostV1MeSignInMethodsAppleMobileUrl = () => {
+
+
+  
+
+  return `/v1/me/sign-in-methods/apple/mobile`
+}
+
+export const postV1MeSignInMethodsAppleMobile = async (appleSignInMethodConnectRequestBody: NonReadonly<AppleSignInMethodConnectRequestBody>, options?: RequestInit): Promise<postV1MeSignInMethodsAppleMobileResponse> => {
+  
+  return customFetch<postV1MeSignInMethodsAppleMobileResponse>(getPostV1MeSignInMethodsAppleMobileUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      appleSignInMethodConnectRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1MeSignInMethodsAppleMobileMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsAppleMobile>>, TError,{data: BodyType<NonReadonly<AppleSignInMethodConnectRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsAppleMobile>>, TError,{data: BodyType<NonReadonly<AppleSignInMethodConnectRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1MeSignInMethodsAppleMobile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1MeSignInMethodsAppleMobile>>, {data: BodyType<NonReadonly<AppleSignInMethodConnectRequestBody>>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1MeSignInMethodsAppleMobile(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1MeSignInMethodsAppleMobileMutationResult = NonNullable<Awaited<ReturnType<typeof postV1MeSignInMethodsAppleMobile>>>
+    export type PostV1MeSignInMethodsAppleMobileMutationBody = BodyType<NonReadonly<AppleSignInMethodConnectRequestBody>>
+    export type PostV1MeSignInMethodsAppleMobileMutationError = ErrorType<ErrorModel>
+
+    export const usePostV1MeSignInMethodsAppleMobile = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsAppleMobile>>, TError,{data: BodyType<NonReadonly<AppleSignInMethodConnectRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1MeSignInMethodsAppleMobile>>,
+        TError,
+        {data: BodyType<NonReadonly<AppleSignInMethodConnectRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1MeSignInMethodsAppleMobileMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+export type deleteV1MeSignInMethodsProviderResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteV1MeSignInMethodsProviderResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type deleteV1MeSignInMethodsProviderResponseSuccess = (deleteV1MeSignInMethodsProviderResponse204) & {
+  headers: Headers;
+};
+export type deleteV1MeSignInMethodsProviderResponseError = (deleteV1MeSignInMethodsProviderResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1MeSignInMethodsProviderResponse = (deleteV1MeSignInMethodsProviderResponseSuccess | deleteV1MeSignInMethodsProviderResponseError)
+
+export const getDeleteV1MeSignInMethodsProviderUrl = (provider: string,) => {
+
+
+  
+
+  return `/v1/me/sign-in-methods/${provider}`
+}
+
+export const deleteV1MeSignInMethodsProvider = async (provider: string, options?: RequestInit): Promise<deleteV1MeSignInMethodsProviderResponse> => {
+  
+  return customFetch<deleteV1MeSignInMethodsProviderResponse>(getDeleteV1MeSignInMethodsProviderUrl(provider),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getDeleteV1MeSignInMethodsProviderMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1MeSignInMethodsProvider>>, TError,{provider: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1MeSignInMethodsProvider>>, TError,{provider: string}, TContext> => {
+
+const mutationKey = ['deleteV1MeSignInMethodsProvider'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1MeSignInMethodsProvider>>, {provider: string}> = (props) => {
+          const {provider} = props ?? {};
+
+          return  deleteV1MeSignInMethodsProvider(provider,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1MeSignInMethodsProviderMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1MeSignInMethodsProvider>>>
+    
+    export type DeleteV1MeSignInMethodsProviderMutationError = ErrorType<ErrorModel>
+
+    export const useDeleteV1MeSignInMethodsProvider = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1MeSignInMethodsProvider>>, TError,{provider: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1MeSignInMethodsProvider>>,
+        TError,
+        {provider: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteV1MeSignInMethodsProviderMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Post v1 me sign in methods by provider connect
+ */
+export type postV1MeSignInMethodsByProviderConnectResponse200 = {
+  data: StartSignInMethodConnectResponseBody
+  status: 200
+}
+
+export type postV1MeSignInMethodsByProviderConnectResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type postV1MeSignInMethodsByProviderConnectResponseSuccess = (postV1MeSignInMethodsByProviderConnectResponse200) & {
+  headers: Headers;
+};
+export type postV1MeSignInMethodsByProviderConnectResponseError = (postV1MeSignInMethodsByProviderConnectResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1MeSignInMethodsByProviderConnectResponse = (postV1MeSignInMethodsByProviderConnectResponseSuccess | postV1MeSignInMethodsByProviderConnectResponseError)
+
+export const getPostV1MeSignInMethodsByProviderConnectUrl = (provider: string,) => {
+
+
+  
+
+  return `/v1/me/sign-in-methods/${provider}/connect`
+}
+
+export const postV1MeSignInMethodsByProviderConnect = async (provider: string,
+    startSignInMethodConnectRequestBody: NonReadonly<StartSignInMethodConnectRequestBody>, options?: RequestInit): Promise<postV1MeSignInMethodsByProviderConnectResponse> => {
+  
+  return customFetch<postV1MeSignInMethodsByProviderConnectResponse>(getPostV1MeSignInMethodsByProviderConnectUrl(provider),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      startSignInMethodConnectRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1MeSignInMethodsByProviderConnectMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsByProviderConnect>>, TError,{provider: string;data: BodyType<NonReadonly<StartSignInMethodConnectRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsByProviderConnect>>, TError,{provider: string;data: BodyType<NonReadonly<StartSignInMethodConnectRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1MeSignInMethodsByProviderConnect'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1MeSignInMethodsByProviderConnect>>, {provider: string;data: BodyType<NonReadonly<StartSignInMethodConnectRequestBody>>}> = (props) => {
+          const {provider,data} = props ?? {};
+
+          return  postV1MeSignInMethodsByProviderConnect(provider,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1MeSignInMethodsByProviderConnectMutationResult = NonNullable<Awaited<ReturnType<typeof postV1MeSignInMethodsByProviderConnect>>>
+    export type PostV1MeSignInMethodsByProviderConnectMutationBody = BodyType<NonReadonly<StartSignInMethodConnectRequestBody>>
+    export type PostV1MeSignInMethodsByProviderConnectMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 me sign in methods by provider connect
+ */
+export const usePostV1MeSignInMethodsByProviderConnect = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsByProviderConnect>>, TError,{provider: string;data: BodyType<NonReadonly<StartSignInMethodConnectRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1MeSignInMethodsByProviderConnect>>,
+        TError,
+        {provider: string;data: BodyType<NonReadonly<StartSignInMethodConnectRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1MeSignInMethodsByProviderConnectMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
