@@ -94,6 +94,12 @@ describe("signInMethodErrorMessage", () => {
     )
   })
 
+  it("asks for a retry when Apple rejected the credential", () => {
+    expect(signInMethodErrorMessage(refusal("invalid_credentials", 422))).toBe(
+      "Apple did not accept that sign-in. Try again."
+    )
+  })
+
   it("falls back to the request error for an unknown key", () => {
     expect(signInMethodErrorMessage(refusal("teapot"))).toBe("refused")
   })

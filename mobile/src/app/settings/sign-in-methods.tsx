@@ -3,7 +3,7 @@ import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
 import { useRouter } from "expo-router"
 import * as WebBrowser from "expo-web-browser"
-import { useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Alert, Platform } from "react-native"
 
 import { Button } from "@/components/button"
@@ -26,6 +26,7 @@ import { describeError } from "@/lib/errors"
 import {
   appleConnectRequest,
   CONNECTED_MESSAGE,
+  type ConnectReturn,
   connectResultMessage,
   methodDetail,
   providerLabel,
@@ -36,7 +37,7 @@ import { isAppleSignInCancellation } from "@/session/apple"
 import { createNonce, createState } from "@/session/pkce"
 import { useSession } from "@/session/use-session"
 
-const CONNECT_REDIRECT_PATH = "settings/connect"
+const CONNECT_REDIRECT_PATH = "settings/sign-in-methods"
 
 export default function SignInMethodsScreen() {
   const router = useRouter()
@@ -49,6 +50,10 @@ export default function SignInMethodsScreen() {
   const disconnectMethod = useDeleteV1MeSignInMethodsProvider()
   const [busyProvider, setBusyProvider] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const pendingState = useRef<string | null>(null)
+  const redeeming = useRef(new Map<string, Promise<void>>())
+  const returnedUrl = Linking.useURL()
+  const handledUrl = useRef<string | null>(null)
 
   const methods = successData(methodsQuery.data?.data)?.methods ?? []
 
@@ -59,6 +64,61 @@ export default function SignInMethodsScreen() {
     }
     router.replace("/(tabs)/settings")
   }
+
+  const handleReturn = useCallback(
+    async (url: string) => {
+      const expectedState = pendingState.current
+      if (expectedState === null) {
+        return
+      }
+      pendingState.current = null
+
+      let outcome: ConnectReturn
+      try {
+        outcome = readConnectReturn(
+          Linking.parse(url).queryParams ?? {},
+          expectedState
+        )
+      } catch (error) {
+        Alert.alert("Could not connect", signInMethodErrorMessage(error))
+        return
+      }
+      if (!outcome.code) {
+        Alert.alert(
+          "Could not connect",
+          connectResultMessage(outcome.result) ??
+            "Connecting stopped before it finished. Try again."
+        )
+        return
+      }
+
+      const code = outcome.code
+      const existing = redeeming.current.get(code)
+      if (existing) {
+        return
+      }
+      const promise = (async () => {
+        try {
+          await finishConnect.mutateAsync({ data: { code } })
+          await queryClient.invalidateQueries()
+          setMessage(CONNECTED_MESSAGE)
+        } catch (error) {
+          Alert.alert("Could not connect", signInMethodErrorMessage(error))
+        }
+      })()
+      redeeming.current.set(code, promise)
+      await promise
+    },
+    [finishConnect, queryClient]
+  )
+
+  useEffect(() => {
+    if (returnedUrl === null || returnedUrl === handledUrl.current) {
+      return
+    }
+    handledUrl.current = returnedUrl
+    void handleReturn(returnedUrl)
+  }, [returnedUrl, handleReturn])
 
   const connectThroughBrowser = async (provider: string) => {
     setMessage(null)
@@ -79,26 +139,17 @@ export default function SignInMethodsScreen() {
       const startUrl = session.origin
         ? new URL(body.start_url, session.origin).toString()
         : body.start_url
+      pendingState.current = expectedState
       const result = await WebBrowser.openAuthSessionAsync(
         startUrl,
         redirectUri
       )
       if (result.type !== "success") {
+        pendingState.current = null
         return
       }
 
-      const params = Linking.parse(result.url).queryParams ?? {}
-      const outcome = readConnectReturn(params, expectedState)
-      if (!outcome.code) {
-        throw new Error(
-          connectResultMessage(outcome.result) ??
-            "Connecting stopped before it finished. Try again."
-        )
-      }
-
-      await finishConnect.mutateAsync({ data: { code: outcome.code } })
-      await queryClient.invalidateQueries()
-      setMessage(CONNECTED_MESSAGE)
+      await handleReturn(result.url)
     } catch (error) {
       Alert.alert("Could not connect", signInMethodErrorMessage(error))
     } finally {
