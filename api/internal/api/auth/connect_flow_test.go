@@ -55,18 +55,24 @@ func TestGoogleConnectHoldsTheIdentityAndReturnsToSettings(t *testing.T) {
 	t.Parallel()
 
 	store := newOAuthStateStore(time.Minute)
-	provider := &googleProviderStub{
-		configured: true,
-		identity: googleIdentity{
+	provider := newGoogleIdentityProviderMock(t)
+	provider.EXPECT().Configured().Return(true).Twice()
+	provider.EXPECT().
+		ExchangeIdentity(mock.Anything, "authorization-code").
+		Return(googleIdentity{
 			Email:              "person@example.com",
 			EmailAuthoritative: true,
 			EmailVerified:      true,
 			Subject:            "google-subject",
-		},
-	}
-	login := &googleLoginStub{}
+		}, nil).
+		Once()
+	login := newGoogleLoginMock(t)
 	connector := NewSignInMethodServiceMock(t)
 	connectExpectations(t, connector, domainidentity.ProviderGoogle)
+	provider.EXPECT().
+		AuthorizationURL(mock.Anything).
+		RunAndReturn(googleAuthorizationURL).
+		Once()
 
 	signIn := testGoogleSignIn(provider, login, store)
 	signIn.connect = connector
@@ -76,22 +82,31 @@ func TestGoogleConnectHoldsTheIdentityAndReturnsToSettings(t *testing.T) {
 		provider: domainidentity.ProviderGoogle,
 	}})
 
-	require.Equal(t, "/app/settings?connect_code="+connectTestCode, signIn.Complete(t.Context(), googleSignInCallback{
+	require.Equal(t, "https://app.example.test/app/settings?connect_code="+connectTestCode, signIn.Complete(t.Context(), googleSignInCallback{
 		Code:  "authorization-code",
 		State: stateFromProviderURL(t, target),
 	}))
-	require.Empty(t, login.inputs, "a connect must not sign anyone in")
+	login.AssertNotCalled(t, "LoginWithGoogle", mock.Anything, mock.Anything)
 }
 
 func TestGoogleConnectReturnsToTheAppWithTheCode(t *testing.T) {
 	t.Parallel()
 
 	store := newOAuthStateStore(time.Minute)
-	provider := &googleProviderStub{configured: true, identity: googleIdentity{Subject: "google-subject"}}
+	provider := newGoogleIdentityProviderMock(t)
+	provider.EXPECT().Configured().Return(true).Twice()
+	provider.EXPECT().
+		ExchangeIdentity(mock.Anything, "authorization-code").
+		Return(googleIdentity{Subject: "google-subject"}, nil).
+		Once()
 	connector := NewSignInMethodServiceMock(t)
 	connectExpectations(t, connector, domainidentity.ProviderGoogle)
+	provider.EXPECT().
+		AuthorizationURL(mock.Anything).
+		RunAndReturn(googleAuthorizationURL).
+		Once()
 
-	signIn := testGoogleSignIn(provider, &googleLoginStub{}, store)
+	signIn := testGoogleSignIn(provider, newGoogleLoginMock(t), store)
 	signIn.connect = connector
 
 	target := signIn.BeginConnect(connectStart{intent: connectRequest{
@@ -116,15 +131,19 @@ func TestGoogleConnectWithADeadIntentNeverReachesTheProvider(t *testing.T) {
 	t.Parallel()
 
 	store := newOAuthStateStore(time.Minute)
-	provider := &googleProviderStub{configured: true, identity: googleIdentity{Subject: "google-subject"}}
+	provider := newGoogleIdentityProviderMock(t)
+	provider.EXPECT().Configured().Return(true).Once()
+	provider.EXPECT().
+		AuthorizationURL(mock.Anything).
+		RunAndReturn(googleAuthorizationURL).
+		Once()
 	connector := NewSignInMethodServiceMock(t)
-	// The intent expired or was used before the callback arrived.
 	connector.EXPECT().
 		ConsumeConnect(mock.Anything, mock.Anything).
 		Return(signinmethodservice.ConsumeConnectOutput{}, domainidentity.ErrConnectIntentNotFound).
 		Once()
 
-	signIn := testGoogleSignIn(provider, &googleLoginStub{}, store)
+	signIn := testGoogleSignIn(provider, newGoogleLoginMock(t), store)
 	signIn.connect = connector
 
 	target := signIn.BeginConnect(connectStart{intent: connectRequest{
@@ -132,26 +151,26 @@ func TestGoogleConnectWithADeadIntentNeverReachesTheProvider(t *testing.T) {
 		provider: domainidentity.ProviderGoogle,
 	}})
 
-	require.Equal(t, "/app/settings?connect=connect_expired", signIn.Complete(t.Context(), googleSignInCallback{
+	require.Equal(t, "https://app.example.test/app/settings?connect=connect_expired", signIn.Complete(t.Context(), googleSignInCallback{
 		Code:  "authorization-code",
 		State: stateFromProviderURL(t, target),
 	}))
-	require.Empty(t, provider.exchangeCodes, "an expired intent must not reach the provider")
+	provider.AssertNotCalled(t, "ExchangeIdentity", mock.Anything, mock.Anything)
 }
 
 func TestGoogleConnectWithoutAStateConnectsNothing(t *testing.T) {
 	t.Parallel()
 
-	provider := &googleProviderStub{configured: true, identity: googleIdentity{Subject: "google-subject"}}
+	provider := newGoogleIdentityProviderMock(t)
 	connector := NewSignInMethodServiceMock(t)
-	signIn := testGoogleSignIn(provider, &googleLoginStub{}, newOAuthStateStore(time.Minute))
+	signIn := testGoogleSignIn(provider, newGoogleLoginMock(t), newOAuthStateStore(time.Minute))
 	signIn.connect = connector
 
 	target := signIn.Complete(t.Context(), googleSignInCallback{Code: "authorization-code", State: "another-browser-state"})
 
 	require.Equal(t, "https://app.example.test/auth/callback?error=google_auth_failed", target)
 	connector.AssertNotCalled(t, "ConsumeConnect", mock.Anything, mock.Anything)
-	require.Empty(t, provider.exchangeCodes)
+	provider.AssertNotCalled(t, "ExchangeIdentity", mock.Anything, mock.Anything)
 }
 
 func TestAppleConnectVerifiesTheNonceOfTheConnectState(t *testing.T) {
@@ -213,10 +232,14 @@ func TestAppleConnectVerifiesTheNonceOfTheConnectState(t *testing.T) {
 		intentID: mustParseUUID(t, connectTestIntentID),
 		provider: domainidentity.ProviderApple,
 	}}))
-	require.Equal(t, "/app/settings?connect_code="+connectTestCode, signIn.Complete(t.Context(), appleSignInCallback{
+	require.Equal(t, "https://app.example.test/app/settings?connect_code="+connectTestCode, signIn.Complete(t.Context(), appleSignInCallback{
 		Code:  "authorization-code",
 		State: "apple-state",
 	}))
+}
+
+func googleAuthorizationURL(state string) string {
+	return "https://accounts.example.test/authorize?state=" + url.QueryEscape(state)
 }
 
 func stateFromProviderURL(t *testing.T, target string) string {

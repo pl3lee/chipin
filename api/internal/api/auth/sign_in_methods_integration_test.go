@@ -25,6 +25,7 @@ func TestSignInMethods_Integration_ConnectAppleAddsTheIdentity(t *testing.T) {
 	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: integrationAppleBundleID, ServicesID: integrationAppleServicesID})
 	server := newAppleTestServer(t, fake, privateKeyPEM)
 	person := server.NewAuthenticatedClient(t, "person@example.test", "Person")
+	account := fetchAccount(t, person)
 
 	state, nonce := beginAppleConnect(t, person)
 	fake.ExpectCode("connect-code", applefake.Identity{
@@ -35,6 +36,7 @@ func TestSignInMethods_Integration_ConnectAppleAddsTheIdentity(t *testing.T) {
 
 	// The callback cannot prove who is signed in, so it only holds the identity.
 	target := completeAppleWebSignIn(t, server, url.Values{"code": {"connect-code"}, "state": {state}})
+	require.Equal(t, "chipin.example.test", target.Host)
 	require.Equal(t, "/app/settings", target.Path)
 	require.NotEmpty(t, target.Query().Get("connect_code"))
 	require.False(t, methodConnected(t, person, "apple"))
@@ -46,12 +48,7 @@ func TestSignInMethods_Integration_ConnectAppleAddsTheIdentity(t *testing.T) {
 		{Connected: true, Email: stringPointer("hidden@privaterelay.appleid.com"), IsPrivateEmail: true, Provider: "apple"},
 	}}, listSignInMethods(t, person)))
 
-	var me meapi.MeResponseBody
-	resp := person.RequestJSON(t, http.MethodGet, "/v1/me", nil, &me)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, person.UserID, me.ID)
-	require.Equal(t, "Person", me.Name)
-	require.Equal(t, "person@example.test", *me.Email)
+	require.Empty(t, cmp.Diff(account, fetchAccount(t, person)))
 
 	require.Len(t, fake.TokenRequests(), 1)
 	require.Equal(t, integrationAppleServicesID, fake.TokenRequests()[0].ClientID)
@@ -63,6 +60,7 @@ func TestSignInMethods_Integration_ConnectingNeverClaimsAPlaceholder(t *testing.
 	fake, privateKeyPEM := applefake.New(t, applefake.Options{BundleID: integrationAppleBundleID, ServicesID: integrationAppleServicesID})
 	server := newAppleTestServer(t, fake, privateKeyPEM)
 	person := server.NewAuthenticatedClient(t, "person@example.test", "Person")
+	account := fetchAccount(t, person)
 
 	var placeholder friendBody
 	resp := person.RequestJSON(t, http.MethodPost, "/v1/friends", map[string]string{
@@ -81,10 +79,17 @@ func TestSignInMethods_Integration_ConnectingNeverClaimsAPlaceholder(t *testing.
 
 	require.Equal(t, []friendBody{placeholder}, fetchFriends(t, person))
 
-	var me meapi.MeResponseBody
-	resp = person.RequestJSON(t, http.MethodGet, "/v1/me", nil, &me)
+	require.Empty(t, cmp.Diff(account, fetchAccount(t, person)))
+}
+
+func fetchAccount(t *testing.T, client *apitest.Client) meapi.MeResponseBody {
+	t.Helper()
+
+	var account meapi.MeResponseBody
+	resp := client.RequestJSON(t, http.MethodGet, "/v1/me", nil, &account)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, "person@example.test", *me.Email)
+
+	return account
 }
 
 type friendBody struct {
