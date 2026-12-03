@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { Discovery } from "./api"
+
 const secure = vi.hoisted(() => new Map<string, string>())
 const discoverServer = vi.hoisted(() => vi.fn())
 
@@ -67,5 +69,39 @@ describe("hydrateSession", () => {
     expect(store.getSession().phase).toBe("ready")
     expect(store.getSession().analytics).toBeNull()
     expect(secure.has("chipin.analytics")).toBe(false)
+  })
+
+  it("keeps the new server's target when the old server answers late", async () => {
+    secure.set("chipin.origin", origin)
+    secure.set("chipin.sessionToken", "session-token")
+    let answer = (_value: Discovery) => {}
+    let answering = () => {}
+    const reading = new Promise<void>((resolve) => {
+      answering = resolve
+    })
+    const store = await loadStore()
+    const next = {
+      host: "https://eu.i.posthog.com",
+      token: "phc_next",
+    }
+    discoverServer.mockImplementation(() => {
+      answering()
+      return new Promise<Discovery>((resolve) => {
+        answer = resolve
+      })
+    })
+
+    const hydrating = store.hydrateSession()
+    await reading
+    await store.adoptServer(
+      "http://10.0.2.2:9090",
+      { ...discovery, analytics: next },
+      "next-token"
+    )
+    answer(discovery)
+    await hydrating
+
+    expect(store.getSession().analytics).toEqual(next)
+    expect(JSON.parse(secure.get("chipin.analytics") ?? "null")).toEqual(next)
   })
 })

@@ -118,6 +118,10 @@ export const clearPendingInvite = async (): Promise<void> => {
   await SecureStore.deleteItemAsync(PENDING_INVITE_KEY).catch(() => undefined)
 }
 
+// serverEpoch changes whenever the app points at another server, so a slow
+// discovery answer for the previous one cannot overwrite the saved target.
+let serverEpoch = 0
+
 const persistAnalytics = (target: AnalyticsTarget | null) =>
   target === null
     ? SecureStore.deleteItemAsync(ANALYTICS_KEY)
@@ -128,6 +132,7 @@ export const adoptServer = async (
   discovery: Discovery,
   token: string
 ): Promise<void> => {
+  serverEpoch += 1
   await Promise.all([
     SecureStore.setItemAsync(ORIGIN_KEY, origin),
     SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
@@ -156,6 +161,7 @@ export const adoptServerForSignIn = async (
   origin: string,
   discovery: Discovery
 ): Promise<void> => {
+  serverEpoch += 1
   await Promise.all([
     SecureStore.setItemAsync(ORIGIN_KEY, origin),
     SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
@@ -182,6 +188,7 @@ export const adoptServerForSignIn = async (
 }
 
 export const clearServer = async (): Promise<void> => {
+  serverEpoch += 1
   await Promise.all([
     SecureStore.deleteItemAsync(ORIGIN_KEY),
     SecureStore.deleteItemAsync(TOKEN_KEY),
@@ -358,10 +365,15 @@ const refreshAnalytics = async (stored: StoredSession): Promise<void> => {
     return
   }
 
+  const epoch = serverEpoch
+  const current = () => epoch === serverEpoch && state.origin === stored.origin
   try {
     const discovery = await discoverServer(stored.origin)
+    if (!current()) {
+      return
+    }
     await persistAnalytics(discovery.analytics)
-    if (state.origin === stored.origin) {
+    if (current()) {
       update({ analytics: discovery.analytics })
     }
   } catch {

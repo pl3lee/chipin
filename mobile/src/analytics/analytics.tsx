@@ -30,6 +30,8 @@ export function Analytics() {
     if (personId !== undefined && personId !== "") {
       identifyAnalytics(personId)
     }
+    // The target is a dependency too: when analytics arrives or changes after
+    // /v1/me resolved, the person is identified on the client that just started.
   }, [personId, session.token])
 
   return null
