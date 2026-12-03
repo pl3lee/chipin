@@ -9,7 +9,7 @@ import {
   ScrollView,
   View,
 } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
@@ -50,6 +50,7 @@ export default function ExpenseDetailScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { colors } = useTheme()
+  const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{ id: string }>()
   const expenseId = typeof params.id === "string" ? params.id : ""
 
@@ -238,7 +239,7 @@ export default function ExpenseDetailScreen() {
 
   return (
     <SafeAreaView
-      edges={["top", "left", "right", "bottom"]}
+      edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
       <ContentColumn style={{ flex: 1 }}>
@@ -351,6 +352,7 @@ export default function ExpenseDetailScreen() {
             style={{
               borderTopColor: colors.border,
               borderTopWidth: 1,
+              paddingBottom: insets.bottom,
               paddingHorizontal: 20,
               paddingTop: 12,
             }}

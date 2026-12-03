@@ -12,7 +12,7 @@ name: Tour - every settings subpage
     visible: "Save changes|Everything is saved[.]"
     timeout: 45000
 - waitForAnimationToEnd
-- takeScreenshot: 32-settings-profile
+- takeScreenshot: 34-settings-profile
 - scrollUntilVisible:
     element:
       text: "Default currency: USD US Dollar"
@@ -24,7 +24,7 @@ name: Tour - every settings subpage
     visible: "Search currencies"
     timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 33-settings-profile-currency
+- takeScreenshot: 35-settings-profile-currency
 - pressKey: BACK
 - waitForAnimationToEnd
 
@@ -33,32 +33,32 @@ name: Tour - every settings subpage
     visible: "Not connected"
     timeout: 45000
 - waitForAnimationToEnd
-- takeScreenshot: 34-settings-sign-in-methods
+- takeScreenshot: 36-settings-sign-in-methods
 
 - openLink: "chipin://settings/recurring"
 - extendedWaitUntil:
     visible: "Stop repeating Rent"
     timeout: 45000
 - waitForAnimationToEnd
-- takeScreenshot: 35-settings-recurring
+- takeScreenshot: 37-settings-recurring
 
 - openLink: "chipin://settings/import-export"
 - extendedWaitUntil:
     visible: "Into group: Choose a group"
     timeout: 45000
 - waitForAnimationToEnd
-- takeScreenshot: 36-settings-import-export
+- takeScreenshot: 38-settings-import-export
 
 - openLink: "chipin://settings/agents"
 - extendedWaitUntil:
     visible: "Agent connections"
     timeout: 45000
 - waitForAnimationToEnd
-- takeScreenshot: 37-settings-agents
+- takeScreenshot: 39-settings-agents
 
 - openLink: "chipin://settings/delete-account"
 - extendedWaitUntil:
     visible: "This deletes your account for good[.]"
     timeout: 45000
 - waitForAnimationToEnd
-- takeScreenshot: 38-settings-delete-account
+- takeScreenshot: 40-settings-delete-account

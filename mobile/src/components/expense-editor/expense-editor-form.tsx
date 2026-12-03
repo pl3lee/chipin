@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -80,6 +80,7 @@ export function ExpenseEditorForm({
   seedPeople?: EditorPerson[]
 }) {
   const { colors, fonts } = useTheme()
+  const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
   const [withQuery, setWithQuery] = useState("")
@@ -355,7 +356,7 @@ export function ExpenseEditorForm({
 
   return (
     <SafeAreaView
-      edges={["top", "left", "right", "bottom"]}
+      edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
       <View style={[{ flex: 1 }, contentColumn]}>
@@ -664,6 +665,7 @@ export function ExpenseEditorForm({
               borderTopWidth: 1,
               flexDirection: "row",
               gap: 10,
+              paddingBottom: insets.bottom,
               paddingHorizontal: 20,
               paddingTop: 12,
             }}

@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Alert, Pressable, View } from "react-native"
+import { Alert, Pressable, useWindowDimensions, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
@@ -242,6 +242,10 @@ function PersonRow({
 export default function HomeScreen() {
   const router = useRouter()
   const [settledOpen, setSettledOpen] = useState(false)
+  const { fontScale } = useWindowDimensions()
+  // Two half-width buttons leave "Add expense" two words at the largest text
+  // size, so they stack instead.
+  const stackedActions = fontScale > 1.15
 
   const meQuery = useGetV1Me()
   const balancesQuery = useGetV1Balances()
@@ -313,17 +317,22 @@ export default function HomeScreen() {
           <AppText tone="muted">
             Add a group or an expense and ChipIn keeps track of who owes whom.
           </AppText>
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <View
+            style={{
+              flexDirection: stackedActions ? "column" : "row",
+              gap: 10,
+            }}
+          >
             <Button
               label="New group"
               onPress={() => router.push("/group/new")}
-              style={{ flex: 1 }}
+              style={stackedActions ? undefined : { flex: 1 }}
               variant="secondary"
             />
             <Button
               label="Add expense"
               onPress={() => router.push("/expense/new")}
-              style={{ flex: 1 }}
+              style={stackedActions ? undefined : { flex: 1 }}
             />
           </View>
           <Pressable

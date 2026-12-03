@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Pressable, View } from "react-native"
+import { Pressable, useWindowDimensions, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
@@ -33,6 +33,45 @@ const GroupRow = ({
   onPress: () => void
 }) => {
   const memberCount = group.members?.length ?? 0
+  const { fontScale, width } = useWindowDimensions()
+  // A long balance next to a long name has no room on a narrow phone; it reads
+  // under the name instead of squeezing the name into two broken words.
+  const stacked = width <= 380 || fontScale > 1.15
+
+  const balances =
+    net.length === 0 ? (
+      <AppText numberOfLines={1} tone="muted" variant="small">
+        Settled up
+      </AppText>
+    ) : (
+      <View
+        style={{
+          alignItems: stacked ? "flex-start" : "flex-end",
+          flexShrink: 1,
+          gap: 2,
+          maxWidth: stacked ? "100%" : "46%",
+        }}
+      >
+        {net.map((balance) => (
+          <AppText
+            key={balance.currency}
+            style={stacked ? undefined : { textAlign: "right" }}
+            variant="small"
+          >
+            <AppText tone="muted" variant="small">
+              {balance.amountMinor > 0 ? "You are owed " : "You owe "}
+            </AppText>
+            <Money
+              amountMinor={Math.abs(balance.amountMinor)}
+              currency={balance.currency}
+              tone={balance.amountMinor > 0 ? "owed" : "owe"}
+              variant="small"
+            />
+          </AppText>
+        ))}
+        <ConvertedAmount converted={converted} />
+      </View>
+    )
 
   return (
     <Pressable
@@ -59,40 +98,9 @@ const GroupRow = ({
         <AppText numberOfLines={1} tone="muted" variant="caption">
           {pluralize(memberCount, "person", "people")}
         </AppText>
+        {stacked ? <View style={{ paddingTop: 2 }}>{balances}</View> : null}
       </View>
-      {net.length === 0 ? (
-        <AppText numberOfLines={1} tone="muted" variant="small">
-          Settled up
-        </AppText>
-      ) : (
-        <View
-          style={{
-            alignItems: "flex-end",
-            flexShrink: 1,
-            gap: 2,
-            maxWidth: "46%",
-          }}
-        >
-          {net.map((balance) => (
-            <AppText
-              key={balance.currency}
-              style={{ textAlign: "right" }}
-              variant="small"
-            >
-              <AppText tone="muted" variant="small">
-                {balance.amountMinor > 0 ? "You are owed " : "You owe "}
-              </AppText>
-              <Money
-                amountMinor={Math.abs(balance.amountMinor)}
-                currency={balance.currency}
-                tone={balance.amountMinor > 0 ? "owed" : "owe"}
-                variant="small"
-              />
-            </AppText>
-          ))}
-          <ConvertedAmount converted={converted} />
-        </View>
-      )}
+      {stacked ? null : balances}
     </Pressable>
   )
 }
@@ -100,6 +108,10 @@ const GroupRow = ({
 export default function GroupsScreen() {
   const router = useRouter()
   const { colors } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  // Two half-width buttons leave "Join a group" two words at the largest text
+  // size, so they stack instead.
+  const stackedActions = fontScale > 1.15
   const [showArchived, setShowArchived] = useState(false)
   const groupsQuery = useGetV1Groups({ include_archived: true })
   const balancesQuery = useGetV1Balances()
@@ -127,16 +139,18 @@ export default function GroupsScreen() {
     >
       <ScreenHeader title="Groups" />
 
-      <View style={{ flexDirection: "row", gap: 10 }}>
+      <View
+        style={{ flexDirection: stackedActions ? "column" : "row", gap: 10 }}
+      >
         <Button
           label="New group"
           onPress={() => router.push("/group/new")}
-          style={{ flex: 1 }}
+          style={stackedActions ? undefined : { flex: 1 }}
         />
         <Button
           label="Join a group"
           onPress={() => router.push("/join")}
-          style={{ flex: 1 }}
+          style={stackedActions ? undefined : { flex: 1 }}
           variant="secondary"
         />
       </View>

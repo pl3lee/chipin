@@ -13,11 +13,11 @@ name: Tour - the join screen by paste and by invite link
     timeout: 30000
 - hideKeyboard
 - waitForAnimationToEnd
-- takeScreenshot: 27-join-index
+- takeScreenshot: 29-join-index
 
 - openLink: "chipin://join/${INVITE_TOKEN}"
 - extendedWaitUntil:
     visible: "Join Sunday suppers"
     timeout: 60000
 - waitForAnimationToEnd
-- takeScreenshot: 28-join-token
+- takeScreenshot: 30-join-token

@@ -26,7 +26,7 @@ export default function TabsLayout() {
         // every screen size.
         tabBarLabel: ({ children, focused }) => (
           <AppText
-            maxFontSizeMultiplier={1.3}
+            maxFontSizeMultiplier={1.15}
             numberOfLines={1}
             style={{
               fontFamily: fonts.bodyMedium,

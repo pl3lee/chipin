@@ -114,7 +114,13 @@ export function ExpenseRow({
         >
           {title}
         </AppText>
-        <AppText numberOfLines={1} tone="muted" variant="caption">
+        {/* The group suffix only travels with the row where the list is not
+            already one group, so it may take a second line instead of being cut. */}
+        <AppText
+          numberOfLines={showGroup ? 2 : 1}
+          tone="muted"
+          variant="caption"
+        >
           {detail}
         </AppText>
       </View>

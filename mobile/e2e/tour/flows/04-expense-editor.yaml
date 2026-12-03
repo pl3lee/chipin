@@ -48,9 +48,11 @@ name: Tour - the expense editor, its panels, the date picker and the currency sh
     direction: DOWN
     speed: 60
     timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 20-expense-new-date-row
 - tapOn: "Pick a date"
 - waitForAnimationToEnd
-- takeScreenshot: 20-expense-new-date
+- takeScreenshot: 21-expense-new-date-picker
 - pressKey: BACK
 - waitForAnimationToEnd
 
@@ -65,4 +67,4 @@ name: Tour - the expense editor, its panels, the date picker and the currency sh
     visible: "Search currencies"
     timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 21-expense-new-currency
+- takeScreenshot: 22-expense-new-currency

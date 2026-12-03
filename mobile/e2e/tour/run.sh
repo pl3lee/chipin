@@ -157,27 +157,29 @@ write_index() {
 17-expense-new-keypad|mobile/src/app/expense/new.tsx|A new expense with the amount keypad open
 18-expense-new-split|mobile/src/app/expense/new.tsx|The split method panel open
 19-expense-new-payer|mobile/src/app/expense/new.tsx|The payer panel open
-20-expense-new-date|mobile/src/app/expense/new.tsx|The date picker open
-21-expense-new-currency|mobile/src/app/expense/new.tsx|The currency picker sheet open
-22-expense-detail|mobile/src/app/expense/[id]/index.tsx|An itemized expense: payers, lines, items, comments
-23-expense-edit|mobile/src/app/expense/[id]/edit.tsx|The same expense in the editor
-24-expenses-search|mobile/src/app/expenses.tsx|Search results for "Tasting"
-25-settle-up|mobile/src/app/settle-up.tsx|Settle up with Avery Brooks
-26-friend-detail|mobile/src/app/friend/[id].tsx|Avery Brooks: balances and shared expenses
-27-join-index|mobile/src/app/join/index.tsx|The paste-an-invite screen
-28-join-token|mobile/src/app/join/[token].tsx|An invite link for Sunday suppers
-29-convert|mobile/src/app/convert.tsx|Converting a group's balances, the preview
-30-conversion-detail|mobile/src/app/conversion/[id].tsx|A recorded conversion and its legs
-31-conversion-expense|mobile/src/app/conversion/expense/[expenseId].tsx|The direct conversion, opened from its expense
-32-settings-profile|mobile/src/app/settings/profile.tsx|Name and default currency
-33-settings-profile-currency|mobile/src/app/settings/profile.tsx|The currency picker sheet, from the profile
-34-settings-sign-in-methods|mobile/src/app/settings/sign-in-methods.tsx|The sign-in methods this server offers
-35-settings-recurring|mobile/src/app/settings/recurring.tsx|The recurring expenses
-36-settings-import-export|mobile/src/app/settings/import-export.tsx|Splitwise import and CSV export
-37-settings-agents|mobile/src/app/settings/agents.tsx|Agent connections and MCP setup
-38-settings-delete-account|mobile/src/app/settings/delete-account.tsx|What deleting keeps and removes, never confirmed
-39-sign-in|mobile/src/app/sign-in.tsx|The sign-in screen after signing out
-40-review-sign-in|mobile/src/app/review-sign-in.tsx|The App Review sign-in form
+20-expense-new-date-row|mobile/src/app/expense/new.tsx|The date row: Today, Yesterday, Pick a date, More
+21-expense-new-date-picker|mobile/src/app/expense/new.tsx|The date picker open
+22-expense-new-currency|mobile/src/app/expense/new.tsx|The currency picker sheet open
+23-expense-detail|mobile/src/app/expense/[id]/index.tsx|An itemized expense: payers, lines, items, comments
+24-expense-edit|mobile/src/app/expense/[id]/edit.tsx|The same expense in the editor
+25-expenses-search|mobile/src/app/expenses.tsx|Search results for "Tasting"
+26-settle-up|mobile/src/app/settle-up.tsx|Settle up with Avery Brooks
+27-settle-up-form|mobile/src/app/settle-up.tsx|The manual payment form: people, amount, one date
+28-friend-detail|mobile/src/app/friend/[id].tsx|Avery Brooks: balances and shared expenses
+29-join-index|mobile/src/app/join/index.tsx|The paste-an-invite screen
+30-join-token|mobile/src/app/join/[token].tsx|An invite link for Sunday suppers
+31-convert|mobile/src/app/convert.tsx|Converting a group's balances, the preview
+32-conversion-detail|mobile/src/app/conversion/[id].tsx|A recorded conversion and its legs
+33-conversion-expense|mobile/src/app/conversion/expense/[expenseId].tsx|The direct conversion, opened from its expense
+34-settings-profile|mobile/src/app/settings/profile.tsx|Name and default currency
+35-settings-profile-currency|mobile/src/app/settings/profile.tsx|The currency picker sheet, from the profile
+36-settings-sign-in-methods|mobile/src/app/settings/sign-in-methods.tsx|The sign-in methods this server offers
+37-settings-recurring|mobile/src/app/settings/recurring.tsx|The recurring expenses
+38-settings-import-export|mobile/src/app/settings/import-export.tsx|Splitwise import and CSV export
+39-settings-agents|mobile/src/app/settings/agents.tsx|Agent connections and MCP setup
+40-settings-delete-account|mobile/src/app/settings/delete-account.tsx|What deleting keeps and removes, never confirmed
+41-sign-in|mobile/src/app/sign-in.tsx|The sign-in screen after signing out
+42-review-sign-in|mobile/src/app/review-sign-in.tsx|The App Review sign-in form
 ROWS
 	} >"$OUT/index.md"
 	printf '%s' "$missing"
