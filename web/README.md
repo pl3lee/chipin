@@ -78,13 +78,17 @@ receive the handoff code.
 The web app reports to PostHog only when the API it proxies announces a project in
 `GET /v1/server` (`analytics`); a self-hosted server that announces nothing loads nothing.
 `app/lib/analytics-browser.ts` starts `posthog-js` in the browser with exception autocapture on,
-autocapture and pageviews off, session recording off, all text masked, page addresses and search
-terms removed before sending, and person profiles only for identified people; `app/components/analytics.tsx` starts it from the root loader's answer, identifies the
-signed-in person by their internal id in `/app` and resets before sign-out.
-`app/entry.server.tsx` is the custom server entry that also reports an SSR loader, action or
-document crash through `app/lib/analytics.server.ts` (`posthog-node`). Nothing sent carries a
-name, an email address, an amount or a note; `docs/SPEC.md` lists the events and their
-properties.
+and everything else off: autocapture, pageviews, session recording, dead clicks, web vitals,
+heatmaps, surveys, product tours and chat integrations. It also turns external dependency
+loading off, so the SDK never fetches the scripts those features would need (`recorder.js`,
+`surveys.js`, `dead-clicks-autocapture.js` and the rest) from PostHog. All text is masked, page
+addresses and search terms are removed before sending, and person profiles are kept only for
+identified people; `app/components/analytics.tsx` starts it from the root loader's answer,
+identifies the signed-in person by their internal id in `/app` and resets before sign-out.
+`app/entry.server.tsx` is the custom server entry that also reports a real SSR fault — a thrown
+error, not a route error the app answered with a 4xx — through `app/lib/analytics.server.ts`
+(`posthog-node`). Nothing sent carries a name, an email address, an amount or a note;
+`docs/SPEC.md` lists the events and their properties.
 
 ## Commands
 

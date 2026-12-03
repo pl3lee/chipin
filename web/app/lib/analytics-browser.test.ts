@@ -40,7 +40,7 @@ describe("startAnalytics", () => {
     expect(instance.reset).not.toHaveBeenCalled()
   })
 
-  it("starts PostHog without autocapture, pageviews or session recording", async () => {
+  it("starts PostHog with events, identify and exceptions only", async () => {
     const client = await loadClient()
 
     client.startAnalytics(target)
@@ -50,10 +50,17 @@ describe("startAnalytics", () => {
       expect.objectContaining({
         api_host: "https://us.i.posthog.com",
         autocapture: false,
+        capture_dead_clicks: false,
         capture_exceptions: true,
         capture_pageleave: false,
         capture_pageview: false,
+        capture_performance: false,
+        disable_conversations: true,
+        disable_external_dependency_loading: true,
+        disable_product_tours: true,
         disable_session_recording: true,
+        disable_surveys: true,
+        enable_heatmaps: false,
         mask_all_element_attributes: true,
         mask_all_text: true,
         person_profiles: "identified_only",

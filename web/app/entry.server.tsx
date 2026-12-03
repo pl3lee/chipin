@@ -5,24 +5,33 @@ import { isbot } from "isbot"
 import type { RenderToPipeableStreamOptions } from "react-dom/server"
 import { renderToPipeableStream } from "react-dom/server"
 import type { AppLoadContext, EntryContext } from "react-router"
-import { ServerRouter } from "react-router"
+import { isRouteErrorResponse, ServerRouter } from "react-router"
 
 import { captureServerError } from "~/lib/analytics.server"
 
 export const streamTimeout = 5_000
 
+// isServerFault separates a crash from an answer the app owed the caller.
+// React Router sends every route error here, and a path that matches no route is
+// one of them: a bot asking for /wp-admin/install.php gets a 404, not a fault.
+const isServerFault = (error: unknown): boolean =>
+  !isRouteErrorResponse(error) || error.status >= 500
+
 // handleError logs an error thrown while the server renders a loader, an action
 // or the document, and reports it to PostHog. Exporting it replaces the
 // framework's own log, so the log stays here for servers with analytics off.
-// The report is fire-and-forget: the response is already being written, and a
-// slow PostHog must not delay it.
+// Two kinds of report stay out of both: a route error answered with a 4xx, which
+// is a normal answer that bot scans repeat all day, and an error left behind by a
+// caller that went away, which renders nothing. The report is fire-and-forget:
+// the response is already being written, and a slow PostHog must not delay it.
 export function handleError(
   error: unknown,
   { request }: { request: Request }
 ): void {
-  if (!request.signal.aborted) {
-    console.error(error)
+  if (!isServerFault(error) || request.signal.aborted) {
+    return
   }
+  console.error(error)
   void captureServerError(error, request)
 }
 

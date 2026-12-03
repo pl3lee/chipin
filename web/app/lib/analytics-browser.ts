@@ -54,10 +54,19 @@ export const startAnalytics = (target: AnalyticsTarget | null): void => {
         }
         return event
       },
+      capture_dead_clicks: false,
       capture_exceptions: true,
       capture_pageleave: false,
       capture_pageview: false,
+      capture_performance: false,
+      disable_conversations: true,
+      // The features above ship as separate PostHog scripts, and this app wants
+      // none of them: events, identify and exceptions only.
+      disable_external_dependency_loading: true,
+      disable_product_tours: true,
       disable_session_recording: true,
+      disable_surveys: true,
+      enable_heatmaps: false,
       mask_all_element_attributes: true,
       mask_all_text: true,
       person_profiles: "identified_only",

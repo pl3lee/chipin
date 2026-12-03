@@ -237,8 +237,11 @@ Unexpected server errors are reported as PostHog exceptions against the server's
 middleware catches, with the message and a stack trace. The recorder is a port in
 `internal/domain/analytics`; the API uses `internal/gateway/posthog` and flushes its queue on
 shutdown. The web app reports browser errors with `posthog-js` (no autocapture, no
-pageviews, no session recording, all text masked, page addresses and search terms removed
-before sending) and SSR errors with `posthog-node`; the mobile app reports unhandled JS errors
+pageviews, no session recording, no dead clicks, no web vitals, no heatmaps, no surveys,
+product tours or chat integrations, no PostHog extension scripts, all text masked, page
+addresses and search terms removed before sending) and real server faults with `posthog-node`
+— a route error the app answered with a 4xx, a route miss included, is not a fault and is
+neither logged nor reported; the mobile app reports unhandled JS errors
 and promise rejections with `posthog-react-native` (no session replay, no touch autocapture, no
 app lifecycle events).
 Both clients identify with the internal user id after sign-in and reset on sign-out. Analytics is
