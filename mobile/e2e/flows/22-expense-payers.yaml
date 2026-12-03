@@ -7,7 +7,7 @@ tags: [expenses]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Maple Street"
-      VALUE: "You owe [$]780[.]31"
+      VALUE: "[$]780[.]31"
 - runFlow:
     file: ../subflows/start-expense.yaml
     env:

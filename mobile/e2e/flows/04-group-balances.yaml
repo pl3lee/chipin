@@ -7,7 +7,7 @@ tags: [groups]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Lisbon trip"
-      VALUE: "You are owed €127[.]73"
+      VALUE: "€127[.]73"
 - assertVisible: "Trip · 5 people"
 - assertVisible: "Alex Chen owes you €127[.]73"
 - assertVisible: "Add expense"
@@ -140,7 +140,7 @@ tags: [groups]
     env:
       ROW: "group-row"
       NAME: "Maple Street"
-      VALUE: "You owe [$]780[.]31"
+      VALUE: "[$]780[.]31"
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000

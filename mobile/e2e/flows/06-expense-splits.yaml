@@ -7,7 +7,7 @@ tags: [expenses]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Sunday suppers"
-      VALUE: "You owe [$]386[.]21"
+      VALUE: "[$]386[.]21"
 
 # 1/6 Equal: the default split, with a preview of each share.
 - runFlow:

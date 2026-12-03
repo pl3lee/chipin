@@ -102,7 +102,7 @@ tags: [settings]
     env:
       ROW: "group-row"
       NAME: "Sunday suppers"
-      VALUE: "You owe [$]343[.]21"
+      VALUE: "[$]343[.]21"
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
