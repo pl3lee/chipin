@@ -21,8 +21,11 @@ fails.
 
 ## What the suite covers
 
-Android runs on each pull request and on each push to `main`. iOS runs only on request and
-is not verified green. The iOS column shows the flows written for both platforms.
+Android runs on a pull request, and on a push to `main`, only when the change touches the
+mobile app, the API, the harness or the pnpm workspace (`mobile/**`, `api/**`, `e2e/**`,
+`packages/**`, `patches/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, the
+workflow itself). A `workflow_dispatch` always runs it. iOS runs only on request and is not
+verified green. The iOS column shows the flows written for both platforms.
 
 `store/` holds a second flow that is not in this list: it walks the App Review ledger
 (`e2e/reset.sh -review`) and takes the five raw Google Play screenshots. Only a `workflow_dispatch` with `store_screenshots=true` starts it, and the
