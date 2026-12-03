@@ -171,7 +171,7 @@ The `fresh_native` input of the workflow compiles even when the key is known.
 
 `screen_tour=true` replaces the four flow shards with five screenshot legs, one
 per profile. Each leg starts its own emulator, clears the app's stored state, and
-walks every route the app has: the connect screen and the all three onboarding
+walks every route the app has: the connect screen and all three onboarding
 steps of a fresh install, the five tabs, a group, an empty group, the expense
 editor with its panels and pickers, an expense detail and its editor, the search
 results, settle-up, a friend, both join screens, the conversion screens, every
