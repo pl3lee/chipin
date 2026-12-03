@@ -66,6 +66,22 @@ Friends, Activity; a floating **+** adds an expense; account menu from the avata
 On a tablet the app keeps the phone layout inside a 640dp column down the middle of the screen and
 the tab bar stays a cluster under it, rather than stretching a phone column across the display.
 
+Mobile conventions, applied on every screen:
+
+- **Dates.** One compact shape in rows, pills and list headers: `Dec 3`, with the year only when
+  it is not the current one. One long shape in fields and summary lines: `December 3, 2026`.
+  `Today` and `Yesterday` are the only relative words, and they replace the date rather than
+  sitting beside it.
+- **Footers.** A fixed bar holds one primary button that takes the rest of the row and, when
+  needed, one ghost way out. Labels stay on one line; a label that no longer fits shortens with an
+  ellipsis instead of wrapping into the row below.
+- **Keyboard.** Edge-to-edge Android paints the keyboard over the window, so a screen pads by the
+  height the keyboard reports and a bottom bar lands on its top edge.
+- **Feedback.** A saved change and a failure use the same notice card (icon, soft background,
+  sentence). An alert is only for a decision the person has to make, such as **Undo** or
+  confirming a delete.
+- **Touch targets.** Every chip, pill, row action and icon button is at least 44dp tall.
+
 ### Landing `/` (signed out)
 
 One screen: headline ("Split costs with the people you live and travel with."), three short

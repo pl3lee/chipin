@@ -1,9 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import type { ReactNode } from "react"
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   useWindowDimensions,
@@ -11,6 +9,7 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import { useKeyboardHeight } from "@/components/keyboard"
 import { AppText } from "@/components/text"
 import { useTheme } from "@/theme/use-theme"
 
@@ -29,6 +28,13 @@ export function Sheet({
 }) {
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
+  const keyboardHeight = useKeyboardHeight()
+  // Leave the gesture bar and the keyboard their own room so the card never
+  // runs off the bottom edge of the screen.
+  const maxHeight = Math.max(
+    240,
+    Math.min(height * 0.85, height - keyboardHeight - 64)
+  )
 
   return (
     <Modal
@@ -50,19 +56,20 @@ export function Sheet({
           onPress={onClose}
           style={{ flex: 1 }}
         />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
+        <View style={{ paddingBottom: keyboardHeight }}>
           <SafeAreaView
             edges={["bottom"]}
             style={{
               alignSelf: "center",
               backgroundColor: colors.page,
               borderColor: colors.border,
+              borderBottomLeftRadius: 20,
+              borderBottomRightRadius: 20,
               borderTopLeftRadius: 20,
               borderTopRightRadius: 20,
               borderTopWidth: 1,
-              maxHeight: height * 0.85,
+              marginBottom: keyboardHeight > 0 ? 0 : 8,
+              maxHeight,
               maxWidth: SHEET_MAX_WIDTH,
               width: "100%",
             }}
@@ -109,7 +116,7 @@ export function Sheet({
               {children}
             </ScrollView>
           </SafeAreaView>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </Modal>
   )

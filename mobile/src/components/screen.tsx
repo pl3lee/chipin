@@ -1,13 +1,9 @@
 import type { ReactNode } from "react"
 import type { StyleProp, ViewStyle } from "react-native"
-import {
-  KeyboardAvoidingView,
-  RefreshControl,
-  ScrollView,
-  View,
-} from "react-native"
+import { RefreshControl, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
+import { useKeyboardHeight } from "@/components/keyboard"
 import { useTheme } from "@/theme/use-theme"
 
 // Long-form screens keep a readable measure on tablets instead of stretching a
@@ -43,15 +39,16 @@ export function Screen({
 }) {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
+  const keyboardHeight = useKeyboardHeight()
 
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      {/* Edge-to-edge Android no longer resizes the window for the keyboard, so
-          the padding behaviour keeps the focused field and the last row above it. */}
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      {/* Edge-to-edge Android paints the keyboard over the window, so the screen
+          pads by the height the keyboard reports instead of guessing a frame. */}
+      <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
@@ -82,7 +79,7 @@ export function Screen({
             {children}
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   )
 }

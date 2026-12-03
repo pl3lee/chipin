@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Pressable, useWindowDimensions, View } from "react-native"
+import { Pressable, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
@@ -18,6 +18,7 @@ import { successData } from "@/lib/api-response"
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"
+import { useLargeText, useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -33,10 +34,9 @@ const GroupRow = ({
   onPress: () => void
 }) => {
   const memberCount = group.members?.length ?? 0
-  const { fontScale, width } = useWindowDimensions()
   // A long balance next to a long name has no room on a narrow phone; it reads
   // under the name instead of squeezing the name into two broken words.
-  const stacked = width <= 380 || fontScale > 1.15
+  const stacked = useStackedRows()
 
   const balances =
     net.length === 0 ? (
@@ -79,7 +79,7 @@ const GroupRow = ({
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
-        alignItems: "center",
+        alignItems: stacked ? "flex-start" : "center",
         flexDirection: "row",
         gap: 12,
         minHeight: 64,
@@ -108,10 +108,9 @@ const GroupRow = ({
 export default function GroupsScreen() {
   const router = useRouter()
   const { colors } = useTheme()
-  const { fontScale } = useWindowDimensions()
   // Two half-width buttons leave "Join a group" two words at the largest text
   // size, so they stack instead.
-  const stackedActions = fontScale > 1.15
+  const stackedActions = useLargeText()
   const [showArchived, setShowArchived] = useState(false)
   const groupsQuery = useGetV1Groups({ include_archived: true })
   const balancesQuery = useGetV1Balances()

@@ -70,6 +70,7 @@ export default function StartScreen() {
       <ScrollView
         contentContainerStyle={{
           ...contentColumn,
+          flexGrow: 1,
           gap: 20,
           paddingBottom: 32,
           paddingHorizontal: 20,
@@ -78,27 +79,36 @@ export default function StartScreen() {
       >
         <FlowBack onPress={() => target({ kind: "back" })} />
 
-        <View style={{ gap: 8 }}>
-          <AppText variant="display">Start with something</AppText>
-          <AppText tone="muted">
-            Both take a minute. You can do the other one from the app at any
-            time.
-          </AppText>
-        </View>
+        <View
+          style={{
+            flexGrow: 1,
+            gap: 20,
+            justifyContent: "center",
+            paddingBottom: 24,
+          }}
+        >
+          <View style={{ gap: 8 }}>
+            <AppText variant="display">Start with something</AppText>
+            <AppText tone="muted">
+              Both take a minute. You can do the other one from the app at any
+              time.
+            </AppText>
+          </View>
 
-        <View style={{ gap: 10 }}>
-          {CHOICES.map((choice) => (
-            <ChoiceRow
-              body={choice.body}
-              icon={choice.icon}
-              key={choice.value}
-              label={choice.label}
-              onPress={() => choose(choice.value)}
-            />
-          ))}
-        </View>
+          <View style={{ gap: 10 }}>
+            {CHOICES.map((choice) => (
+              <ChoiceRow
+                body={choice.body}
+                icon={choice.icon}
+                key={choice.value}
+                label={choice.label}
+                onPress={() => choose(choice.value)}
+              />
+            ))}
+          </View>
 
-        <Button label="Skip" onPress={skip} variant="ghost" />
+          <Button label="Skip" onPress={skip} variant="ghost" />
+        </View>
       </ScrollView>
     </SafeAreaView>
   )

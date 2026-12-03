@@ -135,13 +135,12 @@ export function FriendFormSheet({
 
       {formError ? <ErrorNotice message={formError} /> : null}
 
-      <View style={{ flexDirection: "row", gap: 10 }}>
+      <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
         <Button
           disabled={saving}
           label="Cancel"
           onPress={close}
-          style={{ flex: 1 }}
-          variant="secondary"
+          variant="ghost"
         />
         <Button
           label={editing ? "Save details" : "Add friend"}

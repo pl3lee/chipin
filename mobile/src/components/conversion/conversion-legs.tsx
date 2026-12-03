@@ -48,9 +48,18 @@ export function ConversionLegs({
               <AppText tone="muted" variant="caption">
                 becomes
               </AppText>
+              {/* The tone follows the sign of the amount, never the direction of
+                the conversion, so a negative never reads as money owed to you. */}
               <Money
                 amountMinor={leg.to.amount_minor}
                 currency={leg.to.currency}
+                tone={
+                  leg.to.amount_minor > 0
+                    ? "owed"
+                    : leg.to.amount_minor < 0
+                      ? "owe"
+                      : "muted"
+                }
                 variant="small"
               />
             </View>

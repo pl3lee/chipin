@@ -4,7 +4,6 @@ import { useEffect, useMemo, useReducer, useState } from "react"
 import {
   Alert,
   BackHandler,
-  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,7 +13,9 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
+import { Chip } from "@/components/chip"
 import { ErrorNotice } from "@/components/error-notice"
+import { useKeyboardHeight } from "@/components/keyboard"
 import { contentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
 import {
@@ -46,10 +47,8 @@ import {
 import { displayName } from "@/lib/person"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
-
 import { AmountField } from "./amount-field"
 import { CategoryPicker, type EditorCategory } from "./category-picker"
-import { Chip } from "./chip"
 import { DateRow } from "./date-row"
 import { errorField, errorMessage } from "./editor-errors"
 import { PaidByPanel } from "./paid-by-panel"
@@ -81,6 +80,7 @@ export function ExpenseEditorForm({
 }) {
   const { colors, fonts } = useTheme()
   const insets = useSafeAreaInsets()
+  const keyboardHeight = useKeyboardHeight()
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
   const [withQuery, setWithQuery] = useState("")
@@ -359,7 +359,7 @@ export function ExpenseEditorForm({
       edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <View style={[{ flex: 1 }, contentColumn]}>
+      <View style={[{ flex: 1, paddingBottom: keyboardHeight }, contentColumn]}>
         <View
           style={{
             alignItems: "center",
@@ -393,7 +393,7 @@ export function ExpenseEditorForm({
           <View style={{ width: 56 }} />
         </View>
 
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <View style={{ flex: 1 }}>
           <ScrollView
             contentContainerStyle={{
               gap: 20,
@@ -665,7 +665,7 @@ export function ExpenseEditorForm({
               borderTopWidth: 1,
               flexDirection: "row",
               gap: 10,
-              paddingBottom: insets.bottom,
+              paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
               paddingHorizontal: 20,
               paddingTop: 12,
             }}
@@ -685,7 +685,7 @@ export function ExpenseEditorForm({
               style={{ flex: 1 }}
             />
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </SafeAreaView>
   )

@@ -68,10 +68,12 @@ export const formatDayLabel = (
     return "Yesterday"
   }
 
+  // One compact shape for every row, pill and section header: "Dec 3", with the
+  // year only when it is not the current one. Weekdays stay out of it so a date
+  // reads the same wherever it appears.
   return new Intl.DateTimeFormat("en-US", {
     day: "numeric",
     month: "short",
-    weekday: "short",
     ...(day.getFullYear() === today.getFullYear()
       ? {}
       : { year: "numeric" as const }),

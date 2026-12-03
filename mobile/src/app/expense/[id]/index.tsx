@@ -24,6 +24,7 @@ import { ReceiptSection } from "@/components/expense-detail/receipt-section"
 import { RecurrenceSection } from "@/components/expense-detail/recurrence-section"
 import { DetailSection } from "@/components/expense-detail/section"
 import { SharesSection } from "@/components/expense-detail/shares-section"
+import { useKeyboardHeight } from "@/components/keyboard"
 import { ContentColumn } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -51,6 +52,7 @@ export default function ExpenseDetailScreen() {
   const queryClient = useQueryClient()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
+  const keyboardHeight = useKeyboardHeight()
   const params = useLocalSearchParams<{ id: string }>()
   const expenseId = typeof params.id === "string" ? params.id : ""
 
@@ -352,7 +354,7 @@ export default function ExpenseDetailScreen() {
             style={{
               borderTopColor: colors.border,
               borderTopWidth: 1,
-              paddingBottom: insets.bottom,
+              paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
               paddingHorizontal: 20,
               paddingTop: 12,
             }}

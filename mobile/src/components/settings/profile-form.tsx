@@ -4,6 +4,7 @@ import { View } from "react-native"
 
 import { Button } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
+import { Notice } from "@/components/notice"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import { usePatchV1Me } from "@/generated/api/client"
@@ -25,7 +26,7 @@ export function ProfileForm({ me }: { me: MeResponseBody }) {
   const [nameError, setNameError] = useState<string | null>(null)
   const [message, setMessage] = useState<{
     text: string
-    tone: "muted" | "owe"
+    tone: "error" | "success"
   } | null>(null)
 
   const isDirty = profileIsDirty(
@@ -46,9 +47,9 @@ export function ProfileForm({ me }: { me: MeResponseBody }) {
         data: { default_currency: currency, name: name.trim() },
       })
       await queryClient.invalidateQueries()
-      setMessage({ text: "Profile updated.", tone: "muted" })
+      setMessage({ text: "Profile updated.", tone: "success" })
     } catch (caught) {
-      setMessage({ text: describeError(caught), tone: "owe" })
+      setMessage({ text: describeError(caught), tone: "error" })
     }
   }
 
@@ -94,11 +95,7 @@ export function ProfileForm({ me }: { me: MeResponseBody }) {
         </SettingsBlock>
       </SettingsGroup>
 
-      {message ? (
-        <AppText tone={message.tone} variant="small">
-          {message.text}
-        </AppText>
-      ) : null}
+      {message ? <Notice message={message.text} tone={message.tone} /> : null}
 
       <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
         <Button

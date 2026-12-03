@@ -33,7 +33,7 @@ export function Segmented<T extends string>({
               borderRadius: radii.pill,
               borderWidth: 1,
               justifyContent: "center",
-              minHeight: 40,
+              minHeight: 44,
               opacity: pressed ? 0.65 : 1,
               paddingHorizontal: 14,
             })}

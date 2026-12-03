@@ -43,6 +43,8 @@ export function Button({
         ? "owe"
         : "accent"
 
+  // The label takes one line: a button that wraps grows past the footer it sits
+  // in, so a long label shortens with an ellipsis instead.
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel ?? label}
@@ -71,7 +73,8 @@ export function Button({
         />
       ) : (
         <AppText
-          style={{ textAlign: "center" }}
+          numberOfLines={1}
+          style={{ flexShrink: 1, textAlign: "center" }}
           tone={textTone}
           variant="heading"
         >

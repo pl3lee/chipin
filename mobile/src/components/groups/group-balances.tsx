@@ -6,7 +6,8 @@ import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
-import { AppText, type TextTone } from "@/components/text"
+import { Notice } from "@/components/notice"
+import { AppText } from "@/components/text"
 import { usePostV1Reminders } from "@/generated/api/client"
 import type {
   ConvertedBalancesBody,
@@ -87,7 +88,7 @@ export function GroupBalances({
   const [remindingId, setRemindingId] = useState<string | null>(null)
   const [message, setMessage] = useState<{
     text: string
-    tone: TextTone
+    tone: "error" | "success"
   } | null>(null)
 
   const members = balances?.members ?? []
@@ -102,9 +103,9 @@ export function GroupBalances({
         data: { group_id: groupId, person_id: personId },
       })
       void queryClient.invalidateQueries()
-      setMessage({ text: `Reminder sent to ${name}.`, tone: "muted" })
+      setMessage({ text: `Reminder sent to ${name}.`, tone: "success" })
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setMessage({ text: groupErrorMessage(error), tone: "error" })
     } finally {
       setRemindingId(null)
     }
@@ -254,10 +255,11 @@ export function GroupBalances({
                             )
                           }}
                           style={({ pressed }) => ({
+                            justifyContent: "center",
+                            minHeight: 44,
                             opacity:
                               pressed || remindingId === debt.from.id ? 0.6 : 1,
                             paddingHorizontal: 8,
-                            paddingVertical: 6,
                           })}
                         >
                           <AppText tone="accent" variant="small">
@@ -276,9 +278,10 @@ export function GroupBalances({
                           borderColor: colors.border,
                           borderRadius: radii.control,
                           borderWidth: 1,
+                          justifyContent: "center",
+                          minHeight: 44,
                           opacity: pressed ? 0.6 : 1,
                           paddingHorizontal: 12,
-                          paddingVertical: 6,
                         })}
                       >
                         <AppText tone="accent" variant="small">
@@ -293,11 +296,7 @@ export function GroupBalances({
           })
         )}
 
-        {message ? (
-          <AppText tone={message.tone} variant="small">
-            {message.text}
-          </AppText>
-        ) : null}
+        {message ? <Notice message={message.text} tone={message.tone} /> : null}
       </View>
     </View>
   )

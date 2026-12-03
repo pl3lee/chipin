@@ -1,4 +1,4 @@
-import { Pressable, useWindowDimensions, View } from "react-native"
+import { Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
@@ -8,6 +8,8 @@ import type {
   MoneyBody,
   Person,
 } from "@/generated/api/model"
+
+import { useStackedRows } from "@/theme/layout"
 
 import { BalanceLabel } from "./balance-label"
 
@@ -24,8 +26,7 @@ export function PersonRow({
   onPress: () => void
   person: Person
 }) {
-  const { fontScale, width } = useWindowDimensions()
-  const stacked = width <= 380 || fontScale > 1.15
+  const stacked = useStackedRows()
 
   const amounts = (
     <View
@@ -59,7 +60,7 @@ export function PersonRow({
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
-        alignItems: "center",
+        alignItems: stacked ? "flex-start" : "center",
         flexDirection: "row",
         gap: 12,
         opacity: pressed ? 0.65 : 1,

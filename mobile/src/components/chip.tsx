@@ -36,7 +36,12 @@ export function Chip({
         paddingRight: onRemove ? 4 : 12,
       }}
     >
-      <AppText numberOfLines={1} style={{ flexShrink: 1 }} variant="small">
+      <AppText
+        numberOfLines={1}
+        style={{ flexShrink: 1 }}
+        tone={selected ? "accent" : "ink"}
+        variant="small"
+      >
         {label}
       </AppText>
       {onRemove ? (

@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Alert, Pressable, useWindowDimensions, View } from "react-native"
+import { Alert, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
@@ -33,6 +33,7 @@ import {
   homeSummary,
 } from "@/lib/home"
 import { pluralize } from "@/lib/plural"
+import { useLargeText } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -242,10 +243,9 @@ function PersonRow({
 export default function HomeScreen() {
   const router = useRouter()
   const [settledOpen, setSettledOpen] = useState(false)
-  const { fontScale } = useWindowDimensions()
   // Two half-width buttons leave "Add expense" two words at the largest text
   // size, so they stack instead.
-  const stackedActions = fontScale > 1.15
+  const stackedActions = useLargeText()
 
   const meQuery = useGetV1Me()
   const balancesQuery = useGetV1Balances()

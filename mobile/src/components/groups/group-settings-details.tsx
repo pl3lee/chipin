@@ -4,7 +4,8 @@ import { View } from "react-native"
 
 import { Button } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
-import { AppText, type TextTone } from "@/components/text"
+import { Notice } from "@/components/notice"
+import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import type { GroupBody } from "@/generated/api/model"
@@ -25,7 +26,7 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
   const [nameError, setNameError] = useState<string | null>(null)
   const [message, setMessage] = useState<{
     text: string
-    tone: TextTone
+    tone: "error" | "success"
   } | null>(null)
 
   const isDirty =
@@ -52,9 +53,9 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
         groupId: group.id,
       })
       void queryClient.invalidateQueries()
-      setMessage({ text: "Group updated.", tone: "muted" })
+      setMessage({ text: "Group updated.", tone: "success" })
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setMessage({ text: groupErrorMessage(error), tone: "error" })
     }
   }
 
@@ -93,11 +94,7 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
         value={currency}
       />
 
-      {message ? (
-        <AppText tone={message.tone} variant="small">
-          {message.text}
-        </AppText>
-      ) : null}
+      {message ? <Notice message={message.text} tone={message.tone} /> : null}
 
       <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
         <Button

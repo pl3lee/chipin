@@ -7,6 +7,7 @@ import { Platform, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
+import { Chip } from "@/components/chip"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -37,6 +38,7 @@ import {
   suggestionPhrase,
   validatePaymentDraft,
 } from "@/lib/settle-up"
+import { useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -49,14 +51,6 @@ const withPinned = (
   pinned
     ? [pinned, ...people.filter((person) => person.id !== pinned.id)]
     : [...people]
-
-const dateChipStyle = {
-  borderRadius: radii.pill,
-  borderWidth: 1,
-  justifyContent: "center" as const,
-  minHeight: 44,
-  paddingHorizontal: 14,
-}
 
 const suggestionParams = (groupId: string | null, personId: string | null) =>
   groupId === null && personId === null
@@ -141,6 +135,7 @@ function SettleUpForm({
 }) {
   const queryClient = useQueryClient()
   const { colors, fonts } = useTheme()
+  const stacked = useStackedRows()
   const payer = payment?.payers?.[0]?.person
   const receiver = payment?.shares?.[0]?.person
   const meQuery = useGetV1Me()
@@ -396,8 +391,14 @@ function SettleUpForm({
 
       {formVisible ? (
         <View style={{ gap: 14 }}>
+          {/* On a phone column, or at big text, two name selects cannot share a
+              row without cutting the name, so they stack with the arrow down. */}
           <View
-            style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}
+            style={{
+              alignItems: stacked ? "stretch" : "flex-end",
+              flexDirection: stacked ? "column" : "row",
+              gap: 8,
+            }}
           >
             <PersonField
               disabledId={toId}
@@ -409,9 +410,9 @@ function SettleUpForm({
             />
             <Ionicons
               color={colors.muted}
-              name="arrow-forward"
+              name={stacked ? "arrow-down" : "arrow-forward"}
               size={16}
-              style={{ marginBottom: 17 }}
+              style={stacked ? { alignSelf: "center" } : { marginBottom: 17 }}
             />
             <PersonField
               disabledId={fromId}
@@ -524,31 +525,18 @@ function SettleUpForm({
                 </Pressable>
               )}
             </View>
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {[
                 { label: "Today", value: todayISO() },
                 { label: "Yesterday", value: offsetDateISO(-1) },
-              ].map((option) => {
-                const active = date === option.value
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    key={option.label}
-                    onPress={() => setDate(option.value)}
-                    style={({ pressed }) => ({
-                      ...dateChipStyle,
-                      backgroundColor: active ? colors.cardAlt : "transparent",
-                      borderColor: active ? colors.border : "transparent",
-                      opacity: pressed ? 0.65 : 1,
-                    })}
-                  >
-                    <AppText tone={active ? "ink" : "muted"} variant="small">
-                      {option.label}
-                    </AppText>
-                  </Pressable>
-                )
-              })}
+              ].map((option) => (
+                <Chip
+                  key={option.label}
+                  label={option.label}
+                  onPress={() => setDate(option.value)}
+                  selected={date === option.value}
+                />
+              ))}
             </View>
             {pickerOpen && Platform.OS === "android" ? (
               <DateTimePicker
@@ -569,13 +557,14 @@ function SettleUpForm({
 
           {error ? <ErrorNotice message={error} /> : null}
 
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          {/* The editor footer shape: a ghost way out and one primary that owns
+              the rest of the row, so a long label never wraps. */}
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
             <Button
               disabled={saving}
               label="Cancel"
               onPress={onClose}
-              style={{ flex: 1 }}
-              variant="secondary"
+              variant="ghost"
             />
             <Button
               disabled={!canSubmit}
