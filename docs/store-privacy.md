@@ -2,16 +2,17 @@
 
 The answers App Store Connect and the Google Play Console need before ChipIn can be listed:
 Apple's **App Privacy** questionnaire and Google Play's **Data safety** form. Every answer below
-was read out of this repository on 2026-12-01 and names where it comes from. They must match the
+was read out of this repository on 2026-12-03 and names where it comes from. They must match the
 public policy at `/privacy` ([web/app/features/legal/privacy-policy.tsx](../web/app/features/legal/privacy-policy.tsx));
 change both in the same pull request.
 
 Two answers are the same for every row:
 
-- **Used for tracking: no.** There is no advertising or analytics SDK in the web app
-  (`web/package.json`) or the mobile app (`mobile/package.json`), no tracking script in
-  `web/app/root.tsx`, and no analytics module under `web/app` or `mobile/src`. Nothing is shared
-  with a data broker.
+- **Used for tracking: no.** The web app uses `posthog-js` and `posthog-node`, and the mobile app
+  uses `posthog-react-native` (`web/package.json`, `mobile/package.json`), but only for error
+  tracking and the four product events in [issue #51](https://github.com/pl3lee/chipin/issues/51):
+  no advertising identifier, no cross-app or cross-site tracking, no session replay and no
+  autocapture. Nothing is shared with a data broker.
 - **Not sold.**
 
 ## What the code writes down
@@ -47,14 +48,15 @@ Answer "yes, we collect" only for these; everything else in the questionnaire is
 | User Content → Photos or Videos (receipt images) | Yes | Yes | No | App Functionality |
 | User Content → Other User Content (expenses, payments, notes, comments, PDF receipts, imported CSV) | Yes | Yes | No | App Functionality |
 | Identifiers → User ID (account ID, the Google or Apple subject in `sign_in_identities`, API key prefix) | Yes | Yes | No | App Functionality |
-| Usage Data → Product Interaction (the API request log) | Yes | Yes | No | App Functionality, Security |
-| Diagnostics → Other Diagnostic Data (IP address, client and user-agent strings, timings, status codes) | Yes | Yes | No | App Functionality, Security (rate limits and abuse) |
+| Usage Data → Product Interaction (the API request log, and the four PostHog events) | Yes | Yes | No | App Functionality, Analytics, Security |
+| Diagnostics → Crash Data (a server error, a failed page load, an unhandled error or promise rejection in the app, as a PostHog exception) | Yes | Yes | No | App Functionality, Analytics |
+| Diagnostics → Other Diagnostic Data (IP address, client and user-agent strings, timings, status codes; the app version, operating system and device type in a PostHog report) | Yes | Yes | No | App Functionality, Analytics, Security (rate limits and abuse) |
 
 Everything else is **not collected**: Health & Fitness, Financial Info (no card, bank account or
 purchase is ever asked for — `docs/UX.md` and `docs/SPEC.md` have no payment integration, and
 ChipIn moves no money), Location, Sensitive Info, Contacts (the phone's address book is never
 read), Browsing History, Search History (in-app search is a filter over the ledger and is not
-stored), Purchases, Device ID, Advertising Data, Crash Data, Performance Data.
+stored), Purchases, Device ID, Advertising Data, Performance Data.
 
 Notes for the reviewer:
 
@@ -83,23 +85,29 @@ Notes for the reviewer:
 | Messages → Other in-app messages (comments on expenses) | Yes | No | No | Optional | App functionality |
 | Photos and videos → Photos (receipt images) | Yes | No | No | Optional | App functionality |
 | Files and docs (PDF receipts, imported CSV) | Yes | No | No | Optional | App functionality |
-| App activity → App interactions (the API request log) | Yes | No | No | Required | App functionality, Fraud prevention and security |
+| App activity → App interactions (the API request log, and the four PostHog events) | Yes | No | No | Required | App functionality, Analytics, Fraud prevention and security |
 | App activity → Other user-generated content (expenses, payments, notes, group names) | Yes | No | No | Required | App functionality |
+| App info and performance → Crash logs (a server error, a failed page load, an unhandled error or promise rejection in the app, as a PostHog exception) | Yes | No | No | Required | App functionality, Analytics |
+| App info and performance → Diagnostics (the app version, operating system and device type in a PostHog report) | Yes | No | No | Required | App functionality, Analytics |
+| Device or other IDs → Device or other IDs (the pseudonymous ChipIn user ID a PostHog report is linked to) | Yes | No | No | Required | App functionality, Analytics |
 
 Everything else is **not collected**: Financial info, Health and fitness, Location, Contacts,
-Calendar, Web browsing, App info and performance (no crash or performance SDK), Device or other
-IDs (no advertising ID, no device identifier), Audio files, SMS.
+Calendar, Web browsing, Advertising ID (no advertising identifier), Audio files, SMS.
 
 The "App interactions" row exists because the API logs every request as part of running the
-service (`api/internal/api/logging.go`). It is not used for analytics or advertising: there is no
-analytics SDK in either client, and the logs are not sent to a third party.
+service (`api/internal/api/logging.go`). The "Crash logs", "Diagnostics" and "Device or other
+IDs" rows are the PostHog reports ChipIn sends when the server it is connected to announces a
+PostHog project: four product events and error/crash reports, named by the internal user ID, with
+no name, email address, amount, currency, note, receipt or free text. PostHog is a service
+provider that processes them for us; it is not used for advertising or profiling, and a
+self-hosted server that sets no `POSTHOG_PROJECT_TOKEN` sends nothing.
 
 ### Form answers
 
 | Question | Answer |
 | --- | --- |
 | Does your app collect or share any of the required user data types? | Yes |
-| Is any collected data shared with third parties? | No. Google and Apple only authenticate the sign-in; the exchange-rate services receive currency codes and nothing else (`api/internal/config/config.go:141`, `:92`); DigitalOcean and Cloudflare process the data for us and are not allowed to use it for themselves. |
+| Is any collected data shared with third parties? | No. Google and Apple only authenticate the sign-in; the exchange-rate services receive currency codes and nothing else (`api/internal/config/config.go:141`, `:92`); PostHog (United States) processes the analytics and crash reports described above; DigitalOcean and Cloudflare process the data for us. None of them is allowed to use it for themselves. |
 | Is all collected data encrypted in transit? | Yes. The site is HTTPS-only: `getchipin.app` is a `.app` domain, which is on the HSTS preload list; Cloudflare terminates TLS, Caddy serves the origin (`deploy/Caddyfile`), and the session cookie is `Secure` in production (`web/app/lib/env.server.ts:35`, `deploy/.env.web.example:10`). |
 | Do you provide a way for users to request that their data be deleted? | Yes, in the app (Settings → Delete account) and on the web at https://getchipin.app/delete-account |
 | Deletion request URL for the Play listing | `https://getchipin.app/delete-account` |
@@ -120,9 +128,15 @@ analytics SDK in either client, and the logs are not sent to a third party.
   `agent_registrations` in `api/migrations/00001_init.sql:33`.
 - Exchange-rate providers: `FX_BASE_URL` and `FX_FALLBACK_BASE_URL` in
   `api/internal/config/config.go:141`, `:92`.
-- No analytics or ad SDKs: `web/package.json`, `mobile/package.json`, `web/app/root.tsx`,
-  `mobile/app.config.ts`, and `grep -riE 'posthog|mixpanel|segment|sentry|amplitude|gtag|firebase|analytics|telemetry|umami|plausible' web/app mobile/src`
-  (no matches).
+- PostHog error tracking and product analytics, the only analytics SDKs: `api/internal/gateway/posthog`,
+  `api/internal/domain/analytics`, `web/app/lib/analytics-browser.ts`, `web/app/lib/analytics.server.ts`,
+  `web/app/entry.server.tsx` (`handleError`), `mobile/src/analytics`; the switch is
+  `POSTHOG_PROJECT_TOKEN` in `api/internal/config/config.go`, announced by `GET /v1/server` and
+  `/auth/mobile/discovery`, and `docs/SPEC.md` lists every event and property.
+- No advertising SDK, no session replay and no autocapture: `web/app/lib/analytics-browser.ts` sets
+  `autocapture: false`, `disable_session_recording: true` and `mask_all_text: true`;
+  `mobile/src/analytics/client.ts` sets `enableSessionReplay: false` and the RN provider's touch
+  autocapture stays off.
 - In-app links to the policy: `mobile/src/components/settings/about-section.tsx`,
   `mobile/src/lib/legal-links.ts`, `web/app/features/legal/legal-links.tsx`.
 - Deletion: issue #25; the policy and the support page describe it as it will behave, and both
@@ -131,7 +145,7 @@ analytics SDK in either client, and the logs are not sent to a third party.
 ## Keeping the answers in step
 
 Re-read this file when a migration adds a table or column, when a dependency is added to either
-client (any analytics, crash reporting or advertising SDK changes the "no tracking" answer), when
+client (an advertising SDK or cross-app tracking would change the "no tracking" answer), when
 the deletion flow from issue #25 lands, or when the database moves away from DigitalOcean Toronto
 or the proxy away from Cloudflare.
 

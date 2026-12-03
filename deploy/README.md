@@ -128,6 +128,8 @@ cp .env.web.example .env.web
 | `LOCAL_AUTH_BYPASS` | `false` (must stay false when `APP_ENV=production`) |
 | `E2E_AUTH_SECRET` | empty (only for end-to-end tests) |
 | `OTEL_ENABLED` | `false` |
+| `POSTHOG_PROJECT_TOKEN` | empty, or your PostHog project's public client key (`phc_…`). Empty keeps error tracking and product analytics off and the API sends nothing; see below |
+| `POSTHOG_HOST` | `https://us.i.posthog.com` (the US Cloud ingestion host); a self-hosted PostHog sets its own |
 
 `.env.web` (read by the web app):
 
@@ -150,6 +152,21 @@ so the proxy can pass whatever host it likes. If you serve plain HTTP on the
 host port instead of through a tunnel, set `PUBLIC_APP_ORIGIN`, the three
 `GOOGLE_*` URLs to `http://<host>:<HTTP_PORT>` and
 `SESSION_COOKIE_SECURE=false`, or the browser will drop the session cookie.
+
+### Error tracking and analytics with PostHog
+
+ChipIn can send unexpected server errors, browser and app crashes, and four usage events
+(`signed_up`, `group_created`, `expense_added`, `settle_up_recorded`) to a PostHog project.
+Set `POSTHOG_PROJECT_TOKEN` in `deploy/.env.api` to turn it on for the whole instance: the API
+reports, and it announces the same project to the web app and the mobile app through
+`/v1/server`, so all three land in one project. Leave it empty (the default) and nothing is
+sent: a self-hosted server, a local run and the test suites have analytics off.
+
+The token is a public client key, not a secret; it can only ingest events. Do not commit it to
+this repository — set it on the server. Nothing the API, the web app or the mobile app sends
+carries an email address, a name, an amount, a note or a receipt. The event list and their
+properties are in [`docs/SPEC.md`](../docs/SPEC.md#product-analytics-and-error-tracking); what
+the mobile app collects is in [`docs/store-privacy.md`](../docs/store-privacy.md).
 
 ## 3. Start it
 
