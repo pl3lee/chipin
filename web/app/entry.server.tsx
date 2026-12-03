@@ -11,13 +11,18 @@ import { captureServerError } from "~/lib/analytics.server"
 
 export const streamTimeout = 5_000
 
-// handleError reports an error thrown while the server renders a loader, an
-// action or the document. It is fire-and-forget: the response is already being
-// written, and a slow PostHog must not delay it.
+// handleError logs an error thrown while the server renders a loader, an action
+// or the document, and reports it to PostHog. Exporting it replaces the
+// framework's own log, so the log stays here for servers with analytics off.
+// The report is fire-and-forget: the response is already being written, and a
+// slow PostHog must not delay it.
 export function handleError(
   error: unknown,
   { request }: { request: Request }
 ): void {
+  if (!request.signal.aborted) {
+    console.error(error)
+  }
   void captureServerError(error, request)
 }
 
