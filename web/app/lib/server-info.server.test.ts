@@ -9,14 +9,13 @@ const jsonResponse = (body: unknown, status = 200) =>
   })
 
 const stubFetch = (response: Response | Error) => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(() =>
-      response instanceof Error
-        ? Promise.reject(response)
-        : Promise.resolve(response)
-    )
+  const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+    response instanceof Error
+      ? Promise.reject(response)
+      : Promise.resolve(response)
   )
+  vi.stubGlobal("fetch", fetchMock)
+  return fetchMock
 }
 
 afterEach(() => {
@@ -100,5 +99,15 @@ describe("readServerInfo", () => {
     stubFetch(new Error("connection refused"))
 
     expect((await readServerInfo()).authProviders).toEqual(["google"])
+  })
+
+  it("gives the lookup a deadline so a stalled API cannot block a page", async () => {
+    const fetchMock = stubFetch(new Error("connection refused"))
+
+    await readServerInfo()
+
+    const init = fetchMock.mock.calls[0]?.[1]
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/v1\/server$/)
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
   })
 })

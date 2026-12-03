@@ -80,10 +80,16 @@ const parseServerInfo = (data: unknown): ServerInfo | null => {
   }
 }
 
+// The root loader asks for this on every document, including the public policy
+// pages, so a stalled API must not hold a page hostage: past the deadline the
+// answer is the fallback, with analytics off and Google as the only provider.
+const SERVER_INFO_TIMEOUT_MS = 3000
+
 export const readServerInfo = async (): Promise<ServerInfo> => {
   try {
     const response = await fetch(`${env.apiOrigin}/v1/server`, {
       headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(SERVER_INFO_TIMEOUT_MS),
     })
     if (!response.ok) {
       return FALLBACK_SERVER_INFO
