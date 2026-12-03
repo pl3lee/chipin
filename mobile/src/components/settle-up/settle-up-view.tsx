@@ -11,6 +11,7 @@ import { Chip } from "@/components/chip"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
+import { useScrollToFocused } from "@/components/keyboard"
 import { Money } from "@/components/money"
 import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
@@ -136,6 +137,7 @@ function SettleUpForm({
   const queryClient = useQueryClient()
   const { colors, fonts } = useTheme()
   const stacked = useStackedRows()
+  const { remember, revealOnFocus, scrollRef } = useScrollToFocused()
   const payer = payment?.payers?.[0]?.person
   const receiver = payment?.shares?.[0]?.person
   const meQuery = useGetV1Me()
@@ -291,6 +293,7 @@ function SettleUpForm({
         friendsQuery.isFetching ||
         groupsQuery.isFetching
       }
+      scrollRef={scrollRef}
     >
       <ScreenHeader
         onBack={onClose}
@@ -425,6 +428,7 @@ function SettleUpForm({
           </View>
 
           <View
+            onLayout={remember("amount")}
             style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}
           >
             <TextField
@@ -434,6 +438,7 @@ function SettleUpForm({
                 setAmount(value)
                 setError(null)
               }}
+              onFocus={revealOnFocus("amount")}
               placeholder="0.00"
               style={{ flex: 1 }}
               value={amount}
@@ -548,12 +553,15 @@ function SettleUpForm({
             ) : null}
           </View>
 
-          <TextField
-            label="Note (optional)"
-            onChangeText={setNotes}
-            placeholder="Thanks"
-            value={notes}
-          />
+          <View onLayout={remember("note")}>
+            <TextField
+              label="Note (optional)"
+              onChangeText={setNotes}
+              onFocus={revealOnFocus("note")}
+              placeholder="Thanks"
+              value={notes}
+            />
+          </View>
 
           {error ? <ErrorNotice message={error} /> : null}
           {/* The editor footer shape: a ghost way out and one primary that owns

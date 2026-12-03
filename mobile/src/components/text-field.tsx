@@ -24,6 +24,7 @@ export function TextField({
   label,
   maxLength,
   onChangeText,
+  onFocus,
   onSubmitEditing,
   placeholder,
   returnKeyType,
@@ -46,6 +47,7 @@ export function TextField({
   label: string
   maxLength?: number
   onChangeText: (value: string) => void
+  onFocus?: () => void
   onSubmitEditing?: () => void
   placeholder?: string
   returnKeyType?: "done" | "go" | "next" | "search"
@@ -86,6 +88,7 @@ export function TextField({
           keyboardType={keyboardType}
           maxLength={maxLength}
           onChangeText={onChangeText}
+          onFocus={onFocus}
           onSubmitEditing={onSubmitEditing}
           placeholder={placeholder}
           placeholderTextColor={colors.muted}

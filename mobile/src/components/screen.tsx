@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ComponentRef, ReactNode, RefObject } from "react"
 import type { StyleProp, ViewStyle } from "react-native"
 import { RefreshControl, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
@@ -31,11 +31,14 @@ export function Screen({
   contentStyle,
   onRefresh,
   refreshing = false,
+  scrollRef,
 }: {
   children: ReactNode
   contentStyle?: StyleProp<ViewStyle>
   onRefresh?: () => void
   refreshing?: boolean
+  // A form can pass its own scroll handle to bring a focused field into view.
+  scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>
 }) {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
@@ -52,6 +55,7 @@ export function Screen({
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
+          ref={scrollRef}
           style={{ flex: 1 }}
           refreshControl={
             onRefresh ? (
