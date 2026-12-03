@@ -37,6 +37,7 @@ describe("readServerInfo", () => {
     const serverInfo = await readServerInfo()
 
     expect(serverInfo).toEqual({
+      analytics: null,
       authProviders: ["google", "apple", "review"],
       service: "chipin",
       signupMode: "invited",
@@ -66,9 +67,32 @@ describe("readServerInfo", () => {
     stubFetch(jsonResponse({ detail: "not found" }, 404))
 
     expect(await readServerInfo()).toEqual({
+      analytics: null,
       authProviders: ["google"],
       service: "chipin",
       signupMode: "open",
+    })
+  })
+
+  it("reads the analytics target the server announces", async () => {
+    stubFetch(
+      jsonResponse({
+        analytics: {
+          posthog_host: "https://us.i.posthog.com",
+          posthog_token: "phc_example",
+        },
+        api_version: 1,
+        auth_providers: ["google"],
+        service: "chipin",
+        signup_mode: "open",
+      })
+    )
+
+    const serverInfo = await readServerInfo()
+
+    expect(serverInfo.analytics).toEqual({
+      posthogHost: "https://us.i.posthog.com",
+      posthogToken: "phc_example",
     })
   })
 

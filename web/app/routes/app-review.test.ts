@@ -21,6 +21,7 @@ import { setSessionToken } from "~/lib/session.server"
 const origin = "http://localhost:5179"
 
 const serverInfo = (authProviders: ("apple" | "google" | "review")[]) => ({
+  analytics: null,
   authProviders,
   service: "chipin" as const,
   signupMode: "open" as const,

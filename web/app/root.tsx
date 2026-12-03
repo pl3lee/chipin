@@ -8,12 +8,19 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLoaderData,
 } from "react-router"
 
 import type { Route } from "./+types/root"
+import { AnalyticsBoot } from "./components/analytics"
 import { Toaster } from "./components/ui/sonner"
 import { TooltipProvider } from "./components/ui/tooltip"
+import { readServerInfo } from "./lib/server-info.server"
 import "./app.css"
+
+export const loader = async () => ({
+  analytics: (await readServerInfo()).analytics,
+})
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
@@ -65,8 +72,11 @@ function AppProviders({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  const { analytics } = useLoaderData<typeof loader>()
+
   return (
     <AppProviders>
+      <AnalyticsBoot analytics={analytics} />
       <Outlet />
     </AppProviders>
   )

@@ -115,11 +115,50 @@ export function PrivacyPolicy() {
         </LegalList>
       </LegalSection>
 
+      <LegalSection title="Analytics and crash reports">
+        <p>
+          We use PostHog (hosted in the United States) to fix errors and to
+          understand which parts of ChipIn people use. When it is on, the API,
+          the web app and the mobile app send:
+        </p>
+        <LegalList>
+          <li>
+            <strong className="font-medium">Error and crash reports,</strong>{" "}
+            with the message and stack trace, for a server error, a failed page
+            load and an unhandled error or promise rejection in the app.
+          </li>
+          <li>
+            <strong className="font-medium">Four usage events:</strong> signing
+            up, creating a group, adding an expense and recording a payment.
+          </li>
+          <li>
+            <strong className="font-medium">Device and app details:</strong> the
+            app version, the operating system, and the type of browser or phone.
+          </li>
+          <li>
+            <strong className="font-medium">A pseudonymous user ID:</strong> the
+            internal ID of your ChipIn account, used to tell repeat errors and
+            events apart. It is not your name, your email address or a device
+            advertising ID.
+          </li>
+        </LegalList>
+        <p>
+          These reports never include names, email addresses, expense amounts,
+          currencies, notes, receipts or anything else you type. ChipIn does not
+          record your session, does not autocapture the screens you touch or
+          read, and never uses this data for advertising, profiling or tracking
+          you across other apps or sites. Analytics is on only when the server
+          you use provides a PostHog project key, and self-hosted servers send
+          nothing: the app asks the server it is connected to, and does nothing
+          when the answer is no analytics.
+        </p>
+      </LegalSection>
+
       <LegalSection title="What we do not do">
         <p>
           No advertising. No selling or renting data. No tracking pixels, no
-          analytics or crash-reporting SDKs, and no profiling. Nothing in the
-          web app or the mobile app reports your behaviour to anyone.
+          session recording, no device advertising ID and no profiling. Nothing
+          we collect is shared with a data broker.
         </p>
       </LegalSection>
 
@@ -136,6 +175,10 @@ export function PrivacyPolicy() {
             Frankfurter (api.frankfurter.dev) and the fawazahmed0 currency API —
             answer our rate requests. They receive currency codes only, never
             anything about you.
+          </li>
+          <li>
+            <strong className="font-medium">PostHog</strong> (United States)
+            answers our error and usage reports as described above.
           </li>
           <li>
             <strong className="font-medium">DigitalOcean</strong> hosts the

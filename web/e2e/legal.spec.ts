@@ -28,7 +28,7 @@ test.describe("legal pages", () => {
         page.getByRole("heading", { level: 1, name: legal.heading })
       ).toBeVisible()
       await expect(
-        page.getByText("Last updated: November 29, 2026")
+        page.getByText("Last updated: December 3, 2026")
       ).toBeVisible()
       await expect(page.getByRole("button", { name: /^Account:/ })).toHaveCount(
         0
@@ -38,6 +38,20 @@ test.describe("legal pages", () => {
       expect(response.status()).toBe(200)
       expect(await response.text()).toContain(legal.heading)
     }
+  })
+
+  test("names PostHog and what it receives in the privacy policy", async ({
+    page,
+  }) => {
+    await page.goto("/privacy")
+
+    await expect(
+      page.getByRole("heading", { name: "Analytics and crash reports" })
+    ).toBeVisible()
+    await expect(page.getByText(/We use PostHog/)).toBeVisible()
+    await expect(
+      page.getByText(/self-hosted servers send\s+nothing/)
+    ).toBeVisible()
   })
 
   test("links each policy page from the footer and from Settings", async ({

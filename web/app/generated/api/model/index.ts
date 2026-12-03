@@ -15,6 +15,7 @@ export * from './activityBodyGroupId';
 export * from './activityPayloadBody';
 export * from './activityPayloadBodyChangedFields';
 export * from './addFriendRequestBody';
+export * from './analyticsBody';
 export * from './appleMobileSignInRequestBody';
 export * from './appleMobileSignInResponseBody';
 export * from './appleSignInMethodConnectRequestBody';

@@ -5,6 +5,7 @@ import { type AuthProvider, readServerInfo } from "~/lib/server-info.server"
 type SignupMode = SignupResponseBody["mode"]
 
 type DiscoveryBody = {
+  analytics: { host: string; token: string } | null
   authProviders: AuthProvider[]
   service: "chipin"
   signIn: "google" | "local-bypass"
@@ -35,6 +36,13 @@ export const loader = async () => {
   ])
 
   const body: DiscoveryBody = {
+    analytics:
+      serverInfo.analytics === null
+        ? null
+        : {
+            host: serverInfo.analytics.posthogHost,
+            token: serverInfo.analytics.posthogToken,
+          },
     authProviders: serverInfo.authProviders,
     service: "chipin",
     signIn: env.localAuthBypass ? "local-bypass" : "google",

@@ -30,6 +30,10 @@ import {
   useLocation,
 } from "react-router"
 
+import {
+  AnalyticsIdentify,
+  forgetPersonAnalytics,
+} from "~/components/analytics"
 import { PersonAvatar } from "~/components/person-avatar"
 import { ShortcutsDialog } from "~/components/shortcuts-dialog"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -228,7 +232,13 @@ function AccountMenu({
         <Form action="/auth/logout" method="post">
           <DropdownMenuItem
             nativeButton
-            render={<button className="w-full text-left" type="submit" />}
+            render={
+              <button
+                className="w-full text-left"
+                onClick={forgetPersonAnalytics}
+                type="submit"
+              />
+            }
           >
             <LogOut />
             Sign out
@@ -483,6 +493,7 @@ export default function AppLayout() {
 
   return (
     <AppShell shell={shell}>
+      <AnalyticsIdentify personId={me.id} />
       <Outlet context={{ shell } satisfies AppShellContext} />
     </AppShell>
   )

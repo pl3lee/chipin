@@ -73,6 +73,19 @@ receive the handoff code.
 | `/schemas/*` | `routes/schemas.proxy.ts` — proxies the JSON schemas |
 | `/mcp`, `/mcp/*` | `routes/mcp.proxy.ts` / `mcp-splat.proxy.ts` — proxies the MCP endpoint |
 
+## Analytics and crash reports
+
+The web app reports to PostHog only when the API it proxies announces a project in
+`GET /v1/server` (`analytics`); a self-hosted server that announces nothing loads nothing.
+`app/lib/analytics-browser.ts` starts `posthog-js` in the browser with exception autocapture on,
+autocapture off, session recording off, all text masked and person profiles only for identified
+people; `app/components/analytics.tsx` starts it from the root loader's answer, identifies the
+signed-in person by their internal id in `/app` and resets before sign-out.
+`app/entry.server.tsx` is the custom server entry that also reports an SSR loader, action or
+document crash through `app/lib/analytics.server.ts` (`posthog-node`). Nothing sent carries a
+name, an email address, an amount or a note; `docs/SPEC.md` lists the events and their
+properties.
+
 ## Commands
 
 ```bash

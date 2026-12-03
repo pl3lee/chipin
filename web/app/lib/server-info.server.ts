@@ -1,20 +1,44 @@
+import type { AnalyticsTarget } from "~/lib/analytics"
 import { env } from "~/lib/env.server"
 
 // AuthProvider is a sign-in method this server offers, from GET /v1/server.
 export type AuthProvider = "apple" | "google" | "review"
 
 export type ServerInfo = {
+  analytics: AnalyticsTarget | null
   authProviders: AuthProvider[]
   service: "chipin"
   signupMode: "invited" | "open"
 }
 
 // An older API without /v1/server still signs people in with Google, so that is
-// the only provider a failed lookup claims.
+// the only provider and the only analytics target a failed lookup claims: none.
 const FALLBACK_SERVER_INFO: ServerInfo = {
+  analytics: null,
   authProviders: ["google"],
   service: "chipin",
   signupMode: "open",
+}
+
+const parseAnalytics = (value: unknown): AnalyticsTarget | null => {
+  if (typeof value !== "object" || value === null) {
+    return null
+  }
+
+  const record = value as { posthog_host?: unknown; posthog_token?: unknown }
+  if (
+    typeof record.posthog_host !== "string" ||
+    record.posthog_host === "" ||
+    typeof record.posthog_token !== "string" ||
+    record.posthog_token === ""
+  ) {
+    return null
+  }
+
+  return {
+    posthogHost: record.posthog_host,
+    posthogToken: record.posthog_token,
+  }
 }
 
 const authProvider = (value: string): AuthProvider | null => {
@@ -31,6 +55,7 @@ const parseServerInfo = (data: unknown): ServerInfo | null => {
   }
 
   const record = data as {
+    analytics?: unknown
     auth_providers?: unknown
     service?: unknown
     signup_mode?: unknown
@@ -48,6 +73,7 @@ const parseServerInfo = (data: unknown): ServerInfo | null => {
   )
 
   return {
+    analytics: parseAnalytics(record.analytics),
     authProviders,
     service: "chipin",
     signupMode: record.signup_mode === "invited" ? "invited" : "open",

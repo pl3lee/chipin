@@ -4,7 +4,7 @@ import { Link } from "react-router"
 
 import { LegalLinks } from "./legal-links"
 
-export const legalUpdated = "November 29, 2026"
+export const legalUpdated = "December 3, 2026"
 
 export const legalLinkClassName =
   "rounded-sm underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
