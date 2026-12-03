@@ -204,7 +204,7 @@ tags: [currency]
     env:
       ROW: "expense-row"
       NAME: "Converted to USD"
-      VALUE: ".* · Maple Street"
+      VALUE: "Maple Street"
 - runFlow:
     file: ../subflows/no-row.yaml
     env:

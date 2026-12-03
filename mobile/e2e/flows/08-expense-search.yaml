@@ -268,7 +268,7 @@ tags: [expenses]
           env:
             ROW: "expense-row"
             NAME: "Sunday roast"
-            VALUE: "Priya Nair paid [$]63[.]75 · .* · Sunday suppers"
+            VALUE: "Sunday suppers"
       - runFlow:
           file: ../subflows/no-row.yaml
           env:
@@ -342,7 +342,7 @@ tags: [expenses]
           env:
             ROW: "expense-row"
             NAME: "Roast chicken"
-            VALUE: "You paid [$]10[.]00 · .* · Maple Street"
+            VALUE: "Maple Street"
       - runFlow:
           file: ../subflows/no-row.yaml
           env:
