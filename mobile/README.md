@@ -483,12 +483,12 @@ Nothing below belongs in this repository: no credential is committed, in
     ([submit Android](https://docs.expo.dev/submit/android/#prerequisites)).
 11. **The app in both consoles.** Create it in App Store Connect and in the Play
     Console with the identifiers from `app.config.ts` (`app.chipin.mobile` for
-    both). Then put the App Store Connect app id into
-    `submit.production.ios.ascAppId` in `mobile/eas.json`: a non-interactive
-    submit needs it
+    both). This repository sets the App Store Connect app id as
+    `submit.production.ios.ascAppId` in `mobile/eas.json`, because a
+    non-interactive submit needs it
     ([submit iOS](https://docs.expo.dev/submit/ios/#use-other-cicd-services)), and
-    the release check refuses an iOS submit without it. That is a change to
-    commit, not a secret.
+    the release check refuses an iOS submit without it. It is a change to commit,
+    not a secret: point it at another app when the identifier changes.
 12. **The first Play release.** The Expo docs do not ask for a manual first
     upload: `eas submit` creates the app's first release on the internal testing
     track once the app exists in the Play Console
@@ -514,13 +514,13 @@ Nothing below belongs in this repository: no credential is committed, in
     something does need it, use the **App Signing** certificate's SHA-256 from
     Play Console → App integrity, not the upload key's: Google Play re-signs the
     app.
-14. **Export compliance.** Answer **Missing Compliance** in App Store Connect for
-    the first TestFlight build
-    ([TestFlight](https://docs.expo.dev/submit/testflight/)). A build without
-    `ITSAppUsesNonExemptEncryption` only warns and leaves the answer to a person,
-    which is deliberate: the key is a legal statement about the app and every
-    library it links, so it is set by whoever can make it, not by this
-    repository.
+14. **Export compliance.** Nothing to answer: `ITSAppUsesNonExemptEncryption:
+    false` in `app.config.ts` tells App Store Connect the app uses no encryption
+    beyond the TLS the OS provides, so no TestFlight build waits for **Missing
+    Compliance**
+    ([TestFlight](https://docs.expo.dev/submit/testflight/)). The key is a legal
+    statement about the app and every library it links, so changing it is the
+    same kind of change as adding a dependency.
 
 With all of that in place, a release is a tag: bump `version` in
 `mobile/package.json` on `main`, then `git tag mobile-v<version>` and push it.

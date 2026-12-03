@@ -65,6 +65,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         tinted: "./assets/icon-tinted.png",
       },
       infoPlist: {
+        // App Store Connect asks every TestFlight build the export compliance
+        // question; the app only makes standard TLS connections through the OS,
+        // so this answers it once.
+        ITSAppUsesNonExemptEncryption: false,
         // A release build only opens TLS connections, plus plain http to the
         // local network for a server on this device. Expo Go brings its own
         // manifest and stays permissive.
