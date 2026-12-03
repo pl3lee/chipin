@@ -88,6 +88,7 @@ export function ExpenseEditorForm({
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
   const [saveError, setSaveError] = useState<FieldError | null>(null)
   const [saving, setSaving] = useState(false)
+  const [footerHeight, setFooterHeight] = useState(0)
   const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
     null
   )
@@ -359,7 +360,7 @@ export function ExpenseEditorForm({
       edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <View style={[{ flex: 1, paddingBottom: keyboardHeight }, contentColumn]}>
+      <View style={[{ flex: 1 }, contentColumn]}>
         <View
           style={{
             alignItems: "center",
@@ -397,7 +398,8 @@ export function ExpenseEditorForm({
           <ScrollView
             contentContainerStyle={{
               gap: 20,
-              paddingBottom: 32,
+              // The Save row floats over the scroll, so the content clears it.
+              paddingBottom: 32 + footerHeight,
               paddingHorizontal: 20,
               paddingTop: 4,
             }}
@@ -659,17 +661,26 @@ export function ExpenseEditorForm({
             ) : null}
           </ScrollView>
 
+          {/* Pinned to the keyboard's top edge rather than laid out after the
+              scroll, so the bar keeps its full height however tall the form is. */}
           <View
+            onLayout={(event) =>
+              setFooterHeight(event.nativeEvent.layout.height)
+            }
             style={{
               alignItems: "center",
+              backgroundColor: colors.page,
               borderTopColor: colors.border,
               borderTopWidth: 1,
+              bottom: keyboardHeight,
               flexDirection: "row",
-              flexShrink: 0,
               gap: 10,
+              left: 0,
               paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
               paddingHorizontal: 20,
               paddingTop: 12,
+              position: "absolute",
+              right: 0,
             }}
           >
             {state.mode === "create" ? (

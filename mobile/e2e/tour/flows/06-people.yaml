@@ -21,7 +21,7 @@ name: Tour - settle up and a friend
     timeout: 20000
 - scrollUntilVisible:
     element:
-      text: "Yesterday"
+      text: "Record payment"
     direction: DOWN
     speed: 60
     timeout: 20000
