@@ -1,31 +1,56 @@
+import { View } from "react-native"
+
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
 
+/**
+ * A person's balance. Beside a name the label and the amount take one line
+ * each, right-aligned, so the column stays narrow enough for the name to read
+ * whole; under the name (narrow phone, big text) it is one sentence.
+ */
 export function BalanceLabel({
   amountMinor,
   currency,
+  twoLine = false,
 }: {
   amountMinor: number
   currency: string
+  twoLine?: boolean
 }) {
   if (amountMinor === 0) {
     return (
-      <AppText tone="muted" variant="small">
+      <AppText numberOfLines={1} tone="muted" variant="small">
         settled up
       </AppText>
     )
   }
 
-  return (
-    <AppText variant="small">
-      <AppText tone="muted" variant="small">
-        {amountMinor > 0 ? "you are owed " : "you owe "}
+  const owed = amountMinor > 0
+  const money = (
+    <Money
+      amountMinor={Math.abs(amountMinor)}
+      currency={currency}
+      tone={owed ? "owed" : "owe"}
+    />
+  )
+
+  if (!twoLine) {
+    return (
+      <AppText variant="small">
+        <AppText tone="muted" variant="small">
+          {owed ? "you are owed " : "you owe "}
+        </AppText>
+        {money}
       </AppText>
-      <Money
-        amountMinor={Math.abs(amountMinor)}
-        currency={currency}
-        tone={amountMinor > 0 ? "owed" : "owe"}
-      />
-    </AppText>
+    )
+  }
+
+  return (
+    <View style={{ alignItems: "flex-end", gap: 1 }}>
+      <AppText numberOfLines={1} tone="muted" variant="caption">
+        {owed ? "You are owed" : "You owe"}
+      </AppText>
+      {money}
+    </View>
   )
 }

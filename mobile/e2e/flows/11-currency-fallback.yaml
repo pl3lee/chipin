@@ -12,7 +12,7 @@ tags: [currency]
     env:
       ROW: "friend-row"
       NAME: "Priya Nair"
-      VALUE: "you are owed NT[$]480[.]00"
+      VALUE: "NT[$]480[.]00"
 - extendedWaitUntil:
     visible: "Priya owes you .*"
     timeout: 30000

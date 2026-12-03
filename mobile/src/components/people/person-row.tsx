@@ -47,6 +47,7 @@ export function PersonRow({
             amountMinor={balance.amount_minor}
             currency={balance.currency}
             key={balance.currency}
+            twoLine={!stacked}
           />
         ))
       )}

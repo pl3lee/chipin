@@ -52,23 +52,44 @@ const GroupRow = ({
           maxWidth: stacked ? "100%" : "52%",
         }}
       >
-        {net.map((balance) => (
-          <AppText
-            key={balance.currency}
-            style={stacked ? undefined : { textAlign: "right" }}
-            variant="small"
-          >
-            <AppText tone="muted" variant="small">
-              {balance.amountMinor > 0 ? "You are owed " : "You owe "}
-            </AppText>
-            <Money
-              amountMinor={Math.abs(balance.amountMinor)}
-              currency={balance.currency}
-              tone={balance.amountMinor > 0 ? "owed" : "owe"}
-              variant="small"
-            />
-          </AppText>
-        ))}
+        {net.map((balance) => {
+          const owed = balance.amountMinor > 0
+          // Beside the name the label and the amount take one line each so the
+          // column stays narrow and the name reads whole; under the name they
+          // stay one sentence.
+          if (stacked) {
+            return (
+              <AppText key={balance.currency} variant="small">
+                <AppText tone="muted" variant="small">
+                  {owed ? "You are owed " : "You owe "}
+                </AppText>
+                <Money
+                  amountMinor={Math.abs(balance.amountMinor)}
+                  currency={balance.currency}
+                  tone={owed ? "owed" : "owe"}
+                  variant="small"
+                />
+              </AppText>
+            )
+          }
+
+          return (
+            <View
+              key={balance.currency}
+              style={{ alignItems: "flex-end", gap: 1 }}
+            >
+              <AppText numberOfLines={1} tone="muted" variant="caption">
+                {owed ? "You are owed" : "You owe"}
+              </AppText>
+              <Money
+                amountMinor={Math.abs(balance.amountMinor)}
+                currency={balance.currency}
+                tone={owed ? "owed" : "owe"}
+                variant="small"
+              />
+            </View>
+          )
+        })}
         <ConvertedAmount converted={converted} />
       </View>
     )

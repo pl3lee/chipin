@@ -72,6 +72,10 @@ Mobile conventions, applied on every screen:
   it is not the current one. One long shape in fields and summary lines: `December 3, 2026`.
   `Today` and `Yesterday` are the only relative words, and they replace the date rather than
   sitting beside it.
+- **List rows.** A group or friend row keeps its name whole: the balance sits in a narrow column
+  beside it, the label ("You are owed") on one right-aligned line and the amount on the next, with
+  the approximate amount under that. A narrow phone, or bigger text, drops the column under the
+  name as one sentence instead.
 - **Footers.** A fixed bar holds one primary button that takes the rest of the row and, when
   needed, one ghost way out. Labels stay on one line; a label that no longer fits shortens with an
   ellipsis instead of wrapping into the row below.

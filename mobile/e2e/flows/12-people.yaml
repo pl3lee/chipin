@@ -12,7 +12,7 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Alex Chen"
-      VALUE: "you are owed €127[.]73"
+      VALUE: "€127[.]73"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -24,19 +24,19 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Jordan Blake"
-      VALUE: "you are owed [$]60[.]00"
+      VALUE: "[$]60[.]00"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "friend-row"
       NAME: "Priya Nair"
-      VALUE: "you are owed ¥2,400"
+      VALUE: "¥2,400"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "friend-row"
       NAME: "Sam Rivera"
-      VALUE: "you owe [$]386[.]21"
+      VALUE: "[$]386[.]21"
 
 # A friend added by email keeps the address.
 - runFlow:
@@ -115,7 +115,7 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Sam Rivera"
-      VALUE: "you owe [$]386[.]21"
+      VALUE: "[$]386[.]21"
 - extendedWaitUntil:
     visible: "Sam owes you THB.600[.]00 and you owe Sam [$]386[.]21"
     timeout: 20000

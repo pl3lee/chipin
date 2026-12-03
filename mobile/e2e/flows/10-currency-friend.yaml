@@ -9,7 +9,7 @@ tags: [currency]
     env:
       ROW: "friend-row"
       NAME: "Alex Chen"
-      VALUE: "you are owed CA[$]200[.]00"
+      VALUE: "CA[$]200[.]00"
 - extendedWaitUntil:
     visible: "Alex owes you CA[$]200[.]00 and Alex owes you €127[.]73 and you owe Alex [$]780[.]31"
     timeout: 20000
