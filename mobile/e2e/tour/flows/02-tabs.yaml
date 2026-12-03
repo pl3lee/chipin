@@ -40,7 +40,7 @@ name: Tour - the five tabs and a new group
 # The form autofocuses its name field, so the keyboard comes off before the shot.
 - openLink: "chipin://group/new"
 - extendedWaitUntil:
-    visible: "Create group|Search people to add to the group"
+    visible: "Kind"
     timeout: 30000
 - hideKeyboard
 - waitForAnimationToEnd

@@ -138,11 +138,18 @@ def find_expense(query: str) -> Expense:
     raise ApiError(f"the review ledger has no expense named {query}")
 
 
-def find_group_conversion() -> Expense:
-    for expense in call("GET", "/v1/expenses?kind=conversion&limit=50")["expenses"]:
-        if expense.get("group_id") and expense.get("conversion_id"):
-            return expense
-    raise ApiError("the review ledger has no group conversion")
+def find_conversions() -> list[Expense]:
+    """The ledger's one group conversion and its one direct conversion."""
+    rows = [
+        row
+        for row in call("GET", "/v1/expenses?kind=conversion&limit=50")["expenses"]
+        if row.get("conversion_id")
+    ]
+    group = next((row for row in rows if row.get("group_id")), None)
+    direct = next((row for row in rows if not row.get("group_id")), None)
+    if group is None or direct is None:
+        raise ApiError("the review ledger needs a group and a direct conversion")
+    return [group, direct]
 
 
 def main() -> int:
@@ -154,7 +161,7 @@ def main() -> int:
     empty = seed_empty_group(known)
     mixed = seed_mixed_group(known, me["id"])
     detail = find_expense(DETAIL_EXPENSE)
-    conversion = find_group_conversion()
+    group_conversion, direct_conversion = find_conversions()
     friend = next(person for person in sunset["members"] if person["name"] == FRIEND)
 
     values = {
@@ -163,8 +170,8 @@ def main() -> int:
         "GROUP_MIXED": mixed["id"],
         "EXPENSE_DETAIL": detail["id"],
         "PERSON_AVERY": friend["id"],
-        "CONVERSION_ID": conversion["conversion_id"],
-        "CONVERSION_EXPENSE_ID": conversion["id"],
+        "CONVERSION_ID": group_conversion["conversion_id"],
+        "CONVERSION_EXPENSE_ID": direct_conversion["id"],
         "INVITE_TOKEN": suppers["invite_url"].rsplit("/", 1)[-1],
     }
     with open(os.path.join(OUT_DIR, "seed.env"), "w", encoding="utf-8") as out:

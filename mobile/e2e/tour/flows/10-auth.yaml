@@ -38,5 +38,6 @@ name: Tour - the sign-in screen and the App Review form
 - extendedWaitUntil:
     visible: "Password"
     timeout: 30000
+- hideKeyboard
 - waitForAnimationToEnd
 - takeScreenshot: 40-review-sign-in

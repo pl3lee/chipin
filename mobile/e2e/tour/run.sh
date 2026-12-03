@@ -116,10 +116,11 @@ for flow in "$TOUR_DIR"/flows/*.yaml; do
 done
 
 # Maestro names a screenshot after the flow's takeScreenshot argument and keeps
-# it in that flow's own output tree.
+# it in that flow's own output tree. It also writes a screenshot of the screen a
+# step failed on; only the tour's own numbered files belong in the artifact.
 while IFS= read -r shot; do
 	cp "$shot" "$OUT/"
-done < <(find "$FLOW_OUT" -type f -name '*.png' | sort)
+done < <(find "$FLOW_OUT" -type f -name '[0-9][0-9]-*.png' | sort)
 
 write_index() {
 	local missing=0 name route note
@@ -167,7 +168,7 @@ write_index() {
 28-join-token|mobile/src/app/join/[token].tsx|An invite link for Sunday suppers
 29-convert|mobile/src/app/convert.tsx|Converting a group's balances, the preview
 30-conversion-detail|mobile/src/app/conversion/[id].tsx|A recorded conversion and its legs
-31-conversion-expense|mobile/src/app/conversion/expense/[expenseId].tsx|The same conversion opened from its expense
+31-conversion-expense|mobile/src/app/conversion/expense/[expenseId].tsx|The direct conversion, opened from its expense
 32-settings-profile|mobile/src/app/settings/profile.tsx|Name and default currency
 33-settings-profile-currency|mobile/src/app/settings/profile.tsx|The currency picker sheet, from the profile
 34-settings-sign-in-methods|mobile/src/app/settings/sign-in-methods.tsx|The sign-in methods this server offers
