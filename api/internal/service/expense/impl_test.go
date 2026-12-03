@@ -53,13 +53,21 @@ func equalSplitInput() domainexpense.Input {
 	}
 }
 
+func newRecorder(t *testing.T) *domainanalytics.RecorderMock {
+	t.Helper()
+
+	return domainanalytics.NewRecorderMock(t)
+}
+
 func TestCreateExpenseGroupExpense(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	schedules := expenseservice.NewScheduleRepositoryMock(t)
 	receipts := expenseservice.NewReceiptStoreMock(t)
-	service := expenseservice.NewExpenseService(repository, schedules, receipts, nil, domainanalytics.Noop{})
+	recorder := newRecorder(t)
+	recorder.EXPECT().ExpenseAdded(mock.Anything, alex.ID.String(), domainanalytics.ExpenseAddedProperties{InGroup: true, SplitMethod: "equal"}).Once()
+	service := expenseservice.NewExpenseService(repository, schedules, receipts, nil, recorder)
 
 	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam}, nil)
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
@@ -109,7 +117,9 @@ func TestCreateExpenseGuessesCategory(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	recorder := newRecorder(t)
+	recorder.EXPECT().ExpenseAdded(mock.Anything, alex.ID.String(), domainanalytics.ExpenseAddedProperties{InGroup: true, SplitMethod: "equal"}).Once()
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, recorder)
 
 	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam}, nil)
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
@@ -130,7 +140,7 @@ func TestCreateExpenseDirectRequiresActorInvolved(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 
 	input := equalSplitInput()
 	input.GroupID = uuid.Nil
@@ -149,7 +159,7 @@ func TestCreateExpenseGroupRejectsNonMember(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 
 	input := equalSplitInput()
 	input.Split.Participants = append(input.Split.Participants, domainexpense.Participant{PersonID: grandma.ID})
@@ -165,7 +175,7 @@ func TestCreateExpenseActorNotGroupMember(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 
 	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam}, nil)
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{sam.ID}, nil)
@@ -178,7 +188,9 @@ func TestCreateExpenseStartsRecurringSchedule(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	recorder := newRecorder(t)
+	recorder.EXPECT().ExpenseAdded(mock.Anything, alex.ID.String(), domainanalytics.ExpenseAddedProperties{InGroup: true, SplitMethod: "equal"}).Once()
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, recorder)
 
 	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam}, nil)
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
@@ -211,7 +223,7 @@ func TestUpdateExpenseRecordsChangedFields(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	schedules := expenseservice.NewScheduleRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, schedules, expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, schedules, expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 
 	existing := domainexpense.Expense{
 		ID:          uuid.MustParse("0195df03-b401-7000-8000-000000008020"),
@@ -274,7 +286,7 @@ func TestDeleteExpenseStopsSchedule(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	schedules := expenseservice.NewScheduleRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, schedules, expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, schedules, expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 
 	existing := domainexpense.Expense{
 		ID:      uuid.MustParse("0195df03-b401-7000-8000-000000008030"),
@@ -309,7 +321,7 @@ func TestDeleteExpenseStopsSchedule(t *testing.T) {
 func TestPreviewExpense(t *testing.T) {
 	t.Parallel()
 
-	service := expenseservice.NewExpenseService(expenseservice.NewExpenseRepositoryMock(t), expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(expenseservice.NewExpenseRepositoryMock(t), expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 
 	preview, err := service.PreviewExpense(context.Background(), expenseservice.PreviewExpenseInput{Expense: equalSplitInput()})
 	require.NoError(t, err)
@@ -327,7 +339,9 @@ func TestCreatePayment(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	recorder := newRecorder(t)
+	recorder.EXPECT().SettleUpRecorded(mock.Anything, alex.ID.String()).Once()
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, recorder)
 
 	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam}, nil)
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
@@ -368,7 +382,7 @@ func TestUpdatePaymentRejectsExpense(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 	existing := domainexpense.Expense{ID: uuid.MustParse("0195df03-b401-7000-8000-000000008040"), Kind: domainexpense.KindExpense}
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
 
@@ -384,7 +398,7 @@ func TestAddComment(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 	existing := domainexpense.Expense{
 		ID:      uuid.MustParse("0195df03-b401-7000-8000-000000008050"),
 		GroupID: groupID,
@@ -419,7 +433,7 @@ func TestAddComment(t *testing.T) {
 func TestAddCommentRejectsBlankBody(t *testing.T) {
 	t.Parallel()
 
-	service := expenseservice.NewExpenseService(expenseservice.NewExpenseRepositoryMock(t), expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(expenseservice.NewExpenseRepositoryMock(t), expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 
 	_, err := service.AddComment(context.Background(), expenseservice.AddCommentInput{Actor: alex, ExpenseID: uuid.MustParse("0195df03-b401-7000-8000-000000008051"), Body: "   "})
 	require.ErrorIs(t, err, domainexpense.ErrInvalidComment)
@@ -429,7 +443,7 @@ func TestDeleteCommentRequiresAuthor(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008060")
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID}, nil)
 	repository.EXPECT().GetComment(mock.Anything, expenseID, mock.Anything).Return(domainexpense.Comment{Author: sam}, nil)
@@ -447,7 +461,7 @@ func TestSetReceipt(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	receipts := expenseservice.NewReceiptStoreMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008070")
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID, ReceiptPath: "old.png"}, nil)
 	receipts.EXPECT().Save(mock.Anything, receiptstore.SaveInput{ExpenseID: expenseID, Data: []byte("png")}).
@@ -468,7 +482,7 @@ func TestSetReceiptKeepsPreviousFileWhenTheUpdateFails(t *testing.T) {
 	dir := t.TempDir()
 	receipts := receiptstore.NewReceiptStore(dir)
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008072")
 	previousPath := expenseID.String() + "-previous.png"
 	png := append([]byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}, bytes.Repeat([]byte{0x00}, 32)...)
@@ -495,7 +509,7 @@ func TestSetReceiptRejectsUnsupportedFile(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	receipts := expenseservice.NewReceiptStoreMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008071")
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID}, nil)
 	receipts.EXPECT().Save(mock.Anything, mock.Anything).Return(receiptstore.Saved{}, receiptstore.ErrUnsupportedContentType)
@@ -509,7 +523,7 @@ func TestDeleteReceiptRemovesFile(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	receipts := expenseservice.NewReceiptStoreMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008080")
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID, ReceiptPath: "receipt.png", ReceiptContentType: "image/png"}, nil)
 	repository.EXPECT().SetExpenseReceipt(mock.Anything, mock.MatchedBy(func(input domainexpense.ReceiptUpdate) bool {
@@ -540,7 +554,7 @@ func TestListExpensesLimits(t *testing.T) {
 			t.Parallel()
 
 			repository := expenseservice.NewExpenseRepositoryMock(t)
-			service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+			service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 			repository.EXPECT().ListExpenses(mock.Anything, mock.MatchedBy(func(query domainexpense.ListQuery) bool {
 				return query.ActorUserID == alex.ID && query.Limit == tt.want
 			})).Return(domainexpense.Page{Expenses: []domainexpense.Expense{}}, nil)
@@ -559,7 +573,7 @@ func TestUpdateExpenseChangesRepeat(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	schedules := expenseservice.NewScheduleRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, schedules, expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, schedules, expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 	existing := domainexpense.Expense{
 		ID:          uuid.MustParse("0195df03-b401-7000-8000-000000008090"),
 		Kind:        domainexpense.KindExpense,
@@ -645,7 +659,7 @@ func TestGetExpenseReturnsDeletedExpense(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008090")
 	deleted := deletedExpense(expenseID)
 	repository.EXPECT().GetExpense(mock.Anything, domainexpense.GetInput{ActorUserID: alex.ID, ExpenseID: expenseID, IncludeDeleted: true}).Return(deleted, nil)
@@ -661,7 +675,7 @@ func TestDeletedExpenseStaysReadable(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	receipts := expenseservice.NewReceiptStoreMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), receipts, nil, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008091")
 	deleted := deletedExpense(expenseID)
 	repository.EXPECT().GetExpense(mock.Anything, domainexpense.GetInput{ActorUserID: alex.ID, ExpenseID: expenseID, IncludeDeleted: true}).Return(deleted, nil).Twice()
@@ -745,7 +759,7 @@ func TestMutationsRejectDeletedExpense(t *testing.T) {
 			t.Parallel()
 
 			repository := expenseservice.NewExpenseRepositoryMock(t)
-			service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+			service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 			repository.EXPECT().GetExpense(mock.Anything, domainexpense.GetInput{ActorUserID: alex.ID, ExpenseID: expenseID, IncludeDeleted: true}).Return(deletedExpense(expenseID), nil)
 
 			require.ErrorIs(t, tt.call(context.Background(), service), domainexpense.ErrExpenseDeleted)
@@ -758,7 +772,7 @@ func TestGetExpenseConvertsIntoTheDefaultCurrency(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	gateway := expenseservice.NewFXGatewayMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), gateway, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), gateway, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008101")
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{
 		ID:            expenseID,
@@ -787,7 +801,7 @@ func TestGetExpenseLeavesDefaultCurrencyExpensesUnconverted(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	gateway := expenseservice.NewFXGatewayMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), gateway, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), gateway, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008102")
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{
 		ID: expenseID, Kind: domainexpense.KindExpense, Currency: "USD", TotalMinor: 1000,
@@ -803,7 +817,7 @@ func TestGetExpenseKeepsTheExpenseWhenRatesFail(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	gateway := expenseservice.NewFXGatewayMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), gateway, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), gateway, newRecorder(t))
 	expenseID := uuid.MustParse("0195df03-b401-7000-8000-000000008103")
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{
 		ID: expenseID, Kind: domainexpense.KindExpense, Currency: "EUR", TotalMinor: 1000,
@@ -820,7 +834,7 @@ func TestListExpensesConvertsWithOneRateFetch(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	gateway := expenseservice.NewFXGatewayMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), gateway, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), gateway, newRecorder(t))
 	repository.EXPECT().ListExpenses(mock.Anything, mock.Anything).Return(domainexpense.Page{Expenses: []domainexpense.Expense{
 		{ID: uuid.MustParse("0195df03-b401-7000-8000-000000008111"), Currency: "EUR", TotalMinor: 1000, Shares: []domainexpense.Share{{Person: alex, OwedMinor: 400}}},
 		{ID: uuid.MustParse("0195df03-b401-7000-8000-000000008112"), Currency: "EUR", TotalMinor: 2000, Shares: []domainexpense.Share{{Person: alex, OwedMinor: 500}}},
@@ -844,7 +858,7 @@ func TestConversionLegsAreNotEditableAsExpenses(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, domainanalytics.Noop{})
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 	leg := domainexpense.Expense{
 		ID:           uuid.MustParse("0195df03-b401-7000-8000-000000008060"),
 		GroupID:      groupID,

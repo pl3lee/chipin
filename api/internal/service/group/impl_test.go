@@ -29,14 +29,23 @@ var (
 func newTestService(t *testing.T) (*GroupServiceImpl, *GroupRepositoryMock, *PersonRepositoryMock, *BalanceCheckerMock) {
 	t.Helper()
 
+	service, groupRepo, personRepo, balanceChecker, _ := newTestServiceWithRecorder(t)
+
+	return service, groupRepo, personRepo, balanceChecker
+}
+
+func newTestServiceWithRecorder(t *testing.T) (*GroupServiceImpl, *GroupRepositoryMock, *PersonRepositoryMock, *BalanceCheckerMock, *domainanalytics.RecorderMock) {
+	t.Helper()
+
 	groupRepo := NewGroupRepositoryMock(t)
 	personRepo := NewPersonRepositoryMock(t)
 	balanceChecker := NewBalanceCheckerMock(t)
-	service := NewGroupService(groupRepo, personRepo, balanceChecker, domainanalytics.Noop{})
+	recorder := domainanalytics.NewRecorderMock(t)
+	service := NewGroupService(groupRepo, personRepo, balanceChecker, recorder)
 	service.now = func() time.Time { return now }
 	service.newID = func() (uuid.UUID, error) { return newPersonID, nil }
 
-	return service, groupRepo, personRepo, balanceChecker
+	return service, groupRepo, personRepo, balanceChecker, recorder
 }
 
 func me() domainuser.User {
@@ -50,7 +59,8 @@ func friend() domainuser.User {
 func TestGroupServiceCreateGroup(t *testing.T) {
 	t.Parallel()
 
-	service, groupRepo, personRepo, _ := newTestService(t)
+	service, groupRepo, personRepo, _, recorder := newTestServiceWithRecorder(t)
+	recorder.EXPECT().GroupCreated(mock.Anything, meID.String(), domainanalytics.GroupCreatedProperties{Kind: "trip"}).Once()
 	ids := []uuid.UUID{newPersonID, groupID}
 	service.newID = func() (uuid.UUID, error) {
 		next := ids[0]

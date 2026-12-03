@@ -69,6 +69,8 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/api/fx:
     config: { all: true }
+  github.com/pl3lee/chipin/api/internal/domain/analytics:
+    config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/balance:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/insights:
