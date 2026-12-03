@@ -348,6 +348,27 @@ const readStoredSession = async (): Promise<StoredSession> => {
   }
 }
 
+// refreshAnalytics re-reads the target on a launch that already has a
+// session, so an installation that upgrades to this build starts reporting and
+// a server that turns PostHog off stops it, both without a new sign-in. A
+// server that cannot be reached keeps the last answer and the next launch
+// tries again.
+const refreshAnalytics = async (stored: StoredSession): Promise<void> => {
+  if (!stored.origin) {
+    return
+  }
+
+  try {
+    const discovery = await discoverServer(stored.origin)
+    await persistAnalytics(discovery.analytics)
+    if (state.origin === stored.origin) {
+      update({ analytics: discovery.analytics })
+    }
+  } catch {
+    // Offline or an older server: keep the saved target until it answers.
+  }
+}
+
 const hydrate = async (): Promise<void> => {
   update({ message: null, notice: null, phase: "loading" })
 
@@ -380,6 +401,7 @@ const hydrate = async (): Promise<void> => {
 
   if (stored.token) {
     markReady()
+    await refreshAnalytics(stored)
     return
   }
 
