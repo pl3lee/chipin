@@ -4,6 +4,7 @@ import { useEffect, useMemo, useReducer, useState } from "react"
 import {
   Alert,
   BackHandler,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
+import { contentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
 import {
   postV1ExpensesPreview,
@@ -356,320 +358,332 @@ export function ExpenseEditorForm({
       edges={["top", "left", "right", "bottom"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <View
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 12,
-          paddingHorizontal: 20,
-          paddingVertical: 8,
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={close}
-          style={({ pressed }) => ({
-            justifyContent: "center",
-            minHeight: 44,
-            opacity: pressed ? 0.6 : 1,
-          })}
+      <View style={[{ flex: 1 }, contentColumn]}>
+        <View
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            gap: 12,
+            paddingHorizontal: 20,
+            paddingVertical: 8,
+          }}
         >
-          <AppText tone="accent" variant="heading">
-            Cancel
-          </AppText>
-        </Pressable>
-        <AppText style={{ flex: 1, textAlign: "center" }} variant="heading">
-          {state.mode === "edit"
-            ? "Edit expense"
-            : state.mode === "duplicate"
-              ? "Duplicate expense"
-              : "Add expense"}
-        </AppText>
-        <View style={{ width: 56 }} />
-      </View>
-
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          gap: 20,
-          paddingBottom: 32,
-          paddingHorizontal: 20,
-          paddingTop: 4,
-        }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <WithPicker
-          adding={createFriend.isPending}
-          directory={directory}
-          error={errorFor("with")}
-          groupId={state.groupId}
-          groups={directoryQuery.groups}
-          meId={me.id}
-          onAddPerson={(name) => void addPerson(name)}
-          onChange={(personIds, groupId) => {
-            if (groupId !== state.groupId) {
-              dispatch({
-                currency: groupId
-                  ? directoryQuery.groups.find((group) => group.id === groupId)
-                      ?.currency
-                  : undefined,
-                groupId,
-                memberIds: personIds,
-                type: "setGroup",
-              })
-            } else {
-              dispatch({ type: "setPeople", personIds })
-            }
-          }}
-          onQueryChange={setWithQuery}
-          onSelectGroup={(group) => {
-            const members = liveMembers(group.members)
-            const defaults = groupDefaultSplit(
-              members.map((member) => ({
-                personId: member.id,
-                weight: member.weight,
-              }))
-            )
-            dispatch({
-              currency: group.currency,
-              groupId: group.id,
-              memberIds: members.map((member) => member.id),
-              type: "setGroup",
-              weights: defaults.weights,
-            })
-            setWithQuery("")
-          }}
-          people={peoplePool}
-          peopleLoading={directoryQuery.peopleLoading}
-          personIds={state.peopleIds}
-          query={withQuery}
-        />
-
-        <View style={{ gap: 6 }}>
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
-            <CategoryPicker
-              categories={categories}
-              onChange={(categoryId) =>
-                dispatch({ type: "setCategory", categoryId })
-              }
-              picked={state.categoryId !== null}
-              value={effectiveCategory}
-            />
-            <TextInput
-              accessibilityLabel="Description"
-              autoCapitalize="sentences"
-              autoCorrect
-              autoFocus={state.mode === "create"}
-              onChangeText={(value) =>
-                dispatch({ type: "setDescription", value })
-              }
-              placeholder="What was it for?"
-              placeholderTextColor={colors.muted}
-              selectionColor={colors.accent}
-              style={[
-                styles.description,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
-                  color: colors.ink,
-                  fontFamily: fonts.body,
-                },
-              ]}
-              value={state.description}
-            />
-          </View>
-          {errorFor("description") ? (
-            <AppText tone="owe" variant="caption">
-              {errorFor("description")}
-            </AppText>
-          ) : null}
-          {errorFor("category") ? (
-            <AppText tone="owe" variant="caption">
-              {errorFor("category")}
-            </AppText>
-          ) : null}
-        </View>
-
-        <AmountField
-          amount={state.amount}
-          currency={state.currency}
-          error={errorFor("amount")}
-          itemized={state.splitMethod === "itemized"}
-          itemizedTotalMinor={itemTotalMinor(state)}
-          onAmountChange={(value) => dispatch({ type: "setAmount", value })}
-          onCurrencyChange={(currency) =>
-            dispatch({ type: "setCurrency", currency })
-          }
-        />
-
-        <View style={{ gap: 10 }}>
-          <SentenceSummary
-            onTogglePaid={() =>
-              dispatch({
-                panel: state.activePanel === "paid" ? null : "paid",
-                type: "setPanel",
-              })
-            }
-            onToggleSplit={() =>
-              dispatch({
-                panel: state.activePanel === "split" ? null : "split",
-                type: "setPanel",
-              })
-            }
-            payerNames={payerNames}
-            splitMethod={state.splitMethod}
-          />
-          {state.activePanel === "paid" ? (
-            <PaidByPanel
-              currency={state.currency}
-              directory={directory}
-              dispatch={dispatch}
-              error={errorFor("payer")}
-              meId={me.id}
-              state={state}
-            />
-          ) : null}
-          {state.activePanel === "split" ? (
-            <SplitPanel
-              currency={state.currency}
-              defaultSplitGroup={defaultSplitGroup}
-              directory={directory}
-              dispatch={dispatch}
-              error={previewError ?? errorFor("split")}
-              meId={me.id}
-              pending={
-                canPreview && previewByPerson === null && previewError === null
-              }
-              preview={previewByPerson}
-              state={state}
-            />
-          ) : null}
-          {errorFor("payer") && state.activePanel !== "paid" ? (
-            <AppText tone="owe" variant="caption">
-              {errorFor("payer")}
-            </AppText>
-          ) : null}
-          {errorFor("split") && state.activePanel !== "split" ? (
-            <AppText tone="owe" variant="caption">
-              {errorFor("split")}
-            </AppText>
-          ) : null}
-        </View>
-
-        <View style={{ gap: 10 }}>
-          <DateRow
-            date={state.date}
-            onChange={(date) => dispatch({ type: "setDate", value: date })}
-          />
-          {errorFor("date") ? (
-            <AppText tone="owe" variant="caption">
-              {errorFor("date")}
-            </AppText>
-          ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: moreOpen }}
-            onPress={() => setMoreOpen((current) => !current)}
+            hitSlop={8}
+            onPress={close}
             style={({ pressed }) => ({
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 6,
+              justifyContent: "center",
               minHeight: 44,
               opacity: pressed ? 0.6 : 1,
             })}
           >
-            <AppText tone="accent" variant="small">
-              {moreOpen ? "Less" : "More"}
+            <AppText tone="accent" variant="heading">
+              Cancel
             </AppText>
-            <Ionicons
-              color={colors.accent}
-              name={moreOpen ? "chevron-up" : "chevron-down"}
-              size={16}
-            />
           </Pressable>
+          <AppText style={{ flex: 1, textAlign: "center" }} variant="heading">
+            {state.mode === "edit"
+              ? "Edit expense"
+              : state.mode === "duplicate"
+                ? "Duplicate expense"
+                : "Add expense"}
+          </AppText>
+          <View style={{ width: 56 }} />
         </View>
 
-        {moreOpen ? (
-          <View style={{ gap: 16 }}>
-            <TextInput
-              accessibilityLabel="Notes"
-              multiline
-              onChangeText={(value) => dispatch({ type: "setNotes", value })}
-              placeholder="Notes (optional)"
-              placeholderTextColor={colors.muted}
-              selectionColor={colors.accent}
-              style={[
-                styles.notes,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
-                  color: colors.ink,
-                  fontFamily: fonts.body,
-                },
-              ]}
-              textAlignVertical="top"
-              value={state.notes}
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <ScrollView
+            contentContainerStyle={{
+              gap: 20,
+              paddingBottom: 32,
+              paddingHorizontal: 20,
+              paddingTop: 4,
+            }}
+            keyboardShouldPersistTaps="handled"
+          >
+            <WithPicker
+              adding={createFriend.isPending}
+              directory={directory}
+              error={errorFor("with")}
+              groupId={state.groupId}
+              groups={directoryQuery.groups}
+              meId={me.id}
+              onAddPerson={(name) => void addPerson(name)}
+              onChange={(personIds, groupId) => {
+                if (groupId !== state.groupId) {
+                  dispatch({
+                    currency: groupId
+                      ? directoryQuery.groups.find(
+                          (group) => group.id === groupId
+                        )?.currency
+                      : undefined,
+                    groupId,
+                    memberIds: personIds,
+                    type: "setGroup",
+                  })
+                } else {
+                  dispatch({ type: "setPeople", personIds })
+                }
+              }}
+              onQueryChange={setWithQuery}
+              onSelectGroup={(group) => {
+                const members = liveMembers(group.members)
+                const defaults = groupDefaultSplit(
+                  members.map((member) => ({
+                    personId: member.id,
+                    weight: member.weight,
+                  }))
+                )
+                dispatch({
+                  currency: group.currency,
+                  groupId: group.id,
+                  memberIds: members.map((member) => member.id),
+                  type: "setGroup",
+                  weights: defaults.weights,
+                })
+                setWithQuery("")
+              }}
+              people={peoplePool}
+              peopleLoading={directoryQuery.peopleLoading}
+              personIds={state.peopleIds}
+              query={withQuery}
             />
 
-            <View style={{ gap: 8 }}>
-              <AppText tone="muted" variant="caption">
-                Repeats
-              </AppText>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {REPEAT_OPTIONS.map((option) => (
-                  <Chip
-                    key={option}
-                    label={REPEAT_LABELS[option]}
-                    onPress={() =>
-                      dispatch({ type: "setRepeat", repeat: option })
-                    }
-                    selected={state.repeat === option}
-                  />
-                ))}
+            <View style={{ gap: 6 }}>
+              <View
+                style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+              >
+                <CategoryPicker
+                  categories={categories}
+                  onChange={(categoryId) =>
+                    dispatch({ type: "setCategory", categoryId })
+                  }
+                  picked={state.categoryId !== null}
+                  value={effectiveCategory}
+                />
+                <TextInput
+                  accessibilityLabel="Description"
+                  autoCapitalize="sentences"
+                  autoCorrect
+                  onChangeText={(value) =>
+                    dispatch({ type: "setDescription", value })
+                  }
+                  placeholder="What was it for?"
+                  placeholderTextColor={colors.muted}
+                  selectionColor={colors.accent}
+                  style={[
+                    styles.description,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      color: colors.ink,
+                      fontFamily: fonts.body,
+                    },
+                  ]}
+                  value={state.description}
+                />
               </View>
+              {errorFor("description") ? (
+                <AppText tone="owe" variant="caption">
+                  {errorFor("description")}
+                </AppText>
+              ) : null}
+              {errorFor("category") ? (
+                <AppText tone="owe" variant="caption">
+                  {errorFor("category")}
+                </AppText>
+              ) : null}
             </View>
 
-            <ReceiptField
-              onRemove={removeReceipt}
-              onSelect={acceptReceipt}
-              receipt={state.receipt}
-              receiptUrl={state.receiptUrl}
-              removeReceipt={state.removeReceipt}
+            <AmountField
+              amount={state.amount}
+              currency={state.currency}
+              error={errorFor("amount")}
+              itemized={state.splitMethod === "itemized"}
+              itemizedTotalMinor={itemTotalMinor(state)}
+              onAmountChange={(value) => dispatch({ type: "setAmount", value })}
+              onCurrencyChange={(currency) =>
+                dispatch({ type: "setCurrency", currency })
+              }
+            />
+
+            <View style={{ gap: 10 }}>
+              <SentenceSummary
+                onTogglePaid={() =>
+                  dispatch({
+                    panel: state.activePanel === "paid" ? null : "paid",
+                    type: "setPanel",
+                  })
+                }
+                onToggleSplit={() =>
+                  dispatch({
+                    panel: state.activePanel === "split" ? null : "split",
+                    type: "setPanel",
+                  })
+                }
+                payerNames={payerNames}
+                splitMethod={state.splitMethod}
+              />
+              {state.activePanel === "paid" ? (
+                <PaidByPanel
+                  currency={state.currency}
+                  directory={directory}
+                  dispatch={dispatch}
+                  error={errorFor("payer")}
+                  meId={me.id}
+                  state={state}
+                />
+              ) : null}
+              {state.activePanel === "split" ? (
+                <SplitPanel
+                  currency={state.currency}
+                  defaultSplitGroup={defaultSplitGroup}
+                  directory={directory}
+                  dispatch={dispatch}
+                  error={previewError ?? errorFor("split")}
+                  meId={me.id}
+                  pending={
+                    canPreview &&
+                    previewByPerson === null &&
+                    previewError === null
+                  }
+                  preview={previewByPerson}
+                  state={state}
+                />
+              ) : null}
+              {errorFor("payer") && state.activePanel !== "paid" ? (
+                <AppText tone="owe" variant="caption">
+                  {errorFor("payer")}
+                </AppText>
+              ) : null}
+              {errorFor("split") && state.activePanel !== "split" ? (
+                <AppText tone="owe" variant="caption">
+                  {errorFor("split")}
+                </AppText>
+              ) : null}
+            </View>
+
+            <View style={{ gap: 10 }}>
+              <DateRow
+                date={state.date}
+                onChange={(date) => dispatch({ type: "setDate", value: date })}
+              />
+              {errorFor("date") ? (
+                <AppText tone="owe" variant="caption">
+                  {errorFor("date")}
+                </AppText>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: moreOpen }}
+                hitSlop={10}
+                onPress={() => setMoreOpen((current) => !current)}
+                style={({ pressed }) => ({
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: 6,
+                  minHeight: 24,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <AppText tone="accent" variant="small">
+                  {moreOpen ? "Less" : "More"}
+                </AppText>
+                <Ionicons
+                  color={colors.accent}
+                  name={moreOpen ? "chevron-up" : "chevron-down"}
+                  size={16}
+                />
+              </Pressable>
+            </View>
+
+            {moreOpen ? (
+              <View style={{ gap: 16 }}>
+                <TextInput
+                  accessibilityLabel="Notes"
+                  multiline
+                  onChangeText={(value) =>
+                    dispatch({ type: "setNotes", value })
+                  }
+                  placeholder="Notes (optional)"
+                  placeholderTextColor={colors.muted}
+                  selectionColor={colors.accent}
+                  style={[
+                    styles.notes,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      color: colors.ink,
+                      fontFamily: fonts.body,
+                    },
+                  ]}
+                  textAlignVertical="top"
+                  value={state.notes}
+                />
+
+                <View style={{ gap: 8 }}>
+                  <AppText tone="muted" variant="caption">
+                    Repeats
+                  </AppText>
+                  <View
+                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+                  >
+                    {REPEAT_OPTIONS.map((option) => (
+                      <Chip
+                        key={option}
+                        label={REPEAT_LABELS[option]}
+                        onPress={() =>
+                          dispatch({ type: "setRepeat", repeat: option })
+                        }
+                        selected={state.repeat === option}
+                      />
+                    ))}
+                  </View>
+                </View>
+
+                <ReceiptField
+                  onRemove={removeReceipt}
+                  onSelect={acceptReceipt}
+                  receipt={state.receipt}
+                  receiptUrl={state.receiptUrl}
+                  removeReceipt={state.removeReceipt}
+                />
+              </View>
+            ) : null}
+
+            {saveError?.field === "general" ? (
+              <ErrorNotice message={saveError.message} />
+            ) : null}
+          </ScrollView>
+
+          <View
+            style={{
+              alignItems: "center",
+              borderTopColor: colors.border,
+              borderTopWidth: 1,
+              flexDirection: "row",
+              gap: 10,
+              paddingHorizontal: 20,
+              paddingTop: 12,
+            }}
+          >
+            {state.mode === "create" ? (
+              <Button
+                disabled={saving}
+                label="Save & new"
+                onPress={() => void save("another")}
+                variant="ghost"
+              />
+            ) : null}
+            <Button
+              label="Save"
+              loading={saving}
+              onPress={() => void save("close")}
+              style={{ flex: 1 }}
             />
           </View>
-        ) : null}
-
-        {saveError?.field === "general" ? (
-          <ErrorNotice message={saveError.message} />
-        ) : null}
-      </ScrollView>
-
-      <View
-        style={{
-          borderTopColor: colors.border,
-          borderTopWidth: 1,
-          flexDirection: "row",
-          gap: 10,
-          paddingHorizontal: 20,
-          paddingTop: 12,
-        }}
-      >
-        {state.mode === "create" ? (
-          <Button
-            disabled={saving}
-            label="Save & add another"
-            onPress={() => void save("another")}
-            style={{ flex: 1 }}
-            variant="secondary"
-          />
-        ) : null}
-        <Button
-          label="Save"
-          loading={saving}
-          onPress={() => void save("close")}
-          style={{ flex: 1 }}
-        />
+        </KeyboardAvoidingView>
       </View>
     </SafeAreaView>
   )

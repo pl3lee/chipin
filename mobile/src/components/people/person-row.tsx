@@ -45,16 +45,23 @@ export function PersonRow({
         name={person.name}
       />
       <View style={{ flex: 1, gap: 3 }}>
-        <AppText numberOfLines={1} variant="heading">
+        <AppText numberOfLines={2} variant="heading">
           {person.name.trim() || "Someone"}
         </AppText>
         <AppText numberOfLines={1} tone="muted" variant="caption">
           {email ?? "Not signed up yet"}
         </AppText>
       </View>
-      <View style={{ alignItems: "flex-end", flexShrink: 0, gap: 2 }}>
+      <View
+        style={{
+          alignItems: "flex-end",
+          flexShrink: 1,
+          gap: 2,
+          maxWidth: "46%",
+        }}
+      >
         {balances.length === 0 ? (
-          <AppText tone="muted" variant="small">
+          <AppText numberOfLines={1} tone="muted" variant="small">
             settled up
           </AppText>
         ) : (

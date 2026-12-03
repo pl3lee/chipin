@@ -54,20 +54,33 @@ export function RecurringList({
             >
               <CategoryIcon category={schedule.template.category} />
               <View style={{ flex: 1, gap: 3 }}>
-                <AppText numberOfLines={1} variant="heading">
-                  {scheduleTitle(schedule.template.description)}
-                </AppText>
+                <View
+                  style={{
+                    alignItems: "baseline",
+                    flexDirection: "row",
+                    gap: 8,
+                  }}
+                >
+                  <AppText
+                    numberOfLines={1}
+                    style={{ flex: 1 }}
+                    variant="heading"
+                  >
+                    {scheduleTitle(schedule.template.description)}
+                  </AppText>
+                  <Money
+                    amountMinor={schedule.template.total_minor}
+                    currency={schedule.template.currency}
+                    tone="ink"
+                    variant="money"
+                  />
+                </View>
                 <AppText numberOfLines={2} tone="muted" variant="caption">
                   {`${scheduleCadence(schedule.frequency, schedule.next_date)} · ${
                     schedule.template.group_name.trim() || "Direct"
                   }`}
                 </AppText>
               </View>
-              <Money
-                amountMinor={schedule.template.total_minor}
-                currency={schedule.template.currency}
-                variant="money"
-              />
             </Pressable>
             <Pressable
               accessibilityLabel={`Stop repeating ${scheduleTitle(

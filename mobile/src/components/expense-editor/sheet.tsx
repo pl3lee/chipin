@@ -10,6 +10,7 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { useTheme } from "@/theme/use-theme"
 
@@ -37,37 +38,39 @@ export function EditorSheet({
         edges={["top", "left", "right", "bottom"]}
         style={{ backgroundColor: colors.page, flex: 1 }}
       >
-        <View
-          style={{
-            alignItems: "center",
-            borderBottomColor: colors.border,
-            borderBottomWidth: 1,
-            flexDirection: "row",
-            gap: 12,
-            paddingHorizontal: 20,
-            paddingVertical: 10,
-          }}
-        >
-          <AppText style={{ flex: 1 }} variant="title">
-            {title}
-          </AppText>
-          <Pressable
-            accessibilityLabel="Close"
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={onClose}
-            style={({ pressed }) => ({
-              justifyContent: "center",
-              minHeight: 44,
-              opacity: pressed ? 0.6 : 1,
-            })}
+        <ContentColumn style={{ flex: 1 }}>
+          <View
+            style={{
+              alignItems: "center",
+              borderBottomColor: colors.border,
+              borderBottomWidth: 1,
+              flexDirection: "row",
+              gap: 12,
+              paddingHorizontal: 20,
+              paddingVertical: 10,
+            }}
           >
-            <AppText tone="accent" variant="heading">
-              Done
+            <AppText style={{ flex: 1 }} variant="title">
+              {title}
             </AppText>
-          </Pressable>
-        </View>
-        {children}
+            <Pressable
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={onClose}
+              style={({ pressed }) => ({
+                justifyContent: "center",
+                minHeight: 44,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <AppText tone="accent" variant="heading">
+                Done
+              </AppText>
+            </Pressable>
+          </View>
+          {children}
+        </ContentColumn>
       </SafeAreaView>
     </Modal>
   )

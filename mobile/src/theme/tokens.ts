@@ -25,7 +25,7 @@ export const palettes: { dark: ThemeColors; light: ThemeColors } = {
     cardAlt: "#F2EBDF",
     ink: "#2B2620",
     inverse: "#FBF8F1",
-    muted: "#7B7265",
+    muted: "#6C6357",
     onAccent: "#FBF8F1",
     owe: "#A9542F",
     oweSoft: "#F7E8DF",

@@ -63,6 +63,8 @@ sign out). Friends are not listed one by one in the sidebar.
 
 Mobile (< 768px): no hamburger needed for primary navigation; bottom tab bar with Home, Groups,
 Friends, Activity; a floating **+** adds an expense; account menu from the avatar in the top bar.
+On a tablet the app keeps the phone layout inside a 640dp column down the middle of the screen and
+the tab bar stays a cluster under it, rather than stretching a phone column across the display.
 
 ### Landing `/` (signed out)
 
@@ -226,9 +228,11 @@ common case and nothing else until asked.
    appears inside the field's right edge only when the text is an expression. No hint line.
 4. One sentence: "Paid by **you**, split **equally**." Tapping a bold word opens its panel
    inline (same panels as before). The group's default split still prefills.
-5. One row: date chips (**Today**, Yesterday, pick a date) and a **More** toggle. More reveals
-   notes, receipt and repeat.
-6. Footer: **Save** (primary) and a text button "Save & add another". No shortcut hint text in
+5. One row: date chips (**Today**, Yesterday, pick a date) and a **More** toggle. The picker chip
+   reads "Pick a date" until a custom date is chosen, then it shows that date and takes the
+   selected style. More reveals notes, receipt and repeat.
+6. Footer: **Save** (primary) and a text button "Save & add another" — "Save & new" on mobile, so
+   it stays on one line at the largest text size. No shortcut hint text in
    the footer (the shortcut still works; it's listed in the `?` dialog).
 
 ### Settle up (dialog)

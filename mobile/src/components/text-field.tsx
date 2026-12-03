@@ -1,5 +1,10 @@
 import type { ComponentRef, RefObject } from "react"
-import type { KeyboardTypeOptions, StyleProp, ViewStyle } from "react-native"
+import type {
+  KeyboardTypeOptions,
+  StyleProp,
+  TextInputProps,
+  ViewStyle,
+} from "react-native"
 import { StyleSheet, TextInput, View } from "react-native"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -8,6 +13,7 @@ import { AppText } from "./text"
 
 export function TextField({
   autoCapitalize = "none",
+  autoComplete,
   autoCorrect = false,
   autoFocus = false,
   editable = true,
@@ -25,9 +31,11 @@ export function TextField({
   style,
   suffix,
   testID,
+  textContentType,
   value,
 }: {
   autoCapitalize?: "none" | "sentences" | "words" | "characters"
+  autoComplete?: TextInputProps["autoComplete"]
   autoCorrect?: boolean
   autoFocus?: boolean
   editable?: boolean
@@ -45,6 +53,7 @@ export function TextField({
   style?: StyleProp<ViewStyle>
   suffix?: string
   testID?: string
+  textContentType?: TextInputProps["textContentType"]
   value: string
 }) {
   const { colors } = useTheme()
@@ -70,6 +79,7 @@ export function TextField({
           accessibilityLabel={label}
           ref={inputRef}
           autoCapitalize={autoCapitalize}
+          autoComplete={autoComplete}
           autoCorrect={autoCorrect}
           autoFocus={autoFocus}
           editable={editable}
@@ -82,6 +92,7 @@ export function TextField({
           returnKeyType={returnKeyType}
           secureTextEntry={secureTextEntry}
           selectionColor={colors.accent}
+          textContentType={textContentType}
           style={[
             styles.input,
             {

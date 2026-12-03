@@ -33,7 +33,7 @@ tags: [groups]
       TARGET: "New group"
 - tapOn: "New group"
 - extendedWaitUntil:
-    visible: "Create group|Search people to add to the group"
+    visible: "Create group|Search or add people"
     timeout: 20000
 - tapOn:
     id: "Name"
@@ -45,8 +45,8 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Search people to add to the group"
-- tapOn: "Search people to add to the group"
+      TARGET: "Search or add people"
+- tapOn: "Search or add people"
 - inputText: "Zoe"
 - pressKey: Enter
 - extendedWaitUntil:

@@ -70,7 +70,11 @@ export function Button({
           color={variant === "primary" ? colors.onAccent : colors.accent}
         />
       ) : (
-        <AppText tone={textTone} variant="heading">
+        <AppText
+          style={{ textAlign: "center" }}
+          tone={textTone}
+          variant="heading"
+        >
           {label}
         </AppText>
       )}

@@ -33,15 +33,15 @@ export function SentenceSummary({
 
   return (
     <AppText tone="muted" variant="body">
-      Paid by
+      Paid by{" "}
       <AppText onPress={onTogglePaid} style={token} tone="accent">
-        {` ${nameList(payerNames)} `}
+        {nameList(payerNames)}
       </AppText>
-      , split
+      {", split "}
       <AppText onPress={onToggleSplit} style={token} tone="accent">
-        {` ${SPLIT_METHOD_SENTENCE[splitMethod]}`}
+        {SPLIT_METHOD_SENTENCE[splitMethod]}
       </AppText>
-      .
+      {"."}
     </AppText>
   )
 }

@@ -114,7 +114,7 @@ export function ExpenseRow({
         >
           {title}
         </AppText>
-        <AppText tone="muted" variant="caption">
+        <AppText numberOfLines={1} tone="muted" variant="caption">
           {detail}
         </AppText>
       </View>

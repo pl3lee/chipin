@@ -92,7 +92,7 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Search people to add to the group"
+      TARGET: "Search or add people"
 - assertVisible: "Add a member"
 
 # The invite link can be copied.

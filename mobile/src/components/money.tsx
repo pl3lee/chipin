@@ -4,7 +4,7 @@ import { formatMoney } from "@/lib/money"
 import type { TextVariant } from "./text"
 import { AppText } from "./text"
 
-export type MoneyTone = "auto" | "muted" | "owe" | "owed"
+export type MoneyTone = "auto" | "ink" | "muted" | "owe" | "owed"
 
 export function Money({
   amountMinor,
@@ -33,7 +33,7 @@ export function Money({
   return (
     <AppText
       style={[{ fontVariant: ["tabular-nums"] }, style]}
-      tone={resolvedTone === "muted" ? "muted" : resolvedTone}
+      tone={resolvedTone}
       variant={variant}
     >
       {formatMoney(amountMinor, currency, { signDisplay })}

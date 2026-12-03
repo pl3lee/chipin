@@ -54,7 +54,7 @@ export function ExpenseSummary({
         <Money
           amountMinor={expense.total_minor}
           currency={expense.currency}
-          tone={deleted ? "muted" : "auto"}
+          tone={deleted ? "muted" : "ink"}
           variant="moneyLarge"
         />
         {effect !== null && effect.tone !== "muted" ? (

@@ -334,7 +334,7 @@ export default function NewGroupScreen() {
           excludeIds={drafts.flatMap((draft) =>
             draft.type === "person" ? [draft.personId] : []
           )}
-          inputLabel="Search people to add to the group"
+          inputLabel="Search or add people"
           onCreate={addPlaceholder}
           onSelect={addPerson}
         />

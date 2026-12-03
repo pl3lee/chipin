@@ -123,9 +123,9 @@ export function CategoryPicker({
         onPress={() => setOpen(true)}
         style={({ pressed }) => ({
           alignItems: "center",
+          backgroundColor: colors.card,
           borderColor: colors.border,
           borderRadius: 10,
-          borderStyle: picked ? "solid" : "dashed",
           borderWidth: 1,
           height: 48,
           justifyContent: "center",

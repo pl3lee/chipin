@@ -45,10 +45,13 @@ export function ChoiceSheet({
         <SafeAreaView
           edges={["bottom", "left", "right"]}
           style={{
+            alignSelf: "center",
             backgroundColor: colors.page,
             borderTopLeftRadius: 18,
             borderTopRightRadius: 18,
             maxHeight: "70%",
+            maxWidth: 560,
+            width: "100%",
           }}
         >
           <View style={{ gap: 12, padding: 20 }}>

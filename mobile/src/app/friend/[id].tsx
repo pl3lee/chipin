@@ -297,20 +297,7 @@ export default function FriendScreen() {
             {expenses.map((expense, index) => (
               <View key={expense.id}>
                 {index > 0 ? <Divider /> : null}
-                <ExpenseRow expense={expense} meId={meId} />
-                {expense.group_name ? (
-                  <AppText
-                    style={{
-                      paddingBottom: 12,
-                      paddingHorizontal: 14,
-                      paddingTop: 0,
-                    }}
-                    tone="muted"
-                    variant="caption"
-                  >
-                    {expense.group_name}
-                  </AppText>
-                ) : null}
+                <ExpenseRow expense={expense} meId={meId} showGroup />
               </View>
             ))}
           </View>

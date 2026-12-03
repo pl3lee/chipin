@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
 import { useTarget } from "@/components/onboarding/target"
+import { contentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
@@ -101,6 +102,7 @@ export default function IntroScreen() {
           <ScrollView
             accessibilityElementsHidden={index !== page}
             contentContainerStyle={{
+              ...contentColumn,
               flexGrow: 1,
               gap: 16,
               justifyContent: "center",
@@ -131,7 +133,12 @@ export default function IntroScreen() {
         ))}
       </ScrollView>
 
-      <View style={{ gap: 16, paddingBottom: 12, paddingHorizontal: 20 }}>
+      <View
+        style={[
+          contentColumn,
+          { gap: 16, paddingBottom: 12, paddingHorizontal: 20 },
+        ]}
+      >
         <View
           accessibilityLabel={`${page + 1} of ${ONBOARDING_INTRO_PAGES.length}`}
           accessible

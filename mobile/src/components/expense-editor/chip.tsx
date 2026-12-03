@@ -30,12 +30,13 @@ export function Chip({
         borderWidth: 1,
         flexDirection: "row",
         gap: 6,
-        minHeight: 36,
+        maxWidth: "100%",
+        minHeight: 44,
         paddingLeft: 12,
         paddingRight: onRemove ? 4 : 12,
       }}
     >
-      <AppText style={{ maxWidth: 200 }} variant="small" numberOfLines={1}>
+      <AppText numberOfLines={1} style={{ flexShrink: 1 }} variant="small">
         {label}
       </AppText>
       {onRemove ? (

@@ -1,13 +1,18 @@
 import { Ionicons } from "@expo/vector-icons"
 import { Tabs } from "expo-router/js-tabs"
-import { Platform } from "react-native"
+import { Platform, useWindowDimensions } from "react-native"
 
+import { AppText } from "@/components/text"
 import { useGetV1ActivityUnreadCount } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { useTheme } from "@/theme/use-theme"
 
 export default function TabsLayout() {
   const { colors, fonts } = useTheme()
+  const { width } = useWindowDimensions()
+  // On a tablet the five tabs stay a cluster in the middle instead of spreading
+  // across the whole width.
+  const barInset = Math.max(0, Math.floor((width - 640) / 2))
   const unreadQuery = useGetV1ActivityUnreadCount({
     query: { refetchInterval: 60_000, refetchOnWindowFocus: true },
   })
@@ -17,15 +22,27 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // The label is drawn here so the active tab keeps the accent tint on
+        // every screen size.
+        tabBarLabel: ({ children, focused }) => (
+          <AppText
+            maxFontSizeMultiplier={1.3}
+            numberOfLines={1}
+            style={{
+              fontFamily: fonts.bodyMedium,
+              fontSize: Platform.OS === "ios" ? 11 : 12,
+            }}
+            tone={focused ? "accent" : "muted"}
+          >
+            {children}
+          </AppText>
+        ),
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: {
-          fontFamily: fonts.bodyMedium,
-          fontSize: Platform.OS === "ios" ? 11 : 12,
-        },
         tabBarStyle: {
           backgroundColor: colors.page,
           borderTopColor: colors.border,
+          paddingHorizontal: barInset,
         },
       }}
     >

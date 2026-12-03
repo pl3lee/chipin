@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 import { Button } from "@/components/button"
 import { FlowBack } from "@/components/onboarding/flow-back"
 import { useTarget } from "@/components/onboarding/target"
+import { contentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
@@ -68,6 +69,7 @@ export default function StartScreen() {
     >
       <ScrollView
         contentContainerStyle={{
+          ...contentColumn,
           gap: 20,
           paddingBottom: 32,
           paddingHorizontal: 20,

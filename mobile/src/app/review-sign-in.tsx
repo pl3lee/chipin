@@ -1,11 +1,6 @@
 import { useRouter } from "expo-router"
 import { type ComponentRef, useRef, useState } from "react"
-import {
-  KeyboardAvoidingView,
-  Platform,
-  type TextInput,
-  View,
-} from "react-native"
+import { type TextInput, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -59,10 +54,7 @@ export default function ReviewSignInScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ gap: 20 }}
-      >
+      <View style={{ gap: 20 }}>
         <ScreenHeader onBack={goBack} title="App Review sign-in" />
 
         <AppText tone="muted" variant="small">
@@ -73,9 +65,11 @@ export default function ReviewSignInScreen() {
 
         <View style={{ gap: 16 }}>
           <TextField
+            autoComplete="email"
             autoFocus
             keyboardType="email-address"
             label="Email"
+            textContentType="emailAddress"
             onChangeText={setEmail}
             onSubmitEditing={() => passwordRef.current?.focus()}
             returnKeyType="next"
@@ -83,6 +77,7 @@ export default function ReviewSignInScreen() {
           />
           <TextField
             autoCapitalize="none"
+            autoComplete="current-password"
             autoCorrect={false}
             inputRef={passwordRef}
             label="Password"
@@ -90,6 +85,7 @@ export default function ReviewSignInScreen() {
             onSubmitEditing={() => void submit()}
             returnKeyType="go"
             secureTextEntry
+            textContentType="password"
             value={password}
           />
 
@@ -101,7 +97,7 @@ export default function ReviewSignInScreen() {
             onPress={() => void submit()}
           />
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Screen>
   )
 }

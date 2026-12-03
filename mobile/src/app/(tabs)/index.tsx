@@ -70,6 +70,15 @@ function Headline({
           tone={converted.netMinor > 0 ? "owed" : "owe"}
           variant="title"
         />
+        {figures.mixedCurrencies ? (
+          <>
+            {" "}
+            <RatesNote
+              currency={converted.currency}
+              ratesDate={converted.ratesDate}
+            />
+          </>
+        ) : null}
       </AppText>
     )
   }
@@ -122,7 +131,8 @@ function Summary({ entries }: { entries: HomeSummaryEntry[] }) {
   )
 }
 
-function Approximate({
+// Sits next to the converted total so the approximation reads with it.
+function RatesNote({
   currency,
   ratesDate,
 }: {
@@ -132,17 +142,15 @@ function Approximate({
   const sentence = ratesSentence(ratesDate)
 
   return (
-    <Pressable
+    <AppText
       accessibilityLabel={sentence}
       accessibilityRole="button"
-      hitSlop={8}
       onPress={() => Alert.alert(`Converted to ${currency}`, sentence)}
-      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      tone="muted"
+      variant="title"
     >
-      <AppText tone="muted" variant="small">
-        ≈
-      </AppText>
-    </Pressable>
+      ≈
+    </AppText>
   )
 }
 
@@ -217,9 +225,10 @@ function PersonRow({
           borderColor: colors.border,
           borderRadius: radii.pill,
           borderWidth: 1,
+          justifyContent: "center",
+          minHeight: 44,
           opacity: pressed ? 0.65 : 1,
           paddingHorizontal: 12,
-          paddingVertical: 8,
         })}
       >
         <AppText tone="accent" variant="small">
@@ -336,17 +345,7 @@ export default function HomeScreen() {
 
       {!loading && !firstRun ? (
         <View style={{ gap: 6 }}>
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Headline figures={figures} standing={standing} />
-            </View>
-            {figures.converted && figures.mixedCurrencies ? (
-              <Approximate
-                currency={figures.converted.currency}
-                ratesDate={figures.converted.ratesDate}
-              />
-            ) : null}
-          </View>
+          <Headline figures={figures} standing={standing} />
           <Summary entries={summary} />
         </View>
       ) : null}

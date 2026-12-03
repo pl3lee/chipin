@@ -26,6 +26,7 @@ import { GroupKindIcon } from "@/components/groups/group-kind-icon"
 import { GroupPosition } from "@/components/groups/group-position"
 import { GroupTotals } from "@/components/groups/group-totals"
 import { ScreenHeader } from "@/components/header"
+import { contentColumn } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import {
@@ -202,14 +203,17 @@ export default function GroupDetailScreen() {
 
   const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const loadingMore = expensesQuery.isFetchingNextPage
+  // A group with no expenses has nothing to total yet; the empty list says it.
+  const showTotals = expensesQuery.isLoading || expenses.length > 0
 
   return (
     <SafeAreaView
-      edges={["top", "left", "right"]}
+      edges={["top", "left", "right", "bottom"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
       <FlatList
         contentContainerStyle={{
+          ...contentColumn,
           paddingBottom: 40,
           paddingHorizontal: 20,
           paddingTop: 8,
@@ -333,10 +337,12 @@ export default function GroupDetailScreen() {
                   </AppText>
                 ) : null}
 
-                <View style={{ gap: 10 }}>
-                  <AppText variant="heading">Totals</AppText>
-                  <GroupTotals compact groupId={group.id} />
-                </View>
+                {showTotals ? (
+                  <View style={{ gap: 10 }}>
+                    <AppText variant="heading">Totals</AppText>
+                    <GroupTotals compact groupId={group.id} />
+                  </View>
+                ) : null}
 
                 <AppText variant="heading">Expenses</AppText>
               </>

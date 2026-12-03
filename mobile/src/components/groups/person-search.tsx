@@ -20,7 +20,7 @@ export function PersonSearch({
   inputLabel,
   onCreate,
   onSelect,
-  placeholder = "Search people, or add someone by name",
+  placeholder = "Search or add people",
 }: {
   disabled?: boolean
   excludeIds?: readonly string[]

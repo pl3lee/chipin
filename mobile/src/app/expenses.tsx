@@ -16,6 +16,7 @@ import { ExpenseFilterSheet } from "@/components/expense-search/filter-sheet"
 import { FiltersButton } from "@/components/expense-search/filters-button"
 import { ExpenseSearchField } from "@/components/expense-search/search-field"
 import { ScreenHeader } from "@/components/header"
+import { ContentColumn } from "@/components/screen"
 import {
   getGetV1ExpensesQueryKey,
   getGetV1ExportExpensesCsvUrl,
@@ -185,83 +186,98 @@ export default function ExpensesSearchScreen() {
       edges={["top", "left", "right", "bottom"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: 4 }}>
-        <ScreenHeader
-          onBack={goBack}
-          right={
-            <Pressable
-              accessible
-              accessibilityLabel="Export CSV"
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => void exportCsv()}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                height: 44,
-                justifyContent: "center",
-                opacity: pressed ? 0.6 : 1,
-                width: 44,
-              })}
-            >
-              <Ionicons color={colors.accent} name="share-outline" size={22} />
-            </Pressable>
-          }
-          title="All expenses"
-        />
+      <ContentColumn style={{ flex: 1 }}>
+        <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: 4 }}>
+          <ScreenHeader
+            onBack={goBack}
+            right={
+              <Pressable
+                accessible
+                accessibilityLabel="Export CSV"
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={() => void exportCsv()}
+                style={({ pressed }) => ({
+                  alignItems: "center",
+                  height: 44,
+                  justifyContent: "center",
+                  opacity: pressed ? 0.6 : 1,
+                  width: 44,
+                })}
+              >
+                <Ionicons
+                  color={colors.accent}
+                  name="share-outline"
+                  size={22}
+                />
+              </Pressable>
+            }
+            title="All expenses"
+          />
 
-        <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-          <ExpenseSearchField onChangeText={setDraftQuery} value={draftQuery} />
-          <FiltersButton
-            count={chips.length}
-            onPress={() => setFiltersOpen(true)}
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+            <ExpenseSearchField
+              onChangeText={setDraftQuery}
+              value={draftQuery}
+            />
+            <FiltersButton
+              count={chips.length}
+              onPress={() => setFiltersOpen(true)}
+            />
+          </View>
+
+          <ExpenseFilterChips
+            chips={chips}
+            onClear={() => applyFilters(EMPTY_EXPENSE_SEARCH_FILTERS)}
+            onRemove={(key) => applyFilters(removeExpenseFilter(filters, key))}
           />
         </View>
 
-        <ExpenseFilterChips
-          chips={chips}
-          onClear={() => applyFilters(EMPTY_EXPENSE_SEARCH_FILTERS)}
-          onRemove={(key) => applyFilters(removeExpenseFilter(filters, key))}
+        <ExpenseSearchList
+          error={expensesQuery.error}
+          expenses={expenses}
+          fetchingNext={expensesQuery.isFetchingNextPage}
+          hasNextPage={expensesQuery.hasNextPage}
+          isLoading={expensesQuery.isLoading}
+          meId={meId}
+          onAddExpense={() => router.push("/expense/new")}
+          onEndReached={() => {
+            if (
+              expensesQuery.hasNextPage &&
+              !expensesQuery.isFetchingNextPage
+            ) {
+              void expensesQuery.fetchNextPage()
+            }
+          }}
+          onRefresh={() => void refresh()}
+          onRetry={() => void refresh()}
+          refreshing={refreshing}
+          showFilteredEmpty={hasExpenseFilters(filters)}
         />
-      </View>
 
-      <ExpenseSearchList
-        error={expensesQuery.error}
-        expenses={expenses}
-        fetchingNext={expensesQuery.isFetchingNextPage}
-        hasNextPage={expensesQuery.hasNextPage}
-        isLoading={expensesQuery.isLoading}
-        meId={meId}
-        onAddExpense={() => router.push("/expense/new")}
-        onEndReached={() => {
-          if (expensesQuery.hasNextPage && !expensesQuery.isFetchingNextPage) {
-            void expensesQuery.fetchNextPage()
-          }
-        }}
-        onRefresh={() => void refresh()}
-        onRetry={() => void refresh()}
-        refreshing={refreshing}
-        showFilteredEmpty={hasExpenseFilters(filters)}
-      />
-
-      <ExpenseFilterSheet
-        choices={{
-          categories: categories
-            .filter((category) => category.id !== "payment")
-            .map((category) => ({ id: category.id, label: category.label })),
-          groups: groups.map((group) => ({ id: group.id, label: group.name })),
-          people: [
-            ...(me ? [{ id: me.id, label: "You" }] : []),
-            ...friends.map((friend) => ({
-              id: friend.id,
-              label: friend.name,
+        <ExpenseFilterSheet
+          choices={{
+            categories: categories
+              .filter((category) => category.id !== "payment")
+              .map((category) => ({ id: category.id, label: category.label })),
+            groups: groups.map((group) => ({
+              id: group.id,
+              label: group.name,
             })),
-          ],
-        }}
-        filters={filters}
-        onChange={applyFilters}
-        onClose={() => setFiltersOpen(false)}
-        visible={filtersOpen}
-      />
+            people: [
+              ...(me ? [{ id: me.id, label: "You" }] : []),
+              ...friends.map((friend) => ({
+                id: friend.id,
+                label: friend.name,
+              })),
+            ],
+          }}
+          filters={filters}
+          onChange={applyFilters}
+          onClose={() => setFiltersOpen(false)}
+          visible={filtersOpen}
+        />
+      </ContentColumn>
     </SafeAreaView>
   )
 }

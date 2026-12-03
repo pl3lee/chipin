@@ -1,9 +1,34 @@
 import type { ReactNode } from "react"
 import type { StyleProp, ViewStyle } from "react-native"
-import { RefreshControl, ScrollView } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import {
+  KeyboardAvoidingView,
+  RefreshControl,
+  ScrollView,
+  View,
+} from "react-native"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { useTheme } from "@/theme/use-theme"
+
+// Long-form screens keep a readable measure on tablets instead of stretching a
+// phone column across the whole display.
+export const CONTENT_MAX_WIDTH = 640
+
+export const contentColumn = {
+  alignSelf: "center",
+  maxWidth: CONTENT_MAX_WIDTH,
+  width: "100%",
+} as const
+
+export function ContentColumn({
+  children,
+  style,
+}: {
+  children: ReactNode
+  style?: StyleProp<ViewStyle>
+}) {
+  return <View style={[contentColumn, style]}>{children}</View>
+}
 
 export function Screen({
   children,
@@ -17,33 +42,47 @@ export function Screen({
   refreshing?: boolean
 }) {
   const { colors } = useTheme()
-  const content = [
-    { gap: 20, paddingBottom: 40, paddingHorizontal: 20, paddingTop: 8 },
-    contentStyle,
-  ]
+  const insets = useSafeAreaInsets()
 
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              colors={[colors.accent]}
-              onRefresh={onRefresh}
-              refreshing={refreshing}
-              tintColor={colors.accent}
-            />
-          ) : undefined
-        }
-      >
-        {children}
-      </ScrollView>
+      {/* Edge-to-edge Android no longer resizes the window for the keyboard, so
+          the padding behaviour keeps the focused field and the last row above it. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl
+                colors={[colors.accent]}
+                onRefresh={onRefresh}
+                refreshing={refreshing}
+                tintColor={colors.accent}
+              />
+            ) : undefined
+          }
+        >
+          <View
+            style={[
+              contentColumn,
+              {
+                flexGrow: 1,
+                gap: 20,
+                paddingBottom: 40 + insets.bottom,
+                paddingHorizontal: 20,
+                paddingTop: 8,
+              },
+              contentStyle,
+            ]}
+          >
+            {children}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   )
 }

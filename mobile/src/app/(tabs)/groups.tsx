@@ -52,22 +52,33 @@ const GroupRow = ({
     >
       <GroupKindIcon kind={group.kind} />
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText numberOfLines={1} variant="heading">
+        <AppText numberOfLines={2} variant="heading">
           {group.name}
           {group.archived_at ? " · archived" : ""}
         </AppText>
-        <AppText tone="muted" variant="caption">
+        <AppText numberOfLines={1} tone="muted" variant="caption">
           {pluralize(memberCount, "person", "people")}
         </AppText>
       </View>
       {net.length === 0 ? (
-        <AppText tone="muted" variant="small">
+        <AppText numberOfLines={1} tone="muted" variant="small">
           Settled up
         </AppText>
       ) : (
-        <View style={{ alignItems: "flex-end", gap: 2 }}>
+        <View
+          style={{
+            alignItems: "flex-end",
+            flexShrink: 1,
+            gap: 2,
+            maxWidth: "46%",
+          }}
+        >
           {net.map((balance) => (
-            <AppText key={balance.currency} variant="small">
+            <AppText
+              key={balance.currency}
+              style={{ textAlign: "right" }}
+              variant="small"
+            >
               <AppText tone="muted" variant="small">
                 {balance.amountMinor > 0 ? "You are owed " : "You owe "}
               </AppText>

@@ -40,7 +40,12 @@ export function ActionSheet({
         />
         <SafeAreaView
           edges={["bottom", "left", "right"]}
-          style={{ backgroundColor: colors.page }}
+          style={{
+            alignSelf: "center",
+            backgroundColor: colors.page,
+            maxWidth: 560,
+            width: "100%",
+          }}
         >
           <View style={{ gap: 8, padding: 16 }}>
             {title ? (

@@ -101,6 +101,7 @@ export function GroupTotals({
                 <Money
                   amountMinor={total.amountMinor}
                   currency={total.currency}
+                  tone="ink"
                   variant="small"
                 />
               </AppText>
@@ -110,6 +111,7 @@ export function GroupTotals({
             <Money
               amountMinor={insights?.my_share_minor ?? 0}
               currency={currency}
+              tone="ink"
               variant="small"
             />
           </AppText>

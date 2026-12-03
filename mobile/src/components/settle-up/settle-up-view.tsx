@@ -53,8 +53,9 @@ const withPinned = (
 const dateChipStyle = {
   borderRadius: radii.pill,
   borderWidth: 1,
+  justifyContent: "center" as const,
+  minHeight: 44,
   paddingHorizontal: 14,
-  paddingVertical: 8,
 }
 
 const suggestionParams = (groupId: string | null, personId: string | null) =>
@@ -436,9 +437,7 @@ function SettleUpForm({
               style={{ flex: 1 }}
               value={amount}
             />
-            <View style={{ width: 108 }}>
-              <CurrencyPicker compact onChange={setCurrency} value={currency} />
-            </View>
+            <CurrencyPicker compact onChange={setCurrency} value={currency} />
           </View>
 
           {fullAmountPending && selected ? (
@@ -483,9 +482,11 @@ function SettleUpForm({
                     paddingHorizontal: 14,
                   }}
                 >
-                  <AppText style={{ flex: 1 }}>
-                    {date === todayISO() ? "Today" : formatLongDate(dateValue)}
-                  </AppText>
+                  <Ionicons
+                    color={colors.muted}
+                    name="calendar-outline"
+                    size={18}
+                  />
                   <DateTimePicker
                     display="compact"
                     mode="date"
@@ -513,7 +514,7 @@ function SettleUpForm({
                   })}
                 >
                   <AppText style={{ flex: 1 }}>
-                    {date === todayISO() ? "Today" : formatLongDate(dateValue)}
+                    {formatLongDate(dateValue)}
                   </AppText>
                   <Ionicons
                     color={colors.muted}

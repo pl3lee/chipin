@@ -47,7 +47,9 @@ export default function JoinGroupScreen() {
 
       <TextField
         autoCapitalize="none"
+        autoComplete="off"
         autoFocus
+        keyboardType="url"
         label="Invite link or token"
         onChangeText={setValue}
         placeholder="https://chipin.example.com/join/…"

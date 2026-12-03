@@ -40,7 +40,12 @@ export function ScreenHeader({
             <Ionicons color={colors.ink} name="chevron-back" size={26} />
           </Pressable>
         ) : null}
-        <AppText style={{ flex: 1 }} variant="display">
+        <AppText
+          ellipsizeMode="tail"
+          numberOfLines={1}
+          style={{ flex: 1 }}
+          variant={onBack ? "title" : "display"}
+        >
           {title}
         </AppText>
         {right}

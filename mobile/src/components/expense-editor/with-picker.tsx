@@ -125,13 +125,13 @@ export function WithPicker({
           onPress={() => setOpen(true)}
           style={({ pressed }) => ({
             alignItems: "center",
+            backgroundColor: colors.card,
             borderColor: error ? colors.owe : colors.border,
             borderRadius: 999,
-            borderStyle: "dashed",
             borderWidth: 1,
             flexDirection: "row",
             gap: 6,
-            minHeight: 36,
+            minHeight: 44,
             opacity: pressed ? 0.6 : 1,
             paddingHorizontal: 12,
           })}

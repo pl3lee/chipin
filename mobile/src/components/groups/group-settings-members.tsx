@@ -196,7 +196,7 @@ export function GroupSettingsMembers({
         </AppText>
         <PersonSearch
           excludeIds={members.map((member) => member.id)}
-          inputLabel="Search people to add to the group"
+          inputLabel="Search or add people"
           key={searchKey}
           onCreate={(name) => {
             setNewPerson({ email: "", name })

@@ -13,6 +13,7 @@ import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
+import { contentColumn } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
@@ -159,6 +160,7 @@ export default function ActivityScreen() {
     >
       <FlatList
         contentContainerStyle={{
+          ...contentColumn,
           gap: 18,
           paddingBottom: 32,
           paddingHorizontal: 20,

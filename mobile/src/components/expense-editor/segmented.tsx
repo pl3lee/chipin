@@ -25,8 +25,10 @@ export function Segmented<T extends string>({
   return (
     <View
       style={{
-        backgroundColor: colors.cardAlt,
+        backgroundColor: colors.card,
+        borderColor: colors.border,
         borderRadius: radii.control,
+        borderWidth: 1,
         flexDirection: "row",
         flexWrap: "wrap",
         gap: 4,
@@ -43,22 +45,22 @@ export function Segmented<T extends string>({
             onPress={() => onChange(option.value)}
             style={({ pressed }) => ({
               alignItems: "center",
-              backgroundColor: selected ? colors.card : "transparent",
-              borderColor: selected ? colors.border : "transparent",
+              backgroundColor: selected ? colors.accentSoft : "transparent",
+              borderColor: selected ? colors.accent : "transparent",
               borderRadius: radii.control - 2,
               borderWidth: 1,
               flexBasis: columns > 0 ? "31%" : "auto",
               flexGrow: 1,
               justifyContent: "center",
-              minHeight: 40,
+              minHeight: 44,
               opacity: pressed ? 0.6 : 1,
               paddingHorizontal: 8,
             })}
           >
             <AppText
-              tone={selected ? "ink" : "muted"}
-              variant="small"
               numberOfLines={1}
+              tone={selected ? "accent" : "muted"}
+              variant="small"
             >
               {option.label}
             </AppText>

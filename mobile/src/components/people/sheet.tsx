@@ -14,6 +14,8 @@ import { SafeAreaView } from "react-native-safe-area-context"
 import { AppText } from "@/components/text"
 import { useTheme } from "@/theme/use-theme"
 
+const SHEET_MAX_WIDTH = 560
+
 export function Sheet({
   children,
   onClose,
@@ -54,12 +56,15 @@ export function Sheet({
           <SafeAreaView
             edges={["bottom"]}
             style={{
+              alignSelf: "center",
               backgroundColor: colors.page,
               borderColor: colors.border,
               borderTopLeftRadius: 20,
               borderTopRightRadius: 20,
               borderTopWidth: 1,
               maxHeight: height * 0.85,
+              maxWidth: SHEET_MAX_WIDTH,
+              width: "100%",
             }}
           >
             <View

@@ -18,8 +18,8 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Search people to add to the group"
-- tapOn: "Search people to add to the group"
+      TARGET: "Search or add people"
+- tapOn: "Search or add people"
 - runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "Priya"
 - pressKey: Enter
@@ -37,8 +37,8 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Search people to add to the group"
-- tapOn: "Search people to add to the group"
+      TARGET: "Search or add people"
+- tapOn: "Search or add people"
 - inputText: "Lee"
 - pressKey: Enter
 - runFlow:
