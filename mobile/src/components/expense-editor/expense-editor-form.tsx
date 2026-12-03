@@ -402,6 +402,7 @@ export function ExpenseEditorForm({
               paddingTop: 4,
             }}
             keyboardShouldPersistTaps="handled"
+            style={{ flex: 1 }}
           >
             <WithPicker
               adding={createFriend.isPending}
@@ -664,6 +665,7 @@ export function ExpenseEditorForm({
               borderTopColor: colors.border,
               borderTopWidth: 1,
               flexDirection: "row",
+              flexShrink: 0,
               gap: 10,
               paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
               paddingHorizontal: 20,

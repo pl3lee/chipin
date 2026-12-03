@@ -284,6 +284,36 @@ function SettleUpForm({
 
   return (
     <Screen
+      footer={
+        // The editor footer shape, pinned: a ghost way out and one primary that
+        // owns the rest of the row, so a long label never wraps or scrolls away.
+        formVisible ? (
+          <View
+            style={{
+              alignItems: "center",
+              borderTopColor: colors.border,
+              borderTopWidth: 1,
+              flexDirection: "row",
+              gap: 10,
+              paddingTop: 12,
+            }}
+          >
+            <Button
+              disabled={saving}
+              label="Cancel"
+              onPress={onClose}
+              variant="ghost"
+            />
+            <Button
+              disabled={!canSubmit}
+              label={payment ? "Save payment" : "Record payment"}
+              loading={saving}
+              onPress={() => void save()}
+              style={{ flex: 1 }}
+            />
+          </View>
+        ) : undefined
+      }
       onRefresh={refresh}
       refreshing={
         suggestionsQuery.isFetching ||
@@ -556,24 +586,6 @@ function SettleUpForm({
           />
 
           {error ? <ErrorNotice message={error} /> : null}
-
-          {/* The editor footer shape: a ghost way out and one primary that owns
-              the rest of the row, so a long label never wraps. */}
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
-            <Button
-              disabled={saving}
-              label="Cancel"
-              onPress={onClose}
-              variant="ghost"
-            />
-            <Button
-              disabled={!canSubmit}
-              label={payment ? "Save payment" : "Record payment"}
-              loading={saving}
-              onPress={() => void save()}
-              style={{ flex: 1 }}
-            />
-          </View>
         </View>
       ) : null}
     </Screen>

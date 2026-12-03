@@ -29,11 +29,14 @@ export function ContentColumn({
 export function Screen({
   children,
   contentStyle,
+  footer,
   onRefresh,
   refreshing = false,
 }: {
   children: ReactNode
   contentStyle?: StyleProp<ViewStyle>
+  /** A fixed bar under the scroll, for a form's one primary action. */
+  footer?: ReactNode
   onRefresh?: () => void
   refreshing?: boolean
 }) {
@@ -52,6 +55,7 @@ export function Screen({
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
+          style={{ flex: 1 }}
           refreshControl={
             onRefresh ? (
               <RefreshControl
@@ -79,6 +83,16 @@ export function Screen({
             {children}
           </View>
         </ScrollView>
+        {footer ? (
+          <View
+            style={{
+              flexShrink: 0,
+              paddingBottom: keyboardHeight > 0 ? 0 : insets.bottom,
+            }}
+          >
+            {footer}
+          </View>
+        ) : null}
       </View>
     </SafeAreaView>
   )
