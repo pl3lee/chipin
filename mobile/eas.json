@@ -7,8 +7,7 @@
     "development": {
       "distribution": "internal",
       "env": {
-        "APP_VARIANT": "development",
-        "EXPO_PUBLIC_DEFAULT_SERVER_URL": ""
+        "APP_VARIANT": "development"
       },
       "android": {
         "buildType": "apk"

@@ -212,8 +212,9 @@ when the kind is `preview` or `production`.
 | `production` | `production` | `https://getchipin.app` | only on this device |
 
 `EXPO_PUBLIC_DEFAULT_SERVER_URL` overrides the default server for any profile,
-which is how a release build gets pointed at the e2e stack; an empty value means
-no default. A release build with no override ships `https://getchipin.app`.
+which is how a release build gets pointed at the e2e stack. A profile that omits
+it keeps its own default, and it may not be empty (`eas.json` rejects that). A
+release build with no override ships `https://getchipin.app`.
 
 A release build reaches only https servers, plus plain http towards the device
 itself. The connect screen refuses an `http://` address whose host is not
@@ -402,6 +403,10 @@ npx eas-cli@27.11.0 build --profile preview --platform ios
 
 With neither set the config has no `extra.eas.projectId` and no `owner`, which is
 what a local run, the tests and CI use.
+
+`pnpm --filter mobile test` runs `eas.json` through `@expo/eas-json`, the
+validator inside the CLI and one version with it, so the CLI refuses nothing CI
+waved through. The two versions move together, and a test checks that they do.
 
 ## Set up once
 
