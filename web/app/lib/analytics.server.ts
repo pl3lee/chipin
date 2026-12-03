@@ -39,10 +39,8 @@ export const captureServerError = async (
 
     serverClient(analytics).captureException(error, {
       distinctId: SERVER_DISTINCT_ID,
-      properties: {
-        http_method: request.method,
-        route: new URL(request.url).pathname,
-      },
+      // No path: an invite or claim link carries its credential in it.
+      properties: { http_method: request.method },
     })
   } catch {
     // Reporting an error must never replace it with another one.
