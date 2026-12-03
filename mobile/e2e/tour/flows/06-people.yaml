@@ -17,7 +17,7 @@ name: Tour - settle up and a friend
 # The manual form, down to its date row.
 - tapOn: "Record a manual payment"
 - extendedWaitUntil:
-    visible: "Amount"
+    visible: "From"
     timeout: 20000
 - scrollUntilVisible:
     element:
