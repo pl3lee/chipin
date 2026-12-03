@@ -57,7 +57,7 @@ describe("startAnalytics", () => {
 
     expect(instances).toHaveLength(1)
     expect(instances[0]?.options).toEqual({
-      captureAppLifecycleEvents: true,
+      captureAppLifecycleEvents: false,
       enableSessionReplay: false,
       errorTracking: {
         autocapture: {

@@ -24,7 +24,7 @@ export const startAnalytics = (target: AnalyticsTarget | null): void => {
   clientKey = key
 
   client = new PostHog(target.token, {
-    captureAppLifecycleEvents: true,
+    captureAppLifecycleEvents: false,
     enableSessionReplay: false,
     errorTracking: {
       autocapture: {

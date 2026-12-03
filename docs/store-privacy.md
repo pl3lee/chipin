@@ -134,9 +134,11 @@ self-hosted server that sets no `POSTHOG_PROJECT_TOKEN` sends nothing.
   `POSTHOG_PROJECT_TOKEN` in `api/internal/config/config.go`, announced by `GET /v1/server` and
   `/auth/mobile/discovery`, and `docs/SPEC.md` lists every event and property.
 - No advertising SDK, no session replay and no autocapture: `web/app/lib/analytics-browser.ts` sets
-  `autocapture: false`, `disable_session_recording: true` and `mask_all_text: true`;
-  `mobile/src/analytics/client.ts` sets `enableSessionReplay: false` and the RN provider's touch
-  autocapture stays off.
+  `autocapture: false`, `capture_pageview: false`, `disable_session_recording: true` and
+  `mask_all_text: true`, and its `before_send` deletes `$current_url`, `$referrer` and the other
+  page-address properties, so claim and invite tokens and search terms never leave the browser;
+  `mobile/src/analytics/client.ts` sets `enableSessionReplay: false`, `captureAppLifecycleEvents:
+  false` and the RN provider's touch autocapture stays off.
 - In-app links to the policy: `mobile/src/components/settings/about-section.tsx`,
   `mobile/src/lib/legal-links.ts`, `web/app/features/legal/legal-links.tsx`.
 - Deletion: issue #25; the policy and the support page describe it as it will behave, and both

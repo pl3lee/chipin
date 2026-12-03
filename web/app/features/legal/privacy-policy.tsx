@@ -144,13 +144,15 @@ export function PrivacyPolicy() {
         </LegalList>
         <p>
           These reports never include names, email addresses, expense amounts,
-          currencies, notes, receipts or anything else you type. ChipIn does not
-          record your session, does not autocapture the screens you touch or
-          read, and never uses this data for advertising, profiling or tracking
-          you across other apps or sites. Analytics is on only when the server
-          you use provides a PostHog project key, and self-hosted servers send
-          nothing: the app asks the server it is connected to, and does nothing
-          when the answer is no analytics.
+          currencies, notes, receipts or anything else you type. Page addresses,
+          including claim and invite links and search terms, are removed before
+          anything is sent. ChipIn does not record your session, does not
+          autocapture the screens you touch or read, and never uses this data
+          for advertising, profiling or tracking you across other apps or sites.
+          Analytics is on only when the server you use provides a PostHog
+          project key, and self-hosted servers send nothing: the app asks the
+          server it is connected to, and does nothing when the answer is no
+          analytics.
         </p>
       </LegalSection>
 

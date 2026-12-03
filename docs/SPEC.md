@@ -236,9 +236,11 @@ Unexpected server errors are reported as PostHog exceptions against the server's
 `chipin-server`: every internal error (the generic 500 path) and every panic the recovery
 middleware catches, with the message and a stack trace. The recorder is a port in
 `internal/domain/analytics`; the API uses `internal/gateway/posthog` and flushes its queue on
-shutdown. The web app reports browser errors with `posthog-js` (no autocapture, no session
-recording, all text masked) and SSR errors with `posthog-node`; the mobile app reports unhandled
-JS errors and promise rejections with `posthog-react-native` (no session replay, no autocapture).
+shutdown. The web app reports browser errors with `posthog-js` (no autocapture, no
+pageviews, no session recording, all text masked, page addresses and search terms removed
+before sending) and SSR errors with `posthog-node`; the mobile app reports unhandled JS errors
+and promise rejections with `posthog-react-native` (no session replay, no touch autocapture, no
+app lifecycle events).
 Both clients identify with the internal user id after sign-in and reset on sign-out. Analytics is
 never used for advertising, never shared with a data broker and never linked to an advertising
 id; the privacy policy at `/privacy` and `docs/store-privacy.md` say the same.
