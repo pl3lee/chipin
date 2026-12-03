@@ -43,7 +43,7 @@ tags: [join]
 - runFlow: ../subflows/back.yaml
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]791[.]86"
+    visible: "Overall, you owe [$]791[.]86( *≈)?"
     timeout: 20000
 - runFlow:
     file: ../subflows/row.yaml
@@ -56,7 +56,7 @@ tags: [join]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Overall, you owe [$]791[.]86"
+      TARGET: "Overall, you owe [$]791[.]86( *≈)?"
 - tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
 - extendedWaitUntil:
     visible: "New group"

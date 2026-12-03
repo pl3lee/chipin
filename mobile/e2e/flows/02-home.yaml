@@ -6,7 +6,7 @@ tags: [home]
 
 # TWD has no rate at the primary provider, so the fallback provider's rate is
 # what lets the headline show one total instead of a sentence per currency.
-- assertVisible: "Overall, you owe [$]741[.]86"
+- assertVisible: "Overall, you owe [$]741[.]86( *≈)?"
 - assertVisible: "You owe [$]1,166[.]52 · you.re owed [$]424[.]66"
 - assertVisible: ".*Converted at rates of Jan 15, 2026.*"
 
@@ -93,7 +93,7 @@ tags: [home]
       NAME: "You owe Sam Rivera [$]386[.]21"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Overall, you owe [$]741[.]86( *≈)?"
     timeout: 20000
 
 # A row opens the person behind it.
@@ -108,7 +108,7 @@ tags: [home]
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Overall, you owe [$]741[.]86( *≈)?"
     timeout: 20000
 
 # Settled friends stay behind a link.

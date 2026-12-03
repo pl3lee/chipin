@@ -18,5 +18,5 @@ appId: app.chipin.mobile
 # Home renders before its balances arrive on a slow simulator, so every flow
 # waits for the seeded headline rather than racing it.
 - extendedWaitUntil:
-    visible: '(.*, )?Overall, you owe \$741\.86(, .*)?'
+    visible: '(.*, )?Overall, you owe \$741\.86( *≈)?(, .*)?'
     timeout: 60000

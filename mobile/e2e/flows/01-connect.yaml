@@ -59,7 +59,7 @@ tags: [connect]
 
 # A local-bypass server signs in without a screen and lands on Home.
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Overall, you owe [$]741[.]86( *≈)?"
     timeout: 60000
 
 # Sign out, then sign in again with Continue.
@@ -82,7 +82,7 @@ tags: [connect]
 - assertVisible: "Sign in"
 - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Overall, you owe [$]741[.]86( *≈)?"
     timeout: 60000
 
 # Change server forgets the origin and comes back to the connect screen.
@@ -90,5 +90,5 @@ tags: [connect]
 - assertVisible: "Connect to your server"
 - runFlow: ../subflows/connect.yaml
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Overall, you owe [$]741[.]86( *≈)?"
     timeout: 60000

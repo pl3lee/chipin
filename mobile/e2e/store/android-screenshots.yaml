@@ -17,7 +17,7 @@ tags: [store]
     commands:
       - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "(.*, )?Overall, you're owed [$]684[.]63(, .*)?"
+    visible: "(.*, )?Overall, you're owed [$]684[.]63( *≈)?(, .*)?"
     timeout: 45000
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
@@ -26,7 +26,7 @@ tags: [store]
 - waitForAnimationToEnd
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "(.*, )?Overall, you're owed [$]684[.]63(, .*)?"
+    visible: "(.*, )?Overall, you're owed [$]684[.]63( *≈)?(, .*)?"
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 01-home
@@ -75,7 +75,7 @@ tags: [store]
 - runFlow: ../subflows/back.yaml
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "(.*, )?Overall, you're owed [$]684[.]63(, .*)?"
+    visible: "(.*, )?Overall, you're owed [$]684[.]63( *≈)?(, .*)?"
     timeout: 60000
 - tapOn: "Settle up with Noor Haddad"
 - extendedWaitUntil:

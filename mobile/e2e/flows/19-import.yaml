@@ -176,5 +176,5 @@ tags: [settings]
     timeout: 20000
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]698[.]86"
+    visible: "Overall, you owe [$]698[.]86( *≈)?"
     timeout: 20000

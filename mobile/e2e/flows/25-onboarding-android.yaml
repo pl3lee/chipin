@@ -97,14 +97,14 @@ tags: [onboarding]
       TARGET: "Cancel"
 - tapOn: "Cancel"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Overall, you owe [$]741[.]86( *≈)?"
     timeout: 60000
 
 # Killed and reopened, the app asks nothing.
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Overall, you owe [$]741[.]86( *≈)?"
     timeout: 60000
 - assertNotVisible: "Split anything"
 
