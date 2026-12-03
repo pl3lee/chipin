@@ -1,0 +1,63 @@
+appId: app.chipin.mobile
+name: Tour - first run, connect and the onboarding steps
+---
+# A fresh install with no server, and a person who has not finished the flow.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Connect to your server"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 01-connect
+- scrollUntilVisible:
+    element:
+      text: "Continue"
+    direction: DOWN
+    speed: 40
+    timeout: 20000
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Split anything"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 02-onboarding-intro-1
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "See who owes whom in each group, then record the payment when someone sends it[.]"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 03-onboarding-intro-2
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Every currency"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 04-onboarding-intro-3
+- tapOn: "Get started"
+- extendedWaitUntil:
+    visible: "About you"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 05-onboarding-about
+- scrollUntilVisible:
+    element:
+      text: "Continue"
+    direction: DOWN
+    speed: 40
+    timeout: 20000
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Start with something"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 06-onboarding-start
+- scrollUntilVisible:
+    element:
+      text: "Look around"
+    direction: DOWN
+    speed: 40
+    timeout: 20000
+- tapOn: "Look around"
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 60000

@@ -29,6 +29,12 @@ is not verified green. The iOS column shows the flows written for both platforms
 runner clears the status bar and the light appearance first. See
 [`../store/README.md`](../store/README.md).
 
+`tour/` holds a third suite, also outside this list: it takes one PNG of every
+screen in `src/app/` at five device profiles. It asserts only that each screen
+arrived, so it is a picture of the app rather than a test. Only a
+`workflow_dispatch` with `screen_tour=true` starts it. See
+[Screen tour](#screen-tour) below.
+
 | Flow | File | Android | iOS |
 | --- | --- | --- | --- |
 | Connect, sign out, sign in, change server | `01-connect.yaml` | ✅ | ✅ |
@@ -160,3 +166,61 @@ The `fresh_native` input of the workflow compiles even when the key is known.
    `setup/25-onboarding-android.py` is the example.
 5. Call `subflows/warm-keyboard.yaml` before the first `inputText` or `eraseText`
    of the flow, after the tap on the field.
+
+## Screen tour
+
+`screen_tour=true` replaces the four flow shards with five screenshot legs, one
+per profile. Each leg starts its own emulator, clears the app's stored state, and
+walks every route the app has: the connect screen and the all three onboarding
+steps of a fresh install, the five tabs, a group, an empty group, the expense
+editor with its panels and pickers, an expense detail and its editor, the search
+results, settle-up, a friend, both join screens, the conversion screens, every
+settings subpage, and the sign-in screens after signing out.
+
+| Profile | AVD | Appearance | Font scale |
+| --- | --- | --- | --- |
+| `small-light` | `small_phone` | light | 1.0 |
+| `small-bigfont` | `small_phone` | light | 1.3 |
+| `large-light` | `pixel_7_pro` | light | 1.0 |
+| `large-dark` | `pixel_7_pro` | dark | 1.0 |
+| `tablet-light` | `pixel_tablet` | light | 1.0 |
+
+```bash
+gh workflow run e2e-mobile.yml --ref <branch> -f screen_tour=true
+gh run watch
+gh run download <run-id> -n screen-tour-large-light -D /tmp/tour/large-light
+```
+
+Each leg uploads `screen-tour-<profile>`: the PNGs, numbered in route order so
+the set sorts like the app, and an `index.md` that names the route file behind
+each one. `raw/` keeps the Maestro output of every flow.
+
+Only Android takes the tour. The screenshots come from the emulator CI already
+builds the APK on, and the appearance, font scale and status bar there are the
+runner's to set. `tour/run.sh` can drive a local emulator the same way, but
+nothing outside CI needs to run it.
+
+```bash
+E2E_TOUR_PROFILE=small-bigfont mobile/e2e/tour/run.sh
+```
+
+How it hangs together:
+
+- `run.sh` sets the appearance with `cmd uimode night` and the font scale with
+  `settings put system font_scale`, enters SystemUI's demo mode for a clean
+  status bar, and clears the app so the first screens are the ones a new person
+  sees.
+- It seeds the App Review ledger with `e2e/reset.sh -review -needs-onboarding`,
+  then `seed.py` adds the two groups the ledger does not carry: an empty one for
+  the empty state, and one with a EUR balance so the conversion preview has
+  something to show. `seed.py` also looks up the group, expense, conversion,
+  friend and invite ids and writes them to `seed.env`, which the runner exports
+  into every flow as `GROUP_SUNSET`, `EXPENSE_DETAIL`, `INVITE_TOKEN` and the
+  rest.
+- Each flow in `flows/` starts with `launchApp` and reaches a screen with
+  `openLink` (`chipin://expense/${EXPENSE_DETAIL}`), which is the same path the
+  app hands an invite link to. A flow therefore fails on the screen it cannot
+  reach, and the flows after it still run.
+- `takeScreenshot: NN-route-state` names the file. Adding a screen means adding
+  the step and one line of the table at the bottom of `run.sh`; a missing
+  screenshot fails the leg.

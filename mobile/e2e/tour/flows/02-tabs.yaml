@@ -1,0 +1,47 @@
+appId: app.chipin.mobile
+name: Tour - the five tabs and a new group
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 07-home
+
+- openLink: "chipin://groups"
+- extendedWaitUntil:
+    visible: "Join a group"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 08-groups
+
+- openLink: "chipin://friends"
+- extendedWaitUntil:
+    visible: "Add friend"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 09-friends
+
+- openLink: "chipin://activity"
+- extendedWaitUntil:
+    visible: "(Today|Yesterday)"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 10-activity
+
+- openLink: "chipin://settings"
+- extendedWaitUntil:
+    visible: "(Dev User|Dev User, .*)"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 11-settings
+
+# The form autofocuses its name field, so the keyboard comes off before the shot.
+- openLink: "chipin://group/new"
+- extendedWaitUntil:
+    visible: "Create group|Search people to add to the group"
+    timeout: 30000
+- hideKeyboard
+- waitForAnimationToEnd
+- takeScreenshot: 12-group-new

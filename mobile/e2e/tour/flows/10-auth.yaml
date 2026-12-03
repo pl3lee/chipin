@@ -1,0 +1,42 @@
+appId: app.chipin.mobile
+name: Tour - the sign-in screen and the App Review form
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 60000
+
+- openLink: "chipin://settings"
+- extendedWaitUntil:
+    visible: "(Dev User|Dev User, .*)"
+    timeout: 45000
+- scrollUntilVisible:
+    element:
+      text: "Sign out"
+    direction: DOWN
+    speed: 60
+    timeout: 30000
+- tapOn: "Sign out"
+- tapOn:
+    text: "Sign out"
+    below: "You can sign in again with the same server[.]"
+    rightOf: "Cancel"
+- extendedWaitUntil:
+    visible: "This server signs you in for local development[.]"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 39-sign-in
+
+- scrollUntilVisible:
+    element:
+      text: "App Review sign-in"
+    direction: DOWN
+    speed: 40
+    timeout: 20000
+- tapOn: "App Review sign-in"
+- extendedWaitUntil:
+    visible: "Password"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 40-review-sign-in

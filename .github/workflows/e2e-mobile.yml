@@ -25,6 +25,11 @@ on:
         required: false
         default: false
         type: boolean
+      screen_tour:
+        description: Take a PNG of every screen on five device profiles and skip the flow shards
+        required: false
+        default: false
+        type: boolean
 
 # Runs queue instead of cancelling: a cancelled run is a wasted build.
 concurrency:
@@ -390,7 +395,7 @@ jobs:
   test-android:
     name: Android flows ${{ matrix.shard }}/4
     needs: build-android
-    if: ${{ !inputs.store_screenshots }}
+    if: ${{ !inputs.store_screenshots && !inputs.screen_tour }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     strategy:
@@ -500,7 +505,7 @@ jobs:
   store-screenshots:
     name: Play screenshots
     needs: build-android
-    if: ${{ inputs.store_screenshots }}
+    if: ${{ inputs.store_screenshots && !inputs.screen_tour }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -580,6 +585,125 @@ jobs:
             mobile/e2e/.run/store
             mobile/e2e/.run/logs
           if-no-files-found: ignore
+
+      - name: Stop the stack
+        if: always()
+        run: e2e/down.sh
+
+  # One PNG of every screen, at each of five profiles: a small phone and a large
+  # one, a bigger font, the dark theme, and a tablet. The legs are independent,
+  # so one profile that breaks leaves the other four's screenshots intact.
+  screen-tour:
+    name: Screen tour ${{ matrix.profile }}
+    needs: build-android
+    if: ${{ inputs.screen_tour }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: small-light
+            avd: small_phone
+            theme: light
+            font_scale: "1.0"
+          - profile: small-bigfont
+            avd: small_phone
+            theme: light
+            font_scale: "1.3"
+          - profile: large-light
+            avd: pixel_7_pro
+            theme: light
+            font_scale: "1.0"
+          - profile: large-dark
+            avd: pixel_7_pro
+            theme: dark
+            font_scale: "1.0"
+          - profile: tablet-light
+            avd: pixel_tablet
+            theme: light
+            font_scale: "1.0"
+    env:
+      E2E_TOUR_PROFILE: ${{ matrix.profile }}
+      E2E_TOUR_AVD: ${{ matrix.avd }}
+      E2E_TOUR_THEME: ${{ matrix.theme }}
+      E2E_TOUR_FONT_SCALE: ${{ matrix.font_scale }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ./api/go.mod
+          cache-dependency-path: ./api/go.sum
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Start the stack
+        run: e2e/up.sh
+
+      - name: Install Maestro
+        run: |
+          for attempt in 1 2 3; do
+            curl -Ls "https://get.maestro.mobile.dev" | MAESTRO_VERSION="$MAESTRO_VERSION_ANDROID" bash
+            if "$HOME/.maestro/bin/maestro" --version; then
+              echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+              exit 0
+            fi
+            [ "$attempt" = 3 ] && exit 1
+            rm -rf "$HOME/.maestro"
+            sleep 10
+          done
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/apk
+
+      # The tour clears the app's stored state first, so its first screens are
+      # the connect screen and the introduction of a phone that has never met it.
+      - name: Take the tour on the emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.avd }}
+          disk-size: 6G
+          ram-size: 4096
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb install -r "$RUNNER_TEMP/apk/app-release.apk"
+            adb shell wm size
+            mobile/e2e/tour/run.sh
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-tour-${{ matrix.profile }}
+          include-hidden-files: true
+          path: mobile/e2e/.run/tour/${{ matrix.profile }}
+          if-no-files-found: warn
 
       - name: Stop the stack
         if: always()

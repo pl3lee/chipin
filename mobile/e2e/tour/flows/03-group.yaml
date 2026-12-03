@@ -1,0 +1,37 @@
+appId: app.chipin.mobile
+name: Tour - a group, its balances, its settings and an empty one
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 60000
+
+- openLink: "chipin://group/${GROUP_SUNSET}"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 13-group-detail
+
+- openLink: "chipin://group/${GROUP_SUNSET}/balances"
+- extendedWaitUntil:
+    visible: "Balances & totals"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 14-group-balances
+
+- openLink: "chipin://group/${GROUP_SUNSET}/settings"
+- extendedWaitUntil:
+    visible: "Group details"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 15-group-settings
+
+# A group the tour seeds with no expenses, so the empty state has a screen.
+- openLink: "chipin://group/${GROUP_EMPTY}"
+- extendedWaitUntil:
+    visible: "No expenses yet[.]"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 16-group-empty

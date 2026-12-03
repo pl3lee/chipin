@@ -1,0 +1,30 @@
+appId: app.chipin.mobile
+name: Tour - converting balances and the conversion screens
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 60000
+
+# The tour seeds this group with a balance in EUR, which is what the preview needs.
+- openLink: "chipin://convert?groupId=${GROUP_MIXED}"
+- extendedWaitUntil:
+    visible: "After converting"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 29-convert
+
+- openLink: "chipin://conversion/${CONVERSION_ID}"
+- extendedWaitUntil:
+    visible: "Undo conversion"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 30-conversion-detail
+
+- openLink: "chipin://conversion/expense/${CONVERSION_EXPENSE_ID}"
+- extendedWaitUntil:
+    visible: "Undo conversion"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 31-conversion-expense

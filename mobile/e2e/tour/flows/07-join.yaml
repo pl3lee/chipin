@@ -1,0 +1,23 @@
+appId: app.chipin.mobile
+name: Tour - the join screen by paste and by invite link
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 60000
+
+- openLink: "chipin://join"
+- extendedWaitUntil:
+    visible: "Paste the invite link[.]"
+    timeout: 30000
+- hideKeyboard
+- waitForAnimationToEnd
+- takeScreenshot: 27-join-index
+
+- openLink: "chipin://join/${INVITE_TOKEN}"
+- extendedWaitUntil:
+    visible: "Join Sunday suppers"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 28-join-token

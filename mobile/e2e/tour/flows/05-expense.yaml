@@ -1,0 +1,33 @@
+appId: app.chipin.mobile
+name: Tour - an expense, its editor and the search screen
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 60000
+
+- openLink: "chipin://expense/${EXPENSE_DETAIL}"
+- extendedWaitUntil:
+    visible: "Paid by"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 22-expense-detail
+
+- openLink: "chipin://expense/${EXPENSE_DETAIL}/edit"
+- extendedWaitUntil:
+    visible: "Edit expense"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 23-expense-edit
+
+# A query narrows the list to a result, so the screenshot shows rows instead of an empty screen.
+- openLink: "chipin://expenses?q=Tasting"
+- extendedWaitUntil:
+    visible: "All expenses"
+    timeout: 45000
+- extendedWaitUntil:
+    visible: "(Tasting menu|Tasting menu, .*)"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 24-expenses-search

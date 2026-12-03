@@ -1,0 +1,68 @@
+appId: app.chipin.mobile
+name: Tour - the expense editor, its panels, the date picker and the currency sheet
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 60000
+
+- openLink: "chipin://expense/new?groupId=${GROUP_SUNSET}"
+- extendedWaitUntil:
+    visible: "What was it for[?]"
+    timeout: 45000
+- waitForAnimationToEnd
+
+# The amount field opens the phone's keypad.
+- tapOn: "Amount in USD"
+- waitForAnimationToEnd
+- takeScreenshot: 17-expense-new-keypad
+- hideKeyboard
+- waitForAnimationToEnd
+
+# The sentence under the amount opens the split method panel.
+- scrollUntilVisible:
+    element:
+      text: "\\s*equally"
+    direction: DOWN
+    speed: 60
+    timeout: 30000
+- tapOn: "\\s*equally"
+- extendedWaitUntil:
+    visible: "Equally"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 18-expense-new-split
+
+# The payer panel takes the split panel's place.
+- tapOn: "\\s*you\\s*"
+- extendedWaitUntil:
+    visible: "Multiple people"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 19-expense-new-payer
+
+- scrollUntilVisible:
+    element:
+      text: "Pick a date"
+    direction: DOWN
+    speed: 60
+    timeout: 30000
+- tapOn: "Pick a date"
+- waitForAnimationToEnd
+- takeScreenshot: 20-expense-new-date
+- pressKey: BACK
+- waitForAnimationToEnd
+
+- scrollUntilVisible:
+    element:
+      text: "Currency: USD US Dollar"
+    direction: UP
+    speed: 60
+    timeout: 30000
+- tapOn: "Currency: USD US Dollar"
+- extendedWaitUntil:
+    visible: "Search currencies"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 21-expense-new-currency
