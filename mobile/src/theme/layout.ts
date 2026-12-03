@@ -1,7 +1,11 @@
 import { useWindowDimensions } from "react-native"
 
-/** Narrower than this and even a short balance has no room beside the label. */
-export const NARROW_WIDTH = 360
+/**
+ * Narrower than this and a group name plus a sentence-long balance ("You are
+ * owed $831.59") cannot share one line: the name would end in an ellipsis. A
+ * large phone keeps them side by side.
+ */
+export const NARROW_WIDTH = 400
 
 /** Past this text multiplier a single-line label no longer fits its row. */
 export const LARGE_FONT_SCALE = 1.15
