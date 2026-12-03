@@ -3,10 +3,13 @@ package shared
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 
 	"github.com/danielgtaylor/huma/v2"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -139,6 +142,21 @@ func LogInternalError(ctx context.Context, err error) {
 	span.SetStatus(codes.Error, errString)
 
 	slog.ErrorContext(ctx, "internal error", "error", errString)
+	ReportException(ctx, domainanalytics.ServerError{
+		Kind:    domainanalytics.ServerErrorKindInternal,
+		Message: errString,
+	})
+}
+
+// LogPanic records a panic the recovery middleware caught: the stack in the log,
+// the panic message as an exception report.
+func LogPanic(ctx context.Context, recovered any) {
+	message := fmt.Sprint(recovered)
+	slog.ErrorContext(ctx, "panic", "panic", message, "stack", string(debug.Stack()))
+	ReportException(ctx, domainanalytics.ServerError{
+		Kind:    domainanalytics.ServerErrorKindPanic,
+		Message: message,
+	})
 }
 
 func newError(status int, key ErrorKey, detail string) *ErrorModel {

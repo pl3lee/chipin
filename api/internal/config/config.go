@@ -41,6 +41,10 @@ type Config struct {
 	E2EAuthSecret             string
 	LocalAuthBypass           bool
 	OtelEnabled               bool
+	// PostHogProjectToken turns product analytics and error tracking on. Empty
+	// means off: nothing is sent and /v1/server announces no analytics.
+	PostHogProjectToken       string
+	PostHogHost               string
 	SignupMode                domainuser.SignupMode
 	SignupAllowedEmails       domainuser.SignupAllowlist
 	ReviewAccountEmail        string
@@ -144,6 +148,8 @@ func Load() (Config, error) {
 		E2EAuthSecret:             getEnv("E2E_AUTH_SECRET", ""),
 		LocalAuthBypass:           localAuthBypass,
 		OtelEnabled:               otelEnabled,
+		PostHogProjectToken:       getEnv("POSTHOG_PROJECT_TOKEN", ""),
+		PostHogHost:               getEnv("POSTHOG_HOST", defaultPostHogHost),
 		SignupMode:                signupMode,
 		SignupAllowedEmails:       signupAllowedEmails,
 		ReviewAccountEmail:        reviewAccountEmail,
@@ -215,6 +221,17 @@ func (c Config) AppleSignInConfigured() bool {
 		strings.TrimSpace(c.AppleRedirectURL) != "" &&
 		strings.TrimSpace(c.AppleServicesID) != "" &&
 		strings.TrimSpace(c.AppleTeamID) != ""
+}
+
+// defaultPostHogHost is ChipIn's PostHog Cloud region. A self-hosted PostHog
+// sets POSTHOG_HOST to its own ingestion host.
+const defaultPostHogHost = "https://us.i.posthog.com"
+
+// AnalyticsConfigured reports whether this server sends product analytics and
+// error reports. The project token is the one switch: without it every client
+// is told analytics is off and the API records nothing.
+func (c Config) AnalyticsConfigured() bool {
+	return strings.TrimSpace(c.PostHogProjectToken) != ""
 }
 
 // FX fallback sources: the jsDelivr CDN first, then its documented mirror. The

@@ -138,6 +138,17 @@ components:
       required:
         - name
       type: object
+    AnalyticsBody:
+      additionalProperties: false
+      properties:
+        posthog_host:
+          type: string
+        posthog_token:
+          type: string
+      required:
+        - posthog_token
+        - posthog_host
+      type: object
     AppleMobileSignInRequestBody:
       additionalProperties: false
       properties:
@@ -2040,6 +2051,8 @@ components:
           format: uri
           readOnly: true
           type: string
+        analytics:
+          $ref: "#/components/schemas/AnalyticsBody"
         api_version:
           format: int64
           type: integer
@@ -2061,6 +2074,7 @@ components:
         - api_version
         - signup_mode
         - auth_providers
+        - analytics
       type: object
     SettleUpResponseBody:
       additionalProperties: false
@@ -5534,6 +5548,7 @@ paths:
                 default:
                   summary: Example response
                   value:
+                    analytics: null
                     api_version: 1
                     auth_providers:
                       - google

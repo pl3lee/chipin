@@ -466,6 +466,7 @@ func (r *SignInRepositoryImpl) resolvePerson(
 	}
 
 	resolved.User = toDomainUser(created.ID, created.Email, false, created.Name, created.AvatarUrl, created.DefaultCurrency, created.CreatedByUserID, created.CreatedAt, created.UpdatedAt, created.OnboardedAt, created.DeletedAt)
+	resolved.NewPerson = true
 	return uuidFromPgtype(created.ID), nil
 }
 

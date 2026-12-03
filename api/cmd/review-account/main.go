@@ -14,6 +14,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"io"
 	"log"
 	"os"
@@ -161,10 +162,10 @@ func runSeed(args []string) {
 	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceservice.NewBalanceService(ledgerEntries, nil))
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{})
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil)
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil, domainanalytics.Noop{})
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 	conversionService := conversionservice.NewConversionService(
 		ledgerEntries,

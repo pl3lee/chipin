@@ -32,6 +32,7 @@ import (
 	serverapi "github.com/pl3lee/chipin/api/internal/api/server"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	mcpserver "github.com/pl3lee/chipin/api/internal/mcp"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
@@ -57,6 +58,9 @@ type Dependencies struct {
 	ReviewSignInService sharedapi.ReviewSignInService
 	SignInMethodService authapi.SignInMethodService
 	LocalSession        LocalSessionCreator
+	// Analytics is where product events and unexpected server errors go. Nil or
+	// analytics.Noop means the server has analytics off.
+	Analytics domainanalytics.Recorder
 }
 
 func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
@@ -94,7 +98,11 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 			}),
 		))
 	}
+	if deps.Analytics != nil {
+		router.Use(analyticsMiddleware(deps.Analytics))
+	}
 	router.Use(requestLoggingMiddleware)
+	router.Use(recoveryMiddleware)
 	if cfg.LocalAuthBypass && deps.LocalSession != nil {
 		router.Use(localAuthBypassMiddleware(deps.LocalSession))
 	}

@@ -212,6 +212,37 @@ and their payload carries the target `currency` (with the converted `total_minor
 `via_agent` is true when the request authenticated with an API key issued through agent
 registration or any API key (both are non-browser).
 
+## Product analytics and error tracking
+
+A server reports to PostHog only when it sets `POSTHOG_PROJECT_TOKEN` (and optionally
+`POSTHOG_HOST`, default `https://us.i.posthog.com`). Unset means fully off: the API records
+nothing, `/v1/server` announces `analytics: null`, and both clients start nothing, so a
+self-hosted server and a local development run send nothing anywhere. The project token is a
+public client key: it can only ingest events, and it is what `/v1/server` hands to the web app
+and the mobile app so all three report to the same project.
+
+A report names a person only by their internal user id (`distinct_id`) and carries no email
+address, name, expense amount, currency, note, receipt or other free text. The whole product
+event list:
+
+| Event | Recorded when | Properties |
+| --- | --- | --- |
+| `signed_up` | a sign-in creates a person (not a returning person, a claimed placeholder or a local bypass sign-in) | `provider` (`google`, `apple`) |
+| `group_created` | a group is created over REST or MCP | `kind` |
+| `expense_added` | an expense is added over REST or MCP | `in_group`, `split_method` |
+| `settle_up_recorded` | a payment is recorded over REST or MCP | none |
+
+Unexpected server errors are reported as PostHog exceptions against the server's own id
+`chipin-server`: every internal error (the generic 500 path) and every panic the recovery
+middleware catches, with the message and a stack trace. The recorder is a port in
+`internal/domain/analytics`; the API uses `internal/gateway/posthog` and flushes its queue on
+shutdown. The web app reports browser errors with `posthog-js` (no autocapture, no session
+recording, all text masked) and SSR errors with `posthog-node`; the mobile app reports unhandled
+JS errors and promise rejections with `posthog-react-native` (no session replay, no autocapture).
+Both clients identify with the internal user id after sign-in and reset on sign-out. Analytics is
+never used for advertising, never shared with a data broker and never linked to an advertising
+id; the privacy policy at `/privacy` and `docs/store-privacy.md` say the same.
+
 ## REST API
 
 Auth, API keys and agent registration:
@@ -226,11 +257,14 @@ agent registration
 
 - `GET /v1/server` (public, no auth, cacheable: `Cache-Control: public, max-age=300`) →
   `{ "service": "chipin", "api_version": 1, "signup_mode": "open" | "invited",
-  "auth_providers": ["google"] }`. A client calls it before it trusts an address: a 200 whose
+  "auth_providers": ["google"], "analytics": { "posthog_token", "posthog_host" } | null }`.
+  A client calls it before it trusts an address: a 200 whose
   body parses with `service` `chipin` is a ChipIn server (a captive portal or a proxy also
   answers 200, so the body decides), an `api_version` below the client's minimum means the
   server is too old for it, and `signup_mode` says before sign-in whether a new account can be
-  created there. `api_version` is an integer that moves only when a client written for the
+  created there. `analytics` is where the client sends product analytics and error reports, and
+  it is `null` when the server has none: a client then starts nothing (see "Product analytics and
+  error tracking"). `api_version` is an integer that moves only when a client written for the
   previous version can no longer work; a client accepts a server that reports a newer one.
   `auth_providers` lists the sign-in methods the server offers, in display order. Every server
   offers `google`; a server with the Sign in with Apple settings appends `apple`, and a server

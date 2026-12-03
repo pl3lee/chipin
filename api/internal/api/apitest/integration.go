@@ -5,6 +5,7 @@ package apitest
 
 import (
 	"context"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -234,6 +235,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		appleClient,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
+		domainanalytics.Noop{},
 	)
 	reviewSignInService := authservice.NewReviewSignInService(
 		authservice.ReviewAccount{
@@ -273,12 +275,12 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, nil)
 	insightsService := insightsservice.NewInsightsService(ledgerEntryRepository, nil)
 	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService)
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	receipts := receiptstore.NewReceiptStore(cfg.UploadDir)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receipts, nil)
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receipts, nil, domainanalytics.Noop{})
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, nil)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)

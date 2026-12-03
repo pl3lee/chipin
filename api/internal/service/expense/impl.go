@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -29,10 +30,11 @@ type ExpenseServiceImpl struct {
 	schedules  ScheduleRepository
 	receipts   ReceiptStore
 	fxGateway  FXGateway
+	analytics  domainanalytics.Recorder
 }
 
-func NewExpenseService(repository ExpenseRepository, schedules ScheduleRepository, receipts ReceiptStore, fxGateway FXGateway) *ExpenseServiceImpl {
-	return &ExpenseServiceImpl{repository: repository, schedules: schedules, receipts: receipts, fxGateway: fxGateway}
+func NewExpenseService(repository ExpenseRepository, schedules ScheduleRepository, receipts ReceiptStore, fxGateway FXGateway, analytics domainanalytics.Recorder) *ExpenseServiceImpl {
+	return &ExpenseServiceImpl{repository: repository, schedules: schedules, receipts: receipts, fxGateway: fxGateway, analytics: analytics}
 }
 
 type CreateExpenseInput struct {
@@ -155,7 +157,13 @@ func (s *ExpenseServiceImpl) CreateExpense(ctx context.Context, input CreateExpe
 		return domainexpense.Expense{}, fmt.Errorf("create expense: %w", err)
 	}
 
-	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, created), nil
+	converted := s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, created)
+	s.analytics.ExpenseAdded(ctx, input.Actor.ID.String(), domainanalytics.ExpenseAddedProperties{
+		InGroup:     created.GroupID != uuid.Nil,
+		SplitMethod: string(created.SplitMethod),
+	})
+
+	return converted, nil
 }
 
 func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpenseInput) (domainexpense.Expense, error) {
@@ -329,7 +337,10 @@ func (s *ExpenseServiceImpl) CreatePayment(ctx context.Context, input CreatePaym
 		return domainexpense.Expense{}, fmt.Errorf("create payment: %w", err)
 	}
 
-	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, created), nil
+	converted := s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, created)
+	s.analytics.SettleUpRecorded(ctx, input.Actor.ID.String())
+
+	return converted, nil
 }
 
 func (s *ExpenseServiceImpl) UpdatePayment(ctx context.Context, input UpdatePaymentInput) (domainexpense.Expense, error) {

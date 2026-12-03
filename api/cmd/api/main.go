@@ -7,15 +7,19 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
+	posthoggateway "github.com/pl3lee/chipin/api/internal/gateway/posthog"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	"github.com/pl3lee/chipin/api/internal/observability"
@@ -83,6 +87,20 @@ func main() {
 	os.Exit(exitCode)
 }
 
+// closeAnalytics flushes the queued events on the way out, with a deadline so a
+// slow PostHog never holds the process open.
+func closeAnalytics(recorder domainanalytics.Recorder, enabled bool) {
+	if !enabled {
+		return
+	}
+
+	closeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := recorder.Close(closeCtx); err != nil {
+		slog.Warn("posthog shutdown flush failed", "error", err)
+	}
+}
+
 func run(ctx context.Context, cfg config.Config) error {
 	poolConfig, err := pgxpool.ParseConfig(cfg.PostgresDSN)
 	if err != nil {
@@ -113,6 +131,12 @@ func run(ctx context.Context, cfg config.Config) error {
 			slog.Warn("instrument redis metrics failed", "error", err)
 		}
 	}
+
+	analytics := posthoggateway.New(posthoggateway.Config{
+		ProjectToken: cfg.PostHogProjectToken,
+		Host:         cfg.PostHogHost,
+	})
+	defer closeAnalytics(analytics, cfg.AnalyticsConfigured())
 
 	transactor := repositorydb.NewPgxTransactor(pool)
 	receiptStore := receiptstore.NewReceiptStore(cfg.UploadDir)
@@ -146,6 +170,7 @@ func run(ctx context.Context, cfg config.Config) error {
 		appleClient,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
+		analytics,
 	)
 	reviewSignIn := authservice.NewReviewSignInService(
 		authservice.ReviewAccount{
@@ -188,11 +213,11 @@ func run(ctx context.Context, cfg config.Config) error {
 	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, fxGateway)
 	insightsService := insightsservice.NewInsightsService(ledgerEntryRepository, fxGateway)
 	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService)
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, analytics)
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptStore, fxGateway)
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptStore, fxGateway, analytics)
 	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore, appleClient)
 	signInMethodService := signinmethodservice.NewSignInMethodService(
 		signInRepository,
@@ -229,7 +254,27 @@ func run(ctx context.Context, cfg config.Config) error {
 		ReviewSignInService: reviewSignIn,
 		SignInMethodService: signInMethodService,
 		LocalSession:        localSession,
+		Analytics:           analytics,
 	})
+	server := &http.Server{Addr: cfg.AppAddr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- server.ListenAndServe() }()
 	slog.Info("api listening", "addr", cfg.AppAddr)
-	return http.ListenAndServe(cfg.AppAddr, handler)
+
+	// A deploy or a Ctrl-C stops the process with a signal: drain the requests,
+	// then let the deferred flush send whatever analytics is still queued.
+	signalCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+
+	select {
+	case err := <-serveErr:
+		return err
+	case <-signalCtx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("shut down api: %w", err)
+		}
+		return nil
+	}
 }

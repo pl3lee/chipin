@@ -6,6 +6,7 @@ package csvexchange_test
 import (
 	"bytes"
 	"context"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"testing"
 	"time"
 
@@ -74,10 +75,10 @@ func newRoundTrip(t *testing.T) *roundTrip {
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	balanceService := balanceservice.NewBalanceService(ledgerEntries, nil)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService)
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(t.TempDir()), nil)
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(t.TempDir()), nil, domainanalytics.Noop{})
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 	conversionService := conversionservice.NewConversionService(ledgerEntries, conversionRepository, conversionGateway{})
 

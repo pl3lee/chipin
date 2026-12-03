@@ -161,6 +161,9 @@ type ResolveInput struct {
 type Resolved struct {
 	User     domainuser.User
 	Identity Identity
+	// NewPerson reports that this sign-in created the person row. Claiming a
+	// placeholder or linking an existing person is not a new account.
+	NewPerson bool
 }
 
 // IsPrivateRelayEmail reports whether Apple's address is a Hide My Email relay

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
@@ -17,6 +18,7 @@ type GroupServiceImpl struct {
 	groupRepository  GroupRepository
 	personRepository PersonRepository
 	balanceChecker   BalanceChecker
+	analytics        domainanalytics.Recorder
 	now              func() time.Time
 	newID            func() (uuid.UUID, error)
 }
@@ -25,11 +27,13 @@ func NewGroupService(
 	groupRepository GroupRepository,
 	personRepository PersonRepository,
 	balanceChecker BalanceChecker,
+	analytics domainanalytics.Recorder,
 ) *GroupServiceImpl {
 	return &GroupServiceImpl{
 		groupRepository:  groupRepository,
 		personRepository: personRepository,
 		balanceChecker:   balanceChecker,
+		analytics:        analytics,
 		now:              func() time.Time { return time.Now().UTC() },
 		newID:            uuid.NewV7,
 	}
@@ -98,6 +102,8 @@ func (s *GroupServiceImpl) CreateGroup(ctx context.Context, input CreateGroupInp
 	if createErr != nil {
 		return CreateGroupOutput{}, fmt.Errorf("create group: %w", createErr)
 	}
+
+	s.analytics.GroupCreated(ctx, input.User.ID.String(), domainanalytics.GroupCreatedProperties{Kind: string(created.Kind)})
 
 	return CreateGroupOutput{Group: created}, nil
 }

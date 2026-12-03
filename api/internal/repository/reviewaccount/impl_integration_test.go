@@ -5,6 +5,7 @@ package reviewaccount_test
 import (
 	"context"
 	"fmt"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"sort"
 	"testing"
 	"time"
@@ -85,9 +86,10 @@ func newHarness(t *testing.T) *harness {
 		repo:      reviewaccountrepo.NewReviewAccountRepository(queries, transactor),
 		signIn:    identityrepo.NewSignInRepository(queries, transactor),
 		recurring: recurringservice.NewRecurringService(recurringRepository),
-		groups:    groupservice.NewGroupService(groupRepository, people, balanceservice.NewBalanceService(ledgerEntries, nil)),
+		groups:    groupservice.NewGroupService(groupRepository, people, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{}),
 		expenses: expenseservice.NewExpenseService(
 			expenseRepository, recurringRepository, nil, nil,
+			domainanalytics.Noop{},
 		),
 		conversions: conversionservice.NewConversionService(ledgerEntries, conversionRepository, fixedRates{}),
 	}

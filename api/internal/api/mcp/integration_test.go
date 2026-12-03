@@ -6,6 +6,7 @@ package mcp_test
 import (
 	"context"
 	"encoding/json"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -101,6 +102,7 @@ func newServer(t *testing.T) *server {
 		nil,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
+		domainanalytics.Noop{},
 	)
 	agentAuthRepository := agentauthrepo.NewAgentAuthRepository(queries, transactor)
 	agentAuthSvc := agentauthservice.NewAgentAuthService(
@@ -118,11 +120,11 @@ func newServer(t *testing.T) *server {
 	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, fxGateway)
 	insightsService := insightsservice.NewInsightsService(ledgerEntryRepository, fxGateway)
 	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService)
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway)
+	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway, domainanalytics.Noop{})
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 
 	handler := api.New(cfg, api.Dependencies{

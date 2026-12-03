@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
@@ -32,6 +33,7 @@ type AuthServiceImpl struct {
 	appleTokenRevoker AppleTokenRevoker
 	signupPolicy      domainuser.SignupPolicy
 	sessionTTL        time.Duration
+	analytics         domainanalytics.Recorder
 	now               func() time.Time
 }
 
@@ -44,6 +46,7 @@ func NewAuthService(
 	appleTokenRevoker AppleTokenRevoker,
 	signupPolicy domainuser.SignupPolicy,
 	sessionTTL time.Duration,
+	analytics domainanalytics.Recorder,
 ) *AuthServiceImpl {
 	return &AuthServiceImpl{
 		userRepository:    userRepository,
@@ -54,6 +57,7 @@ func NewAuthService(
 		appleTokenRevoker: appleTokenRevoker,
 		signupPolicy:      signupPolicy,
 		sessionTTL:        sessionTTL,
+		analytics:         analytics,
 		now:               func() time.Time { return time.Now().UTC() },
 	}
 }
@@ -107,6 +111,8 @@ func (s *AuthServiceImpl) LoginWithGoogle(ctx context.Context, input LoginWithGo
 	if sessionErr != nil {
 		return LoginWithGoogleOutput{}, fmt.Errorf("create session: %w", sessionErr)
 	}
+
+	s.reportSignUp(ctx, resolved, domainidentity.ProviderGoogle)
 
 	return LoginWithGoogleOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
 }
@@ -416,7 +422,20 @@ func (s *AuthServiceImpl) LoginWithApple(ctx context.Context, input LoginWithApp
 		return LoginWithAppleOutput{}, fmt.Errorf("create session: %w", sessionErr)
 	}
 
+	s.reportSignUp(ctx, resolved, domainidentity.ProviderApple)
+
 	return LoginWithAppleOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
+}
+
+// reportSignUp records the product event for a sign-in that created a person.
+// A returning person, a claimed placeholder and a local bypass sign-in record
+// nothing.
+func (s *AuthServiceImpl) reportSignUp(ctx context.Context, resolved domainidentity.Resolved, provider domainidentity.Provider) {
+	if !resolved.NewPerson {
+		return
+	}
+
+	s.analytics.SignedUp(ctx, resolved.User.ID.String(), domainanalytics.SignedUpProperties{Provider: string(provider)})
 }
 
 // authorizeSignup enforces SIGNUP_MODE=invited: a sign-in that would create an

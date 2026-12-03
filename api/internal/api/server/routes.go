@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
@@ -31,6 +32,17 @@ type ServerInfoBody struct {
 	APIVersion    int                   `json:"api_version"`
 	SignupMode    domainuser.SignupMode `json:"signup_mode" enum:"open,invited"`
 	AuthProviders []string              `json:"auth_providers"`
+	Analytics     *AnalyticsBody        `json:"analytics"`
+}
+
+// AnalyticsBody is where a client sends product analytics and error reports for
+// this server. It is null when the server has analytics off, and a client then
+// sends nothing at all. The project token is a public client key: it is what
+// lets the browser and the app report to the same project, and it can only
+// ingest events, never read them.
+type AnalyticsBody struct {
+	PostHogToken string `json:"posthog_token"`
+	PostHogHost  string `json:"posthog_host"`
 }
 
 type ServerInfoOutput struct {
@@ -50,6 +62,7 @@ func RegisterRoutes(api huma.API, cfg config.Config) {
 			"api_version":    APIVersion,
 			"signup_mode":    string(domainuser.SignupModeOpen),
 			"auth_providers": []string{authProviderGoogle},
+			"analytics":      nil,
 		},
 	}))
 }
@@ -61,9 +74,25 @@ func (h Handler) info(context.Context, *struct{}) (*ServerInfoOutput, error) {
 		APIVersion:    APIVersion,
 		SignupMode:    h.config.SignupMode.Resolved(),
 		AuthProviders: AuthProviders(h.config),
+		Analytics:     Analytics(h.config),
 	}
 
 	return out, nil
+}
+
+// Analytics is where a client sends analytics for this server, or nil when the
+// server has it off. The project token is the one switch: every client asks this
+// server before it starts PostHog, so a self-hosted server that never set one
+// sends nothing anywhere.
+func Analytics(cfg config.Config) *AnalyticsBody {
+	if !cfg.AnalyticsConfigured() {
+		return nil
+	}
+
+	return &AnalyticsBody{
+		PostHogToken: strings.TrimSpace(cfg.PostHogProjectToken),
+		PostHogHost:  strings.TrimRight(strings.TrimSpace(cfg.PostHogHost), "/"),
+	}
 }
 
 // AuthProviders is the sign-in methods this server offers, in the order a client

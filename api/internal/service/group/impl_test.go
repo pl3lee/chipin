@@ -2,6 +2,7 @@ package group
 
 import (
 	"context"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"testing"
 	"time"
 
@@ -31,7 +32,7 @@ func newTestService(t *testing.T) (*GroupServiceImpl, *GroupRepositoryMock, *Per
 	groupRepo := NewGroupRepositoryMock(t)
 	personRepo := NewPersonRepositoryMock(t)
 	balanceChecker := NewBalanceCheckerMock(t)
-	service := NewGroupService(groupRepo, personRepo, balanceChecker)
+	service := NewGroupService(groupRepo, personRepo, balanceChecker, domainanalytics.Noop{})
 	service.now = func() time.Time { return now }
 	service.newID = func() (uuid.UUID, error) { return newPersonID, nil }
 

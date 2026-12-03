@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"strings"
 	"testing"
 	"time"
@@ -152,6 +153,7 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 				nil,
 				domainuser.SignupPolicy{Mode: tt.signupMode, AllowedEmails: tt.signupAllowedEmails},
 				time.Hour,
+				domainanalytics.Noop{},
 			)
 			service.now = func() time.Time { return now }
 
