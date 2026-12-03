@@ -73,11 +73,10 @@ export function ExpenseRow({
     : ledger
       ? paymentLine(expense, meId)
       : expense.description.trim() || "Expense"
-  const group =
-    showGroup && expense.group_name !== "" ? ` · ${expense.group_name}` : ""
+  const group = showGroup && expense.group_name !== "" ? expense.group_name : ""
   const detail = ledger
-    ? `${formatShortDate(expense.date)}${group}`
-    : `${payerLine(expense, meId)} · ${formatShortDate(expense.date)}${group}`
+    ? formatShortDate(expense.date)
+    : `${payerLine(expense, meId)} · ${formatShortDate(expense.date)}`
   const icon = conversion ? "conversion" : ledger ? "payment" : expense.category
   const open = () => {
     if (conversion && expense.conversion_id) {
@@ -114,15 +113,16 @@ export function ExpenseRow({
         >
           {title}
         </AppText>
-        {/* The group suffix only travels with the row where the list is not
-            already one group, so it may take a second line instead of being cut. */}
-        <AppText
-          numberOfLines={showGroup ? 2 : 1}
-          tone="muted"
-          variant="caption"
-        >
+        <AppText numberOfLines={1} tone="muted" variant="caption">
           {detail}
         </AppText>
+        {/* The group name gets its own line where the list is not already one
+            group, so a row never breaks at the "·" between them. */}
+        {group === "" ? null : (
+          <AppText numberOfLines={1} tone="muted" variant="caption">
+            {group}
+          </AppText>
+        )}
       </View>
       {effect === null && convertedAmount === null ? null : (
         <View style={{ alignItems: "flex-end", gap: 2 }}>

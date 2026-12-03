@@ -91,7 +91,7 @@ const GroupRow = ({
     >
       <GroupKindIcon kind={group.kind} />
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText numberOfLines={2} variant="heading">
+        <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
           {group.name}
           {group.archived_at ? " · archived" : ""}
         </AppText>

@@ -85,9 +85,14 @@ export function ExpenseSearchList({
 
   return (
     <SectionList
-      contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}
+      // Rows hang off the same gutter as the search field on the screen above.
+      contentContainerStyle={{
+        flexGrow: 1,
+        paddingBottom: 32,
+        paddingHorizontal: 6,
+      }}
       ItemSeparatorComponent={() => (
-        <View style={{ paddingHorizontal: 14 }}>
+        <View style={{ paddingHorizontal: 8 }}>
           <Divider />
         </View>
       )}
@@ -119,7 +124,7 @@ export function ExpenseSearchList({
         <View
           style={{
             backgroundColor: colors.page,
-            paddingHorizontal: 26,
+            paddingHorizontal: 14,
             paddingVertical: 8,
           }}
         >

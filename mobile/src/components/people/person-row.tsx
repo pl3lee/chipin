@@ -75,7 +75,7 @@ export function PersonRow({
         name={person.name}
       />
       <View style={{ flex: 1, gap: 3 }}>
-        <AppText numberOfLines={2} variant="heading">
+        <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
           {person.name.trim() || "Someone"}
         </AppText>
         <AppText numberOfLines={1} tone="muted" variant="caption">

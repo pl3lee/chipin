@@ -81,7 +81,12 @@ export function GroupTotals({
 
   return (
     <View style={{ gap: 12 }}>
-      <Segmented onChange={setPreset} options={TOTALS_PRESETS} value={preset} />
+      <Segmented
+        equal
+        onChange={setPreset}
+        options={TOTALS_PRESETS}
+        value={preset}
+      />
 
       {isLoading ? <SkeletonList rows={1} /> : null}
 

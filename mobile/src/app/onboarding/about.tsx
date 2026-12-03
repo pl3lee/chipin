@@ -55,6 +55,7 @@ export default function AboutScreen() {
         <ScrollView
           contentContainerStyle={{
             ...contentColumn,
+            flexGrow: 1,
             gap: 20,
             paddingBottom: 32,
             paddingHorizontal: 20,

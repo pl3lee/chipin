@@ -339,8 +339,7 @@ export default function NewGroupScreen() {
           onSelect={addPerson}
         />
         <AppText tone="muted" variant="caption">
-          You are always a member. New people become placeholders you can invite
-          later.
+          New people become placeholders you can invite later.
         </AppText>
       </View>
 

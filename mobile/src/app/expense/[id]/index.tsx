@@ -268,7 +268,9 @@ export default function ExpenseDetailScreen() {
           automaticallyAdjustKeyboardInsets
           contentContainerStyle={{
             gap: 24,
-            paddingBottom: 28,
+            // Clears the Edit/Duplicate/Delete bar, which carries its own
+            // bottom inset, so the last split row scrolls fully into view.
+            paddingBottom: 40,
             paddingHorizontal: 20,
             paddingTop: 2,
           }}

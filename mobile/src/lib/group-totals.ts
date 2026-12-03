@@ -19,11 +19,17 @@ export type TotalsFilters = {
   date_to?: string
 }
 
-export const TOTALS_PRESETS: readonly { id: TotalsPreset; label: string }[] = [
-  { id: "this-month", label: "This month" },
-  { id: "last-3-months", label: "Last 3 months" },
-  { id: "this-year", label: "This year" },
-  { id: "all-time", label: "All time" },
+// The segment control shows the short label; the spoken label is the full one,
+// so all four ranges fit one row on every profile.
+export const TOTALS_PRESETS: readonly {
+  id: TotalsPreset
+  label: string
+  short: string
+}[] = [
+  { id: "this-month", label: "This month", short: "1M" },
+  { id: "last-3-months", label: "Last 3 months", short: "3M" },
+  { id: "this-year", label: "This year", short: "1Y" },
+  { id: "all-time", label: "All time", short: "All" },
 ]
 
 export const totalsRange = (preset: TotalsPreset, today: Date): TotalsRange => {
