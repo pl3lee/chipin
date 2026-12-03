@@ -34,7 +34,7 @@ export function PersonRow({
         alignItems: stacked ? "flex-start" : "flex-end",
         flexShrink: 1,
         gap: 2,
-        maxWidth: stacked ? "100%" : "46%",
+        maxWidth: stacked ? "100%" : "52%",
       }}
     >
       {balances.length === 0 ? (

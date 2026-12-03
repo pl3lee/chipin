@@ -49,7 +49,7 @@ const GroupRow = ({
           alignItems: stacked ? "flex-start" : "flex-end",
           flexShrink: 1,
           gap: 2,
-          maxWidth: stacked ? "100%" : "46%",
+          maxWidth: stacked ? "100%" : "52%",
         }}
       >
         {net.map((balance) => (
