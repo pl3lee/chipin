@@ -42,7 +42,9 @@ name: Tour - the expense editor, its panels, the date picker and the currency sh
 - waitForAnimationToEnd
 - takeScreenshot: 19-expense-new-payer
 
+# Centre it: the pinned Save row covers the bottom of the scroll.
 - scrollUntilVisible:
+    centerElement: true
     element:
       text: "Pick a date"
     direction: DOWN
@@ -51,12 +53,16 @@ name: Tour - the expense editor, its panels, the date picker and the currency sh
 - waitForAnimationToEnd
 - takeScreenshot: 20-expense-new-date-row
 - tapOn: "Pick a date"
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 21-expense-new-date-picker
-- pressKey: BACK
+- tapOn: "Cancel"
 - waitForAnimationToEnd
 
 - scrollUntilVisible:
+    centerElement: true
     element:
       text: "Currency: USD US Dollar"
     direction: UP
