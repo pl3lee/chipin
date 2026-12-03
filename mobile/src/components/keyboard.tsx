@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react"
-import { Keyboard, Platform } from "react-native"
+import type { ComponentRef } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import type { LayoutChangeEvent } from "react-native"
+import { Keyboard, Platform, type ScrollView } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 /**
@@ -39,4 +41,49 @@ export function useKeyboardHeight(): number {
   }
 
   return Platform.OS === "android" ? height + insets.bottom : height
+}
+
+/**
+ * Brings a field that takes focus to the top of its scroll, so the keyboard and
+ * a bar pinned above it cannot cover the field being typed into.
+ *
+ * The scroll must pad its content by the keyboard height for the field to have
+ * somewhere to travel to. A field is remembered by the offset its layout reports,
+ * so it is looked up when it gains focus rather than measured at scroll time.
+ */
+export function useScrollToFocused() {
+  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null)
+  const offsets = useRef<Record<string, number>>({})
+  const [target, setTarget] = useState<{ seq: number; y: number } | null>(null)
+
+  useEffect(() => {
+    if (!target) {
+      return
+    }
+    scrollRef.current?.scrollTo({
+      animated: true,
+      y: Math.max(0, target.y - 16),
+    })
+  }, [target])
+
+  const remember = useCallback(
+    (key: string) => (event: LayoutChangeEvent) => {
+      offsets.current[key] = event.nativeEvent.layout.y
+    },
+    []
+  )
+
+  const revealOnFocus = useCallback(
+    (key: string) => () => {
+      const y = offsets.current[key]
+      if (y === undefined) {
+        return
+      }
+      // The sequence makes a second focus on the same field scroll again.
+      setTarget((current) => ({ seq: (current?.seq ?? 0) + 1, y }))
+    },
+    []
+  )
+
+  return { remember, revealOnFocus, scrollRef }
 }

@@ -23,6 +23,7 @@ export function AmountField({
   itemizedTotalMinor,
   onAmountChange,
   onCurrencyChange,
+  onFocus,
 }: {
   amount: string
   currency: string
@@ -31,6 +32,7 @@ export function AmountField({
   itemizedTotalMinor: number
   onAmountChange: (value: string) => void
   onCurrencyChange: (currency: string) => void
+  onFocus?: () => void
 }) {
   const { colors, fonts } = useTheme()
   const result = evaluateAmountExpression(amount, currency)
@@ -61,6 +63,7 @@ export function AmountField({
             autoCorrect={false}
             keyboardType={AMOUNT_KEYBOARD}
             onChangeText={onAmountChange}
+            onFocus={onFocus}
             placeholder="0.00"
             placeholderTextColor={colors.muted}
             selectionColor={colors.accent}

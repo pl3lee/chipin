@@ -15,7 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Button } from "@/components/button"
 import { Chip } from "@/components/chip"
 import { ErrorNotice } from "@/components/error-notice"
-import { useKeyboardHeight } from "@/components/keyboard"
+import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { contentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
 import {
@@ -81,6 +81,7 @@ export function ExpenseEditorForm({
   const { colors, fonts } = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
+  const { remember, revealOnFocus, scrollRef } = useScrollToFocused()
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
   const [withQuery, setWithQuery] = useState("")
@@ -398,12 +399,15 @@ export function ExpenseEditorForm({
           <ScrollView
             contentContainerStyle={{
               gap: 20,
-              // The Save row floats over the scroll, so the content clears it.
-              paddingBottom: 32 + footerHeight,
+              // The Save row floats over the scroll, and the keyboard covers the
+              // window, so the content clears both and a focused field can be
+              // scrolled to the top of what is left.
+              paddingBottom: 32 + footerHeight + keyboardHeight,
               paddingHorizontal: 20,
               paddingTop: 4,
             }}
             keyboardShouldPersistTaps="handled"
+            ref={scrollRef}
             style={{ flex: 1 }}
           >
             <WithPicker
@@ -454,7 +458,7 @@ export function ExpenseEditorForm({
               query={withQuery}
             />
 
-            <View style={{ gap: 6 }}>
+            <View onLayout={remember("description")} style={{ gap: 6 }}>
               <View
                 style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
               >
@@ -473,6 +477,7 @@ export function ExpenseEditorForm({
                   onChangeText={(value) =>
                     dispatch({ type: "setDescription", value })
                   }
+                  onFocus={revealOnFocus("description")}
                   placeholder="What was it for?"
                   placeholderTextColor={colors.muted}
                   selectionColor={colors.accent}
@@ -500,17 +505,22 @@ export function ExpenseEditorForm({
               ) : null}
             </View>
 
-            <AmountField
-              amount={state.amount}
-              currency={state.currency}
-              error={errorFor("amount")}
-              itemized={state.splitMethod === "itemized"}
-              itemizedTotalMinor={itemTotalMinor(state)}
-              onAmountChange={(value) => dispatch({ type: "setAmount", value })}
-              onCurrencyChange={(currency) =>
-                dispatch({ type: "setCurrency", currency })
-              }
-            />
+            <View onLayout={remember("amount")}>
+              <AmountField
+                amount={state.amount}
+                currency={state.currency}
+                error={errorFor("amount")}
+                itemized={state.splitMethod === "itemized"}
+                itemizedTotalMinor={itemTotalMinor(state)}
+                onAmountChange={(value) =>
+                  dispatch({ type: "setAmount", value })
+                }
+                onCurrencyChange={(currency) =>
+                  dispatch({ type: "setCurrency", currency })
+                }
+                onFocus={revealOnFocus("amount")}
+              />
+            </View>
 
             <View style={{ gap: 10 }}>
               <SentenceSummary
@@ -603,13 +613,14 @@ export function ExpenseEditorForm({
             </View>
 
             {moreOpen ? (
-              <View style={{ gap: 16 }}>
+              <View onLayout={remember("notes")} style={{ gap: 16 }}>
                 <TextInput
                   accessibilityLabel="Notes"
                   multiline
                   onChangeText={(value) =>
                     dispatch({ type: "setNotes", value })
                   }
+                  onFocus={revealOnFocus("notes")}
                   placeholder="Notes (optional)"
                   placeholderTextColor={colors.muted}
                   selectionColor={colors.accent}

@@ -80,7 +80,9 @@ Mobile conventions, applied on every screen:
   needed, one ghost way out. Labels stay on one line; a label that no longer fits shortens with an
   ellipsis instead of wrapping into the row below.
 - **Keyboard.** Edge-to-edge Android paints the keyboard over the window, so a screen pads by the
-  height the keyboard reports and a bottom bar lands on its top edge.
+  height the keyboard reports and a bottom bar lands on its top edge. A form with a bar pinned
+  above the keyboard pads its scroll by the bar and the keyboard, and brings a field that takes
+  focus to the top of the scroll, so the field being typed into is never behind either.
 - **Feedback.** A saved change and a failure use the same notice card (icon, soft background,
   sentence). An alert is only for a decision the person has to make, such as **Undo** or
   confirming a delete.
