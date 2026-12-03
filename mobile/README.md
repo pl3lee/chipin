@@ -525,6 +525,18 @@ Nothing below belongs in this repository: no credential is committed, in
 With all of that in place, a release is a tag: bump `version` in
 `mobile/package.json` on `main`, then `git tag mobile-v<version>` and push it.
 
+## Analytics and crash reports
+
+PostHog error tracking and the four product events (`signed_up`, `group_created`,
+`expense_added`, `settle_up_recorded`) are on only when the server the app is connected to
+announces a PostHog project in `/auth/mobile/discovery` (`analytics`); a self-hosted server
+that announces nothing starts nothing. `src/analytics/client.ts` builds the SDK with
+`posthog-react-native`, unhandled JS errors and promise rejections on, session replay off and the
+provider's touch autocapture left off; `src/analytics/analytics.tsx` starts it from the stored
+session, identifies by the internal user id only and resets on sign-out. The target is stored with
+the session in SecureStore, so a launch without the network still starts from the last answer.
+Nothing carries a name, an email address, an amount, a note or a receipt.
+
 ## API client
 
 `pnpm --filter mobile api:generate` runs Orval with
@@ -537,6 +549,7 @@ clears the session on a 401. Do not edit the generated files.
 
 ```
 src/app/                 Expo Router screens (connect, tabs, group, expense, settings)
+src/analytics/           PostHog client, session start and identify
 src/api/                 custom fetch, query client, API errors
 src/components/          shared UI: text, money, buttons, fields, avatars, lists
 src/generated/api/       Orval client and models (generated)

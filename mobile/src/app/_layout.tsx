@@ -10,7 +10,7 @@ import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
 import { useEffect } from "react"
 import { useColorScheme } from "react-native"
-
+import { Analytics } from "@/analytics/analytics"
 import { queryClient } from "@/api/query-client"
 import "@/lib/build-commit"
 import { FirstRunGate } from "@/components/onboarding/first-run-gate"
@@ -70,6 +70,7 @@ function RootNavigator() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <Analytics />
       <FirstRunGate />
       {session.phase === "loading" ? (
         <LoadingScreen />

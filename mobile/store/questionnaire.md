@@ -24,7 +24,7 @@ and 18+, plus content descriptors.
 | Gambling or contests? | No gambling, no contest, no game of chance. | |
 | Can people talk to strangers? | No public discovery, no directory and no messaging: a person reaches another only through a group they were both added to or an invite one of them sent (`api/internal/service/group`). | |
 | Does the app use the camera or the photo library? | The camera photographs a receipt; the photo library attaches an existing one. Both strings are set in `mobile/app.config.ts` (`cameraPermission`, `photosPermission`). | |
-| Does the app track people? | No cross-app tracking: no advertising identifier, no analytics or attribution SDK (`mobile/package.json`, `web/package.json`). This is the same fact as Apple's App Privacy "Used for tracking: no". | |
+| Does the app track people? | No cross-app tracking: no advertising identifier and no attribution SDK. PostHog is present only for error tracking and the four product events, with no session replay and no autocapture (`mobile/src/analytics/client.ts`, `web/app/lib/analytics-browser.ts`, `docs/SPEC.md`). This is the same fact as Apple's App Privacy "Used for tracking: no". | |
 | Made for kids? | The app is not directed at children: `web/app/features/legal/privacy-policy.tsx` says under 13, and the store listing is in the Finance category. | |
 
 ## Google Play: content rating (IARC) and app content
