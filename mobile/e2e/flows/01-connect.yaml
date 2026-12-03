@@ -45,9 +45,17 @@ tags: [connect]
 - inputText: "${SERVER_URL}"
 - assertVisible: "Traffic to this server is not encrypted[.]"
 - pressKey: Enter
-- tapOn:
-    text: "Connect"
-    optional: true
+# Enter can submit on Android; wait for the screen to settle so this tap cannot
+# land on the Home screen a successful connect has already opened.
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    when:
+      visible: "ChipIn runs on your own server[.] Enter its address[.]"
+    commands:
+      - tapOn:
+          text: "Connect"
+          optional: true
 
 # A local-bypass server signs in without a screen and lands on Home.
 - extendedWaitUntil:

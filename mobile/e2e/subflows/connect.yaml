@@ -16,8 +16,15 @@ appId: app.chipin.mobile
       - eraseText: 60
       - inputText: "${SERVER_URL}"
       # Enter dismisses the keyboard, which otherwise sits over the button on
-      # iOS; where it submits by itself the tap below is skipped.
+      # iOS; where it submits by itself the tap below is skipped. The wait keeps
+      # a tap from landing on the Home screen a fast connect already opened.
       - pressKey: Enter
-      - tapOn:
-          text: "Connect"
-          optional: true
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - runFlow:
+          when:
+            visible: "ChipIn runs on your own server[.] Enter its address[.]"
+          commands:
+            - tapOn:
+                text: "Connect"
+                optional: true
