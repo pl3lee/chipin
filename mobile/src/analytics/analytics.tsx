@@ -11,7 +11,10 @@ import { identifyAnalytics, resetAnalytics, startAnalytics } from "./client"
 export function Analytics() {
   const session = useSession()
   const meQuery = useGetV1Me({
-    query: { enabled: session.token !== null, retry: false },
+    query: {
+      enabled: session.token !== null && session.analytics !== null,
+      retry: false,
+    },
   })
   const personId = successData(meQuery.data?.data)?.id
 
