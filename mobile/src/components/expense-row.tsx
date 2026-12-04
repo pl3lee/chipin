@@ -76,6 +76,8 @@ export function ExpenseRow({
   const group = showGroup && expense.group_name !== "" ? expense.group_name : ""
   // The payer and the date are separate captions: joined by a dot they had to
   // share one line, and a long payer cut the date in half on a narrow phone.
+  // Each takes two lines if it must, so a big-text phone wraps at a word rather
+  // than cutting one.
   const details = ledger
     ? [formatShortDate(expense.date)]
     : [payerLine(expense, meId), formatShortDate(expense.date)]
@@ -119,7 +121,7 @@ export function ExpenseRow({
           {details.map((detail) => (
             <AppText
               key={detail}
-              numberOfLines={1}
+              numberOfLines={2}
               style={{ flexShrink: 1 }}
               tone="muted"
               variant="caption"
