@@ -81,7 +81,8 @@ export function ExpenseEditorForm({
   const { colors, fonts } = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
-  const { remember, revealOnFocus, scrollRef } = useScrollToFocused()
+  const { remember, revealOnFocus, scrollRef } =
+    useScrollToFocused(keyboardHeight)
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
   const [withQuery, setWithQuery] = useState("")

@@ -11,7 +11,7 @@ import { Chip } from "@/components/chip"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
-import { useScrollToFocused } from "@/components/keyboard"
+import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { Money } from "@/components/money"
 import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
@@ -137,7 +137,9 @@ function SettleUpForm({
   const queryClient = useQueryClient()
   const { colors, fonts } = useTheme()
   const stacked = useStackedRows()
-  const { remember, revealOnFocus, scrollRef } = useScrollToFocused()
+  const keyboardHeight = useKeyboardHeight()
+  const { remember, revealOnFocus, scrollRef } =
+    useScrollToFocused(keyboardHeight)
   const payer = payment?.payers?.[0]?.person
   const receiver = payment?.shares?.[0]?.person
   const meQuery = useGetV1Me()

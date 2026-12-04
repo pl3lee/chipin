@@ -50,8 +50,11 @@ export function useKeyboardHeight(): number {
  * The scroll must pad its content by the keyboard height for the field to have
  * somewhere to travel to. A field is remembered by the offset its layout reports,
  * so it is looked up when it gains focus rather than measured at scroll time.
+ *
+ * `height` is the height the keyboard reports: the scroll is attempted again
+ * once it is known, because until then the content may be too short to move.
  */
-export function useScrollToFocused() {
+export function useScrollToFocused(height = 0) {
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null)
   const offsets = useRef<Record<string, number>>({})
   const [target, setTarget] = useState<{ seq: number; y: number } | null>(null)
@@ -60,11 +63,23 @@ export function useScrollToFocused() {
     if (!target) {
       return
     }
-    scrollRef.current?.scrollTo({
-      animated: true,
-      y: Math.max(0, target.y - 16),
-    })
-  }, [target])
+    const scroll = () =>
+      scrollRef.current?.scrollTo({
+        animated: true,
+        y: Math.max(0, target.y - 16),
+      })
+    // Framed so the layout that made the content tall enough has landed, then
+    // repeated while the keyboard is up, because until it reports its height
+    // the content can be too short to scroll at all.
+    const frame = requestAnimationFrame(scroll)
+    const timer = height > 0 ? setTimeout(scroll, 60) : null
+    return () => {
+      cancelAnimationFrame(frame)
+      if (timer !== null) {
+        clearTimeout(timer)
+      }
+    }
+  }, [target, height])
 
   const remember = useCallback(
     (key: string) => (event: LayoutChangeEvent) => {
