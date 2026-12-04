@@ -395,7 +395,7 @@ function SettleUpForm({
       ) : null}
 
       {formVisible ? (
-        <View style={{ gap: 14 }}>
+        <View onLayout={remember("form")} style={{ gap: 14 }}>
           {/* On a phone column, or at big text, two name selects cannot share a
               row without cutting the name, so they stack with the arrow down. */}
           <View
@@ -430,7 +430,7 @@ function SettleUpForm({
           </View>
 
           <View
-            onLayout={remember("amount")}
+            onLayout={remember("amount", "form")}
             style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}
           >
             <TextField
@@ -555,7 +555,7 @@ function SettleUpForm({
             ) : null}
           </View>
 
-          <View onLayout={remember("note")}>
+          <View onLayout={remember("note", "form")}>
             <TextField
               label="Note (optional)"
               onChangeText={setNotes}

@@ -4,6 +4,8 @@ import type { LayoutChangeEvent } from "react-native"
 import { Keyboard, Platform, type ScrollView } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
+import { contentOffset, type ScrollLayout } from "@/lib/scroll-offset"
+
 /**
  * How many dp the on-screen keyboard covers at the bottom of the window.
  *
@@ -48,15 +50,18 @@ export function useKeyboardHeight(): number {
  * a bar pinned above it cannot cover the field being typed into.
  *
  * The scroll must pad its content by the keyboard height for the field to have
- * somewhere to travel to. A field is remembered by the offset its layout reports,
- * so it is looked up when it gains focus rather than measured at scroll time.
+ * somewhere to travel to. A field is remembered by the offset its layout reports
+ * and by the key of the view it sits in, so a field inside a form scrolls to
+ * where that form and everything above it starts, not to its position inside
+ * the form. The offset is resolved when the field gains focus rather than
+ * measured at scroll time.
  *
  * `height` is the height the keyboard reports: the scroll is attempted again
  * once it is known, because until then the content may be too short to move.
  */
 export function useScrollToFocused(height = 0) {
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null)
-  const offsets = useRef<Record<string, number>>({})
+  const layouts = useRef<Record<string, ScrollLayout>>({})
   const [target, setTarget] = useState<{ seq: number; y: number } | null>(null)
 
   useEffect(() => {
@@ -81,16 +86,18 @@ export function useScrollToFocused(height = 0) {
     }
   }, [target, height])
 
+  // `parent` is the key of the container the view sits in. Leave it out for a
+  // view that is already a child of the scroll content.
   const remember = useCallback(
-    (key: string) => (event: LayoutChangeEvent) => {
-      offsets.current[key] = event.nativeEvent.layout.y
+    (key: string, parent?: string) => (event: LayoutChangeEvent) => {
+      layouts.current[key] = { parent, y: event.nativeEvent.layout.y }
     },
     []
   )
 
   const revealOnFocus = useCallback(
     (key: string) => () => {
-      const y = offsets.current[key]
+      const y = contentOffset(layouts.current, key)
       if (y === undefined) {
         return
       }
