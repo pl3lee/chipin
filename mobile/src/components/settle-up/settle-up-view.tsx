@@ -138,7 +138,7 @@ function SettleUpForm({
   const { colors, fonts } = useTheme()
   const stacked = useStackedRows()
   const keyboardHeight = useKeyboardHeight()
-  const { remember, revealOnFocus, scrollRef } =
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
     useScrollToFocused(keyboardHeight)
   const payer = payment?.payers?.[0]?.person
   const receiver = payment?.shares?.[0]?.person
@@ -440,6 +440,7 @@ function SettleUpForm({
                 setAmount(value)
                 setError(null)
               }}
+              onBlur={releaseOnBlur("amount")}
               onFocus={revealOnFocus("amount")}
               placeholder="0.00"
               style={{ flex: 1 }}
@@ -559,6 +560,7 @@ function SettleUpForm({
             <TextField
               label="Note (optional)"
               onChangeText={setNotes}
+              onBlur={releaseOnBlur("note")}
               onFocus={revealOnFocus("note")}
               placeholder="Thanks"
               value={notes}

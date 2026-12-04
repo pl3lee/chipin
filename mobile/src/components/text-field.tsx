@@ -23,6 +23,7 @@ export function TextField({
   keyboardType,
   label,
   maxLength,
+  onBlur,
   onChangeText,
   onFocus,
   onSubmitEditing,
@@ -46,6 +47,7 @@ export function TextField({
   keyboardType?: KeyboardTypeOptions
   label: string
   maxLength?: number
+  onBlur?: () => void
   onChangeText: (value: string) => void
   onFocus?: () => void
   onSubmitEditing?: () => void
@@ -87,6 +89,7 @@ export function TextField({
           editable={editable}
           keyboardType={keyboardType}
           maxLength={maxLength}
+          onBlur={onBlur}
           onChangeText={onChangeText}
           onFocus={onFocus}
           onSubmitEditing={onSubmitEditing}

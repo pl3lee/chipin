@@ -81,7 +81,7 @@ export function ExpenseEditorForm({
   const { colors, fonts } = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
-  const { remember, revealOnFocus, scrollRef } =
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
     useScrollToFocused(keyboardHeight)
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
@@ -478,6 +478,7 @@ export function ExpenseEditorForm({
                   onChangeText={(value) =>
                     dispatch({ type: "setDescription", value })
                   }
+                  onBlur={releaseOnBlur("description")}
                   onFocus={revealOnFocus("description")}
                   placeholder="What was it for?"
                   placeholderTextColor={colors.muted}
@@ -516,6 +517,7 @@ export function ExpenseEditorForm({
                 onAmountChange={(value) =>
                   dispatch({ type: "setAmount", value })
                 }
+                onBlur={releaseOnBlur("amount")}
                 onCurrencyChange={(currency) =>
                   dispatch({ type: "setCurrency", currency })
                 }
@@ -621,6 +623,7 @@ export function ExpenseEditorForm({
                   onChangeText={(value) =>
                     dispatch({ type: "setNotes", value })
                   }
+                  onBlur={releaseOnBlur("notes")}
                   onFocus={revealOnFocus("notes")}
                   placeholder="Notes (optional)"
                   placeholderTextColor={colors.muted}

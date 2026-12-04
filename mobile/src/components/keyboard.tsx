@@ -5,6 +5,7 @@ import { Keyboard, Platform, type ScrollView } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { contentOffset, type ScrollLayout } from "@/lib/scroll-offset"
+import { nextScrollTarget, type ScrollTarget } from "@/lib/scroll-target"
 
 /**
  * How many dp the on-screen keyboard covers at the bottom of the window.
@@ -56,16 +57,31 @@ export function useKeyboardHeight(): number {
  * the form. The offset is resolved when the field gains focus rather than
  * measured at scroll time.
  *
- * `height` is the height the keyboard reports: the scroll is attempted again
- * once it is known, because until then the content may be too short to move.
+ * `height` is the height the keyboard reports. Nothing scrolls while it is
+ * closed, because then the keyboard covers nothing; the attempt happens once it
+ * reports its height, and once more as it settles. The target is spent when its
+ * field loses focus or the keyboard is dismissed, so a later keyboard change can
+ * never replay a field that is not being edited.
  */
 export function useScrollToFocused(height = 0) {
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null)
   const layouts = useRef<Record<string, ScrollLayout>>({})
-  const [target, setTarget] = useState<{ seq: number; y: number } | null>(null)
+  const [target, setTarget] = useState<ScrollTarget | null>(null)
+  const keyboardOpen = useRef(false)
 
   useEffect(() => {
-    if (!target) {
+    const open = height > 0
+    const wasOpen = keyboardOpen.current
+    keyboardOpen.current = open
+    if (wasOpen && !open) {
+      setTarget((current) =>
+        nextScrollTarget(current, { kind: "keyboardHidden" })
+      )
+    }
+  }, [height])
+
+  useEffect(() => {
+    if (!target || height === 0) {
       return
     }
     const scroll = () =>
@@ -74,15 +90,12 @@ export function useScrollToFocused(height = 0) {
         y: Math.max(0, target.y - 16),
       })
     // Framed so the layout that made the content tall enough has landed, then
-    // repeated while the keyboard is up, because until it reports its height
-    // the content can be too short to scroll at all.
+    // repeated once the keyboard has settled and its height is final.
     const frame = requestAnimationFrame(scroll)
-    const timer = height > 0 ? setTimeout(scroll, 60) : null
+    const timer = setTimeout(scroll, 60)
     return () => {
       cancelAnimationFrame(frame)
-      if (timer !== null) {
-        clearTimeout(timer)
-      }
+      clearTimeout(timer)
     }
   }, [target, height])
 
@@ -102,10 +115,19 @@ export function useScrollToFocused(height = 0) {
         return
       }
       // The sequence makes a second focus on the same field scroll again.
-      setTarget((current) => ({ seq: (current?.seq ?? 0) + 1, y }))
+      setTarget((current) =>
+        nextScrollTarget(current, { key, kind: "focus", y })
+      )
     },
     []
   )
 
-  return { remember, revealOnFocus, scrollRef }
+  const releaseOnBlur = useCallback(
+    (key: string) => () => {
+      setTarget((current) => nextScrollTarget(current, { key, kind: "blur" }))
+    },
+    []
+  )
+
+  return { releaseOnBlur, remember, revealOnFocus, scrollRef }
 }

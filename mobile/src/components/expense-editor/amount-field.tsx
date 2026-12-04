@@ -22,6 +22,7 @@ export function AmountField({
   itemized,
   itemizedTotalMinor,
   onAmountChange,
+  onBlur,
   onCurrencyChange,
   onFocus,
 }: {
@@ -31,6 +32,7 @@ export function AmountField({
   itemized: boolean
   itemizedTotalMinor: number
   onAmountChange: (value: string) => void
+  onBlur?: () => void
   onCurrencyChange: (currency: string) => void
   onFocus?: () => void
 }) {
@@ -62,6 +64,7 @@ export function AmountField({
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType={AMOUNT_KEYBOARD}
+            onBlur={onBlur}
             onChangeText={onAmountChange}
             onFocus={onFocus}
             placeholder="0.00"
