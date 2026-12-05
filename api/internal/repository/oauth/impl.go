@@ -273,43 +273,21 @@ func (r *RepositoryImpl) GetAuthorizationRequest(ctx context.Context, requestID 
 	return toDomainAuthorizationRequest(row), nil
 }
 
-func (r *RepositoryImpl) MarkAuthorizationRequestUsed(ctx context.Context, requestID uuid.UUID, usedAt time.Time) (domainoauth.AuthorizationRequest, error) {
-	row, err := r.queries.MarkOAuthAuthorizationRequestUsed(ctx, sqlc.MarkOAuthAuthorizationRequestUsedParams{
-		ID:     pgtypeUUID(requestID),
-		UsedAt: pgtypeTimestamptz(usedAt),
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domainoauth.AuthorizationRequest{}, fmt.Errorf("mark authorization request used: %w", domainoauth.ErrAuthorizationRequestUsed)
+// DecideAuthorizationRequest consumes the request and, on approval, stores the
+// code it hands back in one transaction. A failed insert must not burn the
+// person's consent: the request stays pending so the decision can be retried.
+func (r *RepositoryImpl) DecideAuthorizationRequest(ctx context.Context, input domainoauth.DecideAuthorizationRequestInput) error {
+	return r.inTx(ctx, "decide oauth authorization request", func(queries *sqlc.Queries) error {
+		if _, err := markAuthorizationRequestUsed(ctx, queries, input.RequestID, input.UsedAt); err != nil {
+			return err
 		}
+		if input.Code == nil {
+			return nil
+		}
+		_, err := createAuthorizationCode(ctx, queries, *input.Code)
 
-		return domainoauth.AuthorizationRequest{}, fmt.Errorf("mark authorization request used: %w", err)
-	}
-
-	return toDomainAuthorizationRequest(row), nil
-}
-
-func (r *RepositoryImpl) CreateAuthorizationCode(ctx context.Context, input domainoauth.AuthorizationCode) (domainoauth.AuthorizationCode, error) {
-	row, err := r.queries.CreateOAuthAuthorizationCode(ctx, sqlc.CreateOAuthAuthorizationCodeParams{
-		ID:            pgtypeUUID(input.ID),
-		RequestID:     pgtypeUUID(input.RequestID),
-		GrantID:       pgtypeOptionalUUID(input.GrantID),
-		UserID:        pgtypeUUID(input.UserID),
-		ClientID:      input.ClientID,
-		RedirectUri:   input.RedirectURI,
-		CodeChallenge: input.CodeChallenge,
-		Scope:         input.Scopes.String(),
-		Resource:      input.Resource,
-		CodeHash:      input.CodeHash,
-		ExpiresAt:     pgtypeTimestamptz(input.ExpiresAt),
-		CreatedAt:     pgtypeTimestamptz(input.CreatedAt),
-		UsedAt:        pgtypeOptionalTimestamptz(input.UsedAt),
+		return err
 	})
-	if err != nil {
-		return domainoauth.AuthorizationCode{}, fmt.Errorf("create authorization code: %w", err)
-	}
-
-	return toDomainAuthorizationCode(row), nil
 }
 
 func (r *RepositoryImpl) GetAuthorizationCodeByHash(ctx context.Context, codeHash string) (domainoauth.AuthorizationCode, error) {
@@ -575,4 +553,43 @@ func consumeDeviceAuthorization(ctx context.Context, queries *sqlc.Queries, devi
 	}
 
 	return toDomainDeviceAuthorization(row), nil
+}
+
+func markAuthorizationRequestUsed(ctx context.Context, queries *sqlc.Queries, requestID uuid.UUID, usedAt time.Time) (domainoauth.AuthorizationRequest, error) {
+	row, err := queries.MarkOAuthAuthorizationRequestUsed(ctx, sqlc.MarkOAuthAuthorizationRequestUsedParams{
+		ID:     pgtypeUUID(requestID),
+		UsedAt: pgtypeTimestamptz(usedAt),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainoauth.AuthorizationRequest{}, fmt.Errorf("mark authorization request used: %w", domainoauth.ErrAuthorizationRequestUsed)
+		}
+
+		return domainoauth.AuthorizationRequest{}, fmt.Errorf("mark authorization request used: %w", err)
+	}
+
+	return toDomainAuthorizationRequest(row), nil
+}
+
+func createAuthorizationCode(ctx context.Context, queries *sqlc.Queries, input domainoauth.AuthorizationCode) (domainoauth.AuthorizationCode, error) {
+	row, err := queries.CreateOAuthAuthorizationCode(ctx, sqlc.CreateOAuthAuthorizationCodeParams{
+		ID:            pgtypeUUID(input.ID),
+		RequestID:     pgtypeUUID(input.RequestID),
+		GrantID:       pgtypeOptionalUUID(input.GrantID),
+		UserID:        pgtypeUUID(input.UserID),
+		ClientID:      input.ClientID,
+		RedirectUri:   input.RedirectURI,
+		CodeChallenge: input.CodeChallenge,
+		Scope:         input.Scopes.String(),
+		Resource:      input.Resource,
+		CodeHash:      input.CodeHash,
+		ExpiresAt:     pgtypeTimestamptz(input.ExpiresAt),
+		CreatedAt:     pgtypeTimestamptz(input.CreatedAt),
+		UsedAt:        pgtypeOptionalTimestamptz(input.UsedAt),
+	})
+	if err != nil {
+		return domainoauth.AuthorizationCode{}, fmt.Errorf("create authorization code: %w", err)
+	}
+
+	return toDomainAuthorizationCode(row), nil
 }

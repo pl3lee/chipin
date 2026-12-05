@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
@@ -31,15 +32,7 @@ func TestRotateRefreshTokenLeavesTheTokenUsableWhenTheInsertFails(t *testing.T) 
 	now := time.Now().UTC()
 
 	userID := createUser(t, queries, now)
-	client, err := repository.UpsertClient(ctx, domainoauth.Client{
-		ID:           domainoauth.ClientIDPrefix + "transaction",
-		Kind:         domainoauth.ClientKindRegistered,
-		Name:         "Claude Code",
-		RedirectURIs: []string{"https://claude.ai/callback"},
-		GrantTypes:   domainoauth.DefaultGrantTypes,
-		IssuedAt:     now,
-	})
-	require.NoError(t, err)
+	client := createClient(t, repository, now)
 	grant, err := repository.CreateGrant(ctx, domainoauth.Grant{
 		ID:        newID(),
 		UserID:    userID,
@@ -124,6 +117,22 @@ func TestRotateRefreshTokenLeavesTheTokenUsableWhenTheInsertFails(t *testing.T) 
 	require.ErrorIs(t, err, domainoauth.ErrInvalidGrant, "the failed attempt stored no refresh token")
 }
 
+func createClient(t *testing.T, repository *oauthrepo.RepositoryImpl, now time.Time) domainoauth.Client {
+	t.Helper()
+
+	client, err := repository.UpsertClient(context.Background(), domainoauth.Client{
+		ID:           domainoauth.ClientIDPrefix + "transaction",
+		Kind:         domainoauth.ClientKindRegistered,
+		Name:         "Claude Code",
+		RedirectURIs: []string{"https://claude.ai/callback"},
+		GrantTypes:   domainoauth.DefaultGrantTypes,
+		IssuedAt:     now,
+	})
+	require.NoError(t, err)
+
+	return client
+}
+
 func createUser(t *testing.T, queries *sqlc.Queries, now time.Time) uuid.UUID {
 	t.Helper()
 
@@ -156,4 +165,87 @@ func pgtypeUUID(id uuid.UUID) pgtype.UUID {
 
 func pgtypeTimestamptz(value time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: value, Valid: true}
+}
+
+// A decision consumes the request and stores the code as one write. A failing
+// insert must leave the consent pending so the person can decide again.
+func TestDecideAuthorizationRequestLeavesTheRequestPendingWhenTheCodeInsertFails(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	pool := testpostgres.NewPool(t)
+	queries := sqlc.New(pool)
+	repository := oauthrepo.NewOAuthRepository(queries, repositorydb.NewPgxTransactor(pool))
+	now := time.Now().UTC()
+
+	userID := createUser(t, queries, now)
+	client := createClient(t, repository, now)
+	request, err := repository.CreateAuthorizationRequest(ctx, domainoauth.AuthorizationRequest{
+		ID:            newID(),
+		ClientID:      client.ID,
+		RedirectURI:   "https://claude.ai/callback",
+		CodeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+		Scopes:        domainoauth.NewScopeSet(domainoauth.ScopeRead),
+		State:         "state-1",
+		ExpiresAt:     now.Add(domainoauth.AuthorizationRequestTTL),
+		CreatedAt:     now,
+	})
+	require.NoError(t, err)
+
+	code := func(id uuid.UUID, hash string) *domainoauth.AuthorizationCode {
+		return &domainoauth.AuthorizationCode{
+			ID:            id,
+			RequestID:     request.ID,
+			UserID:        userID,
+			ClientID:      client.ID,
+			RedirectURI:   request.RedirectURI,
+			CodeChallenge: request.CodeChallenge,
+			Scopes:        request.Scopes,
+			CodeHash:      hash,
+			ExpiresAt:     now.Add(domainoauth.AuthorizationCodeTTL),
+			CreatedAt:     now,
+		}
+	}
+
+	// A code row that already exists makes the insert after the consumption
+	// fail.
+	takenID := newID()
+	_, err = queries.CreateOAuthAuthorizationCode(ctx, sqlc.CreateOAuthAuthorizationCodeParams{
+		ID:            pgtypeUUID(takenID),
+		RequestID:     pgtypeUUID(request.ID),
+		UserID:        pgtypeUUID(userID),
+		ClientID:      client.ID,
+		RedirectUri:   request.RedirectURI,
+		CodeChallenge: request.CodeChallenge,
+		Scope:         request.Scopes.String(),
+		CodeHash:      "taken-code",
+		ExpiresAt:     pgtypeTimestamptz(now.Add(time.Minute)),
+		CreatedAt:     pgtypeTimestamptz(now),
+	})
+	require.NoError(t, err)
+
+	err = repository.DecideAuthorizationRequest(ctx, domainoauth.DecideAuthorizationRequestInput{
+		RequestID: request.ID,
+		UsedAt:    now,
+		Code:      code(takenID, "new-code"),
+	})
+	require.Error(t, err)
+
+	stored, err := repository.GetAuthorizationRequest(ctx, request.ID)
+	require.NoError(t, err)
+	require.Nil(t, stored.UsedAt, "the failed insert must not consume the request")
+	_, err = queries.GetOAuthAuthorizationCodeByHash(ctx, "new-code")
+	require.ErrorIs(t, err, pgx.ErrNoRows)
+
+	// The retry consumes the request and stores its code.
+	require.NoError(t, repository.DecideAuthorizationRequest(ctx, domainoauth.DecideAuthorizationRequestInput{
+		RequestID: request.ID,
+		UsedAt:    now,
+		Code:      code(newID(), "retry-code"),
+	}))
+	stored, err = repository.GetAuthorizationRequest(ctx, request.ID)
+	require.NoError(t, err)
+	require.NotNil(t, stored.UsedAt)
+	_, err = queries.GetOAuthAuthorizationCodeByHash(ctx, "retry-code")
+	require.NoError(t, err)
 }

@@ -316,7 +316,32 @@ func (s *OAuthServiceImpl) DecideAuthorization(ctx context.Context, input Decide
 	}
 
 	now := s.now()
-	if _, err := s.requests.MarkAuthorizationRequestUsed(ctx, request.Request.ID, now); err != nil {
+	decision := domainoauth.DecideAuthorizationRequestInput{RequestID: request.Request.ID, UsedAt: now}
+	var codeRaw string
+	if input.Approve {
+		secret, err := domainoauth.NewAuthorizationCode()
+		if err != nil {
+			return DecideAuthorizationOutput{}, err
+		}
+		codeRaw = secret.Raw
+		decision.Code = &domainoauth.AuthorizationCode{
+			ID:            newID(),
+			RequestID:     request.Request.ID,
+			UserID:        input.UserID,
+			ClientID:      request.Request.ClientID,
+			RedirectURI:   request.Request.RedirectURI,
+			CodeChallenge: request.Request.CodeChallenge,
+			Scopes:        request.Request.Scopes,
+			Resource:      request.Request.Resource,
+			CodeHash:      secret.Hash,
+			ExpiresAt:     now.Add(domainoauth.AuthorizationCodeTTL),
+			CreatedAt:     now,
+		}
+	}
+
+	// The consumption and the code commit together, so a failed insert leaves
+	// the request pending and the person can decide again.
+	if err := s.requests.DecideAuthorizationRequest(ctx, decision); err != nil {
 		if errors.Is(err, domainoauth.ErrAuthorizationRequestUsed) {
 			return DecideAuthorizationOutput{}, fmt.Errorf("decide authorization request: %w", domainoauth.ErrAuthorizationRequestNotFound)
 		}
@@ -330,28 +355,8 @@ func (s *OAuthServiceImpl) DecideAuthorization(ctx context.Context, input Decide
 		}, nil
 	}
 
-	secret, err := domainoauth.NewAuthorizationCode()
-	if err != nil {
-		return DecideAuthorizationOutput{}, err
-	}
-	if _, err := s.codes.CreateAuthorizationCode(ctx, domainoauth.AuthorizationCode{
-		ID:            newID(),
-		RequestID:     request.Request.ID,
-		UserID:        input.UserID,
-		ClientID:      request.Request.ClientID,
-		RedirectURI:   request.Request.RedirectURI,
-		CodeChallenge: request.Request.CodeChallenge,
-		Scopes:        request.Request.Scopes,
-		Resource:      request.Request.Resource,
-		CodeHash:      secret.Hash,
-		ExpiresAt:     now.Add(domainoauth.AuthorizationCodeTTL),
-		CreatedAt:     now,
-	}); err != nil {
-		return DecideAuthorizationOutput{}, fmt.Errorf("issue authorization code: %w", err)
-	}
-
 	return DecideAuthorizationOutput{
-		RedirectTo: authorizationCodeRedirect(request.Request.RedirectURI, secret.Raw, request.Request.State),
+		RedirectTo: authorizationCodeRedirect(request.Request.RedirectURI, codeRaw, request.Request.State),
 	}, nil
 }
 
@@ -484,11 +489,13 @@ func (s *OAuthServiceImpl) Refresh(ctx context.Context, input RefreshInput) (Tok
 		Current: domainoauth.RefreshToken{ID: stored.ID, RotatedAt: &now},
 		Issue:   domainoauth.TokenIssue{Access: tokens.access, Refresh: tokens.refresh},
 	}); rotateErr != nil {
-		// The rotation is a conditional update, so a concurrent refresh can win
-		// it after this request read the token. Both exchanges share the grant,
-		// so revoking it here also ends the winner's pair: a token presented
-		// twice is a leak, not a race to tolerate.
-		s.revokeGrant(ctx, stored.GrantID)
+		// Only a lost conditional update means the token came back twice, and a
+		// token presented twice is a leak: revoke the grant, which also ends the
+		// winner's pair. Any other failure rolled the transaction back and left
+		// the presented token usable, so it must not end the grant.
+		if errors.Is(rotateErr, domainoauth.ErrInvalidGrant) {
+			s.revokeGrant(ctx, stored.GrantID)
+		}
 
 		return TokenOutput{}, fmt.Errorf("rotate refresh token: %w", rotateErr)
 	}

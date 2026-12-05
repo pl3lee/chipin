@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -570,4 +571,24 @@ func TestTokenEndpointsRefuseAForeignResourceBeforeReadingTheSecret(t *testing.T
 		require.ErrorIs(t, err, domainoauth.ErrInvalidTarget)
 		h.devices.AssertNotCalled(t, "GetDeviceAuthorizationByDeviceCodeHash", mock.Anything, mock.Anything)
 	})
+}
+
+func TestRefreshKeepsTheGrantWhenTheRotationFailsForAnotherReason(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	grant := activeGrant(t, domainoauth.ScopeRead)
+	stored := activeRefreshToken(grant.ID)
+	h.tokens.On("GetRefreshTokenByHash", mock.Anything, mock.Anything).Return(stored, nil)
+	h.grants.On("GetGrant", mock.Anything, grant.ID).Return(grant, nil)
+	// A connection failure rolled the transaction back: the token is still
+	// usable, so the grant must survive.
+	h.tokens.On("RotateRefreshToken", mock.Anything, mock.Anything).
+		Return(errors.New("connection reset by peer"))
+
+	_, err := h.service.Refresh(context.Background(), RefreshInput{RefreshToken: refreshRaw, ClientID: grant.ClientID})
+	require.Error(t, err)
+	require.NotErrorIs(t, err, domainoauth.ErrInvalidGrant)
+	h.grants.AssertNotCalled(t, "RevokeGrant", mock.Anything, mock.Anything, mock.Anything)
+	h.grants.AssertNotCalled(t, "RevokeGrantTokens", mock.Anything, mock.Anything, mock.Anything)
 }

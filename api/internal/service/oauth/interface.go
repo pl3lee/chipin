@@ -35,11 +35,12 @@ type TokenRepository interface {
 type AuthorizationRequestRepository interface {
 	CreateAuthorizationRequest(ctx context.Context, input domainoauth.AuthorizationRequest) (domainoauth.AuthorizationRequest, error)
 	GetAuthorizationRequest(ctx context.Context, requestID uuid.UUID) (domainoauth.AuthorizationRequest, error)
-	MarkAuthorizationRequestUsed(ctx context.Context, requestID uuid.UUID, usedAt time.Time) (domainoauth.AuthorizationRequest, error)
+	// DecideAuthorizationRequest consumes the request and, on approval, stores
+	// the code it hands back in one transaction.
+	DecideAuthorizationRequest(ctx context.Context, input domainoauth.DecideAuthorizationRequestInput) error
 }
 
 type AuthorizationCodeRepository interface {
-	CreateAuthorizationCode(ctx context.Context, input domainoauth.AuthorizationCode) (domainoauth.AuthorizationCode, error)
 	GetAuthorizationCodeByHash(ctx context.Context, codeHash string) (domainoauth.AuthorizationCode, error)
 	// RedeemAuthorizationCode marks the code used, creates its grant and records
 	// the grant's first pair in one transaction.

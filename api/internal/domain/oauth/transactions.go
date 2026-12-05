@@ -21,6 +21,15 @@ type RotateRefreshTokenInput struct {
 	Issue   TokenIssue
 }
 
+// DecideAuthorizationRequestInput consumes one consent request and, on
+// approval, stores the code it hands back, as one unit of work: a failed insert
+// must leave the request pending so the person can decide again.
+type DecideAuthorizationRequestInput struct {
+	RequestID uuid.UUID
+	UsedAt    time.Time
+	Code      *AuthorizationCode
+}
+
 // RedeemAuthorizationCodeInput marks a code used, creates the grant it approved
 // and records that grant's first pair, as one unit of work.
 type RedeemAuthorizationCodeInput struct {
