@@ -1,0 +1,60 @@
+appId: app.chipin.mobile
+name: Agents - approve a device code, then disconnect the agent
+tags: [settings, agents]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- extendedWaitUntil:
+    visible: "(Dev User|Dev User, .*)"
+    timeout: 45000
+
+# An agent without a browser registered itself and shows a code; the person
+# types it here and approves the client it names.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Agents(, .*)?"
+- tapOn: "Agents(, .*)?"
+- extendedWaitUntil:
+    visible: "Connect an agent"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Approve a device(, .*)?"
+- tapOn: "Approve a device(, .*)?"
+- extendedWaitUntil:
+    visible: "Scan QR code"
+    timeout: 20000
+- tapOn:
+    id: "Code"
+- inputText: "${USER_CODE}"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Device agent"
+    timeout: 20000
+- assertVisible: "Not verified by ChipIn"
+- assertVisible: "See your groups, friends, expenses and balances"
+- tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Device agent is connected[.] You can go back to it[.]"
+    timeout: 20000
+- tapOn: "Done"
+
+# The approval became a connection with the access it was given.
+- extendedWaitUntil:
+    visible: "Connected agents"
+    timeout: 20000
+- assertVisible: "Device agent"
+- assertVisible: "Can read"
+- assertVisible: "Not used yet"
+
+# Disconnecting the connection removes the row at once.
+- tapOn: "Disconnect Device agent"
+- tapOn: "Disconnect"
+- extendedWaitUntil:
+    notVisible: "Disconnect Device agent"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "No agents connected yet[.]"
+    timeout: 20000

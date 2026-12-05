@@ -101,11 +101,22 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       [
         "expo-image-picker",
         {
-          cameraPermission: "ChipIn uses the camera to photograph receipts.",
+          cameraPermission:
+            "ChipIn uses the camera to scan receipts and agent sign-in codes.",
           photosPermission: "ChipIn attaches receipt photos to expenses.",
           // The plugin adds RECORD_AUDIO and NSMicrophoneUsageDescription without
           // this, and a receipt is a photo, never a recording.
           microphonePermission: false,
+        },
+      ],
+      [
+        "expo-camera",
+        {
+          cameraPermission:
+            "ChipIn uses the camera to scan receipts and agent sign-in codes.",
+          // The scanner reads a QR code; it never records sound.
+          microphonePermission: false,
+          recordAudioAndroid: false,
         },
       ],
       [

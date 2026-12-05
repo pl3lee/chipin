@@ -26,7 +26,7 @@ name: Tour - the sign-in screen and the App Review form
     visible: "This server signs you in for local development[.]"
     timeout: 30000
 - waitForAnimationToEnd
-- takeScreenshot: 41-sign-in
+- takeScreenshot: 42-sign-in
 
 - scrollUntilVisible:
     element:
@@ -40,4 +40,4 @@ name: Tour - the sign-in screen and the App Review form
     timeout: 30000
 - hideKeyboard
 - waitForAnimationToEnd
-- takeScreenshot: 42-review-sign-in
+- takeScreenshot: 43-review-sign-in

@@ -22,9 +22,9 @@ import { markAccountDeleted } from "@/session/store"
 
 const staysLines = [
   "Your name, email and photo are removed. Everything you shared stays: groups, expenses, payments and comments keep their history, and the people you shared them with keep the same balances.",
-  "You stay in shared groups as Deleted user, and anyone who owes you or is owed money can still settle up.",
-  "Groups nobody else ever shared are deleted with their expenses. Your API keys, agent connections and recurring expenses are removed, and you are signed out everywhere.",
-  "You cannot undo this. You can sign up again later with the same account and start fresh.",
+  "You stay in shared groups as Deleted user. Someone you owe can still record a payment to settle up.",
+  "Groups nobody else ever shared are deleted with their expenses. Your connected agents and recurring expenses are removed, and you are signed out everywhere.",
+  "You cannot undo this. You can sign up again later with the same account, and you start fresh.",
 ] as const
 
 export default function DeleteAccountScreen() {

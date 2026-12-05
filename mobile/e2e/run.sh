@@ -294,6 +294,9 @@ for flow in "${flows[@]}"; do
 	if [ -n "$PASTE_TOKEN" ]; then
 		extra_env+=(-e "PASTE_TOKEN=$PASTE_TOKEN")
 	fi
+	if [ -n "${USER_CODE:-}" ]; then
+		extra_env+=(-e "USER_CODE=$USER_CODE")
+	fi
 
 	if [ "$PLATFORM" = android ]; then
 		wait_for_device

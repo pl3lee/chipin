@@ -104,8 +104,9 @@ export default function SettingsScreen() {
           onPress={() => router.push("/settings/import-export")}
         />
         <SettingsRow
-          detail="Keys and MCP setup for your agents"
-          label="Agents & API keys"
+          accessibilityHint="Connects an agent, approves a device or disconnects one"
+          detail="Connect an agent, approve a device"
+          label="Agents"
           onPress={() => router.push("/settings/agents")}
         />
         <SettingsRow

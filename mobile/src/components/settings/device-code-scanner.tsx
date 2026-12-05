@@ -1,0 +1,158 @@
+import { Ionicons } from "@expo/vector-icons"
+import { CameraView, useCameraPermissions } from "expo-camera"
+import * as Linking from "expo-linking"
+import { useEffect, useRef, useState } from "react"
+import { Modal, Pressable, View } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+
+import { Button } from "@/components/button"
+import { AppText } from "@/components/text"
+import { userCodeFromLink } from "@/lib/device-approval"
+import { useTheme } from "@/theme/use-theme"
+
+const SCAN_HINT = "Point the camera at the QR code your agent shows."
+const MISSED_HINT =
+  "That is not a ChipIn sign-in code. Point the camera at the code your agent shows."
+
+export function DeviceCodeScanner({
+  onClose,
+  onScan,
+  visible,
+}: {
+  onClose: () => void
+  onScan: (code: string) => void
+  visible: boolean
+}) {
+  const { colors } = useTheme()
+  const [permission, requestPermission] = useCameraPermissions()
+  const [hint, setHint] = useState(SCAN_HINT)
+  const lastScan = useRef<string | null>(null)
+
+  const granted = permission?.granted === true
+  const canAsk = permission?.canAskAgain === true
+
+  useEffect(() => {
+    if (!visible) {
+      return
+    }
+    lastScan.current = null
+    setHint(SCAN_HINT)
+    if (permission !== null && !permission.granted && permission.canAskAgain) {
+      void requestPermission()
+    }
+  }, [permission, requestPermission, visible])
+
+  const read = (data: string) => {
+    if (lastScan.current === data) {
+      return
+    }
+    lastScan.current = data
+
+    const code = userCodeFromLink(data)
+    if (code === null) {
+      setHint(MISSED_HINT)
+      return
+    }
+    onScan(code)
+  }
+
+  return (
+    <Modal
+      animationType="slide"
+      onRequestClose={onClose}
+      presentationStyle="pageSheet"
+      visible={visible}
+    >
+      <SafeAreaView
+        edges={["top", "left", "right", "bottom"]}
+        style={{ backgroundColor: colors.page, flex: 1 }}
+      >
+        <View
+          style={{
+            alignItems: "center",
+            borderBottomColor: colors.border,
+            borderBottomWidth: 1,
+            flexDirection: "row",
+            gap: 12,
+            paddingHorizontal: 20,
+            paddingVertical: 10,
+          }}
+        >
+          <AppText style={{ flex: 1 }} variant="title">
+            Scan QR code
+          </AppText>
+          <Pressable
+            accessibilityLabel="Close"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={onClose}
+            style={({ pressed }) => ({
+              justifyContent: "center",
+              minHeight: 44,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <AppText tone="accent" variant="heading">
+              Done
+            </AppText>
+          </Pressable>
+        </View>
+
+        <View style={{ flex: 1, gap: 16, padding: 20 }}>
+          {granted ? (
+            <View
+              style={{
+                backgroundColor: colors.cardAlt,
+                borderRadius: 16,
+                flex: 1,
+                overflow: "hidden",
+              }}
+            >
+              <CameraView
+                barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                onBarcodeScanned={({ data }) => read(data)}
+                style={{ flex: 1 }}
+              />
+            </View>
+          ) : (
+            <View
+              style={{
+                alignItems: "center",
+                backgroundColor: colors.cardAlt,
+                borderRadius: 16,
+                flex: 1,
+                gap: 16,
+                justifyContent: "center",
+                padding: 24,
+              }}
+            >
+              <Ionicons color={colors.muted} name="camera-outline" size={32} />
+              <AppText style={{ textAlign: "center" }} tone="muted">
+                ChipIn needs the camera to scan a QR code. Turn the camera on in
+                Settings, then come back.
+              </AppText>
+              <Button
+                label="Open Settings"
+                onPress={() => {
+                  void Linking.openSettings()
+                }}
+                variant="secondary"
+              />
+              {canAsk ? (
+                <Button
+                  label="Allow camera"
+                  onPress={() => void requestPermission()}
+                  variant="secondary"
+                />
+              ) : null}
+            </View>
+          )}
+
+          <AppText style={{ textAlign: "center" }} tone="muted" variant="small">
+            {hint}
+          </AppText>
+        </View>
+      </SafeAreaView>
+    </Modal>
+  )
+}

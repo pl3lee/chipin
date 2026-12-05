@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { Linking, Pressable, ScrollView, View } from "react-native"
+import { Linking, Pressable, ScrollView, Share, View } from "react-native"
 
-import { AppText } from "@/components/text"
+import { AppText, type TextTone } from "@/components/text"
 import {
   MCP_CLIENTS,
   type McpClientId,
@@ -17,12 +17,28 @@ import { SettingsBlock, SettingsGroup } from "./rows"
 export function McpSection({ origin }: { origin: string }) {
   const { colors } = useTheme()
   const [clientId, setClientId] = useState<McpClientId>("claude-code")
+  const [message, setMessage] = useState<{
+    text: string
+    tone: TextTone
+  } | null>(null)
   const client = mcpClient(clientId)
   const endpoint = mcpUrl(origin)
   const snippet = client.snippet(origin)
 
+  const share = async () => {
+    setMessage(null)
+    try {
+      await Share.share({ message: endpoint })
+    } catch {
+      setMessage({
+        text: "Could not open the share sheet. Copy the endpoint instead.",
+        tone: "owe",
+      })
+    }
+  }
+
   return (
-    <SettingsGroup title="Connect over MCP">
+    <SettingsGroup title="Connect an agent">
       <SettingsBlock>
         <View
           style={{
@@ -38,11 +54,28 @@ export function McpSection({ origin }: { origin: string }) {
           <AppText selectable variant="mono">
             {endpoint}
           </AppText>
-          <CopyButton
-            accessibilityLabel="Copy the MCP endpoint"
-            label="Copy endpoint"
-            value={endpoint}
-          />
+          <View style={{ flexDirection: "row", gap: 20 }}>
+            <CopyButton
+              accessibilityLabel="Copy the MCP endpoint"
+              label="Copy endpoint"
+              value={endpoint}
+            />
+            <Pressable
+              accessibilityLabel="Share the MCP endpoint"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => void share()}
+              style={({ pressed }) => ({
+                justifyContent: "center",
+                minHeight: 44,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <AppText tone="accent" variant="small">
+                Share endpoint
+              </AppText>
+            </Pressable>
+          </View>
         </View>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -109,8 +142,14 @@ export function McpSection({ origin }: { origin: string }) {
           </ScrollView>
         </View>
 
+        {message ? (
+          <AppText tone={message.tone} variant="small">
+            {message.text}
+          </AppText>
+        ) : null}
+
         <AppText tone="muted" variant="small">
-          Replace cik_your_api_key with a key you create above.
+          Agents without a browser show a code. Enter it under Approve a device.
         </AppText>
 
         <Pressable
@@ -128,7 +167,7 @@ export function McpSection({ origin }: { origin: string }) {
             tone="accent"
             variant="small"
           >
-            How agent registration works
+            How agents sign in
           </AppText>
         </Pressable>
       </SettingsBlock>

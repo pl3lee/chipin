@@ -1,5 +1,5 @@
 appId: app.chipin.mobile
-name: Settings - profile, recurring, export share sheet, agent keys, server
+name: Settings - profile, recurring, export share sheet, agents, server
 tags: [settings]
 ---
 - runFlow: ../subflows/boot.yaml
@@ -109,68 +109,38 @@ tags: [settings]
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 
-# Agent connections: create a key, rename it, revoke it.
+# Agents: the MCP endpoint an agent connects to, and the code field for a
+# client without a browser. A code nobody issued is refused in place.
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Agents & API keys(, .*)?"
-- tapOn: "Agents & API keys(, .*)?"
+      TARGET: "Agents(, .*)?"
+- tapOn: "Agents(, .*)?"
 - extendedWaitUntil:
-    visible: "Agent connections"
+    visible: "Connect an agent"
     timeout: 20000
-- scrollUntilVisible:
-    element:
-      id: "New key name"
-    direction: DOWN
-- tapOn:
-    id: "New key name"
-- inputText: "Claude Code"
-- pressKey: Enter
-- tapOn:
-    text: "Create key"
-    optional: true
-- extendedWaitUntil:
-    visible: "Save this API key now"
-    timeout: 20000
+- assertVisible: "${SERVER_URL}/mcp"
+- assertVisible: "Agents without a browser show a code[.] Enter it under Approve a device[.]"
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Done"
-- tapOn: "Done"
+      TARGET: "Approve a device(, .*)?"
+- tapOn: "Approve a device(, .*)?"
 - extendedWaitUntil:
-    notVisible: "Save this API key now"
+    visible: "Scan QR code"
     timeout: 20000
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Rename Claude Code"
-- tapOn: "Rename Claude Code"
 - tapOn:
-    id: "Name for Claude Code"
-- eraseText: 60
-- inputText: "Agent key"
-- pressKey: Enter
-- tapOn:
-    text: "Save"
-    optional: true
+    id: "Code"
+- inputText: "BCDFGHJK"
+- tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "Revoke Agent key"
+    visible: "That code is wrong or expired[.] Check the code your agent shows[.]"
     timeout: 20000
-- assertNotVisible: "Revoke Claude Code"
-- tapOn: "Revoke Agent key"
-- tapOn:
-    text: "Revoke"
-    below: "Agent key stops working straight away[.] This cannot be undone[.]"
+- tapOn: "Close"
 - extendedWaitUntil:
-    notVisible: "Revoke Agent key"
+    visible: "Connected agents"
     timeout: 20000
-- extendedWaitUntil:
-    visible: "No agent connections yet[.]"
-    timeout: 20000
-- swipe:
-    start: "50%, 40%"
-    end: "50%, 85%"
-- waitForAnimationToEnd
+- assertVisible: "No agents connected yet[.]"
 - runFlow: ../subflows/back.yaml
 
 # The server line shows the origin the app is connected to.

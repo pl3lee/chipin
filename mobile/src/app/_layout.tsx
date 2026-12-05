@@ -99,6 +99,7 @@ function RootNavigator() {
               options={{ gestureEnabled: false }}
             />
             <Stack.Screen name="convert" options={{ presentation: "modal" }} />
+            <Stack.Screen name="device" />
             <Stack.Screen name="conversion/[id]" />
             <Stack.Screen name="conversion/expense/[expenseId]" />
             <Stack.Screen

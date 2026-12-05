@@ -51,14 +51,28 @@ name: Tour - every settings subpage
 
 - openLink: "chipin://settings/agents"
 - extendedWaitUntil:
-    visible: "Agent connections"
+    visible: "Connect an agent"
     timeout: 45000
 - waitForAnimationToEnd
 - takeScreenshot: 39-settings-agents
+- scrollUntilVisible:
+    element:
+      text: "Approve a device(, .*)?"
+    direction: DOWN
+    speed: 60
+    timeout: 30000
+- tapOn: "Approve a device(, .*)?"
+- extendedWaitUntil:
+    visible: "Scan QR code"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 40-settings-approve-device
+- tapOn: "Close"
+- waitForAnimationToEnd
 
 - openLink: "chipin://settings/delete-account"
 - extendedWaitUntil:
     visible: "This deletes your account for good[.]"
     timeout: 45000
 - waitForAnimationToEnd
-- takeScreenshot: 40-settings-delete-account
+- takeScreenshot: 41-settings-delete-account

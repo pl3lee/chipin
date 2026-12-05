@@ -38,8 +38,11 @@ app remembers the address. It covers the same product as the web app in `web/`.
   again.
 - **Settings** — profile (name and default currency), recurring schedules,
   Splitwise CSV import with a person mapping step, CSV export through the share
-  sheet, agent connections (create, rename and revoke API keys) with MCP snippets,
-  the server address, changing the server, signing out, and deleting your account:
+  sheet, agents (the MCP endpoint with copy and share, the Claude Code, Claude
+  Desktop and Cursor snippets that carry no key, a device code to approve with
+  the receipt camera or by typing it, and the connected agents with their access
+  and a disconnect), the server address, changing the server, signing out, and
+  deleting your account:
   a destructive row opens the delete screen, where typing DELETE confirms it; the
   app then clears its stored token and returns to sign-in with "Your account was
   deleted."
@@ -62,7 +65,10 @@ deliberate exceptions:
 - **Theme switch** — web only. The app follows the system light or dark setting.
 - **Group charts** — web only. The app shows a category list, because it has no chart
   library.
-- **Agent claim page** — web only. An agent's sign-in link opens in a browser.
+- **Agent consent** — web only. An agent opens `/authorize` in a browser, so the
+  consent page has no mobile counterpart; the app approves the device code a
+  client without a browser shows, and lists the connections it can end.
+  `chipin://device?user_code=…` opens that approval with the code already in it.
 - **Receipt camera and share sheet** — mobile only. The web app uploads files and copies links.
 - **Connecting Apple from Settings** — the app keeps Apple's own sheet on iOS, which proves the
   identity to Apple before the app hands the credential to the server; Android has no Apple sheet,

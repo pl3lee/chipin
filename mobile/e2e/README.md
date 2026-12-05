@@ -54,7 +54,7 @@ arrived, so it is a picture of the app rather than a test. Only a
 | Friends: add, detail, settle up, remind, remove | `12-people.yaml` | ✅ | ✅ |
 | Join a group by invite link and by pasted token | `13-join.yaml` | ✅ | ✅ |
 | Activity: the feed by day, and a row opens its expense | `14-activity.yaml` | ✅ | ✅ |
-| Settings: profile, recurring, export share sheet, agent keys, server | `15-settings.yaml` | ✅ | ✅ |
+| Settings: profile, recurring, export share sheet, agents, server | `15-settings.yaml` | ✅ | ✅ |
 | Home, group and expense detail in dark appearance | `16-dark.yaml` | ✅ | ✅ |
 | Attach a receipt photo and open it again | `17-expense-receipt.yaml` | ✅ | ✅ |
 | Delete the account, sign back in on an empty ledger | `18-delete-account.yaml` | ✅ | ✅ |
@@ -66,6 +66,7 @@ arrived, so it is a picture of the app rather than a test. Only a
 | Group members: person, placeholder, removal; export of one group | `24-group-members.yaml` | ✅ | ✅ |
 | First run: the introduction and its back button, About you and its back button, a first group, kill and reopen, Settings replay | `25-onboarding-android.yaml` | ✅ | — |
 | Sign-in methods: the offered providers and the refused last disconnect | `26-sign-in-methods.yaml` | ✅ | ✅ |
+| Agents: approve a device code, see the connection, disconnect it | `27-approve-device.yaml` | ✅ | ✅ |
 
 On Android, CI builds a release APK for the emulator and runs the flows in four
 shards, so one slow flow does not hold the rest. Every flow runs under a
@@ -134,9 +135,13 @@ The `fresh_native` input of the workflow compiles even when the key is known.
   screen, which Maestro cannot drive here either. `26-sign-in-methods.yaml`
   covers the list and the refused last disconnect, and the API integration
   suite covers a finished connect through the fake providers.
-- **OAuth sign-in** is the web app's consent screen; the mobile app links out
-  to a browser, which Maestro cannot drive here. The suite covers the local
-  bypass and the token the server hands back.
+- **Agent consent** (`/authorize`) is the web app's page, which an agent opens
+  in a browser that Maestro cannot drive here. The app's own side of agent
+  authorization is the device code, which `27-approve-device.yaml` approves
+  end to end: its setup script registers a client and starts the device
+  authorization through `/oauth2/*`, and the flow enters the code by hand.
+- **The QR scanner** needs a camera pointed at a QR code, which the emulator
+  has no way to show; the flow types the code instead.
 - **Deep links from outside the app** (a real `https://` link tapped in
   Messages) need a second app to tap it; `openLink` opens the same URL scheme
   the app registers.

@@ -9,8 +9,8 @@ export type McpClientDefinition = {
 
 export const mcpUrl = (origin: string) => `${origin.replace(/\/+$/, "")}/mcp`
 
-const BEARER = "cik_your_api_key"
-
+// No snippet carries a key, token or header: the agent opens ChipIn's sign-in
+// itself and the person approves it there or with a device code.
 export const MCP_CLIENTS: readonly [
   McpClientDefinition,
   ...McpClientDefinition[],
@@ -20,10 +20,7 @@ export const MCP_CLIENTS: readonly [
     id: "claude-code",
     label: "Claude Code",
     snippet: (origin) =>
-      [
-        `claude mcp add --transport http chipin ${mcpUrl(origin)} \\`,
-        `  --header "Authorization: Bearer ${BEARER}"`,
-      ].join("\n"),
+      `claude mcp add --transport http chipin ${mcpUrl(origin)}`,
   },
   {
     configPath:
@@ -34,11 +31,7 @@ export const MCP_CLIENTS: readonly [
       JSON.stringify(
         {
           mcpServers: {
-            chipin: {
-              headers: { Authorization: `Bearer ${BEARER}` },
-              type: "http",
-              url: mcpUrl(origin),
-            },
+            chipin: { type: "http", url: mcpUrl(origin) },
           },
         },
         null,
@@ -52,12 +45,7 @@ export const MCP_CLIENTS: readonly [
     snippet: (origin) =>
       JSON.stringify(
         {
-          mcpServers: {
-            chipin: {
-              headers: { Authorization: `Bearer ${BEARER}` },
-              url: mcpUrl(origin),
-            },
-          },
+          mcpServers: { chipin: { url: mcpUrl(origin) } },
         },
         null,
         2

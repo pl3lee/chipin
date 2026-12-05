@@ -176,10 +176,11 @@ write_index() {
 36-settings-sign-in-methods|mobile/src/app/settings/sign-in-methods.tsx|The sign-in methods this server offers
 37-settings-recurring|mobile/src/app/settings/recurring.tsx|The recurring expenses
 38-settings-import-export|mobile/src/app/settings/import-export.tsx|Splitwise import and CSV export
-39-settings-agents|mobile/src/app/settings/agents.tsx|Agent connections and MCP setup
-40-settings-delete-account|mobile/src/app/settings/delete-account.tsx|What deleting keeps and removes, never confirmed
-41-sign-in|mobile/src/app/sign-in.tsx|The sign-in screen after signing out
-42-review-sign-in|mobile/src/app/review-sign-in.tsx|The App Review sign-in form
+39-settings-agents|mobile/src/app/settings/agents.tsx|The MCP endpoint, device approval and connected agents
+40-settings-approve-device|mobile/src/app/settings/agents.tsx|The Approve a device sheet, empty code field
+41-settings-delete-account|mobile/src/app/settings/delete-account.tsx|What deleting keeps and removes, never confirmed
+42-sign-in|mobile/src/app/sign-in.tsx|The sign-in screen after signing out
+43-review-sign-in|mobile/src/app/review-sign-in.tsx|The App Review sign-in form
 ROWS
 	} >"$OUT/index.md"
 	printf '%s' "$missing"
