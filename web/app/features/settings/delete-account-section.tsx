@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { Form, useNavigation } from "react-router"
 
 import { Button } from "~/components/ui/button"
@@ -22,12 +22,33 @@ import { Input } from "~/components/ui/input"
 
 export const DELETE_CONFIRM_WORD = "DELETE"
 
-const staysLines = [
-  "Your name, email and photo are removed. Everything you shared stays: groups, expenses, payments and comments keep their history, and the people you shared them with keep the same balances.",
-  "You stay in shared groups as Deleted user, and anyone who owes you or is owed money can still settle up.",
-  "Groups nobody else ever shared are deleted with their expenses. Your API keys, agent connections and recurring expenses are removed, and you are signed out everywhere.",
-  "You cannot undo this. You can sign up again later with the same account and start fresh.",
-] as const
+const staysLines: { content: ReactNode; id: string }[] = [
+  {
+    content:
+      "Your name, email and photo are removed. Everything you shared stays: groups, expenses, payments and comments keep their history, and the people you shared them with keep the same balances.",
+    id: "removed",
+  },
+  {
+    content: (
+      <>
+        You stay in shared groups as{" "}
+        <strong className="font-medium">Deleted user</strong>. Someone you owe
+        can still record a payment to settle up.
+      </>
+    ),
+    id: "shared-groups",
+  },
+  {
+    content:
+      "Groups nobody else ever shared are deleted with their expenses. Your connected agents and recurring expenses are removed, and you are signed out everywhere.",
+    id: "deleted",
+  },
+  {
+    content:
+      "You cannot undo this. You can sign up again later with the same account, and you start fresh.",
+    id: "undo",
+  },
+]
 
 export function DeleteAccountSection() {
   const navigation = useNavigation()
@@ -51,8 +72,7 @@ export function DeleteAccountSection() {
       <CardHeader>
         <CardTitle>Delete account</CardTitle>
         <CardDescription>
-          Delete your account and sign out everywhere. Shared expenses and
-          balances stay correct for the people you shared them with.
+          Delete your account and sign out everywhere.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -95,7 +115,7 @@ export function DeleteAccountSection() {
           >
             <ul className="flex list-disc flex-col gap-2 pl-5 text-muted-foreground text-sm leading-relaxed">
               {staysLines.map((line) => (
-                <li key={line}>{line}</li>
+                <li key={line.id}>{line.content}</li>
               ))}
             </ul>
 

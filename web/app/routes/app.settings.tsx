@@ -1,4 +1,4 @@
-import { ArrowLeftRight, KeyRound, Repeat, UserRound } from "lucide-react"
+import { ArrowLeftRight, Bot, Repeat, UserRound } from "lucide-react"
 import type { LoaderFunctionArgs } from "react-router"
 import { data, useLoaderData, useSearchParams } from "react-router"
 
@@ -68,8 +68,8 @@ export default function SettingsRoute() {
             Profile
           </TabsTrigger>
           <TabsTrigger value="agents">
-            <KeyRound />
-            Agents &amp; API keys
+            <Bot />
+            Agents
           </TabsTrigger>
           <TabsTrigger value="import">
             <ArrowLeftRight />

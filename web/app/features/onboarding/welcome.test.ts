@@ -21,7 +21,7 @@ describe("appReturnTo", () => {
 
   it("replaces a target outside the app with the app home", () => {
     expect(appReturnTo("/join/abc123")).toBe("/app")
-    expect(appReturnTo("/claim?claim_attempt_token=cla_abc")).toBe("/app")
+    expect(appReturnTo("/device?user_code=BCDF-GHJK")).toBe("/app")
     expect(appReturnTo("/")).toBe("/app")
     expect(appReturnTo("/application")).toBe("/app")
     expect(appReturnTo("/app/../join/abc")).toBe("/app")

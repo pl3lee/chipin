@@ -90,14 +90,13 @@ export function PrivacyPolicy() {
             expenses that repeat.
           </li>
           <li>
-            <strong className="font-medium">
-              API keys and agent connections:
-            </strong>{" "}
-            the key's name and prefix, a hash of the key itself (never the key),
-            when it was last used, and the email an agent was approved with. An
-            agent registration also keeps the IP address and browser or client
-            string of the request that started it, until the account that
-            approved it is deleted. A registration nobody approved is kept, with
+            <strong className="font-medium">Connected agents:</strong> the name
+            and address of each agent you approved, the access you gave it, when
+            you approved it and when it last used that access. ChipIn stores
+            only hashes of an agent's tokens, never the tokens themselves. A
+            client that registered itself keeps the IP address and browser or
+            client string of the request that started it, until the account that
+            approved it is deleted; a registration nobody approved is kept, with
             its IP address and browser or client string.
           </li>
           <li>
@@ -199,11 +198,10 @@ export function PrivacyPolicy() {
         <p>
           Until you delete your account. Deleting it erases your personal
           details — name, email address, avatar and sign-in links — revokes your
-          sessions, API keys and agent connections, and asks Apple to revoke the
-          sign-in token if you signed in with Apple. Records you share with
-          other people, such as expenses, payments and comments, stay in place
-          under the name "Deleted user", so everyone else's balances keep adding
-          up.
+          sessions and connected agents, and asks Apple to revoke the sign-in
+          token if you signed in with Apple. Records you share with other
+          people, such as expenses, payments and comments, stay in place under
+          the name "Deleted user", so everyone else's balances keep adding up.
         </p>
         <p>
           An expense, payment or comment you delete disappears from the ledger,

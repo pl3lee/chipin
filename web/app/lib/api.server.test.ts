@@ -286,7 +286,7 @@ describe("proxyStreamingApiRequest", () => {
       new Request("http://localhost:5179/mcp", {
         body: JSON.stringify({ jsonrpc: "2.0" }),
         headers: {
-          Authorization: "Bearer cik_live_key",
+          Authorization: "Bearer cia_live_token",
           Cookie: "chipin_session=web-session",
           "Content-Type": "application/json",
         },
@@ -296,7 +296,7 @@ describe("proxyStreamingApiRequest", () => {
 
     const init = fetchMock.mock.calls[0]?.[1]
     const sentHeaders = new Headers(init?.headers)
-    expect(sentHeaders.get("Authorization")).toBe("Bearer cik_live_key")
+    expect(sentHeaders.get("Authorization")).toBe("Bearer cia_live_token")
     expect(sentHeaders.has("Cookie")).toBe(false)
     expect(init?.body).toBeInstanceOf(ReadableStream)
     expect(init).toMatchObject({ duplex: "half", method: "POST" })
@@ -314,7 +314,7 @@ describe("proxyStreamingApiRequest", () => {
 
     await api.proxyStreamingApiRequest(
       new Request("http://localhost:5179/mcp", {
-        headers: { Authorization: "Bearer cik_live_key" },
+        headers: { Authorization: "Bearer cia_live_token" },
       })
     )
 

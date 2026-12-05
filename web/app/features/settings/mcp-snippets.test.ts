@@ -23,11 +23,10 @@ describe("MCP client snippets", () => {
     }
   })
 
-  it("sends the API key as a bearer token", () => {
+  it("carries no key, token or header for the agent to hold", () => {
     for (const client of MCP_CLIENTS) {
-      expect(client.snippet("https://chipin.example.com")).toContain(
-        "Bearer cik_your_api_key"
-      )
+      const snippet = client.snippet("https://chipin.example.com")
+      expect(snippet).not.toMatch(/authorization|bearer|api[-_ ]?key|header/i)
     }
   })
 
@@ -35,18 +34,13 @@ describe("MCP client snippets", () => {
     const claudeCode = MCP_CLIENTS.find((client) => client.id === "claude-code")
     const cursor = MCP_CLIENTS.find((client) => client.id === "cursor")
 
-    expect(claudeCode?.snippet("https://chipin.example.com")).toContain(
-      "claude mcp add --transport http"
+    expect(claudeCode?.snippet("https://chipin.example.com")).toBe(
+      "claude mcp add --transport http chipin https://chipin.example.com/mcp"
     )
     expect(
       JSON.parse(cursor?.snippet("https://chipin.example.com") ?? "{}")
-    ).toMatchObject({
-      mcpServers: {
-        chipin: {
-          headers: { Authorization: "Bearer cik_your_api_key" },
-          url: "https://chipin.example.com/mcp",
-        },
-      },
+    ).toEqual({
+      mcpServers: { chipin: { url: "https://chipin.example.com/mcp" } },
     })
   })
 

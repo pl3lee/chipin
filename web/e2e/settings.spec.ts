@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 
 import { expectToast, openApp } from "./support/app"
 import { nextMonthStartLabel } from "./support/dates"
+import { e2eEnv } from "./support/env"
 import { devApi, resetSeed } from "./support/harness"
 
 test.beforeAll(async () => {
@@ -84,41 +85,30 @@ test.describe("settings", () => {
     expect(header).toContain("Date,Description,Category,Cost,Currency,")
   })
 
-  test("creates, renames and revokes an API key", async ({ page }) => {
-    const keyName = `E2E agent ${Date.now()}`
-    const renamed = `${keyName} renamed`
+  test("shows how an agent connects and where to approve a device", async ({
+    page,
+  }) => {
     await openSettings(page, "agents")
-    await page.getByPlaceholder("Key name, e.g. Claude Code").fill(keyName)
-    await page.getByRole("button", { name: "Create key" }).click()
 
-    await expectToast(page, "API key created.")
-    await expect(page.getByText("Save this API key now")).toBeVisible()
-    const row = page.getByRole("row").filter({ hasText: keyName }).first()
-    await expect(row).toBeVisible()
+    await expect(page.getByText("MCP endpoint")).toBeVisible()
     await expect(
-      page.getByText(/claude mcp add --transport http chipin/)
+      page.getByText(
+        `claude mcp add --transport http chipin ${e2eEnv.webUrl}/mcp`
+      )
     ).toBeVisible()
+    await expect(page.locator("pre")).not.toContainText("Authorization")
 
-    await row.getByRole("button", { name: "Edit API key name" }).click()
-    const editing = page.getByRole("row").filter({
-      has: page.getByRole("textbox", { name: "API key name" }),
-    })
-    await editing.getByRole("textbox", { name: "API key name" }).fill(renamed)
-    await editing.getByRole("button", { name: "Save API key name" }).click()
-    await expectToast(page, "API key renamed.")
+    const deviceButton = page.getByRole("link", { name: "Approve a device" })
+    // The section's action is a secondary button, not a line of bold text.
+    await expect(deviceButton).not.toHaveCSS(
+      "border-top-color",
+      "rgba(0, 0, 0, 0)"
+    )
+
+    await deviceButton.click()
+    await expect(page).toHaveURL(/\/device$/)
     await expect(
-      page.getByRole("row").filter({ hasText: renamed }).first()
+      page.getByRole("heading", { name: "Approve a device" })
     ).toBeVisible()
-
-    await page
-      .getByRole("row")
-      .filter({ hasText: renamed })
-      .first()
-      .getByRole("button", { name: "Revoke API key" })
-      .click()
-    await expectToast(page, "API key revoked.")
-    await expect(
-      page.getByRole("row").filter({ hasText: renamed })
-    ).toHaveCount(0)
   })
 })

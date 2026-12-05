@@ -4,8 +4,8 @@ import { safeReturnToPath } from "./return-to"
 
 describe("safeReturnToPath", () => {
   it("keeps same-origin paths, including their query string", () => {
-    expect(safeReturnToPath("/claim?claim_attempt_token=cla_abc")).toBe(
-      "/claim?claim_attempt_token=cla_abc"
+    expect(safeReturnToPath("/device?user_code=BCDF-GHJK")).toBe(
+      "/device?user_code=BCDF-GHJK"
     )
     expect(safeReturnToPath("  /app  ")).toBe("/app")
   })

@@ -1,10 +1,10 @@
 import {
   Activity,
   ArrowLeftRight,
+  Bot,
   ChevronsUpDown,
   HandCoins,
   House,
-  KeyRound,
   LogOut,
   type LucideIcon,
   Monitor,
@@ -194,8 +194,8 @@ function AccountMenu({
             Settings
           </DropdownMenuItem>
           <DropdownMenuItem render={<Link to="/app/settings?tab=agents" />}>
-            <KeyRound />
-            Agents &amp; API keys
+            <Bot />
+            Agents
           </DropdownMenuItem>
           <DropdownMenuItem render={<Link to="/app/settings?tab=import" />}>
             <ArrowLeftRight />

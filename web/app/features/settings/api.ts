@@ -11,34 +11,9 @@ export type Me = {
   needs_onboarding?: boolean
 }
 
-export type ApiKey = {
-  id: string
-  name: string
-  prefix: string
-  created_at: string
-  last_used_at: string | null
-}
-
-export type CreatedApiKey = ApiKey & {
-  api_key: string
-}
-
 export type UpdateMeInput = {
   name?: string
   default_currency?: string
-}
-
-type APIKeyListBody = {
-  api_keys?: APIKeyResponse[]
-}
-
-type CreateAPIKeyBody = APIKeyResponse & {
-  api_key: string
-}
-
-export const settingsQueryKeys = {
-  apiKeys: ["settings", "api-keys"] as const,
-  me: ["settings", "me"] as const,
 }
 
 const JSON_HEADERS = {
@@ -79,15 +54,6 @@ const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
   return data as T
 }
 
-type APIKeyResponse = Omit<ApiKey, "last_used_at"> & {
-  last_used_at?: string | null
-}
-
-const withLastUsed = (key: APIKeyResponse): ApiKey => ({
-  ...key,
-  last_used_at: key.last_used_at ?? null,
-})
-
 export const fetchMe = () =>
   request<Me>("/v1/me", { headers: { Accept: "application/json" } })
 
@@ -97,44 +63,6 @@ export const updateMe = (input: UpdateMeInput) =>
     headers: JSON_HEADERS,
     method: "PATCH",
   })
-
-export const fetchApiKeys = async (): Promise<ApiKey[]> => {
-  const body = await request<APIKeyListBody>("/v1/auth/api-keys", {
-    headers: { Accept: "application/json" },
-  })
-
-  return (body.api_keys ?? []).map(withLastUsed)
-}
-
-export const createApiKey = async (name: string): Promise<CreatedApiKey> => {
-  const body = await request<CreateAPIKeyBody>("/v1/auth/api-keys", {
-    body: JSON.stringify({ name }),
-    headers: JSON_HEADERS,
-    method: "POST",
-  })
-
-  return { ...body, last_used_at: body.last_used_at ?? null }
-}
-
-export const renameApiKey = async (id: string, name: string) => {
-  const body = await request<APIKeyResponse>(
-    `/v1/auth/api-keys/${encodeURIComponent(id)}`,
-    {
-      body: JSON.stringify({ name }),
-      headers: JSON_HEADERS,
-      method: "PATCH",
-    }
-  )
-
-  return withLastUsed(body)
-}
-
-export const revokeApiKey = async (id: string) => {
-  await request<unknown>(`/v1/auth/api-keys/${encodeURIComponent(id)}`, {
-    headers: { Accept: "application/json" },
-    method: "DELETE",
-  })
-}
 
 export const settingsErrorMessage = (error: unknown) => {
   if (error instanceof ApiError || error instanceof Error) {

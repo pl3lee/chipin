@@ -27,16 +27,13 @@ export function TermsOfUse() {
             account per person.
           </li>
           <li>
-            You are responsible for what happens through your account and your
-            API keys.
+            You are responsible for what happens through your account and the
+            agents you connect to it.
           </li>
           <li>
-            Keep agent connections to people you trust, and revoke a key in
-            <strong className="font-medium">
-              {" "}
-              Settings → Agents &amp; API keys
-            </strong>{" "}
-            when you stop using it.
+            Connect only agents you trust, and disconnect one in
+            <strong className="font-medium"> Settings → Agents</strong> when you
+            stop using it.
           </li>
         </LegalList>
       </LegalSection>

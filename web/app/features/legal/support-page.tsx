@@ -31,7 +31,7 @@ export function SupportPage() {
             >
               GitHub issues
             </a>
-            . Never paste a receipt, an API key or someone's email there.
+            . Never paste a receipt, an agent token or someone's email there.
           </li>
         </LegalList>
       </LegalSection>
@@ -54,9 +54,9 @@ export function SupportPage() {
             delete account page
           </Link>{" "}
           if you cannot sign in. Your name, email, avatar and sign-in links are
-          erased and your sessions, API keys and agent connections are revoked.
-          Expenses, payments and comments you shared stay in place under the
-          name "Deleted user", so everyone else's balances stay correct.
+          erased and your sessions and connected agents are revoked. Expenses,
+          payments and comments you shared stay in place under the name "Deleted
+          user", so everyone else's balances stay correct.
         </p>
       </LegalSection>
 

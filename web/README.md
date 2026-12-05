@@ -23,8 +23,8 @@ cp web/.env.example web/.env
 pnpm --filter web dev
 ```
 
-The dev server proxies `/v1`, `/mcp`, the OAuth and agent registration routes,
-and the OpenAPI document to `API_ORIGIN` (default `http://localhost:8080`).
+The dev server proxies `/v1`, `/mcp`, the OAuth routes and the OpenAPI document
+to `API_ORIGIN` (default `http://localhost:8080`).
 
 Set `LOCAL_AUTH_BYPASS=true` in both `api/.env` and `web/.env` to sign in as
 the local development person without Google credentials.
@@ -52,7 +52,7 @@ receive the handoff code.
 | `/app/groups/:groupId` | `routes/app.group.tsx` + `app.group.index.tsx` — group position and expenses |
 | `/app/groups/:groupId/balances` | `routes/app.group.balances.tsx` — everyone's balances, debts and totals |
 | `/app/groups/:groupId/settings` | `routes/app.group.settings.tsx` — group settings and members |
-| `/app/settings` | `routes/app.settings.tsx` — profile, currency, API keys and agent connections |
+| `/app/settings` | `routes/app.settings.tsx` — profile, currency, connected agents |
 | `/join/:token` | `routes/join.$token.tsx` — invite preview, join or claim a placeholder |
 | `/auth/google/start` | `routes/auth.google.start.ts` — starts Google sign-in |
 | `/auth/callback` | `routes/auth.callback.ts` — stores the session |
@@ -60,11 +60,11 @@ receive the handoff code.
 | `/auth/mobile/discovery` | `routes/auth.mobile.discovery.ts` — tells the mobile app whether the server signs in with Google, whether it also offers Sign in with Apple, and whether it is invite-only |
 | `/auth/mobile/start` | `routes/auth.mobile.start.ts` — starts Google or Apple sign-in for the mobile app (PKCE); `provider` absent means Google, `apple` forwards to Apple's start |
 | `/auth/mobile/token` | `routes/auth.mobile.token.ts` — redeems the mobile app's one-time handoff code |
-| `/claim` | `routes/claim.tsx` — agent registration claim page |
+| `/authorize` | `routes/authorize.tsx` — agent consent card for `GET /oauth2/authorize` |
+| `/device` | `routes/device.tsx` — approve a device code |
 | `/auth.md` | `routes/auth-md.proxy.ts` — proxies the API's agent skill document |
 | `/.well-known/*` | `routes/well-known.proxy.ts` — proxies OAuth discovery |
-| `/agent/*` | `routes/agent.proxy.ts` — proxies `/agent/identity*` |
-| `/oauth2/*` | `routes/oauth2.proxy.ts` — proxies `/oauth2/token` and `/oauth2/revoke` |
+| `/oauth2/*` | `routes/oauth2.proxy.ts` — proxies every OAuth endpoint, including the `/oauth2/authorize` redirect and the form-encoded token requests |
 | `/v1/*` | `routes/api.proxy.ts` — proxies the REST API |
 | `/docs` | `routes/docs.proxy.ts` — proxies the API docs page |
 | `/openapi` | `routes/openapi.proxy.ts` — proxies the OpenAPI viewer |

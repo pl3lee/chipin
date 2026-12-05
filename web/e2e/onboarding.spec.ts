@@ -240,7 +240,7 @@ test.describe("first-run onboarding return target", () => {
     "/\\evil.example",
     "https://evil.example/app",
     "/join/anything",
-    "/claim?claim_attempt_token=cla_abc",
+    "/device?user_code=BCDF-GHJK",
   ]
 
   for (const [index, target] of hostileTargets.entries()) {
@@ -281,23 +281,18 @@ test.describe("first-run onboarding stays out of the way", () => {
     await person.context.close()
   })
 
-  test("shows the agent claim page instead of the flow", async ({
-    browser,
-  }) => {
+  test("shows the device page instead of the flow", async ({ browser }) => {
     const person = await signInAs(
       browser,
-      personEmail("welcome-claim"),
+      personEmail("welcome-device"),
       "Claiming Person",
       { needsOnboarding: true }
     )
 
-    await person.page.goto("/claim")
+    await person.page.goto("/device")
 
     await expect(
-      person.page.getByRole("heading", {
-        level: 1,
-        name: "Confirm agent access",
-      })
+      person.page.getByRole("heading", { level: 1, name: "Approve a device" })
     ).toBeVisible()
     await expect(person.page).not.toHaveURL(/\/welcome/)
     await person.context.close()

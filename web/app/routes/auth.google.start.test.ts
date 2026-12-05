@@ -44,10 +44,7 @@ describe("auth/google/start without LOCAL_AUTH_BYPASS", () => {
   })
 
   it("sends the caller through the API's Google flow", async () => {
-    const response = await redirectFrom(
-      "false",
-      "/claim?claim_attempt_token=cla_1"
-    )
+    const response = await redirectFrom("false", "/device?user_code=BCDF-GHJK")
 
     const location = response.headers.get("Location") ?? ""
     expect(location.startsWith("/v1/auth/google/start?")).toBe(true)
@@ -60,14 +57,9 @@ describe("auth/google/start without LOCAL_AUTH_BYPASS", () => {
 
 describe("auth/google/start with LOCAL_AUTH_BYPASS", () => {
   it("goes straight to the claim page the agent asked for", async () => {
-    const response = await redirectFrom(
-      "true",
-      "/claim?claim_attempt_token=cla_1"
-    )
+    const response = await redirectFrom("true", "/device?user_code=BCDF-GHJK")
 
-    expect(response.headers.get("Location")).toBe(
-      "/claim?claim_attempt_token=cla_1"
-    )
+    expect(response.headers.get("Location")).toBe("/device?user_code=BCDF-GHJK")
     expect(response.headers.get("Set-Cookie")).toBeNull()
   })
 

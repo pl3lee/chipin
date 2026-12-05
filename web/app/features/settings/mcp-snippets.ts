@@ -10,8 +10,8 @@ export type McpClientDefinition = {
 
 export const mcpUrl = (origin: string) => `${origin.replace(/\/+$/, "")}/mcp`
 
-const bearer = "cik_your_api_key"
-
+// Every snippet names the endpoint and nothing else: the agent opens the
+// person's sign-in by itself, so no key, token or header goes into a config.
 export const MCP_CLIENTS: readonly McpClientDefinition[] = [
   {
     configPath: "Run in your terminal",
@@ -19,10 +19,7 @@ export const MCP_CLIENTS: readonly McpClientDefinition[] = [
     label: "Claude Code",
     language: "bash",
     snippet: (origin) =>
-      [
-        `claude mcp add --transport http chipin ${mcpUrl(origin)} \\`,
-        `  --header "Authorization: Bearer ${bearer}"`,
-      ].join("\n"),
+      `claude mcp add --transport http chipin ${mcpUrl(origin)}`,
   },
   {
     configPath:
@@ -35,7 +32,6 @@ export const MCP_CLIENTS: readonly McpClientDefinition[] = [
         {
           mcpServers: {
             chipin: {
-              headers: { Authorization: `Bearer ${bearer}` },
               type: "http",
               url: mcpUrl(origin),
             },
@@ -55,7 +51,6 @@ export const MCP_CLIENTS: readonly McpClientDefinition[] = [
         {
           mcpServers: {
             chipin: {
-              headers: { Authorization: `Bearer ${bearer}` },
               url: mcpUrl(origin),
             },
           },

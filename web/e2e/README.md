@@ -152,6 +152,15 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Open an expense from an activity row | `activity.spec.ts` · opens an expense from its activity row |
 | Feed grouped by day | `activity.spec.ts` · shows the feed grouped by day |
 
+### Agent authorization
+
+| Flow | Spec · test |
+| --- | --- |
+| Approve a device code, then see the connection and disconnect it | `agents.spec.ts` · approves a device code, then disconnects the agent it connected |
+| Allow a browser client and receive its code on the loopback URL | `agents.spec.ts` · allows a browser client and sends its code back to the loopback URL |
+| Deny a browser client and receive `error=access_denied` | `agents.spec.ts` · denies a browser client with access_denied |
+| See the agent connect snippets and the device link | `settings.spec.ts` · shows how an agent connects and where to approve a device |
+
 ### Settings
 
 | Flow | Spec · test |
@@ -160,7 +169,7 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Stop a recurring expense | `settings.spec.ts` · stops a recurring expense |
 | Import a Splitwise CSV with person mapping | `settings.spec.ts` · imports a Splitwise CSV into a group |
 | Export the expense CSV | `settings.spec.ts` · exports the expense CSV |
-| Create, rename and revoke an API key | `settings.spec.ts` · creates, renames and revokes an API key |
+| See how an agent connects and open the device page | `settings.spec.ts` · shows how an agent connects and where to approve a device |
 | Delete an account, and see the other side keep its balance with "Deleted user" | `delete-account.spec.ts` · deletes a second person's account and keeps the balance they share |
 | Start a new expense in a group after a member deleted their account | `delete-account.spec.ts` · a new expense leaves the deleted person out |
 | Read the public deletion request page without signing in | `delete-account.spec.ts` · shows the public deletion request page |
@@ -204,7 +213,7 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | --- | --- |
 | Real Google sign-in and its callback | Needs a Google OAuth client and a real consent screen. The harness signs in through `LOCAL_AUTH_BYPASS`, which is the same session the callback creates. |
 | The signed-out landing page, its `?error=signup_closed` banner and the **App Review sign-in** link | The bypass signs every request in, so the landing page cannot be reached with this harness. The rule behind the banner is covered in `invited.spec.ts`; the link and the review page behind it are covered in `app-review.test.ts` and `review-sign-in.spec.ts`. |
-| Agent authorization: `/claim`, `/oauth2/*`, `/.well-known/*`, `/auth.md`, `/agent/identity` | An agent registers and asks a person to approve it; there is no browser flow to drive without a live MCP client. The API and MCP tests cover it. |
+| `/.well-known/*` discovery documents and `/auth.md` | They are documents for agents, with no screen to drive; the API tests cover their content. |
 | The MCP endpoint itself (`/mcp`) | It is an agent API, not a web screen. |
 | Restoring an already-deleted conversion from its detail sheet | The list restore and the detail's undo/restore call the same mutation; the list path is covered. |
 | Recording a payment in a currency other than the default | The same form and endpoint as the covered payment; the currency selector is a plain select. |
