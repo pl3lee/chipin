@@ -15,7 +15,6 @@ type ClientRepository interface {
 }
 
 type GrantRepository interface {
-	CreateGrant(ctx context.Context, input domainoauth.Grant) (domainoauth.Grant, error)
 	GetGrant(ctx context.Context, grantID uuid.UUID) (domainoauth.Grant, error)
 	ListGrantsByUser(ctx context.Context, userID uuid.UUID) ([]domainoauth.Grant, error)
 	UpdateGrantScope(ctx context.Context, input domainoauth.Grant) (domainoauth.Grant, error)
@@ -26,11 +25,11 @@ type GrantRepository interface {
 }
 
 type TokenRepository interface {
-	CreateAccessToken(ctx context.Context, input domainoauth.AccessToken) (domainoauth.AccessToken, error)
 	GetAccessTokenByHash(ctx context.Context, tokenHash string) (domainoauth.AccessToken, error)
-	CreateRefreshToken(ctx context.Context, input domainoauth.RefreshToken) (domainoauth.RefreshToken, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (domainoauth.RefreshToken, error)
-	RotateRefreshToken(ctx context.Context, input domainoauth.RefreshToken) (domainoauth.RefreshToken, error)
+	// RotateRefreshToken rotates the presented token and records the pair the
+	// grant issues in one transaction.
+	RotateRefreshToken(ctx context.Context, input domainoauth.RotateRefreshTokenInput) error
 }
 
 type AuthorizationRequestRepository interface {
@@ -42,7 +41,9 @@ type AuthorizationRequestRepository interface {
 type AuthorizationCodeRepository interface {
 	CreateAuthorizationCode(ctx context.Context, input domainoauth.AuthorizationCode) (domainoauth.AuthorizationCode, error)
 	GetAuthorizationCodeByHash(ctx context.Context, codeHash string) (domainoauth.AuthorizationCode, error)
-	MarkAuthorizationCodeUsed(ctx context.Context, codeID uuid.UUID, grantID uuid.UUID, usedAt time.Time) (domainoauth.AuthorizationCode, error)
+	// RedeemAuthorizationCode marks the code used, creates its grant and records
+	// the grant's first pair in one transaction.
+	RedeemAuthorizationCode(ctx context.Context, input domainoauth.RedeemAuthorizationCodeInput) error
 }
 
 type DeviceRepository interface {
@@ -52,7 +53,9 @@ type DeviceRepository interface {
 	TouchDevicePoll(ctx context.Context, input domainoauth.DeviceAuthorization) (domainoauth.DeviceAuthorization, error)
 	ApproveDeviceAuthorization(ctx context.Context, input domainoauth.DeviceAuthorization) (domainoauth.DeviceAuthorization, error)
 	DenyDeviceAuthorization(ctx context.Context, input domainoauth.DeviceAuthorization) (domainoauth.DeviceAuthorization, error)
-	ConsumeDeviceAuthorization(ctx context.Context, input domainoauth.DeviceAuthorization) (domainoauth.DeviceAuthorization, error)
+	// ConsumeDeviceAuthorization marks the request consumed, creates its grant
+	// and records the grant's first pair in one transaction.
+	ConsumeDeviceAuthorization(ctx context.Context, input domainoauth.ConsumeDeviceAuthorizationInput) error
 }
 
 // DocumentGateway fetches the metadata document a client id names.

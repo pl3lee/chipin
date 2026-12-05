@@ -43,19 +43,24 @@ func registerDiscoveryRoutes(router chi.Router, handler AgentHandler) {
 }
 
 func (h AgentHandler) protectedResourceMetadata(w http.ResponseWriter, r *http.Request) {
-	writeProtectedResourceMetadata(w, r, h.origin(r), h.scopes)
+	origin := h.origin(r)
+	writeProtectedResourceMetadata(w, origin, origin, h.scopes)
 }
 
 func (h AgentHandler) mcpProtectedResourceMetadata(w http.ResponseWriter, r *http.Request) {
-	writeProtectedResourceMetadata(w, r, h.origin(r)+"/mcp", h.scopes)
+	origin := h.origin(r)
+	writeProtectedResourceMetadata(w, origin, origin+"/mcp", h.scopes)
 }
 
-func writeProtectedResourceMetadata(w http.ResponseWriter, r *http.Request, resource string, scopes []string) {
+// writeProtectedResourceMetadata names the resource and the server that issues
+// tokens for it. Both come from the configured public origin: behind the web
+// proxy the request Host is the internal API address, which no client can reach.
+func writeProtectedResourceMetadata(w http.ResponseWriter, authorizationServer string, resource string, scopes []string) {
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	writeJSON(w, http.StatusOK, protectedResourceMetadataBody{
 		Resource:               resource,
 		ResourceName:           resourceName,
-		AuthorizationServers:   []string{requestOrigin(r)},
+		AuthorizationServers:   []string{authorizationServer},
 		ScopesSupported:        scopes,
 		BearerMethodsSupported: []string{"header"},
 	})

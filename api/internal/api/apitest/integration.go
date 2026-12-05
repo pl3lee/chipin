@@ -222,7 +222,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	transactor := repositorydb.NewPgxTransactor(pool)
 	userRepository := userrepo.NewUserRepository(queries)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
-	oauthRepository := oauthrepo.NewOAuthRepository(queries)
+	oauthRepository := oauthrepo.NewOAuthRepository(queries, transactor)
 	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
 	appleClient := applegateway.NewClient(applegateway.Config{
 		BaseURL:       cfg.AppleBaseURL,

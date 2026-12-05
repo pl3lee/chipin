@@ -94,7 +94,7 @@ func newServer(t *testing.T) *server {
 	transactor := repositorydb.NewPgxTransactor(pool)
 	userRepository := userrepo.NewUserRepository(queries)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
-	oauthRepository := oauthrepo.NewOAuthRepository(queries)
+	oauthRepository := oauthrepo.NewOAuthRepository(queries, transactor)
 	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
 	authSvc := authservice.NewAuthService(
 		userRepository,

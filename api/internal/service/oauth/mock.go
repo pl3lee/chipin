@@ -218,72 +218,6 @@ func (_m *GrantRepositoryMock) EXPECT() *GrantRepositoryMock_Expecter {
 	return &GrantRepositoryMock_Expecter{mock: &_m.Mock}
 }
 
-// CreateGrant provides a mock function for the type GrantRepositoryMock
-func (_mock *GrantRepositoryMock) CreateGrant(ctx context.Context, input oauth.Grant) (oauth.Grant, error) {
-	ret := _mock.Called(ctx, input)
-
-	if len(ret) == 0 {
-		panic("no return value specified for CreateGrant")
-	}
-
-	var r0 oauth.Grant
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.Grant) (oauth.Grant, error)); ok {
-		return returnFunc(ctx, input)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.Grant) oauth.Grant); ok {
-		r0 = returnFunc(ctx, input)
-	} else {
-		r0 = ret.Get(0).(oauth.Grant)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, oauth.Grant) error); ok {
-		r1 = returnFunc(ctx, input)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// GrantRepositoryMock_CreateGrant_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateGrant'
-type GrantRepositoryMock_CreateGrant_Call struct {
-	*mock.Call
-}
-
-// CreateGrant is a helper method to define mock.On call
-//   - ctx context.Context
-//   - input oauth.Grant
-func (_e *GrantRepositoryMock_Expecter) CreateGrant(ctx any, input any) *GrantRepositoryMock_CreateGrant_Call {
-	return &GrantRepositoryMock_CreateGrant_Call{Call: _e.mock.On("CreateGrant", ctx, input)}
-}
-
-func (_c *GrantRepositoryMock_CreateGrant_Call) Run(run func(ctx context.Context, input oauth.Grant)) *GrantRepositoryMock_CreateGrant_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 oauth.Grant
-		if args[1] != nil {
-			arg1 = args[1].(oauth.Grant)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *GrantRepositoryMock_CreateGrant_Call) Return(grant oauth.Grant, err error) *GrantRepositoryMock_CreateGrant_Call {
-	_c.Call.Return(grant, err)
-	return _c
-}
-
-func (_c *GrantRepositoryMock_CreateGrant_Call) RunAndReturn(run func(ctx context.Context, input oauth.Grant) (oauth.Grant, error)) *GrantRepositoryMock_CreateGrant_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // GetGrant provides a mock function for the type GrantRepositoryMock
 func (_mock *GrantRepositoryMock) GetGrant(ctx context.Context, grantID uuid.UUID) (oauth.Grant, error) {
 	ret := _mock.Called(ctx, grantID)
@@ -769,138 +703,6 @@ func (_m *TokenRepositoryMock) EXPECT() *TokenRepositoryMock_Expecter {
 	return &TokenRepositoryMock_Expecter{mock: &_m.Mock}
 }
 
-// CreateAccessToken provides a mock function for the type TokenRepositoryMock
-func (_mock *TokenRepositoryMock) CreateAccessToken(ctx context.Context, input oauth.AccessToken) (oauth.AccessToken, error) {
-	ret := _mock.Called(ctx, input)
-
-	if len(ret) == 0 {
-		panic("no return value specified for CreateAccessToken")
-	}
-
-	var r0 oauth.AccessToken
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.AccessToken) (oauth.AccessToken, error)); ok {
-		return returnFunc(ctx, input)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.AccessToken) oauth.AccessToken); ok {
-		r0 = returnFunc(ctx, input)
-	} else {
-		r0 = ret.Get(0).(oauth.AccessToken)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, oauth.AccessToken) error); ok {
-		r1 = returnFunc(ctx, input)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// TokenRepositoryMock_CreateAccessToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateAccessToken'
-type TokenRepositoryMock_CreateAccessToken_Call struct {
-	*mock.Call
-}
-
-// CreateAccessToken is a helper method to define mock.On call
-//   - ctx context.Context
-//   - input oauth.AccessToken
-func (_e *TokenRepositoryMock_Expecter) CreateAccessToken(ctx any, input any) *TokenRepositoryMock_CreateAccessToken_Call {
-	return &TokenRepositoryMock_CreateAccessToken_Call{Call: _e.mock.On("CreateAccessToken", ctx, input)}
-}
-
-func (_c *TokenRepositoryMock_CreateAccessToken_Call) Run(run func(ctx context.Context, input oauth.AccessToken)) *TokenRepositoryMock_CreateAccessToken_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 oauth.AccessToken
-		if args[1] != nil {
-			arg1 = args[1].(oauth.AccessToken)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *TokenRepositoryMock_CreateAccessToken_Call) Return(accessToken oauth.AccessToken, err error) *TokenRepositoryMock_CreateAccessToken_Call {
-	_c.Call.Return(accessToken, err)
-	return _c
-}
-
-func (_c *TokenRepositoryMock_CreateAccessToken_Call) RunAndReturn(run func(ctx context.Context, input oauth.AccessToken) (oauth.AccessToken, error)) *TokenRepositoryMock_CreateAccessToken_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// CreateRefreshToken provides a mock function for the type TokenRepositoryMock
-func (_mock *TokenRepositoryMock) CreateRefreshToken(ctx context.Context, input oauth.RefreshToken) (oauth.RefreshToken, error) {
-	ret := _mock.Called(ctx, input)
-
-	if len(ret) == 0 {
-		panic("no return value specified for CreateRefreshToken")
-	}
-
-	var r0 oauth.RefreshToken
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.RefreshToken) (oauth.RefreshToken, error)); ok {
-		return returnFunc(ctx, input)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.RefreshToken) oauth.RefreshToken); ok {
-		r0 = returnFunc(ctx, input)
-	} else {
-		r0 = ret.Get(0).(oauth.RefreshToken)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, oauth.RefreshToken) error); ok {
-		r1 = returnFunc(ctx, input)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// TokenRepositoryMock_CreateRefreshToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateRefreshToken'
-type TokenRepositoryMock_CreateRefreshToken_Call struct {
-	*mock.Call
-}
-
-// CreateRefreshToken is a helper method to define mock.On call
-//   - ctx context.Context
-//   - input oauth.RefreshToken
-func (_e *TokenRepositoryMock_Expecter) CreateRefreshToken(ctx any, input any) *TokenRepositoryMock_CreateRefreshToken_Call {
-	return &TokenRepositoryMock_CreateRefreshToken_Call{Call: _e.mock.On("CreateRefreshToken", ctx, input)}
-}
-
-func (_c *TokenRepositoryMock_CreateRefreshToken_Call) Run(run func(ctx context.Context, input oauth.RefreshToken)) *TokenRepositoryMock_CreateRefreshToken_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 oauth.RefreshToken
-		if args[1] != nil {
-			arg1 = args[1].(oauth.RefreshToken)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *TokenRepositoryMock_CreateRefreshToken_Call) Return(refreshToken oauth.RefreshToken, err error) *TokenRepositoryMock_CreateRefreshToken_Call {
-	_c.Call.Return(refreshToken, err)
-	return _c
-}
-
-func (_c *TokenRepositoryMock_CreateRefreshToken_Call) RunAndReturn(run func(ctx context.Context, input oauth.RefreshToken) (oauth.RefreshToken, error)) *TokenRepositoryMock_CreateRefreshToken_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // GetAccessTokenByHash provides a mock function for the type TokenRepositoryMock
 func (_mock *TokenRepositoryMock) GetAccessTokenByHash(ctx context.Context, tokenHash string) (oauth.AccessToken, error) {
 	ret := _mock.Called(ctx, tokenHash)
@@ -1034,29 +836,20 @@ func (_c *TokenRepositoryMock_GetRefreshTokenByHash_Call) RunAndReturn(run func(
 }
 
 // RotateRefreshToken provides a mock function for the type TokenRepositoryMock
-func (_mock *TokenRepositoryMock) RotateRefreshToken(ctx context.Context, input oauth.RefreshToken) (oauth.RefreshToken, error) {
+func (_mock *TokenRepositoryMock) RotateRefreshToken(ctx context.Context, input oauth.RotateRefreshTokenInput) error {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RotateRefreshToken")
 	}
 
-	var r0 oauth.RefreshToken
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.RefreshToken) (oauth.RefreshToken, error)); ok {
-		return returnFunc(ctx, input)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.RefreshToken) oauth.RefreshToken); ok {
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.RotateRefreshTokenInput) error); ok {
 		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(oauth.RefreshToken)
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, oauth.RefreshToken) error); ok {
-		r1 = returnFunc(ctx, input)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
 // TokenRepositoryMock_RotateRefreshToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RotateRefreshToken'
@@ -1066,20 +859,20 @@ type TokenRepositoryMock_RotateRefreshToken_Call struct {
 
 // RotateRefreshToken is a helper method to define mock.On call
 //   - ctx context.Context
-//   - input oauth.RefreshToken
+//   - input oauth.RotateRefreshTokenInput
 func (_e *TokenRepositoryMock_Expecter) RotateRefreshToken(ctx any, input any) *TokenRepositoryMock_RotateRefreshToken_Call {
 	return &TokenRepositoryMock_RotateRefreshToken_Call{Call: _e.mock.On("RotateRefreshToken", ctx, input)}
 }
 
-func (_c *TokenRepositoryMock_RotateRefreshToken_Call) Run(run func(ctx context.Context, input oauth.RefreshToken)) *TokenRepositoryMock_RotateRefreshToken_Call {
+func (_c *TokenRepositoryMock_RotateRefreshToken_Call) Run(run func(ctx context.Context, input oauth.RotateRefreshTokenInput)) *TokenRepositoryMock_RotateRefreshToken_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 oauth.RefreshToken
+		var arg1 oauth.RotateRefreshTokenInput
 		if args[1] != nil {
-			arg1 = args[1].(oauth.RefreshToken)
+			arg1 = args[1].(oauth.RotateRefreshTokenInput)
 		}
 		run(
 			arg0,
@@ -1089,12 +882,12 @@ func (_c *TokenRepositoryMock_RotateRefreshToken_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *TokenRepositoryMock_RotateRefreshToken_Call) Return(refreshToken oauth.RefreshToken, err error) *TokenRepositoryMock_RotateRefreshToken_Call {
-	_c.Call.Return(refreshToken, err)
+func (_c *TokenRepositoryMock_RotateRefreshToken_Call) Return(err error) *TokenRepositoryMock_RotateRefreshToken_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *TokenRepositoryMock_RotateRefreshToken_Call) RunAndReturn(run func(ctx context.Context, input oauth.RefreshToken) (oauth.RefreshToken, error)) *TokenRepositoryMock_RotateRefreshToken_Call {
+func (_c *TokenRepositoryMock_RotateRefreshToken_Call) RunAndReturn(run func(ctx context.Context, input oauth.RotateRefreshTokenInput) error) *TokenRepositoryMock_RotateRefreshToken_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1507,80 +1300,59 @@ func (_c *AuthorizationCodeRepositoryMock_GetAuthorizationCodeByHash_Call) RunAn
 	return _c
 }
 
-// MarkAuthorizationCodeUsed provides a mock function for the type AuthorizationCodeRepositoryMock
-func (_mock *AuthorizationCodeRepositoryMock) MarkAuthorizationCodeUsed(ctx context.Context, codeID uuid.UUID, grantID uuid.UUID, usedAt time.Time) (oauth.AuthorizationCode, error) {
-	ret := _mock.Called(ctx, codeID, grantID, usedAt)
+// RedeemAuthorizationCode provides a mock function for the type AuthorizationCodeRepositoryMock
+func (_mock *AuthorizationCodeRepositoryMock) RedeemAuthorizationCode(ctx context.Context, input oauth.RedeemAuthorizationCodeInput) error {
+	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
-		panic("no return value specified for MarkAuthorizationCodeUsed")
+		panic("no return value specified for RedeemAuthorizationCode")
 	}
 
-	var r0 oauth.AuthorizationCode
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, time.Time) (oauth.AuthorizationCode, error)); ok {
-		return returnFunc(ctx, codeID, grantID, usedAt)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, time.Time) oauth.AuthorizationCode); ok {
-		r0 = returnFunc(ctx, codeID, grantID, usedAt)
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.RedeemAuthorizationCodeInput) error); ok {
+		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(oauth.AuthorizationCode)
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, time.Time) error); ok {
-		r1 = returnFunc(ctx, codeID, grantID, usedAt)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
-// AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkAuthorizationCodeUsed'
-type AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call struct {
+// AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RedeemAuthorizationCode'
+type AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call struct {
 	*mock.Call
 }
 
-// MarkAuthorizationCodeUsed is a helper method to define mock.On call
+// RedeemAuthorizationCode is a helper method to define mock.On call
 //   - ctx context.Context
-//   - codeID uuid.UUID
-//   - grantID uuid.UUID
-//   - usedAt time.Time
-func (_e *AuthorizationCodeRepositoryMock_Expecter) MarkAuthorizationCodeUsed(ctx any, codeID any, grantID any, usedAt any) *AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call {
-	return &AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call{Call: _e.mock.On("MarkAuthorizationCodeUsed", ctx, codeID, grantID, usedAt)}
+//   - input oauth.RedeemAuthorizationCodeInput
+func (_e *AuthorizationCodeRepositoryMock_Expecter) RedeemAuthorizationCode(ctx any, input any) *AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call {
+	return &AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call{Call: _e.mock.On("RedeemAuthorizationCode", ctx, input)}
 }
 
-func (_c *AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call) Run(run func(ctx context.Context, codeID uuid.UUID, grantID uuid.UUID, usedAt time.Time)) *AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call {
+func (_c *AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call) Run(run func(ctx context.Context, input oauth.RedeemAuthorizationCodeInput)) *AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 oauth.RedeemAuthorizationCodeInput
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 time.Time
-		if args[3] != nil {
-			arg3 = args[3].(time.Time)
+			arg1 = args[1].(oauth.RedeemAuthorizationCodeInput)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
-			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call) Return(authorizationCode oauth.AuthorizationCode, err error) *AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call {
-	_c.Call.Return(authorizationCode, err)
+func (_c *AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call) Return(err error) *AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call) RunAndReturn(run func(ctx context.Context, codeID uuid.UUID, grantID uuid.UUID, usedAt time.Time) (oauth.AuthorizationCode, error)) *AuthorizationCodeRepositoryMock_MarkAuthorizationCodeUsed_Call {
+func (_c *AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call) RunAndReturn(run func(ctx context.Context, input oauth.RedeemAuthorizationCodeInput) error) *AuthorizationCodeRepositoryMock_RedeemAuthorizationCode_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1688,29 +1460,20 @@ func (_c *DeviceRepositoryMock_ApproveDeviceAuthorization_Call) RunAndReturn(run
 }
 
 // ConsumeDeviceAuthorization provides a mock function for the type DeviceRepositoryMock
-func (_mock *DeviceRepositoryMock) ConsumeDeviceAuthorization(ctx context.Context, input oauth.DeviceAuthorization) (oauth.DeviceAuthorization, error) {
+func (_mock *DeviceRepositoryMock) ConsumeDeviceAuthorization(ctx context.Context, input oauth.ConsumeDeviceAuthorizationInput) error {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ConsumeDeviceAuthorization")
 	}
 
-	var r0 oauth.DeviceAuthorization
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.DeviceAuthorization) (oauth.DeviceAuthorization, error)); ok {
-		return returnFunc(ctx, input)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.DeviceAuthorization) oauth.DeviceAuthorization); ok {
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, oauth.ConsumeDeviceAuthorizationInput) error); ok {
 		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(oauth.DeviceAuthorization)
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, oauth.DeviceAuthorization) error); ok {
-		r1 = returnFunc(ctx, input)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
 // DeviceRepositoryMock_ConsumeDeviceAuthorization_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ConsumeDeviceAuthorization'
@@ -1720,20 +1483,20 @@ type DeviceRepositoryMock_ConsumeDeviceAuthorization_Call struct {
 
 // ConsumeDeviceAuthorization is a helper method to define mock.On call
 //   - ctx context.Context
-//   - input oauth.DeviceAuthorization
+//   - input oauth.ConsumeDeviceAuthorizationInput
 func (_e *DeviceRepositoryMock_Expecter) ConsumeDeviceAuthorization(ctx any, input any) *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call {
 	return &DeviceRepositoryMock_ConsumeDeviceAuthorization_Call{Call: _e.mock.On("ConsumeDeviceAuthorization", ctx, input)}
 }
 
-func (_c *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call) Run(run func(ctx context.Context, input oauth.DeviceAuthorization)) *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call {
+func (_c *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call) Run(run func(ctx context.Context, input oauth.ConsumeDeviceAuthorizationInput)) *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 oauth.DeviceAuthorization
+		var arg1 oauth.ConsumeDeviceAuthorizationInput
 		if args[1] != nil {
-			arg1 = args[1].(oauth.DeviceAuthorization)
+			arg1 = args[1].(oauth.ConsumeDeviceAuthorizationInput)
 		}
 		run(
 			arg0,
@@ -1743,12 +1506,12 @@ func (_c *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call) Return(deviceAuthorization oauth.DeviceAuthorization, err error) *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call {
-	_c.Call.Return(deviceAuthorization, err)
+func (_c *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call) Return(err error) *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call) RunAndReturn(run func(ctx context.Context, input oauth.DeviceAuthorization) (oauth.DeviceAuthorization, error)) *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call {
+func (_c *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call) RunAndReturn(run func(ctx context.Context, input oauth.ConsumeDeviceAuthorizationInput) error) *DeviceRepositoryMock_ConsumeDeviceAuthorization_Call {
 	_c.Call.Return(run)
 	return _c
 }

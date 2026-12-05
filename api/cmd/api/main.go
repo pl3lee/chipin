@@ -143,7 +143,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	accountRepository := accountrepo.NewAccountRepository(queries, transactor)
 	userRepository := userrepo.NewUserRepository(queries)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
-	oauthRepository := oauthrepo.NewOAuthRepository(queries)
+	oauthRepository := oauthrepo.NewOAuthRepository(queries, transactor)
 	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
 	signInRepository := identityrepo.NewSignInRepository(queries, transactor)

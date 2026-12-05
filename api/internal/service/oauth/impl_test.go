@@ -288,15 +288,7 @@ func TestRefreshNarrowsTheScopeOfTheGrant(t *testing.T) {
 
 			return updated, nil
 		}, nil)
-	h.tokens.On("RotateRefreshToken", mock.Anything, mock.Anything).
-		Return(func(_ context.Context, input domainoauth.RefreshToken) (domainoauth.RefreshToken, error) {
-			rotated := stored
-			rotated.RotatedAt = input.RotatedAt
-
-			return rotated, nil
-		}, nil)
-	h.tokens.On("CreateAccessToken", mock.Anything, mock.Anything).Return(domainoauth.AccessToken{}, nil)
-	h.tokens.On("CreateRefreshToken", mock.Anything, mock.Anything).Return(domainoauth.RefreshToken{}, nil)
+	h.tokens.On("RotateRefreshToken", mock.Anything, mock.Anything).Return(nil)
 
 	out, err := h.service.Refresh(context.Background(), RefreshInput{RefreshToken: refreshRaw, ClientID: grant.ClientID, Scope: "api.read"})
 	require.NoError(t, err)
@@ -491,15 +483,10 @@ func TestExchangeAuthorizationCodeRevokesTheGrantOfACodeUsedTwice(t *testing.T) 
 	h.codes.On("GetAuthorizationCodeByHash", mock.Anything, mock.Anything).Return(code, nil).Once()
 	h.codes.On("GetAuthorizationCodeByHash", mock.Anything, mock.Anything).Return(replayed, nil).Once()
 
-	var loserGrantID uuid.UUID
-	h.grants.On("CreateGrant", mock.Anything, mock.Anything).
-		Return(func(_ context.Context, input domainoauth.Grant) (domainoauth.Grant, error) {
-			loserGrantID = input.ID
-
-			return input, nil
-		}, nil)
-	h.codes.On("MarkAuthorizationCodeUsed", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Return(domainoauth.AuthorizationCode{}, fmt.Errorf("mark authorization code used: %w", domainoauth.ErrInvalidGrant))
+	// The mark, grant and pair commit together, so the losing exchange rolls
+	// its own grant back and only the winner's grant has to be revoked.
+	h.codes.On("RedeemAuthorizationCode", mock.Anything, mock.Anything).
+		Return(fmt.Errorf("redeem oauth authorization code: %w", domainoauth.ErrInvalidGrant))
 	h.grants.On("RevokeGrant", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	h.grants.On("RevokeGrantTokens", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
@@ -510,10 +497,9 @@ func TestExchangeAuthorizationCodeRevokesTheGrantOfACodeUsedTwice(t *testing.T) 
 		CodeVerifier: codeVerifier,
 	})
 	require.ErrorIs(t, err, domainoauth.ErrInvalidGrant)
-	require.NotEqual(t, uuid.Nil, loserGrantID, "the losing exchange still created a grant")
-	h.grants.AssertCalled(t, "RevokeGrant", mock.Anything, loserGrantID, mock.Anything)
 	h.grants.AssertCalled(t, "RevokeGrant", mock.Anything, winnerGrantID, mock.Anything)
-	h.tokens.AssertNotCalled(t, "CreateAccessToken", mock.Anything, mock.Anything)
+	h.grants.AssertCalled(t, "RevokeGrantTokens", mock.Anything, winnerGrantID, mock.Anything)
+	h.grants.AssertNumberOfCalls(t, "RevokeGrant", 1)
 }
 
 func TestRefreshOfALostRotationRevokesTheGrant(t *testing.T) {
@@ -525,7 +511,7 @@ func TestRefreshOfALostRotationRevokesTheGrant(t *testing.T) {
 	h.tokens.On("GetRefreshTokenByHash", mock.Anything, mock.Anything).Return(stored, nil)
 	h.grants.On("GetGrant", mock.Anything, grant.ID).Return(grant, nil)
 	h.tokens.On("RotateRefreshToken", mock.Anything, mock.Anything).
-		Return(domainoauth.RefreshToken{}, fmt.Errorf("rotate oauth refresh token: %w", domainoauth.ErrInvalidGrant))
+		Return(fmt.Errorf("rotate oauth refresh token: %w", domainoauth.ErrInvalidGrant))
 	h.grants.On("RevokeGrant", mock.Anything, grant.ID, mock.Anything).Return(nil)
 	h.grants.On("RevokeGrantTokens", mock.Anything, grant.ID, mock.Anything).Return(nil)
 
@@ -533,7 +519,6 @@ func TestRefreshOfALostRotationRevokesTheGrant(t *testing.T) {
 	require.ErrorIs(t, err, domainoauth.ErrInvalidGrant)
 	h.grants.AssertCalled(t, "RevokeGrant", mock.Anything, grant.ID, mock.Anything)
 	h.grants.AssertCalled(t, "RevokeGrantTokens", mock.Anything, grant.ID, mock.Anything)
-	h.tokens.AssertNotCalled(t, "CreateAccessToken", mock.Anything, mock.Anything)
 }
 
 func TestTokenEndpointsRefuseAForeignResourceBeforeReadingTheSecret(t *testing.T) {

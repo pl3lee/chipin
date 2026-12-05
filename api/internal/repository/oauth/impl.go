@@ -10,15 +10,27 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
+	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
 
 type RepositoryImpl struct {
-	queries *sqlc.Queries
+	queries    *sqlc.Queries
+	transactor repositorydb.Transactor
 }
 
-func NewOAuthRepository(queries *sqlc.Queries) *RepositoryImpl {
-	return &RepositoryImpl{queries: queries}
+func NewOAuthRepository(queries *sqlc.Queries, transactor repositorydb.Transactor) *RepositoryImpl {
+	return &RepositoryImpl{queries: queries, transactor: transactor}
+}
+
+// inTx runs the writes of one flow in a single transaction, so a failure part
+// way leaves nothing behind.
+func (r *RepositoryImpl) inTx(ctx context.Context, action string, fn func(*sqlc.Queries) error) error {
+	if err := r.transactor.InTx(ctx, r.queries, fn); err != nil {
+		return fmt.Errorf("%s: %w", action, err)
+	}
+
+	return nil
 }
 
 func (r *RepositoryImpl) UpsertClient(ctx context.Context, input domainoauth.Client) (domainoauth.Client, error) {
@@ -64,20 +76,7 @@ func (r *RepositoryImpl) DeleteClient(ctx context.Context, clientID string) erro
 }
 
 func (r *RepositoryImpl) CreateGrant(ctx context.Context, input domainoauth.Grant) (domainoauth.Grant, error) {
-	row, err := r.queries.CreateOAuthGrant(ctx, sqlc.CreateOAuthGrantParams{
-		ID:         pgtypeUUID(input.ID),
-		UserID:     pgtypeUUID(input.UserID),
-		ClientID:   input.ClientID,
-		Scope:      input.Scopes.String(),
-		CreatedAt:  pgtypeTimestamptz(input.CreatedAt),
-		LastUsedAt: pgtypeOptionalTimestamptz(input.LastUsedAt),
-		RevokedAt:  pgtypeOptionalTimestamptz(input.RevokedAt),
-	})
-	if err != nil {
-		return domainoauth.Grant{}, fmt.Errorf("create oauth grant: %w", err)
-	}
-
-	return toDomainGrant(row), nil
+	return createGrant(ctx, r.queries, input)
 }
 
 func (r *RepositoryImpl) GetGrant(ctx context.Context, grantID uuid.UUID) (domainoauth.Grant, error) {
@@ -191,19 +190,7 @@ func (r *RepositoryImpl) RevokeGrantTokens(ctx context.Context, grantID uuid.UUI
 }
 
 func (r *RepositoryImpl) CreateAccessToken(ctx context.Context, input domainoauth.AccessToken) (domainoauth.AccessToken, error) {
-	row, err := r.queries.CreateOAuthAccessToken(ctx, sqlc.CreateOAuthAccessTokenParams{
-		ID:        pgtypeUUID(input.ID),
-		GrantID:   pgtypeUUID(input.GrantID),
-		TokenHash: input.TokenHash,
-		CreatedAt: pgtypeTimestamptz(input.CreatedAt),
-		ExpiresAt: pgtypeTimestamptz(input.ExpiresAt),
-		RevokedAt: pgtypeOptionalTimestamptz(input.RevokedAt),
-	})
-	if err != nil {
-		return domainoauth.AccessToken{}, fmt.Errorf("create oauth access token: %w", err)
-	}
-
-	return toDomainAccessToken(row), nil
+	return createAccessToken(ctx, r.queries, input)
 }
 
 func (r *RepositoryImpl) GetAccessTokenByHash(ctx context.Context, tokenHash string) (domainoauth.AccessToken, error) {
@@ -220,20 +207,7 @@ func (r *RepositoryImpl) GetAccessTokenByHash(ctx context.Context, tokenHash str
 }
 
 func (r *RepositoryImpl) CreateRefreshToken(ctx context.Context, input domainoauth.RefreshToken) (domainoauth.RefreshToken, error) {
-	row, err := r.queries.CreateOAuthRefreshToken(ctx, sqlc.CreateOAuthRefreshTokenParams{
-		ID:        pgtypeUUID(input.ID),
-		GrantID:   pgtypeUUID(input.GrantID),
-		TokenHash: input.TokenHash,
-		CreatedAt: pgtypeTimestamptz(input.CreatedAt),
-		ExpiresAt: pgtypeTimestamptz(input.ExpiresAt),
-		RotatedAt: pgtypeOptionalTimestamptz(input.RotatedAt),
-		RevokedAt: pgtypeOptionalTimestamptz(input.RevokedAt),
-	})
-	if err != nil {
-		return domainoauth.RefreshToken{}, fmt.Errorf("create oauth refresh token: %w", err)
-	}
-
-	return toDomainRefreshToken(row), nil
+	return createRefreshToken(ctx, r.queries, input)
 }
 
 func (r *RepositoryImpl) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (domainoauth.RefreshToken, error) {
@@ -249,24 +223,21 @@ func (r *RepositoryImpl) GetRefreshTokenByHash(ctx context.Context, tokenHash st
 	return toDomainRefreshToken(row), nil
 }
 
-func (r *RepositoryImpl) RotateRefreshToken(ctx context.Context, input domainoauth.RefreshToken) (domainoauth.RefreshToken, error) {
-	if input.RotatedAt == nil {
-		return domainoauth.RefreshToken{}, fmt.Errorf("rotate oauth refresh token: %w", domainoauth.ErrInvalidGrant)
-	}
-
-	row, err := r.queries.RotateOAuthRefreshToken(ctx, sqlc.RotateOAuthRefreshTokenParams{
-		ID:        pgtypeUUID(input.ID),
-		RotatedAt: pgtypeTimestamptz(*input.RotatedAt),
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domainoauth.RefreshToken{}, fmt.Errorf("rotate oauth refresh token: %w", domainoauth.ErrInvalidGrant)
+// RotateRefreshToken rotates one refresh token and records the pair the grant
+// issues in the same transaction. A rotation that commits while an insert fails
+// would leave the client with no pair, and its retry would revoke the grant.
+func (r *RepositoryImpl) RotateRefreshToken(ctx context.Context, input domainoauth.RotateRefreshTokenInput) error {
+	return r.inTx(ctx, "rotate oauth refresh token", func(queries *sqlc.Queries) error {
+		if _, err := rotateRefreshToken(ctx, queries, input.Current); err != nil {
+			return err
 		}
+		if _, err := createAccessToken(ctx, queries, input.Issue.Access); err != nil {
+			return err
+		}
+		_, err := createRefreshToken(ctx, queries, input.Issue.Refresh)
 
-		return domainoauth.RefreshToken{}, fmt.Errorf("rotate oauth refresh token: %w", err)
-	}
-
-	return toDomainRefreshToken(row), nil
+		return err
+	})
 }
 
 func (r *RepositoryImpl) CreateAuthorizationRequest(ctx context.Context, input domainoauth.AuthorizationRequest) (domainoauth.AuthorizationRequest, error) {
@@ -354,21 +325,26 @@ func (r *RepositoryImpl) GetAuthorizationCodeByHash(ctx context.Context, codeHas
 	return toDomainAuthorizationCode(row), nil
 }
 
-func (r *RepositoryImpl) MarkAuthorizationCodeUsed(ctx context.Context, codeID uuid.UUID, grantID uuid.UUID, usedAt time.Time) (domainoauth.AuthorizationCode, error) {
-	row, err := r.queries.MarkOAuthAuthorizationCodeUsed(ctx, sqlc.MarkOAuthAuthorizationCodeUsedParams{
-		ID:      pgtypeUUID(codeID),
-		UsedAt:  pgtypeTimestamptz(usedAt),
-		GrantID: pgtypeUUID(grantID),
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domainoauth.AuthorizationCode{}, fmt.Errorf("mark authorization code used: %w", domainoauth.ErrInvalidGrant)
+// RedeemAuthorizationCode marks the code used, creates the grant it approved
+// and records that grant's first pair in one transaction, so a code that loses
+// the conditional update leaves neither a grant nor a token behind.
+func (r *RepositoryImpl) RedeemAuthorizationCode(ctx context.Context, input domainoauth.RedeemAuthorizationCodeInput) error {
+	return r.inTx(ctx, "redeem oauth authorization code", func(queries *sqlc.Queries) error {
+		// The grant exists first: the code records its id, which the foreign key
+		// checks at once. A code that loses the race rolls all of it back.
+		if _, err := createGrant(ctx, queries, input.Grant); err != nil {
+			return err
 		}
+		if _, err := markAuthorizationCodeUsed(ctx, queries, input.CodeID, input.Grant.ID, input.UsedAt); err != nil {
+			return err
+		}
+		if _, err := createAccessToken(ctx, queries, input.Issue.Access); err != nil {
+			return err
+		}
+		_, err := createRefreshToken(ctx, queries, input.Issue.Refresh)
 
-		return domainoauth.AuthorizationCode{}, fmt.Errorf("mark authorization code used: %w", err)
-	}
-
-	return toDomainAuthorizationCode(row), nil
+		return err
+	})
 }
 
 func (r *RepositoryImpl) CreateDeviceAuthorization(ctx context.Context, input domainoauth.DeviceAuthorization) (domainoauth.DeviceAuthorization, error) {
@@ -476,14 +452,119 @@ func (r *RepositoryImpl) DenyDeviceAuthorization(ctx context.Context, input doma
 	return toDomainDeviceAuthorization(row), nil
 }
 
-func (r *RepositoryImpl) ConsumeDeviceAuthorization(ctx context.Context, input domainoauth.DeviceAuthorization) (domainoauth.DeviceAuthorization, error) {
-	if input.ConsumedAt == nil {
-		return domainoauth.DeviceAuthorization{}, fmt.Errorf("consume device authorization: %w", domainoauth.ErrInvalidGrant)
+// ConsumeDeviceAuthorization marks the device request consumed, creates the
+// grant the person approved and records its first pair in one transaction.
+func (r *RepositoryImpl) ConsumeDeviceAuthorization(ctx context.Context, input domainoauth.ConsumeDeviceAuthorizationInput) error {
+	return r.inTx(ctx, "consume oauth device authorization", func(queries *sqlc.Queries) error {
+		if _, err := consumeDeviceAuthorization(ctx, queries, input.DeviceID, input.ConsumedAt); err != nil {
+			return err
+		}
+		if _, err := createGrant(ctx, queries, input.Grant); err != nil {
+			return err
+		}
+		if _, err := createAccessToken(ctx, queries, input.Issue.Access); err != nil {
+			return err
+		}
+		_, err := createRefreshToken(ctx, queries, input.Issue.Refresh)
+
+		return err
+	})
+}
+
+// The helpers below take the queries of the transaction they run in, so a flow
+// can write its several rows as one unit of work.
+
+func createGrant(ctx context.Context, queries *sqlc.Queries, input domainoauth.Grant) (domainoauth.Grant, error) {
+	row, err := queries.CreateOAuthGrant(ctx, sqlc.CreateOAuthGrantParams{
+		ID:         pgtypeUUID(input.ID),
+		UserID:     pgtypeUUID(input.UserID),
+		ClientID:   input.ClientID,
+		Scope:      input.Scopes.String(),
+		CreatedAt:  pgtypeTimestamptz(input.CreatedAt),
+		LastUsedAt: pgtypeOptionalTimestamptz(input.LastUsedAt),
+		RevokedAt:  pgtypeOptionalTimestamptz(input.RevokedAt),
+	})
+	if err != nil {
+		return domainoauth.Grant{}, fmt.Errorf("create oauth grant: %w", err)
 	}
 
-	row, err := r.queries.ConsumeOAuthDeviceAuthorization(ctx, sqlc.ConsumeOAuthDeviceAuthorizationParams{
-		ID:         pgtypeUUID(input.ID),
-		ConsumedAt: pgtypeTimestamptz(*input.ConsumedAt),
+	return toDomainGrant(row), nil
+}
+
+func createAccessToken(ctx context.Context, queries *sqlc.Queries, input domainoauth.AccessToken) (domainoauth.AccessToken, error) {
+	row, err := queries.CreateOAuthAccessToken(ctx, sqlc.CreateOAuthAccessTokenParams{
+		ID:        pgtypeUUID(input.ID),
+		GrantID:   pgtypeUUID(input.GrantID),
+		TokenHash: input.TokenHash,
+		CreatedAt: pgtypeTimestamptz(input.CreatedAt),
+		ExpiresAt: pgtypeTimestamptz(input.ExpiresAt),
+		RevokedAt: pgtypeOptionalTimestamptz(input.RevokedAt),
+	})
+	if err != nil {
+		return domainoauth.AccessToken{}, fmt.Errorf("create oauth access token: %w", err)
+	}
+
+	return toDomainAccessToken(row), nil
+}
+
+func createRefreshToken(ctx context.Context, queries *sqlc.Queries, input domainoauth.RefreshToken) (domainoauth.RefreshToken, error) {
+	row, err := queries.CreateOAuthRefreshToken(ctx, sqlc.CreateOAuthRefreshTokenParams{
+		ID:        pgtypeUUID(input.ID),
+		GrantID:   pgtypeUUID(input.GrantID),
+		TokenHash: input.TokenHash,
+		CreatedAt: pgtypeTimestamptz(input.CreatedAt),
+		ExpiresAt: pgtypeTimestamptz(input.ExpiresAt),
+		RotatedAt: pgtypeOptionalTimestamptz(input.RotatedAt),
+		RevokedAt: pgtypeOptionalTimestamptz(input.RevokedAt),
+	})
+	if err != nil {
+		return domainoauth.RefreshToken{}, fmt.Errorf("create oauth refresh token: %w", err)
+	}
+
+	return toDomainRefreshToken(row), nil
+}
+
+func rotateRefreshToken(ctx context.Context, queries *sqlc.Queries, input domainoauth.RefreshToken) (domainoauth.RefreshToken, error) {
+	if input.RotatedAt == nil {
+		return domainoauth.RefreshToken{}, fmt.Errorf("rotate oauth refresh token: %w", domainoauth.ErrInvalidGrant)
+	}
+
+	row, err := queries.RotateOAuthRefreshToken(ctx, sqlc.RotateOAuthRefreshTokenParams{
+		ID:        pgtypeUUID(input.ID),
+		RotatedAt: pgtypeTimestamptz(*input.RotatedAt),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainoauth.RefreshToken{}, fmt.Errorf("rotate oauth refresh token: %w", domainoauth.ErrInvalidGrant)
+		}
+
+		return domainoauth.RefreshToken{}, fmt.Errorf("rotate oauth refresh token: %w", err)
+	}
+
+	return toDomainRefreshToken(row), nil
+}
+
+func markAuthorizationCodeUsed(ctx context.Context, queries *sqlc.Queries, codeID uuid.UUID, grantID uuid.UUID, usedAt time.Time) (domainoauth.AuthorizationCode, error) {
+	row, err := queries.MarkOAuthAuthorizationCodeUsed(ctx, sqlc.MarkOAuthAuthorizationCodeUsedParams{
+		ID:      pgtypeUUID(codeID),
+		UsedAt:  pgtypeTimestamptz(usedAt),
+		GrantID: pgtypeUUID(grantID),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainoauth.AuthorizationCode{}, fmt.Errorf("mark authorization code used: %w", domainoauth.ErrInvalidGrant)
+		}
+
+		return domainoauth.AuthorizationCode{}, fmt.Errorf("mark authorization code used: %w", err)
+	}
+
+	return toDomainAuthorizationCode(row), nil
+}
+
+func consumeDeviceAuthorization(ctx context.Context, queries *sqlc.Queries, deviceID uuid.UUID, consumedAt time.Time) (domainoauth.DeviceAuthorization, error) {
+	row, err := queries.ConsumeOAuthDeviceAuthorization(ctx, sqlc.ConsumeOAuthDeviceAuthorizationParams{
+		ID:         pgtypeUUID(deviceID),
+		ConsumedAt: pgtypeTimestamptz(consumedAt),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

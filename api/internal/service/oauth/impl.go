@@ -395,17 +395,21 @@ func (s *OAuthServiceImpl) ExchangeAuthorizationCode(ctx context.Context, input 
 		return TokenOutput{}, fmt.Errorf("verify code verifier: %w", domainoauth.ErrInvalidGrant)
 	}
 
-	grant, err := s.createGrant(ctx, code.UserID, code.ClientID, code.Scopes)
+	grant := newGrant(code.UserID, code.ClientID, code.Scopes, now)
+	tokens, err := s.mintTokens(grant.ID, now)
 	if err != nil {
 		return TokenOutput{}, err
 	}
-	if _, err := s.codes.MarkAuthorizationCodeUsed(ctx, code.ID, grant.ID, now); err != nil {
-		s.revokeGrant(ctx, grant.ID)
-		// Two exchanges can pass the read above at once. Only one wins the
-		// conditional update and records its grant on the code, so a lost race
-		// reloads the code and revokes that grant too: a replayed code must
-		// never leave a live grant behind.
-		if errors.Is(err, domainoauth.ErrInvalidGrant) {
+	// The mark, the grant and the pair commit together, so a lost race leaves
+	// no grant of its own behind. The winner's grant is still recorded on the
+	// code, so a replay reloads the code and revokes that one too.
+	if redeemErr := s.codes.RedeemAuthorizationCode(ctx, domainoauth.RedeemAuthorizationCodeInput{
+		CodeID: code.ID,
+		UsedAt: now,
+		Grant:  grant,
+		Issue:  domainoauth.TokenIssue{Access: tokens.access, Refresh: tokens.refresh},
+	}); redeemErr != nil {
+		if errors.Is(redeemErr, domainoauth.ErrInvalidGrant) {
 			if stored, reloadErr := s.codes.GetAuthorizationCodeByHash(ctx, domainoauth.Hash(strings.TrimSpace(input.Code))); reloadErr == nil && stored.GrantID != nil {
 				s.revokeGrant(ctx, *stored.GrantID)
 			}
@@ -414,7 +418,7 @@ func (s *OAuthServiceImpl) ExchangeAuthorizationCode(ctx context.Context, input 
 		return TokenOutput{}, fmt.Errorf("redeem authorization code: %w", domainoauth.ErrInvalidGrant)
 	}
 
-	return s.issueTokens(ctx, grant)
+	return s.tokenOutput(tokens, grant.Scopes), nil
 }
 
 type RefreshInput struct {
@@ -470,21 +474,26 @@ func (s *OAuthServiceImpl) Refresh(ctx context.Context, input RefreshInput) (Tok
 		}
 	}
 
-	rotated, err := s.tokens.RotateRefreshToken(ctx, domainoauth.RefreshToken{ID: stored.ID, RotatedAt: &now})
+	tokens, err := s.mintTokens(grant.ID, now)
 	if err != nil {
+		return TokenOutput{}, err
+	}
+	// The rotation and the new pair commit together: a failed insert leaves the
+	// presented token usable instead of stranding the client with no pair.
+	if rotateErr := s.tokens.RotateRefreshToken(ctx, domainoauth.RotateRefreshTokenInput{
+		Current: domainoauth.RefreshToken{ID: stored.ID, RotatedAt: &now},
+		Issue:   domainoauth.TokenIssue{Access: tokens.access, Refresh: tokens.refresh},
+	}); rotateErr != nil {
 		// The rotation is a conditional update, so a concurrent refresh can win
 		// it after this request read the token. Both exchanges share the grant,
 		// so revoking it here also ends the winner's pair: a token presented
 		// twice is a leak, not a race to tolerate.
 		s.revokeGrant(ctx, stored.GrantID)
 
-		return TokenOutput{}, fmt.Errorf("rotate refresh token: %w", err)
-	}
-	if rotated.RotatedAt == nil {
-		return TokenOutput{}, fmt.Errorf("rotate refresh token: %w", domainoauth.ErrInvalidGrant)
+		return TokenOutput{}, fmt.Errorf("rotate refresh token: %w", rotateErr)
 	}
 
-	return s.issueTokens(ctx, grant)
+	return s.tokenOutput(tokens, grant.Scopes), nil
 }
 
 // Revoke ends the grant a token belongs to. RFC 7009 makes it idempotent, so an
@@ -679,17 +688,23 @@ func (s *OAuthServiceImpl) ExchangeDeviceCode(ctx context.Context, input Exchang
 	if device.UserID == nil {
 		return TokenOutput{}, fmt.Errorf("poll an approved device code without an approver: %w", domainoauth.ErrInvalidGrant)
 	}
-	consumedAt := now
-	if _, err := s.devices.ConsumeDeviceAuthorization(ctx, domainoauth.DeviceAuthorization{ID: device.ID, ConsumedAt: &consumedAt}); err != nil {
-		return TokenOutput{}, fmt.Errorf("consume device authorization: %w", domainoauth.ErrInvalidGrant)
-	}
-
-	grant, err := s.createGrant(ctx, *device.UserID, device.ClientID, device.Scopes)
+	grant := newGrant(*device.UserID, device.ClientID, device.Scopes, now)
+	tokens, err := s.mintTokens(grant.ID, now)
 	if err != nil {
 		return TokenOutput{}, err
 	}
+	// The consume, the grant and the pair commit together, so a device code
+	// that loses the conditional update issues nothing.
+	if consumeErr := s.devices.ConsumeDeviceAuthorization(ctx, domainoauth.ConsumeDeviceAuthorizationInput{
+		DeviceID:   device.ID,
+		ConsumedAt: now,
+		Grant:      grant,
+		Issue:      domainoauth.TokenIssue{Access: tokens.access, Refresh: tokens.refresh},
+	}); consumeErr != nil {
+		return TokenOutput{}, fmt.Errorf("consume device authorization: %w", domainoauth.ErrInvalidGrant)
+	}
 
-	return s.issueTokens(ctx, grant)
+	return s.tokenOutput(tokens, grant.Scopes), nil
 }
 
 // recordPoll answers a poll of a request the person has not decided yet, and
@@ -761,58 +776,63 @@ type TokenOutput struct {
 	ExpiresIn    int
 }
 
-func (s *OAuthServiceImpl) createGrant(ctx context.Context, userID uuid.UUID, clientID string, scopes domainoauth.ScopeSet) (domainoauth.Grant, error) {
-	grant, err := s.grants.CreateGrant(ctx, domainoauth.Grant{
+// newGrant is the grant a fresh approval creates, before the store records it.
+func newGrant(userID uuid.UUID, clientID string, scopes domainoauth.ScopeSet, now time.Time) domainoauth.Grant {
+	return domainoauth.Grant{
 		ID:        newID(),
 		UserID:    userID,
 		ClientID:  clientID,
 		Scopes:    scopes,
-		CreatedAt: s.now(),
-	})
-	if err != nil {
-		return domainoauth.Grant{}, fmt.Errorf("create oauth grant: %w", err)
+		CreatedAt: now,
 	}
-
-	return grant, nil
 }
 
-func (s *OAuthServiceImpl) issueTokens(ctx context.Context, grant domainoauth.Grant) (TokenOutput, error) {
-	now := s.now()
+// issuedTokens is a freshly minted pair: the rows the store keeps and the
+// secrets the client receives once those rows commit.
+type issuedTokens struct {
+	access     domainoauth.AccessToken
+	refresh    domainoauth.RefreshToken
+	accessRaw  string
+	refreshRaw string
+}
 
+func (s *OAuthServiceImpl) mintTokens(grantID uuid.UUID, now time.Time) (issuedTokens, error) {
 	access, err := domainoauth.NewAccessToken()
 	if err != nil {
-		return TokenOutput{}, err
+		return issuedTokens{}, err
 	}
-	if _, err := s.tokens.CreateAccessToken(ctx, domainoauth.AccessToken{
-		ID:        newID(),
-		GrantID:   grant.ID,
-		TokenHash: access.Hash,
-		CreatedAt: now,
-		ExpiresAt: now.Add(s.accessTokenTTL),
-	}); err != nil {
-		return TokenOutput{}, fmt.Errorf("issue access token: %w", err)
-	}
-
 	refresh, err := domainoauth.NewRefreshToken()
 	if err != nil {
-		return TokenOutput{}, err
-	}
-	if _, err := s.tokens.CreateRefreshToken(ctx, domainoauth.RefreshToken{
-		ID:        newID(),
-		GrantID:   grant.ID,
-		TokenHash: refresh.Hash,
-		CreatedAt: now,
-		ExpiresAt: now.Add(s.refreshTokenTTL),
-	}); err != nil {
-		return TokenOutput{}, fmt.Errorf("issue refresh token: %w", err)
+		return issuedTokens{}, err
 	}
 
-	return TokenOutput{
-		AccessToken:  access.Raw,
-		RefreshToken: refresh.Raw,
-		Scopes:       grant.Scopes,
-		ExpiresIn:    int(s.accessTokenTTL.Seconds()),
+	return issuedTokens{
+		access: domainoauth.AccessToken{
+			ID:        newID(),
+			GrantID:   grantID,
+			TokenHash: access.Hash,
+			CreatedAt: now,
+			ExpiresAt: now.Add(s.accessTokenTTL),
+		},
+		refresh: domainoauth.RefreshToken{
+			ID:        newID(),
+			GrantID:   grantID,
+			TokenHash: refresh.Hash,
+			CreatedAt: now,
+			ExpiresAt: now.Add(s.refreshTokenTTL),
+		},
+		accessRaw:  access.Raw,
+		refreshRaw: refresh.Raw,
 	}, nil
+}
+
+func (s *OAuthServiceImpl) tokenOutput(tokens issuedTokens, scopes domainoauth.ScopeSet) TokenOutput {
+	return TokenOutput{
+		AccessToken:  tokens.accessRaw,
+		RefreshToken: tokens.refreshRaw,
+		Scopes:       scopes,
+		ExpiresIn:    int(s.accessTokenTTL.Seconds()),
+	}
 }
 
 // revokeGrant ends a grant and its tokens. A failure keeps the original error
