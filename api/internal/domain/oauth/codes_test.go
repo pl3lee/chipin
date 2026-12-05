@@ -133,3 +133,35 @@ func TestTokenPrefixes(t *testing.T) {
 		t.Fatalf("NewAuthorizationCode() = %q, want 43 characters", code.Raw)
 	}
 }
+
+func TestDisplayUserCode(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{name: "stored form", input: "BCDFGHJK", want: "BCDF-GHJK"},
+		{name: "already displayed", input: "bcdf-ghjk", want: "BCDF-GHJK"},
+		{name: "wrong length", input: "BCDF", want: "BCDF"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := DisplayUserCode(test.input); got != test.want {
+				t.Fatalf("DisplayUserCode(%q) = %q, want %q", test.input, got, test.want)
+			}
+		})
+	}
+
+	code, err := NewUserCode()
+	if err != nil {
+		t.Fatalf("NewUserCode() error = %v", err)
+	}
+	if displayed := DisplayUserCode(NormalizeUserCode(code)); displayed != code {
+		t.Fatalf("DisplayUserCode(NormalizeUserCode(%q)) = %q, want the minted %q", code, displayed, code)
+	}
+}

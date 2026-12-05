@@ -113,6 +113,12 @@ type challengeWriter struct {
 	wroteHeader bool
 }
 
+// Unwrap lets http.ResponseController reach the underlying writer, which is how
+// the MCP stream flushes its events through this wrapper.
+func (w *challengeWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
 func (w *challengeWriter) WriteHeader(status int) {
 	if status == http.StatusUnauthorized && !w.wroteHeader {
 		w.wroteHeader = true

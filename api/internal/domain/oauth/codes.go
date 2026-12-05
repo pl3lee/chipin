@@ -111,6 +111,18 @@ func NormalizeUserCode(value string) string {
 	return densified
 }
 
+// DisplayUserCode is the form a person reads off a screen and types into the
+// device page: the normalized code with its dash after the first four
+// characters. A stored code is normalized, so a view formats it with this.
+func DisplayUserCode(value string) string {
+	normalized := NormalizeUserCode(value)
+	if len(normalized) != userCodeLength {
+		return normalized
+	}
+
+	return normalized[:userCodeLength/2] + "-" + normalized[userCodeLength/2:]
+}
+
 // IsValidUserCode reports whether a typed code has the shape ChipIn mints.
 func IsValidUserCode(value string) bool {
 	normalized := NormalizeUserCode(value)

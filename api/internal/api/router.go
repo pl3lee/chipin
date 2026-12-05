@@ -101,11 +101,14 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 	}
 	router.Use(requestLoggingMiddleware)
 	router.Use(recoveryMiddleware)
+	// The challenge wraps every layer that can answer 401, so the header comes
+	// from one place whatever wrote the status: this middleware, a route handler
+	// or the MCP mount.
+	router.Use(oauthapi.WWWAuthenticateMiddleware(cfg.PublicAppOrigin))
 	if cfg.LocalAuthBypass && deps.LocalSession != nil {
 		router.Use(localAuthBypassMiddleware(deps.LocalSession))
 	}
 	router.Use(sharedapi.AgentScopeMiddleware(deps.AuthService))
-	router.Use(oauthapi.WWWAuthenticateMiddleware(cfg.PublicAppOrigin))
 
 	apiConfig := huma.DefaultConfig("ChipIn API", "0.1.0")
 	publicOrigin := strings.TrimRight(strings.TrimSpace(cfg.PublicAppOrigin), "/")

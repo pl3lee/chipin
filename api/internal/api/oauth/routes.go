@@ -253,7 +253,7 @@ func (h Handler) getDeviceRequest(ctx context.Context, input *GetDeviceRequestIn
 	}
 
 	return &GetDeviceRequestOutput{Body: DeviceRequestResponseBody{
-		UserCode:  view.Device.UserCode,
+		UserCode:  domainoauth.DisplayUserCode(view.Device.UserCode),
 		Client:    newOAuthClientBody(view.Client),
 		Scopes:    view.Device.Scopes.List(),
 		ExpiresAt: formatTimestamp(view.Device.ExpiresAt),

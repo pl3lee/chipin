@@ -409,6 +409,8 @@ func TestOAuthDeviceFlowApprovesAPollingClient(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Equal(t, testClientName, view.Client.Name)
 	require.Empty(t, cmp.Diff([]string{"api.read"}, view.Scopes))
+	require.Equal(t, device.UserCode, view.UserCode)
+	require.Contains(t, view.UserCode, "-", "the person reads the code with its dash")
 
 	resp = client.RequestJSON(t, http.MethodPost, "/v1/oauth/device-requests/"+userCode+"/decision", map[string]bool{"approve": true}, nil)
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
@@ -423,6 +425,23 @@ func TestOAuthDeviceFlowApprovesAPollingClient(t *testing.T) {
 	resp = server.RequestJSON(t, nil, http.MethodPost, "/v1/groups", map[string]any{"name": "Lisbon", "kind": "trip"}, &struct{}{}, apitest.WithHeader("Authorization", "Bearer "+tokens.AccessToken))
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	require.Contains(t, resp.Header.Get("WWW-Authenticate"), "insufficient_scope")
+}
+
+func TestOAuthDeviceAuthorizationRefusesAClientWithoutTheDeviceGrant(t *testing.T) {
+	t.Parallel()
+
+	server := apitest.NewServer(t)
+	registered := registerClient(t, server, testClientName, []string{testRedirectURI})
+
+	contentType, payload := form(url.Values{"client_id": {registered.ClientID}})
+	resp := server.RequestRaw(t, nil, http.MethodPost, "/oauth2/device_authorization", strings.NewReader(payload),
+		apitest.WithHeader("Content-Type", contentType))
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+
+	var failure oauthError
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&failure))
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, "unauthorized_client", failure.Error)
 }
 
 func TestOAuthDeviceFlowDenyAnswersAccessDenied(t *testing.T) {

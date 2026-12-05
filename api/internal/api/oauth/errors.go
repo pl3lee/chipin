@@ -56,13 +56,6 @@ func writeOAuthError(w http.ResponseWriter, status int, code string, description
 // or the web page shows.
 func authorizeErrorCode(err error) string {
 	switch {
-	case errors.Is(err, domainoauth.ErrClientNotFound),
-		errors.Is(err, domainoauth.ErrInvalidClientID),
-		errors.Is(err, domainoauth.ErrRedirectURIMismatch),
-		errors.Is(err, domainoauth.ErrInvalidRedirectURI),
-		errors.Is(err, domainoauth.ErrInvalidCodeChallenge),
-		errors.Is(err, domainoauth.ErrInvalidCodeVerifier):
-		return errorCodeInvalidRequest
 	case errors.Is(err, domainoauth.ErrUnsupportedResponseType):
 		return errorCodeUnsupportedResponse
 	case errors.Is(err, domainoauth.ErrUnsupportedGrantType):
@@ -71,17 +64,21 @@ func authorizeErrorCode(err error) string {
 		return errorCodeInvalidScope
 	case errors.Is(err, domainoauth.ErrInvalidTarget):
 		return errorCodeInvalidTarget
+	case domainoauth.IsClientError(err):
+		return errorCodeInvalidRequest
 	default:
 		return errorCodeServerError
 	}
 }
 
-// writeRegisterError maps a refused registration onto RFC 7591's codes.
+// writeRegisterError maps a refused registration onto RFC 7591's codes. Every
+// error the domain defines is the client's to fix, so only a failure of the
+// server itself becomes a 500.
 func writeRegisterError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, domainoauth.ErrInvalidRedirectURI):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidRedirectURI, "that redirect uri is not allowed")
-	case errors.Is(err, domainoauth.ErrInvalidClientMetadata):
+	case domainoauth.IsClientError(err):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidClientMeta, "invalid client metadata")
 	default:
 		sharedapi.LogInternalError(r.Context(), err)
@@ -89,17 +86,28 @@ func writeRegisterError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-// writeTokenError maps a refused token request onto RFC 6749 and RFC 8628.
+// writeTokenError maps a refused token request onto RFC 6749 and RFC 8628, and
+// a refused device authorization request onto the same codes. A client the
+// person cannot use is refused, never reported as a server failure.
 func writeTokenError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
-	case errors.Is(err, domainoauth.ErrInvalidGrant):
-		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidGrant, "the grant is invalid, expired or already used; start again")
 	case errors.Is(err, domainoauth.ErrDeviceRequestNotFound):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidGrant, "the device code is unknown; start again")
-	case errors.Is(err, domainoauth.ErrClientNotFound), errors.Is(err, domainoauth.ErrInvalidClientID):
+	case errors.Is(err, domainoauth.ErrInvalidGrant),
+		errors.Is(err, domainoauth.ErrInvalidToken),
+		errors.Is(err, domainoauth.ErrGrantNotFound),
+		errors.Is(err, domainoauth.ErrInvalidCodeVerifier):
+		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidGrant, "the grant is invalid, expired or already used; start again")
+	case errors.Is(err, domainoauth.ErrClientNotFound),
+		errors.Is(err, domainoauth.ErrInvalidClientID),
+		errors.Is(err, domainoauth.ErrInvalidClientDocument):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidClient, "unknown client")
+	case errors.Is(err, domainoauth.ErrUnsupportedGrantType):
+		writeOAuthError(w, http.StatusBadRequest, errorCodeUnauthorizedClient, "this client may not use that grant")
 	case errors.Is(err, domainoauth.ErrInvalidScope), errors.Is(err, domainoauth.ErrScopeNotAllowed):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidScope, "that scope was not approved")
+	case errors.Is(err, domainoauth.ErrInvalidTarget):
+		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidTarget, "resource must be this server")
 	case errors.Is(err, domainoauth.ErrAuthorizationPending):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeAuthorizationPending, "the person has not approved this device yet")
 	case errors.Is(err, domainoauth.ErrSlowDown):
@@ -108,6 +116,8 @@ func writeTokenError(w http.ResponseWriter, r *http.Request, err error) {
 		writeOAuthError(w, http.StatusBadRequest, errorCodeAccessDenied, "the person refused this request")
 	case errors.Is(err, domainoauth.ErrExpiredToken), errors.Is(err, domainoauth.ErrDeviceRequestExpired):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeExpiredToken, "the code expired; start again")
+	case domainoauth.IsClientError(err):
+		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidRequest, "invalid request")
 	default:
 		sharedapi.LogInternalError(r.Context(), err)
 		writeOAuthError(w, http.StatusInternalServerError, errorCodeServerError, "internal error")

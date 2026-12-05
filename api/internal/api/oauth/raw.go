@@ -148,15 +148,7 @@ func (h AgentHandler) authorize(w http.ResponseWriter, r *http.Request) {
 		Resource:            query.Get("resource"),
 	})
 	if err != nil {
-		if !errors.Is(err, domainoauth.ErrClientNotFound) &&
-			!errors.Is(err, domainoauth.ErrInvalidClientID) &&
-			!errors.Is(err, domainoauth.ErrRedirectURIMismatch) &&
-			!errors.Is(err, domainoauth.ErrInvalidRedirectURI) &&
-			!errors.Is(err, domainoauth.ErrUnsupportedResponseType) &&
-			!errors.Is(err, domainoauth.ErrUnsupportedGrantType) &&
-			!errors.Is(err, domainoauth.ErrInvalidScope) &&
-			!errors.Is(err, domainoauth.ErrInvalidTarget) &&
-			!errors.Is(err, domainoauth.ErrInvalidCodeChallenge) {
+		if !domainoauth.IsClientError(err) {
 			sharedapi.LogInternalError(r.Context(), err)
 			writeOAuthError(w, http.StatusInternalServerError, errorCodeServerError, "internal error")
 			return

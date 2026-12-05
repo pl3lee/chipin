@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
@@ -75,4 +76,49 @@ func TestNewUsesPublicAppOriginForSchemaURLs(t *testing.T) {
 	require.Empty(t, cmp.Diff([]struct {
 		URL string `json:"url"`
 	}{{URL: "https://chipin.example.test"}}, openapiBody.Servers))
+}
+
+func TestEveryUnauthenticatedRequestCarriesTheResourceMetadataChallenge(t *testing.T) {
+	t.Parallel()
+
+	authSvc := sharedapi.NewAuthServiceMock(t)
+	authSvc.EXPECT().Authenticate(mock.Anything, mock.Anything).
+		Return(authservice.AuthenticateOutput{}, domainoauth.ErrInvalidToken)
+
+	handler := New(config.Config{PublicAppOrigin: "https://chipin.example.test"}, Dependencies{AuthService: authSvc})
+
+	const restChallenge = `Bearer resource_metadata="https://chipin.example.test/.well-known/oauth-protected-resource"`
+	const mcpChallenge = `Bearer resource_metadata="https://chipin.example.test/.well-known/oauth-protected-resource/mcp"`
+
+	tests := []struct {
+		name      string
+		method    string
+		path      string
+		token     string
+		body      string
+		challenge string
+	}{
+		{name: "an invalid access token on /v1/me", method: http.MethodGet, path: "/v1/me", token: "cia_bogus", challenge: restChallenge},
+		{name: "an invalid access token on /v1/groups", method: http.MethodGet, path: "/v1/groups", token: "cia_bogus", challenge: restChallenge},
+		{name: "an invalid session token on /v1/me", method: http.MethodGet, path: "/v1/me", token: "bogus", challenge: restChallenge},
+		{name: "an invalid session token on /v1/auth/logout", method: http.MethodPost, path: "/v1/auth/logout", token: "bogus", challenge: restChallenge},
+		{name: "an invalid access token on /mcp", method: http.MethodPost, path: "/mcp", token: "cia_bogus", body: `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, challenge: mcpChallenge},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
+			req.Header.Set("Authorization", "Bearer "+test.token)
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json, text/event-stream")
+			rec := httptest.NewRecorder()
+
+			handler.ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
+			require.Equal(t, test.challenge, rec.Header().Get("WWW-Authenticate"))
+		})
+	}
 }
