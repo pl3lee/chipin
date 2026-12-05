@@ -5,8 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface APIKeyRequestBody {
+export interface DecideAuthorizationResponseBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  name: string;
+  redirect_to: string;
 }

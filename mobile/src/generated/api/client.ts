@@ -24,26 +24,24 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  APIKeyRequestBody,
-  APIKeyResponseBody,
   AcceptInviteRequestBody,
   AddFriendRequestBody,
   AppleMobileSignInRequestBody,
   AppleMobileSignInResponseBody,
   AppleSignInMethodConnectRequestBody,
+  AuthorizationRequestResponseBody,
   BalancesResponseBody,
-  ClaimViewResponseBody,
   CommentBody,
   CommentRequestBody,
-  CompleteClaimRequestBody,
-  CompleteClaimResponseBody,
   ConversionResponseBody,
   ConvertBody,
-  CreateAPIKeyResponseBody,
   CreateGroupRequestBody,
-  DeleteAPIKeyOutputBody,
+  DecideAuthorizationRequestBody,
+  DecideAuthorizationResponseBody,
+  DecideDeviceRequestBody,
   DeleteGroupOutputBody,
   DeleteMeRequestBody,
+  DeviceRequestResponseBody,
   ErrorModel,
   Expense,
   ExpenseHistoryResponseBody,
@@ -71,7 +69,6 @@ import type {
   ImportResponseBody,
   Input,
   InsightsResponseBody,
-  ListAPIKeysResponseBody,
   ListActivitiesResponseBody,
   ListCategoriesResponseBody,
   ListCommentsResponseBody,
@@ -81,6 +78,7 @@ import type {
   ListPeopleResponseBody,
   ListSchedulesResponseBody,
   ListSignInMethodsResponseBody,
+  ListV1OauthConnections200,
   LogoutResponseBody,
   MarkReadOutputBody,
   MarkReadRequestBody,
@@ -606,611 +604,6 @@ export function useGetV1ActivityUnreadCount<TData = Awaited<ReturnType<typeof ge
 
 
 
-/**
- * @summary Get v1 agent claims by claim attempt token
- */
-export type getV1AgentClaimsByClaimAttemptTokenResponse200 = {
-  data: ClaimViewResponseBody
-  status: 200
-}
-
-export type getV1AgentClaimsByClaimAttemptTokenResponseDefault = {
-  data: ErrorModel
-  status: Exclude<HTTPStatusCodes, 200>
-}
-    
-export type getV1AgentClaimsByClaimAttemptTokenResponseSuccess = (getV1AgentClaimsByClaimAttemptTokenResponse200) & {
-  headers: Headers;
-};
-export type getV1AgentClaimsByClaimAttemptTokenResponseError = (getV1AgentClaimsByClaimAttemptTokenResponseDefault) & {
-  headers: Headers;
-};
-
-export type getV1AgentClaimsByClaimAttemptTokenResponse = (getV1AgentClaimsByClaimAttemptTokenResponseSuccess | getV1AgentClaimsByClaimAttemptTokenResponseError)
-
-export const getGetV1AgentClaimsByClaimAttemptTokenUrl = (claimAttemptToken: string,) => {
-
-
-  
-
-  return `/v1/agent/claims/${claimAttemptToken}`
-}
-
-export const getV1AgentClaimsByClaimAttemptToken = async (claimAttemptToken: string, options?: RequestInit): Promise<getV1AgentClaimsByClaimAttemptTokenResponse> => {
-  
-  return customFetch<getV1AgentClaimsByClaimAttemptTokenResponse>(getGetV1AgentClaimsByClaimAttemptTokenUrl(claimAttemptToken),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-
-
-export const getGetV1AgentClaimsByClaimAttemptTokenQueryKey = (claimAttemptToken?: string,) => {
-    return [
-    `/v1/agent/claims/${claimAttemptToken}`
-    ] as const;
-    }
-
-    
-export const getGetV1AgentClaimsByClaimAttemptTokenQueryOptions = <TData = Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError = ErrorType<ErrorModel>>(claimAttemptToken: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetV1AgentClaimsByClaimAttemptTokenQueryKey(claimAttemptToken);
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>> = ({ signal }) => getV1AgentClaimsByClaimAttemptToken(claimAttemptToken, { signal, ...requestOptions });
-
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(claimAttemptToken), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetV1AgentClaimsByClaimAttemptTokenQueryResult = NonNullable<Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>>
-export type GetV1AgentClaimsByClaimAttemptTokenQueryError = ErrorType<ErrorModel>
-
-
-export function useGetV1AgentClaimsByClaimAttemptToken<TData = Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError = ErrorType<ErrorModel>>(
- claimAttemptToken: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>,
-          TError,
-          Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetV1AgentClaimsByClaimAttemptToken<TData = Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError = ErrorType<ErrorModel>>(
- claimAttemptToken: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>,
-          TError,
-          Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetV1AgentClaimsByClaimAttemptToken<TData = Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError = ErrorType<ErrorModel>>(
- claimAttemptToken: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get v1 agent claims by claim attempt token
- */
-
-export function useGetV1AgentClaimsByClaimAttemptToken<TData = Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError = ErrorType<ErrorModel>>(
- claimAttemptToken: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AgentClaimsByClaimAttemptToken>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetV1AgentClaimsByClaimAttemptTokenQueryOptions(claimAttemptToken,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
-
-
-
-
-
-/**
- * @summary Post v1 agent claims by claim attempt token complete
- */
-export type postV1AgentClaimsByClaimAttemptTokenCompleteResponse200 = {
-  data: CompleteClaimResponseBody
-  status: 200
-}
-
-export type postV1AgentClaimsByClaimAttemptTokenCompleteResponseDefault = {
-  data: ErrorModel
-  status: Exclude<HTTPStatusCodes, 200>
-}
-    
-export type postV1AgentClaimsByClaimAttemptTokenCompleteResponseSuccess = (postV1AgentClaimsByClaimAttemptTokenCompleteResponse200) & {
-  headers: Headers;
-};
-export type postV1AgentClaimsByClaimAttemptTokenCompleteResponseError = (postV1AgentClaimsByClaimAttemptTokenCompleteResponseDefault) & {
-  headers: Headers;
-};
-
-export type postV1AgentClaimsByClaimAttemptTokenCompleteResponse = (postV1AgentClaimsByClaimAttemptTokenCompleteResponseSuccess | postV1AgentClaimsByClaimAttemptTokenCompleteResponseError)
-
-export const getPostV1AgentClaimsByClaimAttemptTokenCompleteUrl = (claimAttemptToken: string,) => {
-
-
-  
-
-  return `/v1/agent/claims/${claimAttemptToken}/complete`
-}
-
-export const postV1AgentClaimsByClaimAttemptTokenComplete = async (claimAttemptToken: string,
-    completeClaimRequestBody: NonReadonly<CompleteClaimRequestBody>, options?: RequestInit): Promise<postV1AgentClaimsByClaimAttemptTokenCompleteResponse> => {
-  
-  return customFetch<postV1AgentClaimsByClaimAttemptTokenCompleteResponse>(getPostV1AgentClaimsByClaimAttemptTokenCompleteUrl(claimAttemptToken),
-  {      
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      completeClaimRequestBody,)
-  }
-);}
-
-
-
-
-export const getPostV1AgentClaimsByClaimAttemptTokenCompleteMutationOptions = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AgentClaimsByClaimAttemptTokenComplete>>, TError,{claimAttemptToken: string;data: BodyType<NonReadonly<CompleteClaimRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof postV1AgentClaimsByClaimAttemptTokenComplete>>, TError,{claimAttemptToken: string;data: BodyType<NonReadonly<CompleteClaimRequestBody>>}, TContext> => {
-
-const mutationKey = ['postV1AgentClaimsByClaimAttemptTokenComplete'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1AgentClaimsByClaimAttemptTokenComplete>>, {claimAttemptToken: string;data: BodyType<NonReadonly<CompleteClaimRequestBody>>}> = (props) => {
-          const {claimAttemptToken,data} = props ?? {};
-
-          return  postV1AgentClaimsByClaimAttemptTokenComplete(claimAttemptToken,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostV1AgentClaimsByClaimAttemptTokenCompleteMutationResult = NonNullable<Awaited<ReturnType<typeof postV1AgentClaimsByClaimAttemptTokenComplete>>>
-    export type PostV1AgentClaimsByClaimAttemptTokenCompleteMutationBody = BodyType<NonReadonly<CompleteClaimRequestBody>>
-    export type PostV1AgentClaimsByClaimAttemptTokenCompleteMutationError = ErrorType<ErrorModel>
-
-    /**
- * @summary Post v1 agent claims by claim attempt token complete
- */
-export const usePostV1AgentClaimsByClaimAttemptTokenComplete = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AgentClaimsByClaimAttemptTokenComplete>>, TError,{claimAttemptToken: string;data: BodyType<NonReadonly<CompleteClaimRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postV1AgentClaimsByClaimAttemptTokenComplete>>,
-        TError,
-        {claimAttemptToken: string;data: BodyType<NonReadonly<CompleteClaimRequestBody>>},
-        TContext
-      > => {
-
-      const mutationOptions = getPostV1AgentClaimsByClaimAttemptTokenCompleteMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    
-/**
- * @summary Get v1 auth API keys
- */
-export type getV1AuthApiKeysResponse200 = {
-  data: ListAPIKeysResponseBody
-  status: 200
-}
-
-export type getV1AuthApiKeysResponseDefault = {
-  data: ErrorModel
-  status: Exclude<HTTPStatusCodes, 200>
-}
-    
-export type getV1AuthApiKeysResponseSuccess = (getV1AuthApiKeysResponse200) & {
-  headers: Headers;
-};
-export type getV1AuthApiKeysResponseError = (getV1AuthApiKeysResponseDefault) & {
-  headers: Headers;
-};
-
-export type getV1AuthApiKeysResponse = (getV1AuthApiKeysResponseSuccess | getV1AuthApiKeysResponseError)
-
-export const getGetV1AuthApiKeysUrl = () => {
-
-
-  
-
-  return `/v1/auth/api-keys`
-}
-
-export const getV1AuthApiKeys = async ( options?: RequestInit): Promise<getV1AuthApiKeysResponse> => {
-  
-  return customFetch<getV1AuthApiKeysResponse>(getGetV1AuthApiKeysUrl(),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-
-
-export const getGetV1AuthApiKeysQueryKey = () => {
-    return [
-    `/v1/auth/api-keys`
-    ] as const;
-    }
-
-    
-export const getGetV1AuthApiKeysQueryOptions = <TData = Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError = ErrorType<ErrorModel>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetV1AuthApiKeysQueryKey();
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1AuthApiKeys>>> = ({ signal }) => getV1AuthApiKeys({ signal, ...requestOptions });
-
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetV1AuthApiKeysQueryResult = NonNullable<Awaited<ReturnType<typeof getV1AuthApiKeys>>>
-export type GetV1AuthApiKeysQueryError = ErrorType<ErrorModel>
-
-
-export function useGetV1AuthApiKeys<TData = Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError = ErrorType<ErrorModel>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getV1AuthApiKeys>>,
-          TError,
-          Awaited<ReturnType<typeof getV1AuthApiKeys>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetV1AuthApiKeys<TData = Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError = ErrorType<ErrorModel>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getV1AuthApiKeys>>,
-          TError,
-          Awaited<ReturnType<typeof getV1AuthApiKeys>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetV1AuthApiKeys<TData = Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError = ErrorType<ErrorModel>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get v1 auth API keys
- */
-
-export function useGetV1AuthApiKeys<TData = Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError = ErrorType<ErrorModel>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AuthApiKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetV1AuthApiKeysQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
-
-
-
-
-
-/**
- * @summary Post v1 auth API keys
- */
-export type postV1AuthApiKeysResponse200 = {
-  data: CreateAPIKeyResponseBody
-  status: 200
-}
-
-export type postV1AuthApiKeysResponseDefault = {
-  data: ErrorModel
-  status: Exclude<HTTPStatusCodes, 200>
-}
-    
-export type postV1AuthApiKeysResponseSuccess = (postV1AuthApiKeysResponse200) & {
-  headers: Headers;
-};
-export type postV1AuthApiKeysResponseError = (postV1AuthApiKeysResponseDefault) & {
-  headers: Headers;
-};
-
-export type postV1AuthApiKeysResponse = (postV1AuthApiKeysResponseSuccess | postV1AuthApiKeysResponseError)
-
-export const getPostV1AuthApiKeysUrl = () => {
-
-
-  
-
-  return `/v1/auth/api-keys`
-}
-
-export const postV1AuthApiKeys = async (aPIKeyRequestBody: NonReadonly<APIKeyRequestBody>, options?: RequestInit): Promise<postV1AuthApiKeysResponse> => {
-  
-  return customFetch<postV1AuthApiKeysResponse>(getPostV1AuthApiKeysUrl(),
-  {      
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      aPIKeyRequestBody,)
-  }
-);}
-
-
-
-
-export const getPostV1AuthApiKeysMutationOptions = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthApiKeys>>, TError,{data: BodyType<NonReadonly<APIKeyRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof postV1AuthApiKeys>>, TError,{data: BodyType<NonReadonly<APIKeyRequestBody>>}, TContext> => {
-
-const mutationKey = ['postV1AuthApiKeys'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1AuthApiKeys>>, {data: BodyType<NonReadonly<APIKeyRequestBody>>}> = (props) => {
-          const {data} = props ?? {};
-
-          return  postV1AuthApiKeys(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostV1AuthApiKeysMutationResult = NonNullable<Awaited<ReturnType<typeof postV1AuthApiKeys>>>
-    export type PostV1AuthApiKeysMutationBody = BodyType<NonReadonly<APIKeyRequestBody>>
-    export type PostV1AuthApiKeysMutationError = ErrorType<ErrorModel>
-
-    /**
- * @summary Post v1 auth API keys
- */
-export const usePostV1AuthApiKeys = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthApiKeys>>, TError,{data: BodyType<NonReadonly<APIKeyRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postV1AuthApiKeys>>,
-        TError,
-        {data: BodyType<NonReadonly<APIKeyRequestBody>>},
-        TContext
-      > => {
-
-      const mutationOptions = getPostV1AuthApiKeysMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    
-/**
- * @summary Delete v1 auth API keys by API key ID
- */
-export type deleteV1AuthApiKeysByApiKeyIdResponse200 = {
-  data: DeleteAPIKeyOutputBody
-  status: 200
-}
-
-export type deleteV1AuthApiKeysByApiKeyIdResponseDefault = {
-  data: ErrorModel
-  status: Exclude<HTTPStatusCodes, 200>
-}
-    
-export type deleteV1AuthApiKeysByApiKeyIdResponseSuccess = (deleteV1AuthApiKeysByApiKeyIdResponse200) & {
-  headers: Headers;
-};
-export type deleteV1AuthApiKeysByApiKeyIdResponseError = (deleteV1AuthApiKeysByApiKeyIdResponseDefault) & {
-  headers: Headers;
-};
-
-export type deleteV1AuthApiKeysByApiKeyIdResponse = (deleteV1AuthApiKeysByApiKeyIdResponseSuccess | deleteV1AuthApiKeysByApiKeyIdResponseError)
-
-export const getDeleteV1AuthApiKeysByApiKeyIdUrl = (apiKeyId: string,) => {
-
-
-  
-
-  return `/v1/auth/api-keys/${apiKeyId}`
-}
-
-export const deleteV1AuthApiKeysByApiKeyId = async (apiKeyId: string, options?: RequestInit): Promise<deleteV1AuthApiKeysByApiKeyIdResponse> => {
-  
-  return customFetch<deleteV1AuthApiKeysByApiKeyIdResponse>(getDeleteV1AuthApiKeysByApiKeyIdUrl(apiKeyId),
-  {      
-    ...options,
-    method: 'DELETE'
-    
-    
-  }
-);}
-
-
-
-
-export const getDeleteV1AuthApiKeysByApiKeyIdMutationOptions = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1AuthApiKeysByApiKeyId>>, TError,{apiKeyId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteV1AuthApiKeysByApiKeyId>>, TError,{apiKeyId: string}, TContext> => {
-
-const mutationKey = ['deleteV1AuthApiKeysByApiKeyId'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1AuthApiKeysByApiKeyId>>, {apiKeyId: string}> = (props) => {
-          const {apiKeyId} = props ?? {};
-
-          return  deleteV1AuthApiKeysByApiKeyId(apiKeyId,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type DeleteV1AuthApiKeysByApiKeyIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1AuthApiKeysByApiKeyId>>>
-    
-    export type DeleteV1AuthApiKeysByApiKeyIdMutationError = ErrorType<ErrorModel>
-
-    /**
- * @summary Delete v1 auth API keys by API key ID
- */
-export const useDeleteV1AuthApiKeysByApiKeyId = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1AuthApiKeysByApiKeyId>>, TError,{apiKeyId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteV1AuthApiKeysByApiKeyId>>,
-        TError,
-        {apiKeyId: string},
-        TContext
-      > => {
-
-      const mutationOptions = getDeleteV1AuthApiKeysByApiKeyIdMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    
-/**
- * @summary Patch v1 auth API keys by API key ID
- */
-export type patchV1AuthApiKeysByApiKeyIdResponse200 = {
-  data: APIKeyResponseBody
-  status: 200
-}
-
-export type patchV1AuthApiKeysByApiKeyIdResponseDefault = {
-  data: ErrorModel
-  status: Exclude<HTTPStatusCodes, 200>
-}
-    
-export type patchV1AuthApiKeysByApiKeyIdResponseSuccess = (patchV1AuthApiKeysByApiKeyIdResponse200) & {
-  headers: Headers;
-};
-export type patchV1AuthApiKeysByApiKeyIdResponseError = (patchV1AuthApiKeysByApiKeyIdResponseDefault) & {
-  headers: Headers;
-};
-
-export type patchV1AuthApiKeysByApiKeyIdResponse = (patchV1AuthApiKeysByApiKeyIdResponseSuccess | patchV1AuthApiKeysByApiKeyIdResponseError)
-
-export const getPatchV1AuthApiKeysByApiKeyIdUrl = (apiKeyId: string,) => {
-
-
-  
-
-  return `/v1/auth/api-keys/${apiKeyId}`
-}
-
-export const patchV1AuthApiKeysByApiKeyId = async (apiKeyId: string,
-    aPIKeyRequestBody: NonReadonly<APIKeyRequestBody>, options?: RequestInit): Promise<patchV1AuthApiKeysByApiKeyIdResponse> => {
-  
-  return customFetch<patchV1AuthApiKeysByApiKeyIdResponse>(getPatchV1AuthApiKeysByApiKeyIdUrl(apiKeyId),
-  {      
-    ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      aPIKeyRequestBody,)
-  }
-);}
-
-
-
-
-export const getPatchV1AuthApiKeysByApiKeyIdMutationOptions = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchV1AuthApiKeysByApiKeyId>>, TError,{apiKeyId: string;data: BodyType<NonReadonly<APIKeyRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof patchV1AuthApiKeysByApiKeyId>>, TError,{apiKeyId: string;data: BodyType<NonReadonly<APIKeyRequestBody>>}, TContext> => {
-
-const mutationKey = ['patchV1AuthApiKeysByApiKeyId'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchV1AuthApiKeysByApiKeyId>>, {apiKeyId: string;data: BodyType<NonReadonly<APIKeyRequestBody>>}> = (props) => {
-          const {apiKeyId,data} = props ?? {};
-
-          return  patchV1AuthApiKeysByApiKeyId(apiKeyId,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PatchV1AuthApiKeysByApiKeyIdMutationResult = NonNullable<Awaited<ReturnType<typeof patchV1AuthApiKeysByApiKeyId>>>
-    export type PatchV1AuthApiKeysByApiKeyIdMutationBody = BodyType<NonReadonly<APIKeyRequestBody>>
-    export type PatchV1AuthApiKeysByApiKeyIdMutationError = ErrorType<ErrorModel>
-
-    /**
- * @summary Patch v1 auth API keys by API key ID
- */
-export const usePatchV1AuthApiKeysByApiKeyId = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchV1AuthApiKeysByApiKeyId>>, TError,{apiKeyId: string;data: BodyType<NonReadonly<APIKeyRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof patchV1AuthApiKeysByApiKeyId>>,
-        TError,
-        {apiKeyId: string;data: BodyType<NonReadonly<APIKeyRequestBody>>},
-        TContext
-      > => {
-
-      const mutationOptions = getPatchV1AuthApiKeysByApiKeyIdMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    
 export type postV1AuthAppleMobileResponse200 = {
   data: AppleMobileSignInResponseBody
   status: 200
@@ -7426,6 +6819,628 @@ export const usePostV1MeSignInMethodsByProviderConnect = <TError = ErrorType<Err
       > => {
 
       const mutationOptions = getPostV1MeSignInMethodsByProviderConnectMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Get v1 oauth authorization requests by request ID
+ */
+export type getV1OauthAuthorizationRequestsByRequestIdResponse200 = {
+  data: AuthorizationRequestResponseBody
+  status: 200
+}
+
+export type getV1OauthAuthorizationRequestsByRequestIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1OauthAuthorizationRequestsByRequestIdResponseSuccess = (getV1OauthAuthorizationRequestsByRequestIdResponse200) & {
+  headers: Headers;
+};
+export type getV1OauthAuthorizationRequestsByRequestIdResponseError = (getV1OauthAuthorizationRequestsByRequestIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1OauthAuthorizationRequestsByRequestIdResponse = (getV1OauthAuthorizationRequestsByRequestIdResponseSuccess | getV1OauthAuthorizationRequestsByRequestIdResponseError)
+
+export const getGetV1OauthAuthorizationRequestsByRequestIdUrl = (requestId: string,) => {
+
+
+  
+
+  return `/v1/oauth/authorization-requests/${requestId}`
+}
+
+export const getV1OauthAuthorizationRequestsByRequestId = async (requestId: string, options?: RequestInit): Promise<getV1OauthAuthorizationRequestsByRequestIdResponse> => {
+  
+  return customFetch<getV1OauthAuthorizationRequestsByRequestIdResponse>(getGetV1OauthAuthorizationRequestsByRequestIdUrl(requestId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1OauthAuthorizationRequestsByRequestIdQueryKey = (requestId?: string,) => {
+    return [
+    `/v1/oauth/authorization-requests/${requestId}`
+    ] as const;
+    }
+
+    
+export const getGetV1OauthAuthorizationRequestsByRequestIdQueryOptions = <TData = Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError = ErrorType<ErrorModel>>(requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1OauthAuthorizationRequestsByRequestIdQueryKey(requestId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>> = ({ signal }) => getV1OauthAuthorizationRequestsByRequestId(requestId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(requestId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1OauthAuthorizationRequestsByRequestIdQueryResult = NonNullable<Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>>
+export type GetV1OauthAuthorizationRequestsByRequestIdQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1OauthAuthorizationRequestsByRequestId<TData = Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError = ErrorType<ErrorModel>>(
+ requestId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>,
+          TError,
+          Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1OauthAuthorizationRequestsByRequestId<TData = Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError = ErrorType<ErrorModel>>(
+ requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>,
+          TError,
+          Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1OauthAuthorizationRequestsByRequestId<TData = Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError = ErrorType<ErrorModel>>(
+ requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 oauth authorization requests by request ID
+ */
+
+export function useGetV1OauthAuthorizationRequestsByRequestId<TData = Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError = ErrorType<ErrorModel>>(
+ requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthAuthorizationRequestsByRequestId>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1OauthAuthorizationRequestsByRequestIdQueryOptions(requestId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+/**
+ * @summary Post v1 oauth authorization requests by request ID decision
+ */
+export type postV1OauthAuthorizationRequestsByRequestIdDecisionResponse200 = {
+  data: DecideAuthorizationResponseBody
+  status: 200
+}
+
+export type postV1OauthAuthorizationRequestsByRequestIdDecisionResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type postV1OauthAuthorizationRequestsByRequestIdDecisionResponseSuccess = (postV1OauthAuthorizationRequestsByRequestIdDecisionResponse200) & {
+  headers: Headers;
+};
+export type postV1OauthAuthorizationRequestsByRequestIdDecisionResponseError = (postV1OauthAuthorizationRequestsByRequestIdDecisionResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1OauthAuthorizationRequestsByRequestIdDecisionResponse = (postV1OauthAuthorizationRequestsByRequestIdDecisionResponseSuccess | postV1OauthAuthorizationRequestsByRequestIdDecisionResponseError)
+
+export const getPostV1OauthAuthorizationRequestsByRequestIdDecisionUrl = (requestId: string,) => {
+
+
+  
+
+  return `/v1/oauth/authorization-requests/${requestId}/decision`
+}
+
+export const postV1OauthAuthorizationRequestsByRequestIdDecision = async (requestId: string,
+    decideAuthorizationRequestBody: NonReadonly<DecideAuthorizationRequestBody>, options?: RequestInit): Promise<postV1OauthAuthorizationRequestsByRequestIdDecisionResponse> => {
+  
+  return customFetch<postV1OauthAuthorizationRequestsByRequestIdDecisionResponse>(getPostV1OauthAuthorizationRequestsByRequestIdDecisionUrl(requestId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      decideAuthorizationRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1OauthAuthorizationRequestsByRequestIdDecisionMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1OauthAuthorizationRequestsByRequestIdDecision>>, TError,{requestId: string;data: BodyType<NonReadonly<DecideAuthorizationRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1OauthAuthorizationRequestsByRequestIdDecision>>, TError,{requestId: string;data: BodyType<NonReadonly<DecideAuthorizationRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1OauthAuthorizationRequestsByRequestIdDecision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1OauthAuthorizationRequestsByRequestIdDecision>>, {requestId: string;data: BodyType<NonReadonly<DecideAuthorizationRequestBody>>}> = (props) => {
+          const {requestId,data} = props ?? {};
+
+          return  postV1OauthAuthorizationRequestsByRequestIdDecision(requestId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1OauthAuthorizationRequestsByRequestIdDecisionMutationResult = NonNullable<Awaited<ReturnType<typeof postV1OauthAuthorizationRequestsByRequestIdDecision>>>
+    export type PostV1OauthAuthorizationRequestsByRequestIdDecisionMutationBody = BodyType<NonReadonly<DecideAuthorizationRequestBody>>
+    export type PostV1OauthAuthorizationRequestsByRequestIdDecisionMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 oauth authorization requests by request ID decision
+ */
+export const usePostV1OauthAuthorizationRequestsByRequestIdDecision = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1OauthAuthorizationRequestsByRequestIdDecision>>, TError,{requestId: string;data: BodyType<NonReadonly<DecideAuthorizationRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1OauthAuthorizationRequestsByRequestIdDecision>>,
+        TError,
+        {requestId: string;data: BodyType<NonReadonly<DecideAuthorizationRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1OauthAuthorizationRequestsByRequestIdDecisionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary List v1 oauth connections
+ */
+export type listV1OauthConnectionsResponse200 = {
+  data: ListV1OauthConnections200
+  status: 200
+}
+
+export type listV1OauthConnectionsResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type listV1OauthConnectionsResponseSuccess = (listV1OauthConnectionsResponse200) & {
+  headers: Headers;
+};
+export type listV1OauthConnectionsResponseError = (listV1OauthConnectionsResponseDefault) & {
+  headers: Headers;
+};
+
+export type listV1OauthConnectionsResponse = (listV1OauthConnectionsResponseSuccess | listV1OauthConnectionsResponseError)
+
+export const getListV1OauthConnectionsUrl = () => {
+
+
+  
+
+  return `/v1/oauth/connections`
+}
+
+export const listV1OauthConnections = async ( options?: RequestInit): Promise<listV1OauthConnectionsResponse> => {
+  
+  return customFetch<listV1OauthConnectionsResponse>(getListV1OauthConnectionsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListV1OauthConnectionsQueryKey = () => {
+    return [
+    `/v1/oauth/connections`
+    ] as const;
+    }
+
+    
+export const getListV1OauthConnectionsQueryOptions = <TData = Awaited<ReturnType<typeof listV1OauthConnections>>, TError = ErrorType<ErrorModel>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listV1OauthConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListV1OauthConnectionsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listV1OauthConnections>>> = ({ signal }) => listV1OauthConnections({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listV1OauthConnections>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListV1OauthConnectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listV1OauthConnections>>>
+export type ListV1OauthConnectionsQueryError = ErrorType<ErrorModel>
+
+
+export function useListV1OauthConnections<TData = Awaited<ReturnType<typeof listV1OauthConnections>>, TError = ErrorType<ErrorModel>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listV1OauthConnections>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listV1OauthConnections>>,
+          TError,
+          Awaited<ReturnType<typeof listV1OauthConnections>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListV1OauthConnections<TData = Awaited<ReturnType<typeof listV1OauthConnections>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listV1OauthConnections>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listV1OauthConnections>>,
+          TError,
+          Awaited<ReturnType<typeof listV1OauthConnections>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListV1OauthConnections<TData = Awaited<ReturnType<typeof listV1OauthConnections>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listV1OauthConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List v1 oauth connections
+ */
+
+export function useListV1OauthConnections<TData = Awaited<ReturnType<typeof listV1OauthConnections>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listV1OauthConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListV1OauthConnectionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+export type deleteV1OauthConnectionsConnectionIdResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteV1OauthConnectionsConnectionIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type deleteV1OauthConnectionsConnectionIdResponseSuccess = (deleteV1OauthConnectionsConnectionIdResponse204) & {
+  headers: Headers;
+};
+export type deleteV1OauthConnectionsConnectionIdResponseError = (deleteV1OauthConnectionsConnectionIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1OauthConnectionsConnectionIdResponse = (deleteV1OauthConnectionsConnectionIdResponseSuccess | deleteV1OauthConnectionsConnectionIdResponseError)
+
+export const getDeleteV1OauthConnectionsConnectionIdUrl = (connectionId: string,) => {
+
+
+  
+
+  return `/v1/oauth/connections/${connectionId}`
+}
+
+export const deleteV1OauthConnectionsConnectionId = async (connectionId: string, options?: RequestInit): Promise<deleteV1OauthConnectionsConnectionIdResponse> => {
+  
+  return customFetch<deleteV1OauthConnectionsConnectionIdResponse>(getDeleteV1OauthConnectionsConnectionIdUrl(connectionId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getDeleteV1OauthConnectionsConnectionIdMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1OauthConnectionsConnectionId>>, TError,{connectionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1OauthConnectionsConnectionId>>, TError,{connectionId: string}, TContext> => {
+
+const mutationKey = ['deleteV1OauthConnectionsConnectionId'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1OauthConnectionsConnectionId>>, {connectionId: string}> = (props) => {
+          const {connectionId} = props ?? {};
+
+          return  deleteV1OauthConnectionsConnectionId(connectionId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1OauthConnectionsConnectionIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1OauthConnectionsConnectionId>>>
+    
+    export type DeleteV1OauthConnectionsConnectionIdMutationError = ErrorType<ErrorModel>
+
+    export const useDeleteV1OauthConnectionsConnectionId = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1OauthConnectionsConnectionId>>, TError,{connectionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1OauthConnectionsConnectionId>>,
+        TError,
+        {connectionId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteV1OauthConnectionsConnectionIdMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Get v1 oauth device requests by user code
+ */
+export type getV1OauthDeviceRequestsByUserCodeResponse200 = {
+  data: DeviceRequestResponseBody
+  status: 200
+}
+
+export type getV1OauthDeviceRequestsByUserCodeResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1OauthDeviceRequestsByUserCodeResponseSuccess = (getV1OauthDeviceRequestsByUserCodeResponse200) & {
+  headers: Headers;
+};
+export type getV1OauthDeviceRequestsByUserCodeResponseError = (getV1OauthDeviceRequestsByUserCodeResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1OauthDeviceRequestsByUserCodeResponse = (getV1OauthDeviceRequestsByUserCodeResponseSuccess | getV1OauthDeviceRequestsByUserCodeResponseError)
+
+export const getGetV1OauthDeviceRequestsByUserCodeUrl = (userCode: string,) => {
+
+
+  
+
+  return `/v1/oauth/device-requests/${userCode}`
+}
+
+export const getV1OauthDeviceRequestsByUserCode = async (userCode: string, options?: RequestInit): Promise<getV1OauthDeviceRequestsByUserCodeResponse> => {
+  
+  return customFetch<getV1OauthDeviceRequestsByUserCodeResponse>(getGetV1OauthDeviceRequestsByUserCodeUrl(userCode),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1OauthDeviceRequestsByUserCodeQueryKey = (userCode?: string,) => {
+    return [
+    `/v1/oauth/device-requests/${userCode}`
+    ] as const;
+    }
+
+    
+export const getGetV1OauthDeviceRequestsByUserCodeQueryOptions = <TData = Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError = ErrorType<ErrorModel>>(userCode: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1OauthDeviceRequestsByUserCodeQueryKey(userCode);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>> = ({ signal }) => getV1OauthDeviceRequestsByUserCode(userCode, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(userCode), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1OauthDeviceRequestsByUserCodeQueryResult = NonNullable<Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>>
+export type GetV1OauthDeviceRequestsByUserCodeQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1OauthDeviceRequestsByUserCode<TData = Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError = ErrorType<ErrorModel>>(
+ userCode: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>,
+          TError,
+          Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1OauthDeviceRequestsByUserCode<TData = Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError = ErrorType<ErrorModel>>(
+ userCode: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>,
+          TError,
+          Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1OauthDeviceRequestsByUserCode<TData = Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError = ErrorType<ErrorModel>>(
+ userCode: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 oauth device requests by user code
+ */
+
+export function useGetV1OauthDeviceRequestsByUserCode<TData = Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError = ErrorType<ErrorModel>>(
+ userCode: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1OauthDeviceRequestsByUserCode>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1OauthDeviceRequestsByUserCodeQueryOptions(userCode,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+export type postV1OauthDeviceRequestsUserCodeDecisionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1OauthDeviceRequestsUserCodeDecisionResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type postV1OauthDeviceRequestsUserCodeDecisionResponseSuccess = (postV1OauthDeviceRequestsUserCodeDecisionResponse204) & {
+  headers: Headers;
+};
+export type postV1OauthDeviceRequestsUserCodeDecisionResponseError = (postV1OauthDeviceRequestsUserCodeDecisionResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1OauthDeviceRequestsUserCodeDecisionResponse = (postV1OauthDeviceRequestsUserCodeDecisionResponseSuccess | postV1OauthDeviceRequestsUserCodeDecisionResponseError)
+
+export const getPostV1OauthDeviceRequestsUserCodeDecisionUrl = (userCode: string,) => {
+
+
+  
+
+  return `/v1/oauth/device-requests/${userCode}/decision`
+}
+
+export const postV1OauthDeviceRequestsUserCodeDecision = async (userCode: string,
+    decideDeviceRequestBody: NonReadonly<DecideDeviceRequestBody>, options?: RequestInit): Promise<postV1OauthDeviceRequestsUserCodeDecisionResponse> => {
+  
+  return customFetch<postV1OauthDeviceRequestsUserCodeDecisionResponse>(getPostV1OauthDeviceRequestsUserCodeDecisionUrl(userCode),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      decideDeviceRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1OauthDeviceRequestsUserCodeDecisionMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1OauthDeviceRequestsUserCodeDecision>>, TError,{userCode: string;data: BodyType<NonReadonly<DecideDeviceRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1OauthDeviceRequestsUserCodeDecision>>, TError,{userCode: string;data: BodyType<NonReadonly<DecideDeviceRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1OauthDeviceRequestsUserCodeDecision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1OauthDeviceRequestsUserCodeDecision>>, {userCode: string;data: BodyType<NonReadonly<DecideDeviceRequestBody>>}> = (props) => {
+          const {userCode,data} = props ?? {};
+
+          return  postV1OauthDeviceRequestsUserCodeDecision(userCode,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1OauthDeviceRequestsUserCodeDecisionMutationResult = NonNullable<Awaited<ReturnType<typeof postV1OauthDeviceRequestsUserCodeDecision>>>
+    export type PostV1OauthDeviceRequestsUserCodeDecisionMutationBody = BodyType<NonReadonly<DecideDeviceRequestBody>>
+    export type PostV1OauthDeviceRequestsUserCodeDecisionMutationError = ErrorType<ErrorModel>
+
+    export const usePostV1OauthDeviceRequestsUserCodeDecision = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1OauthDeviceRequestsUserCodeDecision>>, TError,{userCode: string;data: BodyType<NonReadonly<DecideDeviceRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1OauthDeviceRequestsUserCodeDecision>>,
+        TError,
+        {userCode: string;data: BodyType<NonReadonly<DecideDeviceRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1OauthDeviceRequestsUserCodeDecisionMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

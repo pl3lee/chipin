@@ -5,9 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface CompleteClaimResponseBody {
+export interface DecideDeviceRequestBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  registration_id: string;
-  status: string;
+  approve: boolean;
 }
