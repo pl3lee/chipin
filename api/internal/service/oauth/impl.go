@@ -385,7 +385,7 @@ func (s *OAuthServiceImpl) ExchangeAuthorizationCode(ctx context.Context, input 
 	now := s.now()
 	if !code.IsActive(now) {
 		if code.UsedAt != nil && code.GrantID != nil {
-			s.revokeGrant(ctx, *code.GrantID)
+			_ = s.revokeGrant(ctx, *code.GrantID)
 		}
 
 		return TokenOutput{}, fmt.Errorf("exchange authorization code: %w", domainoauth.ErrInvalidGrant)
@@ -414,10 +414,15 @@ func (s *OAuthServiceImpl) ExchangeAuthorizationCode(ctx context.Context, input 
 		Grant:  grant,
 		Issue:  domainoauth.TokenIssue{Access: tokens.access, Refresh: tokens.refresh},
 	}); redeemErr != nil {
-		if errors.Is(redeemErr, domainoauth.ErrInvalidGrant) {
-			if stored, reloadErr := s.codes.GetAuthorizationCodeByHash(ctx, domainoauth.Hash(strings.TrimSpace(input.Code))); reloadErr == nil && stored.GrantID != nil {
-				s.revokeGrant(ctx, *stored.GrantID)
-			}
+		if !errors.Is(redeemErr, domainoauth.ErrInvalidGrant) {
+			// The transaction rolled back, so the code is still redeemable:
+			// this is a server failure, not a reason for the client to restart.
+			return TokenOutput{}, fmt.Errorf("redeem authorization code: %w", redeemErr)
+		}
+		// Only a lost conditional update is a replay. The code records the
+		// winner's grant, so reload it and revoke that one.
+		if stored, reloadErr := s.codes.GetAuthorizationCodeByHash(ctx, domainoauth.Hash(strings.TrimSpace(input.Code))); reloadErr == nil && stored.GrantID != nil {
+			_ = s.revokeGrant(ctx, *stored.GrantID)
 		}
 
 		return TokenOutput{}, fmt.Errorf("redeem authorization code: %w", domainoauth.ErrInvalidGrant)
@@ -447,7 +452,7 @@ func (s *OAuthServiceImpl) Refresh(ctx context.Context, input RefreshInput) (Tok
 
 	now := s.now()
 	if stored.WasRotated() || stored.RevokedAt != nil {
-		s.revokeGrant(ctx, stored.GrantID)
+		_ = s.revokeGrant(ctx, stored.GrantID)
 
 		return TokenOutput{}, fmt.Errorf("refresh a rotated token: %w", domainoauth.ErrInvalidGrant)
 	}
@@ -494,7 +499,7 @@ func (s *OAuthServiceImpl) Refresh(ctx context.Context, input RefreshInput) (Tok
 		// winner's pair. Any other failure rolled the transaction back and left
 		// the presented token usable, so it must not end the grant.
 		if errors.Is(rotateErr, domainoauth.ErrInvalidGrant) {
-			s.revokeGrant(ctx, stored.GrantID)
+			_ = s.revokeGrant(ctx, stored.GrantID)
 		}
 
 		return TokenOutput{}, fmt.Errorf("rotate refresh token: %w", rotateErr)
@@ -511,22 +516,35 @@ func (s *OAuthServiceImpl) Revoke(ctx context.Context, tokenValue string) error 
 		return nil
 	}
 
+	var grantID uuid.UUID
 	switch {
 	case domainoauth.IsAccessToken(raw):
 		stored, err := s.tokens.GetAccessTokenByHash(ctx, domainoauth.Hash(raw))
 		if err != nil {
-			return nil
+			// An unknown token is nothing to revoke; any other lookup failure
+			// must reach the client so it can retry.
+			if errors.Is(err, domainoauth.ErrInvalidToken) {
+				return nil
+			}
+
+			return fmt.Errorf("revoke access token: %w", err)
 		}
-		s.revokeGrant(ctx, stored.GrantID)
+		grantID = stored.GrantID
 	case domainoauth.IsRefreshToken(raw):
 		stored, err := s.tokens.GetRefreshTokenByHash(ctx, domainoauth.Hash(raw))
 		if err != nil {
-			return nil
+			if errors.Is(err, domainoauth.ErrInvalidGrant) {
+				return nil
+			}
+
+			return fmt.Errorf("revoke refresh token: %w", err)
 		}
-		s.revokeGrant(ctx, stored.GrantID)
+		grantID = stored.GrantID
+	default:
+		return nil
 	}
 
-	return nil
+	return s.revokeGrant(ctx, grantID)
 }
 
 type StartDeviceAuthorizationInput struct {
@@ -708,6 +726,12 @@ func (s *OAuthServiceImpl) ExchangeDeviceCode(ctx context.Context, input Exchang
 		Grant:      grant,
 		Issue:      domainoauth.TokenIssue{Access: tokens.access, Refresh: tokens.refresh},
 	}); consumeErr != nil {
+		if !errors.Is(consumeErr, domainoauth.ErrInvalidGrant) {
+			// The transaction rolled back, so the device code is still
+			// redeemable: this is a server failure, not a lost poll.
+			return TokenOutput{}, fmt.Errorf("consume device authorization: %w", consumeErr)
+		}
+
 		return TokenOutput{}, fmt.Errorf("consume device authorization: %w", domainoauth.ErrInvalidGrant)
 	}
 
@@ -844,12 +868,16 @@ func (s *OAuthServiceImpl) tokenOutput(tokens issuedTokens, scopes domainoauth.S
 
 // revokeGrant ends a grant and its tokens. A failure keeps the original error
 // the caller reports; the grant is already unusable on a revoked-grant read.
-func (s *OAuthServiceImpl) revokeGrant(ctx context.Context, grantID uuid.UUID) {
+func (s *OAuthServiceImpl) revokeGrant(ctx context.Context, grantID uuid.UUID) error {
 	now := s.now()
 	if err := s.grants.RevokeGrant(ctx, grantID, now); err != nil {
-		return
+		return fmt.Errorf("revoke oauth grant: %w", err)
 	}
-	_ = s.grants.RevokeGrantTokens(ctx, grantID, now)
+	if err := s.grants.RevokeGrantTokens(ctx, grantID, now); err != nil {
+		return fmt.Errorf("revoke oauth grant tokens: %w", err)
+	}
+
+	return nil
 }
 
 // pendingDevice finds a device request the person can still decide.

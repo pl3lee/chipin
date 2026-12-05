@@ -592,3 +592,91 @@ func TestRefreshKeepsTheGrantWhenTheRotationFailsForAnotherReason(t *testing.T) 
 	h.grants.AssertNotCalled(t, "RevokeGrant", mock.Anything, mock.Anything, mock.Anything)
 	h.grants.AssertNotCalled(t, "RevokeGrantTokens", mock.Anything, mock.Anything, mock.Anything)
 }
+
+func TestRevokeReportsAStoreFailureSoTheClientCanRetry(t *testing.T) {
+	t.Parallel()
+
+	t.Run("lookup failure", func(t *testing.T) {
+		t.Parallel()
+
+		h := newHarness(t)
+		h.tokens.On("GetAccessTokenByHash", mock.Anything, mock.Anything).
+			Return(domainoauth.AccessToken{}, errors.New("connection reset by peer"))
+
+		err := h.service.Revoke(context.Background(), accessRaw)
+		require.Error(t, err)
+		require.NotErrorIs(t, err, domainoauth.ErrInvalidToken)
+	})
+
+	t.Run("revoke failure", func(t *testing.T) {
+		t.Parallel()
+
+		h := newHarness(t)
+		grant := activeGrant(t, domainoauth.ScopeRead)
+		h.tokens.On("GetAccessTokenByHash", mock.Anything, mock.Anything).
+			Return(domainoauth.AccessToken{ID: uuid.New(), GrantID: grant.ID}, nil)
+		h.grants.On("RevokeGrant", mock.Anything, grant.ID, mock.Anything).
+			Return(errors.New("connection reset by peer"))
+
+		require.Error(t, h.service.Revoke(context.Background(), accessRaw))
+	})
+}
+
+func TestTokenGrantsReportAConsumptionFailureAsAServerFailure(t *testing.T) {
+	t.Parallel()
+
+	// The transaction rolled back, so the secret is still redeemable: the client
+	// must retry the same exchange, not start over.
+	t.Run("authorization code", func(t *testing.T) {
+		t.Parallel()
+
+		h := newHarness(t)
+		client := registeredClient(t, "https://claude.ai/callback")
+		h.codes.On("GetAuthorizationCodeByHash", mock.Anything, mock.Anything).
+			Return(activeAuthorizationCode(client), nil)
+		h.codes.On("RedeemAuthorizationCode", mock.Anything, mock.Anything).
+			Return(errors.New("connection reset by peer"))
+
+		_, err := h.service.ExchangeAuthorizationCode(context.Background(), ExchangeAuthorizationCodeInput{
+			Code:         codeRaw,
+			ClientID:     client.ID,
+			RedirectURI:  client.RedirectURIs[0],
+			CodeVerifier: codeVerifier,
+		})
+		require.Error(t, err)
+		require.NotErrorIs(t, err, domainoauth.ErrInvalidGrant)
+		h.grants.AssertNotCalled(t, "RevokeGrant", mock.Anything, mock.Anything, mock.Anything)
+		h.codes.AssertNumberOfCalls(t, "GetAuthorizationCodeByHash", 1)
+	})
+
+	t.Run("device code", func(t *testing.T) {
+		t.Parallel()
+
+		h := newHarness(t)
+		client := registeredClient(t, "https://claude.ai/callback")
+		now := time.Now().UTC()
+		approver := uuid.New()
+		approvedAt := now
+		h.devices.On("GetDeviceAuthorizationByDeviceCodeHash", mock.Anything, mock.Anything).
+			Return(domainoauth.DeviceAuthorization{
+				ID:         uuid.New(),
+				ClientID:   client.ID,
+				UserCode:   "ABCD-EFGH",
+				Scopes:     domainoauth.NewScopeSet(domainoauth.ScopeRead),
+				ExpiresAt:  now.Add(time.Hour),
+				CreatedAt:  now,
+				UserID:     &approver,
+				ApprovedAt: &approvedAt,
+			}, nil)
+		h.devices.On("ConsumeDeviceAuthorization", mock.Anything, mock.Anything).
+			Return(errors.New("connection reset by peer"))
+
+		_, err := h.service.ExchangeDeviceCode(context.Background(), ExchangeDeviceCodeInput{
+			DeviceCode: "device-code-raw",
+			ClientID:   client.ID,
+		})
+		require.Error(t, err)
+		require.NotErrorIs(t, err, domainoauth.ErrInvalidGrant)
+		h.grants.AssertNotCalled(t, "RevokeGrant", mock.Anything, mock.Anything, mock.Anything)
+	})
+}
