@@ -19,6 +19,8 @@ type TokenIssue struct {
 type RotateRefreshTokenInput struct {
 	Current RefreshToken
 	Issue   TokenIssue
+	// Scopes narrows the grant in the same write; nil leaves it as it is.
+	Scopes *ScopeSet
 }
 
 // DecideAuthorizationRequestInput consumes one consent request and, on

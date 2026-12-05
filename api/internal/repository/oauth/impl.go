@@ -121,22 +121,6 @@ func (r *RepositoryImpl) TouchGrantLastUsed(ctx context.Context, input domainoau
 	return nil
 }
 
-func (r *RepositoryImpl) UpdateGrantScope(ctx context.Context, input domainoauth.Grant) (domainoauth.Grant, error) {
-	row, err := r.queries.UpdateOAuthGrantScope(ctx, sqlc.UpdateOAuthGrantScopeParams{
-		ID:    pgtypeUUID(input.ID),
-		Scope: input.Scopes.String(),
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domainoauth.Grant{}, fmt.Errorf("narrow oauth grant scope: %w", domainoauth.ErrGrantNotFound)
-		}
-
-		return domainoauth.Grant{}, fmt.Errorf("narrow oauth grant scope: %w", err)
-	}
-
-	return toDomainGrant(row), nil
-}
-
 func (r *RepositoryImpl) RevokeGrantForUser(ctx context.Context, input domainoauth.Grant) (domainoauth.Grant, error) {
 	if input.RevokedAt == nil {
 		return domainoauth.Grant{}, fmt.Errorf("revoke oauth grant: %w", domainoauth.ErrGrantNotFound)
@@ -228,13 +212,19 @@ func (r *RepositoryImpl) GetRefreshTokenByHash(ctx context.Context, tokenHash st
 // would leave the client with no pair, and its retry would revoke the grant.
 func (r *RepositoryImpl) RotateRefreshToken(ctx context.Context, input domainoauth.RotateRefreshTokenInput) error {
 	return r.inTx(ctx, "rotate oauth refresh token", func(queries *sqlc.Queries) error {
-		if _, err := rotateRefreshToken(ctx, queries, input.Current); err != nil {
+		rotated, err := rotateRefreshToken(ctx, queries, input.Current)
+		if err != nil {
 			return err
+		}
+		if input.Scopes != nil {
+			if _, err := updateGrantScope(ctx, queries, domainoauth.Grant{ID: rotated.GrantID, Scopes: *input.Scopes}); err != nil {
+				return err
+			}
 		}
 		if _, err := createAccessToken(ctx, queries, input.Issue.Access); err != nil {
 			return err
 		}
-		_, err := createRefreshToken(ctx, queries, input.Issue.Refresh)
+		_, err = createRefreshToken(ctx, queries, input.Issue.Refresh)
 
 		return err
 	})
@@ -500,6 +490,22 @@ func createRefreshToken(ctx context.Context, queries *sqlc.Queries, input domain
 	}
 
 	return toDomainRefreshToken(row), nil
+}
+
+func updateGrantScope(ctx context.Context, queries *sqlc.Queries, input domainoauth.Grant) (domainoauth.Grant, error) {
+	row, err := queries.UpdateOAuthGrantScope(ctx, sqlc.UpdateOAuthGrantScopeParams{
+		ID:    pgtypeUUID(input.ID),
+		Scope: input.Scopes.String(),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainoauth.Grant{}, fmt.Errorf("narrow oauth grant scope: %w", domainoauth.ErrGrantNotFound)
+		}
+
+		return domainoauth.Grant{}, fmt.Errorf("narrow oauth grant scope: %w", err)
+	}
+
+	return toDomainGrant(row), nil
 }
 
 func rotateRefreshToken(ctx context.Context, queries *sqlc.Queries, input domainoauth.RefreshToken) (domainoauth.RefreshToken, error) {

@@ -249,3 +249,84 @@ func TestDecideAuthorizationRequestLeavesTheRequestPendingWhenTheCodeInsertFails
 	_, err = queries.GetOAuthAuthorizationCodeByHash(ctx, "retry-code")
 	require.NoError(t, err)
 }
+
+// A narrowing refresh commits the narrower scope with the rotation and the new
+// pair. A failing insert must leave the grant as wide as it was, or the client
+// loses scope it never gave up while getting an error.
+func TestRotateRefreshTokenLeavesTheGrantScopeUnchangedWhenTheInsertFails(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	pool := testpostgres.NewPool(t)
+	queries := sqlc.New(pool)
+	repository := oauthrepo.NewOAuthRepository(queries, repositorydb.NewPgxTransactor(pool))
+	now := time.Now().UTC()
+
+	userID := createUser(t, queries, now)
+	client := createClient(t, repository, now)
+	grant, err := repository.CreateGrant(ctx, domainoauth.Grant{
+		ID:        newID(),
+		UserID:    userID,
+		ClientID:  client.ID,
+		Scopes:    domainoauth.NewScopeSet(domainoauth.ScopeRead, domainoauth.ScopeWrite),
+		CreatedAt: now,
+	})
+	require.NoError(t, err)
+
+	current, err := repository.CreateRefreshToken(ctx, domainoauth.RefreshToken{
+		ID:        newID(),
+		GrantID:   grant.ID,
+		TokenHash: "wide-refresh",
+		CreatedAt: now,
+		ExpiresAt: now.Add(time.Hour),
+	})
+	require.NoError(t, err)
+
+	// An access token row that already exists makes the insert after the
+	// rotation and the narrowing fail.
+	takenID := newID()
+	_, err = repository.CreateAccessToken(ctx, domainoauth.AccessToken{
+		ID:        takenID,
+		GrantID:   grant.ID,
+		TokenHash: "taken-access",
+		CreatedAt: now,
+		ExpiresAt: now.Add(time.Hour),
+	})
+	require.NoError(t, err)
+
+	narrowed := domainoauth.NewScopeSet(domainoauth.ScopeRead)
+	rotatedAt := now
+	rotate := func(accessID uuid.UUID, scopes *domainoauth.ScopeSet) error {
+		return repository.RotateRefreshToken(ctx, domainoauth.RotateRefreshTokenInput{
+			Current: domainoauth.RefreshToken{ID: current.ID, RotatedAt: &rotatedAt},
+			Scopes:  scopes,
+			Issue: domainoauth.TokenIssue{
+				Access: domainoauth.AccessToken{
+					ID:        accessID,
+					GrantID:   grant.ID,
+					TokenHash: "new-access",
+					CreatedAt: now,
+					ExpiresAt: now.Add(time.Hour),
+				},
+				Refresh: domainoauth.RefreshToken{
+					ID:        newID(),
+					GrantID:   grant.ID,
+					TokenHash: "new-refresh",
+					CreatedAt: now,
+					ExpiresAt: now.Add(time.Hour),
+				},
+			},
+		})
+	}
+	require.Error(t, rotate(takenID, &narrowed))
+
+	stored, err := repository.GetGrant(ctx, grant.ID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"api.read", "api.write"}, stored.Scopes.List(), "the failed insert must not narrow the grant")
+
+	// The retry rotates, narrows and issues the pair in one write.
+	require.NoError(t, rotate(newID(), &narrowed))
+	stored, err = repository.GetGrant(ctx, grant.ID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"api.read"}, stored.Scopes.List())
+}

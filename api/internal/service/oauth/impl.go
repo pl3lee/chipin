@@ -468,19 +468,18 @@ func (s *OAuthServiceImpl) Refresh(ctx context.Context, input RefreshInput) (Tok
 		return TokenOutput{}, fmt.Errorf("refresh a token of another grant: %w", domainoauth.ErrInvalidGrant)
 	}
 
+	var narrowed *domainoauth.ScopeSet
 	if rawScope := strings.TrimSpace(input.Scope); rawScope != "" {
-		narrowed, scopeErr := domainoauth.ParseScopes(rawScope)
+		scopes, scopeErr := domainoauth.ParseScopes(rawScope)
 		if scopeErr != nil {
 			return TokenOutput{}, scopeErr
 		}
-		if !narrowed.IsSubsetOf(grant.Scopes) {
+		if !scopes.IsSubsetOf(grant.Scopes) {
 			return TokenOutput{}, fmt.Errorf("widen scope on refresh: %w", domainoauth.ErrInvalidScope)
 		}
-		if narrowed != grant.Scopes {
-			grant, err = s.grants.UpdateGrantScope(ctx, domainoauth.Grant{ID: grant.ID, Scopes: narrowed})
-			if err != nil {
-				return TokenOutput{}, err
-			}
+		if scopes != grant.Scopes {
+			narrowed = &scopes
+			grant.Scopes = scopes
 		}
 	}
 
@@ -488,11 +487,13 @@ func (s *OAuthServiceImpl) Refresh(ctx context.Context, input RefreshInput) (Tok
 	if err != nil {
 		return TokenOutput{}, err
 	}
-	// The rotation and the new pair commit together: a failed insert leaves the
-	// presented token usable instead of stranding the client with no pair.
+	// The rotation, the narrowed scope and the new pair commit together: a
+	// failed insert leaves the grant's scope and the presented token as they
+	// were, instead of stranding the client with neither a pair nor its scope.
 	if rotateErr := s.tokens.RotateRefreshToken(ctx, domainoauth.RotateRefreshTokenInput{
 		Current: domainoauth.RefreshToken{ID: stored.ID, RotatedAt: &now},
 		Issue:   domainoauth.TokenIssue{Access: tokens.access, Refresh: tokens.refresh},
+		Scopes:  narrowed,
 	}); rotateErr != nil {
 		// Only a lost conditional update means the token came back twice, and a
 		// token presented twice is a leak: revoke the grant, which also ends the

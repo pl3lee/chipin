@@ -17,7 +17,6 @@ type ClientRepository interface {
 type GrantRepository interface {
 	GetGrant(ctx context.Context, grantID uuid.UUID) (domainoauth.Grant, error)
 	ListGrantsByUser(ctx context.Context, userID uuid.UUID) ([]domainoauth.Grant, error)
-	UpdateGrantScope(ctx context.Context, input domainoauth.Grant) (domainoauth.Grant, error)
 	TouchGrantLastUsed(ctx context.Context, input domainoauth.Grant) error
 	RevokeGrantForUser(ctx context.Context, input domainoauth.Grant) (domainoauth.Grant, error)
 	RevokeGrant(ctx context.Context, grantID uuid.UUID, revokedAt time.Time) error

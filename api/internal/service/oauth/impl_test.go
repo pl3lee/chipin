@@ -280,22 +280,19 @@ func TestRefreshNarrowsTheScopeOfTheGrant(t *testing.T) {
 	h.tokens.On("GetRefreshTokenByHash", mock.Anything, domainoauth.Hash(refreshRaw)).Return(stored, nil)
 	h.grants.On("GetGrant", mock.Anything, grant.ID).Return(grant, nil)
 
-	var narrowed domainoauth.Grant
-	h.grants.On("UpdateGrantScope", mock.Anything, mock.Anything).
-		Return(func(_ context.Context, input domainoauth.Grant) (domainoauth.Grant, error) {
-			narrowed = input
-			updated := grant
-			updated.Scopes = input.Scopes
+	var rotated domainoauth.RotateRefreshTokenInput
+	h.tokens.On("RotateRefreshToken", mock.Anything, mock.Anything).
+		Return(func(_ context.Context, input domainoauth.RotateRefreshTokenInput) error {
+			rotated = input
 
-			return updated, nil
-		}, nil)
-	h.tokens.On("RotateRefreshToken", mock.Anything, mock.Anything).Return(nil)
+			return nil
+		})
 
 	out, err := h.service.Refresh(context.Background(), RefreshInput{RefreshToken: refreshRaw, ClientID: grant.ClientID, Scope: "api.read"})
 	require.NoError(t, err)
 
-	require.Equal(t, grant.ID, narrowed.ID)
-	require.Equal(t, []string{"api.read"}, narrowed.Scopes.List())
+	require.NotNil(t, rotated.Scopes, "the narrowing must commit with the rotation")
+	require.Equal(t, []string{"api.read"}, rotated.Scopes.List())
 	require.Equal(t, []string{"api.read"}, out.Scopes.List())
 	require.True(t, domainoauth.IsAccessToken(out.AccessToken))
 	require.True(t, domainoauth.IsRefreshToken(out.RefreshToken))
