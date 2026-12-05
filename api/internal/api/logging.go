@@ -306,7 +306,8 @@ func isSensitiveLogKey(key string) bool {
 		"code",
 		"usercode",
 		"state",
-		"returnto":
+		"returnto",
+		"redirectto":
 		return true
 	default:
 		return false

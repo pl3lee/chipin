@@ -635,3 +635,33 @@ func (h *captureHandler) Records() []capturedRecord {
 	copy(records, h.records)
 	return records
 }
+
+func TestRequestLoggingMiddlewareRedactsTheConsentRedirect(t *testing.T) {
+	handler := newCaptureHandler()
+
+	previousDefault := slog.Default()
+	slog.SetDefault(slog.New(handler))
+	t.Cleanup(func() {
+		slog.SetDefault(previousDefault)
+	})
+
+	router := chi.NewRouter()
+	router.Use(requestLoggingMiddleware)
+	router.Post("/v1/oauth/authorization-requests/{requestId}/decision", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"redirect_to":"https://claude.ai/callback?code=secret-code&state=secret-state"}`))
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/oauth/authorization-requests/0195df03-b401-7000-8000-000000000001/decision",
+		strings.NewReader(`{"approve":true}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(httptest.NewRecorder(), req)
+
+	records := handler.Records()
+	require.Len(t, records, 1)
+
+	require.Empty(t, cmp.Diff(map[string]any{
+		"redirect_to": redactedLogValue,
+	}, records[0].Attrs["response_body"]))
+}

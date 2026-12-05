@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -429,9 +430,11 @@ func TestClientForIDFetchesAndCachesAMetadataDocument(t *testing.T) {
 }
 
 const (
-	challenge  = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
-	accessRaw  = domainoauth.AccessTokenPrefix + "access"
-	refreshRaw = domainoauth.RefreshTokenPrefix + "refresh"
+	challenge    = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+	codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+	codeRaw      = "authorization-code-raw"
+	accessRaw    = domainoauth.AccessTokenPrefix + "access"
+	refreshRaw   = domainoauth.RefreshTokenPrefix + "refresh"
 )
 
 func activeGrant(t *testing.T, scopes ...domainoauth.Scope) domainoauth.Grant {
@@ -454,4 +457,132 @@ func activeRefreshToken(grantID uuid.UUID) domainoauth.RefreshToken {
 		CreatedAt: time.Now().UTC(),
 		ExpiresAt: time.Now().UTC().Add(time.Hour),
 	}
+}
+
+func activeAuthorizationCode(client domainoauth.Client) domainoauth.AuthorizationCode {
+	now := time.Now().UTC()
+
+	return domainoauth.AuthorizationCode{
+		ID:            uuid.New(),
+		UserID:        uuid.New(),
+		ClientID:      client.ID,
+		RedirectURI:   client.RedirectURIs[0],
+		CodeChallenge: challenge,
+		Scopes:        domainoauth.NewScopeSet(domainoauth.ScopeRead, domainoauth.ScopeWrite),
+		ExpiresAt:     now.Add(domainoauth.AuthorizationCodeTTL),
+		CreatedAt:     now,
+	}
+}
+
+func TestExchangeAuthorizationCodeRevokesTheGrantOfACodeUsedTwice(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	client := registeredClient(t, "https://claude.ai/callback")
+	code := activeAuthorizationCode(client)
+
+	// A concurrent exchange won the conditional update and recorded its grant.
+	usedAt := time.Now().UTC()
+	winnerGrantID := uuid.New()
+	replayed := code
+	replayed.UsedAt = &usedAt
+	replayed.GrantID = &winnerGrantID
+
+	h.codes.On("GetAuthorizationCodeByHash", mock.Anything, mock.Anything).Return(code, nil).Once()
+	h.codes.On("GetAuthorizationCodeByHash", mock.Anything, mock.Anything).Return(replayed, nil).Once()
+
+	var loserGrantID uuid.UUID
+	h.grants.On("CreateGrant", mock.Anything, mock.Anything).
+		Return(func(_ context.Context, input domainoauth.Grant) (domainoauth.Grant, error) {
+			loserGrantID = input.ID
+
+			return input, nil
+		}, nil)
+	h.codes.On("MarkAuthorizationCodeUsed", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(domainoauth.AuthorizationCode{}, fmt.Errorf("mark authorization code used: %w", domainoauth.ErrInvalidGrant))
+	h.grants.On("RevokeGrant", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+	h.grants.On("RevokeGrantTokens", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+
+	_, err := h.service.ExchangeAuthorizationCode(context.Background(), ExchangeAuthorizationCodeInput{
+		Code:         codeRaw,
+		ClientID:     client.ID,
+		RedirectURI:  client.RedirectURIs[0],
+		CodeVerifier: codeVerifier,
+	})
+	require.ErrorIs(t, err, domainoauth.ErrInvalidGrant)
+	require.NotEqual(t, uuid.Nil, loserGrantID, "the losing exchange still created a grant")
+	h.grants.AssertCalled(t, "RevokeGrant", mock.Anything, loserGrantID, mock.Anything)
+	h.grants.AssertCalled(t, "RevokeGrant", mock.Anything, winnerGrantID, mock.Anything)
+	h.tokens.AssertNotCalled(t, "CreateAccessToken", mock.Anything, mock.Anything)
+}
+
+func TestRefreshOfALostRotationRevokesTheGrant(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	grant := activeGrant(t, domainoauth.ScopeRead)
+	stored := activeRefreshToken(grant.ID)
+	h.tokens.On("GetRefreshTokenByHash", mock.Anything, mock.Anything).Return(stored, nil)
+	h.grants.On("GetGrant", mock.Anything, grant.ID).Return(grant, nil)
+	h.tokens.On("RotateRefreshToken", mock.Anything, mock.Anything).
+		Return(domainoauth.RefreshToken{}, fmt.Errorf("rotate oauth refresh token: %w", domainoauth.ErrInvalidGrant))
+	h.grants.On("RevokeGrant", mock.Anything, grant.ID, mock.Anything).Return(nil)
+	h.grants.On("RevokeGrantTokens", mock.Anything, grant.ID, mock.Anything).Return(nil)
+
+	_, err := h.service.Refresh(context.Background(), RefreshInput{RefreshToken: refreshRaw, ClientID: grant.ClientID})
+	require.ErrorIs(t, err, domainoauth.ErrInvalidGrant)
+	h.grants.AssertCalled(t, "RevokeGrant", mock.Anything, grant.ID, mock.Anything)
+	h.grants.AssertCalled(t, "RevokeGrantTokens", mock.Anything, grant.ID, mock.Anything)
+	h.tokens.AssertNotCalled(t, "CreateAccessToken", mock.Anything, mock.Anything)
+}
+
+func TestTokenEndpointsRefuseAForeignResourceBeforeReadingTheSecret(t *testing.T) {
+	t.Parallel()
+
+	const foreign = "https://other.example"
+
+	t.Run("authorization code", func(t *testing.T) {
+		t.Parallel()
+
+		h := newHarness(t)
+		client := registeredClient(t, "https://claude.ai/callback")
+
+		_, err := h.service.ExchangeAuthorizationCode(context.Background(), ExchangeAuthorizationCodeInput{
+			Code:         codeRaw,
+			ClientID:     client.ID,
+			RedirectURI:  client.RedirectURIs[0],
+			CodeVerifier: codeVerifier,
+			Resource:     foreign,
+		})
+		require.ErrorIs(t, err, domainoauth.ErrInvalidTarget)
+		h.codes.AssertNotCalled(t, "GetAuthorizationCodeByHash", mock.Anything, mock.Anything)
+	})
+
+	t.Run("refresh token", func(t *testing.T) {
+		t.Parallel()
+
+		h := newHarness(t)
+
+		_, err := h.service.Refresh(context.Background(), RefreshInput{
+			RefreshToken: refreshRaw,
+			ClientID:     domainoauth.ClientIDPrefix + "abc",
+			Resource:     foreign,
+		})
+		require.ErrorIs(t, err, domainoauth.ErrInvalidTarget)
+		h.tokens.AssertNotCalled(t, "GetRefreshTokenByHash", mock.Anything, mock.Anything)
+	})
+
+	t.Run("device code", func(t *testing.T) {
+		t.Parallel()
+
+		h := newHarness(t)
+
+		_, err := h.service.ExchangeDeviceCode(context.Background(), ExchangeDeviceCodeInput{
+			DeviceCode: "device-code-raw",
+			ClientID:   domainoauth.ClientIDPrefix + "abc",
+			Resource:   foreign,
+		})
+		require.ErrorIs(t, err, domainoauth.ErrInvalidTarget)
+		h.devices.AssertNotCalled(t, "GetDeviceAuthorizationByDeviceCodeHash", mock.Anything, mock.Anything)
+	})
 }

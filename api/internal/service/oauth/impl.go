@@ -360,11 +360,18 @@ type ExchangeAuthorizationCodeInput struct {
 	ClientID     string
 	RedirectURI  string
 	CodeVerifier string
+	Resource     string
 }
 
 // ExchangeAuthorizationCode redeems an approval for a token pair. A code that
 // comes back a second time revokes the grant it produced.
 func (s *OAuthServiceImpl) ExchangeAuthorizationCode(ctx context.Context, input ExchangeAuthorizationCodeInput) (TokenOutput, error) {
+	// A target the request names is refused before the code is looked at, so a
+	// refused request cannot consume it.
+	if err := s.validateResource(input.Resource); err != nil {
+		return TokenOutput{}, err
+	}
+
 	code, err := s.codes.GetAuthorizationCodeByHash(ctx, domainoauth.Hash(strings.TrimSpace(input.Code)))
 	if err != nil {
 		return TokenOutput{}, err
@@ -394,6 +401,15 @@ func (s *OAuthServiceImpl) ExchangeAuthorizationCode(ctx context.Context, input 
 	}
 	if _, err := s.codes.MarkAuthorizationCodeUsed(ctx, code.ID, grant.ID, now); err != nil {
 		s.revokeGrant(ctx, grant.ID)
+		// Two exchanges can pass the read above at once. Only one wins the
+		// conditional update and records its grant on the code, so a lost race
+		// reloads the code and revokes that grant too: a replayed code must
+		// never leave a live grant behind.
+		if errors.Is(err, domainoauth.ErrInvalidGrant) {
+			if stored, reloadErr := s.codes.GetAuthorizationCodeByHash(ctx, domainoauth.Hash(strings.TrimSpace(input.Code))); reloadErr == nil && stored.GrantID != nil {
+				s.revokeGrant(ctx, *stored.GrantID)
+			}
+		}
 
 		return TokenOutput{}, fmt.Errorf("redeem authorization code: %w", domainoauth.ErrInvalidGrant)
 	}
@@ -405,11 +421,16 @@ type RefreshInput struct {
 	RefreshToken string
 	ClientID     string
 	Scope        string
+	Resource     string
 }
 
 // Refresh rotates a refresh token. Presenting one that was already rotated is
 // treated as a leaked token: the whole grant is revoked.
 func (s *OAuthServiceImpl) Refresh(ctx context.Context, input RefreshInput) (TokenOutput, error) {
+	if err := s.validateResource(input.Resource); err != nil {
+		return TokenOutput{}, err
+	}
+
 	stored, err := s.tokens.GetRefreshTokenByHash(ctx, domainoauth.Hash(strings.TrimSpace(input.RefreshToken)))
 	if err != nil {
 		return TokenOutput{}, err
@@ -451,6 +472,10 @@ func (s *OAuthServiceImpl) Refresh(ctx context.Context, input RefreshInput) (Tok
 
 	rotated, err := s.tokens.RotateRefreshToken(ctx, domainoauth.RefreshToken{ID: stored.ID, RotatedAt: &now})
 	if err != nil {
+		// The rotation is a conditional update, so a concurrent refresh can win
+		// it after this request read the token. Both exchanges share the grant,
+		// so revoking it here also ends the winner's pair: a token presented
+		// twice is a leak, not a race to tolerate.
 		s.revokeGrant(ctx, stored.GrantID)
 
 		return TokenOutput{}, fmt.Errorf("rotate refresh token: %w", err)
@@ -619,11 +644,16 @@ func (s *OAuthServiceImpl) DecideDevice(ctx context.Context, input DecideDeviceI
 type ExchangeDeviceCodeInput struct {
 	DeviceCode string
 	ClientID   string
+	Resource   string
 }
 
 // ExchangeDeviceCode answers a poll: pending, slow down, refused, expired or a
 // fresh token pair.
 func (s *OAuthServiceImpl) ExchangeDeviceCode(ctx context.Context, input ExchangeDeviceCodeInput) (TokenOutput, error) {
+	if err := s.validateResource(input.Resource); err != nil {
+		return TokenOutput{}, err
+	}
+
 	device, err := s.devices.GetDeviceAuthorizationByDeviceCodeHash(ctx, domainoauth.Hash(strings.TrimSpace(input.DeviceCode)))
 	if err != nil {
 		return TokenOutput{}, err

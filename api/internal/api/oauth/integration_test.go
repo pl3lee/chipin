@@ -351,6 +351,36 @@ func TestOAuthAuthorizationCodeIsSingleUse(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, resp3.StatusCode)
 }
 
+func TestOAuthTokenRefusesAForeignResourceWithoutConsumingTheCode(t *testing.T) {
+	t.Parallel()
+
+	server := apitest.NewServer(t)
+	client := server.NewAuthenticatedClient(t, "alex@example.com", "Alex Rivera")
+	registered := registerClient(t, server, testClientName, []string{testRedirectURI})
+
+	resp := server.RequestRaw(t, noRedirectClient(), http.MethodGet, authorizeURL(registered.ClientID, testRedirectURI, "state-1"), nil)
+	require.Equal(t, http.StatusFound, resp.StatusCode)
+	require.NoError(t, resp.Body.Close())
+	decided := decide(t, client, requestIDFrom(t, resp.Header.Get("Location")), true)
+	code := codeFromRedirect(t, decided.RedirectTo)
+
+	refused, _, failure := tokenRequest(t, server, url.Values{
+		"grant_type":    {"authorization_code"},
+		"code":          {code},
+		"client_id":     {registered.ClientID},
+		"redirect_uri":  {testRedirectURI},
+		"code_verifier": {testVerifier},
+		"resource":      {"https://other.example"},
+	})
+	require.Equal(t, http.StatusBadRequest, refused.StatusCode)
+	require.Equal(t, "invalid_target", failure.Error)
+
+	// A refused target is checked before the code is read, so the approval is
+	// still good for a request that names this server.
+	tokens := exchangeCode(t, server, registered, code)
+	require.True(t, strings.HasPrefix(tokens.AccessToken, domainoauth.AccessTokenPrefix))
+}
+
 func TestOAuthDeviceFlowApprovesAPollingClient(t *testing.T) {
 	t.Parallel()
 

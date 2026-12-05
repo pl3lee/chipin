@@ -218,6 +218,7 @@ func (h AgentHandler) exchangeCode(w http.ResponseWriter, r *http.Request) {
 		ClientID:     clientID,
 		RedirectURI:  redirectURI,
 		CodeVerifier: verifier,
+		Resource:     r.PostForm.Get("resource"),
 	})
 	if err != nil {
 		writeTokenError(w, r, err)
@@ -239,6 +240,7 @@ func (h AgentHandler) refresh(w http.ResponseWriter, r *http.Request) {
 		RefreshToken: refreshToken,
 		ClientID:     clientID,
 		Scope:        r.PostForm.Get("scope"),
+		Resource:     r.PostForm.Get("resource"),
 	})
 	if err != nil {
 		writeTokenError(w, r, err)
@@ -259,6 +261,7 @@ func (h AgentHandler) exchangeDeviceCode(w http.ResponseWriter, r *http.Request)
 	tokens, err := h.service.ExchangeDeviceCode(r.Context(), oauthservice.ExchangeDeviceCodeInput{
 		DeviceCode: deviceCode,
 		ClientID:   clientID,
+		Resource:   r.PostForm.Get("resource"),
 	})
 	if err != nil {
 		writeTokenError(w, r, err)
