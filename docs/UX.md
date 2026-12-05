@@ -58,7 +58,7 @@ Desktop (≥ 1024px): left sidebar 248px, content max width 880px (a single read
 
 Sidebar, top to bottom: ChipIn wordmark; **Add expense** button (shortcut `N`); nav: Home,
 Activity (unread count), Friends, Search; **Groups** heading with the group names (no balance
-dots) and "New group"; bottom: account menu (settings, agents & API keys, import/export, theme,
+dots) and "New group"; bottom: account menu (settings, connected agents, import/export, theme,
 sign out). Friends are not listed one by one in the sidebar.
 
 Mobile (< 768px): no hamburger needed for primary navigation; bottom tab bar with Home, Groups,
@@ -144,8 +144,8 @@ A person who followed a group invite link meets **About you** only on the app, t
 screen — the group is why they are there, and the invite stays with the flow until that screen
 opens, so an app killed on **About you** picks it up again. On web the join page stays open while
 the flow is unfinished, because the link has to work before anything is filled in: joining shows the
-group, and the flow opens on the next page of `/app` and returns there. The agent claim page and
-the App Review sign-in never ask for the flow, because they do not read the signed-in app; an
+group, and the flow opens on the next page of `/app` and returns there. The agent consent and device
+pages and the App Review sign-in never ask for the flow, because they do not read the signed-in app; an
 account the server creates for App Review is finished at creation, and a provider's return goes to
 the page that asked for it, where the flow opens only for a person who has not finished it. Asking
 for notification permission is not part of it.
@@ -265,9 +265,7 @@ partial payments allowed), currency, date, note; "Record payment" creates it. Al
 
 ### Settings `/app/settings`
 
-Tabs: Profile (name, default currency), Agents & API keys (agent connections with last used and
-revoke; create key; copy-paste MCP config snippets for Claude Code / Claude Desktop / Cursor using
-`https://<host>/mcp`; link to `/auth.md`), Import & export (Splitwise CSV import per group, full
+Tabs: Profile (name, default currency), Agents (see "Connected agents" below), Import & export (Splitwise CSV import per group, full
 CSV export), Recurring (list schedules, stop). Under the tabs, below a hairline, the same three
 policy links as the landing footer.
 
@@ -315,8 +313,8 @@ It says what happens in plain sentences, no legal paragraph:
   and comments keep their history, and the people you shared them with keep the same balances."
 - "You stay in shared groups as **Deleted user**. Someone you owe can still record a payment to
   settle up."
-- "Groups nobody else ever shared are deleted with their expenses. Your API keys, agent
-  connections and recurring expenses are removed, and you are signed out everywhere."
+- "Groups nobody else ever shared are deleted with their expenses. Your connected agents
+  and recurring expenses are removed, and you are signed out everywhere."
 - "You cannot undo this. You can sign up again later with the same account, and you start
   fresh."
 
@@ -348,10 +346,43 @@ deleted for you. Linked from the landing page footer.
 Group preview card; if signed out → sign in then return. If the group has name-only
 placeholders: "Are you one of these people?" choice list + "No, I'm new". Then lands on the group.
 
-### Agent claim `/claim`
+### Connected agents (Settings → Agents, web and mobile)
 
-Enter the six-digit code, see what the agent will be able to do,
-confirm.
+- **Connect an agent**: the MCP endpoint `https://<host>/mcp` with a copy button, and copy-paste
+  snippets for Claude Code (`claude mcp add --transport http chipin https://<host>/mcp`), Claude
+  Desktop and Cursor. No key, token or header appears in any snippet: the agent opens the sign-in
+  itself. One line under them: "Agents without a browser show a code. Enter it under **Approve a
+  device**." plus a link to `/auth.md` for agent authors.
+- **Approve a device**: a button. Web opens `/device`; mobile opens a native sheet (below).
+- **Connected agents**: one row per connection (spec: `GET /v1/oauth/connections`): the client
+  name, its host as a muted line, "Can read" or "Can read and change", "Connected <date>" and
+  "Last used <relative time>" (or "Not used yet"), and **Disconnect**, which confirms ("<name> loses
+  access at once.") and removes the row. Empty state: "No agents connected yet."
+
+On mobile the tab is a stack screen "Agents" in Settings with the same three sections, built from
+native rows; the copy buttons copy, and a share action shares the endpoint.
+
+### Agent consent `/authorize` (web only)
+
+Reached from `GET /oauth2/authorize`. Signed out → sign in, then return to the same request. A
+centred card: the client name large, its host muted under it with "Not verified by ChipIn", then
+"wants to use your ChipIn account" and the access list ("See your groups, friends, expenses and
+balances" for `api.read`; "Add and change expenses, payments and groups" for `api.write`), the
+signed-in email ("Signed in as …"), and **Allow** (primary) / **Deny**. Either button disables both
+and navigates to the returned `redirect_to`. `?error=…` or a missing or expired request shows a
+plain explanation ("This sign-in link has expired. Start again from your agent.") with no buttons
+except a link to the app. Mobile never shows consent: the agent's browser opens the web page.
+
+### Approve a device `/device` (web) and sheet (mobile)
+
+A code field (`XXXX-XXXX`, uppercase, the dash inserted as you type, prefilled from `?user_code=`)
+and **Continue**. Then the same card as consent (client name, host, "Not verified by ChipIn",
+access list) with **Allow** / **Deny**, then a result: "<name> is connected. You can go back to
+it." or "Access denied." A wrong or expired code shows "That code is wrong or expired. Check
+the code your agent shows." under the field. Web: signed out → sign in, then return with the code.
+Mobile: a sheet from Settings → Agents with the same steps, the code field with a keyboard that
+types capitals, and a **Scan QR code** action that reads a `…/device?user_code=…` URL with the
+camera and fills the code.
 
 ## Connect screen (mobile)
 

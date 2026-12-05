@@ -113,9 +113,16 @@ A record of something that happened (expense added, edited, deleted, restored, c
 recorded, member joined, reminder sent). Recipients see it in their feed; unread items form the
 notification badge. Activities record whether an agent acted.
 
-**Agent Registration**:
-The auth.md flow where an agent registers with the person's email and receives its own API key
-once the person confirms a six-digit code. The key works for the REST API and for MCP.
+**OAuth Client**:
+A program that acts for a person through the API or MCP, such as an MCP client or a script. It
+registers itself (dynamic registration) or is named by the URL of its metadata document. ChipIn
+never verifies who wrote it, so screens show its name and host as unverified.
 
 **Agent Connection**:
-An API key issued to an agent through agent registration, shown with its last use and revocable.
+One approval a person gave an OAuth Client: the client, the scopes, and the access and refresh
+tokens issued from it (a grant). It shows its last use and the person can disconnect it, which
+ends its tokens at once. A request made with its token is an agent request.
+
+**Device Code**:
+The short code (`XXXX-XXXX`) an OAuth Client without a browser shows; the person enters it on the
+web `/device` page or in the mobile app to approve that client.

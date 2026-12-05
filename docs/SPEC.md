@@ -28,7 +28,7 @@ This file is the contract between the API, the web app and the MCP server. The s
   or it links to a person whose stored identity is authoritative for the same address (an
   Apple-only member), the sign-in carries a current group invite token, or the email or its domain
   is in `SIGNUP_ALLOWED_EMAILS`. Otherwise the sign-in fails with `signup_closed`.
-  `LOCAL_AUTH_BYPASS` is unaffected. Agent registration never creates a person, so it needs no
+  `LOCAL_AUTH_BYPASS` is unaffected. Agent authorization never creates a person, so it needs no
   rule of its own.
 - Sign in with Apple is a second way in, when the server has Apple credentials. An Apple
   identity is keyed by Apple's `sub` claim, so a returning person always lands on their own
@@ -65,7 +65,7 @@ else therefore stays exactly as it was, and the other side can still settle it b
 payment with the deleted person as the sender or receiver.
 
 Removed: name ("Deleted user"), email, avatar, every sign-in identity, default currency,
-sessions, API keys, agent registrations, activity read state, and the recurring schedules the
+sessions, OAuth grants and their tokens, activity read state, and the recurring schedules the
 person owns. Because the identities are gone, the same provider account that signs up again
 becomes a new person with a new id, and a placeholder email can no longer claim the deleted row.
 
@@ -75,7 +75,7 @@ assignee, payment or conversion party, or commenter on a record in it. Every oth
 the person in it as Deleted user, so a member who settled up and left keeps their history and
 balances.
 
-A deleted person cannot sign in (no session or API key authenticates: 401), cannot be added to a new
+A deleted person cannot sign in (no session or OAuth token authenticates: 401), cannot be added to a new
 expense, group, invite or friendship (422), cannot be claimed as a placeholder, and is left out of
 `GET /v1/people`. Their identities went with the account, so the provider account they used can be
 connected to another person afterwards; the refusal below only covers the identity rows the server
@@ -209,8 +209,8 @@ whose balance the conversion changed; their `expense_id` is the conversion's pri
 and their payload carries the target `currency` (with the converted `total_minor` moved into it for
 `currency_converted`). For reminders, the reminded person. The actor is a recipient with
 `read_at` set.
-`via_agent` is true when the request authenticated with an API key issued through agent
-registration or any API key (both are non-browser).
+`via_agent` is true when the request authenticated with an OAuth access token (see "Agent
+authorization (OAuth 2.1)").
 
 ## Product analytics and error tracking
 
@@ -250,13 +250,11 @@ id; the privacy policy at `/privacy` and `docs/store-privacy.md` say the same.
 
 ## REST API
 
-Auth, API keys and agent registration:
+Auth and agent authorization:
 `GET /healthz`, `GET /v1/auth/google/start`, `GET /v1/auth/google/callback`,
 `GET /v1/auth/apple/start`, `POST /v1/auth/apple/callback`, `POST /v1/auth/apple/mobile`,
-`POST /v1/auth/review/session`, `POST /v1/auth/logout`, API keys under `/v1/auth/api-keys`,
-agent registration
-(`/auth.md`, `/.well-known/*`, `/agent/identity`, `/agent/identity/claim`, `/oauth2/token`,
-`/oauth2/revoke`). API key prefix `cik_`.
+`POST /v1/auth/review/session`, `POST /v1/auth/logout`, and the OAuth 2.1 routes under
+"Agent authorization (OAuth 2.1)" (`/.well-known/oauth-*`, `/auth.md`, `/oauth2/*`, `/v1/oauth/*`).
 
 ### Server information
 
@@ -350,10 +348,10 @@ with one, a malformed address or a hash below cost 12 the API refuses to start.
   here, so a client needs no onboarding-specific write for them.
 - `POST /v1/me/onboarding/complete` → 204. Marks the flow finished and answers 204 again on a
   second call: the first completion's timestamp is kept, so the flag cannot flip back. A session
-  or an API key may call it, like `PATCH /v1/me`; a deleted or unknown person gets 401
+  or an OAuth access token may call it, like `PATCH /v1/me`; a deleted or unknown person gets 401
   `invalid_session`.
 - `DELETE /v1/me` `{ confirm: "DELETE" }` → 204. Deletes the signed-in person's account as
-  described under Deleted persons. Browser session only: an API key or agent token gets 403
+  described under Deleted persons. Browser session only: an OAuth access token gets 403
   `session_required`, and any body without `confirm: "DELETE"` gets 422 `invalid_confirm`. The web
   app clears its session cookie and the mobile app clears its stored token after the 204. There is
   no rate limit.
@@ -361,7 +359,7 @@ with one, a malformed address or a hash below cost 12 the API refuses to start.
 ### Sign-in methods
 
 A person who signed in with one provider adds another from Settings, and takes one away while
-another remains. Every route here needs a browser session: an API key or an agent token gets 403
+another remains. Every route here needs a browser session: an OAuth access token gets 403
 `session_required`, because these change how the account is taken over. The App Review person gets
 403 `not_available` on all of them, and the review identity is never a method.
 
@@ -635,12 +633,154 @@ subject_person: Person | null }, my_effect_minor, created_at, read }`.
   participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. All rows
   in one transaction; one `expense_created` activity summarising the import.
 
+## Agent authorization (OAuth 2.1)
+
+Agents (MCP clients, scripts, CLIs) authenticate with OAuth 2.1 access tokens. The API is the
+authorization server and the resource server; there are no API keys. People approve an agent in
+a signed-in ChipIn client: the web app shows the consent page, and both the web app and the mobile
+app approve device codes. Browser and mobile sessions (`chs_…`) are unchanged and are not OAuth
+tokens.
+
+### Tokens and identifiers
+
+| Thing | Format | Lifetime |
+| --- | --- | --- |
+| Registered client id | `cic_` + 32 random base62 chars | until the server deletes it |
+| Metadata document client id | the `https://` URL of the document | cached, see below |
+| Authorization code | 43 random base64url chars | 10 minutes, single use |
+| Device code / user code | 43 random base64url chars / `XXXX-XXXX` from `BCDFGHJKLMNPQRSTVWXZ` | 10 minutes |
+| Access token | `cia_` + 43 random base64url chars | 1 hour (`OAUTH_ACCESS_TOKEN_TTL`) |
+| Refresh token | `cir_` + 43 random base64url chars | 90 days from its issue, sliding with each rotation (`OAUTH_REFRESH_TOKEN_TTL`) |
+
+The server stores only SHA-256 hashes of codes and tokens. A **grant** is one approval: one person,
+one client, a scope set, and the family of tokens issued from it. Each approval creates a new grant,
+so two machines running the same client are two grants. Revoking a grant ends every token in it at
+once.
+
+Scopes are `api.read` and `api.write`; a request without `scope` gets both. `GET`/`HEAD` REST calls
+and MCP read tools need `api.read`; every other REST call and the MCP write tools need `api.write`.
+A token without the scope gets 403 `insufficient_scope` with
+`WWW-Authenticate: Bearer error="insufficient_scope", scope="<needed>"` (an MCP tool returns a tool
+error that names the scope instead).
+
+The audience is the server's public origin. `resource` (RFC 8707) is optional on authorize, token
+and device requests; when present it must be `<origin>`, `<origin>/` or `<origin>/mcp`, otherwise
+`invalid_target`. One token works for both REST and MCP.
+
+### Discovery
+
+- `GET /.well-known/oauth-protected-resource` → `{ resource: "<origin>", authorization_servers:
+  ["<origin>"], scopes_supported, bearer_methods_supported: ["header"], resource_name: "ChipIn" }`.
+- `GET /.well-known/oauth-protected-resource/mcp` → the same with `resource: "<origin>/mcp"`.
+- `GET /.well-known/oauth-authorization-server` (RFC 8414) → `issuer`, `authorization_endpoint`
+  (`/oauth2/authorize`), `token_endpoint` (`/oauth2/token`), `registration_endpoint`
+  (`/oauth2/register`), `device_authorization_endpoint` (`/oauth2/device_authorization`),
+  `revocation_endpoint` (`/oauth2/revoke`), `response_types_supported: ["code"]`,
+  `grant_types_supported: ["authorization_code", "refresh_token",
+  "urn:ietf:params:oauth:grant-type:device_code"]`, `code_challenge_methods_supported: ["S256"]`,
+  `token_endpoint_auth_methods_supported: ["none"]`, `scopes_supported`,
+  `client_id_metadata_document_supported: true`.
+- Every 401 from the REST API carries `WWW-Authenticate: Bearer
+  resource_metadata="<origin>/.well-known/oauth-protected-resource"`; a 401 from `/mcp` points at
+  `.../oauth-protected-resource/mcp`.
+- `GET /auth.md` is the prose guide agents read: it follows the auth.md document format, points at
+  the metadata above, and describes registration, the browser flow and the device flow.
+
+All of these, `/oauth2/*` and `/mcp` are served on the public origin, the same one the web app uses.
+
+### Clients
+
+Every client is public (no secret, `token_endpoint_auth_method: "none"`) and must use PKCE S256 for
+the code flow. A client identifies itself in one of two ways:
+
+- **Dynamic registration** (RFC 7591): `POST /oauth2/register` with JSON `{ client_name,
+  redirect_uris?, grant_types?, token_endpoint_auth_method?, client_uri?, logo_uri?, software_id?,
+  software_version? }` → 201 with `client_id`, `client_id_issued_at` and the stored metadata.
+  `grant_types` defaults to `["authorization_code", "refresh_token"]` and may also hold the device
+  grant; `authorization_code` needs at least one redirect URI. `client_name` is required, at most
+  100 characters; at most 10 redirect URIs of at most 2048 characters. A secret-based auth method
+  gets 400 `invalid_client_metadata`; a bad redirect URI gets 400 `invalid_redirect_uri`.
+- **Client ID Metadata Document**: the `client_id` is an `https://` URL with a path. The server
+  fetches it (5-second timeout, at most 5 KB, no redirects to another host), and the JSON must have
+  `client_id` equal to that URL, `client_name`, `redirect_uris`, and no secret-based auth method.
+  The document is cached for its `Cache-Control` max-age, between 5 minutes and 24 hours. The fetch
+  refuses hosts that resolve to loopback, private, link-local or unspecified addresses; outside
+  `APP_ENV=production` it also accepts `http://` on loopback so tests can serve a document.
+
+Redirect URIs: `https://` URIs match exactly. `http://localhost`, `http://127.0.0.1` and
+`http://[::1]` match with any port (RFC 8252). A private-use scheme (for example `cursor://…`)
+matches exactly; `javascript`, `data`, `file`, `vbscript`, `blob` and `about` are refused. Any other
+`http://` URI is refused.
+
+The consent page names the client by `client_name` and the host of its metadata URL, or for a
+registered client the host of its first redirect URI, with "Not verified by ChipIn" under it.
+
+### Authorization code flow
+
+1. `GET /oauth2/authorize?response_type=code&client_id&redirect_uri&code_challenge
+   &code_challenge_method=S256&state?&scope?&resource?`. An unknown client or a redirect URI that
+   does not match is never redirected to: the browser goes to `<web>/authorize?error=<code>`, which
+   explains it. Every other problem (missing PKCE, bad scope, bad resource, unsupported
+   response type) redirects to the redirect URI with `error` and `state`. A valid request is stored
+   for 10 minutes and the browser goes to `<web>/authorize?request=<id>`.
+2. The web consent page needs a signed-in browser session; a signed-out visitor signs in and comes
+   back. It loads `GET /v1/oauth/authorization-requests/{id}` → `{ client: OAuthClient, scopes,
+   expires_at }` (404 `authorization_request_not_found` once used or expired) and posts
+   `POST /v1/oauth/authorization-requests/{id}/decision { approve: boolean }` → `{ redirect_to }`:
+   with `code` and `state` on approve, with `error=access_denied` and `state` on deny. The page then
+   navigates to `redirect_to`.
+3. `POST /oauth2/token` (form) `grant_type=authorization_code&code&redirect_uri&client_id
+   &code_verifier` → `{ access_token, token_type: "Bearer", expires_in, refresh_token, scope }`.
+   A code used twice fails with `invalid_grant` and revokes the grant it produced.
+
+### Device flow (RFC 8628)
+
+1. `POST /oauth2/device_authorization` (form) `client_id&scope?&resource?` → `{ device_code,
+   user_code, verification_uri: "<web>/device", verification_uri_complete:
+   "<web>/device?user_code=…", expires_in: 600, interval: 5 }`. The client must be allowed the
+   device grant (a metadata document client always is).
+2. The person enters the code in the web app (`/device`) or the mobile app (Settings → Agents →
+   **Approve a device**). Both use `GET /v1/oauth/device-requests/{user_code}` → `{ user_code,
+   client: OAuthClient, scopes, expires_at }` and `POST /v1/oauth/device-requests/{user_code}/decision
+   { approve: boolean }` → 204. The code is matched case-insensitively with spaces and dashes
+   ignored; an unknown, used or expired code gets 404 `device_request_not_found`.
+3. The client polls `POST /oauth2/token` `grant_type=urn:ietf:params:oauth:grant-type:device_code
+   &device_code&client_id` and gets `authorization_pending`, `slow_down` (polling faster than the
+   interval; the interval grows by 5 seconds), `access_denied`, `expired_token`, or the tokens.
+
+### Refresh and revocation
+
+- `grant_type=refresh_token&refresh_token&client_id&scope?` rotates: the old refresh token stops
+  working and a new pair is returned. `scope` may narrow, never widen. Presenting a refresh token
+  that was already rotated revokes the whole grant (`invalid_grant`).
+- `POST /oauth2/revoke` (RFC 7009, form `token&token_type_hint?&client_id`) revokes the grant the
+  token belongs to and always answers 200.
+
+### Connections
+
+`OAuthClient`: `{ id, name, uri (nullable), logo_uri (nullable), kind: "registered" |
+"metadata_document", verified_host (nullable) }`.
+
+- `GET /v1/oauth/connections` → `[{ id, client: OAuthClient, scopes, created_at, last_used_at }]`,
+  one per active grant, newest first. `last_used_at` is updated at most once a minute.
+- `DELETE /v1/oauth/connections/{id}` → 204: revokes the grant; its tokens get 401 at once.
+
+Every `/v1/oauth/*` route needs a browser or mobile session: an OAuth access token gets 403
+`session_required`, so an agent can never approve another agent or list connections. Errors on
+`/oauth2/*` use the RFC 6749 JSON shape `{ error, error_description }`; `/v1/oauth/*` uses the
+API's normal error shape.
+
+A request authenticated with an OAuth access token is an agent request: its activities have
+`via_agent: true`. Deleting an account deletes its grants and tokens; the App Review reset deletes
+the review person's grants.
+
 ## MCP (`/mcp`)
 
 Served by the API with the official Go SDK (`github.com/modelcontextprotocol/go-sdk`),
-Streamable HTTP, authenticated with a ChipIn API key (`Authorization: Bearer cik_…`). A request
-without a valid key gets 401 with the same `WWW-Authenticate` resource metadata hint as the REST
-API, so auth.md-capable agents can register themselves.
+Streamable HTTP, authenticated with an OAuth access token (`Authorization: Bearer cia_…`, see
+"Agent authorization (OAuth 2.1)"). A request without a valid token gets 401 with
+`WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp"`,
+so a standard MCP client discovers the server, registers and signs the person in by itself.
 
 Tools call the same services as REST. Amounts are decimal strings. People, groups and categories
 accept an id or a name; a name resolves only on a unique case-insensitive match, an ambiguous name
@@ -658,5 +798,9 @@ caller.
 me + the named friends for a direct expense), method `equal`, currency = group default (else my
 default), date today, category guessed. `dry_run: true` returns the computed shares without
 saving. Every tool result is a short human-readable sentence plus structured JSON content.
+
+Read tools (need `api.read`): `whoami`, `list_*`, `get_*`, `explain_balance`,
+`settle_up_suggestions`. Every other tool writes and needs `api.write`, including `add_expense` with
+`dry_run` and `convert_balances`.
 
 Write tools mark their activities `via_agent`.
