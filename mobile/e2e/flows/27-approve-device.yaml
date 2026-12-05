@@ -41,20 +41,46 @@ tags: [settings, agents]
     timeout: 20000
 - tapOn: "Done"
 
-# The approval became a connection with the access it was given.
+# An approval is not a connection: the grant exists only once the agent redeems
+# the code at the token endpoint, which the script does the way the agent would.
+- runScript: ../scripts/redeem-device-code.js
+- assertTrue: ${output.redeemed}
+
+# The approval is now a connection with the access it was given. A fresh mount
+# and a pull both re-read the list.
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Agents(, .*)?"
+- tapOn: "Agents(, .*)?"
 - extendedWaitUntil:
-    visible: "Connected agents"
+    visible: "Connect an agent"
     timeout: 20000
-- assertVisible: "Device agent"
+- swipe:
+    start: "50%, 30%"
+    end: "50%, 85%"
+    duration: 600
+- extendedWaitUntil:
+    visible: "Device agent"
+    timeout: 20000
 - assertVisible: "Can read"
-- assertVisible: "Not used yet"
+- assertVisible: "Connected .* · Not used yet"
 
 # Disconnecting the connection removes the row at once.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Disconnect Device agent"
 - tapOn: "Disconnect Device agent"
 - tapOn: "Disconnect"
 - extendedWaitUntil:
     notVisible: "Disconnect Device agent"
     timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Connected agents"
 - extendedWaitUntil:
     visible: "No agents connected yet[.]"
     timeout: 20000

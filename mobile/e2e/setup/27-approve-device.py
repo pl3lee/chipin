@@ -38,4 +38,12 @@ device = post(
     "application/x-www-form-urlencoded",
 )
 
-write_env({"USER_CODE": device["user_code"]})
+# The flow types the user code, then redeems the device code as the agent the
+# way an agent without a browser does, so both go to the flow.
+write_env(
+    {
+        "USER_CODE": device["user_code"],
+        "DEVICE_CODE": device["device_code"],
+        "CLIENT_ID": client["client_id"],
+    }
+)

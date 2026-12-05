@@ -139,7 +139,10 @@ The `fresh_native` input of the workflow compiles even when the key is known.
   in a browser that Maestro cannot drive here. The app's own side of agent
   authorization is the device code, which `27-approve-device.yaml` approves
   end to end: its setup script registers a client and starts the device
-  authorization through `/oauth2/*`, and the flow enters the code by hand.
+  authorization through `/oauth2/*`, the flow enters the code by hand, and
+  `scripts/redeem-device-code.js` then redeems it at the token endpoint the way
+  an agent without a browser does, because the connection exists only after
+  that request.
 - **The QR scanner** needs a camera pointed at a QR code, which the emulator
   has no way to show; the flow types the code instead.
 - **Deep links from outside the app** (a real `https://` link tapped in
@@ -169,9 +172,11 @@ The `fresh_native` input of the workflow compiles even when the key is known.
 4. Put server state that the flow needs in `setup/NN-name.py`, which the runner
    starts after the reset. `setup/harness.py` signs a second person in through
    `POST /test/auth/session`; `write_env` hands `INVITE_TOKEN` and `PASTE_TOKEN`
-   to the flow. A setup script may reseed through `e2e/reset.sh` — it gets
-   `E2E_DATABASE_URL` for that — and must fail when the reset does;
-   `setup/25-onboarding-android.py` is the example.
+   to the flow, and `run.sh` forwards `USER_CODE`, `DEVICE_CODE` and `CLIENT_ID`
+   the same way. A flow script reads those by name (`scripts/redeem-device-code.js`
+   calls the API with `API_URL`, which every flow gets). A setup script may
+   reseed through `e2e/reset.sh` — it gets `E2E_DATABASE_URL` for that — and must
+   fail when the reset does; `setup/25-onboarding-android.py` is the example.
 5. Call `subflows/warm-keyboard.yaml` before the first `inputText` or `eraseText`
    of the flow, after the tap on the field.
 
