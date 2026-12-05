@@ -1,67 +1,6 @@
 {
   "components": {
     "schemas": {
-      "APIKeyRequestBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/APIKeyRequestBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "APIKeyResponseBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/APIKeyResponseBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "last_used_at": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "prefix": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "prefix",
-          "created_at",
-          "last_used_at"
-        ],
-        "type": "object"
-      },
       "AcceptInviteRequestBody": {
         "additionalProperties": false,
         "properties": {
@@ -303,6 +242,41 @@
         ],
         "type": "object"
       },
+      "AuthorizationRequestResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/AuthorizationRequestResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/OAuthClientBody"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "client",
+          "scopes",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "BalancesResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -399,57 +373,6 @@
         ],
         "type": "object"
       },
-      "ClaimViewResponseBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ClaimViewResponseBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "claim_expires_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "email_matches": {
-            "type": "boolean"
-          },
-          "login_hint": {
-            "type": "string"
-          },
-          "registration_id": {
-            "type": "string"
-          },
-          "registration_type": {
-            "type": "string"
-          },
-          "signed_in_email": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "user_code_expires_at": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "registration_id",
-          "registration_type",
-          "login_hint",
-          "signed_in_email",
-          "email_matches",
-          "status",
-          "claim_expires_at",
-          "user_code_expires_at"
-        ],
-        "type": "object"
-      },
       "CommentBody": {
         "additionalProperties": false,
         "properties": {
@@ -504,49 +427,40 @@
         ],
         "type": "object"
       },
-      "CompleteClaimRequestBody": {
+      "ConnectionResponseBody": {
         "additionalProperties": false,
         "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/CompleteClaimRequestBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
+          "client": {
+            "$ref": "#/components/schemas/OAuthClientBody"
+          },
+          "created_at": {
             "type": "string"
           },
-          "user_code": {
+          "id": {
             "type": "string"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
-          "user_code"
-        ],
-        "type": "object"
-      },
-      "CompleteClaimResponseBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/CompleteClaimResponseBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "registration_id": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "registration_id",
-          "status"
+          "id",
+          "client",
+          "scopes",
+          "created_at",
+          "last_used_at"
         ],
         "type": "object"
       },
@@ -742,50 +656,6 @@
         ],
         "type": "object"
       },
-      "CreateAPIKeyResponseBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/CreateAPIKeyResponseBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "api_key": {
-            "type": "string"
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "last_used_at": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "prefix": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "prefix",
-          "api_key",
-          "created_at",
-          "last_used_at"
-        ],
-        "type": "object"
-      },
       "CreateGroupRequestBody": {
         "additionalProperties": false,
         "properties": {
@@ -875,6 +745,69 @@
         ],
         "type": "object"
       },
+      "DecideAuthorizationRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DecideAuthorizationRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "approve": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "type": "object"
+      },
+      "DecideAuthorizationResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DecideAuthorizationResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "redirect_to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_to"
+        ],
+        "type": "object"
+      },
+      "DecideDeviceRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DecideDeviceRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "approve": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "type": "object"
+      },
       "DefaultWeightBody": {
         "additionalProperties": false,
         "properties": {
@@ -890,21 +823,6 @@
           "person_id",
           "weight"
         ],
-        "type": "object"
-      },
-      "DeleteAPIKeyOutputBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/DeleteAPIKeyOutputBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "DeleteGroupOutputBody": {
@@ -940,6 +858,45 @@
         },
         "required": [
           "confirm"
+        ],
+        "type": "object"
+      },
+      "DeviceRequestResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DeviceRequestResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/OAuthClientBody"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "user_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_code",
+          "client",
+          "scopes",
+          "expires_at"
         ],
         "type": "object"
       },
@@ -1922,33 +1879,6 @@
         ],
         "type": "object"
       },
-      "ListAPIKeysResponseBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ListAPIKeysResponseBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "api_keys": {
-            "items": {
-              "$ref": "#/components/schemas/APIKeyResponseBody"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "api_keys"
-        ],
-        "type": "object"
-      },
       "ListActivitiesResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -2403,6 +2333,47 @@
           "month",
           "my_share_minor",
           "paid_minor"
+        ],
+        "type": "object"
+      },
+      "OAuthClientBody": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "logo_uri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "uri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified_host": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "uri",
+          "logo_uri",
+          "kind",
+          "verified_host"
         ],
         "type": "object"
       },
@@ -3372,14 +3343,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "explode": false,
             "in": "query",
             "name": "group_id",
@@ -3473,14 +3436,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -3538,14 +3493,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -3579,389 +3526,6 @@
           }
         },
         "summary": "Get v1 activity unread count"
-      }
-    },
-    "/v1/agent/claims/{claimAttemptToken}": {
-      "get": {
-        "operationId": "get-v1-agent-claims-by-claim-attempt-token",
-        "parameters": [
-          {
-            "example": "Bearer chs_session_example",
-            "in": "header",
-            "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "claimAttemptToken",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "examples": {
-                  "default": {
-                    "summary": "Example response",
-                    "value": {
-                      "claim_expires_at": "2026-05-22T17:31:25.994Z",
-                      "email_matches": true,
-                      "login_hint": "alex@example.com",
-                      "registration_id": "reg_0195df03-b401-7000-8000-000000009001",
-                      "registration_type": "service_auth",
-                      "signed_in_email": "alex@example.com",
-                      "status": "pending",
-                      "user_code_expires_at": "2026-05-21T17:41:25.994Z"
-                    }
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ClaimViewResponseBody"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Get v1 agent claims by claim attempt token"
-      }
-    },
-    "/v1/agent/claims/{claimAttemptToken}/complete": {
-      "post": {
-        "operationId": "post-v1-agent-claims-by-claim-attempt-token-complete",
-        "parameters": [
-          {
-            "example": "Bearer chs_session_example",
-            "in": "header",
-            "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "claimAttemptToken",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "examples": {
-                "default": {
-                  "summary": "Example request",
-                  "value": {
-                    "user_code": "123456"
-                  }
-                }
-              },
-              "schema": {
-                "$ref": "#/components/schemas/CompleteClaimRequestBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "examples": {
-                  "default": {
-                    "summary": "Example response",
-                    "value": {
-                      "registration_id": "reg_0195df03-b401-7000-8000-000000009001",
-                      "status": "claimed"
-                    }
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/CompleteClaimResponseBody"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Post v1 agent claims by claim attempt token complete"
-      }
-    },
-    "/v1/auth/api-keys": {
-      "get": {
-        "operationId": "get-v1-auth-api-keys",
-        "parameters": [
-          {
-            "example": "Bearer chs_session_example",
-            "in": "header",
-            "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "examples": {
-                  "default": {
-                    "summary": "Example response",
-                    "value": {
-                      "api_keys": [
-                        {
-                          "created_at": "2026-03-30T10:00:00Z",
-                          "id": "019d37b7-7001-7aaa-8aaa-000000000001",
-                          "last_used_at": "2026-03-30T10:00:00Z",
-                          "name": "Claude Code",
-                          "prefix": "cik_live"
-                        }
-                      ]
-                    }
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ListAPIKeysResponseBody"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Get v1 auth API keys"
-      },
-      "post": {
-        "operationId": "post-v1-auth-api-keys",
-        "parameters": [
-          {
-            "example": "Bearer chs_session_example",
-            "in": "header",
-            "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "examples": {
-                "default": {
-                  "summary": "Example request",
-                  "value": {
-                    "name": "Claude Code"
-                  }
-                }
-              },
-              "schema": {
-                "$ref": "#/components/schemas/APIKeyRequestBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "examples": {
-                  "default": {
-                    "summary": "Example response",
-                    "value": {
-                      "api_key": "cik_live_example_full_secret",
-                      "created_at": "2026-03-30T10:00:00Z",
-                      "id": "019d37b7-7001-7aaa-8aaa-000000000001",
-                      "last_used_at": null,
-                      "name": "Claude Code",
-                      "prefix": "cik_live"
-                    }
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/CreateAPIKeyResponseBody"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Post v1 auth API keys"
-      }
-    },
-    "/v1/auth/api-keys/{apiKeyId}": {
-      "delete": {
-        "operationId": "delete-v1-auth-api-keys-by-api-key-id",
-        "parameters": [
-          {
-            "example": "Bearer chs_session_example",
-            "in": "header",
-            "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "019d37b7-7001-7aaa-8aaa-000000000001",
-            "in": "path",
-            "name": "apiKeyId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "examples": {
-                  "default": {
-                    "summary": "Example response",
-                    "value": {}
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/DeleteAPIKeyOutputBody"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Delete v1 auth API keys by API key ID"
-      },
-      "patch": {
-        "operationId": "patch-v1-auth-api-keys-by-api-key-id",
-        "parameters": [
-          {
-            "example": "Bearer chs_session_example",
-            "in": "header",
-            "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "019d37b7-7001-7aaa-8aaa-000000000001",
-            "in": "path",
-            "name": "apiKeyId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "examples": {
-                "default": {
-                  "summary": "Example request",
-                  "value": {
-                    "name": "Claude Desktop"
-                  }
-                }
-              },
-              "schema": {
-                "$ref": "#/components/schemas/APIKeyRequestBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "examples": {
-                  "default": {
-                    "summary": "Example response",
-                    "value": {
-                      "created_at": "2026-03-30T10:00:00Z",
-                      "id": "019d37b7-7001-7aaa-8aaa-000000000001",
-                      "last_used_at": "2026-03-30T10:00:00Z",
-                      "name": "Claude Code",
-                      "prefix": "cik_live"
-                    }
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/APIKeyResponseBody"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Patch v1 auth API keys by API key ID"
       }
     },
     "/v1/auth/apple/mobile": {
@@ -4279,14 +3843,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -4385,14 +3941,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -4454,14 +4002,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -4507,14 +4047,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -4613,13 +4145,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "conversionId",
             "required": true,
@@ -4651,13 +4176,6 @@
           {
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -4708,13 +4226,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "conversionId",
             "required": true,
@@ -4756,14 +4267,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -4893,13 +4396,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -4944,13 +4440,6 @@
           {
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5003,13 +4492,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "expenseId",
             "required": true,
@@ -5041,13 +4523,6 @@
           {
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5091,13 +4566,6 @@
           {
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5158,13 +4626,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "expenseId",
             "required": true,
@@ -5203,13 +4664,6 @@
           {
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5270,13 +4724,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "expenseId",
             "required": true,
@@ -5319,14 +4766,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5410,13 +4849,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "expenseId",
             "required": true,
@@ -5453,13 +4885,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "expenseId",
             "required": true,
@@ -5491,13 +4916,6 @@
           {
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5570,13 +4988,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "expenseId",
             "required": true,
@@ -5618,14 +5029,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5673,14 +5076,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5733,14 +5128,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5815,14 +5202,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "example": "019d37b7-0001-7aaa-8aaa-000000000001",
             "in": "path",
             "name": "personId",
@@ -5871,14 +5250,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -5979,14 +5350,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "example": "USD",
             "explode": false,
             "in": "query",
@@ -6042,14 +5405,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -6123,14 +5478,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -6225,14 +5572,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "example": "019d37b7-0001-7aaa-8aaa-000000000001",
             "in": "path",
             "name": "groupId",
@@ -6279,14 +5618,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -6357,14 +5688,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -6461,14 +5784,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "example": "019d37b7-0001-7aaa-8aaa-000000000001",
             "in": "path",
             "name": "groupId",
@@ -6536,14 +5851,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -6645,13 +5952,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "groupId",
             "required": true,
@@ -6720,13 +6020,6 @@
           {
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -6806,14 +6099,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "example": "019d37b7-0001-7aaa-8aaa-000000000001",
             "in": "path",
             "name": "groupId",
@@ -6864,14 +6149,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -6956,14 +6233,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "example": "019d37b7-0001-7aaa-8aaa-000000000001",
             "in": "path",
             "name": "groupId",
@@ -7021,14 +6290,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -7125,14 +6386,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "example": "019d37b7-0001-7aaa-8aaa-000000000001",
             "in": "path",
             "name": "groupId",
@@ -7200,14 +6453,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -7302,14 +6547,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "example": "example-token",
             "in": "path",
             "name": "token",
@@ -7374,14 +6611,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -7474,14 +6703,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -7525,14 +6746,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -7583,14 +6796,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -7664,14 +6869,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -7699,14 +6896,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -7767,13 +6956,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -7809,13 +6991,6 @@
           {
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -7860,14 +7035,6 @@
             }
           },
           {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "description": "The provider to disconnect: google or apple.",
             "in": "path",
             "name": "provider",
@@ -7903,14 +7070,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -7969,11 +7128,12 @@
         "summary": "Post v1 me sign in methods by provider connect"
       }
     },
-    "/v1/payments": {
-      "post": {
-        "operationId": "post-v1-payments",
+    "/v1/oauth/authorization-requests/{requestId}": {
+      "get": {
+        "operationId": "get-v1-oauth-authorization-requests-by-request-id",
         "parameters": [
           {
+            "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
             "schema": {
@@ -7981,8 +7141,370 @@
             }
           },
           {
+            "example": "019d37b7-0001-7aaa-8aaa-000000000001",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": {
+                      "client": {
+                        "id": "cic_4f8a2c1b9e7d6350a1b2c3d4e5f60718",
+                        "kind": "registered",
+                        "logo_uri": null,
+                        "name": "Claude Code",
+                        "uri": "https://claude.ai",
+                        "verified_host": "claude.ai"
+                      },
+                      "expires_at": "2026-05-22T17:31:25Z",
+                      "scopes": [
+                        "api.read",
+                        "api.write"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationRequestResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get v1 oauth authorization requests by request ID"
+      }
+    },
+    "/v1/oauth/authorization-requests/{requestId}/decision": {
+      "post": {
+        "operationId": "post-v1-oauth-authorization-requests-by-request-id-decision",
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
             "in": "header",
-            "name": "X-API-Key",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "019d37b7-0001-7aaa-8aaa-000000000001",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "default": {
+                  "summary": "Example request",
+                  "value": {
+                    "approve": true
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DecideAuthorizationRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": {
+                      "redirect_to": "https://claude.ai/callback?code=example\u0026state=xyz"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/DecideAuthorizationResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Post v1 oauth authorization requests by request ID decision"
+      }
+    },
+    "/v1/oauth/connections": {
+      "get": {
+        "operationId": "list-v1-oauth-connections",
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": [
+                      {
+                        "client": {
+                          "id": "cic_4f8a2c1b9e7d6350a1b2c3d4e5f60718",
+                          "kind": "registered",
+                          "logo_uri": null,
+                          "name": "Claude Code",
+                          "uri": "https://claude.ai",
+                          "verified_host": "claude.ai"
+                        },
+                        "created_at": "2026-03-30T10:00:00Z",
+                        "id": "019d37b7-0001-7aaa-8aaa-000000000001",
+                        "last_used_at": "2026-03-30T11:00:00Z",
+                        "scopes": [
+                          "api.read",
+                          "api.write"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionResponseBody"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List v1 oauth connections"
+      }
+    },
+    "/v1/oauth/connections/{connectionId}": {
+      "delete": {
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "019d37b7-0001-7aaa-8aaa-000000000001",
+            "in": "path",
+            "name": "connectionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
+      }
+    },
+    "/v1/oauth/device-requests/{userCode}": {
+      "get": {
+        "operationId": "get-v1-oauth-device-requests-by-user-code",
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "BCDF-GHJK",
+            "in": "path",
+            "name": "userCode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": {
+                      "client": {
+                        "id": "cic_4f8a2c1b9e7d6350a1b2c3d4e5f60718",
+                        "kind": "registered",
+                        "logo_uri": null,
+                        "name": "Claude Code",
+                        "uri": "https://claude.ai",
+                        "verified_host": "claude.ai"
+                      },
+                      "expires_at": "2026-05-22T17:31:25Z",
+                      "scopes": [
+                        "api.read",
+                        "api.write"
+                      ],
+                      "user_code": "BCDF-GHJK"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRequestResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get v1 oauth device requests by user code"
+      }
+    },
+    "/v1/oauth/device-requests/{userCode}/decision": {
+      "post": {
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "BCDF-GHJK",
+            "in": "path",
+            "name": "userCode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "default": {
+                  "summary": "Example request",
+                  "value": {
+                    "approve": true
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DecideDeviceRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
+      }
+    },
+    "/v1/payments": {
+      "post": {
+        "operationId": "post-v1-payments",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
             "schema": {
               "type": "string"
             }
@@ -8030,13 +7552,6 @@
           {
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -8093,14 +7608,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -8163,14 +7670,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -8251,13 +7750,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -8297,13 +7789,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "X-API-Key",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "in": "path",
             "name": "scheduleId",
             "required": true,
@@ -8337,14 +7822,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }
@@ -8450,14 +7927,6 @@
             "example": "Bearer chs_session_example",
             "in": "header",
             "name": "Authorization",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "example": "cik_live_example",
-            "in": "header",
-            "name": "X-API-Key",
             "schema": {
               "type": "string"
             }

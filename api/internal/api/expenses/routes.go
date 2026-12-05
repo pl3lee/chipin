@@ -51,7 +51,6 @@ type CommentRequestBody struct {
 
 type ListExpensesInput struct {
 	Authorization  string `header:"Authorization"`
-	XAPIKey        string `header:"X-API-Key"`
 	GroupID        string `query:"group_id"`
 	PersonID       string `query:"person_id"`
 	Q              string `query:"q"`
@@ -70,7 +69,6 @@ type ListExpensesOutput struct {
 
 type CreateExpenseInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          expensetransport.Input
 }
 
@@ -80,7 +78,6 @@ type CreateExpenseOutput struct {
 
 type GetExpenseInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -90,7 +87,6 @@ type GetExpenseOutput struct {
 
 type UpdateExpenseInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 	Body          expensetransport.Input
 }
@@ -101,7 +97,6 @@ type UpdateExpenseOutput struct {
 
 type DeleteExpenseInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -109,7 +104,6 @@ type DeleteExpenseOutput struct{}
 
 type RestoreExpenseInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -119,7 +113,6 @@ type RestoreExpenseOutput struct {
 
 type PreviewExpenseInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          expensetransport.Input
 }
 
@@ -129,7 +122,6 @@ type PreviewExpenseOutput struct {
 
 type ListCommentsInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -139,7 +131,6 @@ type ListCommentsOutput struct {
 
 type AddCommentInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 	Body          CommentRequestBody
 }
@@ -150,7 +141,6 @@ type AddCommentOutput struct {
 
 type DeleteCommentInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 	CommentID     string `path:"commentId" apicheck:"required,uuid_not_nil"`
 }
@@ -163,7 +153,6 @@ type ReceiptForm struct {
 
 type PutReceiptInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 	RawBody       huma.MultipartFormFiles[ReceiptForm]
 }
@@ -174,13 +163,11 @@ type PutReceiptOutput struct {
 
 type GetReceiptInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 }
 
 type DeleteReceiptInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -211,7 +198,7 @@ func createdOperation(operation *huma.Operation) {
 }
 
 func (h Handler) listExpenses(ctx context.Context, input *ListExpensesInput) (*ListExpensesOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -236,7 +223,7 @@ func (h Handler) listExpenses(ctx context.Context, input *ListExpensesInput) (*L
 }
 
 func (h Handler) createExpense(ctx context.Context, input *CreateExpenseInput) (*CreateExpenseOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +244,7 @@ func (h Handler) createExpense(ctx context.Context, input *CreateExpenseInput) (
 }
 
 func (h Handler) getExpense(ctx context.Context, input *GetExpenseInput) (*GetExpenseOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +264,7 @@ func (h Handler) getExpense(ctx context.Context, input *GetExpenseInput) (*GetEx
 }
 
 func (h Handler) updateExpense(ctx context.Context, input *UpdateExpenseInput) (*UpdateExpenseOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +293,7 @@ func (h Handler) updateExpense(ctx context.Context, input *UpdateExpenseInput) (
 }
 
 func (h Handler) deleteExpense(ctx context.Context, input *DeleteExpenseInput) (*DeleteExpenseOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -329,7 +316,7 @@ func (h Handler) deleteExpense(ctx context.Context, input *DeleteExpenseInput) (
 }
 
 func (h Handler) restoreExpense(ctx context.Context, input *RestoreExpenseInput) (*RestoreExpenseOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -353,7 +340,7 @@ func (h Handler) restoreExpense(ctx context.Context, input *RestoreExpenseInput)
 }
 
 func (h Handler) previewExpense(ctx context.Context, input *PreviewExpenseInput) (*PreviewExpenseOutput, error) {
-	if _, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey); err != nil {
+	if _, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization); err != nil {
 		return nil, err
 	}
 	domainInput, parseErr := input.Body.ToDomain()
@@ -376,7 +363,7 @@ func (h Handler) previewExpense(ctx context.Context, input *PreviewExpenseInput)
 }
 
 func (h Handler) listComments(ctx context.Context, input *ListCommentsInput) (*ListCommentsOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -400,7 +387,7 @@ func (h Handler) listComments(ctx context.Context, input *ListCommentsInput) (*L
 }
 
 func (h Handler) addComment(ctx context.Context, input *AddCommentInput) (*AddCommentOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -425,7 +412,7 @@ func (h Handler) addComment(ctx context.Context, input *AddCommentInput) (*AddCo
 }
 
 func (h Handler) deleteComment(ctx context.Context, input *DeleteCommentInput) (*DeleteCommentOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -452,7 +439,7 @@ func (h Handler) deleteComment(ctx context.Context, input *DeleteCommentInput) (
 }
 
 func (h Handler) putReceipt(ctx context.Context, input *PutReceiptInput) (*PutReceiptOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -487,7 +474,7 @@ func (h Handler) putReceipt(ctx context.Context, input *PutReceiptInput) (*PutRe
 }
 
 func (h Handler) getReceipt(ctx context.Context, input *GetReceiptInput) (*huma.StreamResponse, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -514,7 +501,7 @@ func (h Handler) getReceipt(ctx context.Context, input *GetReceiptInput) (*huma.
 }
 
 func (h Handler) deleteReceipt(ctx context.Context, input *DeleteReceiptInput) (*DeleteReceiptOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

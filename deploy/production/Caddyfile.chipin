@@ -52,7 +52,7 @@ getchipin.app {
 	}
 
 	# Everything else is the web app, which proxies /v1/*, /auth.md,
-	# /.well-known/*, /agent/*, /oauth2/*, docs and openapi to the API.
+	# /.well-known/*, /oauth2/*, docs and openapi to the API.
 	handle {
 		header {
 			Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"

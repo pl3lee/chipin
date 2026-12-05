@@ -127,13 +127,13 @@ func TestRequestLoggingMiddlewareRedactsSensitiveMetadata(t *testing.T) {
 
 	router := chi.NewRouter()
 	router.Use(requestLoggingMiddleware)
-	router.Post("/v1/auth/api-keys", func(w http.ResponseWriter, r *http.Request) {
+	router.Post("/oauth2/register", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"api_key":"cik_secret","keep":"visible"}`))
+		_, _ = w.Write([]byte(`{"client_secret":"secret","keep":"visible"}`))
 	})
 
-	req := httptest.NewRequest(http.MethodPost, "/v1/auth/api-keys?code=oauth-code&state=oauth-state&name=cli", strings.NewReader(`{"token":"session-token","nested":{"client_secret":"secret","keep":"visible"},"items":[{"api_key":"cik_secret"}]}`))
+	req := httptest.NewRequest(http.MethodPost, "/oauth2/register?code=oauth-code&state=oauth-state&name=cli", strings.NewReader(`{"token":"session-token","nested":{"client_secret":"secret","keep":"visible"},"items":[{"client_secret":"secret"}]}`))
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
@@ -150,13 +150,13 @@ func TestRequestLoggingMiddlewareRedactsSensitiveMetadata(t *testing.T) {
 		Message: "HTTP request completed",
 		Attrs: map[string]any{
 			"method": http.MethodPost,
-			"path":   "/v1/auth/api-keys",
+			"path":   "/oauth2/register",
 			"query_params": map[string][]string{
 				"code":  {redactedLogValue},
 				"name":  {"cli"},
 				"state": {redactedLogValue},
 			},
-			"route": "/v1/auth/api-keys",
+			"route": "/oauth2/register",
 			"request_body": map[string]any{
 				"token": redactedLogValue,
 				"nested": map[string]any{
@@ -164,10 +164,10 @@ func TestRequestLoggingMiddlewareRedactsSensitiveMetadata(t *testing.T) {
 					"keep":          "visible",
 				},
 				"items": []any{
-					map[string]any{"api_key": redactedLogValue},
+					map[string]any{"client_secret": redactedLogValue},
 				},
 			},
-			"response_body": map[string]any{"api_key": redactedLogValue, "keep": "visible"},
+			"response_body": map[string]any{"client_secret": redactedLogValue, "keep": "visible"},
 			"status":        int64(http.StatusOK),
 		},
 	}, record, ignoreDurationMS))
@@ -285,7 +285,7 @@ func TestRequestLoggingMiddlewareKeepsTheBodyOfAnotherRoute(t *testing.T) {
 	require.NotNil(t, records[0].Attrs["request_body"])
 }
 
-func TestRequestLoggingMiddlewareRedactsClaimCeremonySecrets(t *testing.T) {
+func TestRequestLoggingMiddlewareRedactsDeviceCeremonySecrets(t *testing.T) {
 	handler := newCaptureHandler()
 
 	previousDefault := slog.Default()
@@ -296,61 +296,60 @@ func TestRequestLoggingMiddlewareRedactsClaimCeremonySecrets(t *testing.T) {
 
 	router := chi.NewRouter()
 	router.Use(requestLoggingMiddleware)
-	router.Post("/agent/identity", func(w http.ResponseWriter, r *http.Request) {
+	router.Post("/oauth2/device_authorization", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"claim_token":"clm_secret","claim":{"user_code":"123456","verification_uri":"https://app.test/auth/google/start?return_to=%2Fclaim%3Fclaim_attempt_token%3Dcla_secret"}}`))
+		_, _ = w.Write([]byte(`{"device_code":"device-secret","user_code":"BCDF-GHJK","verification_uri":"https://app.test/device","verification_uri_complete":"https://app.test/device?user_code=BCDF-GHJK"}`))
 	})
 	router.Post("/oauth2/token", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"access_token":"cik_secret","token_type":"Bearer"}`))
+		_, _ = w.Write([]byte(`{"access_token":"cia_secret","refresh_token":"cir_secret","token_type":"Bearer"}`))
 	})
-	router.Post("/v1/agent/claims/{claimAttemptToken}/complete", func(w http.ResponseWriter, _ *http.Request) {
+	router.Post("/v1/oauth/connections/{connectionId}", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	register := httptest.NewRequest(http.MethodPost, "/agent/identity",
-		strings.NewReader(`{"type":"service_auth","login_hint":"billy@example.com","claim_token":"clm_secret","claim_attempt_token":"cla_secret"}`))
-	register.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(httptest.NewRecorder(), register)
+	start := httptest.NewRequest(http.MethodPost, "/oauth2/device_authorization",
+		strings.NewReader(`{"client_id":"cic_secret","scope":"api.read"}`))
+	start.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(httptest.NewRecorder(), start)
 
 	poll := httptest.NewRequest(http.MethodPost, "/oauth2/token",
-		strings.NewReader("grant_type=urn:workos:agent-auth:grant-type:claim&claim_token=clm_secret"))
+		strings.NewReader("grant_type=urn:ietf:params:oauth:grant-type:device_code&device_code=device-secret&code_verifier=verifier-secret"))
 	poll.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	router.ServeHTTP(httptest.NewRecorder(), poll)
 
-	complete := httptest.NewRequest(http.MethodPost, "/v1/agent/claims/cla_secret/complete", nil)
-	router.ServeHTTP(httptest.NewRecorder(), complete)
+	disconnect := httptest.NewRequest(http.MethodPost, "/v1/oauth/connections/cia_secret", nil)
+	router.ServeHTTP(httptest.NewRecorder(), disconnect)
 
 	records := handler.Records()
 	require.Len(t, records, 3)
 
 	require.Empty(t, cmp.Diff(map[string]any{
-		"type":                "service_auth",
-		"login_hint":          "billy@example.com",
-		"claim_token":         redactedLogValue,
-		"claim_attempt_token": redactedLogValue,
+		"client_id": "cic_secret",
+		"scope":     "api.read",
 	}, records[0].Attrs["request_body"]))
 	require.Empty(t, cmp.Diff(map[string]any{
-		"claim_token": redactedLogValue,
-		"claim": map[string]any{
-			"user_code":        redactedLogValue,
-			"verification_uri": redactedLogValue,
-		},
+		"device_code":               redactedLogValue,
+		"user_code":                 redactedLogValue,
+		"verification_uri":          redactedLogValue,
+		"verification_uri_complete": redactedLogValue,
 	}, records[0].Attrs["response_body"]))
 
 	require.Empty(t, cmp.Diff(map[string]string{
-		"grant_type":  "urn:workos:agent-auth:grant-type:claim",
-		"claim_token": redactedLogValue,
+		"grant_type":    "urn:ietf:params:oauth:grant-type:device_code",
+		"device_code":   redactedLogValue,
+		"code_verifier": redactedLogValue,
 	}, records[1].Attrs["request_body"]))
 	require.Empty(t, cmp.Diff(map[string]any{
-		"access_token": redactedLogValue,
-		"token_type":   "Bearer",
+		"access_token":  redactedLogValue,
+		"refresh_token": redactedLogValue,
+		"token_type":    "Bearer",
 	}, records[1].Attrs["response_body"]))
 
-	require.Equal(t, "/v1/agent/claims/cla_"+redactedLogValue+"/complete", records[2].Attrs["path"])
-	require.Equal(t, "/v1/agent/claims/{claimAttemptToken}/complete", records[2].Attrs["route"])
+	require.Equal(t, "/v1/oauth/connections/cia_"+redactedLogValue, records[2].Attrs["path"])
+	require.Equal(t, "/v1/oauth/connections/{connectionId}", records[2].Attrs["route"])
 }
 
 func TestRequestLoggingMiddlewareTruncatesLargeBodies(t *testing.T) {
@@ -460,13 +459,13 @@ func TestRequestLoggingMiddlewareOmitsUnparsableJSONBody(t *testing.T) {
 
 	router := chi.NewRouter()
 	router.Use(requestLoggingMiddleware)
-	router.Post("/v1/auth/api-keys", func(w http.ResponseWriter, r *http.Request) {
+	router.Post("/oauth2/register", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		w.WriteHeader(http.StatusBadRequest)
 	})
 
 	requestBody := `{"name":"Claude Code","token":"session-token"`
-	req := httptest.NewRequest(http.MethodPost, "/v1/auth/api-keys", strings.NewReader(requestBody))
+	req := httptest.NewRequest(http.MethodPost, "/oauth2/register", strings.NewReader(requestBody))
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(httptest.NewRecorder(), req)
 

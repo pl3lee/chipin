@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
@@ -51,9 +52,10 @@ func TestLocalAuthBypassMiddleware(t *testing.T) {
 			wantNextHandler: true,
 		},
 		{
-			name:            "keeps api key credentials",
+			name:            "keeps agent access token credentials",
 			path:            "/v1/me",
-			headers:         map[string]string{"X-API-Key": "cik_real"},
+			headers:         map[string]string{"Authorization": "Bearer cia_real"},
+			wantRequestAuth: "Bearer cia_real",
 			wantStatus:      http.StatusOK,
 			wantNextHandler: true,
 		},
@@ -204,17 +206,29 @@ func TestNewWithLocalAuthBypass(t *testing.T) {
 	}
 }
 
-func TestAPKeysUseBrowserSessionsOnly(t *testing.T) {
+func TestAgentTokensAreRefusedOnSessionOnlyRoutes(t *testing.T) {
 	t.Parallel()
 
+	userID := uuid.MustParse("0195df03-b401-7000-8000-00000000b002")
 	authSvc := sharedapi.NewAuthServiceMock(t)
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{AccessToken: domainoauth.AccessTokenPrefix + "unit"}).Return(authservice.AuthenticateOutput{
+		User: domainuser.User{ID: userID},
+		Grant: domainoauth.Grant{
+			ID:     uuid.MustParse("0195df03-b401-7000-8000-00000000b003"),
+			UserID: userID,
+			Scopes: domainoauth.AllScopes(),
+		},
+	}, nil)
 
 	handler := New(config.Config{}, Dependencies{AuthService: authSvc})
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/v1/auth/api-keys", nil)
-	req.Header.Set("X-API-Key", "cik_unit")
+	req := httptest.NewRequest(http.MethodGet, "/v1/oauth/connections", nil)
+	req.Header.Set("Authorization", "Bearer "+domainoauth.AccessTokenPrefix+"unit")
 	handler.ServeHTTP(rec, req)
 
-	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	var body map[string]any
+	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	require.Equal(t, "session_required", body["key"])
 }

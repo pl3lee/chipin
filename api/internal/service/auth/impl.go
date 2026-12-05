@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
-	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/pl3lee/chipin/api/internal/token"
@@ -26,7 +26,7 @@ const unknownAppleName = "ChipIn user"
 
 type AuthServiceImpl struct {
 	userRepository    UserRepository
-	apiKeyRepository  APIKeyRepository
+	oauthRepository   OAuthTokenRepository
 	sessionRepository SessionRepository
 	inviteRepository  InviteRepository
 	signInRepository  SignInIdentityRepository
@@ -39,7 +39,7 @@ type AuthServiceImpl struct {
 
 func NewAuthService(
 	userRepository UserRepository,
-	apiKeyRepository APIKeyRepository,
+	oauthRepository OAuthTokenRepository,
 	sessionRepository SessionRepository,
 	inviteRepository InviteRepository,
 	signInRepository SignInIdentityRepository,
@@ -50,7 +50,7 @@ func NewAuthService(
 ) *AuthServiceImpl {
 	return &AuthServiceImpl{
 		userRepository:    userRepository,
-		apiKeyRepository:  apiKeyRepository,
+		oauthRepository:   oauthRepository,
 		sessionRepository: sessionRepository,
 		inviteRepository:  inviteRepository,
 		signInRepository:  signInRepository,
@@ -183,85 +183,13 @@ func (s *AuthServiceImpl) Logout(ctx context.Context, input LogoutInput) (Logout
 
 func (s *AuthServiceImpl) Authenticate(ctx context.Context, input AuthenticateInput) (AuthenticateOutput, error) {
 	switch {
+	case strings.TrimSpace(input.AccessToken) != "":
+		return s.authenticateAccessToken(ctx, input.AccessToken)
 	case strings.TrimSpace(input.SessionToken) != "":
 		return s.authenticateSessionToken(ctx, input.SessionToken)
-	case strings.TrimSpace(input.APIKey) != "":
-		return s.authenticateAPIKey(ctx, input.APIKey)
 	default:
 		return AuthenticateOutput{}, fmt.Errorf("authenticate credentials: %w", domainsession.ErrInvalidSession)
 	}
-}
-
-func (s *AuthServiceImpl) AuthenticateSession(ctx context.Context, input AuthenticateSessionInput) (AuthenticateOutput, error) {
-	return s.authenticateSessionToken(ctx, input.SessionToken)
-}
-
-func (s *AuthServiceImpl) CreateAPIKey(ctx context.Context, input CreateAPIKeyInput) (CreateAPIKeyOutput, error) {
-	name := strings.TrimSpace(input.Name)
-	if name == "" {
-		return CreateAPIKeyOutput{}, fmt.Errorf("validate api key name: %w", domainapikey.ErrInvalidAPIKeyName)
-	}
-
-	rawAPIKey, tokenHash, err := newAPIKeyToken()
-	if err != nil {
-		return CreateAPIKeyOutput{}, fmt.Errorf("generate api key: %w", err)
-	}
-
-	now := s.now()
-	createdAPIKey, createErr := s.apiKeyRepository.CreateAPIKey(ctx, domainapikey.APIKey{
-		ID:        newID(),
-		UserID:    input.UserID,
-		Name:      name,
-		TokenHash: tokenHash,
-		Prefix:    domainapikey.DisplayPrefix(rawAPIKey),
-		CreatedAt: now,
-	})
-	if createErr != nil {
-		return CreateAPIKeyOutput{}, fmt.Errorf("create api key: %w", createErr)
-	}
-
-	return CreateAPIKeyOutput{APIKey: createdAPIKey, RawAPIKey: rawAPIKey}, nil
-}
-
-func (s *AuthServiceImpl) ListAPIKeys(ctx context.Context, input ListAPIKeysInput) (ListAPIKeysOutput, error) {
-	apiKeys, err := s.apiKeyRepository.ListActiveAPIKeysByUser(ctx, domainapikey.APIKey{UserID: input.UserID})
-	if err != nil {
-		return ListAPIKeysOutput{}, fmt.Errorf("list api keys: %w", err)
-	}
-
-	return ListAPIKeysOutput{APIKeys: apiKeys}, nil
-}
-
-func (s *AuthServiceImpl) RevokeAPIKey(ctx context.Context, input RevokeAPIKeyInput) (RevokeAPIKeyOutput, error) {
-	revokedAt := s.now()
-	apiKeyValue, err := s.apiKeyRepository.RevokeAPIKey(ctx, domainapikey.APIKey{
-		ID:        input.APIKeyID,
-		UserID:    input.UserID,
-		RevokedAt: &revokedAt,
-	})
-	if err != nil {
-		return RevokeAPIKeyOutput{}, fmt.Errorf("revoke api key: %w", err)
-	}
-
-	return RevokeAPIKeyOutput{APIKey: apiKeyValue}, nil
-}
-
-func (s *AuthServiceImpl) UpdateAPIKeyName(ctx context.Context, input UpdateAPIKeyNameInput) (UpdateAPIKeyNameOutput, error) {
-	name := strings.TrimSpace(input.Name)
-	if name == "" {
-		return UpdateAPIKeyNameOutput{}, fmt.Errorf("validate api key name: %w", domainapikey.ErrInvalidAPIKeyName)
-	}
-
-	apiKeyValue, err := s.apiKeyRepository.UpdateAPIKeyName(ctx, domainapikey.APIKey{
-		ID:     input.APIKeyID,
-		UserID: input.UserID,
-		Name:   name,
-	})
-	if err != nil {
-		return UpdateAPIKeyNameOutput{}, fmt.Errorf("update api key name: %w", err)
-	}
-
-	return UpdateAPIKeyNameOutput{APIKey: apiKeyValue}, nil
 }
 
 func (s *AuthServiceImpl) UpdateMe(ctx context.Context, input UpdateMeInput) (UpdateMeOutput, error) {
@@ -320,38 +248,45 @@ func (s *AuthServiceImpl) authenticateSessionToken(ctx context.Context, tokenVal
 	return AuthenticateOutput{User: foundUser, Session: storedSession}, nil
 }
 
-func (s *AuthServiceImpl) authenticateAPIKey(ctx context.Context, tokenValue string) (AuthenticateOutput, error) {
-	tokenHash := hashToken(tokenValue)
-
-	storedAPIKey, apiKeyErr := s.apiKeyRepository.GetAPIKeyByTokenHash(ctx, domainapikey.APIKey{TokenHash: tokenHash})
-	if apiKeyErr != nil || !storedAPIKey.IsActive() {
-		return AuthenticateOutput{}, fmt.Errorf("authenticate api key: %w", domainapikey.ErrInvalidAPIKey)
+// authenticateAccessToken resolves an OAuth access token to the person the grant
+// acts for. An expired, revoked or unknown token is one answer: the caller gets
+// 401 and starts the flow again.
+func (s *AuthServiceImpl) authenticateAccessToken(ctx context.Context, tokenValue string) (AuthenticateOutput, error) {
+	stored, tokenErr := s.oauthRepository.GetAccessTokenByHash(ctx, hashToken(tokenValue))
+	if tokenErr != nil {
+		return AuthenticateOutput{}, fmt.Errorf("authenticate access token: %w", domainoauth.ErrInvalidToken)
 	}
 
-	foundUser, userErr := s.userRepository.GetUserByID(ctx, domainuser.User{ID: storedAPIKey.UserID})
-	if userErr != nil {
-		return AuthenticateOutput{}, fmt.Errorf("authenticate user: %w", domainapikey.ErrInvalidAPIKey)
-	}
-	if foundUser.IsDeleted() {
-		return AuthenticateOutput{}, fmt.Errorf("authenticate deleted person: %w", domainapikey.ErrInvalidAPIKey)
+	now := s.now()
+	if !stored.IsActive(now) {
+		return AuthenticateOutput{}, fmt.Errorf("authenticate expired or revoked access token: %w", domainoauth.ErrInvalidToken)
 	}
 
-	s.recordAPIKeyUse(ctx, storedAPIKey)
+	grant, grantErr := s.oauthRepository.GetGrant(ctx, stored.GrantID)
+	if grantErr != nil || !grant.IsActive() {
+		return AuthenticateOutput{}, fmt.Errorf("authenticate access token of a revoked grant: %w", domainoauth.ErrInvalidToken)
+	}
 
-	return AuthenticateOutput{User: foundUser, APIKey: storedAPIKey}, nil
+	foundUser, userErr := s.userRepository.GetUserByID(ctx, domainuser.User{ID: grant.UserID})
+	if userErr != nil || foundUser.IsDeleted() {
+		return AuthenticateOutput{}, fmt.Errorf("authenticate person of an access token: %w", domainoauth.ErrInvalidToken)
+	}
+
+	s.recordGrantUse(ctx, grant)
+
+	return AuthenticateOutput{User: foundUser, Grant: grant}, nil
 }
 
-// recordAPIKeyUse updates last_used_at so the settings page can show when an
-// agent connection was last active. It runs at most once per key per minute and
-// a failure never blocks the request: the key itself is still valid.
-func (s *AuthServiceImpl) recordAPIKeyUse(ctx context.Context, apiKeyValue domainapikey.APIKey) {
+// recordGrantUse updates the connection's last use at most once a minute, so a
+// busy agent does not write a row per request. A failure never blocks the call.
+func (s *AuthServiceImpl) recordGrantUse(ctx context.Context, grant domainoauth.Grant) {
 	now := s.now()
-	if apiKeyValue.LastUsedAt != nil && now.Sub(*apiKeyValue.LastUsedAt) < domainapikey.LastUsedGranularity {
+	if grant.IsUsedSince(now, domainoauth.LastUsedGranularity) {
 		return
 	}
 
-	if err := s.apiKeyRepository.TouchAPIKeyLastUsed(ctx, domainapikey.APIKey{ID: apiKeyValue.ID, LastUsedAt: &now}); err != nil {
-		slog.WarnContext(ctx, "record api key use failed", "api_key_id", apiKeyValue.ID.String(), "error", err.Error())
+	if err := s.oauthRepository.TouchGrantLastUsed(ctx, domainoauth.Grant{ID: grant.ID, LastUsedAt: &now}); err != nil {
+		slog.WarnContext(ctx, "record agent connection use failed", "grant_id", grant.ID.String(), "error", err.Error())
 	}
 }
 
@@ -556,10 +491,6 @@ func newSessionToken() (string, string, error) {
 	}
 
 	return secret.Raw, secret.Hash, nil
-}
-
-func newAPIKeyToken() (string, string, error) {
-	return domainapikey.NewToken()
 }
 
 func hashToken(value string) string {

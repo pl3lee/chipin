@@ -30,7 +30,9 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 - Search and filters over expenses by group, person, category, kind, text and date.
 - Insights: your share by category and month, top expenses, and per-group totals.
 - Splitwise CSV import and export, including the trailing "Total balance" row quirk.
-- API keys for non-browser access, and auth.md agent registration with its own claim ceremony.
+- Agent authorization through ChipIn's own OAuth 2.1 server: dynamic registration, client
+  metadata documents, PKCE, rotating refresh tokens and a device flow, documented for agents in
+  `auth.md`.
 - MCP tools for people, groups, expenses, payments, balances and activity.
 
 ## Stack
@@ -56,7 +58,7 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 | `api/internal/service` | Application behavior |
 | `api/internal/repository` | PostgreSQL and Redis persistence, sqlc queries |
 | `api/internal/gateway` | FX, rate limiting and receipt storage |
-| `api/internal/api` | Huma/Chi handlers, the MCP mount and the agent registration routes |
+| `api/internal/api` | Huma/Chi handlers, the MCP mount and the OAuth routes |
 | `api/internal/mcp` | MCP tools, reference resolution and decimal amount conversion |
 | `api/migrations` | goose migrations; `00001_init.sql` is the schema |
 | `api/openapi` | Generated OpenAPI JSON and YAML used by the web client |
@@ -145,13 +147,20 @@ setting.
 
 ## MCP
 
-The API serves MCP at `/mcp` over Streamable HTTP, authenticated with a ChipIn API key created in
-the app or through the auth.md agent registration flow. Register the server with an agent such as
-Claude Code:
+The API serves MCP at `/mcp` over Streamable HTTP, authenticated with an OAuth access token the
+person approves in ChipIn. Clients that support OAuth discovery register themselves and open the
+consent page; there are no API keys to copy. Register the server with an agent such as Claude
+Code and approve it in the app:
 
 ```bash
-claude mcp add --transport http chipin https://<host>/mcp --header "Authorization: Bearer cik_…"
+claude mcp add --transport http chipin https://<host>/mcp
 ```
+
+A client that cannot open a browser uses the device flow: `POST /oauth2/device_authorization`,
+then the person enters the short code under Settings, Agents, Approve a device. Every client is
+public and PKCE is required for the code flow; `https://<host>/auth.md` tells an agent what to do,
+and a token without the `api.read` or `api.write` scope a call needs gets 403
+`insufficient_scope` naming the scope.
 
 Tools: `whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`,
 `list_friends`, `add_friend`, `get_balances`, `explain_balance`, `get_group_balances`,

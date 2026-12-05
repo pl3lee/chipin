@@ -29,7 +29,6 @@ type ListPeopleResponseBody struct {
 
 type ListPeopleInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Query         string `query:"q"`
 }
 
@@ -44,7 +43,6 @@ type UpdatePersonRequestBody struct {
 
 type UpdatePersonInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	PersonID      string `path:"personId" apicheck:"required,uuid_not_nil"`
 	Body          UpdatePersonRequestBody
 }
@@ -73,7 +71,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 }
 
 func (h Handler) listPeople(ctx context.Context, input *ListPeopleInput) (*ListPeopleOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +93,7 @@ func (h Handler) listPeople(ctx context.Context, input *ListPeopleInput) (*ListP
 }
 
 func (h Handler) updatePerson(ctx context.Context, input *UpdatePersonInput) (*UpdatePersonOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

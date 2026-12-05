@@ -35,7 +35,7 @@
 	}
 
 	# Everything else is the web app, which proxies /v1/*, /auth.md,
-	# /.well-known/*, /agent/*, /oauth2/*, docs and openapi to the API.
+	# /.well-known/*, /oauth2/*, docs and openapi to the API.
 	handle {
 		reverse_proxy web:3000 {
 			header_up Host {host}

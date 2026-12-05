@@ -36,7 +36,6 @@ type PreviewInviteResponseBody struct {
 
 type PreviewInviteInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Token         string `path:"token" apicheck:"required"`
 }
 
@@ -50,7 +49,6 @@ type AcceptInviteRequestBody struct {
 
 type AcceptInviteInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Token         string `path:"token" apicheck:"required"`
 	Body          AcceptInviteRequestBody
 }
@@ -95,7 +93,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 }
 
 func (h Handler) previewInvite(ctx context.Context, input *PreviewInviteInput) (*PreviewInviteOutput, error) {
-	if _, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey); err != nil {
+	if _, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization); err != nil {
 		return nil, err
 	}
 	if err := sharedapi.ValidateStruct(input); err != nil {
@@ -124,7 +122,7 @@ func (h Handler) previewInvite(ctx context.Context, input *PreviewInviteInput) (
 }
 
 func (h Handler) acceptInvite(ctx context.Context, input *AcceptInviteInput) (*AcceptInviteOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

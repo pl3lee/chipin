@@ -29,7 +29,6 @@ type Handler struct {
 
 type GetInsightsInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `query:"group_id"`
 	DateFrom      string `query:"date_from"`
 	DateTo        string `query:"date_to"`
@@ -41,7 +40,6 @@ type GetInsightsOutput struct {
 
 type GroupTotalsInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 	DateFrom      string `query:"date_from"`
 	DateTo        string `query:"date_to"`
@@ -88,7 +86,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 }
 
 func (h Handler) getInsights(ctx context.Context, input *GetInsightsInput) (*GetInsightsOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +121,7 @@ func (h Handler) getInsights(ctx context.Context, input *GetInsightsInput) (*Get
 }
 
 func (h Handler) groupTotals(ctx context.Context, input *GroupTotalsInput) (*GroupTotalsOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

@@ -135,5 +135,3 @@ func toDomainMember(row sqlc.ListGroupMembersRow) domaingroup.Member {
 		JoinedAt:      timeFromPgtype(row.JoinedAt),
 	}
 }
-
-

@@ -31,10 +31,12 @@ Two answers are the same for every row:
 | Currency conversions and the rates they used | `currency_conversions` (`api/migrations/00002_currency_conversions.sql:7`) | Undoing one sets `deleted_at` and keeps the row |
 | Activity feed and read state | `activities`, `activity_recipients` (`00001_init.sql:202`, `:215`) | Read state until the account is deleted; the feed entries stay with the group |
 | Recurring schedules | `recurring_schedules` (`00001_init.sql:186`) | Until stopped, or until the account that created it is deleted |
-| API keys: name, prefix, token hash, last use | `api_keys` (`00001_init.sql:21`) | A revoked key keeps its row with `revoked_at`; all rows go with the account |
-| Agent registrations: login hint, hashed claim token, client IP, client user agent | `agent_registrations`, `agent_claim_attempts` (`00001_init.sql:33`, `:53`; written in `api/internal/service/agent_auth/impl.go:76`) | The claim token expires and the row stays. A claimed row goes with the account that claimed it; nothing removes an unclaimed row, with its IP address and user agent |
+| Agent connections: the client id and name, the scopes the person approved, when it was approved and when it was last used | `oauth_grants` (`00009_oauth.sql`; written in `api/internal/service/oauth/impl.go`) | Until the person disconnects the agent or deletes the account; a disconnected grant keeps its row with `revoked_at` |
+| Agent tokens: hashed access and refresh tokens, the grant they belong to, expiry, and when a refresh token was rotated or revoked | `oauth_access_tokens`, `oauth_refresh_tokens` (`00009_oauth.sql`) | Expiry, or at once when the grant is revoked; a rotated refresh token keeps its hashed row until the grant goes |
+| OAuth clients the server registered, and cached client metadata documents (name, redirect URIs, website and logo URLs) | `oauth_clients` (`00009_oauth.sql`) | A dynamic registration stays until the database is reset: it records the app, not a person, and the person's connection is what goes with the account |
+| Pending consent and device requests: client id, requested scopes, redirect URI, hashed codes, the client's IP-derived polling interval | `oauth_authorization_requests`, `oauth_authorization_codes`, `oauth_device_authorizations` (`00009_oauth.sql`) | Ten minutes at most; a decided or exchanged row is marked used and its codes stop working |
 | Sessions: hashed session token and expiry | Redis key `session:<token hash>` (`api/internal/repository/session/impl.go`) | Expiry or sign-out |
-| Server logs: method, path, status, duration, request and response bodies with secrets redacted and bodies cut at 16 KB; agent sign-in events add the client IP | `api/internal/api/logging.go`, `api/internal/service/agent_auth/impl.go` | Log rotation of the host |
+| Server logs: method, path, status, duration, request and response bodies with secrets redacted and bodies cut at 16 KB | `api/internal/api/logging.go` | Log rotation of the host |
 
 ## Apple App Privacy
 
@@ -47,7 +49,7 @@ Answer "yes, we collect" only for these; everything else in the questionnaire is
 | Contact Info → Other User Contact Info (a placeholder's name and email, added by someone else) | Yes | Yes | No | App Functionality |
 | User Content → Photos or Videos (receipt images) | Yes | Yes | No | App Functionality |
 | User Content → Other User Content (expenses, payments, notes, comments, PDF receipts, imported CSV) | Yes | Yes | No | App Functionality |
-| Identifiers → User ID (account ID, the Google or Apple subject in `sign_in_identities`, API key prefix) | Yes | Yes | No | App Functionality |
+| Identifiers → User ID (account ID, the Google or Apple subject in `sign_in_identities`, the client and connection ids of an approved agent) | Yes | Yes | No | App Functionality |
 | Usage Data → Product Interaction (the API request log, and the four PostHog events) | Yes | Yes | No | App Functionality, Analytics, Security |
 | Diagnostics → Crash Data (a server error, a failed page load, an unhandled error or promise rejection in the app, as a PostHog exception) | Yes | Yes | No | App Functionality, Analytics |
 | Diagnostics → Other Diagnostic Data (IP address, client and user-agent strings, timings, status codes; the app version, operating system and device type in a PostHog report) | Yes | Yes | No | App Functionality, Analytics, Security (rate limits and abuse) |
@@ -67,9 +69,8 @@ Notes for the reviewer:
   the client id says which app the token belongs to.
 - The Apple refresh token is a credential, not a data type: it is what lets the server ask Apple to
   revoke the sign-in once the account is deleted, and it is never sent to either client.
-- The IP address appears in two places only: agent registrations
-  (`agent_registrations.client_ip`, `api/migrations/00001_init.sql:40`) and throttling and sign-in
-  log lines (`api/internal/service/agent_auth/impl.go:78`). The HTTP request log does not record it
+- The API does not store an IP address: the OAuth server keeps no client IP for a registration,
+  a device request or a connection, and the HTTP request log does not record it
   (`api/internal/api/logging.go`).
 
 ## Google Play Data safety
@@ -80,8 +81,7 @@ Notes for the reviewer:
 | --- | --- | --- | --- | --- | --- |
 | Personal info → Name | Yes | No | No | Required (account) | App functionality, Account management |
 | Personal info → Email address | Yes | No | No | Required (account) | App functionality, Account management |
-| Personal info → User IDs (account ID, the Google or Apple subject in `sign_in_identities`, API key prefix) | Yes | No | No | Required (account) | App functionality, Account management |
-| Personal info → Other info (IP address in agent sign-in records and logs) | Yes | No | No | Required (security) | App functionality, Fraud prevention and security |
+| Personal info → User IDs (account ID, the Google or Apple subject in `sign_in_identities`, the client and connection ids of an approved agent) | Yes | No | No | Required (account) | App functionality, Account management |
 | Messages → Other in-app messages (comments on expenses) | Yes | No | No | Optional | App functionality |
 | Photos and videos → Photos (receipt images) | Yes | No | No | Optional | App functionality |
 | Files and docs (PDF receipts, imported CSV) | Yes | No | No | Optional | App functionality |
@@ -113,7 +113,7 @@ self-hosted server that sets no `POSTHOG_PROJECT_TOKEN` sends nothing.
 | Deletion request URL for the Play listing | `https://getchipin.app/delete-account` |
 | Does the app create accounts? | Yes, through Google or Apple sign-in, and ordinary accounts have no password. The App Review account (#24) signs in with an email and a password on `/app-review`; a server without that account answers 404 there, so the page never advertises a way in that the API would refuse (`web/app/routes/app-review.tsx`, `mobile/src/app/review-sign-in.tsx`). |
 | Is a copy of the data available? | Yes, CSV export in Settings → Import & export. |
-| Data retention after deletion | Personal details are erased, sessions, API keys and agent connections are revoked, an Apple refresh token is sent to Apple for revocation and dropped once Apple accepts it (or after 7 days), shared records stay under "Deleted user" so other members' balances keep adding up (issue #25), and backups age out within 30 days. |
+| Data retention after deletion | Personal details are erased, sessions, agent connections and their tokens are revoked, an Apple refresh token is sent to Apple for revocation and dropped once Apple accepts it (or after 7 days), shared records stay under "Deleted user" so other members' balances keep adding up (issue #25), and backups age out within 30 days. |
 | Children | Not directed at children under 13. |
 
 ## Where each answer comes from
@@ -124,8 +124,8 @@ self-hosted server that sets no `POSTHOG_PROJECT_TOKEN` sends nothing.
   `UPLOAD_DIR` in `api/internal/config/config.go:140`.
 - Sessions in Redis: `api/internal/repository/session/impl.go`.
 - Request and response logging, with its redaction list: `api/internal/api/logging.go`.
-- Agent registration, client IP and rate limits: `api/internal/service/agent_auth/impl.go`,
-  `agent_registrations` in `api/migrations/00001_init.sql:33`.
+- Agent connections, tokens and pending requests: `api/internal/service/oauth/impl.go`,
+  `api/internal/repository/oauth/impl.go`, `api/migrations/00009_oauth.sql`.
 - Exchange-rate providers: `FX_BASE_URL` and `FX_FALLBACK_BASE_URL` in
   `api/internal/config/config.go:141`, `:92`.
 - PostHog error tracking and product analytics, the only analytics SDKs: `api/internal/gateway/posthog`,

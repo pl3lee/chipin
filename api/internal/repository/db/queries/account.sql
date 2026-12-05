@@ -152,12 +152,10 @@ WHERE created_by_user_id = sqlc.arg(user_id)::uuid;
 DELETE FROM activity_recipients
 WHERE user_id = sqlc.arg(user_id)::uuid;
 
--- name: DeleteAgentRegistrationsForUser :exec
-DELETE FROM agent_registrations
-WHERE claimed_by_user_id = sqlc.arg(user_id)::uuid;
-
--- name: DeleteAPIKeysForUser :exec
-DELETE FROM api_keys
+-- name: DeleteOAuthGrantsForUser :exec
+-- Deleting an account deletes its grants; the tokens hang off the grants and go
+-- with them.
+DELETE FROM oauth_grants
 WHERE user_id = sqlc.arg(user_id)::uuid;
 
 -- name: QueueAppleTokenRevocationsForUser :many

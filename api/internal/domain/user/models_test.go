@@ -39,7 +39,7 @@ func TestUserNormalizesInput(t *testing.T) {
 	user := User{
 		Email:           "  Person@Example.COM ",
 		Name:            "  Alex Rivera  ",
-		HasIdentity: true,
+		HasIdentity:     true,
 		DefaultCurrency: "",
 	}
 

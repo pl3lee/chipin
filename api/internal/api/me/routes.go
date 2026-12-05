@@ -44,7 +44,6 @@ type UpdateMeRequestBody struct {
 
 type MeInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 }
 
 type MeOutput struct {
@@ -53,7 +52,6 @@ type MeOutput struct {
 
 type UpdateMeInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          UpdateMeRequestBody
 }
 
@@ -67,7 +65,6 @@ type DeleteMeRequestBody struct {
 
 type DeleteMeInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          DeleteMeRequestBody
 }
 
@@ -75,7 +72,6 @@ type DeleteMeOutput struct{}
 
 type CompleteOnboardingInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 }
 
 type CompleteOnboardingOutput struct{}
@@ -119,7 +115,7 @@ func RegisterRoutes(api huma.API, authService sharedapi.AuthService, accountServ
 }
 
 func (h Handler) me(ctx context.Context, input *MeInput) (*MeOutput, error) {
-	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if authErr != nil {
 		return nil, authErr
 	}
@@ -128,7 +124,7 @@ func (h Handler) me(ctx context.Context, input *MeInput) (*MeOutput, error) {
 }
 
 func (h Handler) updateMe(ctx context.Context, input *UpdateMeInput) (*UpdateMeOutput, error) {
-	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if authErr != nil {
 		return nil, authErr
 	}
@@ -154,7 +150,7 @@ func (h Handler) updateMe(ctx context.Context, input *UpdateMeInput) (*UpdateMeO
 
 // completeOnboarding records that the person finished the first-run flow.
 func (h Handler) completeOnboarding(ctx context.Context, input *CompleteOnboardingInput) (*CompleteOnboardingOutput, error) {
-	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if authErr != nil {
 		return nil, authErr
 	}
@@ -173,7 +169,7 @@ func (h Handler) completeOnboarding(ctx context.Context, input *CompleteOnboardi
 // deleteMe deletes the signed-in person's account. It needs a browser session:
 // an API key or agent token cannot delete the account it acts for.
 func (h Handler) deleteMe(ctx context.Context, input *DeleteMeInput) (*DeleteMeOutput, error) {
-	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if authErr != nil {
 		return nil, authErr
 	}

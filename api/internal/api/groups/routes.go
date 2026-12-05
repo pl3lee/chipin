@@ -36,7 +36,6 @@ type ListGroupsResponseBody struct {
 
 type ListGroupsInput struct {
 	Authorization   string `header:"Authorization"`
-	XAPIKey         string `header:"X-API-Key"`
 	IncludeArchived bool   `query:"include_archived"`
 }
 
@@ -59,7 +58,6 @@ type CreateGroupRequestBody struct {
 
 type CreateGroupInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          CreateGroupRequestBody
 }
 
@@ -69,7 +67,6 @@ type CreateGroupOutput struct {
 
 type GetGroupInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -92,7 +89,6 @@ type UpdateGroupRequestBody struct {
 
 type UpdateGroupInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 	Body          UpdateGroupRequestBody
 }
@@ -103,7 +99,6 @@ type UpdateGroupOutput struct {
 
 type DeleteGroupInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -113,7 +108,6 @@ type DeleteGroupOutput struct {
 
 type SetArchivedInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -123,7 +117,6 @@ type SetArchivedOutput struct {
 
 type AddMemberInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 	Body          MemberRequestBody
 }
@@ -134,7 +127,6 @@ type AddMemberOutput struct {
 
 type RemoveMemberInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 	PersonID      string `path:"personId" apicheck:"required,uuid_not_nil"`
 }
@@ -145,7 +137,6 @@ type RemoveMemberOutput struct {
 
 type RotateInviteInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -225,7 +216,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 }
 
 func (h Handler) listGroups(ctx context.Context, input *ListGroupsInput) (*ListGroupsOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +238,7 @@ func (h Handler) listGroups(ctx context.Context, input *ListGroupsInput) (*ListG
 }
 
 func (h Handler) createGroup(ctx context.Context, input *CreateGroupInput) (*CreateGroupOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +271,7 @@ func (h Handler) createGroup(ctx context.Context, input *CreateGroupInput) (*Cre
 }
 
 func (h Handler) getGroup(ctx context.Context, input *GetGroupInput) (*GetGroupOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -305,7 +296,7 @@ func (h Handler) getGroup(ctx context.Context, input *GetGroupInput) (*GetGroupO
 }
 
 func (h Handler) updateGroup(ctx context.Context, input *UpdateGroupInput) (*UpdateGroupOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -349,7 +340,7 @@ func (h Handler) updateGroup(ctx context.Context, input *UpdateGroupInput) (*Upd
 }
 
 func (h Handler) deleteGroup(ctx context.Context, input *DeleteGroupInput) (*DeleteGroupOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -381,7 +372,7 @@ func (h Handler) unarchiveGroup(ctx context.Context, input *SetArchivedInput) (*
 }
 
 func (h Handler) setArchived(ctx context.Context, input *SetArchivedInput, archived bool) (*SetArchivedOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +399,7 @@ func (h Handler) setArchived(ctx context.Context, input *SetArchivedInput, archi
 }
 
 func (h Handler) addMember(ctx context.Context, input *AddMemberInput) (*AddMemberOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -441,7 +432,7 @@ func (h Handler) addMember(ctx context.Context, input *AddMemberInput) (*AddMemb
 }
 
 func (h Handler) removeMember(ctx context.Context, input *RemoveMemberInput) (*RemoveMemberOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -471,7 +462,7 @@ func (h Handler) removeMember(ctx context.Context, input *RemoveMemberInput) (*R
 }
 
 func (h Handler) rotateInvite(ctx context.Context, input *RotateInviteInput) (*RotateInviteOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

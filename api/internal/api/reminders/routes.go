@@ -31,7 +31,6 @@ type SendReminderRequestBody struct {
 
 type SendReminderInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          SendReminderRequestBody
 }
 
@@ -54,7 +53,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 }
 
 func (h Handler) sendReminder(ctx context.Context, input *SendReminderInput) (*SendReminderOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

@@ -23,7 +23,7 @@ const (
 	redactedLogValue = "[REDACTED]"
 )
 
-var logTokenPathPattern = regexp.MustCompile(`(^|/)(clm_|cla_|cik_|reg_)[A-Za-z0-9._-]+`)
+var logTokenPathPattern = regexp.MustCompile(`(^|/)(cia_|cir_|cic_)[A-Za-z0-9._-]+`)
 
 // requestBodyOmittedPaths hold a credential the log must never see, not even
 // redacted key by key.
@@ -41,8 +41,7 @@ func normalizeLogPath(requestPath string) string {
 }
 
 // redactLogPath masks credentials that travel in the path rather than in a body
-// or query, such as the claim attempt token in
-// /v1/agent/claims/{claim_attempt_token}/complete.
+// or query, such as a client id a proxy appended to the path.
 func redactLogPath(path string) string {
 	return logTokenPathPattern.ReplaceAllString(path, "${1}${2}"+redactedLogValue)
 }
@@ -200,8 +199,8 @@ func normalizeLogBody(contentType string, body []byte) any {
 		return unparsedLogBody(len(body))
 	}
 
-	// OAuth token requests post form-encoded secrets (claim_token), so redact
-	// them by key instead of logging the body verbatim.
+	// OAuth token requests post form-encoded secrets (code_verifier, device_code),
+	// so redact them by key instead of logging the body verbatim.
 	if mediaType == "application/x-www-form-urlencoded" {
 		return redactFormBody(body)
 	}
@@ -286,9 +285,7 @@ func redactValue(value any) any {
 func isSensitiveLogKey(key string) bool {
 	normalized := strings.NewReplacer("-", "", "_", "").Replace(strings.ToLower(key))
 	switch normalized {
-	case "apikey",
-		"authorization",
-		"xapikey",
+	case "authorization",
 		"identitytoken",
 		"authorizationcode",
 		"nonce",
@@ -298,9 +295,9 @@ func isSensitiveLogKey(key string) bool {
 		"sessiontoken",
 		"accesstoken",
 		"refreshtoken",
+		"devicecode",
 		"idtoken",
-		"claimtoken",
-		"claimattempttoken",
+		"codeverifier",
 		"verificationuri",
 		"verificationuricomplete",
 		"secret",

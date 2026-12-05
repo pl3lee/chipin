@@ -59,7 +59,6 @@ type ListActivitiesResponseBody struct {
 
 type ListActivitiesInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `query:"group_id"`
 	Cursor        string `query:"cursor"`
 	Limit         string `query:"limit" apicheck:"omitempty,list_limit"`
@@ -75,7 +74,6 @@ type UnreadCountResponseBody struct {
 
 type UnreadCountInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 }
 
 type UnreadCountOutput struct {
@@ -88,7 +86,6 @@ type MarkReadRequestBody struct {
 
 type MarkReadInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          MarkReadRequestBody
 }
 
@@ -102,7 +99,6 @@ type ExpenseHistoryResponseBody struct {
 
 type ExpenseHistoryInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -153,7 +149,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 }
 
 func (h Handler) listActivities(ctx context.Context, input *ListActivitiesInput) (*ListActivitiesOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +201,7 @@ func (h Handler) listActivities(ctx context.Context, input *ListActivitiesInput)
 }
 
 func (h Handler) unreadCount(ctx context.Context, input *UnreadCountInput) (*UnreadCountOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +215,7 @@ func (h Handler) unreadCount(ctx context.Context, input *UnreadCountInput) (*Unr
 }
 
 func (h Handler) markRead(ctx context.Context, input *MarkReadInput) (*MarkReadOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +240,7 @@ func (h Handler) markRead(ctx context.Context, input *MarkReadInput) (*MarkReadO
 }
 
 func (h Handler) expenseHistory(ctx context.Context, input *ExpenseHistoryInput) (*ExpenseHistoryOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

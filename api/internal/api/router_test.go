@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -22,17 +23,17 @@ func TestNewUsesPublicAppOriginForSchemaURLs(t *testing.T) {
 
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000009001")
 	authSvc := sharedapi.NewAuthServiceMock(t)
-	authSvc.EXPECT().AuthenticateSession(mock.Anything, authservice.AuthenticateSessionInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{
 		User:    domainuser.User{ID: userID},
 		Session: domainsession.Session{ID: uuid.MustParse("0195df03-b401-7000-8000-000000009002"), UserID: userID},
 	}, nil)
-	authSvc.EXPECT().ListAPIKeys(mock.Anything, authservice.ListAPIKeysInput{UserID: userID}).Return(authservice.ListAPIKeysOutput{}, errInternal)
+	authSvc.EXPECT().UpdateMe(mock.Anything, authservice.UpdateMeInput{UserID: userID}).Return(authservice.UpdateMeOutput{}, errInternal)
 
 	handler := New(config.Config{
 		PublicAppOrigin: "https://chipin.example.test",
 	}, Dependencies{AuthService: authSvc})
 
-	req := httptest.NewRequest(http.MethodGet, "/v1/auth/api-keys", nil)
+	req := httptest.NewRequest(http.MethodPatch, "/v1/me", strings.NewReader("{}"))
 	req.Host = "api:8080"
 	req.Header.Set("Authorization", "Bearer unit-token")
 	rec := httptest.NewRecorder()

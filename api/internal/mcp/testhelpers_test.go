@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/stretchr/testify/require"
 )
@@ -22,7 +23,7 @@ var (
 func testActor() domainuser.User {
 	return domainuser.User{
 		ID:              testActorID,
-		HasIdentity: true,
+		HasIdentity:     true,
 		Email:           "alex@example.com",
 		Name:            "Alex Rivera",
 		DefaultCurrency: "USD",
@@ -32,7 +33,7 @@ func testActor() domainuser.User {
 func testSam() domainuser.User {
 	return domainuser.User{
 		ID:              testSamID,
-		HasIdentity: true,
+		HasIdentity:     true,
 		Email:           "sam@example.com",
 		Name:            "Sam Chen",
 		DefaultCurrency: "USD",
@@ -42,7 +43,7 @@ func testSam() domainuser.User {
 func testJo() domainuser.User {
 	return domainuser.User{
 		ID:              testJoID,
-		HasIdentity: true,
+		HasIdentity:     true,
 		Email:           "jo@example.com",
 		Name:            "Jo Park",
 		DefaultCurrency: "USD",
@@ -86,8 +87,10 @@ func (m *mocks) toolset() *toolset {
 	}}
 }
 
+// ctx is an MCP request approved with both scopes, which is what a test of the
+// tools themselves wants; scope refusals build their own principal.
 func (m *mocks) ctx() context.Context {
-	return WithPrincipal(context.Background(), testActor())
+	return WithPrincipal(context.Background(), Principal{User: testActor(), Scopes: domainoauth.AllScopes()})
 }
 
 func emailPtr(email string) *string {

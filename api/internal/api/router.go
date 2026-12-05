@@ -9,8 +9,6 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 	activityapi "github.com/pl3lee/chipin/api/internal/api/activity"
-	agentauthapi "github.com/pl3lee/chipin/api/internal/api/agent_auth"
-	apikeyapi "github.com/pl3lee/chipin/api/internal/api/api_key"
 	authapi "github.com/pl3lee/chipin/api/internal/api/auth"
 	balancesapi "github.com/pl3lee/chipin/api/internal/api/balances"
 	categoriesapi "github.com/pl3lee/chipin/api/internal/api/categories"
@@ -25,6 +23,7 @@ import (
 	invitesapi "github.com/pl3lee/chipin/api/internal/api/invites"
 	mcpapi "github.com/pl3lee/chipin/api/internal/api/mcp"
 	meapi "github.com/pl3lee/chipin/api/internal/api/me"
+	oauthapi "github.com/pl3lee/chipin/api/internal/api/oauth"
 	paymentsapi "github.com/pl3lee/chipin/api/internal/api/payments"
 	peopleapi "github.com/pl3lee/chipin/api/internal/api/people"
 	recurringapi "github.com/pl3lee/chipin/api/internal/api/recurring"
@@ -40,7 +39,7 @@ import (
 type Dependencies struct {
 	AuthService         sharedapi.AuthService
 	AccountService      meapi.AccountService
-	AgentAuthService    sharedapi.AgentAuthService
+	OAuthService        oauthapi.Service
 	PeopleService       peopleapi.Service
 	FriendsService      friendsapi.Service
 	GroupService        groupsapi.Service
@@ -67,9 +66,8 @@ func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	healthapi.RegisterRoutes(api)
 	serverapi.RegisterRoutes(api, cfg)
 	authapi.RegisterRoutesWithConfig(api, cfg, deps.AuthService, deps.ReviewSignInService, deps.SignInMethodService)
-	apikeyapi.RegisterRoutes(api, deps.AuthService)
 	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService)
-	agentauthapi.RegisterRoutes(api, deps.AuthService, deps.AgentAuthService)
+	oauthapi.RegisterRoutes(api, deps.AuthService, deps.OAuthService)
 	peopleapi.RegisterRoutes(api, deps.PeopleService, deps.AuthService)
 	friendsapi.RegisterRoutes(api, deps.FriendsService, deps.AuthService)
 	groupsapi.RegisterRoutes(api, deps.GroupService, deps.AuthService, cfg.PublicAppOrigin)
@@ -106,7 +104,8 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 	if cfg.LocalAuthBypass && deps.LocalSession != nil {
 		router.Use(localAuthBypassMiddleware(deps.LocalSession))
 	}
-	router.Use(agentauthapi.WWWAuthenticateMiddleware(cfg.PublicAppOrigin))
+	router.Use(sharedapi.AgentScopeMiddleware(deps.AuthService))
+	router.Use(oauthapi.WWWAuthenticateMiddleware(cfg.PublicAppOrigin))
 
 	apiConfig := huma.DefaultConfig("ChipIn API", "0.1.0")
 	publicOrigin := strings.TrimRight(strings.TrimSpace(cfg.PublicAppOrigin), "/")
@@ -118,7 +117,7 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 
 	humaAPI := humachi.New(router, apiConfig)
 	RegisterRoutes(humaAPI, cfg, deps)
-	agentauthapi.RegisterAgentRoutes(router, agentauthapi.NewAgentHandler(deps.AgentAuthService, cfg.PublicAppOrigin, agentauthapi.SupportedScopes))
+	oauthapi.RegisterRawRoutes(router, oauthapi.NewAgentHandler(deps.OAuthService, cfg.PublicAppOrigin, oauthapi.SupportedScopes))
 	mcpapi.RegisterRoutes(router, deps.AuthService, mcpserver.Services{
 		People:      deps.FriendsService,
 		Groups:      deps.GroupService,

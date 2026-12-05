@@ -10,7 +10,7 @@ import (
 	meapi "github.com/pl3lee/chipin/api/internal/api/me"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainaccount "github.com/pl3lee/chipin/api/internal/domain/account"
-	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
@@ -93,21 +93,21 @@ func TestMeRoutes_DeleteMeRequiresTheConfirmationField(t *testing.T) {
 	}, body))
 }
 
-func TestMeRoutes_DeleteMeRefusesAPIKeys(t *testing.T) {
+func TestMeRoutes_DeleteMeRefusesAnAgentToken(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000006121")
 	authSvc := sharedapi.NewAuthServiceMock(t)
-	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{APIKey: "unit-api-key"}).Return(authservice.AuthenticateOutput{
-		User:   domainuser.User{ID: userID, HasIdentity: true},
-		APIKey: domainapikey.APIKey{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006122"), UserID: userID},
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{AccessToken: agentAccessToken}).Return(authservice.AuthenticateOutput{
+		User:  domainuser.User{ID: userID, HasIdentity: true},
+		Grant: domainoauth.Grant{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006122"), UserID: userID, Scopes: domainoauth.AllScopes()},
 	}, nil)
 
 	handler := newMeHandler(t, authSvc, nil)
 
 	var body sharedapi.ErrorModel
 	resp := apitest.DoJSON(t, handler, http.MethodDelete, "/v1/me", map[string]string{"confirm": "DELETE"}, &body,
-		apitest.WithHeader("X-API-Key", "unit-api-key"))
+		apitest.WithHeader("Authorization", "Bearer "+agentAccessToken))
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusForbidden,

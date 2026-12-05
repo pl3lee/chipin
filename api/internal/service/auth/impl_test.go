@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
-	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/stretchr/testify/assert"
@@ -738,88 +738,119 @@ func TestAuthServiceImpl_Authenticate(t *testing.T) {
 	}
 }
 
-func TestAuthServiceImpl_AuthenticateWithAPIKey(t *testing.T) {
+func TestAuthServiceImpl_AuthenticateAccessToken(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC)
-	rawAPIKey := "cik_plain-api-key"
-	tokenHash := hashToken(rawAPIKey)
+	rawToken := domainoauth.AccessTokenPrefix + "plain-access-token"
+	tokenHash := hashToken(rawToken)
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000000010")
-	validAPIKey := domainapikey.APIKey{
-		ID:        uuid.MustParse("0195df03-b401-7000-8000-000000000011"),
-		UserID:    userID,
-		Name:      "Claude Code",
+	grantID := uuid.MustParse("0195df03-b401-7000-8000-000000000011")
+	validToken := domainoauth.AccessToken{
+		ID:        uuid.MustParse("0195df03-b401-7000-8000-000000000012"),
+		GrantID:   grantID,
 		TokenHash: tokenHash,
-		Prefix:    "cik_plain-a",
+		CreatedAt: now,
+		ExpiresAt: now.Add(time.Hour),
+	}
+	validGrant := domainoauth.Grant{
+		ID:        grantID,
+		UserID:    userID,
+		ClientID:  "cic_client",
+		Scopes:    domainoauth.AllScopes(),
 		CreatedAt: now,
 	}
-	validUser := domainuser.User{ID: userID, Email: "api@example.com", HasIdentity: true}
+	validUser := domainuser.User{ID: userID, Email: "agent@example.com", HasIdentity: true}
+	revokedAt := now
+	lastUsedAt := now
 
 	tests := []struct {
 		name      string
-		setup     func(*UserRepositoryMock, *APIKeyRepositoryMock)
+		setup     func(*UserRepositoryMock, *OAuthTokenRepositoryMock)
 		assertion func(*testing.T, AuthenticateOutput, error)
 	}{
 		{
-			name: "api key lookup failure",
-			setup: func(_ *UserRepositoryMock, apiKeyRepository *APIKeyRepositoryMock) {
-				apiKeyRepository.EXPECT().GetAPIKeyByTokenHash(mock.Anything, domainapikey.APIKey{TokenHash: tokenHash}).Return(domainapikey.APIKey{}, domainapikey.ErrAPIKeyNotFound)
+			name: "unknown token",
+			setup: func(_ *UserRepositoryMock, oauthRepository *OAuthTokenRepositoryMock) {
+				oauthRepository.EXPECT().GetAccessTokenByHash(mock.Anything, tokenHash).Return(domainoauth.AccessToken{}, domainoauth.ErrInvalidToken)
 			},
 			assertion: func(t *testing.T, _ AuthenticateOutput, err error) {
-				require.ErrorIs(t, err, domainapikey.ErrInvalidAPIKey)
+				require.ErrorIs(t, err, domainoauth.ErrInvalidToken)
 			},
 		},
 		{
-			name: "revoked api key",
-			setup: func(_ *UserRepositoryMock, apiKeyRepository *APIKeyRepositoryMock) {
-				revoked := validAPIKey
-				revokedAt := now.Add(-time.Minute)
+			name: "expired token",
+			setup: func(_ *UserRepositoryMock, oauthRepository *OAuthTokenRepositoryMock) {
+				expired := validToken
+				expired.ExpiresAt = now.Add(-time.Minute)
+				oauthRepository.EXPECT().GetAccessTokenByHash(mock.Anything, tokenHash).Return(expired, nil)
+			},
+			assertion: func(t *testing.T, _ AuthenticateOutput, err error) {
+				require.ErrorIs(t, err, domainoauth.ErrInvalidToken)
+			},
+		},
+		{
+			name: "revoked token",
+			setup: func(_ *UserRepositoryMock, oauthRepository *OAuthTokenRepositoryMock) {
+				revoked := validToken
 				revoked.RevokedAt = &revokedAt
-				apiKeyRepository.EXPECT().GetAPIKeyByTokenHash(mock.Anything, domainapikey.APIKey{TokenHash: tokenHash}).Return(revoked, nil)
+				oauthRepository.EXPECT().GetAccessTokenByHash(mock.Anything, tokenHash).Return(revoked, nil)
 			},
 			assertion: func(t *testing.T, _ AuthenticateOutput, err error) {
-				require.ErrorIs(t, err, domainapikey.ErrInvalidAPIKey)
+				require.ErrorIs(t, err, domainoauth.ErrInvalidToken)
 			},
 		},
 		{
-			name: "user lookup failure",
-			setup: func(userRepository *UserRepositoryMock, apiKeyRepository *APIKeyRepositoryMock) {
-				apiKeyRepository.EXPECT().GetAPIKeyByTokenHash(mock.Anything, domainapikey.APIKey{TokenHash: tokenHash}).Return(validAPIKey, nil)
-				userRepository.EXPECT().GetUserByID(mock.Anything, domainuser.User{ID: userID}).Return(domainuser.User{}, domainuser.ErrUserNotFound)
+			name: "revoked grant",
+			setup: func(_ *UserRepositoryMock, oauthRepository *OAuthTokenRepositoryMock) {
+				revoked := validGrant
+				revoked.RevokedAt = &revokedAt
+				oauthRepository.EXPECT().GetAccessTokenByHash(mock.Anything, tokenHash).Return(validToken, nil)
+				oauthRepository.EXPECT().GetGrant(mock.Anything, grantID).Return(revoked, nil)
 			},
 			assertion: func(t *testing.T, _ AuthenticateOutput, err error) {
-				require.ErrorIs(t, err, domainapikey.ErrInvalidAPIKey)
+				require.ErrorIs(t, err, domainoauth.ErrInvalidToken)
 			},
 		},
 		{
-			name: "success records the key's last use",
-			setup: func(userRepository *UserRepositoryMock, apiKeyRepository *APIKeyRepositoryMock) {
-				apiKeyRepository.EXPECT().GetAPIKeyByTokenHash(mock.Anything, domainapikey.APIKey{TokenHash: tokenHash}).Return(validAPIKey, nil)
+			name: "deleted person",
+			setup: func(userRepository *UserRepositoryMock, oauthRepository *OAuthTokenRepositoryMock) {
+				oauthRepository.EXPECT().GetAccessTokenByHash(mock.Anything, tokenHash).Return(validToken, nil)
+				oauthRepository.EXPECT().GetGrant(mock.Anything, grantID).Return(validGrant, nil)
+				userRepository.EXPECT().GetUserByID(mock.Anything, domainuser.User{ID: userID}).Return(domainuser.User{ID: userID, DeletedAt: now}, nil)
+			},
+			assertion: func(t *testing.T, _ AuthenticateOutput, err error) {
+				require.ErrorIs(t, err, domainoauth.ErrInvalidToken)
+			},
+		},
+		{
+			name: "records the use of the connection",
+			setup: func(userRepository *UserRepositoryMock, oauthRepository *OAuthTokenRepositoryMock) {
+				oauthRepository.EXPECT().GetAccessTokenByHash(mock.Anything, tokenHash).Return(validToken, nil)
+				oauthRepository.EXPECT().GetGrant(mock.Anything, grantID).Return(validGrant, nil)
 				userRepository.EXPECT().GetUserByID(mock.Anything, domainuser.User{ID: userID}).Return(validUser, nil)
-				apiKeyRepository.EXPECT().TouchAPIKeyLastUsed(mock.Anything, mock.MatchedBy(func(input domainapikey.APIKey) bool {
-					return input.ID == validAPIKey.ID && input.LastUsedAt != nil && input.LastUsedAt.Equal(now)
+				oauthRepository.EXPECT().TouchGrantLastUsed(mock.Anything, mock.MatchedBy(func(input domainoauth.Grant) bool {
+					return input.ID == grantID && input.LastUsedAt != nil && input.LastUsedAt.Equal(now)
 				})).Return(nil)
 			},
 			assertion: func(t *testing.T, out AuthenticateOutput, err error) {
 				require.NoError(t, err)
-				require.Empty(t, cmp.Diff(AuthenticateOutput{
-					User:   validUser,
-					APIKey: validAPIKey,
-				}, out))
+				require.Empty(t, cmp.Diff(AuthenticateOutput{User: validUser, Grant: validGrant}, out))
 			},
 		},
 		{
-			name: "a key used within the last minute is not written again",
-			setup: func(userRepository *UserRepositoryMock, apiKeyRepository *APIKeyRepositoryMock) {
-				recentlyUsed := validAPIKey
-				usedAt := now.Add(-30 * time.Second)
-				recentlyUsed.LastUsedAt = &usedAt
-				apiKeyRepository.EXPECT().GetAPIKeyByTokenHash(mock.Anything, domainapikey.APIKey{TokenHash: tokenHash}).Return(recentlyUsed, nil)
+			name: "a connection used a moment ago is not written again",
+			setup: func(userRepository *UserRepositoryMock, oauthRepository *OAuthTokenRepositoryMock) {
+				recentlyUsed := validGrant
+				recentlyUsed.LastUsedAt = &lastUsedAt
+				oauthRepository.EXPECT().GetAccessTokenByHash(mock.Anything, tokenHash).Return(validToken, nil)
+				oauthRepository.EXPECT().GetGrant(mock.Anything, grantID).Return(recentlyUsed, nil)
 				userRepository.EXPECT().GetUserByID(mock.Anything, domainuser.User{ID: userID}).Return(validUser, nil)
 			},
-			assertion: func(t *testing.T, _ AuthenticateOutput, err error) {
+			assertion: func(t *testing.T, out AuthenticateOutput, err error) {
 				require.NoError(t, err)
+				require.Equal(t, grantID, out.Grant.ID)
 			},
 		},
 	}
@@ -829,24 +860,22 @@ func TestAuthServiceImpl_AuthenticateWithAPIKey(t *testing.T) {
 			t.Parallel()
 
 			userRepository := NewUserRepositoryMock(t)
-			apiKeyRepository := NewAPIKeyRepositoryMock(t)
-			if tt.setup != nil {
-				tt.setup(userRepository, apiKeyRepository)
-			}
+			oauthRepository := NewOAuthTokenRepositoryMock(t)
+			tt.setup(userRepository, oauthRepository)
 
 			service := &AuthServiceImpl{
-				userRepository:   userRepository,
-				apiKeyRepository: apiKeyRepository,
-				now:              func() time.Time { return now },
+				userRepository:  userRepository,
+				oauthRepository: oauthRepository,
+				now:             func() time.Time { return now },
 			}
 
-			out, err := service.Authenticate(ctx, AuthenticateInput{APIKey: rawAPIKey})
+			out, err := service.Authenticate(ctx, AuthenticateInput{AccessToken: rawToken})
 			tt.assertion(t, out, err)
 		})
 	}
 }
 
-func TestAuthServiceImpl_AuthenticateSession(t *testing.T) {
+func TestAuthServiceImpl_AuthenticateSessionToken(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -868,77 +897,7 @@ func TestAuthServiceImpl_AuthenticateSession(t *testing.T) {
 		now:               func() time.Time { return now },
 	}
 
-	out, err := service.AuthenticateSession(ctx, AuthenticateSessionInput{SessionToken: sessionToken})
+	out, err := service.Authenticate(ctx, AuthenticateInput{SessionToken: sessionToken})
 	require.NoError(t, err)
 	require.Empty(t, cmp.Diff(AuthenticateOutput{User: validUser, Session: validSession}, out))
-}
-
-func TestAuthServiceImpl_APIKeyLifecycle(t *testing.T) {
-	t.Parallel()
-
-	ctx := context.Background()
-	now := time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC)
-	userID := uuid.MustParse("0195df03-b401-7000-8000-000000000014")
-	apiKeyID := uuid.MustParse("0195df03-b401-7000-8000-000000000015")
-
-	t.Run("create list update and revoke", func(t *testing.T) {
-		t.Parallel()
-
-		apiKeyRepository := NewAPIKeyRepositoryMock(t)
-		apiKeyRepository.EXPECT().CreateAPIKey(mock.Anything, mock.MatchedBy(func(input domainapikey.APIKey) bool {
-			return input.UserID == userID && input.Name == "Claude Code" && input.TokenHash != "" && input.Prefix != "" && input.CreatedAt.Equal(now)
-		})).RunAndReturn(func(_ context.Context, input domainapikey.APIKey) (domainapikey.APIKey, error) {
-			input.ID = apiKeyID
-			return input, nil
-		})
-		apiKeyRepository.EXPECT().ListActiveAPIKeysByUser(mock.Anything, domainapikey.APIKey{UserID: userID}).Return([]domainapikey.APIKey{
-			{ID: apiKeyID, UserID: userID, Name: "Claude Code", Prefix: "cik_prefix12", CreatedAt: now},
-		}, nil)
-		apiKeyRepository.EXPECT().UpdateAPIKeyName(mock.Anything, mock.MatchedBy(func(input domainapikey.APIKey) bool {
-			return input.ID == apiKeyID && input.UserID == userID && input.Name == "Claude Desktop"
-		})).Return(domainapikey.APIKey{ID: apiKeyID, UserID: userID, Name: "Claude Desktop", Prefix: "cik_prefix12", CreatedAt: now}, nil)
-		apiKeyRepository.EXPECT().RevokeAPIKey(mock.Anything, mock.MatchedBy(func(input domainapikey.APIKey) bool {
-			return input.ID == apiKeyID && input.UserID == userID && input.RevokedAt != nil && input.RevokedAt.Equal(now)
-		})).Return(domainapikey.APIKey{ID: apiKeyID, UserID: userID, Name: "Claude Code", RevokedAt: func() *time.Time { v := now; return &v }()}, nil)
-
-		service := &AuthServiceImpl{
-			apiKeyRepository: apiKeyRepository,
-			now:              func() time.Time { return now },
-		}
-
-		createOut, err := service.CreateAPIKey(ctx, CreateAPIKeyInput{UserID: userID, Name: " Claude Code "})
-		require.NoError(t, err)
-		assert.NotEmpty(t, createOut.RawAPIKey)
-		require.Empty(t, cmp.Diff(CreateAPIKeyOutput{
-			APIKey:    domainapikey.APIKey{ID: apiKeyID, UserID: userID, Name: "Claude Code", TokenHash: createOut.APIKey.TokenHash, Prefix: createOut.RawAPIKey[:12], CreatedAt: now},
-			RawAPIKey: createOut.RawAPIKey,
-		}, createOut))
-
-		listOut, err := service.ListAPIKeys(ctx, ListAPIKeysInput{UserID: userID})
-		require.NoError(t, err)
-		require.Empty(t, cmp.Diff(ListAPIKeysOutput{APIKeys: []domainapikey.APIKey{
-			{ID: apiKeyID, UserID: userID, Name: "Claude Code", Prefix: "cik_prefix12", CreatedAt: now},
-		}}, listOut))
-
-		updateOut, err := service.UpdateAPIKeyName(ctx, UpdateAPIKeyNameInput{UserID: userID, APIKeyID: apiKeyID, Name: " Claude Desktop "})
-		require.NoError(t, err)
-		require.Empty(t, cmp.Diff(UpdateAPIKeyNameOutput{
-			APIKey: domainapikey.APIKey{ID: apiKeyID, UserID: userID, Name: "Claude Desktop", Prefix: "cik_prefix12", CreatedAt: now},
-		}, updateOut))
-
-		revokeOut, err := service.RevokeAPIKey(ctx, RevokeAPIKeyInput{UserID: userID, APIKeyID: apiKeyID})
-		require.NoError(t, err)
-		require.NotNil(t, revokeOut.APIKey.RevokedAt)
-	})
-
-	t.Run("invalid api key name", func(t *testing.T) {
-		t.Parallel()
-
-		service := &AuthServiceImpl{}
-		_, err := service.CreateAPIKey(ctx, CreateAPIKeyInput{UserID: userID, Name: "   "})
-		require.ErrorIs(t, err, domainapikey.ErrInvalidAPIKeyName)
-
-		_, err = service.UpdateAPIKeyName(ctx, UpdateAPIKeyNameInput{UserID: userID, APIKeyID: apiKeyID, Name: "   "})
-		require.ErrorIs(t, err, domainapikey.ErrInvalidAPIKeyName)
-	})
 }

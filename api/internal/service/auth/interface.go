@@ -4,9 +4,9 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
@@ -37,13 +37,12 @@ type AppleTokenRevoker interface {
 	RevokeRefreshToken(ctx context.Context, clientID string, refreshToken string) error
 }
 
-type APIKeyRepository interface {
-	CreateAPIKey(ctx context.Context, input domainapikey.APIKey) (domainapikey.APIKey, error)
-	ListActiveAPIKeysByUser(ctx context.Context, input domainapikey.APIKey) ([]domainapikey.APIKey, error)
-	GetAPIKeyByTokenHash(ctx context.Context, input domainapikey.APIKey) (domainapikey.APIKey, error)
-	TouchAPIKeyLastUsed(ctx context.Context, input domainapikey.APIKey) error
-	RevokeAPIKey(ctx context.Context, input domainapikey.APIKey) (domainapikey.APIKey, error)
-	UpdateAPIKeyName(ctx context.Context, input domainapikey.APIKey) (domainapikey.APIKey, error)
+// OAuthTokenRepository resolves an agent's access token to the grant it was
+// issued from, and records that use.
+type OAuthTokenRepository interface {
+	GetAccessTokenByHash(ctx context.Context, tokenHash string) (domainoauth.AccessToken, error)
+	GetGrant(ctx context.Context, grantID uuid.UUID) (domainoauth.Grant, error)
+	TouchGrantLastUsed(ctx context.Context, input domainoauth.Grant) error
 }
 
 type SessionRepository interface {
@@ -124,56 +123,19 @@ type LogoutOutput struct {
 	Session domainsession.Session
 }
 
+// AuthenticateInput is what a request presents: a browser session token or an
+// OAuth access token, never both.
 type AuthenticateInput struct {
 	SessionToken string
-	APIKey       string
+	AccessToken  string
 }
 
-type AuthenticateSessionInput struct {
-	SessionToken string
-}
-
+// AuthenticateOutput is the resolved caller: the person, the session when the
+// call came from a browser, and the grant when it came from an agent.
 type AuthenticateOutput struct {
 	User    domainuser.User
 	Session domainsession.Session
-	APIKey  domainapikey.APIKey
-}
-
-type CreateAPIKeyInput struct {
-	UserID uuid.UUID
-	Name   string
-}
-
-type CreateAPIKeyOutput struct {
-	APIKey    domainapikey.APIKey
-	RawAPIKey string
-}
-
-type ListAPIKeysInput struct {
-	UserID uuid.UUID
-}
-
-type ListAPIKeysOutput struct {
-	APIKeys []domainapikey.APIKey
-}
-
-type RevokeAPIKeyInput struct {
-	UserID   uuid.UUID
-	APIKeyID uuid.UUID
-}
-
-type RevokeAPIKeyOutput struct {
-	APIKey domainapikey.APIKey
-}
-
-type UpdateAPIKeyNameInput struct {
-	UserID   uuid.UUID
-	APIKeyID uuid.UUID
-	Name     string
-}
-
-type UpdateAPIKeyNameOutput struct {
-	APIKey domainapikey.APIKey
+	Grant   domainoauth.Grant
 }
 
 // UpdateMeInput patches the signed-in person. A nil field is left unchanged.

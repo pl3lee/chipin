@@ -70,7 +70,6 @@ type ConvertBody struct {
 
 type PreviewConversionInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `query:"group_id" apicheck:"omitempty,uuid"`
 	PersonID      string `query:"person_id" apicheck:"omitempty,uuid"`
 	Currency      string `query:"currency"`
@@ -82,7 +81,6 @@ type PreviewConversionOutput struct {
 
 type CreateConversionInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          ConvertBody
 }
 
@@ -92,7 +90,6 @@ type CreateConversionOutput struct {
 
 type GetConversionInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ConversionID  string `path:"conversionId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -102,7 +99,6 @@ type GetConversionOutput struct {
 
 type DeleteConversionInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ConversionID  string `path:"conversionId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -110,7 +106,6 @@ type DeleteConversionOutput struct{}
 
 type RestoreConversionInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ConversionID  string `path:"conversionId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -135,7 +130,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 }
 
 func (h Handler) previewConversion(ctx context.Context, input *PreviewConversionInput) (*PreviewConversionOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +159,7 @@ func (h Handler) previewConversion(ctx context.Context, input *PreviewConversion
 }
 
 func (h Handler) createConversion(ctx context.Context, input *CreateConversionInput) (*CreateConversionOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +186,7 @@ func (h Handler) createConversion(ctx context.Context, input *CreateConversionIn
 }
 
 func (h Handler) getConversion(ctx context.Context, input *GetConversionInput) (*GetConversionOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +206,7 @@ func (h Handler) getConversion(ctx context.Context, input *GetConversionInput) (
 }
 
 func (h Handler) deleteConversion(ctx context.Context, input *DeleteConversionInput) (*DeleteConversionOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +229,7 @@ func (h Handler) deleteConversion(ctx context.Context, input *DeleteConversionIn
 }
 
 func (h Handler) restoreConversion(ctx context.Context, input *RestoreConversionInput) (*RestoreConversionOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

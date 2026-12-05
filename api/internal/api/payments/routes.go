@@ -38,7 +38,6 @@ type PaymentBody struct {
 
 type CreatePaymentInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          PaymentBody
 }
 
@@ -48,7 +47,6 @@ type CreatePaymentOutput struct {
 
 type UpdatePaymentInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
 	Body          PaymentBody
 }
@@ -66,7 +64,7 @@ func RegisterRoutes(api huma.API, authService sharedapi.AuthService, paymentServ
 }
 
 func (h Handler) createPayment(ctx context.Context, input *CreatePaymentInput) (*CreatePaymentOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +85,7 @@ func (h Handler) createPayment(ctx context.Context, input *CreatePaymentInput) (
 }
 
 func (h Handler) updatePayment(ctx context.Context, input *UpdatePaymentInput) (*UpdatePaymentOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

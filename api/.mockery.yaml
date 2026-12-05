@@ -19,7 +19,9 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/account:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/service/agent_auth:
+  github.com/pl3lee/chipin/api/internal/service/oauth:
+    config: { all: true }
+  github.com/pl3lee/chipin/api/internal/api/oauth:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/auth:
     config: { all: true }

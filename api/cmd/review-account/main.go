@@ -257,8 +257,7 @@ func printPlan(plan reviewaccountrepo.ResetPlan, applied bool) {
 		fmt.Printf("    %s\n", id)
 	}
 	fmt.Printf("  %d activities about them\n", plan.Activities)
-	fmt.Printf("  %d api keys\n", plan.APIKeys)
-	fmt.Printf("  %d agent registrations\n", plan.AgentRegistrations)
+	fmt.Printf("  %d agent connections\n", plan.AgentConnections)
 	fmt.Printf("  %d receipt files\n", len(plan.ReceiptPaths))
 
 	if !applied {

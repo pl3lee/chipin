@@ -6,6 +6,7 @@ package apitest
 import (
 	"context"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,17 +14,17 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
+	clientdocumentgateway "github.com/pl3lee/chipin/api/internal/gateway/clientdocument"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
-	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
-	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
 	connectgrantrepo "github.com/pl3lee/chipin/api/internal/repository/connectgrant"
 	connectintentrepo "github.com/pl3lee/chipin/api/internal/repository/connectintent"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
@@ -33,13 +34,13 @@ import (
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
 	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
+	oauthrepo "github.com/pl3lee/chipin/api/internal/repository/oauth"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	sessionrepo "github.com/pl3lee/chipin/api/internal/repository/session"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
-	agentauthservice "github.com/pl3lee/chipin/api/internal/service/agent_auth"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
@@ -47,6 +48,7 @@ import (
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
 	insightsservice "github.com/pl3lee/chipin/api/internal/service/insights"
+	oauthservice "github.com/pl3lee/chipin/api/internal/service/oauth"
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
 	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
@@ -59,9 +61,12 @@ const IntegrationSecret = "integration-secret"
 const MissingUUID = "019d37b7-ffff-7aaa-8aaa-ffffffffffff"
 
 type Server struct {
-	url       string
-	pool      *pgxpool.Pool
-	miniRedis *miniredis.Miniredis
+	url             string
+	pool            *pgxpool.Pool
+	miniRedis       *miniredis.Miniredis
+	oauth           *oauthrepo.RepositoryImpl
+	accessTokenTTL  time.Duration
+	refreshTokenTTL time.Duration
 }
 
 // Pool exposes the migrated database so a test can assert on rows no endpoint
@@ -211,11 +216,13 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		GoogleAuthSuccessRedirect: options.Apple.SuccessRedirect,
 		GoogleAuthFailureRedirect: options.Apple.FailureRedirect,
 		UploadDir:                 t.TempDir(),
+		OAuthAccessTokenTTL:       time.Hour,
+		OAuthRefreshTokenTTL:      90 * 24 * time.Hour,
 	}
 	transactor := repositorydb.NewPgxTransactor(pool)
 	userRepository := userrepo.NewUserRepository(queries)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
-	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
+	oauthRepository := oauthrepo.NewOAuthRepository(queries)
 	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
 	appleClient := applegateway.NewClient(applegateway.Config{
 		BaseURL:       cfg.AppleBaseURL,
@@ -228,7 +235,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	})
 	authSvc := authservice.NewAuthService(
 		userRepository,
-		apiKeyRepository,
+		oauthRepository,
 		sessionRepository,
 		nil,
 		signInRepository,
@@ -257,13 +264,17 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		localSession = localBypassSvc
 	}
 
-	agentAuthRepository := agentauthrepo.NewAgentAuthRepository(queries, transactor)
-	agentAuthSvc := agentauthservice.NewAgentAuthService(
-		agentAuthRepository,
-		agentAuthRepository,
-		apiKeyRepository,
-		ratelimitgateway.NewRedisRateLimiter(redisClient),
-		cfg.AgentAuthRegistrationTTL,
+	oauthSvc := oauthservice.NewOAuthService(
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		clientdocumentgateway.NewGateway(cfg.AppEnv),
+		cfg.PublicAppOrigin,
+		cfg.OAuthAccessTokenTTL,
+		cfg.OAuthRefreshTokenTTL,
 	)
 
 	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
@@ -295,7 +306,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	server := httptest.NewServer(api.New(cfg, api.Dependencies{
 		AuthService:         authSvc,
 		AccountService:      accountService,
-		AgentAuthService:    agentAuthSvc,
+		OAuthService:        oauthSvc,
 		PeopleService:       peopleService,
 		FriendsService:      peopleService,
 		GroupService:        groupService,
@@ -315,7 +326,90 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	}))
 	t.Cleanup(server.Close)
 
-	return &Server{url: server.URL, pool: pool, miniRedis: miniRedis}
+	return &Server{
+		url:             server.URL,
+		pool:            pool,
+		miniRedis:       miniRedis,
+		oauth:           oauthRepository,
+		accessTokenTTL:  cfg.OAuthAccessTokenTTL,
+		refreshTokenTTL: cfg.OAuthRefreshTokenTTL,
+	}
+}
+
+// NewAgentGrant mints an OAuth grant for a person directly in the store, the way
+// an approval would, so a test can act as a connected agent without driving the
+// whole browser flow.
+func (s *Server) NewAgentGrant(t *testing.T, userID string, scopes domainoauth.ScopeSet) domainoauth.Grant {
+	t.Helper()
+
+	parsed, err := uuid.Parse(userID)
+	require.NoError(t, err)
+
+	clientID, err := domainoauth.NewClientID()
+	require.NoError(t, err)
+	_, err = s.oauth.UpsertClient(context.Background(), domainoauth.Client{
+		ID:           clientID,
+		Kind:         domainoauth.ClientKindRegistered,
+		Name:         "Test agent",
+		RedirectURIs: []string{"https://agent.example.test/callback"},
+		GrantTypes:   domainoauth.DefaultGrantTypes,
+		IssuedAt:     time.Now().UTC(),
+	})
+	require.NoError(t, err)
+
+	grant, err := s.oauth.CreateGrant(context.Background(), domainoauth.Grant{
+		ID:        newTestID(t),
+		UserID:    parsed,
+		ClientID:  clientID,
+		Scopes:    scopes,
+		CreatedAt: time.Now().UTC(),
+	})
+	require.NoError(t, err)
+
+	return grant
+}
+
+// NewAgentAccessToken mints a live access token for a grant and returns the raw
+// value the request carries.
+func (s *Server) NewAgentAccessToken(t *testing.T, grant domainoauth.Grant) string {
+	t.Helper()
+
+	secret, err := domainoauth.NewAccessToken()
+	require.NoError(t, err)
+	now := time.Now().UTC()
+	_, err = s.oauth.CreateAccessToken(context.Background(), domainoauth.AccessToken{
+		ID:        newTestID(t),
+		GrantID:   grant.ID,
+		TokenHash: secret.Hash,
+		CreatedAt: now,
+		ExpiresAt: now.Add(s.accessTokenTTL),
+	})
+	require.NoError(t, err)
+
+	return secret.Raw
+}
+
+// NewAgentToken connects an agent to this signed-in person and returns the access
+// token it presents.
+func (c *Client) NewAgentToken(t *testing.T, scopes ...domainoauth.Scope) string {
+	t.Helper()
+
+	scopeSet := domainoauth.NewScopeSet(scopes...)
+	if len(scopes) == 0 {
+		scopeSet = domainoauth.AllScopes()
+	}
+	grant := c.server.NewAgentGrant(t, c.UserID, scopeSet)
+
+	return c.server.NewAgentAccessToken(t, grant)
+}
+
+func newTestID(t *testing.T) uuid.UUID {
+	t.Helper()
+
+	id, err := uuid.NewV7()
+	require.NoError(t, err)
+
+	return id
 }
 
 // NewAuthenticatedClient signs a person in through the test sign-in.

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	"github.com/google/uuid"
+	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	"github.com/redis/go-redis/v9"
 )
 

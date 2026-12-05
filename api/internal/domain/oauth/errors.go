@@ -1,0 +1,31 @@
+package oauth
+
+import "errors"
+
+var (
+	ErrClientNotFound               = errors.New("oauth client not found")
+	ErrInvalidClientMetadata        = errors.New("invalid client metadata")
+	ErrInvalidClientID              = errors.New("invalid client id")
+	ErrInvalidRedirectURI           = errors.New("invalid redirect uri")
+	ErrRedirectURIMismatch          = errors.New("redirect uri does not match the client")
+	ErrUnsupportedGrantType         = errors.New("unsupported grant type")
+	ErrInvalidScope                 = errors.New("invalid scope")
+	ErrScopeNotAllowed              = errors.New("scope not allowed")
+	ErrInvalidTarget                = errors.New("invalid target")
+	ErrInvalidCodeChallenge         = errors.New("invalid code challenge")
+	ErrInvalidCodeVerifier          = errors.New("invalid code verifier")
+	ErrAuthorizationRequestNotFound = errors.New("authorization request not found")
+	ErrAuthorizationRequestExpired  = errors.New("authorization request expired")
+	ErrAuthorizationRequestUsed     = errors.New("authorization request already used")
+	ErrInvalidGrant                 = errors.New("invalid grant")
+	ErrAccessDenied                 = errors.New("access denied")
+	ErrAuthorizationPending         = errors.New("authorization pending")
+	ErrSlowDown                     = errors.New("slow down")
+	ErrExpiredToken                 = errors.New("expired token")
+	ErrUnsupportedResponseType      = errors.New("unsupported response type")
+	ErrInvalidToken                 = errors.New("invalid token")
+	ErrGrantNotFound                = errors.New("oauth grant not found")
+	ErrDeviceRequestNotFound        = errors.New("device authorization not found")
+	ErrDeviceRequestExpired         = errors.New("device authorization expired")
+	ErrInvalidClientDocument        = errors.New("invalid client metadata document")
+)

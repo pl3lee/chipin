@@ -18,8 +18,8 @@ import (
 
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
-	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
@@ -41,6 +41,10 @@ type signInMethodHandler struct {
 	signInMethods *SignInMethodServiceMock
 }
 
+// agentToken is an OAuth access token a signed-in client presents where a browser
+// session is required.
+const agentToken = domainoauth.AccessTokenPrefix + "test"
+
 func newSignInMethodHandler(t *testing.T, cfg config.Config) (http.Handler, signInMethodHandler) {
 	t.Helper()
 
@@ -55,8 +59,12 @@ func newSignInMethodHandler(t *testing.T, cfg config.Config) (http.Handler, sign
 		Return(authservice.AuthenticateOutput{Session: signInMethodSession, User: signInMethodUser}, nil).
 		Maybe()
 	parts.authService.EXPECT().
-		Authenticate(mock.Anything, authservice.AuthenticateInput{APIKey: "cik_test"}).
-		Return(authservice.AuthenticateOutput{APIKey: domainapikey.APIKey{ID: uuid.MustParse("0195df03-b401-7000-8000-0000000f0004")}}, nil).
+		Authenticate(mock.Anything, authservice.AuthenticateInput{AccessToken: agentToken}).
+		Return(authservice.AuthenticateOutput{Grant: domainoauth.Grant{
+			ID:     uuid.MustParse("0195df03-b401-7000-8000-0000000f0004"),
+			UserID: signInMethodUserID,
+			Scopes: domainoauth.AllScopes(),
+		}}, nil).
 		Maybe()
 
 	router := chi.NewRouter()
@@ -177,12 +185,12 @@ func TestSignInMethodsListShowsHiddenAppleAddresses(t *testing.T) {
 	}}, body))
 }
 
-func TestSignInMethodsRefuseAnAPIKeyWithSessionRequired(t *testing.T) {
+func TestSignInMethodsRefuseAnAgentTokenWithSessionRequired(t *testing.T) {
 	t.Parallel()
 
 	handler, _ := newSignInMethodHandler(t, offeredConfig())
 
-	resp := requestJSON(t, handler, http.MethodGet, "/v1/me/sign-in-methods", nil, nil, map[string]string{"X-API-Key": "cik_test"})
+	resp := requestJSON(t, handler, http.MethodGet, "/v1/me/sign-in-methods", nil, nil, map[string]string{"Authorization": "Bearer " + agentToken})
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Detail: "managing sign-in methods needs a browser session",
@@ -365,14 +373,14 @@ func TestSignInMethodsFinishRefusesAnExpiredCode(t *testing.T) {
 	}, decodeError(t, resp)))
 }
 
-func TestSignInMethodsFinishRefusesAnAPIKey(t *testing.T) {
+func TestSignInMethodsFinishRefusesAnAgentToken(t *testing.T) {
 	t.Parallel()
 
 	handler, _ := newSignInMethodHandler(t, offeredConfig())
 
 	resp := requestJSON(t, handler, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", FinishSignInMethodConnectRequestBody{
 		Code: "connect-code",
-	}, nil, map[string]string{"X-API-Key": "cik_test"})
+	}, nil, map[string]string{"Authorization": "Bearer " + agentToken})
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	require.Equal(t, sharedapi.ErrorKeySessionRequired, decodeError(t, resp).Key)
 }

@@ -10,13 +10,16 @@ import (
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	meapi "github.com/pl3lee/chipin/api/internal/api/me"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
-	domainapikey "github.com/pl3lee/chipin/api/internal/domain/api_key"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
+
+// agentAccessToken is an OAuth access token a signed-in person's agent presents.
+var agentAccessToken = domainoauth.AccessTokenPrefix + "unit-token"
 
 func newMeHandler(t *testing.T, authService sharedapi.AuthService, accountService meapi.AccountService) http.Handler {
 	t.Helper()
@@ -56,15 +59,15 @@ func TestMeRoutes_PlaceholderHasNoEmail(t *testing.T) {
 
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000006011")
 	authSvc := sharedapi.NewAuthServiceMock(t)
-	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{APIKey: "unit-api-key"}).Return(authservice.AuthenticateOutput{
-		User:   domainuser.User{ID: userID, Name: "Grandma", DefaultCurrency: "USD"},
-		APIKey: domainapikey.APIKey{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006012"), UserID: userID},
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-session"}).Return(authservice.AuthenticateOutput{
+		User:    domainuser.User{ID: userID, Name: "Grandma", DefaultCurrency: "USD"},
+		Session: domainsession.Session{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006012"), UserID: userID},
 	}, nil)
 
 	handler := newMeHandler(t, authSvc, nil)
 
 	var body meapi.MeResponseBody
-	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, &body, apitest.WithHeader("X-API-Key", "unit-api-key"))
+	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-session"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Empty(t, cmp.Diff(meapi.MeResponseBody{
 		ID:              userID.String(),
@@ -82,12 +85,13 @@ func TestMeRoutes_AuthErrors(t *testing.T) {
 
 	authSvc := sharedapi.NewAuthServiceMock(t)
 	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "bad-token"}).Return(authservice.AuthenticateOutput{}, domainsession.ErrInvalidSession)
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{AccessToken: domainoauth.AccessTokenPrefix + "bad"}).Return(authservice.AuthenticateOutput{}, domainoauth.ErrInvalidToken)
 
 	handler := newMeHandler(t, authSvc, nil)
 
 	apitest.AssertStatus(t, apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, nil), http.StatusUnauthorized)
 	apitest.AssertStatus(t, apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, nil, apitest.WithHeader("Authorization", "Bearer bad-token")), http.StatusUnauthorized)
-	apitest.AssertStatus(t, apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, nil, apitest.WithHeader("Authorization", "Bearer unit-token"), apitest.WithHeader("X-API-Key", "unit-api-key")), http.StatusBadRequest)
+	apitest.AssertStatus(t, apitest.DoJSON(t, handler, http.MethodGet, "/v1/me", nil, nil, apitest.WithHeader("Authorization", "Bearer "+domainoauth.AccessTokenPrefix+"bad")), http.StatusUnauthorized)
 }
 
 func TestMeRoutes_UpdateMe(t *testing.T) {
@@ -163,16 +167,16 @@ func TestMeRoutes_CompleteOnboardingRejectsADeletedPerson(t *testing.T) {
 
 	userID := uuid.MustParse("0195df03-b401-7000-8000-000000006022")
 	authSvc := sharedapi.NewAuthServiceMock(t)
-	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{APIKey: "unit-api-key"}).Return(authservice.AuthenticateOutput{
-		User:   domainuser.User{ID: userID, HasIdentity: true},
-		APIKey: domainapikey.APIKey{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006023"), UserID: userID},
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{AccessToken: agentAccessToken}).Return(authservice.AuthenticateOutput{
+		User:  domainuser.User{ID: userID, HasIdentity: true},
+		Grant: domainoauth.Grant{ID: uuid.MustParse("0195df03-b401-7000-8000-000000006023"), UserID: userID, Scopes: domainoauth.AllScopes()},
 	}, nil)
 	authSvc.EXPECT().CompleteOnboarding(mock.Anything, authservice.CompleteOnboardingInput{UserID: userID}).Return(authservice.CompleteOnboardingOutput{}, domainuser.ErrUserNotFound)
 
 	handler := newMeHandler(t, authSvc, nil)
 
 	var body sharedapi.ErrorModel
-	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/me/onboarding/complete", nil, &body, apitest.WithHeader("X-API-Key", "unit-api-key"))
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/me/onboarding/complete", nil, &body, apitest.WithHeader("Authorization", "Bearer "+agentAccessToken))
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusUnauthorized,

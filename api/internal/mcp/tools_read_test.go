@@ -12,6 +12,7 @@ import (
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
@@ -87,9 +88,9 @@ func TestNewCallRequiresPrincipal(t *testing.T) {
 	_, err := newMocks(t).toolset().newCall(t.Context())
 	require.ErrorIs(t, err, errNoPrincipal)
 
-	principal, err := principalFromContext(WithPrincipal(t.Context(), testSam()))
+	principal, err := principalFromContext(WithPrincipal(t.Context(), Principal{User: testSam(), Scopes: domainoauth.NewScopeSet(domainoauth.ScopeRead)}))
 	require.NoError(t, err)
-	if diff := cmp.Diff(testSam(), principal); diff != "" {
+	if diff := cmp.Diff(Principal{User: testSam(), Scopes: domainoauth.NewScopeSet(domainoauth.ScopeRead)}, principal); diff != "" {
 		t.Errorf("principal mismatch (-want +got):\n%s", diff)
 	}
 }

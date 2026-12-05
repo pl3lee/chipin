@@ -53,7 +53,7 @@ func TestAuthHTTPRoutes_Logout(t *testing.T) {
 	sessionID := uuid.MustParse("0195df03-b401-7000-8000-000000007002")
 	session := domainsession.Session{ID: sessionID}
 	authSvc := sharedapi.NewAuthServiceMock(t)
-	authSvc.EXPECT().AuthenticateSession(mock.Anything, authservice.AuthenticateSessionInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{Session: session}, nil)
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{Session: session}, nil)
 	authSvc.EXPECT().Logout(mock.Anything, authservice.LogoutInput{Session: session}).Return(authservice.LogoutOutput{Session: session}, nil)
 
 	handler := newAuthHTTPHandler(config.Config{AppEnv: "test", E2EAuthSecret: "unit-secret"}, authSvc)

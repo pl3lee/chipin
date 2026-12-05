@@ -29,7 +29,6 @@ type Handler struct {
 
 type ListBalancesInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 }
 
 type ListBalancesOutput struct {
@@ -38,7 +37,6 @@ type ListBalancesOutput struct {
 
 type GroupBalancesInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -48,7 +46,6 @@ type GroupBalancesOutput struct {
 
 type FriendBalanceInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	PersonID      string `path:"personId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -58,7 +55,6 @@ type FriendBalanceOutput struct {
 
 type SettleUpInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `query:"group_id" apicheck:"omitempty,uuid"`
 	PersonID      string `query:"person_id" apicheck:"omitempty,uuid"`
 }
@@ -123,7 +119,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 }
 
 func (h Handler) listBalances(ctx context.Context, input *ListBalancesInput) (*ListBalancesOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +136,7 @@ func (h Handler) listBalances(ctx context.Context, input *ListBalancesInput) (*L
 }
 
 func (h Handler) groupBalances(ctx context.Context, input *GroupBalancesInput) (*GroupBalancesOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +158,7 @@ func (h Handler) groupBalances(ctx context.Context, input *GroupBalancesInput) (
 }
 
 func (h Handler) friendBalance(ctx context.Context, input *FriendBalanceInput) (*FriendBalanceOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +180,7 @@ func (h Handler) friendBalance(ctx context.Context, input *FriendBalanceInput) (
 }
 
 func (h Handler) settleUp(ctx context.Context, input *SettleUpInput) (*SettleUpOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

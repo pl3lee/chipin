@@ -149,14 +149,13 @@ type ResetDirectExpense struct {
 }
 
 type ResetPlan struct {
-	Groups             []ResetGroup
-	DirectExpenses     []ResetDirectExpense
-	DirectConversions  []uuid.UUID
-	PlaceholderIDs     []uuid.UUID
-	ReceiptPaths       []string
-	Activities         int
-	APIKeys            int
-	AgentRegistrations int
+	Groups            []ResetGroup
+	DirectExpenses    []ResetDirectExpense
+	DirectConversions []uuid.UUID
+	PlaceholderIDs    []uuid.UUID
+	ReceiptPaths      []string
+	Activities        int
+	AgentConnections  int
 }
 
 // ResetRefusal is the reason a reset deletes nothing: something it would delete
@@ -391,17 +390,11 @@ func deletePlanned(ctx context.Context, queries *sqlc.Queries, personID uuid.UUI
 			return fmt.Errorf("delete review direct conversions: planned %d, deleted %d; nothing was deleted", len(plan.DirectConversions), len(deleted))
 		}
 	}
-	apiKeys, err := queries.DeleteAPIKeysForPerson(ctx, pgtypeUUID(personID))
+	grants, err := queries.DeleteOAuthGrantsForPerson(ctx, pgtypeUUID(personID))
 	if err != nil {
-		return fmt.Errorf("delete review api keys: %w", err)
+		return fmt.Errorf("delete review agent connections: %w", err)
 	}
-	plan.APIKeys = len(apiKeys)
-
-	registrations, err := queries.DeleteAgentRegistrationsForPerson(ctx, pgtypeUUID(personID))
-	if err != nil {
-		return fmt.Errorf("delete review agent registrations: %w", err)
-	}
-	plan.AgentRegistrations = len(registrations)
+	plan.AgentConnections = len(grants)
 
 	if len(plan.PlaceholderIDs) > 0 {
 		deletedActivities, err := queries.DeleteActivitiesForPeople(ctx, pgtypeUUIDs(plan.PlaceholderIDs))

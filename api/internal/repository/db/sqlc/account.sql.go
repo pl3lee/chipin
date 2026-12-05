@@ -11,16 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteAPIKeysForUser = `-- name: DeleteAPIKeysForUser :exec
-DELETE FROM api_keys
-WHERE user_id = $1::uuid
-`
-
-func (q *Queries) DeleteAPIKeysForUser(ctx context.Context, userID pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, deleteAPIKeysForUser, userID)
-	return err
-}
-
 const deleteActivityRecipientsForUser = `-- name: DeleteActivityRecipientsForUser :exec
 DELETE FROM activity_recipients
 WHERE user_id = $1::uuid
@@ -28,16 +18,6 @@ WHERE user_id = $1::uuid
 
 func (q *Queries) DeleteActivityRecipientsForUser(ctx context.Context, userID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteActivityRecipientsForUser, userID)
-	return err
-}
-
-const deleteAgentRegistrationsForUser = `-- name: DeleteAgentRegistrationsForUser :exec
-DELETE FROM agent_registrations
-WHERE claimed_by_user_id = $1::uuid
-`
-
-func (q *Queries) DeleteAgentRegistrationsForUser(ctx context.Context, userID pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, deleteAgentRegistrationsForUser, userID)
 	return err
 }
 
@@ -58,6 +38,18 @@ WHERE id = ANY($1::uuid[])
 
 func (q *Queries) DeleteGroups(ctx context.Context, groupIds []pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteGroups, groupIds)
+	return err
+}
+
+const deleteOAuthGrantsForUser = `-- name: DeleteOAuthGrantsForUser :exec
+DELETE FROM oauth_grants
+WHERE user_id = $1::uuid
+`
+
+// Deleting an account deletes its grants; the tokens hang off the grants and go
+// with them.
+func (q *Queries) DeleteOAuthGrantsForUser(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOAuthGrantsForUser, userID)
 	return err
 }
 

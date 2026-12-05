@@ -26,7 +26,6 @@ type ListCategoriesResponseBody struct {
 
 type ListCategoriesInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 }
 
 type ListCategoriesOutput struct {
@@ -44,7 +43,7 @@ func RegisterRoutes(api huma.API, authService sharedapi.AuthService) {
 }
 
 func (h Handler) listCategories(ctx context.Context, input *ListCategoriesInput) (*ListCategoriesOutput, error) {
-	if _, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey); err != nil {
+	if _, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization); err != nil {
 		return nil, err
 	}
 	all := domaincategory.All()

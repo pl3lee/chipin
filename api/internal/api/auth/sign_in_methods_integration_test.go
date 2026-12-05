@@ -270,20 +270,15 @@ func TestSignInMethods_Integration_TheIntentDecidesThePersonNotTheBrowserSession
 	require.False(t, methodConnected(t, other, "apple"))
 }
 
-func TestSignInMethods_Integration_AnAPIKeyCannotManageMethods(t *testing.T) {
+func TestSignInMethods_Integration_AnAgentTokenCannotManageMethods(t *testing.T) {
 	t.Parallel()
 
 	server := apitest.NewServer(t)
 	person := server.NewAuthenticatedClient(t, "person@example.test", "Person")
-
-	var created struct {
-		APIKey string `json:"api_key"`
-	}
-	resp := person.RequestJSON(t, http.MethodPost, "/v1/auth/api-keys", map[string]string{"name": "laptop"}, &created)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	agentToken := person.NewAgentToken(t)
 
 	var body sharedapi.ErrorModel
-	resp = server.RequestJSON(t, nil, http.MethodGet, "/v1/me/sign-in-methods", nil, &body, apitest.WithHeader("X-API-Key", created.APIKey))
+	resp := server.RequestJSON(t, nil, http.MethodGet, "/v1/me/sign-in-methods", nil, &body, apitest.WithHeader("Authorization", "Bearer "+agentToken))
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Detail: "managing sign-in methods needs a browser session",
@@ -292,11 +287,11 @@ func TestSignInMethods_Integration_AnAPIKeyCannotManageMethods(t *testing.T) {
 		Title:  "Forbidden",
 	}, body))
 
-	resp = server.RequestJSON(t, nil, http.MethodDelete, "/v1/me/sign-in-methods/google", nil, &body, apitest.WithHeader("X-API-Key", created.APIKey))
+	resp = server.RequestJSON(t, nil, http.MethodDelete, "/v1/me/sign-in-methods/google", nil, &body, apitest.WithHeader("Authorization", "Bearer "+agentToken))
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	require.Equal(t, sharedapi.ErrorKeySessionRequired, body.Key)
 
-	resp = server.RequestJSON(t, nil, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", map[string]string{"code": "connect-code"}, &body, apitest.WithHeader("X-API-Key", created.APIKey))
+	resp = server.RequestJSON(t, nil, http.MethodPost, "/v1/me/sign-in-methods/connect/finish", map[string]string{"code": "connect-code"}, &body, apitest.WithHeader("Authorization", "Bearer "+agentToken))
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	require.Equal(t, sharedapi.ErrorKeySessionRequired, body.Key)
 }

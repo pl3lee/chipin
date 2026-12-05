@@ -18,6 +18,7 @@ import (
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
+	clientdocumentgateway "github.com/pl3lee/chipin/api/internal/gateway/clientdocument"
 	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
 	posthoggateway "github.com/pl3lee/chipin/api/internal/gateway/posthog"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
@@ -25,8 +26,6 @@ import (
 	"github.com/pl3lee/chipin/api/internal/observability"
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
-	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
-	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
 	connectgrantrepo "github.com/pl3lee/chipin/api/internal/repository/connectgrant"
 	connectintentrepo "github.com/pl3lee/chipin/api/internal/repository/connectintent"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
@@ -36,13 +35,13 @@ import (
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
 	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
+	oauthrepo "github.com/pl3lee/chipin/api/internal/repository/oauth"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	sessionrepo "github.com/pl3lee/chipin/api/internal/repository/session"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
-	agentauthservice "github.com/pl3lee/chipin/api/internal/service/agent_auth"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
@@ -50,6 +49,7 @@ import (
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
 	insightsservice "github.com/pl3lee/chipin/api/internal/service/insights"
+	oauthservice "github.com/pl3lee/chipin/api/internal/service/oauth"
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
 	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
@@ -143,7 +143,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	accountRepository := accountrepo.NewAccountRepository(queries, transactor)
 	userRepository := userrepo.NewUserRepository(queries)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
-	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
+	oauthRepository := oauthrepo.NewOAuthRepository(queries)
 	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
 	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
@@ -163,7 +163,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	}
 	authSvc := authservice.NewAuthService(
 		userRepository,
-		apiKeyRepository,
+		oauthRepository,
 		sessionRepository,
 		groupRepository,
 		signInRepository,
@@ -198,13 +198,17 @@ func run(ctx context.Context, cfg config.Config) error {
 		localSession = localBypassSvc
 	}
 
-	agentAuthRepository := agentauthrepo.NewAgentAuthRepository(queries, transactor)
-	agentAuthSvc := agentauthservice.NewAgentAuthService(
-		agentAuthRepository,
-		agentAuthRepository,
-		apiKeyRepository,
-		ratelimitgateway.NewRedisRateLimiter(redisClient),
-		cfg.AgentAuthRegistrationTTL,
+	oauthSvc := oauthservice.NewOAuthService(
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		clientdocumentgateway.NewGateway(cfg.AppEnv),
+		cfg.PublicAppOrigin,
+		cfg.OAuthAccessTokenTTL,
+		cfg.OAuthRefreshTokenTTL,
 	)
 
 	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
@@ -236,7 +240,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	handler := api.New(cfg, api.Dependencies{
 		AuthService:         authSvc,
 		AccountService:      accountService,
-		AgentAuthService:    agentAuthSvc,
+		OAuthService:        oauthSvc,
 		PeopleService:       peopleService,
 		FriendsService:      peopleService,
 		GroupService:        groupService,

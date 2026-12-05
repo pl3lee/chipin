@@ -11,32 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteAPIKeysForPerson = `-- name: DeleteAPIKeysForPerson :many
-DELETE FROM api_keys k
-WHERE k.user_id = $1::uuid
-RETURNING k.id
-`
-
-func (q *Queries) DeleteAPIKeysForPerson(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, deleteAPIKeysForPerson, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []pgtype.UUID{}
-	for rows.Next() {
-		var id pgtype.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const deleteActivitiesForPeople = `-- name: DeleteActivitiesForPeople :many
 DELETE FROM activities a
 WHERE a.actor_user_id = ANY($1::uuid[])
@@ -49,32 +23,6 @@ RETURNING a.id
 
 func (q *Queries) DeleteActivitiesForPeople(ctx context.Context, userIds []pgtype.UUID) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteActivitiesForPeople, userIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []pgtype.UUID{}
-	for rows.Next() {
-		var id pgtype.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const deleteAgentRegistrationsForPerson = `-- name: DeleteAgentRegistrationsForPerson :many
-DELETE FROM agent_registrations r
-WHERE r.claimed_by_user_id = $1::uuid
-RETURNING r.id
-`
-
-func (q *Queries) DeleteAgentRegistrationsForPerson(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, deleteAgentRegistrationsForPerson, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -247,6 +195,32 @@ type DeleteGroupsForResetParams struct {
 
 func (q *Queries) DeleteGroupsForReset(ctx context.Context, arg DeleteGroupsForResetParams) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteGroupsForReset, arg.GroupIds, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteOAuthGrantsForPerson = `-- name: DeleteOAuthGrantsForPerson :many
+DELETE FROM oauth_grants g
+WHERE g.user_id = $1::uuid
+RETURNING g.id
+`
+
+func (q *Queries) DeleteOAuthGrantsForPerson(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteOAuthGrantsForPerson, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -680,13 +654,9 @@ SELECT kind, total FROM (
     WHERE a.actor_user_id = $1::uuid
        OR EXISTS (SELECT 1 FROM activity_recipients ar WHERE ar.activity_id = a.id AND ar.user_id = $1::uuid)
     UNION ALL
-    SELECT 'api_keys', count(*)
-    FROM api_keys k
-    WHERE k.user_id = $1::uuid
-    UNION ALL
-    SELECT 'agent_registrations', count(*)
-    FROM agent_registrations r
-    WHERE r.claimed_by_user_id = $1::uuid
+    SELECT 'oauth_grants', count(*)
+    FROM oauth_grants g
+    WHERE g.user_id = $1::uuid
 ) remaining
 WHERE total > 0
 ORDER BY kind

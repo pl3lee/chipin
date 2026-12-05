@@ -53,13 +53,11 @@ type MappingBody struct {
 
 type ExportInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `query:"group_id"`
 }
 
 type PreviewImportInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 	RawBody       huma.MultipartFormFiles[ImportForm]
 }
@@ -70,7 +68,6 @@ type PreviewImportOutput struct {
 
 type ImportExpensesInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
 	RawBody       huma.MultipartFormFiles[ImportForm]
 }
@@ -101,7 +98,7 @@ func exportOperation(operation *huma.Operation) {
 }
 
 func (h Handler) exportExpenses(ctx context.Context, input *ExportInput) (*huma.StreamResponse, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +125,7 @@ func (h Handler) exportExpenses(ctx context.Context, input *ExportInput) (*huma.
 }
 
 func (h Handler) previewImport(ctx context.Context, input *PreviewImportInput) (*PreviewImportOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +153,7 @@ func (h Handler) previewImport(ctx context.Context, input *PreviewImportInput) (
 }
 
 func (h Handler) importExpenses(ctx context.Context, input *ImportExpensesInput) (*ImportExpensesOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

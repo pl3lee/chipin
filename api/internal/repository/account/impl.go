@@ -99,11 +99,8 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 		if err := queries.DeleteActivityRecipientsForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("delete activity read state: %w", err)
 		}
-		if err := queries.DeleteAgentRegistrationsForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
+		if err := queries.DeleteOAuthGrantsForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("delete agent connections: %w", err)
-		}
-		if err := queries.DeleteAPIKeysForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
-			return fmt.Errorf("delete api keys: %w", err)
 		}
 
 		deleted, err := queries.MarkPersonDeleted(ctx, sqlc.MarkPersonDeletedParams{

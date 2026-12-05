@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
-	apikeyapi "github.com/pl3lee/chipin/api/internal/api/api_key"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	groupsapi "github.com/pl3lee/chipin/api/internal/api/groups"
 	meapi "github.com/pl3lee/chipin/api/internal/api/me"
@@ -124,22 +123,16 @@ func TestOnboardingRoutes_Integration_AClaimedPlaceholderSeesTheFlow(t *testing.
 	}, me))
 }
 
-// The endpoint takes the same credentials as PATCH /v1/me: a person driving the
-// app through an API key finishes the flow the same way.
-func TestOnboardingRoutes_Integration_CompletingWorksWithAnAPIKey(t *testing.T) {
+// The endpoint takes the same credentials as PATCH /v1/me: an agent the person
+// approved finishes the flow the same way.
+func TestOnboardingRoutes_Integration_CompletingWorksWithAnAgentToken(t *testing.T) {
 	t.Parallel()
 
 	server := apitest.NewServer(t)
 	client := server.NewAuthenticatedClient(t, "key@example.com", "Key Person", apitest.WithNeedsOnboarding())
+	agentToken := client.NewAgentToken(t)
 
-	var created apikeyapi.CreateAPIKeyResponseBody
-	resp := client.RequestJSON(t, http.MethodPost, "/v1/auth/api-keys", map[string]string{"name": "laptop"}, &created)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Empty(t, cmp.Diff(apikeyapi.CreateAPIKeyResponseBody{
-		Name: "laptop",
-	}, created, cmpopts.IgnoreFields(apikeyapi.CreateAPIKeyResponseBody{}, "APIKey", "CreatedAt", "ID", "LastUsedAt", "Prefix")))
-
-	resp = server.RequestJSON(t, nil, http.MethodPost, "/v1/me/onboarding/complete", nil, nil, apitest.WithHeader("X-API-Key", created.APIKey))
+	resp := server.RequestJSON(t, nil, http.MethodPost, "/v1/me/onboarding/complete", nil, nil, apitest.WithHeader("Authorization", "Bearer "+agentToken))
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
 	email := "key@example.com"

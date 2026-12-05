@@ -36,7 +36,6 @@ type ListSchedulesResponseBody struct {
 
 type ListSchedulesInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 }
 
 type ListSchedulesOutput struct {
@@ -45,7 +44,6 @@ type ListSchedulesOutput struct {
 
 type StopScheduleInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	ScheduleID    string `path:"scheduleId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -58,7 +56,7 @@ func RegisterRoutes(api huma.API, authService sharedapi.AuthService, recurringSe
 }
 
 func (h Handler) listSchedules(ctx context.Context, input *ListSchedulesInput) (*ListSchedulesOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +78,7 @@ func (h Handler) listSchedules(ctx context.Context, input *ListSchedulesInput) (
 }
 
 func (h Handler) stopSchedule(ctx context.Context, input *StopScheduleInput) (*StopScheduleOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

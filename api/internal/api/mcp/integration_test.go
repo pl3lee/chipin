@@ -16,37 +16,38 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/google/uuid"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
 	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	clientdocumentgateway "github.com/pl3lee/chipin/api/internal/gateway/clientdocument"
 	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
-	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	mcpserver "github.com/pl3lee/chipin/api/internal/mcp"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
-	agentauthrepo "github.com/pl3lee/chipin/api/internal/repository/agent_auth"
-	apikeyrepo "github.com/pl3lee/chipin/api/internal/repository/api_key"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
 	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
+	oauthrepo "github.com/pl3lee/chipin/api/internal/repository/oauth"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	sessionrepo "github.com/pl3lee/chipin/api/internal/repository/session"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
-	agentauthservice "github.com/pl3lee/chipin/api/internal/service/agent_auth"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
 	insightsservice "github.com/pl3lee/chipin/api/internal/service/insights"
+	oauthservice "github.com/pl3lee/chipin/api/internal/service/oauth"
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
 	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
@@ -67,8 +68,9 @@ var wantTools = []string{
 }
 
 type server struct {
-	url  string
-	http *http.Client
+	url   string
+	http  *http.Client
+	oauth *oauthrepo.RepositoryImpl
 }
 
 func newServer(t *testing.T) *server {
@@ -81,21 +83,22 @@ func newServer(t *testing.T) *server {
 	t.Cleanup(func() { _ = redisClient.Close() })
 
 	cfg := config.Config{
-		AppEnv:                   "test",
-		SessionTTL:               time.Hour,
-		E2EAuthSecret:            testAuthSecret,
-		AgentAuthRegistrationTTL: time.Hour,
-		UploadDir:                t.TempDir(),
-		FXBaseURL:                "https://fx.invalid",
+		AppEnv:               "test",
+		SessionTTL:           time.Hour,
+		E2EAuthSecret:        testAuthSecret,
+		OAuthAccessTokenTTL:  time.Hour,
+		OAuthRefreshTokenTTL: 90 * 24 * time.Hour,
+		UploadDir:            t.TempDir(),
+		FXBaseURL:            "https://fx.invalid",
 	}
 	transactor := repositorydb.NewPgxTransactor(pool)
 	userRepository := userrepo.NewUserRepository(queries)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
-	apiKeyRepository := apikeyrepo.NewAPIKeyRepository(queries)
+	oauthRepository := oauthrepo.NewOAuthRepository(queries)
 	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
 	authSvc := authservice.NewAuthService(
 		userRepository,
-		apiKeyRepository,
+		oauthRepository,
 		sessionRepository,
 		nil,
 		signInRepository,
@@ -104,13 +107,17 @@ func newServer(t *testing.T) *server {
 		cfg.SessionTTL,
 		domainanalytics.Noop{},
 	)
-	agentAuthRepository := agentauthrepo.NewAgentAuthRepository(queries, transactor)
-	agentAuthSvc := agentauthservice.NewAgentAuthService(
-		agentAuthRepository,
-		agentAuthRepository,
-		apiKeyRepository,
-		ratelimitgateway.NewRedisRateLimiter(redisClient),
-		cfg.AgentAuthRegistrationTTL,
+	oauthSvc := oauthservice.NewOAuthService(
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		oauthRepository,
+		clientdocumentgateway.NewGateway(cfg.AppEnv),
+		cfg.PublicAppOrigin,
+		cfg.OAuthAccessTokenTTL,
+		cfg.OAuthRefreshTokenTTL,
 	)
 	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
 	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
@@ -129,7 +136,7 @@ func newServer(t *testing.T) *server {
 
 	handler := api.New(cfg, api.Dependencies{
 		AuthService:      authSvc,
-		AgentAuthService: agentAuthSvc,
+		OAuthService:     oauthSvc,
 		PeopleService:    peopleService,
 		FriendsService:   peopleService,
 		GroupService:     groupService,
@@ -146,7 +153,7 @@ func newServer(t *testing.T) *server {
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)
 
-	return &server{url: httpServer.URL, http: &http.Client{Timeout: 30 * time.Second}}
+	return &server{url: httpServer.URL, http: &http.Client{Timeout: 30 * time.Second}, oauth: oauthRepository}
 }
 
 func (s *server) do(t *testing.T, method, path string, body io.Reader, headers map[string]string) *http.Response {
@@ -164,10 +171,11 @@ func (s *server) do(t *testing.T, method, path string, body io.Reader, headers m
 	return resp
 }
 
-func (s *server) session(t *testing.T) string {
+func (s *server) session(t *testing.T) (string, string) {
 	t.Helper()
 
 	var body struct {
+		UserID       string `json:"user_id"`
 		SessionToken string `json:"session_token"`
 	}
 	resp := s.do(t, http.MethodPost, "/test/auth/session", strings.NewReader(`{"email":"alex@example.com","name":"Alex Rivera"}`), map[string]string{
@@ -178,24 +186,60 @@ func (s *server) session(t *testing.T) string {
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
 	require.NotEmpty(t, body.SessionToken)
 
-	return body.SessionToken
+	return body.SessionToken, body.UserID
 }
 
-func (s *server) apiKey(t *testing.T, sessionToken string) string {
+// agentToken mints an OAuth grant and access token for the person directly in the
+// store, the way an approval would, so the tool tests act as a connected agent.
+func (s *server) agentToken(t *testing.T, userID string, scopes domainoauth.ScopeSet) string {
 	t.Helper()
 
-	var body struct {
-		APIKey string `json:"api_key"`
-	}
-	resp := s.do(t, http.MethodPost, "/v1/auth/api-keys", strings.NewReader(`{"name":"integration agent"}`), map[string]string{
-		"Content-Type":  "application/json",
-		"Authorization": "Bearer " + sessionToken,
-	})
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
-	require.True(t, strings.HasPrefix(body.APIKey, "cik_"))
+	parsed, err := uuid.Parse(userID)
+	require.NoError(t, err)
 
-	return body.APIKey
+	clientID, err := domainoauth.NewClientID()
+	require.NoError(t, err)
+	_, err = s.oauth.UpsertClient(context.Background(), domainoauth.Client{
+		ID:           clientID,
+		Kind:         domainoauth.ClientKindRegistered,
+		Name:         "Integration agent",
+		RedirectURIs: []string{"https://agent.example.test/callback"},
+		GrantTypes:   domainoauth.DefaultGrantTypes,
+		IssuedAt:     time.Now().UTC(),
+	})
+	require.NoError(t, err)
+
+	grant, err := s.oauth.CreateGrant(context.Background(), domainoauth.Grant{
+		ID:        newID(t),
+		UserID:    parsed,
+		ClientID:  clientID,
+		Scopes:    scopes,
+		CreatedAt: time.Now().UTC(),
+	})
+	require.NoError(t, err)
+
+	secret, err := domainoauth.NewAccessToken()
+	require.NoError(t, err)
+	now := time.Now().UTC()
+	_, err = s.oauth.CreateAccessToken(context.Background(), domainoauth.AccessToken{
+		ID:        newID(t),
+		GrantID:   grant.ID,
+		TokenHash: secret.Hash,
+		CreatedAt: now,
+		ExpiresAt: now.Add(time.Hour),
+	})
+	require.NoError(t, err)
+
+	return secret.Raw
+}
+
+func newID(t *testing.T) uuid.UUID {
+	t.Helper()
+
+	id, err := uuid.NewV7()
+	require.NoError(t, err)
+
+	return id
 }
 
 type bearerTransport struct {
@@ -263,8 +307,9 @@ func TestMCPListsToolsAndOperatesChipIn(t *testing.T) {
 	t.Parallel()
 
 	srv := newServer(t)
-	apiKey := srv.apiKey(t, srv.session(t))
-	session := srv.connect(t, apiKey)
+	sessionToken, userID := srv.session(t)
+	session := srv.connect(t, srv.agentToken(t, userID, domainoauth.AllScopes()))
+	_ = sessionToken
 
 	tools, err := session.ListTools(context.Background(), nil)
 	require.NoError(t, err)
@@ -381,11 +426,11 @@ func TestMCPListsToolsAndOperatesChipIn(t *testing.T) {
 	require.Contains(t, kinds, "expense_restored")
 }
 
-func TestMCPRequiresAPIKey(t *testing.T) {
+func TestMCPRequiresAnAccessToken(t *testing.T) {
 	t.Parallel()
 
 	srv := newServer(t)
-	sessionToken := srv.session(t)
+	sessionToken, _ := srv.session(t)
 
 	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`
 	resp := srv.do(t, http.MethodPost, "/mcp", strings.NewReader(body), map[string]string{
@@ -403,11 +448,30 @@ func TestMCPRequiresAPIKey(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 
 	resp = srv.do(t, http.MethodPost, "/mcp", strings.NewReader(body), map[string]string{
-		"Content-Type": "application/json",
-		"Accept":       "application/json, text/event-stream",
-		"X-API-Key":    "cik_not-a-real-key",
+		"Content-Type":  "application/json",
+		"Accept":        "application/json, text/event-stream",
+		"Authorization": "Bearer " + domainoauth.AccessTokenPrefix + "not-a-real-token",
 	})
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+func TestMCPEnforcesToolScopes(t *testing.T) {
+	t.Parallel()
+
+	srv := newServer(t)
+	_, userID := srv.session(t)
+	session := srv.connect(t, srv.agentToken(t, userID, domainoauth.NewScopeSet(domainoauth.ScopeRead)))
+
+	me, _ := callTool[mcpserver.WhoAmIResult](t, session, "whoami", map[string]any{})
+	require.NotEmpty(t, me.Person.ID)
+
+	result, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name:      "add_expense",
+		Arguments: map[string]any{"description": "Dinner", "amount": "10.00"},
+	})
+	require.NoError(t, err)
+	require.True(t, result.IsError, "a read-only token must not add an expense")
+	require.Contains(t, sentenceOf(t, result), string(domainoauth.ScopeWrite))
 }
 
 func memberID(t *testing.T, group mcpserver.GroupView, name string) string {

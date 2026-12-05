@@ -29,23 +29,19 @@ const (
 	ErrorKeyMissingSession      ErrorKey = "missing_session"
 	ErrorKeyInvalidSession      ErrorKey = "invalid_session"
 
+	ErrorKeyInsufficientScope            ErrorKey = "insufficient_scope"
+	ErrorKeyAuthorizationRequestNotFound ErrorKey = "authorization_request_not_found"
+	ErrorKeyDeviceRequestNotFound        ErrorKey = "device_request_not_found"
+	ErrorKeyInvalidClientMetadata        ErrorKey = "invalid_client_metadata"
+	ErrorKeyInvalidRedirectURI           ErrorKey = "invalid_redirect_uri"
+
 	ErrorKeyInvalidName     ErrorKey = "invalid_name"
 	ErrorKeyInvalidConfirm  ErrorKey = "invalid_confirm"
 	ErrorKeySessionRequired ErrorKey = "session_required"
 	ErrorKeyInvalidEmail    ErrorKey = "invalid_email"
 	ErrorKeyInvalidCurrency ErrorKey = "invalid_currency"
 
-	ErrorKeyInvalidAPIKeyName ErrorKey = "invalid_api_key_name"
-	ErrorKeyAPIKeyNotFound    ErrorKey = "api_key_not_found"
-
 	ErrorKeySignupClosed ErrorKey = "signup_closed"
-
-	ErrorKeyClaimAttemptNotFound ErrorKey = "claim_attempt_not_found"
-	ErrorKeyClaimExpired         ErrorKey = "claim_expired"
-	ErrorKeyClaimAlreadyInFlight ErrorKey = "claimed_or_in_flight"
-	ErrorKeyInvalidUserCode      ErrorKey = "invalid_user_code"
-	ErrorKeyUserCodeLocked       ErrorKey = "user_code_locked"
-	ErrorKeyAccountMismatch      ErrorKey = "account_mismatch"
 
 	ErrorKeyNotAvailable     ErrorKey = "not_available"
 	ErrorKeyIdentityInUse    ErrorKey = "identity_in_use"

@@ -1,0 +1,926 @@
+// Package oauth is the ChipIn authorization server: client registration, the
+// consent and device approvals, and the tokens a grant issues.
+package oauth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
+)
+
+const (
+	// maxClientNameLength and maxClientURILength are what a registration may
+	// carry, matching the column constraints.
+	maxClientNameLength = 100
+	maxClientURILength  = 2048
+)
+
+// supportedGrantTypes are the grants a dynamic registration may name.
+var supportedGrantTypes = map[string]struct{}{
+	domainoauth.GrantTypeAuthorizationCode: {},
+	domainoauth.GrantTypeRefreshToken:      {},
+	domainoauth.GrantTypeDeviceCode:        {},
+}
+
+type OAuthServiceImpl struct {
+	clients   ClientRepository
+	grants    GrantRepository
+	tokens    TokenRepository
+	requests  AuthorizationRequestRepository
+	codes     AuthorizationCodeRepository
+	devices   DeviceRepository
+	documents DocumentGateway
+
+	publicOrigin    string
+	accessTokenTTL  time.Duration
+	refreshTokenTTL time.Duration
+	now             func() time.Time
+}
+
+func NewOAuthService(
+	clients ClientRepository,
+	grants GrantRepository,
+	tokens TokenRepository,
+	requests AuthorizationRequestRepository,
+	codes AuthorizationCodeRepository,
+	devices DeviceRepository,
+	documents DocumentGateway,
+	publicOrigin string,
+	accessTokenTTL time.Duration,
+	refreshTokenTTL time.Duration,
+) *OAuthServiceImpl {
+	return &OAuthServiceImpl{
+		clients:         clients,
+		grants:          grants,
+		tokens:          tokens,
+		requests:        requests,
+		codes:           codes,
+		devices:         devices,
+		documents:       documents,
+		publicOrigin:    strings.TrimRight(strings.TrimSpace(publicOrigin), "/"),
+		accessTokenTTL:  accessTokenTTL,
+		refreshTokenTTL: refreshTokenTTL,
+		now:             func() time.Time { return time.Now().UTC() },
+	}
+}
+
+type RegisterClientInput struct {
+	Name                    string
+	RedirectURIs            []string
+	GrantTypes              []string
+	TokenEndpointAuthMethod string
+	ClientURI               string
+	LogoURI                 string
+	SoftwareID              string
+	SoftwareVersion         string
+}
+
+type RegisterClientOutput struct {
+	Client domainoauth.Client
+}
+
+// RegisterClient implements RFC 7591 dynamic client registration. Every ChipIn
+// client is public: a secret-based auth method is refused.
+func (s *OAuthServiceImpl) RegisterClient(ctx context.Context, input RegisterClientInput) (RegisterClientOutput, error) {
+	name := strings.TrimSpace(input.Name)
+	if name == "" || len(name) > maxClientNameLength {
+		return RegisterClientOutput{}, fmt.Errorf("validate client_name: %w", domainoauth.ErrInvalidClientMetadata)
+	}
+	if method := strings.TrimSpace(input.TokenEndpointAuthMethod); method != "" && method != "none" {
+		return RegisterClientOutput{}, fmt.Errorf("validate token_endpoint_auth_method: %w", domainoauth.ErrInvalidClientMetadata)
+	}
+
+	clientURI, err := optionalURL(input.ClientURI)
+	if err != nil {
+		return RegisterClientOutput{}, fmt.Errorf("validate client_uri: %w", domainoauth.ErrInvalidClientMetadata)
+	}
+	logoURI, err := optionalURL(input.LogoURI)
+	if err != nil {
+		return RegisterClientOutput{}, fmt.Errorf("validate logo_uri: %w", domainoauth.ErrInvalidClientMetadata)
+	}
+
+	grantTypes, err := normalizeGrantTypes(input.GrantTypes)
+	if err != nil {
+		return RegisterClientOutput{}, err
+	}
+
+	redirectURIs := make([]string, 0, len(input.RedirectURIs))
+	for _, redirectURI := range input.RedirectURIs {
+		trimmed := strings.TrimSpace(redirectURI)
+		if err := domainoauth.ValidateRedirectURI(trimmed); err != nil {
+			return RegisterClientOutput{}, err
+		}
+		redirectURIs = append(redirectURIs, trimmed)
+	}
+	if len(redirectURIs) > domainoauth.MaxRedirectURIs {
+		return RegisterClientOutput{}, fmt.Errorf("at most %d redirect uris: %w", domainoauth.MaxRedirectURIs, domainoauth.ErrInvalidRedirectURI)
+	}
+	if len(redirectURIs) == 0 && containsGrantType(grantTypes, domainoauth.GrantTypeAuthorizationCode) {
+		return RegisterClientOutput{}, fmt.Errorf("authorization_code needs a redirect uri: %w", domainoauth.ErrInvalidRedirectURI)
+	}
+
+	clientID, err := domainoauth.NewClientID()
+	if err != nil {
+		return RegisterClientOutput{}, err
+	}
+
+	client, err := s.clients.UpsertClient(ctx, domainoauth.Client{
+		ID:              clientID,
+		Kind:            domainoauth.ClientKindRegistered,
+		Name:            name,
+		URI:             clientURI,
+		LogoURI:         logoURI,
+		RedirectURIs:    redirectURIs,
+		GrantTypes:      grantTypes,
+		SoftwareID:      optionalString(input.SoftwareID),
+		SoftwareVersion: optionalString(input.SoftwareVersion),
+		IssuedAt:        s.now(),
+	})
+	if err != nil {
+		return RegisterClientOutput{}, fmt.Errorf("register oauth client: %w", err)
+	}
+
+	return RegisterClientOutput{Client: client}, nil
+}
+
+// ClientForID resolves a client id: a registered client comes from the store, a
+// metadata document client from its cache or, when the cache lapsed, the host
+// the id names.
+func (s *OAuthServiceImpl) ClientForID(ctx context.Context, clientID string) (domainoauth.Client, error) {
+	trimmed := strings.TrimSpace(clientID)
+	if trimmed == "" {
+		return domainoauth.Client{}, fmt.Errorf("client id: %w", domainoauth.ErrInvalidClientID)
+	}
+
+	stored, err := s.clients.GetClient(ctx, trimmed)
+	now := s.now()
+	switch {
+	case err == nil && stored.Kind == domainoauth.ClientKindRegistered:
+		return stored, nil
+	case err == nil && stored.MetadataExpiresAt != nil && now.Before(*stored.MetadataExpiresAt):
+		return stored, nil
+	case err != nil && !errors.Is(err, domainoauth.ErrClientNotFound):
+		return domainoauth.Client{}, err
+	}
+
+	if strings.HasPrefix(trimmed, domainoauth.ClientIDPrefix) {
+		return domainoauth.Client{}, fmt.Errorf("client %q: %w", trimmed, domainoauth.ErrClientNotFound)
+	}
+
+	fetched, fetchErr := s.documents.Fetch(ctx, trimmed)
+	if fetchErr != nil {
+		return domainoauth.Client{}, fmt.Errorf("client %q: %w", trimmed, domainoauth.ErrClientNotFound)
+	}
+
+	expiresAt := now.Add(fetched.CacheAge)
+	document := fetched.Document
+	client, upsertErr := s.clients.UpsertClient(ctx, domainoauth.Client{
+		ID:                trimmed,
+		Kind:              domainoauth.ClientKindMetadataDocument,
+		Name:              strings.TrimSpace(document.ClientName),
+		URI:               optionalString(document.ClientURI),
+		LogoURI:           optionalString(document.LogoURI),
+		RedirectURIs:      document.RedirectURIs,
+		GrantTypes:        []string{domainoauth.GrantTypeAuthorizationCode, domainoauth.GrantTypeRefreshToken},
+		SoftwareID:        optionalString(document.SoftwareID),
+		SoftwareVersion:   optionalString(document.SoftwareVersion),
+		IssuedAt:          now,
+		MetadataExpiresAt: &expiresAt,
+	})
+	if upsertErr != nil {
+		return domainoauth.Client{}, fmt.Errorf("cache client metadata document: %w", upsertErr)
+	}
+
+	return client, nil
+}
+
+type StartAuthorizationInput struct {
+	ResponseType        string
+	ClientID            string
+	RedirectURI         string
+	CodeChallenge       string
+	CodeChallengeMethod string
+	Scope               string
+	State               string
+	Resource            string
+}
+
+// StartAuthorizationOutput carries what the browser needs when the request is
+// refused: RedirectURI is set only once the client and its redirect URI were
+// accepted, so the handler never sends a browser to an unverified address.
+type StartAuthorizationOutput struct {
+	Request     domainoauth.AuthorizationRequest
+	RedirectURI string
+	State       string
+}
+
+func (s *OAuthServiceImpl) StartAuthorization(ctx context.Context, input StartAuthorizationInput) (StartAuthorizationOutput, error) {
+	out := StartAuthorizationOutput{State: input.State}
+
+	client, err := s.ClientForID(ctx, input.ClientID)
+	if err != nil {
+		return out, err
+	}
+	if input.RedirectURI == "" || !domainoauth.RedirectURIMatches(client.RedirectURIs, input.RedirectURI) {
+		return out, fmt.Errorf("redirect uri %q: %w", input.RedirectURI, domainoauth.ErrRedirectURIMismatch)
+	}
+	out.RedirectURI = input.RedirectURI
+
+	if responseType := strings.TrimSpace(input.ResponseType); responseType != "code" {
+		return out, fmt.Errorf("response_type %q: %w", responseType, domainoauth.ErrUnsupportedResponseType)
+	}
+	if !client.AllowsGrantType(domainoauth.GrantTypeAuthorizationCode) {
+		return out, fmt.Errorf("client %q: %w", client.ID, domainoauth.ErrUnsupportedGrantType)
+	}
+	if method := strings.TrimSpace(input.CodeChallengeMethod); method != "" && method != "S256" {
+		return out, fmt.Errorf("code_challenge_method %q: %w", method, domainoauth.ErrInvalidCodeChallenge)
+	}
+	if err := domainoauth.ValidateCodeChallenge(strings.TrimSpace(input.CodeChallenge)); err != nil {
+		return out, err
+	}
+	scopes, err := domainoauth.ParseScopes(input.Scope)
+	if err != nil {
+		return out, err
+	}
+	if err := s.validateResource(input.Resource); err != nil {
+		return out, err
+	}
+
+	now := s.now()
+	request, createErr := s.requests.CreateAuthorizationRequest(ctx, domainoauth.AuthorizationRequest{
+		ID:            newID(),
+		ClientID:      client.ID,
+		RedirectURI:   input.RedirectURI,
+		CodeChallenge: strings.TrimSpace(input.CodeChallenge),
+		Scopes:        scopes,
+		State:         input.State,
+		Resource:      strings.TrimSpace(input.Resource),
+		ExpiresAt:     now.Add(domainoauth.AuthorizationRequestTTL),
+		CreatedAt:     now,
+	})
+	if createErr != nil {
+		return out, fmt.Errorf("start authorization: %w", createErr)
+	}
+
+	out.Request = request
+
+	return out, nil
+}
+
+type AuthorizationRequestView struct {
+	Request domainoauth.AuthorizationRequest
+	Client  domainoauth.Client
+}
+
+// GetAuthorizationRequest loads a pending request for the consent page. A used
+// or expired request is not found, so a reloaded page cannot approve twice.
+func (s *OAuthServiceImpl) GetAuthorizationRequest(ctx context.Context, requestID uuid.UUID) (AuthorizationRequestView, error) {
+	request, err := s.requests.GetAuthorizationRequest(ctx, requestID)
+	if err != nil {
+		return AuthorizationRequestView{}, err
+	}
+	if !request.IsPending(s.now()) {
+		return AuthorizationRequestView{}, fmt.Errorf("authorization request %s: %w", requestID, domainoauth.ErrAuthorizationRequestNotFound)
+	}
+
+	client, err := s.clients.GetClient(ctx, request.ClientID)
+	if err != nil {
+		return AuthorizationRequestView{}, err
+	}
+
+	return AuthorizationRequestView{Request: request, Client: client}, nil
+}
+
+type DecideAuthorizationInput struct {
+	RequestID uuid.UUID
+	UserID    uuid.UUID
+	Approve   bool
+}
+
+type DecideAuthorizationOutput struct {
+	RedirectTo string
+}
+
+// DecideAuthorization turns the person's answer into the redirect the consent
+// page follows: a code on approval, access_denied on refusal.
+func (s *OAuthServiceImpl) DecideAuthorization(ctx context.Context, input DecideAuthorizationInput) (DecideAuthorizationOutput, error) {
+	request, err := s.GetAuthorizationRequest(ctx, input.RequestID)
+	if err != nil {
+		return DecideAuthorizationOutput{}, err
+	}
+
+	now := s.now()
+	if _, err := s.requests.MarkAuthorizationRequestUsed(ctx, request.Request.ID, now); err != nil {
+		if errors.Is(err, domainoauth.ErrAuthorizationRequestUsed) {
+			return DecideAuthorizationOutput{}, fmt.Errorf("decide authorization request: %w", domainoauth.ErrAuthorizationRequestNotFound)
+		}
+
+		return DecideAuthorizationOutput{}, err
+	}
+
+	if !input.Approve {
+		return DecideAuthorizationOutput{
+			RedirectTo: authorizationErrorRedirect(request.Request.RedirectURI, "access_denied", request.Request.State),
+		}, nil
+	}
+
+	secret, err := domainoauth.NewAuthorizationCode()
+	if err != nil {
+		return DecideAuthorizationOutput{}, err
+	}
+	if _, err := s.codes.CreateAuthorizationCode(ctx, domainoauth.AuthorizationCode{
+		ID:            newID(),
+		RequestID:     request.Request.ID,
+		UserID:        input.UserID,
+		ClientID:      request.Request.ClientID,
+		RedirectURI:   request.Request.RedirectURI,
+		CodeChallenge: request.Request.CodeChallenge,
+		Scopes:        request.Request.Scopes,
+		Resource:      request.Request.Resource,
+		CodeHash:      secret.Hash,
+		ExpiresAt:     now.Add(domainoauth.AuthorizationCodeTTL),
+		CreatedAt:     now,
+	}); err != nil {
+		return DecideAuthorizationOutput{}, fmt.Errorf("issue authorization code: %w", err)
+	}
+
+	return DecideAuthorizationOutput{
+		RedirectTo: authorizationCodeRedirect(request.Request.RedirectURI, secret.Raw, request.Request.State),
+	}, nil
+}
+
+type ExchangeAuthorizationCodeInput struct {
+	Code         string
+	ClientID     string
+	RedirectURI  string
+	CodeVerifier string
+}
+
+// ExchangeAuthorizationCode redeems an approval for a token pair. A code that
+// comes back a second time revokes the grant it produced.
+func (s *OAuthServiceImpl) ExchangeAuthorizationCode(ctx context.Context, input ExchangeAuthorizationCodeInput) (TokenOutput, error) {
+	code, err := s.codes.GetAuthorizationCodeByHash(ctx, domainoauth.Hash(strings.TrimSpace(input.Code)))
+	if err != nil {
+		return TokenOutput{}, err
+	}
+
+	now := s.now()
+	if !code.IsActive(now) {
+		if code.UsedAt != nil && code.GrantID != nil {
+			s.revokeGrant(ctx, *code.GrantID)
+		}
+
+		return TokenOutput{}, fmt.Errorf("exchange authorization code: %w", domainoauth.ErrInvalidGrant)
+	}
+	if code.ClientID != strings.TrimSpace(input.ClientID) {
+		return TokenOutput{}, fmt.Errorf("exchange authorization code for another client: %w", domainoauth.ErrInvalidGrant)
+	}
+	if code.RedirectURI != input.RedirectURI {
+		return TokenOutput{}, fmt.Errorf("exchange authorization code for another redirect uri: %w", domainoauth.ErrInvalidGrant)
+	}
+	if !domainoauth.VerifyPKCE(input.CodeVerifier, code.CodeChallenge) {
+		return TokenOutput{}, fmt.Errorf("verify code verifier: %w", domainoauth.ErrInvalidGrant)
+	}
+
+	grant, err := s.createGrant(ctx, code.UserID, code.ClientID, code.Scopes)
+	if err != nil {
+		return TokenOutput{}, err
+	}
+	if _, err := s.codes.MarkAuthorizationCodeUsed(ctx, code.ID, grant.ID, now); err != nil {
+		s.revokeGrant(ctx, grant.ID)
+
+		return TokenOutput{}, fmt.Errorf("redeem authorization code: %w", domainoauth.ErrInvalidGrant)
+	}
+
+	return s.issueTokens(ctx, grant)
+}
+
+type RefreshInput struct {
+	RefreshToken string
+	ClientID     string
+	Scope        string
+}
+
+// Refresh rotates a refresh token. Presenting one that was already rotated is
+// treated as a leaked token: the whole grant is revoked.
+func (s *OAuthServiceImpl) Refresh(ctx context.Context, input RefreshInput) (TokenOutput, error) {
+	stored, err := s.tokens.GetRefreshTokenByHash(ctx, domainoauth.Hash(strings.TrimSpace(input.RefreshToken)))
+	if err != nil {
+		return TokenOutput{}, err
+	}
+
+	now := s.now()
+	if stored.WasRotated() || stored.RevokedAt != nil {
+		s.revokeGrant(ctx, stored.GrantID)
+
+		return TokenOutput{}, fmt.Errorf("refresh a rotated token: %w", domainoauth.ErrInvalidGrant)
+	}
+	if !stored.IsActive(now) {
+		return TokenOutput{}, fmt.Errorf("refresh an expired token: %w", domainoauth.ErrInvalidGrant)
+	}
+
+	grant, err := s.grants.GetGrant(ctx, stored.GrantID)
+	if err != nil {
+		return TokenOutput{}, err
+	}
+	if grant.ClientID != strings.TrimSpace(input.ClientID) || !grant.IsActive() {
+		return TokenOutput{}, fmt.Errorf("refresh a token of another grant: %w", domainoauth.ErrInvalidGrant)
+	}
+
+	if rawScope := strings.TrimSpace(input.Scope); rawScope != "" {
+		narrowed, scopeErr := domainoauth.ParseScopes(rawScope)
+		if scopeErr != nil {
+			return TokenOutput{}, scopeErr
+		}
+		if !narrowed.IsSubsetOf(grant.Scopes) {
+			return TokenOutput{}, fmt.Errorf("widen scope on refresh: %w", domainoauth.ErrInvalidScope)
+		}
+		if narrowed != grant.Scopes {
+			grant, err = s.grants.UpdateGrantScope(ctx, domainoauth.Grant{ID: grant.ID, Scopes: narrowed})
+			if err != nil {
+				return TokenOutput{}, err
+			}
+		}
+	}
+
+	rotated, err := s.tokens.RotateRefreshToken(ctx, domainoauth.RefreshToken{ID: stored.ID, RotatedAt: &now})
+	if err != nil {
+		s.revokeGrant(ctx, stored.GrantID)
+
+		return TokenOutput{}, fmt.Errorf("rotate refresh token: %w", err)
+	}
+	if rotated.RotatedAt == nil {
+		return TokenOutput{}, fmt.Errorf("rotate refresh token: %w", domainoauth.ErrInvalidGrant)
+	}
+
+	return s.issueTokens(ctx, grant)
+}
+
+// Revoke ends the grant a token belongs to. RFC 7009 makes it idempotent, so an
+// unknown or already dead token is not an error.
+func (s *OAuthServiceImpl) Revoke(ctx context.Context, tokenValue string) error {
+	raw := strings.TrimSpace(tokenValue)
+	if raw == "" {
+		return nil
+	}
+
+	switch {
+	case domainoauth.IsAccessToken(raw):
+		stored, err := s.tokens.GetAccessTokenByHash(ctx, domainoauth.Hash(raw))
+		if err != nil {
+			return nil
+		}
+		s.revokeGrant(ctx, stored.GrantID)
+	case domainoauth.IsRefreshToken(raw):
+		stored, err := s.tokens.GetRefreshTokenByHash(ctx, domainoauth.Hash(raw))
+		if err != nil {
+			return nil
+		}
+		s.revokeGrant(ctx, stored.GrantID)
+	}
+
+	return nil
+}
+
+type StartDeviceAuthorizationInput struct {
+	ClientID string
+	Scope    string
+	Resource string
+}
+
+type StartDeviceAuthorizationOutput struct {
+	DeviceCode              string
+	UserCode                string
+	VerificationURI         string
+	VerificationURIComplete string
+	ExpiresIn               int
+	Interval                int
+}
+
+// StartDeviceAuthorization begins an RFC 8628 device grant.
+func (s *OAuthServiceImpl) StartDeviceAuthorization(ctx context.Context, input StartDeviceAuthorizationInput) (StartDeviceAuthorizationOutput, error) {
+	client, err := s.ClientForID(ctx, input.ClientID)
+	if err != nil {
+		return StartDeviceAuthorizationOutput{}, err
+	}
+	if !client.AllowsGrantType(domainoauth.GrantTypeDeviceCode) {
+		return StartDeviceAuthorizationOutput{}, fmt.Errorf("client %q: %w", client.ID, domainoauth.ErrUnsupportedGrantType)
+	}
+	scopes, err := domainoauth.ParseScopes(input.Scope)
+	if err != nil {
+		return StartDeviceAuthorizationOutput{}, err
+	}
+	if err := s.validateResource(input.Resource); err != nil {
+		return StartDeviceAuthorizationOutput{}, err
+	}
+
+	deviceSecret, err := domainoauth.NewDeviceCode()
+	if err != nil {
+		return StartDeviceAuthorizationOutput{}, err
+	}
+	userCode, err := domainoauth.NewUserCode()
+	if err != nil {
+		return StartDeviceAuthorizationOutput{}, err
+	}
+
+	now := s.now()
+	device, err := s.devices.CreateDeviceAuthorization(ctx, domainoauth.DeviceAuthorization{
+		ID:             newID(),
+		ClientID:       client.ID,
+		DeviceCodeHash: deviceSecret.Hash,
+		UserCode:       domainoauth.NormalizeUserCode(userCode),
+		Scopes:         scopes,
+		Resource:       strings.TrimSpace(input.Resource),
+		Interval:       domainoauth.DevicePollInterval,
+		ExpiresAt:      now.Add(domainoauth.DeviceCodeTTL),
+		CreatedAt:      now,
+	})
+	if err != nil {
+		return StartDeviceAuthorizationOutput{}, fmt.Errorf("start device authorization: %w", err)
+	}
+
+	verificationURI := s.publicOrigin + "/device"
+
+	return StartDeviceAuthorizationOutput{
+		DeviceCode:              deviceSecret.Raw,
+		UserCode:                userCode,
+		VerificationURI:         verificationURI,
+		VerificationURIComplete: verificationURI + "?" + url.Values{"user_code": {userCode}}.Encode(),
+		ExpiresIn:               int(domainoauth.DeviceCodeTTL.Seconds()),
+		Interval:                int(device.Interval.Seconds()),
+	}, nil
+}
+
+type DeviceRequestView struct {
+	Device domainoauth.DeviceAuthorization
+	Client domainoauth.Client
+}
+
+// GetDeviceRequest loads a pending device request by the code the person typed.
+func (s *OAuthServiceImpl) GetDeviceRequest(ctx context.Context, userCode string) (DeviceRequestView, error) {
+	device, err := s.pendingDevice(ctx, userCode)
+	if err != nil {
+		return DeviceRequestView{}, err
+	}
+
+	client, err := s.clients.GetClient(ctx, device.ClientID)
+	if err != nil {
+		return DeviceRequestView{}, err
+	}
+
+	return DeviceRequestView{Device: device, Client: client}, nil
+}
+
+type DecideDeviceInput struct {
+	UserCode string
+	UserID   uuid.UUID
+	Approve  bool
+}
+
+// DecideDevice records the person's answer to a device request.
+func (s *OAuthServiceImpl) DecideDevice(ctx context.Context, input DecideDeviceInput) error {
+	device, err := s.pendingDevice(ctx, input.UserCode)
+	if err != nil {
+		return err
+	}
+
+	now := s.now()
+	userID := input.UserID
+	if input.Approve {
+		_, err = s.devices.ApproveDeviceAuthorization(ctx, domainoauth.DeviceAuthorization{
+			ID:         device.ID,
+			UserID:     &userID,
+			ApprovedAt: &now,
+		})
+	} else {
+		_, err = s.devices.DenyDeviceAuthorization(ctx, domainoauth.DeviceAuthorization{
+			ID:       device.ID,
+			UserID:   &userID,
+			DeniedAt: &now,
+		})
+	}
+	if err != nil {
+		if errors.Is(err, domainoauth.ErrDeviceRequestNotFound) {
+			return fmt.Errorf("decide device authorization: %w", domainoauth.ErrDeviceRequestNotFound)
+		}
+
+		return fmt.Errorf("decide device authorization: %w", err)
+	}
+
+	return nil
+}
+
+type ExchangeDeviceCodeInput struct {
+	DeviceCode string
+	ClientID   string
+}
+
+// ExchangeDeviceCode answers a poll: pending, slow down, refused, expired or a
+// fresh token pair.
+func (s *OAuthServiceImpl) ExchangeDeviceCode(ctx context.Context, input ExchangeDeviceCodeInput) (TokenOutput, error) {
+	device, err := s.devices.GetDeviceAuthorizationByDeviceCodeHash(ctx, domainoauth.Hash(strings.TrimSpace(input.DeviceCode)))
+	if err != nil {
+		return TokenOutput{}, err
+	}
+	if device.ClientID != strings.TrimSpace(input.ClientID) {
+		return TokenOutput{}, fmt.Errorf("poll a device code of another client: %w", domainoauth.ErrInvalidGrant)
+	}
+
+	now := s.now()
+	switch {
+	case device.ConsumedAt != nil:
+		return TokenOutput{}, fmt.Errorf("poll a consumed device code: %w", domainoauth.ErrInvalidGrant)
+	case device.IsDenied():
+		return TokenOutput{}, fmt.Errorf("poll a denied device code: %w", domainoauth.ErrAccessDenied)
+	case device.IsExpired(now):
+		return TokenOutput{}, fmt.Errorf("poll an expired device code: %w", domainoauth.ErrExpiredToken)
+	}
+
+	if !device.IsApproved() {
+		return TokenOutput{}, s.recordPoll(ctx, device, now)
+	}
+
+	if device.UserID == nil {
+		return TokenOutput{}, fmt.Errorf("poll an approved device code without an approver: %w", domainoauth.ErrInvalidGrant)
+	}
+	consumedAt := now
+	if _, err := s.devices.ConsumeDeviceAuthorization(ctx, domainoauth.DeviceAuthorization{ID: device.ID, ConsumedAt: &consumedAt}); err != nil {
+		return TokenOutput{}, fmt.Errorf("consume device authorization: %w", domainoauth.ErrInvalidGrant)
+	}
+
+	grant, err := s.createGrant(ctx, *device.UserID, device.ClientID, device.Scopes)
+	if err != nil {
+		return TokenOutput{}, err
+	}
+
+	return s.issueTokens(ctx, grant)
+}
+
+// recordPoll answers a poll of a request the person has not decided yet, and
+// grows the interval of a client that polls faster than it was told to.
+func (s *OAuthServiceImpl) recordPoll(ctx context.Context, device domainoauth.DeviceAuthorization, now time.Time) error {
+	interval := device.Interval
+	response := domainoauth.ErrAuthorizationPending
+	if device.PolledTooSoon(now) {
+		interval += domainoauth.SlowDownStep
+		response = domainoauth.ErrSlowDown
+	}
+
+	lastPolledAt := now
+	if _, err := s.devices.TouchDevicePoll(ctx, domainoauth.DeviceAuthorization{
+		ID:           device.ID,
+		LastPolledAt: &lastPolledAt,
+		Interval:     interval,
+	}); err != nil {
+		return fmt.Errorf("record device poll: %w", err)
+	}
+
+	return fmt.Errorf("poll device authorization: %w", response)
+}
+
+type Connection struct {
+	Grant  domainoauth.Grant
+	Client domainoauth.Client
+}
+
+// ListConnections is the person's connected agents, newest first.
+func (s *OAuthServiceImpl) ListConnections(ctx context.Context, userID uuid.UUID) ([]Connection, error) {
+	grants, err := s.grants.ListGrantsByUser(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list connections: %w", err)
+	}
+
+	clients := make(map[string]domainoauth.Client, len(grants))
+	connections := make([]Connection, 0, len(grants))
+	for _, grant := range grants {
+		client, found := clients[grant.ClientID]
+		if !found {
+			client, err = s.clients.GetClient(ctx, grant.ClientID)
+			if err != nil {
+				return nil, fmt.Errorf("read connection client: %w", err)
+			}
+			clients[grant.ClientID] = client
+		}
+		connections = append(connections, Connection{Grant: grant, Client: client})
+	}
+
+	return connections, nil
+}
+
+// Disconnect ends one of the person's own grants.
+func (s *OAuthServiceImpl) Disconnect(ctx context.Context, userID uuid.UUID, grantID uuid.UUID) error {
+	now := s.now()
+	grant, err := s.grants.RevokeGrantForUser(ctx, domainoauth.Grant{ID: grantID, UserID: userID, RevokedAt: &now})
+	if err != nil {
+		return fmt.Errorf("disconnect agent: %w", err)
+	}
+
+	return s.grants.RevokeGrantTokens(ctx, grant.ID, now)
+}
+
+type TokenOutput struct {
+	AccessToken  string
+	RefreshToken string
+	Scopes       domainoauth.ScopeSet
+	ExpiresIn    int
+}
+
+func (s *OAuthServiceImpl) createGrant(ctx context.Context, userID uuid.UUID, clientID string, scopes domainoauth.ScopeSet) (domainoauth.Grant, error) {
+	grant, err := s.grants.CreateGrant(ctx, domainoauth.Grant{
+		ID:        newID(),
+		UserID:    userID,
+		ClientID:  clientID,
+		Scopes:    scopes,
+		CreatedAt: s.now(),
+	})
+	if err != nil {
+		return domainoauth.Grant{}, fmt.Errorf("create oauth grant: %w", err)
+	}
+
+	return grant, nil
+}
+
+func (s *OAuthServiceImpl) issueTokens(ctx context.Context, grant domainoauth.Grant) (TokenOutput, error) {
+	now := s.now()
+
+	access, err := domainoauth.NewAccessToken()
+	if err != nil {
+		return TokenOutput{}, err
+	}
+	if _, err := s.tokens.CreateAccessToken(ctx, domainoauth.AccessToken{
+		ID:        newID(),
+		GrantID:   grant.ID,
+		TokenHash: access.Hash,
+		CreatedAt: now,
+		ExpiresAt: now.Add(s.accessTokenTTL),
+	}); err != nil {
+		return TokenOutput{}, fmt.Errorf("issue access token: %w", err)
+	}
+
+	refresh, err := domainoauth.NewRefreshToken()
+	if err != nil {
+		return TokenOutput{}, err
+	}
+	if _, err := s.tokens.CreateRefreshToken(ctx, domainoauth.RefreshToken{
+		ID:        newID(),
+		GrantID:   grant.ID,
+		TokenHash: refresh.Hash,
+		CreatedAt: now,
+		ExpiresAt: now.Add(s.refreshTokenTTL),
+	}); err != nil {
+		return TokenOutput{}, fmt.Errorf("issue refresh token: %w", err)
+	}
+
+	return TokenOutput{
+		AccessToken:  access.Raw,
+		RefreshToken: refresh.Raw,
+		Scopes:       grant.Scopes,
+		ExpiresIn:    int(s.accessTokenTTL.Seconds()),
+	}, nil
+}
+
+// revokeGrant ends a grant and its tokens. A failure keeps the original error
+// the caller reports; the grant is already unusable on a revoked-grant read.
+func (s *OAuthServiceImpl) revokeGrant(ctx context.Context, grantID uuid.UUID) {
+	now := s.now()
+	if err := s.grants.RevokeGrant(ctx, grantID, now); err != nil {
+		return
+	}
+	_ = s.grants.RevokeGrantTokens(ctx, grantID, now)
+}
+
+// pendingDevice finds a device request the person can still decide.
+func (s *OAuthServiceImpl) pendingDevice(ctx context.Context, userCode string) (domainoauth.DeviceAuthorization, error) {
+	if !domainoauth.IsValidUserCode(userCode) {
+		return domainoauth.DeviceAuthorization{}, fmt.Errorf("user code: %w", domainoauth.ErrDeviceRequestNotFound)
+	}
+
+	device, err := s.devices.GetDeviceAuthorizationByUserCode(ctx, domainoauth.NormalizeUserCode(userCode))
+	if err != nil {
+		return domainoauth.DeviceAuthorization{}, err
+	}
+	if !device.IsPending(s.now()) {
+		return domainoauth.DeviceAuthorization{}, fmt.Errorf("device authorization %s: %w", device.ID, domainoauth.ErrDeviceRequestNotFound)
+	}
+
+	return device, nil
+}
+
+// validateResource enforces RFC 8707: a token is for this server, and the only
+// resource this server offers besides REST is /mcp.
+func (s *OAuthServiceImpl) validateResource(resource string) error {
+	trimmed := strings.TrimSpace(resource)
+	if trimmed == "" {
+		return nil
+	}
+	if s.publicOrigin == "" {
+		return fmt.Errorf("resource %q: %w", trimmed, domainoauth.ErrInvalidTarget)
+	}
+
+	switch trimmed {
+	case s.publicOrigin, s.publicOrigin + "/", s.publicOrigin + "/mcp":
+		return nil
+	default:
+		return fmt.Errorf("resource %q: %w", trimmed, domainoauth.ErrInvalidTarget)
+	}
+}
+
+func normalizeGrantTypes(requested []string) ([]string, error) {
+	if len(requested) == 0 {
+		return domainoauth.DefaultGrantTypes, nil
+	}
+
+	grantTypes := make([]string, 0, len(requested))
+	for _, grantType := range requested {
+		trimmed := strings.TrimSpace(grantType)
+		if _, supported := supportedGrantTypes[trimmed]; !supported {
+			return nil, fmt.Errorf("grant_type %q: %w", grantType, domainoauth.ErrInvalidClientMetadata)
+		}
+		if !containsGrantType(grantTypes, trimmed) {
+			grantTypes = append(grantTypes, trimmed)
+		}
+	}
+
+	return grantTypes, nil
+}
+
+func containsGrantType(grantTypes []string, want string) bool {
+	for _, grantType := range grantTypes {
+		if grantType == want {
+			return true
+		}
+	}
+
+	return false
+}
+
+// authorizationCodeRedirect returns the redirect with the code and the client's
+// state, keeping any query the redirect URI already had.
+func authorizationCodeRedirect(redirectURI string, code string, state string) string {
+	return appendRedirectQuery(redirectURI, url.Values{"code": {code}, "state": {state}})
+}
+
+func authorizationErrorRedirect(redirectURI string, errorCode string, state string) string {
+	return appendRedirectQuery(redirectURI, url.Values{"error": {errorCode}, "state": {state}})
+}
+
+func appendRedirectQuery(redirectURI string, values url.Values) string {
+	parsed, err := url.Parse(redirectURI)
+	if err != nil {
+		return redirectURI
+	}
+
+	query := parsed.Query()
+	for key, entries := range values {
+		for _, entry := range entries {
+			if entry == "" && key == "state" {
+				continue
+			}
+			query.Set(key, entry)
+		}
+	}
+	parsed.RawQuery = query.Encode()
+
+	return parsed.String()
+}
+
+func optionalURL(raw string) (*string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	if len(trimmed) > maxClientURILength {
+		return nil, fmt.Errorf("url is longer than %d characters", maxClientURILength)
+	}
+
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") {
+		return nil, fmt.Errorf("%q is not an http(s) url", raw)
+	}
+
+	return &trimmed, nil
+}
+
+func optionalString(raw string) *string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+
+	return &trimmed
+}
+
+func newID() uuid.UUID {
+	id, err := uuid.NewV7()
+	if err != nil {
+		panic(err)
+	}
+
+	return id
+}

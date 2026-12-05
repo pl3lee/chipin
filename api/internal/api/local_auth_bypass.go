@@ -43,7 +43,8 @@ func localAuthBypassMiddleware(sessions LocalSessionCreator) func(http.Handler) 
 	}
 }
 
+// hasCredentials keeps the bypass from authenticating a request that carries a
+// credential of its own, including an agent's OAuth access token.
 func hasCredentials(r *http.Request) bool {
-	return strings.TrimSpace(r.Header.Get("Authorization")) != "" ||
-		strings.TrimSpace(r.Header.Get("X-API-Key")) != ""
+	return strings.TrimSpace(r.Header.Get("Authorization")) != ""
 }

@@ -348,5 +348,3 @@ func (r *LedgerEntryRepositoryImpl) loadEntries(ctx context.Context, headers []e
 	}
 	return entries, nil
 }
-
-

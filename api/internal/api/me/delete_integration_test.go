@@ -96,21 +96,14 @@ func TestDeleteMeRoutes_Integration_KeepsTheOtherMembersBalance(t *testing.T) {
 	}, after))
 }
 
-func TestDeleteMeRoutes_Integration_StopsSessionsAndAPIKeys(t *testing.T) {
+func TestDeleteMeRoutes_Integration_StopsSessionsAndAgentTokens(t *testing.T) {
 	t.Parallel()
 
 	server := apitest.NewServer(t)
 	client := server.NewAuthenticatedClient(t, "leave@example.com", "Leaving User")
+	agentToken := client.NewAgentToken(t)
 
-	var created struct {
-		ID     string `json:"id"`
-		APIKey string `json:"api_key"`
-	}
-	resp := client.RequestJSON(t, http.MethodPost, "/v1/auth/api-keys", map[string]string{"name": "laptop"}, &created)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.NotEmpty(t, created.APIKey)
-
-	resp = client.RequestJSON(t, http.MethodDelete, "/v1/me", map[string]string{"confirm": "DELETE"}, nil)
+	resp := client.RequestJSON(t, http.MethodDelete, "/v1/me", map[string]string{"confirm": "DELETE"}, nil)
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
 	var errorBody sharedapi.ErrorModel
@@ -123,15 +116,15 @@ func TestDeleteMeRoutes_Integration_StopsSessionsAndAPIKeys(t *testing.T) {
 		Key:    sharedapi.ErrorKeyInvalidCredentials,
 	}, errorBody))
 
-	var apiKeyError sharedapi.ErrorModel
-	resp = server.RequestJSON(t, nil, http.MethodGet, "/v1/me", nil, &apiKeyError, apitest.WithHeader("X-API-Key", created.APIKey))
+	var agentError sharedapi.ErrorModel
+	resp = server.RequestJSON(t, nil, http.MethodGet, "/v1/me", nil, &agentError, apitest.WithHeader("Authorization", "Bearer "+agentToken))
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusUnauthorized,
 		Title:  "Unauthorized",
-		Detail: "invalid credentials",
+		Detail: "invalid or expired access token",
 		Key:    sharedapi.ErrorKeyInvalidCredentials,
-	}, apiKeyError))
+	}, agentError))
 }
 
 func TestDeleteMeRoutes_Integration_DeletesAPrivateGroup(t *testing.T) {
@@ -431,24 +424,19 @@ func TestDeleteMeRoutes_Integration_RejectsAWrongConfirmation(t *testing.T) {
 	require.Empty(t, cmp.Diff(before, after))
 }
 
-func TestDeleteMeRoutes_Integration_RefusesAPIKeyAuth(t *testing.T) {
+func TestDeleteMeRoutes_Integration_RefusesAnAgentToken(t *testing.T) {
 	t.Parallel()
 
 	server := apitest.NewServer(t)
-	client := server.NewAuthenticatedClient(t, "api-key@example.com", "Scripted User")
-
-	var created struct {
-		APIKey string `json:"api_key"`
-	}
-	resp := client.RequestJSON(t, http.MethodPost, "/v1/auth/api-keys", map[string]string{"name": "laptop"}, &created)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	client := server.NewAuthenticatedClient(t, "agent@example.com", "Scripted User")
+	agentToken := client.NewAgentToken(t)
 
 	var before meapi.MeResponseBody
-	resp = client.RequestJSON(t, http.MethodGet, "/v1/me", nil, &before)
+	resp := client.RequestJSON(t, http.MethodGet, "/v1/me", nil, &before)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
 	var body sharedapi.ErrorModel
-	resp = server.RequestJSON(t, nil, http.MethodDelete, "/v1/me", map[string]string{"confirm": "DELETE"}, &body, apitest.WithHeader("X-API-Key", created.APIKey))
+	resp = server.RequestJSON(t, nil, http.MethodDelete, "/v1/me", map[string]string{"confirm": "DELETE"}, &body, apitest.WithHeader("Authorization", "Bearer "+agentToken))
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusForbidden,

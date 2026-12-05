@@ -146,7 +146,7 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 
 			service := NewAuthService(
 				userRepository,
-				NewAPIKeyRepositoryMock(t),
+				NewOAuthTokenRepositoryMock(t),
 				sessionRepository,
 				inviteRepository,
 				signInRepository,

@@ -3,13 +3,9 @@ package shared
 import "github.com/danielgtaylor/huma/v2"
 
 const (
-	ExampleAPIKeyID         = "019d37b7-7001-7aaa-8aaa-000000000001"
-	ExampleUserID           = "019d37b7-0001-7aaa-8aaa-000000000001"
-	ExampleNextCursor       = "eyJjcmVhdGVkX2F0IjoiMjAyNi0wMy0zMFQxMDowMDowMFoiLCJpZCI6IjAxOWQzN2I4LTAwMDItN2FhYS04YWFhLTAwMDAwMDAwMDAxMCJ9"
-	ExampleSessionBearer    = "Bearer chs_session_example"
-	ExampleXAPIKey          = "cik_live_example"
-	ExampleAPIKeyCreatedAt  = "2026-03-30T10:00:00Z"
-	ExampleAPIKeyFullSecret = "cik_live_example_full_secret"
+	ExampleUserID        = "019d37b7-0001-7aaa-8aaa-000000000001"
+	ExampleNextCursor    = "eyJjcmVhdGVkX2F0IjoiMjAyNi0wMy0zMFQxMDowMDowMFoiLCJpZCI6IjAxOWQzN2I4LTAwMDItN2FhYS04YWFhLTAwMDAwMDAwMDAxMCJ9"
+	ExampleSessionBearer = "Bearer chs_session_example"
 )
 
 type OpenAPIExample struct {
@@ -83,11 +79,8 @@ func addParameterExamples(operation *huma.Operation, examples map[string]any) {
 			continue
 		}
 
-		switch parameter.Name {
-		case "Authorization":
+		if parameter.Name == "Authorization" {
 			parameter.Example = ExampleSessionBearer
-		case "X-API-Key":
-			parameter.Example = ExampleXAPIKey
 		}
 	}
 }

@@ -110,7 +110,8 @@ cp .env.web.example .env.web
 | `REDIS_ADDR` | `redis:6379` |
 | `REDIS_PASSWORD` | empty (Redis is only on the Compose network) |
 | `SESSION_TTL` | `168h` |
-| `AGENT_AUTH_REGISTRATION_TTL` | `24h` |
+| `OAUTH_ACCESS_TOKEN_TTL` | `1h` |
+| `OAUTH_REFRESH_TOKEN_TTL` | `2160h` (90 days) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the OAuth client |
 | `GOOGLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/google/callback` |
 | `GOOGLE_AUTH_SUCCESS_REDIRECT` | `https://chipin.example.com/auth/callback` |
@@ -264,17 +265,21 @@ from before the upgrade.
 
 ## 7. Agents: MCP and auth.md
 
-- MCP endpoint: `https://<host>/mcp` over Streamable HTTP, authenticated with a
-  ChipIn API key (`Authorization: Bearer cik_...` or `X-API-Key: cik_...`).
-  Caddy proxies it straight to the API with response buffering disabled, so
-  server-sent events stream as they are produced.
+- MCP endpoint: `https://<host>/mcp` over Streamable HTTP, authenticated with an
+  OAuth access token (`Authorization: Bearer cia_...`). Caddy proxies it straight
+  to the API with response buffering disabled, so server-sent events stream as
+  they are produced.
 - `https://<host>/auth.md` is the skill document an agent reads before it
-  registers: it walks through discovery, registration, the six-digit claim
-  code, and using the key against REST and MCP. It is served by the API and
-  proxied by Caddy through the web app.
-- Discovery documents live under `https://<host>/.well-known/`.
-- Keys are issued at `POST /agent/identity`, claimed by the person in the web
-  app, and revoked at `POST /oauth2/revoke` or in **Agents & API keys**.
+  connects: discovery, registration or a client metadata document, the consent
+  and device flows, and using the token against REST and MCP. It is served by
+  the API and proxied by Caddy through the web app.
+- Discovery documents live under `https://<host>/.well-known/`, including the
+  `/mcp` protected-resource variant that the 401 on `/mcp` points at.
+- The API is its own authorization server. Clients register at
+  `POST /oauth2/register`, the person approves at `/authorize` or `/device`, tokens
+  come from `POST /oauth2/token`, and a connection ends at `POST /oauth2/revoke`
+  or in the app under Settings, Agents. `PUBLIC_APP_ORIGIN` is the issuer, so it
+  must be the host people and agents reach.
 
 ## 8. Mobile app sign-in
 
@@ -361,8 +366,8 @@ docker compose run --rm api review-account reset --yes  # deletes what the plan 
 ```
 
 `reset` prints what it would delete first: the groups, the direct expenses, the direct
-conversions, the placeholder people it owns, how many activities it clears, API keys, agent
-registrations and receipt files. It deletes only groups where the review person is the only
+conversions, the placeholder people it owns, how many activities it clears, agent connections and
+their tokens, and receipt files. It deletes only groups where the review person is the only
 person who has ever signed in and is or was on a record, and only direct rows whose other people
 are all their own placeholders. A group or a direct row shared with a real person, a placeholder
 another person is friends with, or any row the command cannot reach leaves the reset refusing

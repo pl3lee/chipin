@@ -847,7 +847,7 @@ func TestReviewAccountResetRefusesToLeaveTheReviewPersonsOwnDataBehind(t *testin
 	require.Empty(t, cmp.Diff(before, snapshotAll(t, h.pool)))
 }
 
-func TestReviewAccountResetTakesThePersonsReceiptsAPIKeysAndAgentRegistrations(t *testing.T) {
+func TestReviewAccountResetTakesThePersonsReceiptsAndAgentConnections(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t)
@@ -857,29 +857,32 @@ func TestReviewAccountResetTakesThePersonsReceiptsAPIKeysAndAgentRegistrations(t
 	expenseID := h.idOf(t, "SELECT e.id FROM expenses e WHERE e.group_id IS NOT NULL AND e.receipt_path IS NULL LIMIT 1")
 	_, err := h.pool.Exec(ctx, "UPDATE expenses SET receipt_path = 'receipt.png' WHERE id = $1", expenseID)
 	require.NoError(t, err)
+	clientID := "cic_" + newID(t).String()
 	_, err = h.pool.Exec(ctx,
-		"INSERT INTO api_keys (id, user_id, name, token_hash, prefix) VALUES ($1, $2, 'Review key', $3, 'chipin_')",
-		newID(t), person.ID, "key-"+newID(t).String())
+		"INSERT INTO oauth_clients (id, kind, name, redirect_uris, grant_types, issued_at) VALUES ($1, 'registered', 'Claude Code', '{https://claude.ai/callback}', '{authorization_code,refresh_token}', now())",
+		clientID)
 	require.NoError(t, err)
 	_, err = h.pool.Exec(ctx,
-		"INSERT INTO agent_registrations (id, registration_type, status, login_hint, claim_token_hash, claim_token_expires_at, claimed_by_user_id, claimed_at) VALUES ($1, 'service_auth', 'claimed', $2, $3, now() + interval '1 hour', $4, now())",
-		newID(t), reviewEmail, "claim-"+newID(t).String(), person.ID)
+		"INSERT INTO oauth_grants (id, user_id, client_id, scope, created_at) VALUES ($1, $2, $3, 'api.read api.write', now())",
+		newID(t), person.ID, clientID)
 	require.NoError(t, err)
 
 	dryRun, err := h.repo.Reset(ctx, reviewaccountrepo.ResetInput{})
 	require.NoError(t, err)
 	require.Equal(t, []string{"receipt.png"}, dryRun.ReceiptPaths)
-	require.Equal(t, 1, dryRun.APIKeys)
-	require.Equal(t, 1, dryRun.AgentRegistrations)
-	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM api_keys"))
+	require.Equal(t, 1, dryRun.AgentConnections)
+	require.Equal(t, 1, h.count(t, "SELECT count(*) FROM oauth_grants"))
 
 	applied, err := h.repo.Reset(ctx, reviewaccountrepo.ResetInput{Apply: true})
 	require.NoError(t, err)
 	require.Empty(t, cmp.Diff(dryRun, applied))
-	require.Equal(t, 1, applied.APIKeys)
-	require.Equal(t, 1, applied.AgentRegistrations)
-	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM api_keys"))
-	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM agent_registrations"))
+	require.Equal(t, 1, applied.AgentConnections)
+	require.Equal(t, 0, h.count(t, "SELECT count(*) FROM oauth_grants"))
+
+	// A client is the app asking for access, not the person's data: the reset takes
+	// the person's connection and leaves the registration alone.
+	_, err = h.pool.Exec(context.Background(), "DELETE FROM oauth_clients")
+	require.NoError(t, err)
 
 	h.requireOnlyThePersonLeft(t, person)
 }

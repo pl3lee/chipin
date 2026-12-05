@@ -21,7 +21,7 @@ import (
 func TestErrorModelShape(t *testing.T) {
 	t.Parallel()
 
-	err := BadRequest(ErrorKeyInvalidAPIKeyName, "invalid api key name")
+	err := BadRequest(ErrorKeyInvalidRequest, "invalid request")
 	body, marshalErr := json.Marshal(err)
 	require.NoError(t, marshalErr)
 
@@ -30,8 +30,8 @@ func TestErrorModelShape(t *testing.T) {
 	require.Empty(t, cmp.Diff(map[string]any{
 		"title":  "Bad Request",
 		"status": float64(http.StatusBadRequest),
-		"detail": "invalid api key name",
-		"key":    "invalid_api_key_name",
+		"detail": "invalid request",
+		"key":    "invalid_request",
 	}, got))
 	require.NotContains(t, got, "errors")
 }

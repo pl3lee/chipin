@@ -2,8 +2,10 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
@@ -48,16 +50,35 @@ type toolset struct {
 
 type call struct {
 	actor    domainuser.User
+	scopes   domainoauth.ScopeSet
 	resolver *resolver
 }
 
 func (t *toolset) newCall(ctx context.Context) (*call, error) {
-	actor, err := principalFromContext(ctx)
+	principal, err := principalFromContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return &call{actor: actor, resolver: newResolver(actor, t.services.People, t.services.Groups)}, nil
+	return &call{
+		actor:    principal.User,
+		scopes:   principal.Scopes,
+		resolver: newResolver(principal.User, t.services.People, t.services.Groups),
+	}, nil
+}
+
+// requireScope refuses a tool the token was not approved for, naming the scope
+// the person would have to approve.
+func (c *call) requireScope(tool *sdk.Tool) error {
+	needed := domainoauth.ScopeWrite
+	if tool.Annotations != nil && tool.Annotations.ReadOnlyHint {
+		needed = domainoauth.ScopeRead
+	}
+	if c.scopes.Has(needed) {
+		return nil
+	}
+
+	return fmt.Errorf("this tool needs the %s scope, which this token was not approved for", needed)
 }
 
 // registerTool adapts a tool method into the SDK's typed handler: it resolves
@@ -72,6 +93,9 @@ func registerTool[In, Out any](
 		var zero Out
 		caller, err := tools.newCall(ctx)
 		if err != nil {
+			return nil, zero, err
+		}
+		if err := caller.requireScope(tool); err != nil {
 			return nil, zero, err
 		}
 

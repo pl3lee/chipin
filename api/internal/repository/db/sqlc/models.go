@@ -27,45 +27,6 @@ type ActivityRecipient struct {
 	ReadAt     pgtype.Timestamptz `json:"read_at"`
 }
 
-type AgentClaimAttempt struct {
-	ID                    pgtype.UUID        `json:"id"`
-	RegistrationID        pgtype.UUID        `json:"registration_id"`
-	ClaimAttemptTokenHash string             `json:"claim_attempt_token_hash"`
-	UserCodeHash          string             `json:"user_code_hash"`
-	FailedAttemptCount    int32              `json:"failed_attempt_count"`
-	ExpiresAt             pgtype.Timestamptz `json:"expires_at"`
-	CreatedAt             pgtype.Timestamptz `json:"created_at"`
-	CompletedAt           pgtype.Timestamptz `json:"completed_at"`
-}
-
-type AgentRegistration struct {
-	ID                  pgtype.UUID        `json:"id"`
-	RegistrationType    string             `json:"registration_type"`
-	Status              string             `json:"status"`
-	LoginHint           string             `json:"login_hint"`
-	ClaimTokenHash      string             `json:"claim_token_hash"`
-	ClaimTokenExpiresAt pgtype.Timestamptz `json:"claim_token_expires_at"`
-	ClientIp            string             `json:"client_ip"`
-	ClientUserAgent     string             `json:"client_user_agent"`
-	ClaimedByUserID     pgtype.UUID        `json:"claimed_by_user_id"`
-	ClaimedAt           pgtype.Timestamptz `json:"claimed_at"`
-	CredentialIssuedAt  pgtype.Timestamptz `json:"credential_issued_at"`
-	LastPolledAt        pgtype.Timestamptz `json:"last_polled_at"`
-	ApiKeyID            pgtype.UUID        `json:"api_key_id"`
-	CreatedAt           pgtype.Timestamptz `json:"created_at"`
-}
-
-type ApiKey struct {
-	ID         pgtype.UUID        `json:"id"`
-	UserID     pgtype.UUID        `json:"user_id"`
-	Name       string             `json:"name"`
-	TokenHash  string             `json:"token_hash"`
-	Prefix     string             `json:"prefix"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
-	LastUsedAt pgtype.Timestamptz `json:"last_used_at"`
-	RevokedAt  pgtype.Timestamptz `json:"revoked_at"`
-}
-
 type AppleTokenRevocation struct {
 	ID            pgtype.UUID        `json:"id"`
 	UserID        pgtype.UUID        `json:"user_id"`
@@ -174,6 +135,95 @@ type GroupMember struct {
 	DefaultWeight pgtype.Int4        `json:"default_weight"`
 	JoinedAt      pgtype.Timestamptz `json:"joined_at"`
 	RemovedAt     pgtype.Timestamptz `json:"removed_at"`
+}
+
+type OauthAccessToken struct {
+	ID        pgtype.UUID        `json:"id"`
+	GrantID   pgtype.UUID        `json:"grant_id"`
+	TokenHash string             `json:"token_hash"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
+}
+
+type OauthAuthorizationCode struct {
+	ID            pgtype.UUID        `json:"id"`
+	RequestID     pgtype.UUID        `json:"request_id"`
+	GrantID       pgtype.UUID        `json:"grant_id"`
+	UserID        pgtype.UUID        `json:"user_id"`
+	ClientID      string             `json:"client_id"`
+	RedirectUri   string             `json:"redirect_uri"`
+	CodeChallenge string             `json:"code_challenge"`
+	Scope         string             `json:"scope"`
+	Resource      string             `json:"resource"`
+	CodeHash      string             `json:"code_hash"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UsedAt        pgtype.Timestamptz `json:"used_at"`
+}
+
+type OauthAuthorizationRequest struct {
+	ID            pgtype.UUID        `json:"id"`
+	ClientID      string             `json:"client_id"`
+	RedirectUri   string             `json:"redirect_uri"`
+	CodeChallenge string             `json:"code_challenge"`
+	Scope         string             `json:"scope"`
+	State         string             `json:"state"`
+	Resource      string             `json:"resource"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UsedAt        pgtype.Timestamptz `json:"used_at"`
+}
+
+type OauthClient struct {
+	ID                string             `json:"id"`
+	Kind              string             `json:"kind"`
+	Name              string             `json:"name"`
+	Uri               pgtype.Text        `json:"uri"`
+	LogoUri           pgtype.Text        `json:"logo_uri"`
+	RedirectUris      []string           `json:"redirect_uris"`
+	GrantTypes        []string           `json:"grant_types"`
+	SoftwareID        pgtype.Text        `json:"software_id"`
+	SoftwareVersion   pgtype.Text        `json:"software_version"`
+	IssuedAt          pgtype.Timestamptz `json:"issued_at"`
+	MetadataExpiresAt pgtype.Timestamptz `json:"metadata_expires_at"`
+}
+
+type OauthDeviceAuthorization struct {
+	ID              pgtype.UUID        `json:"id"`
+	ClientID        string             `json:"client_id"`
+	DeviceCodeHash  string             `json:"device_code_hash"`
+	UserCode        string             `json:"user_code"`
+	Scope           string             `json:"scope"`
+	Resource        string             `json:"resource"`
+	IntervalSeconds int32              `json:"interval_seconds"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	LastPolledAt    pgtype.Timestamptz `json:"last_polled_at"`
+	UserID          pgtype.UUID        `json:"user_id"`
+	ApprovedAt      pgtype.Timestamptz `json:"approved_at"`
+	DeniedAt        pgtype.Timestamptz `json:"denied_at"`
+	ConsumedAt      pgtype.Timestamptz `json:"consumed_at"`
+}
+
+type OauthGrant struct {
+	ID         pgtype.UUID        `json:"id"`
+	UserID     pgtype.UUID        `json:"user_id"`
+	ClientID   string             `json:"client_id"`
+	Scope      string             `json:"scope"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt pgtype.Timestamptz `json:"last_used_at"`
+	RevokedAt  pgtype.Timestamptz `json:"revoked_at"`
+}
+
+type OauthRefreshToken struct {
+	ID        pgtype.UUID        `json:"id"`
+	GrantID   pgtype.UUID        `json:"grant_id"`
+	TokenHash string             `json:"token_hash"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	RotatedAt pgtype.Timestamptz `json:"rotated_at"`
+	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
 }
 
 type RecurringSchedule struct {

@@ -21,7 +21,6 @@ const appStateMaxLength = 256
 
 type ListSignInMethodsInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 }
 
 type SignInMethodBody struct {
@@ -46,7 +45,6 @@ type StartSignInMethodConnectRequestBody struct {
 
 type StartSignInMethodConnectInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Provider      string `path:"provider" doc:"The provider to connect: google or apple."`
 	Body          StartSignInMethodConnectRequestBody
 }
@@ -67,7 +65,6 @@ type AppleSignInMethodConnectRequestBody struct {
 
 type AppleSignInMethodConnectInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          AppleSignInMethodConnectRequestBody
 }
 
@@ -79,7 +76,6 @@ type FinishSignInMethodConnectRequestBody struct {
 
 type FinishSignInMethodConnectInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          FinishSignInMethodConnectRequestBody
 }
 
@@ -87,7 +83,6 @@ type FinishSignInMethodConnectOutput struct{}
 
 type DisconnectSignInMethodInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Provider      string `path:"provider" doc:"The provider to disconnect: google or apple."`
 }
 
@@ -111,7 +106,7 @@ func registerSignInMethodRoutes(api huma.API, h Handler) {
 }
 
 func (h Handler) listSignInMethods(ctx context.Context, input *ListSignInMethodsInput) (*ListSignInMethodsOutput, error) {
-	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization, input.XAPIKey)
+	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization)
 	if authErr != nil {
 		return nil, authErr
 	}
@@ -127,7 +122,7 @@ func (h Handler) listSignInMethods(ctx context.Context, input *ListSignInMethods
 }
 
 func (h Handler) startSignInMethodConnect(ctx context.Context, input *StartSignInMethodConnectInput) (*StartSignInMethodConnectOutput, error) {
-	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization, input.XAPIKey)
+	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization)
 	if authErr != nil {
 		return nil, authErr
 	}
@@ -164,7 +159,7 @@ func (h Handler) startSignInMethodConnect(ctx context.Context, input *StartSignI
 }
 
 func (h Handler) connectAppleSignInMethod(ctx context.Context, input *AppleSignInMethodConnectInput) (*AppleSignInMethodConnectOutput, error) {
-	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization, input.XAPIKey)
+	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization)
 	if authErr != nil {
 		return nil, authErr
 	}
@@ -201,7 +196,7 @@ func (h Handler) connectAppleSignInMethod(ctx context.Context, input *AppleSignI
 }
 
 func (h Handler) finishSignInMethodConnect(ctx context.Context, input *FinishSignInMethodConnectInput) (*FinishSignInMethodConnectOutput, error) {
-	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization, input.XAPIKey)
+	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization)
 	if authErr != nil {
 		return nil, authErr
 	}
@@ -217,7 +212,7 @@ func (h Handler) finishSignInMethodConnect(ctx context.Context, input *FinishSig
 }
 
 func (h Handler) disconnectSignInMethod(ctx context.Context, input *DisconnectSignInMethodInput) (*DisconnectSignInMethodOutput, error) {
-	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization, input.XAPIKey)
+	authenticated, authErr := h.signInMethodSession(ctx, input.Authorization)
 	if authErr != nil {
 		return nil, authErr
 	}
@@ -237,10 +232,10 @@ func (h Handler) disconnectSignInMethod(ctx context.Context, input *DisconnectSi
 	return &DisconnectSignInMethodOutput{}, nil
 }
 
-// signInMethodSession refuses an API key or an agent token: only a browser
-// session may change how the account is signed in to.
-func (h Handler) signInMethodSession(ctx context.Context, authorization string, apiKey string) (sharedapi.Principal, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, authorization, apiKey)
+// signInMethodSession refuses an agent token: only a browser session may change
+// how the account is signed in to.
+func (h Handler) signInMethodSession(ctx context.Context, authorization string) (sharedapi.Principal, error) {
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, authorization)
 	if err != nil {
 		return sharedapi.Principal{}, err
 	}

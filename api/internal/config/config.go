@@ -37,7 +37,8 @@ type Config struct {
 	UploadDir                 string
 	FXBaseURL                 string
 	FXFallbackBaseURLs        []string
-	AgentAuthRegistrationTTL  time.Duration
+	OAuthAccessTokenTTL       time.Duration
+	OAuthRefreshTokenTTL      time.Duration
 	E2EAuthSecret             string
 	LocalAuthBypass           bool
 	OtelEnabled               bool
@@ -78,9 +79,20 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
-	agentAuthRegistrationTTL, err := time.ParseDuration(getEnv("AGENT_AUTH_REGISTRATION_TTL", "24h"))
+	oauthAccessTokenTTL, err := time.ParseDuration(getEnv("OAUTH_ACCESS_TOKEN_TTL", "1h"))
 	if err != nil {
-		return Config{}, err
+		return Config{}, fmt.Errorf("parse OAUTH_ACCESS_TOKEN_TTL: %w", err)
+	}
+	if oauthAccessTokenTTL <= 0 {
+		return Config{}, fmt.Errorf("OAUTH_ACCESS_TOKEN_TTL must be positive")
+	}
+
+	oauthRefreshTokenTTL, err := time.ParseDuration(getEnv("OAUTH_REFRESH_TOKEN_TTL", "2160h"))
+	if err != nil {
+		return Config{}, fmt.Errorf("parse OAUTH_REFRESH_TOKEN_TTL: %w", err)
+	}
+	if oauthRefreshTokenTTL <= 0 {
+		return Config{}, fmt.Errorf("OAUTH_REFRESH_TOKEN_TTL must be positive")
 	}
 
 	signupMode, err := domainuser.ParseSignupMode(getEnv("SIGNUP_MODE", string(domainuser.SignupModeOpen)))
@@ -144,7 +156,8 @@ func Load() (Config, error) {
 		UploadDir:                 getEnv("UPLOAD_DIR", "./data/uploads"),
 		FXBaseURL:                 getEnv("FX_BASE_URL", "https://api.frankfurter.dev"),
 		FXFallbackBaseURLs:        fxFallbackBaseURLs,
-		AgentAuthRegistrationTTL:  agentAuthRegistrationTTL,
+		OAuthAccessTokenTTL:       oauthAccessTokenTTL,
+		OAuthRefreshTokenTTL:      oauthRefreshTokenTTL,
 		E2EAuthSecret:             getEnv("E2E_AUTH_SECRET", ""),
 		LocalAuthBypass:           localAuthBypass,
 		OtelEnabled:               otelEnabled,

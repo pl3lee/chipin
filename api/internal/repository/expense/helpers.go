@@ -194,7 +194,7 @@ func recordFromExpenseRow(row sqlc.Expense) expenseRecord {
 		SplitMethod: row.SplitMethod, ExtrasMinor: row.ExtrasMinor, ExpenseDate: row.ExpenseDate,
 		Notes: row.Notes, ReceiptPath: row.ReceiptPath, ReceiptContentType: row.ReceiptContentType,
 		RecurringScheduleID: row.RecurringScheduleID, Repeat: "none",
-		ConversionID: row.ConversionID,
+		ConversionID:    row.ConversionID,
 		CreatedByUserID: row.CreatedByUserID, UpdatedByUserID: row.UpdatedByUserID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt,
 	}

@@ -30,7 +30,6 @@ type ListFriendsResponseBody struct {
 
 type ListFriendsInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 }
 
 type ListFriendsOutput struct {
@@ -44,7 +43,6 @@ type AddFriendRequestBody struct {
 
 type AddFriendInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	Body          AddFriendRequestBody
 }
 
@@ -54,7 +52,6 @@ type AddFriendOutput struct {
 
 type RemoveFriendInput struct {
 	Authorization string `header:"Authorization"`
-	XAPIKey       string `header:"X-API-Key"`
 	PersonID      string `path:"personId" apicheck:"required,uuid_not_nil"`
 }
 
@@ -85,7 +82,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 }
 
 func (h Handler) listFriends(ctx context.Context, input *ListFriendsInput) (*ListFriendsOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +101,7 @@ func (h Handler) listFriends(ctx context.Context, input *ListFriendsInput) (*Lis
 }
 
 func (h Handler) addFriend(ctx context.Context, input *AddFriendInput) (*AddFriendOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +122,7 @@ func (h Handler) addFriend(ctx context.Context, input *AddFriendInput) (*AddFrie
 }
 
 func (h Handler) removeFriend(ctx context.Context, input *RemoveFriendInput) (*RemoveFriendOutput, error) {
-	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization, input.XAPIKey)
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
 	if err != nil {
 		return nil, err
 	}

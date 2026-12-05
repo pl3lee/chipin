@@ -324,15 +324,10 @@ WHERE e.receipt_path IS NOT NULL
   )
 ORDER BY e.receipt_path;
 
--- name: DeleteAPIKeysForPerson :many
-DELETE FROM api_keys k
-WHERE k.user_id = sqlc.arg('user_id')::uuid
-RETURNING k.id;
-
--- name: DeleteAgentRegistrationsForPerson :many
-DELETE FROM agent_registrations r
-WHERE r.claimed_by_user_id = sqlc.arg('user_id')::uuid
-RETURNING r.id;
+-- name: DeleteOAuthGrantsForPerson :many
+DELETE FROM oauth_grants g
+WHERE g.user_id = sqlc.arg('user_id')::uuid
+RETURNING g.id;
 
 -- name: ListRemainingReferences :many
 -- What a committed reset would leave behind, so it can refuse instead.
@@ -379,13 +374,9 @@ SELECT kind, total FROM (
     WHERE a.actor_user_id = sqlc.arg('user_id')::uuid
        OR EXISTS (SELECT 1 FROM activity_recipients ar WHERE ar.activity_id = a.id AND ar.user_id = sqlc.arg('user_id')::uuid)
     UNION ALL
-    SELECT 'api_keys', count(*)
-    FROM api_keys k
-    WHERE k.user_id = sqlc.arg('user_id')::uuid
-    UNION ALL
-    SELECT 'agent_registrations', count(*)
-    FROM agent_registrations r
-    WHERE r.claimed_by_user_id = sqlc.arg('user_id')::uuid
+    SELECT 'oauth_grants', count(*)
+    FROM oauth_grants g
+    WHERE g.user_id = sqlc.arg('user_id')::uuid
 ) remaining
 WHERE total > 0
 ORDER BY kind;
