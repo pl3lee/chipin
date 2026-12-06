@@ -10,6 +10,7 @@ import { GroupKindPicker } from "@/components/groups/group-kind-picker"
 import { PersonSearch } from "@/components/groups/person-search"
 import { Segmented } from "@/components/groups/segmented"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
@@ -210,16 +211,11 @@ export default function NewGroupScreen() {
     <Screen>
       <ScreenHeader
         right={
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
+          <HeaderAction
+            accessibilityLabel="Cancel"
+            label="Cancel"
             onPress={() => router.back()}
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-          >
-            <AppText tone="accent" variant="heading">
-              Cancel
-            </AppText>
-          </Pressable>
+          />
         }
         title="New group"
       />

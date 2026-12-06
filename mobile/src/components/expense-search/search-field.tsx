@@ -25,7 +25,8 @@ export function ExpenseSearchField({
         flexDirection: "row",
         gap: 8,
         minHeight: 48,
-        paddingHorizontal: 12,
+        paddingLeft: 12,
+        paddingRight: value === "" ? 12 : 0,
       }}
     >
       <Ionicons color={colors.muted} name="search" size={18} />
@@ -50,12 +51,17 @@ export function ExpenseSearchField({
       />
       {value !== "" ? (
         <Pressable
-          accessible
           accessibilityLabel="Clear search"
           accessibilityRole="button"
-          hitSlop={8}
           onPress={() => onChangeText("")}
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({
+            alignItems: "center",
+            height: 44,
+            justifyContent: "center",
+            marginLeft: -8,
+            opacity: pressed ? 0.6 : 1,
+            width: 44,
+          })}
         >
           <Ionicons color={colors.muted} name="close-circle" size={18} />
         </Pressable>

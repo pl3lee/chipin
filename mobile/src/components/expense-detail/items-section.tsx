@@ -30,26 +30,32 @@ export function ItemsSection({
 
   return (
     <DetailSection title="Items">
-      {items.map((item) => (
-        <View key={item.id} style={{ gap: 2 }}>
-          <View
-            collapsable={false}
-            style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
-            testID="item-line"
-          >
-            <AppText style={{ flex: 1 }} variant="small">
-              {item.name}
-            </AppText>
-            <PlainMoney
-              amountMinor={item.amount_minor}
-              currency={expense.currency}
-            />
+      {items.map((item) => {
+        const participants = (item.person_ids ?? []).map(nameFor).join(", ")
+
+        return (
+          <View key={item.id} style={{ gap: 2 }}>
+            <View
+              collapsable={false}
+              style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+              testID="item-line"
+            >
+              <AppText style={{ flex: 1 }} variant="small">
+                {item.name}
+              </AppText>
+              <PlainMoney
+                amountMinor={item.amount_minor}
+                currency={expense.currency}
+              />
+            </View>
+            {participants === "" ? null : (
+              <AppText tone="muted" variant="caption">
+                {participants}
+              </AppText>
+            )}
           </View>
-          <AppText tone="muted" variant="caption">
-            {(item.person_ids ?? []).map(nameFor).join(", ")}
-          </AppText>
-        </View>
-      ))}
+        )
+      })}
       {expense.extras_minor > 0 ? (
         <View style={{ gap: 10, paddingTop: 2 }}>
           <Divider />

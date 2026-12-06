@@ -15,11 +15,13 @@ import {
   profileIsDirty,
   validateProfileName,
 } from "@/lib/settings-profile"
+import { useStackedRows } from "@/theme/layout"
 
 import { SettingsBlock, SettingsGroup } from "./rows"
 
 export function ProfileForm({ me }: { me: MeResponseBody }) {
   const queryClient = useQueryClient()
+  const stacked = useStackedRows()
   const updateMe = usePatchV1Me()
   const [name, setName] = useState(me.name)
   const [currency, setCurrency] = useState(me.default_currency)
@@ -32,6 +34,11 @@ export function ProfileForm({ me }: { me: MeResponseBody }) {
   const isDirty = profileIsDirty(
     { currency, name },
     { currency: me.default_currency, name: me.name }
+  )
+  const status = isDirty ? null : (
+    <AppText tone="muted" variant="caption">
+      Everything is saved.
+    </AppText>
   )
 
   const save = async () => {
@@ -97,18 +104,21 @@ export function ProfileForm({ me }: { me: MeResponseBody }) {
 
       {message ? <Notice message={message.text} tone={message.tone} /> : null}
 
-      <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
+      <View
+        style={{
+          alignItems: stacked ? "stretch" : "center",
+          flexDirection: stacked ? "column" : "row",
+          gap: 12,
+        }}
+      >
+        {stacked ? status : null}
         <Button
           disabled={!isDirty || updateMe.isPending}
           label={updateMe.isPending ? "Saving…" : "Save changes"}
           onPress={() => void save()}
           variant={isDirty ? "primary" : "secondary"}
         />
-        {isDirty ? null : (
-          <AppText tone="muted" variant="caption">
-            Everything is saved.
-          </AppText>
-        )}
+        {stacked ? null : status}
       </View>
     </View>
   )

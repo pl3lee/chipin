@@ -17,55 +17,76 @@ export function ConversionLegs({
 }) {
   return (
     <View>
-      {legs.map((leg, index) => (
-        <View key={leg.person.id}>
-          {index > 0 ? <Divider /> : null}
-          <View
-            collapsable={false}
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 12,
-              paddingVertical: 10,
-            }}
-            testID="conversion-leg"
-          >
-            <Avatar
-              id={leg.person.id}
-              isPlaceholder={leg.person.is_placeholder}
-              name={leg.person.name}
-              size={30}
-            />
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText numberOfLines={1} variant="small">
-                {displayName(leg.person, meId)}
-              </AppText>
-              <AppText numberOfLines={1} tone="muted" variant="caption">
-                {conversionSourceText(leg)}
-              </AppText>
-            </View>
-            <View style={{ alignItems: "flex-end", gap: 2 }}>
-              <AppText tone="muted" variant="caption">
-                becomes
-              </AppText>
-              {/* The tone follows the sign of the amount, never the direction of
-                the conversion, so a negative never reads as money owed to you. */}
-              <Money
-                amountMinor={leg.to.amount_minor}
-                currency={leg.to.currency}
-                tone={
-                  leg.to.amount_minor > 0
-                    ? "owed"
-                    : leg.to.amount_minor < 0
-                      ? "owe"
-                      : "muted"
-                }
-                variant="small"
+      {legs.map((leg, index) => {
+        const mine = leg.person.id === meId
+        const sign =
+          leg.to.amount_minor > 0
+            ? "owed"
+            : leg.to.amount_minor < 0
+              ? "owe"
+              : "muted"
+
+        return (
+          <View key={leg.person.id}>
+            {index > 0 ? <Divider /> : null}
+            <View
+              collapsable={false}
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: 12,
+                paddingVertical: 10,
+              }}
+              testID="conversion-leg"
+            >
+              <Avatar
+                id={leg.person.id}
+                isPlaceholder={leg.person.is_placeholder}
+                name={leg.person.name}
+                size={30}
               />
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText numberOfLines={1} variant="small">
+                  {displayName(leg.person, meId)}
+                </AppText>
+                <AppText
+                  accessibilityLabel={conversionSourceText(leg)}
+                  numberOfLines={1}
+                  tone="muted"
+                  variant="caption"
+                >
+                  {(leg.from ?? []).map((money, position) => (
+                    <AppText
+                      key={money.currency}
+                      tone="muted"
+                      variant="caption"
+                    >
+                      {position > 0 ? " · " : ""}
+                      <Money
+                        amountMinor={money.amount_minor}
+                        currency={money.currency}
+                        tone="muted"
+                        variant="caption"
+                      />
+                    </AppText>
+                  ))}
+                </AppText>
+              </View>
+              <View style={{ alignItems: "flex-end", gap: 2 }}>
+                <AppText tone="muted" variant="caption">
+                  becomes
+                </AppText>
+                <Money
+                  amountMinor={leg.to.amount_minor}
+                  currency={leg.to.currency}
+                  tone={mine ? sign : "ink"}
+                  variant="small"
+                />
+              </View>
             </View>
           </View>
-        </View>
-      ))}
+        )
+      })}
     </View>
   )
 }

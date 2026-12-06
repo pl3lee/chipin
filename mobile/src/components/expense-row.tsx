@@ -1,28 +1,44 @@
 import { useRouter } from "expo-router"
+import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
-import { Money } from "@/components/money"
-import { AppText } from "@/components/text"
+import { ApproximateMoney } from "@/components/conversion/converted-amount"
+import { Money, type MoneyTone } from "@/components/money"
+import { AppText, type TextVariant } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
-import {
-  approximateMoney,
-  approximateMoneyLabel,
-  expenseConvertedAmount,
-} from "@/lib/conversion"
+import { approximateMoneyLabel, expenseConvertedAmount } from "@/lib/conversion"
 import { formatShortDate } from "@/lib/date"
 import { expenseEffect } from "@/lib/expense-effect"
-import { formatMoney } from "@/lib/money"
 import { displayName } from "@/lib/person"
 
-const payerLine = (expense: Expense, meId: string): string => {
+const amountIn = (
+  amountMinor: number,
+  currency: string,
+  tone: MoneyTone,
+  variant: TextVariant
+): ReactNode => (
+  <Money
+    amountMinor={amountMinor}
+    currency={currency}
+    tone={tone}
+    variant={variant}
+  />
+)
+
+const payerLine = (
+  expense: Expense,
+  meId: string,
+  tone: MoneyTone,
+  variant: TextVariant
+): ReactNode => {
   const payers = expense.payers ?? []
   const myPaid = payers
     .filter((payer) => payer.person.id === meId)
     .reduce((sum, payer) => sum + payer.paid_minor, 0)
 
   if (myPaid > 0) {
-    return `You paid ${formatMoney(myPaid, expense.currency)}`
+    return <>You paid {amountIn(myPaid, expense.currency, tone, variant)}</>
   }
 
   if (payers.length === 0) {
@@ -32,25 +48,47 @@ const payerLine = (expense: Expense, meId: string): string => {
   const names = payers
     .map((payer) => displayName(payer.person, meId))
     .join(", ")
-  return `${names} paid ${formatMoney(expense.total_minor, expense.currency)}`
+  return (
+    <>
+      {names} paid{" "}
+      {amountIn(expense.total_minor, expense.currency, tone, variant)}
+    </>
+  )
 }
 
-const paymentLine = (expense: Expense, meId: string): string => {
+const paymentLine = (
+  expense: Expense,
+  meId: string,
+  tone: MoneyTone,
+  variant: TextVariant
+): ReactNode => {
   const sender = expense.payers?.[0]?.person
   const receiver = expense.shares?.[0]?.person
-  const amount = formatMoney(expense.total_minor, expense.currency)
+  const amount = amountIn(expense.total_minor, expense.currency, tone, variant)
 
   if (sender?.id === meId && receiver) {
-    return `You paid ${displayName(receiver, meId)} ${amount}`
+    return (
+      <>
+        You paid {displayName(receiver, meId)} {amount}
+      </>
+    )
   }
   if (receiver?.id === meId && sender) {
-    return `${displayName(sender, meId)} paid you ${amount}`
+    return (
+      <>
+        {displayName(sender, meId)} paid you {amount}
+      </>
+    )
   }
   if (sender && receiver) {
-    return `${displayName(sender, meId)} paid ${displayName(receiver, meId)} ${amount}`
+    return (
+      <>
+        {displayName(sender, meId)} paid {displayName(receiver, meId)} {amount}
+      </>
+    )
   }
 
-  return `Payment of ${amount}`
+  return <>Payment of {amount}</>
 }
 
 export function ExpenseRow({
@@ -71,16 +109,10 @@ export function ExpenseRow({
   const title = conversion
     ? expense.description
     : ledger
-      ? paymentLine(expense, meId)
+      ? paymentLine(expense, meId, "ink", "heading")
       : expense.description.trim() || "Expense"
+  const payer = ledger ? null : payerLine(expense, meId, "muted", "caption")
   const group = showGroup && expense.group_name !== "" ? expense.group_name : ""
-  // The payer and the date are separate captions: joined by a dot they had to
-  // share one line, and a long payer cut the date in half on a narrow phone.
-  // Each takes two lines if it must, so a big-text phone wraps at a word rather
-  // than cutting one.
-  const details = ledger
-    ? [formatShortDate(expense.date)]
-    : [payerLine(expense, meId), formatShortDate(expense.date)]
   const icon = conversion ? "conversion" : ledger ? "payment" : expense.category
   const open = () => {
     if (conversion && expense.conversion_id) {
@@ -103,32 +135,29 @@ export function ExpenseRow({
         flexDirection: "row",
         gap: 12,
         opacity: pressed ? 0.6 : 1,
-        paddingHorizontal: 14,
         paddingVertical: 14,
       })}
       testID="expense-row"
     >
       <CategoryIcon category={icon} />
       <View style={{ flex: 1, gap: 3 }}>
-        <AppText
-          numberOfLines={2}
-          style={ledger ? { fontFamily: "Geist_500Medium" } : undefined}
-          variant={ledger ? "small" : "heading"}
-        >
+        <AppText numberOfLines={2} variant="heading">
           {title}
         </AppText>
-        <View style={{ columnGap: 8, flexDirection: "row", flexWrap: "wrap" }}>
-          {details.map((detail) => (
+        <View style={{ alignItems: "flex-end", flexDirection: "row", gap: 8 }}>
+          {payer === null ? null : (
             <AppText
-              key={detail}
-              numberOfLines={2}
+              numberOfLines={1}
               style={{ flexShrink: 1 }}
               tone="muted"
               variant="caption"
             >
-              {detail}
+              {payer}
             </AppText>
-          ))}
+          )}
+          <AppText style={{ flexShrink: 0 }} tone="muted" variant="caption">
+            {formatShortDate(expense.date)}
+          </AppText>
         </View>
         {/* The group name gets its own line where the list is not already one
             group, so a row never breaks at the "·" between them. */}
@@ -157,20 +186,15 @@ export function ExpenseRow({
             </>
           )}
           {convertedAmount ? (
-            <AppText
-              accessibilityLabel={approximateMoneyLabel(
+            <ApproximateMoney
+              amountMinor={convertedAmount.amountMinor}
+              currency={convertedAmount.currency}
+              label={approximateMoneyLabel(
                 convertedAmount.amountMinor,
                 convertedAmount.currency,
                 converted?.rates_date ?? ""
               )}
-              tone="muted"
-              variant="caption"
-            >
-              {approximateMoney(
-                convertedAmount.amountMinor,
-                convertedAmount.currency
-              )}
-            </AppText>
+            />
           ) : null}
         </View>
       )}

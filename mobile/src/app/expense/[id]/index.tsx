@@ -1,8 +1,7 @@
-import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { Alert, Pressable, ScrollView, View } from "react-native"
+import { Alert, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Divider } from "@/components/divider"
@@ -18,6 +17,7 @@ import { ReceiptSection } from "@/components/expense-detail/receipt-section"
 import { RecurrenceSection } from "@/components/expense-detail/recurrence-section"
 import { DetailSection } from "@/components/expense-detail/section"
 import { SharesSection } from "@/components/expense-detail/shares-section"
+import { ScreenHeader } from "@/components/header"
 import { useKeyboardHeight } from "@/components/keyboard"
 import { ContentColumn } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
@@ -240,23 +240,8 @@ export default function ExpenseDetailScreen() {
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
       <ContentColumn style={{ flex: 1 }}>
-        <View style={{ paddingHorizontal: 10, paddingTop: 2 }}>
-          <Pressable
-            accessible
-            accessibilityLabel="Back"
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={goBack}
-            style={({ pressed }) => ({
-              alignItems: "center",
-              height: 44,
-              justifyContent: "center",
-              opacity: pressed ? 0.6 : 1,
-              width: 44,
-            })}
-          >
-            <Ionicons color={colors.ink} name="chevron-back" size={26} />
-          </Pressable>
+        <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+          <ScreenHeader onBack={goBack} />
         </View>
 
         <ScrollView

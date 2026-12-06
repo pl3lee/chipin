@@ -5,7 +5,7 @@ import type {
   MoneyBody,
 } from "@/generated/api/model"
 
-import { formatISODateWithYear } from "./date"
+import { formatLongISODate } from "./date"
 import { formatMoney, normalizeCurrency } from "./money"
 
 export type ConvertedAmount = {
@@ -14,7 +14,7 @@ export type ConvertedAmount = {
 }
 
 export const formatRatesDate = (ratesDate: string): string =>
-  formatISODateWithYear(ratesDate) ?? ratesDate
+  formatLongISODate(ratesDate) ?? ratesDate
 
 export const ratesSentence = (ratesDate: string): string =>
   `Converted at rates of ${formatRatesDate(ratesDate)}`

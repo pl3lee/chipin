@@ -54,7 +54,7 @@ export function Segmented<T extends string>({
               maxFontSizeMultiplier={equal ? 1.2 : undefined}
               numberOfLines={1}
               tone={selected ? "accent" : "ink"}
-              variant={selected ? "heading" : "small"}
+              variant="small"
             >
               {equal ? (option.short ?? option.label) : option.label}
             </AppText>

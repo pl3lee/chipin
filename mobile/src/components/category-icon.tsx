@@ -120,23 +120,50 @@ const SECTIONS: Record<string, Section> = {
 
 const SECTION_COLORS: Record<
   Section,
-  { background: string; darkBackground: string; icon: string }
+  { background: string; darkBackground: string; darkIcon: string; icon: string }
 > = {
   entertainment: {
     background: "#F5ECD6",
     darkBackground: "#302A1B",
+    darkIcon: "#B08832",
     icon: "#B08832",
   },
-  food: { background: "#F6E7D8", darkBackground: "#33261B", icon: "#C97B3F" },
-  home: { background: "#E3EBDD", darkBackground: "#22301F", icon: "#4F7D57" },
-  life: { background: "#F6E3E8", darkBackground: "#332027", icon: "#A65A6E" },
-  other: { background: "#E9E9E4", darkBackground: "#262824", icon: "#6F756F" },
+  food: {
+    background: "#F6E7D8",
+    darkBackground: "#33261B",
+    darkIcon: "#C97B3F",
+    icon: "#C97B3F",
+  },
+  home: {
+    background: "#E3EBDD",
+    darkBackground: "#22301F",
+    darkIcon: "#52825B",
+    icon: "#4F7D57",
+  },
+  life: {
+    background: "#F6E3E8",
+    darkBackground: "#332027",
+    darkIcon: "#A65A6E",
+    icon: "#A65A6E",
+  },
+  other: {
+    background: "#E9E9E4",
+    darkBackground: "#262824",
+    darkIcon: "#6F756F",
+    icon: "#6F756F",
+  },
   transport: {
     background: "#E1E9F4",
     darkBackground: "#1D2735",
+    darkIcon: "#4D73AC",
     icon: "#4A6FA5",
   },
-  travel: { background: "#EEE5F6", darkBackground: "#2A2035", icon: "#7A5AA6" },
+  travel: {
+    background: "#EEE5F6",
+    darkBackground: "#2A2035",
+    darkIcon: "#8160B0",
+    icon: "#7A5AA6",
+  },
 }
 
 export function CategoryIcon({
@@ -165,7 +192,11 @@ export function CategoryIcon({
         width: size,
       }}
     >
-      <Icon color={palette.icon} size={size * 0.55} strokeWidth={1.8} />
+      <Icon
+        color={scheme === "dark" ? palette.darkIcon : palette.icon}
+        size={size * 0.55}
+        strokeWidth={1.8}
+      />
     </View>
   )
 }

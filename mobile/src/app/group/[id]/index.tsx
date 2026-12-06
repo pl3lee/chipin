@@ -6,13 +6,7 @@ import {
 import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  Share,
-  View,
-} from "react-native"
+import { ActivityIndicator, FlatList, Share, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
@@ -25,8 +19,10 @@ import { GroupKindIcon } from "@/components/groups/group-kind-icon"
 import { GroupPosition } from "@/components/groups/group-position"
 import { GroupTotals } from "@/components/groups/group-totals"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
+import { SectionLabel } from "@/components/section-label"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
@@ -249,21 +245,11 @@ export default function GroupDetailScreen() {
               onBack={() => router.back()}
               right={
                 group ? (
-                  <Pressable
+                  <HeaderAction
                     accessibilityLabel="More group actions"
-                    accessibilityRole="button"
-                    hitSlop={8}
+                    name="ellipsis-horizontal"
                     onPress={() => setMenuOpen(true)}
-                    style={({ pressed }) => ({
-                      alignItems: "center",
-                      height: 44,
-                      justifyContent: "center",
-                      opacity: pressed ? 0.6 : 1,
-                      width: 44,
-                    })}
-                  >
-                    <AppText variant="title">⋯</AppText>
-                  </Pressable>
+                  />
                 ) : undefined
               }
               title={group?.name ?? "Group"}
@@ -296,7 +282,7 @@ export default function GroupDetailScreen() {
                 actionLabel="Back to groups"
                 body="It may have been deleted, or you are not a member any more."
                 onAction={() => router.replace("/(tabs)/groups")}
-                title="This group is not available"
+                title="This group is not available."
               />
             ) : null}
 
@@ -349,13 +335,13 @@ export default function GroupDetailScreen() {
                 ) : null}
 
                 {showTotals ? (
-                  <View style={{ gap: 10 }}>
-                    <AppText variant="heading">Totals</AppText>
+                  <View>
+                    <SectionLabel>Totals</SectionLabel>
                     <GroupTotals compact groupId={group.id} />
                   </View>
                 ) : null}
 
-                <AppText variant="heading">Expenses</AppText>
+                <SectionLabel>Expenses</SectionLabel>
               </>
             ) : null}
           </View>

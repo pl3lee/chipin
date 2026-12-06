@@ -75,8 +75,8 @@ const activity = (overrides: Partial<ActivityBody> = {}): ActivityBody => ({
 
 describe("formatDetailDate", () => {
   it("formats a plain date and a timestamp", () => {
-    expect(formatDetailDate("2024-11-20")).toBe("Nov 20, 2024")
-    expect(formatDetailDate("2024-11-20T18:30:00Z")).toBe("Nov 20, 2024")
+    expect(formatDetailDate("2024-11-20")).toBe("November 20, 2024")
+    expect(formatDetailDate("2024-11-20T18:30:00Z")).toBe("November 20, 2024")
   })
 
   it("leaves unknown values alone", () => {
@@ -92,9 +92,9 @@ describe("formatDetailTime", () => {
 
 describe("expenseSubtitle", () => {
   it("says Direct outside a group", () => {
-    expect(expenseSubtitle(expense())).toBe("Nov 20, 2024 · Maple Street")
+    expect(expenseSubtitle(expense())).toBe("November 20, 2024 · Maple Street")
     expect(expenseSubtitle(expense({ group_name: "" }))).toBe(
-      "Nov 20, 2024 · Direct"
+      "November 20, 2024 · Direct"
     )
   })
 })
@@ -177,10 +177,10 @@ describe("createdViaAgent", () => {
 describe("addedByLine", () => {
   it("names the creator and the date", () => {
     expect(addedByLine(expense(), "me", false)).toBe(
-      "Added by you on Nov 20, 2024"
+      "Added by you on November 20, 2024"
     )
     expect(addedByLine(expense(), "alex", false)).toBe(
-      "Added by Sam Rivera on Nov 20, 2024"
+      "Added by Sam Rivera on November 20, 2024"
     )
   })
 
@@ -191,12 +191,12 @@ describe("addedByLine", () => {
         "me",
         false
       )
-    ).toBe("Added by you on Nov 20, 2024 · edited by Alex Chen")
+    ).toBe("Added by you on November 20, 2024 · edited by Alex Chen")
     expect(
       addedByLine(expense({ updated_at: "2024-11-21T09:00:00Z" }), "me", false)
-    ).toBe("Added by you on Nov 20, 2024 · edited")
+    ).toBe("Added by you on November 20, 2024 · edited")
     expect(addedByLine(expense(), "me", true)).toBe(
-      "Added by you on Nov 20, 2024 · via agent"
+      "Added by you on November 20, 2024 · via agent"
     )
   })
 
@@ -211,7 +211,7 @@ describe("addedByLine", () => {
         "me",
         false
       )
-    ).toBe("Added by you on Nov 20, 2024")
+    ).toBe("Added by you on November 20, 2024")
   })
 })
 

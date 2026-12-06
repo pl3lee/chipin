@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons"
 import {
   type InfiniteData,
   keepPreviousData,
@@ -8,7 +7,7 @@ import { File, Paths } from "expo-file-system"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import * as Sharing from "expo-sharing"
 import { useEffect, useState } from "react"
-import { Alert, Pressable, View } from "react-native"
+import { Alert, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { ExpenseSearchList } from "@/components/expense-search/expense-search-list"
 import { ExpenseFilterChips } from "@/components/expense-search/filter-chips"
@@ -16,6 +15,7 @@ import { ExpenseFilterSheet } from "@/components/expense-search/filter-sheet"
 import { FiltersButton } from "@/components/expense-search/filters-button"
 import { ExpenseSearchField } from "@/components/expense-search/search-field"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { ContentColumn } from "@/components/screen"
 import {
   getGetV1ExpensesQueryKey,
@@ -186,30 +186,15 @@ export default function ExpensesSearchScreen() {
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
       <ContentColumn style={{ flex: 1 }}>
-        <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: 4 }}>
+        <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: 8 }}>
           <ScreenHeader
             onBack={goBack}
             right={
-              <Pressable
-                accessible
+              <HeaderAction
                 accessibilityLabel="Export CSV"
-                accessibilityRole="button"
-                hitSlop={8}
+                name="share-outline"
                 onPress={() => void exportCsv()}
-                style={({ pressed }) => ({
-                  alignItems: "center",
-                  height: 44,
-                  justifyContent: "center",
-                  opacity: pressed ? 0.6 : 1,
-                  width: 44,
-                })}
-              >
-                <Ionicons
-                  color={colors.accent}
-                  name="share-outline"
-                  size={22}
-                />
-              </Pressable>
+              />
             }
             title="All expenses"
           />

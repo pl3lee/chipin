@@ -276,7 +276,7 @@ export default function SignInMethodsScreen() {
                     void connect(method.provider)
                   }}
                   style={{ minHeight: 44 }}
-                  variant={method.connected ? "secondary" : "primary"}
+                  variant="secondary"
                 />
               }
             />

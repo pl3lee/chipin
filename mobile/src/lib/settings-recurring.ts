@@ -1,4 +1,4 @@
-import { formatISODateWithYear } from "./date"
+import { formatShortDate } from "./date"
 
 const FREQUENCY_LABELS: Readonly<Record<string, string>> = {
   biweekly: "every two weeks",
@@ -14,7 +14,7 @@ export const frequencyLabel = (frequency: string): string =>
     : "once")
 
 export const formatScheduleDate = (value: string): string =>
-  formatISODateWithYear(value.slice(0, 10)) ?? value
+  formatShortDate(value.slice(0, 10))
 
 export const scheduleCadence = (frequency: string, nextDate: string): string =>
   `${frequencyLabel(frequency)} · next on ${formatScheduleDate(nextDate)}`

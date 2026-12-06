@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Expense } from "@/generated/api/model"
 
@@ -183,6 +183,14 @@ describe("expenseCsvParams", () => {
 })
 
 describe("expenseFilterChips", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date(2026, 2, 20))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("names each active filter", () => {
     expect(
       expenseFilterChips(
@@ -202,7 +210,7 @@ describe("expenseFilterChips", () => {
       { key: "group", label: "Maple Street" },
       { key: "person", label: "with Alex Chen" },
       { key: "category", label: "Dining out" },
-      { key: "dateRange", label: "Mar 5 – Mar 31" },
+      { key: "dateRange", label: "Mar 5, 2024 – Mar 31, 2024" },
       { key: "kind", label: "Payments" },
       { key: "includeDeleted", label: "includes deleted" },
     ])
@@ -228,13 +236,13 @@ describe("expenseFilterChips", () => {
         { ...EMPTY_EXPENSE_SEARCH_FILTERS, dateFrom: "2024-03-05" },
         names
       ).map((chip) => chip.label)
-    ).toEqual(["since Mar 5"])
+    ).toEqual(["since Mar 5, 2024"])
     expect(
       expenseFilterChips(
         { ...EMPTY_EXPENSE_SEARCH_FILTERS, dateTo: "2024-03-05" },
         names
       ).map((chip) => chip.label)
-    ).toEqual(["until Mar 5"])
+    ).toEqual(["until Mar 5, 2024"])
   })
 
   it("is empty for the default search", () => {

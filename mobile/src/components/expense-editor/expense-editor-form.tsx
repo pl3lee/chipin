@@ -15,8 +15,11 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Button } from "@/components/button"
 import { Chip } from "@/components/chip"
 import { ErrorNotice } from "@/components/error-notice"
+import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { contentColumn } from "@/components/screen"
+import { SectionLabel } from "@/components/section-label"
 import { AppText } from "@/components/text"
 import {
   postV1ExpensesPreview,
@@ -363,37 +366,23 @@ export function ExpenseEditorForm({
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
       <View style={[{ flex: 1 }, contentColumn]}>
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: 12,
-            paddingHorizontal: 20,
-            paddingVertical: 8,
-          }}
-        >
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={close}
-            style={({ pressed }) => ({
-              justifyContent: "center",
-              minHeight: 44,
-              opacity: pressed ? 0.6 : 1,
-            })}
-          >
-            <AppText tone="accent" variant="heading">
-              Cancel
-            </AppText>
-          </Pressable>
-          <AppText style={{ flex: 1, textAlign: "center" }} variant="heading">
-            {state.mode === "edit"
-              ? "Edit expense"
-              : state.mode === "duplicate"
-                ? "Duplicate expense"
-                : "Add expense"}
-          </AppText>
-          <View style={{ width: 56 }} />
+        <View style={{ paddingHorizontal: 20, paddingVertical: 8 }}>
+          <ScreenHeader
+            right={
+              <HeaderAction
+                accessibilityLabel="Cancel"
+                label="Cancel"
+                onPress={close}
+              />
+            }
+            title={
+              state.mode === "edit"
+                ? "Edit expense"
+                : state.mode === "duplicate"
+                  ? "Duplicate expense"
+                  : "Add expense"
+            }
+          />
         </View>
 
         <View style={{ flex: 1 }}>
@@ -641,10 +630,8 @@ export function ExpenseEditorForm({
                   value={state.notes}
                 />
 
-                <View style={{ gap: 8 }}>
-                  <AppText tone="muted" variant="caption">
-                    Repeats
-                  </AppText>
+                <View>
+                  <SectionLabel>Repeats</SectionLabel>
                   <View
                     style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
                   >

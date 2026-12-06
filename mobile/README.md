@@ -621,6 +621,22 @@ src/session/             SecureStore state, discovery, PKCE, sign-in actions
 src/theme/               receipt-paper palette and typography
 ```
 
+## Shared chrome
+
+One component per piece of chrome, so a screen never draws its own:
+
+- **`ScreenHeader`** (`src/components/header.tsx`) is every screen's title row. It is 44dp tall
+  whatever it holds, so the content under a tab's title starts at the same height on every tab. A
+  pushed screen puts the back chevron before the title, and its subtitle lines up under the title
+  text rather than under the chevron.
+- **`HeaderAction`** (`src/components/header-action.tsx`) is the action on the right of that row:
+  an ink Ionicons at 24pt in a 44dp target, the `ellipsis-horizontal` menu included, or the text
+  form a modal form's **Cancel** takes.
+- **`SectionLabel`** (`src/components/section-label.tsx`) is the label above a section: muted, the
+  `small` face, sentence case, 8dp above what it names.
+- **`TextLink`** (`src/components/text-link.tsx`) is a quiet text button for a list's
+  show-and-hide line ("Show 3 settled friends"): muted, no underline, a full 44dp target.
+
 ## Checks
 
 ```bash

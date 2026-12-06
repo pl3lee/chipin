@@ -1,9 +1,10 @@
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Pressable, View } from "react-native"
+import { View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
@@ -19,20 +20,15 @@ export default function JoinGroupScreen() {
     <Screen>
       <ScreenHeader
         right={
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
+          <HeaderAction
+            accessibilityLabel="Cancel"
+            label="Cancel"
             onPress={() =>
               router.canGoBack()
                 ? router.back()
                 : router.replace("/(tabs)/groups")
             }
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-          >
-            <AppText tone="accent" variant="heading">
-              Cancel
-            </AppText>
-          </Pressable>
+          />
         }
         title="Join a group"
       />

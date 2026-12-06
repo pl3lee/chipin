@@ -8,8 +8,8 @@ import { GroupBalances } from "@/components/groups/group-balances"
 import { GroupTotals } from "@/components/groups/group-totals"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
+import { SectionLabel } from "@/components/section-label"
 import { SkeletonList } from "@/components/skeleton"
-import { AppText } from "@/components/text"
 import {
   useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
@@ -74,7 +74,7 @@ export default function GroupBalancesScreen() {
           actionLabel="Back to groups"
           body="It may have been deleted, or you are not a member any more."
           onAction={() => router.replace("/(tabs)/groups")}
-          title="This group is not available"
+          title="This group is not available."
         />
       ) : null}
 
@@ -104,8 +104,8 @@ export default function GroupBalancesScreen() {
             />
           ) : null}
 
-          <View style={{ gap: 10 }}>
-            <AppText variant="heading">Totals</AppText>
+          <View>
+            <SectionLabel>Totals</SectionLabel>
             <GroupTotals groupId={groupId} />
           </View>
         </>

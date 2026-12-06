@@ -74,15 +74,15 @@ const leg = (from: MoneyBody[], to: MoneyBody): LegBody => ({
 
 describe("formatRatesDate", () => {
   it("writes a rates date the way a sentence reads", () => {
-    expect(formatRatesDate("2026-11-27")).toBe("Nov 27, 2026")
+    expect(formatRatesDate("2026-11-27")).toBe("November 27, 2026")
     expect(ratesSentence("2026-11-27")).toBe(
-      "Converted at rates of Nov 27, 2026"
+      "Converted at rates of November 27, 2026"
     )
   })
 
   it("shows the rates note for a conversion", () => {
     expect(ratesNote("CAD", "2026-11-27")).toBe(
-      "Rates of Nov 27, 2026. Balances in other currencies become CAD."
+      "Rates of November 27, 2026. Balances in other currencies become CAD."
     )
   })
 
@@ -101,7 +101,7 @@ describe("approximateMoney", () => {
 describe("approximateMoneyLabel", () => {
   it("speaks the amount and the date of its rates", () => {
     expect(approximateMoneyLabel(-29860, "USD", "2026-11-27")).toBe(
-      "≈ -$298.60. Converted at rates of Nov 27, 2026"
+      "≈ -$298.60. Converted at rates of November 27, 2026"
     )
   })
 })
@@ -231,7 +231,9 @@ describe("convertedExpenseLine", () => {
         rates_date: "2026-11-27",
         total_minor: 8400,
       })
-    ).toBe("≈ CA$84.00 total · your share ≈ CA$40.21 · rates of Nov 27, 2026")
+    ).toBe(
+      "≈ CA$84.00 total · your share ≈ CA$40.21 · rates of November 27, 2026"
+    )
   })
 })
 

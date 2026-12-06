@@ -3,6 +3,7 @@ import { View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
+import { SectionLabel } from "@/components/section-label"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
@@ -137,76 +138,80 @@ export function GroupTotals({
 
           {compact ? null : (
             <>
-              <View style={{ gap: 8 }}>
-                <AppText variant="heading">Your share by category</AppText>
+              <View>
+                <SectionLabel>Your share by category</SectionLabel>
                 {categoryData.length === 0 ? (
                   <AppText tone="muted" variant="small">
                     No expenses in this range involve you.
                   </AppText>
                 ) : (
-                  categoryData.map((entry) => (
-                    <View
-                      collapsable={false}
-                      key={entry.category}
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 10,
-                      }}
-                      testID="category-line"
-                    >
-                      <CategoryIcon category={entry.category} size={28} />
-                      <AppText
-                        numberOfLines={1}
-                        style={{ flex: 1 }}
-                        variant="small"
+                  <View style={{ gap: 8 }}>
+                    {categoryData.map((entry) => (
+                      <View
+                        collapsable={false}
+                        key={entry.category}
+                        style={{
+                          alignItems: "center",
+                          flexDirection: "row",
+                          gap: 10,
+                        }}
+                        testID="category-line"
                       >
-                        {entry.label}
-                      </AppText>
-                      <Money
-                        amountMinor={entry.amountMinor}
-                        currency={currency}
-                        tone="muted"
-                        variant="small"
-                      />
-                      <AppText
-                        style={{ textAlign: "right", width: 42 }}
-                        tone="muted"
-                        variant="caption"
-                      >
-                        {Math.round(entry.percent)}%
-                      </AppText>
-                    </View>
-                  ))
+                        <CategoryIcon category={entry.category} size={28} />
+                        <AppText
+                          numberOfLines={1}
+                          style={{ flex: 1 }}
+                          variant="small"
+                        >
+                          {entry.label}
+                        </AppText>
+                        <Money
+                          amountMinor={entry.amountMinor}
+                          currency={currency}
+                          tone="muted"
+                          variant="small"
+                        />
+                        <AppText
+                          style={{ textAlign: "right", width: 42 }}
+                          tone="muted"
+                          variant="caption"
+                        >
+                          {Math.round(entry.percent)}%
+                        </AppText>
+                      </View>
+                    ))}
+                  </View>
                 )}
               </View>
 
-              <View style={{ gap: 8 }}>
-                <AppText variant="heading">Your share by month</AppText>
+              <View>
+                <SectionLabel>Your share by month</SectionLabel>
                 {monthData.length === 0 ? (
                   <AppText tone="muted" variant="small">
                     No expenses in this range.
                   </AppText>
                 ) : (
-                  monthData.map((entry) => (
-                    <View key={entry.month} style={{ gap: 2 }}>
-                      <AppText variant="small">{entry.label}</AppText>
-                      <AppText tone="muted" variant="caption">
-                        your share{" "}
-                        <Money
-                          amountMinor={entry.myShareMinor}
-                          currency={currency}
-                          variant="caption"
-                        />
-                        {" · you paid "}
-                        <Money
-                          amountMinor={entry.paidMinor}
-                          currency={currency}
-                          variant="caption"
-                        />
-                      </AppText>
-                    </View>
-                  ))
+                  <View style={{ gap: 8 }}>
+                    {monthData.map((entry) => (
+                      <View key={entry.month} style={{ gap: 2 }}>
+                        <AppText variant="small">{entry.label}</AppText>
+                        <AppText tone="muted" variant="caption">
+                          your share{" "}
+                          <Money
+                            amountMinor={entry.myShareMinor}
+                            currency={currency}
+                            variant="caption"
+                          />
+                          {" · you paid "}
+                          <Money
+                            amountMinor={entry.paidMinor}
+                            currency={currency}
+                            variant="caption"
+                          />
+                        </AppText>
+                      </View>
+                    ))}
+                  </View>
                 )}
               </View>
             </>

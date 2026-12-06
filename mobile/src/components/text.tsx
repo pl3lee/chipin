@@ -30,6 +30,7 @@ const variants: Record<TextVariant, TextStyle> = {
     fontFamily: "BricolageGrotesque_600SemiBold",
     fontSize: 30,
     letterSpacing: -0.6,
+    lineHeight: 36,
   },
   heading: { fontFamily: "Geist_500Medium", fontSize: 17 },
   mono: { fontFamily: "GeistMono_400Regular", fontSize: 14 },
@@ -44,6 +45,7 @@ const variants: Record<TextVariant, TextStyle> = {
     fontFamily: "BricolageGrotesque_600SemiBold",
     fontSize: 24,
     letterSpacing: -0.4,
+    lineHeight: 30,
   },
 }
 

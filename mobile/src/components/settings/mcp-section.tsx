@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { Linking, Pressable, ScrollView, Share, View } from "react-native"
+import { Linking, Pressable, Share, View } from "react-native"
 
+import { Divider } from "@/components/divider"
 import { AppText, type TextTone } from "@/components/text"
 import {
   MCP_CLIENTS,
@@ -40,21 +41,21 @@ export function McpSection({ origin }: { origin: string }) {
   return (
     <SettingsGroup title="Connect an agent">
       <SettingsBlock>
-        <View
-          style={{
-            backgroundColor: colors.cardAlt,
-            borderRadius: radii.card,
-            gap: 8,
-            padding: 12,
-          }}
-        >
+        <View style={{ gap: 8 }}>
           <AppText tone="muted" variant="caption">
             MCP endpoint
           </AppText>
           <AppText selectable variant="mono">
             {endpoint}
           </AppText>
-          <View style={{ flexDirection: "row", gap: 20 }}>
+          <View
+            style={{
+              columnGap: 20,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              rowGap: 4,
+            }}
+          >
             <CopyButton
               accessibilityLabel="Copy the MCP endpoint"
               label="Copy endpoint"
@@ -78,54 +79,39 @@ export function McpSection({ origin }: { origin: string }) {
           </View>
         </View>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {MCP_CLIENTS.map((option) => {
-            const selected = option.id === clientId
+        <Divider />
 
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                key={option.id}
-                onPress={() => setClientId(option.id)}
-                style={({ pressed }) => ({
-                  backgroundColor: selected ? colors.accentSoft : colors.card,
-                  borderColor: selected ? colors.accent : colors.border,
-                  borderRadius: radii.pill,
-                  borderWidth: 1,
-                  justifyContent: "center",
-                  minHeight: 44,
-                  opacity: pressed ? 0.6 : 1,
-                  paddingHorizontal: 14,
-                })}
-              >
-                <AppText tone={selected ? "accent" : "ink"} variant="small">
-                  {option.label}
-                </AppText>
-              </Pressable>
-            )
-          })}
-        </View>
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {MCP_CLIENTS.map((option) => {
+              const selected = option.id === clientId
 
-        <View
-          style={{
-            borderColor: colors.border,
-            borderRadius: radii.card,
-            borderWidth: 1,
-            overflow: "hidden",
-          }}
-        >
-          <View
-            style={{
-              alignItems: "center",
-              borderBottomColor: colors.border,
-              borderBottomWidth: 1,
-              flexDirection: "row",
-              gap: 10,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}
-          >
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  key={option.id}
+                  onPress={() => setClientId(option.id)}
+                  style={({ pressed }) => ({
+                    backgroundColor: selected ? colors.accentSoft : colors.card,
+                    borderColor: selected ? colors.accent : colors.border,
+                    borderRadius: radii.pill,
+                    borderWidth: 1,
+                    justifyContent: "center",
+                    minHeight: 44,
+                    opacity: pressed ? 0.6 : 1,
+                    paddingHorizontal: 14,
+                  })}
+                >
+                  <AppText tone={selected ? "accent" : "ink"} variant="small">
+                    {option.label}
+                  </AppText>
+                </Pressable>
+              )
+            })}
+          </View>
+
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
             <AppText style={{ flex: 1 }} tone="muted" variant="mono">
               {client.configPath}
             </AppText>
@@ -135,11 +121,9 @@ export function McpSection({ origin }: { origin: string }) {
               value={snippet}
             />
           </View>
-          <ScrollView contentContainerStyle={{ padding: 12 }} horizontal>
-            <AppText selectable variant="mono">
-              {snippet}
-            </AppText>
-          </ScrollView>
+          <AppText selectable variant="mono">
+            {snippet}
+          </AppText>
         </View>
 
         {message ? (

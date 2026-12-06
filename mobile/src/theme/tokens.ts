@@ -37,7 +37,7 @@ export const palettes: { dark: ThemeColors; light: ThemeColors } = {
   dark: {
     accent: "#8FC7AC",
     accentSoft: "#22332B",
-    border: "#3A342D",
+    border: "#5E564F",
     card: "#211E1A",
     cardAlt: "#2A2621",
     ink: "#F3EDE2",

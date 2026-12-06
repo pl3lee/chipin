@@ -6,8 +6,8 @@ import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
-import { HeaderAction } from "@/components/people/header-action"
 import { PersonRow } from "@/components/people/person-row"
 import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
@@ -66,7 +66,7 @@ export default function FriendsScreen() {
           actionLabel="Add your first friend"
           body="Add the people you split rent, trips and dinners with. They do not need an account yet."
           onAction={() => setAddOpen(true)}
-          title="No friends yet"
+          title="No friends yet."
         />
       ) : null}
 

@@ -7,6 +7,7 @@ import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
 import { Notice } from "@/components/notice"
+import { SectionLabel } from "@/components/section-label"
 import { AppText } from "@/components/text"
 import { usePostV1Reminders } from "@/generated/api/client"
 import type {
@@ -113,8 +114,8 @@ export function GroupBalances({
 
   return (
     <View style={{ gap: 24 }}>
-      <View style={{ gap: 6 }}>
-        <AppText variant="heading">Balances</AppText>
+      <View>
+        <SectionLabel>Balances</SectionLabel>
         {members.length === 0 ? (
           <AppText tone="muted" variant="small">
             Nobody is in this group yet.
@@ -161,8 +162,8 @@ export function GroupBalances({
         )}
       </View>
 
-      <View style={{ gap: 6 }}>
-        <AppText variant="heading">Debts</AppText>
+      <View>
+        <SectionLabel>Debts</SectionLabel>
         <AppText tone="muted" variant="small">
           {simplified
             ? "Netted across the group, so the fewest payments settle everyone."

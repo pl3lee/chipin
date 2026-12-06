@@ -39,7 +39,7 @@ export function PersonRow({
     >
       {balances.length === 0 ? (
         <AppText numberOfLines={1} tone="muted" variant="small">
-          settled up
+          Settled up
         </AppText>
       ) : (
         balances.map((balance) => (

@@ -16,18 +16,23 @@ describe("frequencyLabel", () => {
   })
 })
 
+const thisYear = new Date().getFullYear()
+
 describe("formatScheduleDate", () => {
-  it("formats a plain date and keeps anything else as it is", () => {
-    expect(formatScheduleDate("2026-12-20")).toBe("Dec 20, 2026")
-    expect(formatScheduleDate("2026-12-20T00:00:00Z")).toBe("Dec 20, 2026")
+  it("writes the compact shape, with the year only when it is not this one", () => {
+    expect(formatScheduleDate(`${thisYear}-12-20`)).toBe("Dec 20")
+    expect(formatScheduleDate(`${thisYear - 1}-12-20`)).toBe(
+      `Dec 20, ${thisYear - 1}`
+    )
+    expect(formatScheduleDate(`${thisYear}-12-20T00:00:00Z`)).toBe("Dec 20")
     expect(formatScheduleDate("soon")).toBe("soon")
   })
 })
 
 describe("scheduleCadence", () => {
   it("says when the next expense is due", () => {
-    expect(scheduleCadence("weekly", "2026-01-05")).toBe(
-      "weekly · next on Jan 5, 2026"
+    expect(scheduleCadence("weekly", `${thisYear}-01-05`)).toBe(
+      "weekly · next on Jan 5"
     )
   })
 })

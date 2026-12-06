@@ -7,6 +7,7 @@ import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
 import type { ScheduleBody } from "@/generated/api/model"
 import { scheduleCadence, scheduleTitle } from "@/lib/settings-recurring"
+import { useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -23,6 +24,7 @@ export function RecurringList({
 }) {
   const { colors } = useTheme()
   const router = useRouter()
+  const stacked = useStackedRows()
 
   return (
     <View
@@ -43,7 +45,7 @@ export function RecurringList({
               accessibilityRole="button"
               onPress={() => onOpen(schedule.template.id)}
               style={({ pressed }) => ({
-                alignItems: "center",
+                alignItems: stacked ? "flex-start" : "center",
                 flex: 1,
                 flexDirection: "row",
                 gap: 12,
@@ -56,14 +58,14 @@ export function RecurringList({
               <View style={{ flex: 1, gap: 3 }}>
                 <View
                   style={{
-                    alignItems: "baseline",
-                    flexDirection: "row",
-                    gap: 8,
+                    alignItems: stacked ? "flex-start" : "baseline",
+                    flexDirection: stacked ? "column" : "row",
+                    gap: stacked ? 2 : 8,
                   }}
                 >
                   <AppText
                     numberOfLines={1}
-                    style={{ flex: 1 }}
+                    style={stacked ? undefined : { flex: 1 }}
                     variant="heading"
                   >
                     {scheduleTitle(schedule.template.description)}
@@ -75,7 +77,7 @@ export function RecurringList({
                     variant="money"
                   />
                 </View>
-                <AppText numberOfLines={2} tone="muted" variant="caption">
+                <AppText tone="muted" variant="caption">
                   {`${scheduleCadence(schedule.frequency, schedule.next_date)} · ${
                     schedule.template.group_name.trim() || "Direct"
                   }`}

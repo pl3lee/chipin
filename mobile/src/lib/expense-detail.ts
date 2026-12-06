@@ -1,6 +1,6 @@
 import type { ActivityBody, Expense } from "@/generated/api/model"
 
-import { formatISODateWithYear, formatShortDateTime } from "./date"
+import { formatLongISODate, formatShortDateTime } from "./date"
 import { displayName, midSentenceName } from "./person"
 import { pluralize } from "./plural"
 
@@ -27,7 +27,7 @@ export const repeatLabel = (repeat: string): string =>
   REPEAT_LABELS[repeat] ?? repeat
 
 export const formatDetailDate = (value: string): string =>
-  formatISODateWithYear(value.slice(0, 10)) ?? value
+  formatLongISODate(value.slice(0, 10)) ?? value
 
 export const formatDetailTime = (value: string): string =>
   formatShortDateTime(value) ?? value

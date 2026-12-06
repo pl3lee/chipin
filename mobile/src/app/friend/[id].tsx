@@ -14,10 +14,12 @@ import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseRow } from "@/components/expense-row"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
 import { Sheet } from "@/components/people/sheet"
 import { Screen } from "@/components/screen"
+import { SectionLabel } from "@/components/section-label"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
@@ -41,7 +43,6 @@ import { useTheme } from "@/theme/use-theme"
 export default function FriendScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const { colors } = useTheme()
   const stacked = useStackedRows()
   const params = useLocalSearchParams<{ id: string }>()
   const personId = typeof params.id === "string" ? params.id : ""
@@ -139,7 +140,7 @@ export default function FriendScreen() {
           actionLabel="Back to friends"
           body="You may have removed them, or they are not in your friends list."
           onAction={close}
-          title="Friend not found"
+          title="Friend not found."
         />
       </Screen>
     )
@@ -161,25 +162,11 @@ export default function FriendScreen() {
         onBack={close}
         right={
           person ? (
-            <Pressable
+            <HeaderAction
               accessibilityLabel="More actions"
-              accessibilityRole="button"
-              hitSlop={8}
+              name="ellipsis-horizontal"
               onPress={() => setMoreOpen(true)}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                height: 44,
-                justifyContent: "center",
-                opacity: pressed ? 0.6 : 1,
-                width: 44,
-              })}
-            >
-              <Ionicons
-                color={colors.ink}
-                name="ellipsis-horizontal"
-                size={22}
-              />
-            </Pressable>
+            />
           ) : undefined
         }
         title={person?.name ?? "Friend"}
@@ -282,8 +269,8 @@ export default function FriendScreen() {
         </View>
       ) : null}
 
-      <View style={{ gap: 10 }}>
-        <AppText variant="heading">Expenses</AppText>
+      <View>
+        <SectionLabel>Expenses</SectionLabel>
         {expensesQuery.isLoading ? <SkeletonList rows={2} /> : null}
         {!expensesQuery.isLoading && expenses.length === 0 ? (
           <EmptyState
@@ -297,24 +284,12 @@ export default function FriendScreen() {
             }
           />
         ) : null}
-        {expenses.length > 0 ? (
-          <View
-            style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: 12,
-              borderWidth: 1,
-              overflow: "hidden",
-            }}
-          >
-            {expenses.map((expense, index) => (
-              <View key={expense.id}>
-                {index > 0 ? <Divider /> : null}
-                <ExpenseRow expense={expense} meId={meId} showGroup />
-              </View>
-            ))}
+        {expenses.map((expense, index) => (
+          <View key={expense.id}>
+            {index > 0 ? <Divider /> : null}
+            <ExpenseRow expense={expense} meId={meId} showGroup />
           </View>
-        ) : null}
+        ))}
       </View>
 
       {person ? (
@@ -350,7 +325,7 @@ export default function FriendScreen() {
               <FriendSheetRow
                 disabled={remindMutation.isPending}
                 icon="notifications-outline"
-                label={remindMutation.isPending ? "Sending..." : "Remind"}
+                label={remindMutation.isPending ? "Sending…" : "Remind"}
                 onPress={() => void remind()}
               />
             )}

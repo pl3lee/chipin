@@ -23,6 +23,7 @@ export function TextField({
   keyboardType,
   label,
   maxLength,
+  mono = false,
   onBlur,
   onChangeText,
   onFocus,
@@ -47,6 +48,7 @@ export function TextField({
   keyboardType?: KeyboardTypeOptions
   label: string
   maxLength?: number
+  mono?: boolean
   onBlur?: () => void
   onChangeText: (value: string) => void
   onFocus?: () => void
@@ -60,7 +62,7 @@ export function TextField({
   textContentType?: TextInputProps["textContentType"]
   value: string
 }) {
-  const { colors } = useTheme()
+  const { colors, fonts } = useTheme()
 
   return (
     <View style={[{ gap: 6 }, style]}>
@@ -75,7 +77,7 @@ export function TextField({
           borderRadius: radii.control,
           borderWidth: 1,
           flexDirection: "row",
-          minHeight: 50,
+          minHeight: mono ? 52 : 50,
           paddingHorizontal: 14,
         }}
       >
@@ -101,9 +103,10 @@ export function TextField({
           textContentType={textContentType}
           style={[
             styles.input,
+            mono ? styles.monoInput : null,
             {
               color: editable ? colors.ink : colors.muted,
-              fontFamily: "Geist_400Regular",
+              fontFamily: mono ? fonts.mono : fonts.body,
             },
           ]}
           testID={testID ?? label}
@@ -134,5 +137,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     minHeight: 48,
     paddingVertical: 12,
+  },
+  monoInput: {
+    fontSize: 20,
+    fontVariant: ["tabular-nums"],
+    paddingVertical: 10,
   },
 })

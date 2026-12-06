@@ -8,11 +8,12 @@ import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
-import { HeaderAction } from "@/components/people/header-action"
 import { Screen } from "@/components/screen"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { TextLink } from "@/components/text-link"
 import {
   useGetV1Balances,
   useGetV1Groups,
@@ -35,7 +36,7 @@ import {
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { useLargeText } from "@/theme/layout"
+import { useLargeText, useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -167,77 +168,87 @@ function PersonRow({
   onSettle: () => void
 }) {
   const { colors } = useTheme()
+  // A long name, or big text, leaves no room beside it for the pill: the row
+  // stacks the way the friends list does.
+  const stacked = useStackedRows()
   const name = entry.person.name.trim() || "Someone"
 
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 10,
-        paddingVertical: 10,
-      }}
+  const settleUp = (
+    <Pressable
+      accessibilityLabel={`Settle up with ${name}`}
+      accessibilityRole="button"
+      onPress={onSettle}
+      style={({ pressed }) => ({
+        alignSelf: "flex-start",
+        borderColor: colors.border,
+        borderRadius: radii.pill,
+        borderWidth: 1,
+        justifyContent: "center",
+        minHeight: 44,
+        opacity: pressed ? 0.65 : 1,
+        paddingHorizontal: 12,
+      })}
     >
-      <Pressable
-        accessibilityHint="Opens this person"
-        accessibilityRole="button"
-        onPress={onOpen}
-        style={({ pressed }) => ({
-          alignItems: "center",
-          flex: 1,
+      <AppText tone="accent" variant="small">
+        Settle up
+      </AppText>
+    </Pressable>
+  )
+
+  return (
+    <View style={{ gap: 10, paddingVertical: 10 }}>
+      <View
+        style={{
+          alignItems: stacked ? "flex-start" : "center",
           flexDirection: "row",
-          gap: 12,
-          opacity: pressed ? 0.65 : 1,
-        })}
-        testID="balance-row"
+          gap: 10,
+        }}
       >
-        <Avatar
-          id={entry.person.id}
-          isPlaceholder={entry.person.is_placeholder}
-          name={entry.person.name}
-        />
-        <View style={{ flex: 1, gap: 3 }}>
-          <AppText numberOfLines={1} variant="heading">
-            {name}
-          </AppText>
-          {entry.balances.map((balance) => (
-            <AppText key={balance.currency} variant="small">
-              <AppText tone="muted" variant="small">
-                {balance.amountMinor > 0 ? "owes you " : "you owe "}
+        <Pressable
+          accessibilityHint="Opens this person"
+          accessibilityRole="button"
+          onPress={onOpen}
+          style={({ pressed }) => ({
+            alignItems: stacked ? "flex-start" : "center",
+            flex: 1,
+            flexDirection: "row",
+            gap: 12,
+            opacity: pressed ? 0.65 : 1,
+          })}
+          testID="balance-row"
+        >
+          <Avatar
+            id={entry.person.id}
+            isPlaceholder={entry.person.is_placeholder}
+            name={entry.person.name}
+          />
+          <View style={{ flex: 1, gap: 3 }}>
+            <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
+              {name}
+            </AppText>
+            {entry.balances.map((balance) => (
+              <AppText key={balance.currency} variant="small">
+                <AppText tone="muted" variant="small">
+                  {balance.amountMinor > 0 ? "owes you " : "you owe "}
+                </AppText>
+                <Money
+                  amountMinor={Math.abs(balance.amountMinor)}
+                  currency={balance.currency}
+                  tone={balance.amountMinor > 0 ? "owed" : "owe"}
+                />
               </AppText>
-              <Money
-                amountMinor={Math.abs(balance.amountMinor)}
-                currency={balance.currency}
-                tone={balance.amountMinor > 0 ? "owed" : "owe"}
-              />
-            </AppText>
-          ))}
-          <ConvertedAmount converted={entry.converted} />
-          {entry.via.length > 0 ? (
-            <AppText tone="muted" variant="caption">
-              via {entry.via.join(", ")}
-            </AppText>
-          ) : null}
-        </View>
-      </Pressable>
-      <Pressable
-        accessibilityLabel={`Settle up with ${name}`}
-        accessibilityRole="button"
-        onPress={onSettle}
-        style={({ pressed }) => ({
-          borderColor: colors.border,
-          borderRadius: radii.pill,
-          borderWidth: 1,
-          justifyContent: "center",
-          minHeight: 44,
-          opacity: pressed ? 0.65 : 1,
-          paddingHorizontal: 12,
-        })}
-      >
-        <AppText tone="accent" variant="small">
-          Settle up
-        </AppText>
-      </Pressable>
+            ))}
+            <ConvertedAmount converted={entry.converted} />
+            {entry.via.length > 0 ? (
+              <AppText tone="muted" variant="caption">
+                via {entry.via.join(", ")}
+              </AppText>
+            ) : null}
+          </View>
+        </Pressable>
+        {stacked ? null : settleUp}
+      </View>
+      {stacked ? <View style={{ paddingLeft: 52 }}>{settleUp}</View> : null}
     </View>
   )
 }
@@ -380,23 +391,14 @@ export default function HomeScreen() {
 
       {!loading && !firstRun && people.settled.length > 0 ? (
         <View style={{ gap: 8 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: settledOpen }}
-            hitSlop={8}
+          <TextLink
+            expanded={settledOpen}
             onPress={() => setSettledOpen((open) => !open)}
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
           >
-            <AppText
-              style={{ textDecorationLine: "underline" }}
-              tone="muted"
-              variant="small"
-            >
-              {settledOpen
-                ? "Hide settled friends"
-                : `Show ${pluralize(people.settled.length, "settled friend")}`}
-            </AppText>
-          </Pressable>
+            {settledOpen
+              ? "Hide settled friends"
+              : `Show ${pluralize(people.settled.length, "settled friend")}`}
+          </TextLink>
           {settledOpen
             ? people.settled.map((person) => (
                 <Pressable
@@ -416,9 +418,13 @@ export default function HomeScreen() {
                     id={person.id}
                     isPlaceholder={person.is_placeholder}
                     name={person.name}
-                    size={28}
                   />
-                  <AppText tone="muted" variant="small">
+                  <AppText
+                    numberOfLines={1}
+                    style={{ flex: 1 }}
+                    tone="muted"
+                    variant="heading"
+                  >
                     {person.name}
                   </AppText>
                 </Pressable>

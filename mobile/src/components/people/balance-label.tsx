@@ -20,7 +20,7 @@ export function BalanceLabel({
   if (amountMinor === 0) {
     return (
       <AppText numberOfLines={1} tone="muted" variant="small">
-        settled up
+        Settled up
       </AppText>
     )
   }
@@ -38,7 +38,7 @@ export function BalanceLabel({
     return (
       <AppText variant="small">
         <AppText tone="muted" variant="small">
-          {owed ? "you are owed " : "you owe "}
+          {owed ? "You are owed " : "You owe "}
         </AppText>
         {money}
       </AppText>

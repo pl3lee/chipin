@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Alert, Pressable, View } from "react-native"
 
+import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -114,30 +115,26 @@ export function ConnectionsSection({
     <View style={{ gap: 20 }}>
       {isLoading && connections.length === 0 ? <SkeletonList rows={1} /> : null}
 
-      <SettingsGroup title="Connected agents">
-        {!isLoading && error === null && connections.length === 0 ? (
-          <SettingsBlock>
-            <AppText tone="muted" variant="small">
-              No agents connected yet.
-            </AppText>
-          </SettingsBlock>
-        ) : null}
+      {!isLoading && error === null && connections.length === 0 ? (
+        <EmptyState title="No agents connected yet." />
+      ) : null}
 
-        {connections.map((connection) => (
-          <ConnectionRow
-            connection={connection}
-            disabled={disconnect.isPending}
-            key={connection.id}
-            onDisconnect={() => confirmDisconnect(connection)}
-          />
-        ))}
+      {connections.length > 0 ? (
+        <SettingsGroup title="Connected agents">
+          {connections.map((connection) => (
+            <ConnectionRow
+              connection={connection}
+              disabled={disconnect.isPending}
+              key={connection.id}
+              onDisconnect={() => confirmDisconnect(connection)}
+            />
+          ))}
+        </SettingsGroup>
+      ) : null}
 
-        {error ? (
-          <SettingsBlock>
-            <ErrorNotice message={describeError(error)} onRetry={onRetry} />
-          </SettingsBlock>
-        ) : null}
-      </SettingsGroup>
+      {error ? (
+        <ErrorNotice message={describeError(error)} onRetry={onRetry} />
+      ) : null}
     </View>
   )
 }

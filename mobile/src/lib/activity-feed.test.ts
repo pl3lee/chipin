@@ -144,3 +144,41 @@ describe("conversion activity copy", () => {
     }
   })
 })
+describe("activityEffect tones", () => {
+  const moved = (kind: string, amountMinor: number): ActivityBody =>
+    activity({
+      kind,
+      my_effect_minor: amountMinor,
+      payload: { currency: "USD" },
+    })
+
+  it("leaves a payment on the muted tone, as a payment row does", () => {
+    expect(activityEffect(moved("payment_recorded", 12000), "USD")).toEqual({
+      amountMinor: 12000,
+      currency: "USD",
+      label: "you paid",
+      tone: "muted",
+    })
+    expect(activityEffect(moved("payment_updated", -12000), "USD")).toEqual({
+      amountMinor: 12000,
+      currency: "USD",
+      label: "you received",
+      tone: "muted",
+    })
+  })
+
+  it("colors an expense effect by what I owe or am owed", () => {
+    expect(activityEffect(moved("expense_created", 5000), "USD")).toEqual({
+      amountMinor: 5000,
+      currency: "USD",
+      label: "you lent",
+      tone: "owed",
+    })
+    expect(activityEffect(moved("expense_created", -5000), "USD")).toEqual({
+      amountMinor: 5000,
+      currency: "USD",
+      label: "you borrowed",
+      tone: "owe",
+    })
+  })
+})

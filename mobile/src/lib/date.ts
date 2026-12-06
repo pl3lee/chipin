@@ -30,11 +30,27 @@ const utcShortDateWithYearFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
   year: "numeric",
 })
 
+const utcLongDateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+  year: "numeric",
+})
+
 const localShortDateFormatter = byCurrentOffset(
   () =>
     new Intl.DateTimeFormat(DATE_LOCALE, {
       day: "numeric",
       month: "short",
+    })
+)
+
+const localShortDateWithYearFormatter = byCurrentOffset(
+  () =>
+    new Intl.DateTimeFormat(DATE_LOCALE, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
     })
 )
 
@@ -97,28 +113,38 @@ const toDate = (value: string): Date | null => {
 const utcCalendarDay = (date: Date): Date =>
   new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
 
-export const formatShortDate = (value: string): string => {
+export const formatShortDate = (
+  value: string,
+  now: Date = new Date()
+): string => {
   const iso = parseISODate(value)
   if (iso) {
-    return utcShortDateFormatter.format(utcCalendarDay(iso))
+    const day = utcCalendarDay(iso)
+    return iso.getFullYear() === now.getFullYear()
+      ? utcShortDateFormatter.format(day)
+      : utcShortDateWithYearFormatter.format(day)
   }
 
   const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : localShortDateFormatter().format(date)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+
+  return date.getFullYear() === now.getFullYear()
+    ? localShortDateFormatter().format(date)
+    : localShortDateWithYearFormatter().format(date)
 }
 
 export const formatLongDate = (date: Date): string =>
   localLongDateFormatter().format(date)
 
-export const formatISODateWithYear = (value: string): string | null => {
+export const formatLongISODate = (value: string): string | null => {
   const date = parseISODate(value)
   if (!date) {
     return null
   }
 
-  return utcShortDateWithYearFormatter.format(utcCalendarDay(date))
+  return utcLongDateFormatter.format(utcCalendarDay(date))
 }
 
 export const formatShortDateTime = (value: string): string | null => {

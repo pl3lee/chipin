@@ -1,10 +1,17 @@
 import type { StyleProp, TextStyle } from "react-native"
 
 import { formatMoney } from "@/lib/money"
+import { fontFamilies } from "@/theme/tokens"
 import type { TextVariant } from "./text"
 import { AppText } from "./text"
 
 export type MoneyTone = "auto" | "ink" | "muted" | "owe" | "owed"
+
+const displayVariants: ReadonlySet<TextVariant> = new Set([
+  "display",
+  "moneyLarge",
+  "title",
+])
 
 export function Money({
   amountMinor,
@@ -32,7 +39,11 @@ export function Money({
 
   return (
     <AppText
-      style={[{ fontVariant: ["tabular-nums"] }, style]}
+      style={[
+        { fontVariant: ["tabular-nums"] },
+        displayVariants.has(variant) ? null : { fontFamily: fontFamilies.mono },
+        style,
+      ]}
       tone={resolvedTone}
       variant={variant}
     >

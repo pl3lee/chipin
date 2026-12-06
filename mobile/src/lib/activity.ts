@@ -225,7 +225,7 @@ export type ActivityEffect = {
   amountMinor: number
   currency: string
   label: "you borrowed" | "you lent" | "you paid" | "you received"
-  tone: "owe" | "owed"
+  tone: "muted" | "owe" | "owed"
 }
 
 export const activityEffect = (
@@ -254,7 +254,7 @@ export const activityEffect = (
       : positive
         ? "you lent"
         : "you borrowed",
-    tone: positive ? "owed" : "owe",
+    tone: isPayment ? "muted" : positive ? "owed" : "owe",
   }
 }
 

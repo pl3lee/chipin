@@ -188,7 +188,7 @@ export default function JoinTokenScreen() {
           actionLabel="Go to your groups"
           body="The link may have been rotated, or the group was deleted. Ask for a fresh invite link."
           onAction={() => router.replace("/(tabs)/groups")}
-          title="This invite link is not valid"
+          title="This invite link is not valid."
         />
       ) : null}
 
@@ -211,7 +211,7 @@ export default function JoinTokenScreen() {
                 Join {group.name}
               </AppText>
               <AppText tone="muted" variant="small">
-                {pluralize(group.member_count, "member")}
+                {pluralize(group.member_count, "person", "people")}
               </AppText>
             </View>
           </View>

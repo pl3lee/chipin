@@ -44,14 +44,14 @@ export function ExpenseSearchList({
   const empty = () => {
     if (isLoading) {
       return (
-        <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+        <View style={{ paddingTop: 8 }}>
           <SkeletonList rows={5} />
         </View>
       )
     }
     if (error) {
       return (
-        <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+        <View style={{ paddingTop: 8 }}>
           <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
         </View>
       )
@@ -77,17 +77,12 @@ export function ExpenseSearchList({
 
   return (
     <SectionList
-      // Rows hang off the same gutter as the search field on the screen above.
       contentContainerStyle={{
         flexGrow: 1,
         paddingBottom: 32,
-        paddingHorizontal: 6,
+        paddingHorizontal: 20,
       }}
-      ItemSeparatorComponent={() => (
-        <View style={{ paddingHorizontal: 8 }}>
-          <Divider />
-        </View>
-      )}
+      ItemSeparatorComponent={() => <Divider />}
       keyExtractor={(item) => item.id}
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
@@ -106,13 +101,7 @@ export function ExpenseSearchList({
         <ExpenseRow expense={item} meId={meId} showGroup />
       )}
       renderSectionHeader={({ section }) => (
-        <View
-          style={{
-            backgroundColor: colors.page,
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-          }}
-        >
+        <View style={{ backgroundColor: colors.page, paddingVertical: 8 }}>
           <AppText tone="muted" variant="caption">
             {section.title.toUpperCase()}
           </AppText>

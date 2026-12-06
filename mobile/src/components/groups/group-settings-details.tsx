@@ -11,12 +11,14 @@ import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import type { GroupBody } from "@/generated/api/model"
 import { groupErrorMessage } from "@/lib/group-error"
 import { type GroupKind, isGroupKind } from "@/lib/group-kind"
+import { useStackedRows } from "@/theme/layout"
 
 import { GroupKindPicker } from "./group-kind-picker"
 import { SettingsSection } from "./settings-section"
 
 export function GroupSettingsDetails({ group }: { group: GroupBody }) {
   const queryClient = useQueryClient()
+  const stacked = useStackedRows()
   const update = usePatchV1GroupsByGroupId()
   const [name, setName] = useState(group.name)
   const [kind, setKind] = useState<GroupKind>(
@@ -33,6 +35,11 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
     name.trim() !== group.name ||
     kind !== group.kind ||
     currency !== group.default_currency
+  const status = isDirty ? null : (
+    <AppText tone="muted" variant="caption">
+      Everything is saved.
+    </AppText>
+  )
 
   const save = async () => {
     const trimmed = name.trim()
@@ -96,18 +103,21 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
 
       {message ? <Notice message={message.text} tone={message.tone} /> : null}
 
-      <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
+      <View
+        style={{
+          alignItems: stacked ? "stretch" : "center",
+          flexDirection: stacked ? "column" : "row",
+          gap: 12,
+        }}
+      >
+        {stacked ? status : null}
         <Button
           disabled={!isDirty || update.isPending}
           label={update.isPending ? "Saving…" : "Save changes"}
           onPress={() => void save()}
           variant={isDirty ? "primary" : "secondary"}
         />
-        {isDirty ? null : (
-          <AppText tone="muted" variant="caption">
-            Everything is saved.
-          </AppText>
-        )}
+        {stacked ? null : status}
       </View>
     </SettingsSection>
   )
