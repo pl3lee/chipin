@@ -240,7 +240,7 @@ export default function GroupDetailScreen() {
           ) : undefined
         }
         ListHeaderComponent={
-          <View style={{ gap: 20, paddingBottom: 20 }}>
+          <View style={{ gap: 20 }}>
             <ScreenHeader
               onBack={() => router.back()}
               right={

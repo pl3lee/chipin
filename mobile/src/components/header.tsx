@@ -6,6 +6,11 @@ import { useTheme } from "@/theme/use-theme"
 
 import { AppText } from "./text"
 
+const BACK_TARGET = 44
+const BACK_MARGIN = -10
+const ROW_GAP = 8
+const TITLE_INSET = BACK_TARGET + BACK_MARGIN + ROW_GAP
+
 /** The title row is at least 44dp whatever it holds. */
 export function ScreenHeader({
   onBack,
@@ -21,49 +26,55 @@ export function ScreenHeader({
   const { colors } = useTheme()
 
   return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 8,
-        minHeight: 44,
-      }}
-    >
-      {onBack ? (
-        <Pressable
-          accessibilityLabel="Back"
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={onBack}
-          style={({ pressed }) => ({
-            alignItems: "center",
-            height: 44,
-            justifyContent: "center",
-            marginLeft: -10,
-            opacity: pressed ? 0.6 : 1,
-            width: 44,
-          })}
-        >
-          <Ionicons color={colors.ink} name="chevron-back" size={26} />
-        </Pressable>
-      ) : null}
-      <View style={{ flex: 1, gap: 2 }}>
-        {title === undefined ? null : (
-          <AppText
-            ellipsizeMode="tail"
-            numberOfLines={1}
-            variant={onBack ? "title" : "display"}
+    <View style={{ gap: 2 }}>
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: ROW_GAP,
+          minHeight: BACK_TARGET,
+        }}
+      >
+        {onBack ? (
+          <Pressable
+            accessibilityLabel="Back"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={onBack}
+            style={({ pressed }) => ({
+              alignItems: "center",
+              height: BACK_TARGET,
+              justifyContent: "center",
+              marginLeft: BACK_MARGIN,
+              opacity: pressed ? 0.6 : 1,
+              width: BACK_TARGET,
+            })}
           >
-            {title}
-          </AppText>
-        )}
-        {subtitle ? (
-          <AppText tone="muted" variant="small">
-            {subtitle}
-          </AppText>
+            <Ionicons color={colors.ink} name="chevron-back" size={26} />
+          </Pressable>
         ) : null}
+        <View style={{ flex: 1 }}>
+          {title === undefined ? null : (
+            <AppText
+              ellipsizeMode="tail"
+              numberOfLines={1}
+              variant={onBack ? "title" : "display"}
+            >
+              {title}
+            </AppText>
+          )}
+        </View>
+        {right}
       </View>
-      {right}
+      {subtitle ? (
+        <AppText
+          style={{ marginLeft: onBack ? TITLE_INSET : 0 }}
+          tone="muted"
+          variant="small"
+        >
+          {subtitle}
+        </AppText>
+      ) : null}
     </View>
   )
 }
