@@ -582,11 +582,13 @@ Every bottom sheet is a `BottomSheetModal` (`src/components/bottom-sheet-modal.t
 keeps its own timings and reduce-motion decision: the `Modal` is transparent with no animation of
 its own, the backdrop fades where it is while the panel slides up from the bottom edge, 250ms eased
 out on the way in and 200ms eased in on the way out, and with reduce motion enabled only the
-opacity moves. A sheet hands that component its panel as children and keeps its own styles, keyboard
-padding and safe-area handling, and its `visible={false}` keeps the modal mounted until the exit
-animation ends. While it leaves, the sheet takes no touches, so a tap that lands on it reaches the
-screen behind. Do not set `animationType` on a sheet: `Modal`'s own slide drags the backdrop along
-with the panel.
+opacity moves. The dimming layer itself takes no touches; the backdrop button, labelled with
+`backdropLabel` (**Close** by default), fills only the space above the panel, so a tap on the
+dimmed area closes the sheet instead of landing under the panel. A sheet hands that component its
+panel as children and keeps its own styles, keyboard padding and safe-area handling, and its
+`visible={false}` keeps the modal mounted until the exit animation ends. While it leaves, the
+sheet takes no touches, so a tap that lands on it reaches the screen behind. Do not set
+`animationType` on a sheet: `Modal`'s own slide drags the backdrop along with the panel.
 
 iOS presents one view controller at a time, so a second native presentation — an alert, the share
 sheet, another `Modal` — started while a `Modal` is still dismissing is dropped.

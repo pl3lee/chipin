@@ -211,7 +211,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Edit expense"
     timeout: 20000
-- evalScript: '${output.yesterday = (function (d) { return d[1] + " " + Number(d[2]) + ", " + d[3] })(new Date(Date.now() - 86400000).toDateString().split(" "))}'
+- evalScript: '${output.yesterday = (function () { var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]; var day = new Date(Date.now() - 86400000); return months[day.getMonth()] + " " + day.getDate() + ", " + day.getFullYear() })()}'
 - runFlow:
     file: ../subflows/down.yaml
     env:

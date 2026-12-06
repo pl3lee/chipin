@@ -15,7 +15,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native"
@@ -156,6 +155,7 @@ export function BottomSheetModal({
       >
         <View pointerEvents={visible ? "auto" : "none"} style={{ flex: 1 }}>
           <Animated.View
+            pointerEvents="none"
             style={{
               backgroundColor: colors.overlay,
               bottom: 0,
@@ -165,15 +165,20 @@ export function BottomSheetModal({
               right: 0,
               top: 0,
             }}
-          >
-            <Pressable
-              accessible
-              accessibilityLabel={backdropLabel}
-              accessibilityRole="button"
-              onPress={onClose}
-              style={StyleSheet.absoluteFill}
-            />
-          </Animated.View>
+          />
+          <Pressable
+            accessible
+            accessibilityLabel={backdropLabel}
+            accessibilityRole="button"
+            onPress={onClose}
+            style={{
+              bottom: panelHeight ?? windowHeight,
+              left: 0,
+              position: "absolute",
+              right: 0,
+              top: 0,
+            }}
+          />
           <Animated.View
             onLayout={measure}
             style={{
