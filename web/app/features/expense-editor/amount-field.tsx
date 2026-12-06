@@ -3,6 +3,7 @@ import { evaluateAmountExpression } from "~/lib/amount-expression"
 import { CURRENCY_OPTIONS } from "~/lib/currencies"
 import { formatMoney } from "~/lib/money"
 import { cn } from "~/lib/utils"
+import type { RateHint } from "./use-rate-hint"
 
 export type AmountFieldProps = {
   amount: string
@@ -12,6 +13,8 @@ export type AmountFieldProps = {
   itemizedTotalMinor: number
   onAmountChange: (value: string) => void
   onCurrencyChange: (currency: string) => void
+  onUseRateHint: () => void
+  rateHint: RateHint | null
 }
 
 const EXPRESSION_PATTERN = /[+\-*/()]/
@@ -24,6 +27,8 @@ export function AmountField({
   itemizedTotalMinor,
   onAmountChange,
   onCurrencyChange,
+  onUseRateHint,
+  rateHint,
 }: AmountFieldProps) {
   const result = evaluateAmountExpression(amount, currency)
   const evaluated =
@@ -65,6 +70,17 @@ export function AmountField({
           ))}
         </select>
       </div>
+      {rateHint ? (
+        <button
+          aria-label={rateHint.label}
+          className="text-left text-muted-foreground text-xs hover:underline"
+          onClick={onUseRateHint}
+          type="button"
+        >
+          ≈ <span className="font-mono">{rateHint.amountText}</span> at today's
+          rate
+        </button>
+      ) : null}
       {error ? <p className="text-destructive text-xs">{error}</p> : null}
     </div>
   )

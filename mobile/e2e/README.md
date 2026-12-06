@@ -68,6 +68,7 @@ arrived, so it is a picture of the app rather than a test. Only a
 | Sign-in methods: the offered providers and the refused last disconnect | `26-sign-in-methods.yaml` | ✅ | ✅ |
 | Agents: approve a device code, see the connection, disconnect it | `27-approve-device.yaml` | ✅ | ✅ |
 | The group menu's share invite link opens the share sheet | `28-group-share.yaml` | ✅ | ✅ |
+| The expense form's rate hint converts the amount into the group's currency | `29-rate-hint.yaml` | ✅ | ✅ |
 
 On Android, CI builds a release APK for the emulator and runs the flows in four
 shards, so one slow flow does not hold the rest. Every flow runs under a

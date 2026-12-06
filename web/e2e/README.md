@@ -107,6 +107,7 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Delete with undo | `expenses.spec.ts` · deletes an expense with undo |
 | Restore a deleted expense from search | `expenses.spec.ts` · restores a deleted expense from the search list |
 | Add a direct expense with a friend | `expenses.spec.ts` · adds a direct expense with a friend |
+| See the rate hint for a foreign amount and switch to the group's currency | `rate-hint.spec.ts` · converts the amount into the group's currency and switches to it |
 | Phone: add an expense from the floating button | `expenses.spec.ts` · @mobile adds an expense from the phone's floating button |
 
 ### Search

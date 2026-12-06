@@ -1,0 +1,37 @@
+appId: app.chipin.mobile
+name: The expense form's rate hint converts the amount into the group's currency
+tags: [currency]
+---
+- runFlow: ../subflows/boot.yaml
+
+# A USD group, an expense typed in CAD: the hint offers the group's figure.
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Maple Street"
+      VALUE: "[$]780[.]31"
+- runFlow:
+    file: ../subflows/start-expense.yaml
+    env:
+      TITLE: "Rate hint lunch"
+- tapOn: "Currency: USD US Dollar"
+- extendedWaitUntil:
+    visible: "Search currencies"
+    timeout: 20000
+- tapOn: "CAD(, Canadian Dollar)?"
+- tapOn: "Amount in CAD"
+- inputText: "50"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Use [$]40[.]00 at today's rate"
+    timeout: 30000
+- assertVisible: "Currency: CAD Canadian Dollar"
+
+# Tapping the hint switches the currency and sets the converted amount.
+- tapOn: "Use [$]40[.]00 at today's rate"
+- extendedWaitUntil:
+    visible: "Currency: USD US Dollar"
+    timeout: 20000
+- assertVisible: "Amount in USD"
+- assertVisible: "40[.]00"
+- assertNotVisible: "at today's rate"
