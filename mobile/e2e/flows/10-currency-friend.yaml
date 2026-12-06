@@ -69,4 +69,4 @@ tags: [currency]
     timeout: 20000
 - assertVisible: "Converted to USD"
 - assertVisible: "Direct with Alex Chen"
-- assertVisible: "Rates of Jan 15, 2026"
+- assertVisible: "Rates of January 15, 2026"

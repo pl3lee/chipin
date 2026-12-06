@@ -77,10 +77,11 @@ tags: [settings, agents]
 - extendedWaitUntil:
     notVisible: "Disconnect Device agent"
     timeout: 20000
+# The heading goes with the last connection, so the empty state is what is left.
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Connected agents"
+      TARGET: "No agents connected yet[.]"
 - extendedWaitUntil:
     visible: "No agents connected yet[.]"
     timeout: 20000

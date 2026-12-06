@@ -18,7 +18,7 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Grandma"
-      VALUE: "settled up"
+      VALUE: "Settled up"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -99,7 +99,7 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Quinn Park"
-      VALUE: "settled up"
+      VALUE: "Settled up"
 - extendedWaitUntil:
     visible: "No expenses with Quinn yet[.]"
     timeout: 20000
@@ -139,10 +139,10 @@ tags: [people]
       ROW: "suggestion-row"
       NAME: "You owe Sam Rivera [$]386[.]21"
       VALUE: "Sunday suppers"
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Record payment"
+# The form's footer is pinned, so its button is on screen without a scroll.
+- extendedWaitUntil:
+    visible: "Record payment"
+    timeout: 20000
 - assertVisible:
     id: "Amount"
     text: "386[.]21"
@@ -165,10 +165,9 @@ tags: [people]
     id: "Amount"
 - inputText: "15"
 - pressKey: Enter
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Record payment"
+- extendedWaitUntil:
+    visible: "Record payment"
+    timeout: 20000
 - tapOn: "Record payment"
 - extendedWaitUntil:
     visible: "Sam owes you (THB.600[.]00 and Sam owes you [$]15[.]00|[$]15[.]00 and Sam owes you THB.600[.]00)"
@@ -192,7 +191,7 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Nana"
-      VALUE: "settled up"
+      VALUE: "Settled up"
 - extendedWaitUntil:
     visible: "No expenses with Nana yet[.]"
     timeout: 20000
@@ -215,7 +214,7 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Grandma"
-      VALUE: "settled up"
+      VALUE: "Settled up"
 - runFlow:
     file: ../subflows/top.yaml
     env:

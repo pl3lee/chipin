@@ -8,7 +8,7 @@ tags: [home]
 # what lets the headline show one total instead of a sentence per currency.
 - assertVisible: "Overall, you owe [$]741[.]86( *≈)?"
 - assertVisible: "You owe [$]1,166[.]52 · you.re owed [$]424[.]66"
-- assertVisible: ".*Converted at rates of Jan 15, 2026.*"
+- assertVisible: ".*Converted at rates of January 15, 2026.*"
 
 # Every friend with a balance, in each currency they hold and the groups it
 # came from.

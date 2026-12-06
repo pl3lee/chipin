@@ -28,7 +28,7 @@ tags: [account]
     env:
       ROW: "friend-row"
       NAME: "Wren Diaz"
-      VALUE: "settled up"
+      VALUE: "Settled up"
 
 # Settings → Delete account states what stays and what goes.
 - tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"

@@ -59,7 +59,7 @@ tags: [currency]
     visible: "After converting"
     timeout: 20000
 - assertVisible: "Convert to: USD US Dollar"
-- assertVisible: "Rates of Jan 15, 2026[.] Balances in other currencies become USD[.]"
+- assertVisible: "Rates of January 15, 2026[.] Balances in other currencies become USD[.]"
 - assertVisible: "becomes"
 - runFlow:
     file: ../subflows/line.yaml
@@ -133,7 +133,7 @@ tags: [currency]
     timeout: 20000
 - assertVisible: "Converted to USD"
 - assertVisible: "Maple Street"
-- assertVisible: "Rates of Jan 15, 2026"
+- assertVisible: "Rates of January 15, 2026"
 - runFlow:
     file: ../subflows/line.yaml
     env:

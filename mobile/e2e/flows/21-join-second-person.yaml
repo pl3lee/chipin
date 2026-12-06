@@ -21,7 +21,7 @@ tags: [join]
 - extendedWaitUntil:
     visible: "Join Ski cabin"
     timeout: 90000
-- assertVisible: "2 members"
+- assertVisible: "2 people"
 - assertVisible: "Are you one of these people[?]"
 - tapOn: "(.*, )?I am Casey(, .*)?"
 - tapOn:
@@ -100,7 +100,7 @@ tags: [join]
 - extendedWaitUntil:
     visible: "Join Book club"
     timeout: 20000
-- assertVisible: "1 member"
+- assertVisible: "1 person"
 - assertVisible: "You will join as .*"
 - tapOn:
     text: "Join Book club"

@@ -45,7 +45,7 @@ tags: [groups]
     env:
       ROW: "member-balance"
       NAME: "Alex Chen"
-      VALUE: "≈ -[$]334[.]40[.] Converted at rates of Jan 15, 2026"
+      VALUE: "≈ -[$]334[.]40[.] Converted at rates of January 15, 2026"
 - runFlow:
     file: ../subflows/line.yaml
     env:
@@ -75,7 +75,7 @@ tags: [groups]
     env:
       ROW: "member-balance"
       NAME: "Sam Rivera"
-      VALUE: "≈ [$]851[.]04[.] Converted at rates of Jan 15, 2026"
+      VALUE: "≈ [$]851[.]04[.] Converted at rates of January 15, 2026"
 - runFlow:
     file: ../subflows/line.yaml
     env:

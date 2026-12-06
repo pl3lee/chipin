@@ -137,10 +137,10 @@ tags: [settings]
     visible: "That code is wrong or expired[.] Check the code your agent shows[.]"
     timeout: 20000
 - tapOn: "Close"
+# With no connection the screen lists none, so the heading is gone with them.
 - extendedWaitUntil:
-    visible: "Connected agents"
+    visible: "No agents connected yet[.]"
     timeout: 20000
-- assertVisible: "No agents connected yet[.]"
 - runFlow: ../subflows/back.yaml
 
 # The server line shows the origin the app is connected to.

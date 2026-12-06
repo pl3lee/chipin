@@ -94,9 +94,9 @@ Mobile conventions, applied on every screen:
   the content under it start at the same height on every tab. A pushed screen puts the back
   chevron before the title, and its subtitle lines up under the title text. Header actions are
   ink icons at 24pt in a 44dp target; a "⋯" menu uses the same icon action.
-- **Modal forms.** New group, Join a group, Add expense, Edit expense and Settle up share one
-  header: the display title on the left gutter and **Cancel** as a 44dp text action on the right.
-  The primary action sits in the pinned footer bar.
+- **Modal forms.** New group, Join a group, Add expense and Edit expense share one header: the
+  display title on the left gutter and **Cancel** as a 44dp text action on the right. Settle up is
+  a pushed screen with a back chevron; its form pins **Record payment** in a footer bar.
 - **Money.** Every amount is Geist Mono, at any size, also inside a sentence ("You paid
   $2,400.00"); only the big balance figures use Bricolage Grotesque. Amount input fields use the
   same mono face. Color marks only my own money: other people's amounts stay ink.
