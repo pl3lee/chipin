@@ -201,6 +201,23 @@ const checkSettings = () => {
       "mobile/eas.json must submit Android to the internal track: the pipeline never publishes to a public track"
     )
   }
+  if (platform !== "android") {
+    requireValue(
+      "ASC_KEY_ID",
+      "set the repository variable ASC_KEY_ID to the Key ID of the ChipIn EAS App Store Connect key"
+    )
+    requireValue(
+      "ASC_ISSUER_ID",
+      "set the repository variable ASC_ISSUER_ID to the Issuer ID of the ChipIn EAS App Store Connect key"
+    )
+    if (
+      readFlag("ASC_API_KEY_P8_SET", process.env.ASC_API_KEY_P8_SET) !== "true"
+    ) {
+      fail(
+        "ASC_API_KEY_P8 is missing: add the .p8 contents of the ChipIn EAS App Store Connect key as a secret of the mobile-release environment"
+      )
+    }
+  }
 }
 
 const phase = process.argv[2]

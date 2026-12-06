@@ -158,6 +158,15 @@ const settings = (
   ...env,
 })
 
+const testflight = (
+  env: Record<string, string> = {}
+): Record<string, string> => ({
+  ASC_KEY_ID: "ABCDE12345",
+  ASC_ISSUER_ID: "69a6de70-0000-4000-9000-000000000000",
+  ASC_API_KEY_P8_SET: "true",
+  ...env,
+})
+
 describe("release guard, ref phase", () => {
   it("accepts a dispatch from main and prints the plan", () => {
     const root = makeRepo()
@@ -324,6 +333,44 @@ describe("release guard, secrets phase", () => {
 
     expect(run.status).toBe(1)
     expect(run.stderr).toContain("internal track")
+  })
+
+  it("accepts an iOS submit with the TestFlight settings", () => {
+    const run = runGuard(
+      makeRepo({ submit: storeSubmit({ track: "internal" }, appId) }),
+      "secrets",
+      settings({ RELEASE_SUBMIT: "true", ...testflight() })
+    )
+
+    expect(run.status).toBe(0)
+    expect(run.stdout).toBe("")
+  })
+
+  it("refuses an iOS submit without the App Store Connect key id", () => {
+    const run = runGuard(
+      makeRepo({ submit: storeSubmit({ track: "internal" }, appId) }),
+      "secrets",
+      settings({ RELEASE_SUBMIT: "true", ...testflight({ ASC_KEY_ID: "" }) })
+    )
+
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain("ASC_KEY_ID is missing")
+    expect(run.stderr).toContain("repository variable ASC_KEY_ID")
+  })
+
+  it("refuses an iOS submit without the App Store Connect key", () => {
+    const run = runGuard(
+      makeRepo({ submit: storeSubmit({ track: "internal" }, appId) }),
+      "secrets",
+      settings({
+        RELEASE_SUBMIT: "true",
+        ...testflight({ ASC_API_KEY_P8_SET: "false" }),
+      })
+    )
+
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain("ASC_API_KEY_P8 is missing")
+    expect(run.stderr).toContain("secret of the mobile-release environment")
   })
 
   it("accepts an Android submit with the track this repository commits", () => {

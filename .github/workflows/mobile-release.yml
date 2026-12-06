@@ -82,6 +82,9 @@ jobs:
       - name: Check the release settings
         env:
           EXPO_TOKEN_SET: ${{ secrets.EXPO_TOKEN != '' }}
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_SET: ${{ secrets.ASC_API_KEY_P8 != '' }}
           EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
           EXPO_OWNER: ${{ vars.EXPO_OWNER }}
           RELEASE_PLATFORM: ${{ needs.check.outputs.platform }}
@@ -109,6 +112,7 @@ jobs:
           eas --version
 
       - name: Build and submit
+        id: build
         working-directory: mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -122,4 +126,31 @@ jobs:
           if [ "$RELEASE_SUBMIT" = "true" ]; then
             args+=(--auto-submit)
           fi
-          eas "${args[@]}"
+          if [ "$RELEASE_SUBMIT" = "true" ] && [ "$RELEASE_PLATFORM" != "android" ]; then
+            # --json keeps stdout for the builds; eas writes its logs to stderr, which stays visible.
+            eas "${args[@]}" --json > "$RUNNER_TEMP/eas-build.json"
+            ios_build_number="$(node --input-type=module -e '
+              import { readFileSync } from "node:fs"
+              const builds = JSON.parse(readFileSync(process.argv[1], "utf8"))
+              const ios = builds.find((build) => build.platform === "IOS" && build.appBuildVersion)
+              process.stdout.write(ios?.appBuildVersion ?? "")
+            ' "$RUNNER_TEMP/eas-build.json")"
+            if [ -z "$ios_build_number" ]; then
+              echo "::error::the EAS build reported no iOS build number: check the run on expo.dev"
+              exit 1
+            fi
+            echo "ios_build_number=$ios_build_number" >> "$GITHUB_OUTPUT"
+          else
+            eas "${args[@]}"
+          fi
+
+      - name: Send the iOS build to public testers
+        if: ${{ needs.check.outputs.submit == 'true' && needs.check.outputs.platform != 'android' }}
+        timeout-minutes: 70
+        env:
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          IOS_BUILD_NUMBER: ${{ steps.build.outputs.ios_build_number }}
+          TESTFLIGHT_GROUP: Public testers
+        run: node mobile/scripts/testflight-publish.mjs
