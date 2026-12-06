@@ -30,16 +30,18 @@ detect_platform() {
 }
 
 start_docker_datastores() {
-	docker rm -f "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" >/dev/null 2>&1 || true
+	docker rm -fv "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" >/dev/null 2>&1 || true
 	log "starting postgres and redis in docker"
 	docker run -d --name "$E2E_POSTGRES_CONTAINER" \
 		-e "POSTGRES_DB=${E2E_POSTGRES_DB}" \
 		-e "POSTGRES_USER=${E2E_POSTGRES_USER}" \
 		-e "POSTGRES_PASSWORD=${E2E_POSTGRES_PASSWORD}" \
 		-p "127.0.0.1:${E2E_POSTGRES_PORT}:5432" \
+		--tmpfs /var/lib/postgresql/data \
 		postgres:17 >/dev/null
 	docker run -d --name "$E2E_REDIS_CONTAINER" \
 		-p "127.0.0.1:${E2E_REDIS_PORT}:6379" \
+		--tmpfs /data \
 		redis:7 redis-server --save '' --appendonly no >/dev/null
 
 	local deadline=$(( $(date +%s) + 60 ))

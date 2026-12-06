@@ -8,7 +8,7 @@ stop_datastores() {
 	case "$platform" in
 		Linux)
 			if command -v docker >/dev/null 2>&1; then
-				docker rm -f "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" >/dev/null 2>&1 || true
+				docker rm -fv "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" >/dev/null 2>&1 || true
 			fi
 			;;
 		Darwin)

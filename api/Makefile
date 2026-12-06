@@ -83,12 +83,13 @@ test-unit:
 	$(GO) test ./...
 
 test-integration-db-up:
-	@docker rm -f $(TEST_DOCKER_POSTGRES_CONTAINER) >/dev/null 2>&1 || true
+	@docker rm -fv $(TEST_DOCKER_POSTGRES_CONTAINER) >/dev/null 2>&1 || true
 	docker run -d --name $(TEST_DOCKER_POSTGRES_CONTAINER) \
 		-e POSTGRES_DB=$(TEST_POSTGRES_DATABASE) \
 		-e POSTGRES_USER=$(TEST_POSTGRES_USER) \
 		-e POSTGRES_PASSWORD=$(TEST_POSTGRES_PASSWORD) \
 		-p $(TEST_POSTGRES_PORT):5432 \
+		--tmpfs /var/lib/postgresql/data \
 		postgres:17 >/dev/null
 	@for i in $$(seq 1 30); do \
 		if docker exec $(TEST_DOCKER_POSTGRES_CONTAINER) pg_isready -U $(TEST_POSTGRES_USER) -d $(TEST_POSTGRES_DATABASE) >/dev/null 2>&1; then \
@@ -100,7 +101,7 @@ test-integration-db-up:
 	exit 1
 
 test-integration-db-down:
-	@docker rm -f $(TEST_DOCKER_POSTGRES_CONTAINER) >/dev/null 2>&1 || true
+	@docker rm -fv $(TEST_DOCKER_POSTGRES_CONTAINER) >/dev/null 2>&1 || true
 
 test-integration:
 	set -e; \
