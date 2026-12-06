@@ -38,6 +38,32 @@ const readAppId = () => {
     : fail("mobile/eas.json has no submit.production.ios.ascAppId")
 }
 
+const readBuildNumber = () => {
+  const chosen = process.env.IOS_BUILD_NUMBER?.trim() ?? ""
+  if (chosen !== "") {
+    return chosen
+  }
+  const path = process.env.EAS_BUILD_JSON?.trim() ?? ""
+  if (path === "") {
+    fail(
+      "IOS_BUILD_NUMBER and EAS_BUILD_JSON are both unset: one must name the iOS build"
+    )
+  }
+  let builds
+  try {
+    builds = JSON.parse(readFileSync(path, "utf8"))
+  } catch (error) {
+    fail(`cannot read ${path}: ${error.message}`)
+  }
+  const ios = Array.isArray(builds)
+    ? builds.find((build) => build.platform === "IOS" && build.appBuildVersion)
+    : undefined
+  return (
+    ios?.appBuildVersion ??
+    fail(`${path} has no iOS build number: set IOS_BUILD_NUMBER`)
+  )
+}
+
 const readKey = () => {
   try {
     return createPrivateKey(readSetting("ASC_API_KEY_P8"))
@@ -73,7 +99,7 @@ const keyId = readSetting("ASC_KEY_ID")
 const issuerId = readSetting("ASC_ISSUER_ID")
 const key = readKey()
 const appId = readAppId()
-const buildNumber = readSetting("IOS_BUILD_NUMBER")
+const buildNumber = readBuildNumber()
 const groupName = readSetting("TESTFLIGHT_GROUP")
 
 // Apple caps a token at 20 minutes; the wait can be longer.
@@ -126,7 +152,11 @@ const waitForBuild = async () => {
 }
 
 const findGroup = async () => {
-  const query = `filter[app]=${appId}&filter[name]=${encodeURIComponent(groupName)}`
+  const query = [
+    `filter[app]=${appId}`,
+    `filter[name]=${encodeURIComponent(groupName)}`,
+    "filter[isInternalGroup]=false",
+  ].join("&")
   const { data } = await request("GET", `/betaGroups?${query}`)
   const group = data?.find(
     (candidate) => candidate.attributes.name === groupName
@@ -137,19 +167,20 @@ const findGroup = async () => {
   )
 }
 
-const build = await waitForBuild()
 const group = await findGroup()
+const build = await waitForBuild()
 
 await request("POST", `/betaGroups/${group.id}/relationships/builds`, {
   data: [{ type: "builds", id: build.id }],
 })
 log(`added build ${buildNumber} to the group ${groupName}`)
 
-const submission = await request(
+const { data: submissions } = await request(
   "GET",
-  `/builds/${build.id}/betaAppReviewSubmission`
+  `/betaAppReviewSubmissions?filter[build]=${build.id}`
 )
-if (!submission?.data) {
+const submitted = submissions?.[0]
+if (submitted === undefined) {
   await request("POST", "/betaAppReviewSubmissions", {
     data: {
       type: "betaAppReviewSubmissions",
@@ -159,6 +190,6 @@ if (!submission?.data) {
   log(`submitted build ${buildNumber} for Beta App Review`)
 } else {
   log(
-    `build ${buildNumber} is already submitted (${submission.data.attributes.betaReviewState})`
+    `build ${buildNumber} is already submitted (${submitted.attributes.betaReviewState})`
   )
 }

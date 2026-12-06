@@ -45,6 +45,7 @@ jobs:
       platform: ${{ steps.plan.outputs.platform }}
       profile: ${{ steps.plan.outputs.profile }}
       submit: ${{ steps.plan.outputs.submit }}
+      testflight: ${{ steps.plan.outputs.testflight }}
     steps:
       - name: Check out the release commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -112,7 +113,6 @@ jobs:
           eas --version
 
       - name: Build and submit
-        id: build
         working-directory: mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -126,31 +126,16 @@ jobs:
           if [ "$RELEASE_SUBMIT" = "true" ]; then
             args+=(--auto-submit)
           fi
-          if [ "$RELEASE_SUBMIT" = "true" ] && [ "$RELEASE_PLATFORM" != "android" ]; then
-            # --json keeps stdout for the builds; eas writes its logs to stderr, which stays visible.
-            eas "${args[@]}" --json > "$RUNNER_TEMP/eas-build.json"
-            ios_build_number="$(node --input-type=module -e '
-              import { readFileSync } from "node:fs"
-              const builds = JSON.parse(readFileSync(process.argv[1], "utf8"))
-              const ios = builds.find((build) => build.platform === "IOS" && build.appBuildVersion)
-              process.stdout.write(ios?.appBuildVersion ?? "")
-            ' "$RUNNER_TEMP/eas-build.json")"
-            if [ -z "$ios_build_number" ]; then
-              echo "::error::the EAS build reported no iOS build number: check the run on expo.dev"
-              exit 1
-            fi
-            echo "ios_build_number=$ios_build_number" >> "$GITHUB_OUTPUT"
-          else
-            eas "${args[@]}"
-          fi
+          # --json keeps stdout for the builds; eas writes its logs to stderr, which stays visible.
+          eas "${args[@]}" --json > "$RUNNER_TEMP/eas-build.json"
 
       - name: Send the iOS build to public testers
-        if: ${{ needs.check.outputs.submit == 'true' && needs.check.outputs.platform != 'android' }}
+        if: ${{ needs.check.outputs.testflight == 'true' }}
         timeout-minutes: 70
         env:
           ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
           ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
-          IOS_BUILD_NUMBER: ${{ steps.build.outputs.ios_build_number }}
+          EAS_BUILD_JSON: ${{ runner.temp }}/eas-build.json
           TESTFLIGHT_GROUP: Public testers
         run: node mobile/scripts/testflight-publish.mjs

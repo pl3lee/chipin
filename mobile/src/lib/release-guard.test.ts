@@ -181,7 +181,9 @@ describe("release guard, ref phase", () => {
     )
 
     expect(run.status).toBe(0)
-    expect(run.stdout).toBe("platform=ios\nprofile=preview\nsubmit=false\n")
+    expect(run.stdout).toBe(
+      "platform=ios\nprofile=preview\nsubmit=false\ntestflight=false\n"
+    )
   })
 
   it("refuses a dispatch from another ref", () => {
@@ -242,7 +244,33 @@ describe("release guard, ref phase", () => {
     const run = runGuard(root, "ref", tagPush(root, "mobile-v0.1.0", second))
 
     expect(run.status).toBe(0)
-    expect(run.stdout).toBe("platform=all\nprofile=production\nsubmit=true\n")
+    expect(run.stdout).toBe(
+      "platform=all\nprofile=production\nsubmit=true\ntestflight=true\n"
+    )
+  })
+
+  it("marks an iOS submit for TestFlight", () => {
+    const root = makeRepo()
+
+    const run = runGuard(
+      root,
+      "ref",
+      dispatch(root, { RELEASE_PLATFORM: "ios", RELEASE_SUBMIT: "true" })
+    )
+
+    expect(run.stdout).toContain("testflight=true")
+  })
+
+  it("does not mark an Android submit for TestFlight", () => {
+    const root = makeRepo()
+
+    const run = runGuard(
+      root,
+      "ref",
+      dispatch(root, { RELEASE_PLATFORM: "android", RELEASE_SUBMIT: "true" })
+    )
+
+    expect(run.stdout).toContain("testflight=false")
   })
 
   it("refuses a tag that is not on main", () => {
