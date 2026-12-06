@@ -146,7 +146,8 @@ Command notes:
 - `make build` writes the API binary to `bin/api`.
 - `make test` runs unit and integration tests.
 - `make test-integration` starts a temporary PostgreSQL container named
-  `chipin-api-test-postgres` on port `55442` by default, runs integration tests, and removes the container.
+  `chipin-api-test-postgres` on port `55442` by default, with its data on tmpfs, runs integration
+  tests, and removes the container.
 - `make lint` runs the pinned golangci-lint (installed into `bin/` on first use).
 
 Go tools are declared with `tool` directives in `go.mod` (sqlc, goose, mockery, air), so
