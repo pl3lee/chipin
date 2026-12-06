@@ -328,13 +328,16 @@ export default function FriendScreen() {
             {person.is_deleted ? null : (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => {
-                  setMoreOpen(false)
-                  router.push({
-                    pathname: "/expense/new",
-                    params: { friendId: person.id },
-                  })
-                }}
+                onPress={() =>
+                  morePresses.current.press(
+                    () =>
+                      router.push({
+                        pathname: "/expense/new",
+                        params: { friendId: person.id },
+                      }),
+                    closeMore
+                  )
+                }
                 style={({ pressed }) => ({
                   alignItems: "center",
                   borderBottomColor: colors.border,
@@ -358,13 +361,16 @@ export default function FriendScreen() {
             {canConvertDirect ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => {
-                  setMoreOpen(false)
-                  router.push({
-                    pathname: "/convert",
-                    params: { personId: person.id },
-                  })
-                }}
+                onPress={() =>
+                  morePresses.current.press(
+                    () =>
+                      router.push({
+                        pathname: "/convert",
+                        params: { personId: person.id },
+                      }),
+                    closeMore
+                  )
+                }
                 style={({ pressed }) => ({
                   alignItems: "center",
                   borderBottomColor: colors.border,

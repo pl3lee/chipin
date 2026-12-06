@@ -208,6 +208,7 @@ const MONTH_PATTERN = /^(\d{4})-(\d{2})$/
 
 const monthFormatter = new Intl.DateTimeFormat("en-US", {
   month: "long",
+  timeZone: "UTC",
   year: "numeric",
 })
 
@@ -218,7 +219,7 @@ export const formatMonthLabel = (month: string): string => {
   }
 
   return monthFormatter.format(
-    new Date(Number(match[1]), Number(match[2]) - 1, 1)
+    new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1))
   )
 }
 

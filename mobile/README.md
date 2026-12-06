@@ -577,14 +577,16 @@ sheet, another `Modal` — started while a `Modal` is still dismissing is droppe
 `src/lib/sheet-presses.ts` holds that rule: `runsAfterDismiss` is true on iOS, where
 `Modal.onDismiss` fires only after the dismissal finished
 ([Modal](https://reactnative.dev/docs/modal#ondismiss)), and `createSheetPresses` closes the
-sheet, holds the tapped row's action and runs it from the modal's `onDismiss`. Every sheet that
-closes to open something runs its rows through it: the group menu (`ActionSheet`), and the friend
-page's `Sheet` for **Edit details**, **Remove friend** and **Remind**. A row that only navigates
-closes the sheet and pushes at once, because a navigation push is not a native presentation.
+sheet, holds the tapped row's action and runs it from the modal's `onDismiss`. Every row of a
+sheet that closes to open something runs through it: the group menu (`ActionSheet`), and the
+friend page's `Sheet` for **Add expense**, **Convert direct balance**, **Edit details**,
+**Remove friend** and **Remind**. The first two only push, but to a modal route
+(`/expense/new`, `/convert`), which presents a view controller of its own, so the push waits for
+the dismissal like an alert does.
 
 A `Modal` declared inside another `Modal` instead presents from the inner one's own view
 controller: React Native 0.88.1 walks up the view hierarchy to the nearest one
-(`RCTModalHostViewComponentView.mm:157`). That is why the approve-a-device sheet keeps its QR
+(`RCTModalHostViewComponentView.mm:158`). That is why the approve-a-device sheet keeps its QR
 scanner among its children rather than next to the sheet, where the scanner would be presented
 from the screen's view controller while it already presents the sheet.
 
