@@ -33,6 +33,8 @@ import {
   readConnectReturn,
   signInMethodErrorMessage,
 } from "@/lib/sign-in-methods"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { isAppleSignInCancellation } from "@/session/apple"
 import { createNonce, createState } from "@/session/pkce"
 import { useSession } from "@/session/use-session"
@@ -43,7 +45,8 @@ export default function SignInMethodsScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const session = useSession()
-  const methodsQuery = useGetV1MeSignInMethods()
+  const subscribed = useScreenSubscribed()
+  const methodsQuery = useGetV1MeSignInMethods({ query: { subscribed } })
   const startConnect = usePostV1MeSignInMethodsByProviderConnect()
   const connectApple = usePostV1MeSignInMethodsAppleMobile()
   const finishConnect = usePostV1MeSignInMethodsConnectFinish()
@@ -231,11 +234,10 @@ export default function SignInMethodsScreen() {
     )
   }
 
+  const { onRefresh, refreshing } = usePullToRefresh([methodsQuery.refetch])
+
   return (
-    <Screen
-      onRefresh={() => void methodsQuery.refetch()}
-      refreshing={methodsQuery.isFetching}
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader onBack={goBack} title="Sign-in methods" />
 
       {message ? <AppText variant="small">{message}</AppText> : null}
@@ -250,7 +252,7 @@ export default function SignInMethodsScreen() {
       {!methodsQuery.isLoading && methodsQuery.error ? (
         <ErrorNotice
           message={describeError(methodsQuery.error)}
-          onRetry={() => void methodsQuery.refetch()}
+          onRetry={onRefresh}
         />
       ) : null}
 

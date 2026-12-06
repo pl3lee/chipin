@@ -11,6 +11,8 @@ import { SettingsGroup, SettingsRow } from "@/components/settings/rows"
 import { useListV1OauthConnections } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { formatUserCode } from "@/lib/device-approval"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useSession } from "@/session/use-session"
 import { useTheme } from "@/theme/use-theme"
 
@@ -20,7 +22,10 @@ export default function AgentsScreen() {
   const { colors } = useTheme()
   const params = useLocalSearchParams<{ user_code?: string }>()
   const origin = session.origin ?? ""
-  const connectionsQuery = useListV1OauthConnections()
+  const subscribed = useScreenSubscribed()
+  const connectionsQuery = useListV1OauthConnections({
+    query: { subscribed },
+  })
   const connections = successData(connectionsQuery.data?.data) ?? []
 
   const [approving, setApproving] = useState(false)
@@ -52,11 +57,10 @@ export default function AgentsScreen() {
     setApproving(true)
   }
 
+  const { onRefresh, refreshing } = usePullToRefresh([connectionsQuery.refetch])
+
   return (
-    <Screen
-      onRefresh={() => void connectionsQuery.refetch()}
-      refreshing={connectionsQuery.isFetching}
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader onBack={goBack} title="Agents" />
 
       {origin === "" ? null : <McpSection origin={origin} />}
@@ -77,7 +81,7 @@ export default function AgentsScreen() {
         connections={connections}
         error={connectionsQuery.error}
         isLoading={connectionsQuery.isLoading}
-        onRetry={() => void connectionsQuery.refetch()}
+        onRetry={onRefresh}
       />
 
       <ApproveDeviceSheet

@@ -46,6 +46,8 @@ import { groupDebts } from "@/lib/group-debts"
 import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
 import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
 
 export default function GroupDetailScreen() {
@@ -55,9 +57,14 @@ export default function GroupDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
 
-  const meQuery = useGetV1Me()
-  const groupQuery = useGetV1GroupsByGroupId(groupId)
-  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId)
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const groupQuery = useGetV1GroupsByGroupId(groupId, {
+    query: { subscribed },
+  })
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
+    query: { subscribed },
+  })
   const archive = usePostV1GroupsByGroupIdArchive()
   const unarchive = usePostV1GroupsByGroupIdUnarchive()
 
@@ -83,6 +90,7 @@ export default function GroupDetailScreen() {
       return body
     },
     queryKey: [...getGetV1ExpensesQueryKey(listParams), "infinite"],
+    subscribed,
   })
 
   const me = successData(meQuery.data?.data)
@@ -106,14 +114,12 @@ export default function GroupDetailScreen() {
     expensesQuery.error ??
     meQuery.error
 
-  const refresh = () => {
-    void Promise.all([
-      groupQuery.refetch(),
-      balancesQuery.refetch(),
-      expensesQuery.refetch(),
-      meQuery.refetch(),
-    ])
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([
+    groupQuery.refetch,
+    balancesQuery.refetch,
+    expensesQuery.refetch,
+    meQuery.refetch,
+  ])
 
   const copyInvite = async () => {
     if (!group) {
@@ -280,7 +286,7 @@ export default function GroupDetailScreen() {
             {isLoading ? <SkeletonList rows={3} /> : null}
 
             {error && !isNotFoundError(error) ? (
-              <ErrorNotice message={describeError(error)} onRetry={refresh} />
+              <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
             ) : null}
 
             {!isLoading && !group ? (
@@ -361,13 +367,8 @@ export default function GroupDetailScreen() {
         refreshControl={
           <RefreshControl
             colors={[colors.accent]}
-            onRefresh={refresh}
-            refreshing={
-              (groupQuery.isFetching ||
-                balancesQuery.isFetching ||
-                expensesQuery.isFetching) &&
-              !loadingMore
-            }
+            onRefresh={onRefresh}
+            refreshing={refreshing}
             tintColor={colors.accent}
           />
         }

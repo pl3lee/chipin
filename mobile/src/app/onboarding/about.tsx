@@ -31,6 +31,7 @@ import {
   MAX_PROFILE_NAME_LENGTH,
   validateProfileName,
 } from "@/lib/settings-profile"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useFinishOnboarding } from "@/session/onboarding"
 import { useTheme } from "@/theme/use-theme"
 
@@ -41,7 +42,8 @@ export default function AboutScreen() {
       ? params.invite
       : null
   const { colors } = useTheme()
-  const meQuery = useGetV1Me()
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
   const me = successData(meQuery.data?.data)
   const target = useTarget()
   const keyboardHeight = useKeyboardHeight()

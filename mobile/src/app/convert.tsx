@@ -21,6 +21,7 @@ import type { ConvertBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { ratesNote } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function ConvertScreen() {
   const router = useRouter()
@@ -29,8 +30,11 @@ export default function ConvertScreen() {
   const groupId = typeof params.groupId === "string" ? params.groupId : ""
   const personId = typeof params.personId === "string" ? params.personId : ""
 
-  const meQuery = useGetV1Me()
-  const groupQuery = useGetV1GroupsByGroupId(groupId)
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const groupQuery = useGetV1GroupsByGroupId(groupId, {
+    query: { subscribed },
+  })
   const create = usePostV1Conversions()
   const remove = useDeleteV1ConversionsByConversionId()
 
@@ -51,7 +55,7 @@ export default function ConvertScreen() {
       group_id: groupId === "" ? undefined : groupId,
       person_id: personId === "" ? undefined : personId,
     },
-    { query: { enabled: currency !== "" } }
+    { query: { enabled: currency !== "", subscribed } }
   )
 
   const preview = successData(previewQuery.data?.data)

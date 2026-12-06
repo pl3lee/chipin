@@ -40,6 +40,8 @@ import {
   parseExpenseSearchParams,
   removeExpenseFilter,
 } from "@/lib/expense-search"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useSession } from "@/session/use-session"
 import { useTheme } from "@/theme/use-theme"
 
@@ -55,7 +57,6 @@ export default function ExpensesSearchScreen() {
   )
   const [draftQuery, setDraftQuery] = useState(() => filters.q)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -67,10 +68,14 @@ export default function ExpensesSearchScreen() {
     return () => clearTimeout(timer)
   }, [draftQuery])
 
-  const meQuery = useGetV1Me()
-  const groupsQuery = useGetV1Groups({ include_archived: false })
-  const friendsQuery = useGetV1Friends()
-  const categoriesQuery = useGetV1Categories()
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const groupsQuery = useGetV1Groups(
+    { include_archived: false },
+    { query: { subscribed } }
+  )
+  const friendsQuery = useGetV1Friends({ query: { subscribed } })
+  const categoriesQuery = useGetV1Categories({ query: { subscribed } })
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
@@ -101,6 +106,7 @@ export default function ExpensesSearchScreen() {
       return body
     },
     queryKey: [...getGetV1ExpensesQueryKey(listParams), "infinite"],
+    subscribed,
   })
 
   const expenses = (expensesQuery.data?.pages ?? []).flatMap(
@@ -139,14 +145,7 @@ export default function ExpensesSearchScreen() {
     }
   }
 
-  const refresh = async () => {
-    setRefreshing(true)
-    try {
-      await expensesQuery.refetch()
-    } finally {
-      setRefreshing(false)
-    }
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([expensesQuery.refetch])
 
   const exportCsv = async () => {
     if (!session.origin) {
@@ -249,8 +248,8 @@ export default function ExpensesSearchScreen() {
               void expensesQuery.fetchNextPage()
             }
           }}
-          onRefresh={() => void refresh()}
-          onRetry={() => void refresh()}
+          onRefresh={onRefresh}
+          onRetry={onRefresh}
           refreshing={refreshing}
           showFilteredEmpty={hasExpenseFilters(filters)}
         />

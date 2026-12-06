@@ -1,4 +1,6 @@
-import { Modal, Pressable, View } from "react-native"
+import { useRef } from "react"
+import type { PlatformOSType } from "react-native"
+import { Modal, Platform, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { AppText } from "@/components/text"
@@ -9,6 +11,43 @@ export type ActionSheetAction = {
   destructive?: boolean
   label: string
   onPress: () => void
+}
+
+// iOS presents one view controller at a time, so an action that presents another
+// one (the share sheet) is dropped when it runs while this modal is still
+// dismissing. `Modal.onDismiss` fires on iOS only.
+// https://reactnative.dev/docs/modal#ondismiss
+export function runsAfterDismiss(platform: PlatformOSType): boolean {
+  return platform === "ios"
+}
+
+export type ActionSheetPresses = {
+  press: (action: () => void, close: () => void) => void
+  dismissed: () => void
+}
+
+export function createActionSheetPresses(
+  platform: PlatformOSType
+): ActionSheetPresses {
+  let pending: (() => void) | null = null
+
+  return {
+    press(action, close) {
+      if (!runsAfterDismiss(platform)) {
+        close()
+        action()
+        return
+      }
+
+      pending = action
+      close()
+    },
+    dismissed() {
+      const action = pending
+      pending = null
+      action?.()
+    },
+  }
 }
 
 export function ActionSheet({
@@ -23,10 +62,12 @@ export function ActionSheet({
   visible: boolean
 }) {
   const { colors } = useTheme()
+  const presses = useRef(createActionSheetPresses(Platform.OS))
 
   return (
     <Modal
       animationType="fade"
+      onDismiss={presses.current.dismissed}
       onRequestClose={onClose}
       transparent
       visible={visible}
@@ -75,10 +116,9 @@ export function ActionSheet({
                   ) : null}
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => {
-                      onClose()
-                      action.onPress()
-                    }}
+                    onPress={() =>
+                      presses.current.press(action.onPress, onClose)
+                    }
                     style={({ pressed }) => ({
                       justifyContent: "center",
                       minHeight: 52,

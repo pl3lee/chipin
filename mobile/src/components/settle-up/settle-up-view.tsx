@@ -39,6 +39,8 @@ import {
   suggestionPhrase,
   validatePaymentDraft,
 } from "@/lib/settle-up"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -72,9 +74,11 @@ export function SettleUpView({
   paymentId: string | null
   personId: string | null
 }) {
+  const subscribed = useScreenSubscribed()
   const paymentQuery = useGetV1ExpensesByExpenseId(paymentId ?? "", {
-    query: { enabled: paymentId !== null },
+    query: { enabled: paymentId !== null, subscribed },
   })
+  const { onRefresh, refreshing } = usePullToRefresh([paymentQuery.refetch])
   const payment =
     paymentId === null ? null : successData(paymentQuery.data?.data)
 
@@ -102,16 +106,13 @@ export function SettleUpView({
   }
 
   return (
-    <Screen
-      onRefresh={() => void paymentQuery.refetch()}
-      refreshing={paymentQuery.isFetching}
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader onBack={onClose} title="Edit payment" />
       {paymentQuery.isLoading ? <SkeletonList rows={2} /> : null}
       {!paymentQuery.isLoading && paymentQuery.error ? (
         <ErrorNotice
           message={describeError(paymentQuery.error)}
-          onRetry={() => void paymentQuery.refetch()}
+          onRetry={onRefresh}
         />
       ) : null}
       {!paymentQuery.isLoading && !paymentQuery.error ? (
@@ -142,12 +143,16 @@ function SettleUpForm({
     useScrollToFocused(keyboardHeight)
   const payer = payment?.payers?.[0]?.person
   const receiver = payment?.shares?.[0]?.person
-  const meQuery = useGetV1Me()
-  const friendsQuery = useGetV1Friends()
-  const groupsQuery = useGetV1Groups({ include_archived: false })
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const friendsQuery = useGetV1Friends({ query: { subscribed } })
+  const groupsQuery = useGetV1Groups(
+    { include_archived: false },
+    { query: { subscribed } }
+  )
   const suggestionsQuery = useGetV1SettleUp(
     suggestionParams(groupId, personId),
-    { query: { enabled: payment === null } }
+    { query: { enabled: payment === null, subscribed } }
   )
   const createPayment = usePostV1Payments()
   const updatePayment = usePutV1PaymentsByExpenseId()
@@ -214,14 +219,12 @@ function SettleUpForm({
     friendsQuery.error ??
     groupsQuery.error
 
-  const refresh = () => {
-    void Promise.all([
-      suggestionsQuery.refetch(),
-      meQuery.refetch(),
-      friendsQuery.refetch(),
-      groupsQuery.refetch(),
-    ])
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([
+    suggestionsQuery.refetch,
+    meQuery.refetch,
+    friendsQuery.refetch,
+    groupsQuery.refetch,
+  ])
 
   const applySuggestion = (suggestion: SuggestionBody) => {
     setSelected(suggestion)
@@ -287,16 +290,7 @@ function SettleUpForm({
   const dateValue = parseISODate(date) ?? new Date()
 
   return (
-    <Screen
-      onRefresh={refresh}
-      refreshing={
-        suggestionsQuery.isFetching ||
-        meQuery.isFetching ||
-        friendsQuery.isFetching ||
-        groupsQuery.isFetching
-      }
-      scrollRef={scrollRef}
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing} scrollRef={scrollRef}>
       <ScreenHeader
         onBack={onClose}
         subtitle={contextGroup?.name}
@@ -304,7 +298,7 @@ function SettleUpForm({
       />
 
       {loadError ? (
-        <ErrorNotice message={describeError(loadError)} onRetry={refresh} />
+        <ErrorNotice message={describeError(loadError)} onRetry={onRefresh} />
       ) : null}
 
       {payment === null && suggestionsQuery.isLoading ? (

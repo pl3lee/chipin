@@ -1,0 +1,15 @@
+appId: app.chipin.mobile
+name: Group menu - share invite link opens the share sheet
+tags: [groups]
+---
+- runFlow: ../subflows/boot.yaml
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Lisbon trip"
+      VALUE: "€127[.]73"
+- tapOn: "More group actions"
+- tapOn: "Share invite link"
+- extendedWaitUntil:
+    visible: "Sharing text|Copy"
+    timeout: 20000

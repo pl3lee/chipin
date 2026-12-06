@@ -12,15 +12,19 @@ import {
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { expensePeople, stateFromExpense } from "@/lib/expense-editor-state"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function EditExpenseScreen() {
   const router = useRouter()
   const params = useLocalSearchParams<{ id: string }>()
   const expenseId = typeof params.id === "string" ? params.id : ""
 
-  const meQuery = useGetV1Me()
-  const categoriesQuery = useGetV1Categories()
-  const expenseQuery = useGetV1ExpensesByExpenseId(expenseId)
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const categoriesQuery = useGetV1Categories({ query: { subscribed } })
+  const expenseQuery = useGetV1ExpensesByExpenseId(expenseId, {
+    query: { subscribed },
+  })
 
   const meBody = successData(meQuery.data?.data)
   const categories = toEditorCategories(

@@ -12,6 +12,7 @@ import { useEffect } from "react"
 import { useColorScheme } from "react-native"
 import { Analytics } from "@/analytics/analytics"
 import { queryClient } from "@/api/query-client"
+import { startQueryEnvironment } from "@/api/query-environment"
 import "@/lib/build-commit"
 import { FirstRunGate } from "@/components/onboarding/first-run-gate"
 import { LoadingScreen } from "@/components/skeleton"
@@ -20,6 +21,9 @@ import { useSession } from "@/session/use-session"
 import { useTheme } from "@/theme/use-theme"
 
 void SplashScreen.preventAutoHideAsync()
+// Once for the app: a phone has no window events, so the query managers read
+// the network and AppState instead.
+startQueryEnvironment()
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

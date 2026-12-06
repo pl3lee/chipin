@@ -14,6 +14,8 @@ import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { serverHost } from "@/lib/server-url"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useSessionActions } from "@/session/provider"
 import { useSession } from "@/session/use-session"
 import { useTheme } from "@/theme/use-theme"
@@ -22,7 +24,8 @@ export default function SettingsScreen() {
   const router = useRouter()
   const session = useSession()
   const actions = useSessionActions()
-  const meQuery = useGetV1Me()
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
   const me = successData(meQuery.data?.data)
   const origin = session.origin ?? ""
   const { colors } = useTheme()
@@ -57,11 +60,10 @@ export default function SettingsScreen() {
     ])
   }
 
+  const { onRefresh, refreshing } = usePullToRefresh([meQuery.refetch])
+
   return (
-    <Screen
-      onRefresh={() => void meQuery.refetch()}
-      refreshing={meQuery.isFetching}
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader title="Settings" />
 
       {meQuery.isLoading ? <SkeletonList rows={1} /> : null}
@@ -88,7 +90,7 @@ export default function SettingsScreen() {
       {meQuery.error ? (
         <ErrorNotice
           message={describeError(meQuery.error)}
-          onRetry={() => void meQuery.refetch()}
+          onRetry={onRefresh}
         />
       ) : null}
 

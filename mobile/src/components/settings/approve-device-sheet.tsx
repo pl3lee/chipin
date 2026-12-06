@@ -21,6 +21,8 @@ import {
   formatUserCode,
   isUserCodeComplete,
 } from "@/lib/device-approval"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+
 import { DeviceCodeScanner } from "./device-code-scanner"
 
 const startCode = (value: string): string => formatUserCode(value)
@@ -48,8 +50,9 @@ export function ApproveDeviceSheet({
   const [decisionError, setDecisionError] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
 
+  const subscribed = useScreenSubscribed()
   const requestQuery = useGetV1OauthDeviceRequestsByUserCode(lookup ?? "", {
-    query: { enabled: lookup !== null, retry: false },
+    query: { enabled: lookup !== null, retry: false, subscribed },
   })
   const request = lookup === null ? null : successData(requestQuery.data?.data)
 

@@ -33,6 +33,8 @@ import {
   homeSummary,
 } from "@/lib/home"
 import { pluralize } from "@/lib/plural"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useLargeText } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -247,10 +249,16 @@ export default function HomeScreen() {
   // size, so they stack instead.
   const stackedActions = useLargeText()
 
-  const meQuery = useGetV1Me()
-  const balancesQuery = useGetV1Balances()
-  const settleUpQuery = useGetV1SettleUp()
-  const groupsQuery = useGetV1Groups({ include_archived: false })
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const balancesQuery = useGetV1Balances({ query: { subscribed } })
+  const settleUpQuery = useGetV1SettleUp(undefined, {
+    query: { subscribed },
+  })
+  const groupsQuery = useGetV1Groups(
+    { include_archived: false },
+    { query: { subscribed } }
+  )
 
   const me = successData(meQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
@@ -267,24 +275,15 @@ export default function HomeScreen() {
     balancesQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
   const firstRun = groups.length === 0 && friends.length === 0
 
-  const refresh = () => {
-    void Promise.all([
-      balancesQuery.refetch(),
-      settleUpQuery.refetch(),
-      groupsQuery.refetch(),
-      meQuery.refetch(),
-    ])
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([
+    balancesQuery.refetch,
+    settleUpQuery.refetch,
+    groupsQuery.refetch,
+    meQuery.refetch,
+  ])
 
   return (
-    <Screen
-      onRefresh={refresh}
-      refreshing={
-        balancesQuery.isFetching ||
-        settleUpQuery.isFetching ||
-        groupsQuery.isFetching
-      }
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader
         right={
           <View style={{ flexDirection: "row", gap: 4 }}>
@@ -308,7 +307,7 @@ export default function HomeScreen() {
       {balancesQuery.error ? (
         <ErrorNotice
           message={describeError(balancesQuery.error)}
-          onRetry={refresh}
+          onRetry={onRefresh}
         />
       ) : null}
 

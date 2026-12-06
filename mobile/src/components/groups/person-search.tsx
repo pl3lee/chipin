@@ -7,6 +7,7 @@ import { AppText } from "@/components/text"
 import { useGetV1People } from "@/generated/api/client"
 import type { Person } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -33,9 +34,10 @@ export function PersonSearch({
   const [query, setQuery] = useState("")
   const typed = query.trim()
   const debounced = useDebouncedValue(typed, 200)
+  const subscribed = useScreenSubscribed()
   const peopleQuery = useGetV1People(
     { q: debounced },
-    { query: { enabled: debounced.length > 0 } }
+    { query: { enabled: debounced.length > 0, subscribed } }
   )
   const excluded = new Set(excludeIds ?? [])
   const people = (successData(peopleQuery.data?.data)?.people ?? [])

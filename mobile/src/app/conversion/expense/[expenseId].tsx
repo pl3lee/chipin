@@ -8,11 +8,17 @@ import { SkeletonList } from "@/components/skeleton"
 import { useGetV1ExpensesByExpenseId } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function ConversionFromExpenseScreen() {
   const params = useLocalSearchParams<{ expenseId: string }>()
   const expenseId = typeof params.expenseId === "string" ? params.expenseId : ""
-  const expenseQuery = useGetV1ExpensesByExpenseId(expenseId)
+  const subscribed = useScreenSubscribed()
+  const expenseQuery = useGetV1ExpensesByExpenseId(expenseId, {
+    query: { subscribed },
+  })
+  const { onRefresh, refreshing } = usePullToRefresh([expenseQuery.refetch])
   const expense = successData(expenseQuery.data?.data)
 
   if (expense?.conversion_id) {
@@ -20,7 +26,7 @@ export default function ConversionFromExpenseScreen() {
   }
 
   return (
-    <Screen onRefresh={() => void expenseQuery.refetch()}>
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       {expenseQuery.isLoading ? <SkeletonList rows={3} /> : null}
       {!expenseQuery.isLoading && expenseQuery.error ? (
         <ErrorNotice message={describeError(expenseQuery.error)} />

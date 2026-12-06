@@ -9,10 +9,13 @@ import { SkeletonList } from "@/components/skeleton"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function ProfileScreen() {
   const router = useRouter()
-  const meQuery = useGetV1Me()
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
   const me = successData(meQuery.data?.data)
 
   const goBack = () => {
@@ -23,18 +26,19 @@ export default function ProfileScreen() {
     router.replace("/(tabs)/settings")
   }
 
-  const refresh = () => {
-    void meQuery.refetch()
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([meQuery.refetch])
 
   return (
-    <Screen onRefresh={refresh} refreshing={meQuery.isFetching}>
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader onBack={goBack} title="Profile" />
 
       {meQuery.isLoading ? <SkeletonList rows={2} /> : null}
 
       {!meQuery.isLoading && meQuery.error ? (
-        <ErrorNotice message={describeError(meQuery.error)} onRetry={refresh} />
+        <ErrorNotice
+          message={describeError(meQuery.error)}
+          onRetry={onRefresh}
+        />
       ) : null}
 
       {me ? <ProfileForm key={me.id} me={me} /> : null}

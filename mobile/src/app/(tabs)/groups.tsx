@@ -18,6 +18,8 @@ import { successData } from "@/lib/api-response"
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useLargeText, useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -133,8 +135,12 @@ export default function GroupsScreen() {
   // size, so they stack instead.
   const stackedActions = useLargeText()
   const [showArchived, setShowArchived] = useState(false)
-  const groupsQuery = useGetV1Groups({ include_archived: true })
-  const balancesQuery = useGetV1Balances()
+  const subscribed = useScreenSubscribed()
+  const groupsQuery = useGetV1Groups(
+    { include_archived: true },
+    { query: { subscribed } }
+  )
+  const balancesQuery = useGetV1Balances({ query: { subscribed } })
 
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
   const groupBalances = successData(balancesQuery.data?.data)?.groups ?? []
@@ -148,15 +154,13 @@ export default function GroupsScreen() {
   const netFor = (groupId: string) =>
     outstandingBalances(lineFor(groupId)?.balances)
 
-  const refresh = () => {
-    void Promise.all([groupsQuery.refetch(), balancesQuery.refetch()])
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([
+    groupsQuery.refetch,
+    balancesQuery.refetch,
+  ])
 
   return (
-    <Screen
-      onRefresh={refresh}
-      refreshing={groupsQuery.isFetching || balancesQuery.isFetching}
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader title="Groups" />
 
       <View
@@ -180,7 +184,7 @@ export default function GroupsScreen() {
       ) : null}
 
       {error ? (
-        <ErrorNotice message={describeError(error)} onRetry={refresh} />
+        <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
       ) : null}
 
       {!groupsQuery.isLoading && !error && groups.length === 0 ? (

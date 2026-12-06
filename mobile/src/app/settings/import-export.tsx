@@ -11,11 +11,16 @@ import { SkeletonList } from "@/components/skeleton"
 import { useGetV1Groups } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function ImportExportScreen() {
   const router = useRouter()
   const params = useLocalSearchParams<{ groupId?: string }>()
-  const groupsQuery = useGetV1Groups()
+  const subscribed = useScreenSubscribed()
+  const groupsQuery = useGetV1Groups(undefined, {
+    query: { subscribed },
+  })
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
   const initialGroupId =
     typeof params.groupId === "string" ? params.groupId : ""
@@ -28,12 +33,10 @@ export default function ImportExportScreen() {
     router.replace("/(tabs)/settings")
   }
 
-  const refresh = () => {
-    void groupsQuery.refetch()
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([groupsQuery.refetch])
 
   return (
-    <Screen onRefresh={refresh} refreshing={groupsQuery.isFetching}>
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader onBack={goBack} title="Import & export" />
 
       {groupsQuery.isLoading ? <SkeletonList rows={2} /> : null}
@@ -41,7 +44,7 @@ export default function ImportExportScreen() {
       {!groupsQuery.isLoading && groupsQuery.error ? (
         <ErrorNotice
           message={describeError(groupsQuery.error)}
-          onRetry={refresh}
+          onRetry={onRefresh}
         />
       ) : null}
 

@@ -23,14 +23,21 @@ import { conversionTitle, ratesLabel } from "@/lib/conversion"
 import { formatShortDate, formatTime } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import { displayName } from "@/lib/person"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export function ConversionDetail({ conversionId }: { conversionId: string }) {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const meQuery = useGetV1Me()
-  const conversionQuery = useGetV1ConversionsByConversionId(conversionId)
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const conversionQuery = useGetV1ConversionsByConversionId(conversionId, {
+    query: { subscribed },
+  })
   const conversion = successData(conversionQuery.data?.data)
-  const groupQuery = useGetV1GroupsByGroupId(conversion?.group_id ?? "")
+  const groupQuery = useGetV1GroupsByGroupId(conversion?.group_id ?? "", {
+    query: { subscribed },
+  })
   const group = successData(groupQuery.data?.data)
   const remove = useDeleteV1ConversionsByConversionId()
   const restore = usePostV1ConversionsByConversionIdRestore()
@@ -55,9 +62,10 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
     router.replace("/(tabs)")
   }
 
-  const refresh = () => {
-    void Promise.all([conversionQuery.refetch(), meQuery.refetch()])
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([
+    conversionQuery.refetch,
+    meQuery.refetch,
+  ])
 
   const undo = async () => {
     try {
@@ -89,7 +97,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
   }
 
   return (
-    <Screen onRefresh={refresh} refreshing={conversionQuery.isFetching}>
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader
         onBack={close}
         subtitle={scope ?? undefined}
@@ -101,7 +109,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
       {!conversionQuery.isLoading && conversionQuery.error ? (
         <ErrorNotice
           message={describeError(conversionQuery.error)}
-          onRetry={refresh}
+          onRetry={onRefresh}
         />
       ) : null}
 

@@ -17,6 +17,7 @@ import { AppText } from "@/components/text"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { introNext, introSkip, ONBOARDING_INTRO_PAGES } from "@/lib/onboarding"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useFinishOnboarding } from "@/session/onboarding"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -26,7 +27,8 @@ export default function IntroScreen() {
   const replay = params.replay === "1"
   const { colors } = useTheme()
   const { width } = useWindowDimensions()
-  const meQuery = useGetV1Me()
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
   const me = successData(meQuery.data?.data)
   const finish = useFinishOnboarding()
   const target = useTarget()

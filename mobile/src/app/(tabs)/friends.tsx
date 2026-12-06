@@ -16,14 +16,17 @@ import type { FriendBalanceBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { outstandingMoney } from "@/lib/friend-balance"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
 
 export default function FriendsScreen() {
   const router = useRouter()
   const { colors } = useTheme()
   const [addOpen, setAddOpen] = useState(false)
-  const friendsQuery = useGetV1Friends()
-  const balancesQuery = useGetV1Balances()
+  const subscribed = useScreenSubscribed()
+  const friendsQuery = useGetV1Friends({ query: { subscribed } })
+  const balancesQuery = useGetV1Balances({ query: { subscribed } })
 
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const balancesByPerson = new Map<string, FriendBalanceBody>(
@@ -34,15 +37,13 @@ export default function FriendsScreen() {
   )
   const error = friendsQuery.error
 
-  const refresh = () => {
-    void Promise.all([friendsQuery.refetch(), balancesQuery.refetch()])
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([
+    friendsQuery.refetch,
+    balancesQuery.refetch,
+  ])
 
   return (
-    <Screen
-      onRefresh={refresh}
-      refreshing={friendsQuery.isFetching || balancesQuery.isFetching}
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader
         right={
           <HeaderAction
@@ -57,7 +58,7 @@ export default function FriendsScreen() {
       {friendsQuery.isLoading ? <SkeletonList rows={3} /> : null}
 
       {error ? (
-        <ErrorNotice message={describeError(error)} onRetry={refresh} />
+        <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
       ) : null}
 
       {!friendsQuery.isLoading && !error && friends.length === 0 ? (

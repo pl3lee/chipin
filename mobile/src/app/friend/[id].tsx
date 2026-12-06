@@ -31,6 +31,8 @@ import { describeError } from "@/lib/errors"
 import { friendBalanceClaims, friendBalanceLines } from "@/lib/friend-balance"
 import { DEFAULT_CURRENCY } from "@/lib/money"
 import { shortName } from "@/lib/person"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useStackedRows } from "@/theme/layout"
 import { useTheme } from "@/theme/use-theme"
 
@@ -42,9 +44,15 @@ export default function FriendScreen() {
   const params = useLocalSearchParams<{ id: string }>()
   const personId = typeof params.id === "string" ? params.id : ""
 
-  const meQuery = useGetV1Me()
-  const balanceQuery = useGetV1FriendsByPersonIdBalance(personId)
-  const expensesQuery = useGetV1Expenses({ person_id: personId, limit: "50" })
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const balanceQuery = useGetV1FriendsByPersonIdBalance(personId, {
+    query: { subscribed },
+  })
+  const expensesQuery = useGetV1Expenses(
+    { limit: "50", person_id: personId },
+    { query: { subscribed } }
+  )
   const remindMutation = usePostV1Reminders()
   const deleteFriend = useDeleteV1FriendsByPersonId()
 
@@ -65,13 +73,11 @@ export default function FriendScreen() {
     router.replace("/(tabs)/friends")
   }
 
-  const refresh = () => {
-    void Promise.all([
-      balanceQuery.refetch(),
-      expensesQuery.refetch(),
-      meQuery.refetch(),
-    ])
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([
+    balanceQuery.refetch,
+    expensesQuery.refetch,
+    meQuery.refetch,
+  ])
 
   const remind = async () => {
     if (!body) {
@@ -146,14 +152,7 @@ export default function FriendScreen() {
   const settled = claims.length === 0
 
   return (
-    <Screen
-      onRefresh={refresh}
-      refreshing={
-        balanceQuery.isFetching ||
-        expensesQuery.isFetching ||
-        meQuery.isFetching
-      }
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader
         onBack={close}
         right={
@@ -185,7 +184,7 @@ export default function FriendScreen() {
       {balanceQuery.isLoading ? <SkeletonList rows={3} /> : null}
 
       {error ? (
-        <ErrorNotice message={describeError(error)} onRetry={refresh} />
+        <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
       ) : null}
 
       {person ? (

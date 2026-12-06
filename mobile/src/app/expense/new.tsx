@@ -20,6 +20,7 @@ import {
   stateFromExpense,
 } from "@/lib/expense-editor-state"
 import { DEFAULT_CURRENCY } from "@/lib/money"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 const single = (value: string | string[] | undefined): string | null => {
   if (typeof value === "string") {
@@ -43,11 +44,15 @@ export default function NewExpenseScreen() {
   const duplicateOfId = single(params.duplicateOf)
   const [today] = useState(() => todayISO())
 
-  const meQuery = useGetV1Me()
-  const groupsQuery = useGetV1Groups({ include_archived: true })
-  const categoriesQuery = useGetV1Categories()
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const groupsQuery = useGetV1Groups(
+    { include_archived: true },
+    { query: { subscribed } }
+  )
+  const categoriesQuery = useGetV1Categories({ query: { subscribed } })
   const duplicateQuery = useGetV1ExpensesByExpenseId(duplicateOfId ?? "", {
-    query: { enabled: duplicateOfId !== null },
+    query: { enabled: duplicateOfId !== null, subscribed },
   })
 
   const meBody = successData(meQuery.data?.data)

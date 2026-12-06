@@ -17,11 +17,14 @@ import type { ScheduleBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { scheduleTitle } from "@/lib/settings-recurring"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function RecurringScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const recurringQuery = useGetV1Recurring()
+  const subscribed = useScreenSubscribed()
+  const recurringQuery = useGetV1Recurring({ query: { subscribed } })
   const stopSchedule = useDeleteV1RecurringByScheduleId()
   const [message, setMessage] = useState<string | null>(null)
 
@@ -65,11 +68,10 @@ export default function RecurringScreen() {
     )
   }
 
+  const { onRefresh, refreshing } = usePullToRefresh([recurringQuery.refetch])
+
   return (
-    <Screen
-      onRefresh={() => void recurringQuery.refetch()}
-      refreshing={recurringQuery.isFetching}
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader onBack={goBack} title="Recurring" />
 
       {message ? (
@@ -83,7 +85,7 @@ export default function RecurringScreen() {
       {!recurringQuery.isLoading && recurringQuery.error ? (
         <ErrorNotice
           message={describeError(recurringQuery.error)}
-          onRetry={() => void recurringQuery.refetch()}
+          onRetry={onRefresh}
         />
       ) : null}
 

@@ -7,6 +7,7 @@ app remembers the address. It covers the same product as the web app in `web/`.
 - Expo SDK 58 (React Native 0.88) with Expo Router and TypeScript
 - TanStack Query for data
 - Orval generates the typed API client from `../api/openapi/openapi.json`
+- `expo-network` reports the online state the queries refetch on
 - Money is integer minor units plus an ISO 4217 currency code, never a float
 
 ## Features
@@ -550,6 +551,24 @@ Nothing carries a name, an email address, an amount, a note or a receipt.
 `src/api/mutator.ts` adds the origin and bearer token from the session store,
 renews a local-bypass session from an `Authorization` response header, and
 clears the session on a 401. Do not edit the generated files.
+
+## Data freshness and pull to refresh
+
+`src/api/query-environment.ts` tells TanStack Query what only a phone knows: `onlineManager`
+follows `expo-network` and `focusManager` follows the `AppState` "change" event, so
+reconnecting or coming back to the app refetches what went stale
+([React Native guide](https://tanstack.com/query/latest/docs/framework/react/react-native)).
+It starts once, from the root layout.
+
+Every query a screen starts passes `subscribed: useScreenSubscribed()`, so a hidden screen keeps
+its data but stops fetching, and subscribing again when the screen is in front refetches it when
+stale. Queries in a navigator layout (the tab bar's unread count) and queries outside a navigator
+screen (the root layout's session bootstrap) keep their options.
+
+A pull to refresh runs through `usePullToRefresh` (`src/lib/use-pull-to-refresh.ts`): the spinner
+appears only for a pull, never for a background refetch, and when the refetches settle on a hidden
+screen it stays up until the screen is in front again, because iOS ignores a stop it receives
+while the native control is off screen.
 
 ## Layout
 

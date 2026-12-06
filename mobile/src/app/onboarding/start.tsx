@@ -15,6 +15,7 @@ import {
   introSkip,
   type OnboardingChoice,
 } from "@/lib/onboarding"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useFinishOnboarding } from "@/session/onboarding"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -47,7 +48,8 @@ const CHOICES: readonly {
 
 export default function StartScreen() {
   const { colors } = useTheme()
-  const meQuery = useGetV1Me()
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
   const me = successData(meQuery.data?.data)
   const finish = useFinishOnboarding()
   const target = useTarget()

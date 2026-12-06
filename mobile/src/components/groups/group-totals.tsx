@@ -19,6 +19,7 @@ import {
   type TotalsPreset,
   totalsRange,
 } from "@/lib/group-totals"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 import { Segmented } from "./segmented"
 
@@ -46,9 +47,15 @@ export function GroupTotals({
     [preset]
   )
 
-  const insightsQuery = useGetV1Insights({ group_id: groupId, ...range })
-  const totalsQuery = useGetV1GroupsByGroupIdTotals(groupId, range)
-  const categoriesQuery = useGetV1Categories()
+  const subscribed = useScreenSubscribed()
+  const insightsQuery = useGetV1Insights(
+    { group_id: groupId, ...range },
+    { query: { subscribed } }
+  )
+  const totalsQuery = useGetV1GroupsByGroupIdTotals(groupId, range, {
+    query: { subscribed },
+  })
+  const categoriesQuery = useGetV1Categories({ query: { subscribed } })
 
   const insights = successData(insightsQuery.data?.data)
   const totals = successData(totalsQuery.data?.data)?.totals ?? []

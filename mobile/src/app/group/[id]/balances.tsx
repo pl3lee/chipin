@@ -19,28 +19,33 @@ import { successData } from "@/lib/api-response"
 import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
 import { isNotFoundError } from "@/lib/group-error"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function GroupBalancesScreen() {
   const router = useRouter()
   const params = useLocalSearchParams<{ id: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
 
-  const meQuery = useGetV1Me()
-  const groupQuery = useGetV1GroupsByGroupId(groupId)
-  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId)
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const groupQuery = useGetV1GroupsByGroupId(groupId, {
+    query: { subscribed },
+  })
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
+    query: { subscribed },
+  })
 
   const me = successData(meQuery.data?.data)
   const group = successData(groupQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
   const error = groupQuery.error ?? balancesQuery.error ?? meQuery.error
 
-  const refresh = () => {
-    void Promise.all([
-      groupQuery.refetch(),
-      balancesQuery.refetch(),
-      meQuery.refetch(),
-    ])
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([
+    groupQuery.refetch,
+    balancesQuery.refetch,
+    meQuery.refetch,
+  ])
 
   const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const canConvert =
@@ -51,10 +56,7 @@ export default function GroupBalancesScreen() {
     )
 
   return (
-    <Screen
-      onRefresh={refresh}
-      refreshing={groupQuery.isFetching || balancesQuery.isFetching}
-    >
+    <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader
         onBack={() => router.back()}
         subtitle={group?.name}
@@ -64,7 +66,7 @@ export default function GroupBalancesScreen() {
       {isLoading ? <SkeletonList rows={3} /> : null}
 
       {error && !isNotFoundError(error) ? (
-        <ErrorNotice message={describeError(error)} onRetry={refresh} />
+        <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
       ) : null}
 
       {!isLoading && !group ? (

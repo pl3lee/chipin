@@ -45,6 +45,8 @@ import type { CommentBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { createdViaAgent } from "@/lib/expense-detail"
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
 
 export default function ExpenseDetailScreen() {
@@ -56,11 +58,18 @@ export default function ExpenseDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>()
   const expenseId = typeof params.id === "string" ? params.id : ""
 
-  const meQuery = useGetV1Me()
-  const expenseQuery = useGetV1ExpensesByExpenseId(expenseId)
-  const commentsQuery = useGetV1ExpensesByExpenseIdComments(expenseId)
-  const historyQuery = useGetV1ExpensesByExpenseIdHistory(expenseId)
-  const recurringQuery = useGetV1Recurring()
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const expenseQuery = useGetV1ExpensesByExpenseId(expenseId, {
+    query: { subscribed },
+  })
+  const commentsQuery = useGetV1ExpensesByExpenseIdComments(expenseId, {
+    query: { subscribed },
+  })
+  const historyQuery = useGetV1ExpensesByExpenseIdHistory(expenseId, {
+    query: { subscribed },
+  })
+  const recurringQuery = useGetV1Recurring({ query: { subscribed } })
 
   const addComment = usePostV1ExpensesByExpenseIdComments()
   const removeComment = useDeleteV1ExpensesByExpenseIdCommentsByCommentId()
@@ -69,7 +78,6 @@ export default function ExpenseDetailScreen() {
   const stopRecurring = useDeleteV1RecurringByScheduleId()
 
   const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
-  const [refreshing, setRefreshing] = useState(false)
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
@@ -83,20 +91,13 @@ export default function ExpenseDetailScreen() {
   const error = expenseQuery.error ?? meQuery.error
   const loading = expenseQuery.isLoading || meQuery.isLoading
 
-  const refresh = async () => {
-    setRefreshing(true)
-    try {
-      await Promise.all([
-        expenseQuery.refetch(),
-        commentsQuery.refetch(),
-        historyQuery.refetch(),
-        recurringQuery.refetch(),
-        meQuery.refetch(),
-      ])
-    } finally {
-      setRefreshing(false)
-    }
-  }
+  const { onRefresh, refreshing } = usePullToRefresh([
+    expenseQuery.refetch,
+    commentsQuery.refetch,
+    historyQuery.refetch,
+    recurringQuery.refetch,
+    meQuery.refetch,
+  ])
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -278,7 +279,7 @@ export default function ExpenseDetailScreen() {
           refreshControl={
             <RefreshControl
               colors={[colors.accent]}
-              onRefresh={() => void refresh()}
+              onRefresh={onRefresh}
               refreshing={refreshing}
               tintColor={colors.accent}
             />
@@ -287,10 +288,7 @@ export default function ExpenseDetailScreen() {
           {loading ? <SkeletonList rows={2} /> : null}
 
           {!loading && !expense && error ? (
-            <ErrorNotice
-              message={describeError(error)}
-              onRetry={() => void refresh()}
-            />
+            <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
           ) : null}
 
           {!loading && !expense && !error ? (
