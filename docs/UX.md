@@ -269,7 +269,18 @@ common case and nothing else until asked.
 2. **Description** with the guessed category icon at its left (clickable to change). No
    "guessing …" helper line.
 3. **Amount** with a compact currency select. Arithmetic still works; the evaluated result
-   appears inside the field's right edge only when the text is an expression. No hint line.
+   appears inside the field's right edge only when the text is an expression. The only line
+   under it is the **rate hint**: "≈ CA$108.40 at today's rate", muted, the amount in mono. Its
+   target currency is the group's default currency for a group expense and my default currency
+   otherwise. It shows only when the expense currency differs from the target, the amount
+   evaluates to more than zero, the expense is not itemized, and today's rate is known; while the
+   rates load or when they fail, nothing shows and nothing blocks saving. The rate is the target's
+   quote in `GET /v1/fx/rates?base=<expense currency>`; the amount is converted with exact decimal
+   arithmetic and rounded half away from zero to the target's minor unit. Tapping the hint (a
+   button, label "Use CA$108.40 at today's rate") switches the currency to the target and sets the
+   amount to that figure, exactly as if the person had picked the currency and typed it; the hint
+   then hides. The person can still correct it to their bank's amount. Saved expenses keep
+   showing their `converted` figure in my default currency, as before.
 4. One sentence: "Paid by **you**, split **equally**." Tapping a bold word opens its panel
    inline (same panels as before). The group's default split still prefills.
 5. One row: date chips (**Today**, Yesterday, pick a date) and a **More** toggle. The picker chip
