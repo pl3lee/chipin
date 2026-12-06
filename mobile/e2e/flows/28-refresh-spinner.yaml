@@ -43,11 +43,46 @@ tags: [refresh]
     optional: true
 - takeScreenshot: settings-after-profile
 
-- runFlow:
-    file: ../subflows/open-group.yaml
-    env:
-      NAME: "Lisbon trip"
-      VALUE: "€127[.]73"
+- swipe:
+    start: "50%,30%"
+    end: "50%,80%"
+- tapOn:
+    point: "70%,95%"
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 5000
+    optional: true
+- tapOn:
+    point: "90%,95%"
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 3000
+    optional: true
+- takeScreenshot: settings-after-pull-and-switch
+
+- pressKey: home
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 20000
+    optional: true
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 3000
+    optional: true
+- takeScreenshot: settings-after-background
+
+- tapOn:
+    point: "30%,95%"
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 30000
+- tapOn: "(.*, )?Lisbon trip(, .*)?"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 30000
+- waitForAnimationToEnd
 - tapOn: "More group actions"
 - tapOn: "Share invite link"
 - extendedWaitUntil:
