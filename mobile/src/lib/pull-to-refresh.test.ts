@@ -43,36 +43,24 @@ describe("needsRemountOnReturn", () => {
   const blurAt = 1_000_000
 
   it("remounts when the screen blurred while the pull was running", () => {
-    expect(needsRemountOnReturn(reduce([{ type: "pull" }]), null, blurAt)).toBe(
-      true
-    )
+    expect(needsRemountOnReturn(true, null, blurAt)).toBe(true)
   })
 
   it("remounts when the pull settled 300ms before the blur", () => {
-    expect(
-      needsRemountOnReturn(initialPullToRefreshState, blurAt - 300, blurAt)
-    ).toBe(true)
+    expect(needsRemountOnReturn(false, blurAt - 300, blurAt)).toBe(true)
   })
 
   it("keeps the scroll view when the pull settled 2000ms before the blur", () => {
-    expect(
-      needsRemountOnReturn(initialPullToRefreshState, blurAt - 2000, blurAt)
-    ).toBe(false)
+    expect(needsRemountOnReturn(false, blurAt - 2000, blurAt)).toBe(false)
   })
 
   it("keeps the scroll view when the screen never pulled", () => {
-    expect(needsRemountOnReturn(initialPullToRefreshState, null, blurAt)).toBe(
-      false
-    )
+    expect(needsRemountOnReturn(false, null, blurAt)).toBe(false)
   })
 
   it("counts the threshold itself as long enough ago", () => {
     expect(
-      needsRemountOnReturn(
-        initialPullToRefreshState,
-        blurAt - PULL_SETTLE_REMOUNT_MS,
-        blurAt
-      )
+      needsRemountOnReturn(false, blurAt - PULL_SETTLE_REMOUNT_MS, blurAt)
     ).toBe(false)
   })
 })

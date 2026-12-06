@@ -40,17 +40,13 @@ export function usePullToRefresh(
   const [scrollKey, setScrollKey] = useState(0)
   const mounted = useRef(true)
   const refetches = useRef(refetchQueries)
-  const latestState = useRef(state)
+  const runningPulls = useRef(0)
   const settledAt = useRef<number | null>(null)
   const remountOnReturn = useRef(false)
 
   useEffect(() => {
     refetches.current = refetchQueries
   }, [refetchQueries])
-
-  useEffect(() => {
-    latestState.current = state
-  }, [state])
 
   useEffect(() => {
     mounted.current = true
@@ -63,12 +59,13 @@ export function usePullToRefresh(
     useCallback(() => {
       if (remountOnReturn.current) {
         remountOnReturn.current = false
+        settledAt.current = null
         setScrollKey((key) => key + 1)
       }
 
       return () => {
         remountOnReturn.current = needsRemountOnReturn(
-          latestState.current,
+          runningPulls.current > 0,
           settledAt.current,
           Date.now()
         )
@@ -77,9 +74,11 @@ export function usePullToRefresh(
   )
 
   const onRefresh = useCallback(() => {
+    runningPulls.current += 1
     dispatch({ type: "pull" })
     void runRefetches(refetches.current, () => {
       if (mounted.current) {
+        runningPulls.current = Math.max(runningPulls.current - 1, 0)
         settledAt.current = Date.now()
         dispatch({ type: "settled" })
       }

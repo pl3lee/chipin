@@ -37,11 +37,11 @@ export const PULL_SETTLE_REMOUNT_MS = 1000
  * (https://github.com/facebook/react-native/blob/v0.88.1/packages/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTPullToRefreshViewComponentView.mm).
  */
 export const needsRemountOnReturn = (
-  state: PullToRefreshState,
+  refreshing: boolean,
   settledAt: number | null,
   blurAt: number
 ): boolean =>
-  isRefreshing(state) ||
+  refreshing ||
   (settledAt !== null && blurAt - settledAt < PULL_SETTLE_REMOUNT_MS)
 
 /** Runs a pull's refetches together; a failed one still ends the pull. */
