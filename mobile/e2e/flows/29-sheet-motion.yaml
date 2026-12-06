@@ -3,11 +3,16 @@ name: Sheet motion recording (temporary proof, fails on purpose to upload artifa
 tags: [groups]
 ---
 - runFlow: ../subflows/boot.yaml
-- runFlow:
-    file: ../subflows/open-group.yaml
-    env:
-      NAME: "Lisbon trip"
-      VALUE: "€127[.]73"
+- tapOn:
+    point: "30%,95%"
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 45000
+- tapOn: "Lisbon trip.*"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 30000
+- waitForAnimationToEnd
 - startRecording: group-menu
 - tapOn: "More group actions"
 - waitForAnimationToEnd:
@@ -18,16 +23,12 @@ tags: [groups]
     timeout: 1500
 - stopRecording
 - runFlow: ../subflows/back.yaml
-- tapOn: "([\\uE000-\\uF8FF], Friends(, .*)?|Friends, tab.*)"
+- tapOn:
+    point: "50%,95%"
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 45000
-- runFlow:
-    file: ../subflows/open-row.yaml
-    env:
-      ROW: "friend-row"
-      NAME: "Alex Chen"
-      VALUE: "€127[.]73"
+- tapOn: "Alex Chen.*"
 - extendedWaitUntil:
     visible: "More actions"
     timeout: 20000
