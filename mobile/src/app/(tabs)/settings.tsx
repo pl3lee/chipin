@@ -60,10 +60,10 @@ export default function SettingsScreen() {
     ])
   }
 
-  const { onRefresh, refreshing } = usePullToRefresh([meQuery.refetch])
+  const refresh = usePullToRefresh([meQuery.refetch])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader title="Settings" />
 
       {meQuery.isLoading ? <SkeletonList rows={1} /> : null}
@@ -90,7 +90,7 @@ export default function SettingsScreen() {
       {meQuery.error ? (
         <ErrorNotice
           message={describeError(meQuery.error)}
-          onRetry={onRefresh}
+          onRetry={refresh.onRefresh}
         />
       ) : null}
 

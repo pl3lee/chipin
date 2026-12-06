@@ -154,13 +154,10 @@ export default function GroupsScreen() {
   const netFor = (groupId: string) =>
     outstandingBalances(lineFor(groupId)?.balances)
 
-  const { onRefresh, refreshing } = usePullToRefresh([
-    groupsQuery.refetch,
-    balancesQuery.refetch,
-  ])
+  const refresh = usePullToRefresh([groupsQuery.refetch, balancesQuery.refetch])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader title="Groups" />
 
       <View
@@ -184,7 +181,10 @@ export default function GroupsScreen() {
       ) : null}
 
       {error ? (
-        <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
+        <ErrorNotice
+          message={describeError(error)}
+          onRetry={refresh.onRefresh}
+        />
       ) : null}
 
       {!groupsQuery.isLoading && !error && groups.length === 0 ? (

@@ -102,7 +102,7 @@ export default function ActivityScreen() {
     }, [markRead, queryClient, unreadKey])
   )
 
-  const { onRefresh, refreshing } = usePullToRefresh([
+  const refresh = usePullToRefresh([
     activityQuery.refetch,
     meQuery.refetch,
     unreadQuery.refetch,
@@ -174,7 +174,10 @@ export default function ActivityScreen() {
           activityQuery.isLoading || meQuery.isLoading ? (
             <SkeletonList rows={4} />
           ) : error ? (
-            <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
+            <ErrorNotice
+              message={describeError(error)}
+              onRetry={refresh.onRefresh}
+            />
           ) : (
             <EmptyState
               actionLabel="Add an expense"
@@ -248,8 +251,9 @@ export default function ActivityScreen() {
         refreshControl={
           <RefreshControl
             colors={[colors.accent]}
-            onRefresh={onRefresh}
-            refreshing={refreshing}
+            key={refresh.controlKey}
+            onRefresh={refresh.onRefresh}
+            refreshing={refresh.refreshing}
             tintColor={colors.accent}
           />
         }

@@ -68,10 +68,10 @@ export default function RecurringScreen() {
     )
   }
 
-  const { onRefresh, refreshing } = usePullToRefresh([recurringQuery.refetch])
+  const refresh = usePullToRefresh([recurringQuery.refetch])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader onBack={goBack} title="Recurring" />
 
       {message ? (
@@ -85,7 +85,7 @@ export default function RecurringScreen() {
       {!recurringQuery.isLoading && recurringQuery.error ? (
         <ErrorNotice
           message={describeError(recurringQuery.error)}
-          onRetry={onRefresh}
+          onRetry={refresh.onRefresh}
         />
       ) : null}
 

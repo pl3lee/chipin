@@ -62,10 +62,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
     router.replace("/(tabs)")
   }
 
-  const { onRefresh, refreshing } = usePullToRefresh([
-    conversionQuery.refetch,
-    meQuery.refetch,
-  ])
+  const refresh = usePullToRefresh([conversionQuery.refetch, meQuery.refetch])
 
   const undo = async () => {
     try {
@@ -97,7 +94,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
   }
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader
         onBack={close}
         subtitle={scope ?? undefined}
@@ -109,7 +106,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
       {!conversionQuery.isLoading && conversionQuery.error ? (
         <ErrorNotice
           message={describeError(conversionQuery.error)}
-          onRetry={onRefresh}
+          onRetry={refresh.onRefresh}
         />
       ) : null}
 

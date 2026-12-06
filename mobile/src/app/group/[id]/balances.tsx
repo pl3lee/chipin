@@ -41,7 +41,7 @@ export default function GroupBalancesScreen() {
   const balances = successData(balancesQuery.data?.data)
   const error = groupQuery.error ?? balancesQuery.error ?? meQuery.error
 
-  const { onRefresh, refreshing } = usePullToRefresh([
+  const refresh = usePullToRefresh([
     groupQuery.refetch,
     balancesQuery.refetch,
     meQuery.refetch,
@@ -56,7 +56,7 @@ export default function GroupBalancesScreen() {
     )
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader
         onBack={() => router.back()}
         subtitle={group?.name}
@@ -66,7 +66,10 @@ export default function GroupBalancesScreen() {
       {isLoading ? <SkeletonList rows={3} /> : null}
 
       {error && !isNotFoundError(error) ? (
-        <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
+        <ErrorNotice
+          message={describeError(error)}
+          onRetry={refresh.onRefresh}
+        />
       ) : null}
 
       {!isLoading && !group ? (

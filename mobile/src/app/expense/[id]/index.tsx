@@ -91,7 +91,7 @@ export default function ExpenseDetailScreen() {
   const error = expenseQuery.error ?? meQuery.error
   const loading = expenseQuery.isLoading || meQuery.isLoading
 
-  const { onRefresh, refreshing } = usePullToRefresh([
+  const refresh = usePullToRefresh([
     expenseQuery.refetch,
     commentsQuery.refetch,
     historyQuery.refetch,
@@ -279,8 +279,9 @@ export default function ExpenseDetailScreen() {
           refreshControl={
             <RefreshControl
               colors={[colors.accent]}
-              onRefresh={onRefresh}
-              refreshing={refreshing}
+              key={refresh.controlKey}
+              onRefresh={refresh.onRefresh}
+              refreshing={refresh.refreshing}
               tintColor={colors.accent}
             />
           }
@@ -288,7 +289,10 @@ export default function ExpenseDetailScreen() {
           {loading ? <SkeletonList rows={2} /> : null}
 
           {!loading && !expense && error ? (
-            <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
+            <ErrorNotice
+              message={describeError(error)}
+              onRetry={refresh.onRefresh}
+            />
           ) : null}
 
           {!loading && !expense && !error ? (

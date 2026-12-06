@@ -33,10 +33,10 @@ export default function ImportExportScreen() {
     router.replace("/(tabs)/settings")
   }
 
-  const { onRefresh, refreshing } = usePullToRefresh([groupsQuery.refetch])
+  const refresh = usePullToRefresh([groupsQuery.refetch])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader onBack={goBack} title="Import & export" />
 
       {groupsQuery.isLoading ? <SkeletonList rows={2} /> : null}
@@ -44,7 +44,7 @@ export default function ImportExportScreen() {
       {!groupsQuery.isLoading && groupsQuery.error ? (
         <ErrorNotice
           message={describeError(groupsQuery.error)}
-          onRetry={onRefresh}
+          onRetry={refresh.onRefresh}
         />
       ) : null}
 

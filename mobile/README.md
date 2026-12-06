@@ -570,6 +570,11 @@ appears only for a pull, never for a background refetch, and when the refetches 
 screen it stays up until the screen is in front again, because iOS ignores a stop it receives
 while the native control is off screen.
 
+The hook also counts the screen's focus gains in `controlKey`, which every `RefreshControl` takes as
+its `key`, so a screen that comes back in front gets a new native control. A control can be
+mid-animation when its screen leaves the window and never receives the prop that would end it;
+mounting a fresh one detaches the old control, which stops its animation.
+
 ## Sheets and native presentations
 
 iOS presents one view controller at a time, so a second native presentation — an alert, the share

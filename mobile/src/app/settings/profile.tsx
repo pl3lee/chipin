@@ -26,10 +26,10 @@ export default function ProfileScreen() {
     router.replace("/(tabs)/settings")
   }
 
-  const { onRefresh, refreshing } = usePullToRefresh([meQuery.refetch])
+  const refresh = usePullToRefresh([meQuery.refetch])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader onBack={goBack} title="Profile" />
 
       {meQuery.isLoading ? <SkeletonList rows={2} /> : null}
@@ -37,7 +37,7 @@ export default function ProfileScreen() {
       {!meQuery.isLoading && meQuery.error ? (
         <ErrorNotice
           message={describeError(meQuery.error)}
-          onRetry={onRefresh}
+          onRetry={refresh.onRefresh}
         />
       ) : null}
 

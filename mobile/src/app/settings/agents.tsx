@@ -57,10 +57,10 @@ export default function AgentsScreen() {
     setApproving(true)
   }
 
-  const { onRefresh, refreshing } = usePullToRefresh([connectionsQuery.refetch])
+  const refresh = usePullToRefresh([connectionsQuery.refetch])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader onBack={goBack} title="Agents" />
 
       {origin === "" ? null : <McpSection origin={origin} />}
@@ -81,7 +81,7 @@ export default function AgentsScreen() {
         connections={connections}
         error={connectionsQuery.error}
         isLoading={connectionsQuery.isLoading}
-        onRetry={onRefresh}
+        onRetry={refresh.onRefresh}
       />
 
       <ApproveDeviceSheet

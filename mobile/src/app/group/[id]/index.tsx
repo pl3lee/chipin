@@ -114,7 +114,7 @@ export default function GroupDetailScreen() {
     expensesQuery.error ??
     meQuery.error
 
-  const { onRefresh, refreshing } = usePullToRefresh([
+  const refresh = usePullToRefresh([
     groupQuery.refetch,
     balancesQuery.refetch,
     expensesQuery.refetch,
@@ -286,7 +286,10 @@ export default function GroupDetailScreen() {
             {isLoading ? <SkeletonList rows={3} /> : null}
 
             {error && !isNotFoundError(error) ? (
-              <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
+              <ErrorNotice
+                message={describeError(error)}
+                onRetry={refresh.onRefresh}
+              />
             ) : null}
 
             {!isLoading && !group ? (
@@ -367,8 +370,9 @@ export default function GroupDetailScreen() {
         refreshControl={
           <RefreshControl
             colors={[colors.accent]}
-            onRefresh={onRefresh}
-            refreshing={refreshing}
+            key={refresh.controlKey}
+            onRefresh={refresh.onRefresh}
+            refreshing={refresh.refreshing}
             tintColor={colors.accent}
           />
         }

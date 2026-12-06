@@ -37,13 +37,13 @@ export default function FriendsScreen() {
   )
   const error = friendsQuery.error
 
-  const { onRefresh, refreshing } = usePullToRefresh([
+  const refresh = usePullToRefresh([
     friendsQuery.refetch,
     balancesQuery.refetch,
   ])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader
         right={
           <HeaderAction
@@ -58,7 +58,10 @@ export default function FriendsScreen() {
       {friendsQuery.isLoading ? <SkeletonList rows={3} /> : null}
 
       {error ? (
-        <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
+        <ErrorNotice
+          message={describeError(error)}
+          onRetry={refresh.onRefresh}
+        />
       ) : null}
 
       {!friendsQuery.isLoading && !error && friends.length === 0 ? (

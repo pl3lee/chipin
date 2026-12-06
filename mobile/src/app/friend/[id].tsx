@@ -77,7 +77,7 @@ export default function FriendScreen() {
     router.replace("/(tabs)/friends")
   }
 
-  const { onRefresh, refreshing } = usePullToRefresh([
+  const refresh = usePullToRefresh([
     balanceQuery.refetch,
     expensesQuery.refetch,
     meQuery.refetch,
@@ -156,7 +156,7 @@ export default function FriendScreen() {
   const settled = claims.length === 0
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader
         onBack={close}
         right={
@@ -188,7 +188,10 @@ export default function FriendScreen() {
       {balanceQuery.isLoading ? <SkeletonList rows={3} /> : null}
 
       {error ? (
-        <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
+        <ErrorNotice
+          message={describeError(error)}
+          onRetry={refresh.onRefresh}
+        />
       ) : null}
 
       {person ? (

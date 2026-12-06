@@ -234,10 +234,10 @@ export default function SignInMethodsScreen() {
     )
   }
 
-  const { onRefresh, refreshing } = usePullToRefresh([methodsQuery.refetch])
+  const refresh = usePullToRefresh([methodsQuery.refetch])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader onBack={goBack} title="Sign-in methods" />
 
       {message ? <AppText variant="small">{message}</AppText> : null}
@@ -252,7 +252,7 @@ export default function SignInMethodsScreen() {
       {!methodsQuery.isLoading && methodsQuery.error ? (
         <ErrorNotice
           message={describeError(methodsQuery.error)}
-          onRetry={onRefresh}
+          onRetry={refresh.onRefresh}
         />
       ) : null}
 

@@ -145,7 +145,7 @@ export default function ExpensesSearchScreen() {
     }
   }
 
-  const { onRefresh, refreshing } = usePullToRefresh([expensesQuery.refetch])
+  const refresh = usePullToRefresh([expensesQuery.refetch])
 
   const exportCsv = async () => {
     if (!session.origin) {
@@ -248,9 +248,10 @@ export default function ExpensesSearchScreen() {
               void expensesQuery.fetchNextPage()
             }
           }}
-          onRefresh={onRefresh}
-          onRetry={onRefresh}
-          refreshing={refreshing}
+          controlKey={refresh.controlKey}
+          onRefresh={refresh.onRefresh}
+          onRetry={refresh.onRefresh}
+          refreshing={refresh.refreshing}
           showFilteredEmpty={hasExpenseFilters(filters)}
         />
 

@@ -78,7 +78,7 @@ export function SettleUpView({
   const paymentQuery = useGetV1ExpensesByExpenseId(paymentId ?? "", {
     query: { enabled: paymentId !== null, subscribed },
   })
-  const { onRefresh, refreshing } = usePullToRefresh([paymentQuery.refetch])
+  const refresh = usePullToRefresh([paymentQuery.refetch])
   const payment =
     paymentId === null ? null : successData(paymentQuery.data?.data)
 
@@ -106,13 +106,13 @@ export function SettleUpView({
   }
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader onBack={onClose} title="Edit payment" />
       {paymentQuery.isLoading ? <SkeletonList rows={2} /> : null}
       {!paymentQuery.isLoading && paymentQuery.error ? (
         <ErrorNotice
           message={describeError(paymentQuery.error)}
-          onRetry={onRefresh}
+          onRetry={refresh.onRefresh}
         />
       ) : null}
       {!paymentQuery.isLoading && !paymentQuery.error ? (
@@ -219,7 +219,7 @@ function SettleUpForm({
     friendsQuery.error ??
     groupsQuery.error
 
-  const { onRefresh, refreshing } = usePullToRefresh([
+  const refresh = usePullToRefresh([
     suggestionsQuery.refetch,
     meQuery.refetch,
     friendsQuery.refetch,
@@ -290,7 +290,7 @@ function SettleUpForm({
   const dateValue = parseISODate(date) ?? new Date()
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing} scrollRef={scrollRef}>
+    <Screen refresh={refresh} scrollRef={scrollRef}>
       <ScreenHeader
         onBack={onClose}
         subtitle={contextGroup?.name}
@@ -298,7 +298,10 @@ function SettleUpForm({
       />
 
       {loadError ? (
-        <ErrorNotice message={describeError(loadError)} onRetry={onRefresh} />
+        <ErrorNotice
+          message={describeError(loadError)}
+          onRetry={refresh.onRefresh}
+        />
       ) : null}
 
       {payment === null && suggestionsQuery.isLoading ? (

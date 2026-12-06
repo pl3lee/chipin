@@ -18,7 +18,7 @@ export default function ConversionFromExpenseScreen() {
   const expenseQuery = useGetV1ExpensesByExpenseId(expenseId, {
     query: { subscribed },
   })
-  const { onRefresh, refreshing } = usePullToRefresh([expenseQuery.refetch])
+  const refresh = usePullToRefresh([expenseQuery.refetch])
   const expense = successData(expenseQuery.data?.data)
 
   if (expense?.conversion_id) {
@@ -26,7 +26,7 @@ export default function ConversionFromExpenseScreen() {
   }
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       {expenseQuery.isLoading ? <SkeletonList rows={3} /> : null}
       {!expenseQuery.isLoading && expenseQuery.error ? (
         <ErrorNotice message={describeError(expenseQuery.error)} />

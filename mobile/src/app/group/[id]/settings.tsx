@@ -36,13 +36,10 @@ export default function GroupSettingsScreen() {
   const group = successData(groupQuery.data?.data)
   const error = groupQuery.error ?? meQuery.error
 
-  const { onRefresh, refreshing } = usePullToRefresh([
-    groupQuery.refetch,
-    meQuery.refetch,
-  ])
+  const refresh = usePullToRefresh([groupQuery.refetch, meQuery.refetch])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader
         onBack={() => router.back()}
         subtitle={group?.name}
@@ -52,7 +49,10 @@ export default function GroupSettingsScreen() {
       {groupQuery.isLoading ? <SkeletonList rows={3} /> : null}
 
       {error && !isNotFoundError(error) ? (
-        <ErrorNotice message={describeError(error)} onRetry={onRefresh} />
+        <ErrorNotice
+          message={describeError(error)}
+          onRetry={refresh.onRefresh}
+        />
       ) : null}
 
       {!groupQuery.isLoading && !group ? (

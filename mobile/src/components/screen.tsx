@@ -4,6 +4,7 @@ import { RefreshControl, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { useKeyboardHeight } from "@/components/keyboard"
+import type { PullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useTheme } from "@/theme/use-theme"
 
 // Long-form screens keep a readable measure on tablets instead of stretching a
@@ -29,14 +30,12 @@ export function ContentColumn({
 export function Screen({
   children,
   contentStyle,
-  onRefresh,
-  refreshing = false,
+  refresh,
   scrollRef,
 }: {
   children: ReactNode
   contentStyle?: StyleProp<ViewStyle>
-  onRefresh?: () => void
-  refreshing?: boolean
+  refresh?: PullToRefresh
   // A form can pass its own scroll handle to bring a focused field into view.
   scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>
 }) {
@@ -58,11 +57,12 @@ export function Screen({
           ref={scrollRef}
           style={{ flex: 1 }}
           refreshControl={
-            onRefresh ? (
+            refresh ? (
               <RefreshControl
                 colors={[colors.accent]}
-                onRefresh={onRefresh}
-                refreshing={refreshing}
+                key={refresh.controlKey}
+                onRefresh={refresh.onRefresh}
+                refreshing={refresh.refreshing}
                 tintColor={colors.accent}
               />
             ) : undefined

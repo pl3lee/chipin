@@ -275,7 +275,7 @@ export default function HomeScreen() {
     balancesQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
   const firstRun = groups.length === 0 && friends.length === 0
 
-  const { onRefresh, refreshing } = usePullToRefresh([
+  const refresh = usePullToRefresh([
     balancesQuery.refetch,
     settleUpQuery.refetch,
     groupsQuery.refetch,
@@ -283,7 +283,7 @@ export default function HomeScreen() {
   ])
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen refresh={refresh}>
       <ScreenHeader
         right={
           <View style={{ flexDirection: "row", gap: 4 }}>
@@ -307,7 +307,7 @@ export default function HomeScreen() {
       {balancesQuery.error ? (
         <ErrorNotice
           message={describeError(balancesQuery.error)}
-          onRetry={onRefresh}
+          onRetry={refresh.onRefresh}
         />
       ) : null}
 

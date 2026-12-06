@@ -17,6 +17,7 @@ import { groupExpensesByMonth } from "@/lib/expense-search"
 import { useTheme } from "@/theme/use-theme"
 
 export function ExpenseSearchList({
+  controlKey,
   error,
   expenses,
   fetchingNext,
@@ -30,6 +31,7 @@ export function ExpenseSearchList({
   refreshing,
   showFilteredEmpty,
 }: {
+  controlKey: number
   error: Error | null
   expenses: readonly Expense[]
   fetchingNext: boolean
@@ -112,6 +114,7 @@ export function ExpenseSearchList({
       refreshControl={
         <RefreshControl
           colors={[colors.accent]}
+          key={controlKey}
           onRefresh={onRefresh}
           refreshing={refreshing}
           tintColor={colors.accent}

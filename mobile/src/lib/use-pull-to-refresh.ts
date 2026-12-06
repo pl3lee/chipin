@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router"
-import { useCallback, useEffect, useReducer, useRef } from "react"
+import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 
 import {
   initialPullToRefreshState,
@@ -9,14 +9,20 @@ import {
   runRefetches,
 } from "./pull-to-refresh"
 
-export function usePullToRefresh(refetchQueries: readonly Refetch[]): {
+export type PullToRefresh = {
+  controlKey: number
   onRefresh: () => void
   refreshing: boolean
-} {
+}
+
+export function usePullToRefresh(
+  refetchQueries: readonly Refetch[]
+): PullToRefresh {
   const [state, dispatch] = useReducer(
     pullToRefreshReducer,
     initialPullToRefreshState
   )
+  const [controlKey, setControlKey] = useState(0)
   const mounted = useRef(true)
   const refetches = useRef(refetchQueries)
 
@@ -34,6 +40,10 @@ export function usePullToRefresh(refetchQueries: readonly Refetch[]): {
   useFocusEffect(
     useCallback(() => {
       dispatch({ focused: true, type: "focusChanged" })
+      // iOS keeps a UIRefreshControl that was mid-animation when its screen left
+      // the window, so a new key remounts it on the way back
+      // (https://github.com/facebook/react-native/blob/v0.88.1/packages/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTPullToRefreshViewComponentView.mm).
+      setControlKey((key) => key + 1)
       return () => dispatch({ focused: false, type: "focusChanged" })
     }, [])
   )
@@ -47,5 +57,5 @@ export function usePullToRefresh(refetchQueries: readonly Refetch[]): {
     })
   }, [])
 
-  return { onRefresh, refreshing: isRefreshing(state) }
+  return { controlKey, onRefresh, refreshing: isRefreshing(state) }
 }
