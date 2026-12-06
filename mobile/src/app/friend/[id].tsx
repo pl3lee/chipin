@@ -1,10 +1,12 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useRef, useState } from "react"
-import { Alert, Platform, Pressable, View } from "react-native"
+import type { ComponentProps } from "react"
+import { useState } from "react"
+import { Alert, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
+import { useSheetAction } from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
@@ -31,7 +33,6 @@ import { describeError } from "@/lib/errors"
 import { friendBalanceClaims, friendBalanceLines } from "@/lib/friend-balance"
 import { DEFAULT_CURRENCY } from "@/lib/money"
 import { shortName } from "@/lib/person"
-import { createSheetPresses } from "@/lib/sheet-presses"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useStackedRows } from "@/theme/layout"
@@ -59,7 +60,6 @@ export default function FriendScreen() {
 
   const [moreOpen, setMoreOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
-  const morePresses = useRef(createSheetPresses(Platform.OS))
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
@@ -188,10 +188,7 @@ export default function FriendScreen() {
       {balanceQuery.isLoading ? <SkeletonList rows={3} /> : null}
 
       {error ? (
-        <ErrorNotice
-          message={describeError(error)}
-          onRetry={refresh.onRefresh}
-        />
+        <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
       ) : null}
 
       {person ? (
@@ -322,150 +319,56 @@ export default function FriendScreen() {
 
       {person ? (
         <>
-          <Sheet
-            onClose={closeMore}
-            onDismiss={morePresses.current.dismissed}
-            title={person.name}
-            visible={moreOpen}
-          >
+          <Sheet onClose={closeMore} title={person.name} visible={moreOpen}>
             {person.is_deleted ? null : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  morePresses.current.press(
-                    () =>
-                      router.push({
-                        pathname: "/expense/new",
-                        params: { friendId: person.id },
-                      }),
-                    closeMore
-                  )
+              <FriendSheetRow
+                icon="add-circle-outline"
+                label={
+                  firstName ? `Add expense with ${firstName}` : "Add expense"
                 }
-                style={({ pressed }) => ({
-                  alignItems: "center",
-                  borderBottomColor: colors.border,
-                  borderBottomWidth: 1,
-                  flexDirection: "row",
-                  gap: 12,
-                  minHeight: 52,
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <Ionicons
-                  color={colors.muted}
-                  name="add-circle-outline"
-                  size={20}
-                />
-                <AppText style={{ flex: 1 }}>
-                  {firstName ? `Add expense with ${firstName}` : "Add expense"}
-                </AppText>
-              </Pressable>
+                onPress={() =>
+                  router.push({
+                    pathname: "/expense/new",
+                    params: { friendId: person.id },
+                  })
+                }
+              />
             )}
             {canConvertDirect ? (
-              <Pressable
-                accessibilityRole="button"
+              <FriendSheetRow
+                icon="swap-horizontal-outline"
+                label="Convert direct balance to one currency"
                 onPress={() =>
-                  morePresses.current.press(
-                    () =>
-                      router.push({
-                        pathname: "/convert",
-                        params: { personId: person.id },
-                      }),
-                    closeMore
-                  )
+                  router.push({
+                    pathname: "/convert",
+                    params: { personId: person.id },
+                  })
                 }
-                style={({ pressed }) => ({
-                  alignItems: "center",
-                  borderBottomColor: colors.border,
-                  borderBottomWidth: 1,
-                  flexDirection: "row",
-                  gap: 12,
-                  minHeight: 52,
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <Ionicons
-                  color={colors.muted}
-                  name="swap-horizontal-outline"
-                  size={20}
-                />
-                <AppText style={{ flex: 1 }}>
-                  Convert direct balance to one currency
-                </AppText>
-              </Pressable>
+              />
             ) : null}
             {person.is_deleted ? null : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: remindMutation.isPending }}
+              <FriendSheetRow
                 disabled={remindMutation.isPending}
-                onPress={() =>
-                  morePresses.current.press(() => void remind(), closeMore)
-                }
-                style={({ pressed }) => ({
-                  alignItems: "center",
-                  borderBottomColor: colors.border,
-                  borderBottomWidth: 1,
-                  flexDirection: "row",
-                  gap: 12,
-                  minHeight: 52,
-                  opacity: remindMutation.isPending ? 0.5 : pressed ? 0.6 : 1,
-                })}
-              >
-                <Ionicons
-                  color={colors.muted}
-                  name="notifications-outline"
-                  size={20}
-                />
-                <AppText style={{ flex: 1 }}>
-                  {remindMutation.isPending ? "Sending..." : "Remind"}
-                </AppText>
-              </Pressable>
+                icon="notifications-outline"
+                label={remindMutation.isPending ? "Sending..." : "Remind"}
+                onPress={() => void remind()}
+              />
             )}
             {person.is_placeholder ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  morePresses.current.press(() => setEditOpen(true), closeMore)
-                }
-                style={({ pressed }) => ({
-                  alignItems: "center",
-                  borderBottomColor: colors.border,
-                  borderBottomWidth: 1,
-                  flexDirection: "row",
-                  gap: 12,
-                  minHeight: 52,
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <Ionicons
-                  color={colors.muted}
-                  name="create-outline"
-                  size={20}
-                />
-                <AppText style={{ flex: 1 }}>Edit details</AppText>
-              </Pressable>
+              <FriendSheetRow
+                icon="create-outline"
+                label="Edit details"
+                onPress={() => setEditOpen(true)}
+              />
             ) : null}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: deleteFriend.isPending }}
+            <FriendSheetRow
+              destructive
               disabled={deleteFriend.isPending}
-              onPress={() =>
-                morePresses.current.press(confirmRemove, closeMore)
-              }
-              style={({ pressed }) => ({
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 12,
-                minHeight: 52,
-                opacity: deleteFriend.isPending ? 0.5 : pressed ? 0.6 : 1,
-              })}
-            >
-              <Ionicons color={colors.owe} name="trash-outline" size={20} />
-              <AppText style={{ flex: 1 }} tone="owe">
-                Remove friend
-              </AppText>
-            </Pressable>
+              icon="trash-outline"
+              label="Remove friend"
+              last
+              onPress={confirmRemove}
+            />
           </Sheet>
 
           <FriendFormSheet
@@ -476,5 +379,51 @@ export default function FriendScreen() {
         </>
       ) : null}
     </Screen>
+  )
+}
+
+function FriendSheetRow({
+  destructive = false,
+  disabled = false,
+  icon,
+  label,
+  last = false,
+  onPress,
+}: {
+  destructive?: boolean
+  disabled?: boolean
+  icon: ComponentProps<typeof Ionicons>["name"]
+  label: string
+  last?: boolean
+  onPress: () => void
+}) {
+  const { colors } = useTheme()
+  const runInSheet = useSheetAction()
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={() => runInSheet(onPress)}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        borderBottomColor: colors.border,
+        borderBottomWidth: last ? 0 : 1,
+        flexDirection: "row",
+        gap: 12,
+        minHeight: 52,
+        opacity: disabled ? 0.5 : pressed ? 0.6 : 1,
+      })}
+    >
+      <Ionicons
+        color={destructive ? colors.owe : colors.muted}
+        name={icon}
+        size={20}
+      />
+      <AppText style={{ flex: 1 }} tone={destructive ? "owe" : undefined}>
+        {label}
+      </AppText>
+    </Pressable>
   )
 }

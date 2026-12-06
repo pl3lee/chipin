@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
 import DateTimePicker from "@react-native-community/datetimepicker"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   Platform,
   Pressable,
@@ -154,6 +154,15 @@ export function ExpenseFilterSheet({
   const [dateField, setDateField] = useState<DateField | null>(null)
   const [pendingDate, setPendingDate] = useState<Date | null>(null)
 
+  useEffect(() => {
+    if (!visible) {
+      return
+    }
+    setPicker(null)
+    setDateField(null)
+    setPendingDate(null)
+  }, [visible])
+
   const update = (patch: Partial<ExpenseSearchFilters>) =>
     onChange({ ...filters, ...patch })
 
@@ -164,9 +173,6 @@ export function ExpenseFilterSheet({
     if (dateField !== null && pendingDate !== null) {
       commitDate(dateField, dateToISO(pendingDate))
     }
-    setPicker(null)
-    setDateField(null)
-    setPendingDate(null)
     onClose()
   }
 

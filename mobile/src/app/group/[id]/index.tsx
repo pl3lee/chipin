@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  RefreshControl,
   Share,
   View,
 } from "react-native"
@@ -288,7 +287,7 @@ export default function GroupDetailScreen() {
             {error && !isNotFoundError(error) ? (
               <ErrorNotice
                 message={describeError(error)}
-                onRetry={refresh.onRefresh}
+                onRetry={refresh.retry}
               />
             ) : null}
 
@@ -367,15 +366,7 @@ export default function GroupDetailScreen() {
           }
         }}
         onEndReachedThreshold={0.5}
-        refreshControl={
-          <RefreshControl
-            colors={[colors.accent]}
-            key={refresh.controlKey}
-            onRefresh={refresh.onRefresh}
-            refreshing={refresh.refreshing}
-            tintColor={colors.accent}
-          />
-        }
+        refreshControl={refresh.control}
         renderItem={({ item, index }) => (
           <View>
             {index > 0 ? <Divider /> : null}

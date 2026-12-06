@@ -90,7 +90,7 @@ export default function SettingsScreen() {
       {meQuery.error ? (
         <ErrorNotice
           message={describeError(meQuery.error)}
-          onRetry={refresh.onRefresh}
+          onRetry={refresh.retry}
         />
       ) : null}
 

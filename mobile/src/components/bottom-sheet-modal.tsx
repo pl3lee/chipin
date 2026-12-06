@@ -1,19 +1,51 @@
 import type { ReactNode } from "react"
-import { useEffect, useRef, useState } from "react"
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 import type { LayoutChangeEvent } from "react-native"
 import {
   AccessibilityInfo,
   Animated,
   Easing,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native"
 
-import { sheetMotion, sheetSlide } from "@/lib/sheet-motion"
+import { createSheetPresses } from "@/lib/sheet-presses"
 import { useTheme } from "@/theme/use-theme"
+
+const OPEN_MS = 250
+const CLOSE_MS = 200
+
+// iOS presents one view controller at a time, so a row that presents another
+// one (an alert, the share sheet, a modal) is dropped when it runs while the
+// sheet is still dismissing. `Modal.onDismiss` fires on iOS only, once the
+// dismissal finished, so every other platform has the end of the exit animation
+// say the sheet is gone.
+// https://reactnative.dev/docs/modal#ondismiss
+const RELEASES_ON_DISMISS = Platform.OS === "ios"
+
+type SheetAction = (action: () => void) => void
+
+const SheetActionContext = createContext<SheetAction | null>(null)
+
+/** A row's way out: it closes the sheet and runs the action once it is gone. */
+export function useSheetAction(): SheetAction {
+  const action = useContext(SheetActionContext)
+  if (action === null) {
+    throw new Error("useSheetAction needs the sheet around its row.")
+  }
+  return action
+}
 
 /**
  * The one bottom sheet a screen builds: the backdrop fades where it is and only
@@ -24,23 +56,27 @@ export function BottomSheetModal({
   backdropLabel = "Close",
   children,
   onClose,
-  onDismiss,
   statusBarTranslucent,
   visible,
 }: {
   backdropLabel?: string
   children: ReactNode
   onClose: () => void
-  onDismiss?: () => void
   statusBarTranslucent?: boolean
   visible: boolean
 }) {
   const { colors } = useTheme()
   const { height: windowHeight } = useWindowDimensions()
+  const [presses] = useState(createSheetPresses)
   const [mounted, setMounted] = useState(visible)
   const [panelHeight, setPanelHeight] = useState<number | null>(null)
   const [reduceMotion, setReduceMotion] = useState(false)
   const progress = useRef(new Animated.Value(visible ? 1 : 0)).current
+
+  const runInSheet = useCallback(
+    (action: () => void) => presses.press(action, onClose),
+    [onClose, presses]
+  )
 
   useEffect(() => {
     let listening = true
@@ -60,23 +96,22 @@ export function BottomSheetModal({
   }, [])
 
   useEffect(() => {
-    if (visible) {
-      setMounted(true)
-    }
-  }, [visible])
-
-  useEffect(() => {
-    const motion = sheetMotion(visible, mounted)
-    if (!motion) {
+    if (!visible) {
       return
     }
+    setMounted(true)
+    presses.opened()
+  }, [presses, visible])
+
+  useEffect(() => {
+    if (!visible && !mounted) {
+      return
+    }
+    const opening = visible
     const animation = Animated.timing(progress, {
-      duration: motion.durationMs,
-      easing:
-        motion.easing === "ease-in"
-          ? Easing.in(Easing.cubic)
-          : Easing.out(Easing.cubic),
-      toValue: motion.toValue,
+      duration: opening ? OPEN_MS : CLOSE_MS,
+      easing: opening ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      toValue: opening ? 1 : 0,
       useNativeDriver: true,
     })
     // React Native presents a modal on the frame after it is committed, so a
@@ -84,8 +119,12 @@ export function BottomSheetModal({
     // https://reactnative.dev/docs/modal
     const frame = requestAnimationFrame(() => {
       animation.start(({ finished }) => {
-        if (finished && motion.hides) {
-          setMounted(false)
+        if (!finished || opening) {
+          return
+        }
+        setMounted(false)
+        if (!RELEASES_ON_DISMISS) {
+          presses.dismissed()
         }
       })
     })
@@ -93,9 +132,9 @@ export function BottomSheetModal({
       cancelAnimationFrame(frame)
       animation.stop()
     }
-  }, [mounted, progress, visible])
+  }, [mounted, presses, progress, visible])
 
-  const slide = sheetSlide(panelHeight, windowHeight, reduceMotion)
+  const slide = reduceMotion ? 0 : (panelHeight ?? windowHeight)
   const translateY = progress.interpolate({
     extrapolate: "clamp",
     inputRange: [0, 1],
@@ -106,48 +145,50 @@ export function BottomSheetModal({
   }
 
   return (
-    <Modal
-      animationType="none"
-      onDismiss={onDismiss}
-      onRequestClose={onClose}
-      statusBarTranslucent={statusBarTranslucent}
-      transparent
-      visible={mounted}
-    >
-      <View style={{ flex: 1 }}>
-        <Animated.View
-          style={{
-            backgroundColor: colors.overlay,
-            bottom: 0,
-            left: 0,
-            opacity: progress,
-            position: "absolute",
-            right: 0,
-            top: 0,
-          }}
-        >
-          <Pressable
-            accessible
-            accessibilityLabel={backdropLabel}
-            accessibilityRole="button"
-            onPress={onClose}
-            style={StyleSheet.absoluteFill}
-          />
-        </Animated.View>
-        <Animated.View
-          onLayout={measure}
-          style={{
-            bottom: 0,
-            left: 0,
-            opacity: reduceMotion ? progress : 1,
-            position: "absolute",
-            right: 0,
-            transform: [{ translateY }],
-          }}
-        >
-          {children}
-        </Animated.View>
-      </View>
-    </Modal>
+    <SheetActionContext.Provider value={runInSheet}>
+      <Modal
+        animationType="none"
+        onDismiss={presses.dismissed}
+        onRequestClose={onClose}
+        statusBarTranslucent={statusBarTranslucent}
+        transparent
+        visible={mounted}
+      >
+        <View pointerEvents={visible ? "auto" : "none"} style={{ flex: 1 }}>
+          <Animated.View
+            style={{
+              backgroundColor: colors.overlay,
+              bottom: 0,
+              left: 0,
+              opacity: progress,
+              position: "absolute",
+              right: 0,
+              top: 0,
+            }}
+          >
+            <Pressable
+              accessible
+              accessibilityLabel={backdropLabel}
+              accessibilityRole="button"
+              onPress={onClose}
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
+          <Animated.View
+            onLayout={measure}
+            style={{
+              bottom: 0,
+              left: 0,
+              opacity: reduceMotion ? progress : 1,
+              position: "absolute",
+              right: 0,
+              transform: [{ translateY }],
+            }}
+          >
+            {children}
+          </Animated.View>
+        </View>
+      </Modal>
+    </SheetActionContext.Provider>
   )
 }

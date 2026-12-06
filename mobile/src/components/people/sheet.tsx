@@ -13,13 +13,11 @@ const SHEET_MAX_WIDTH = 560
 export function Sheet({
   children,
   onClose,
-  onDismiss,
   title,
   visible,
 }: {
   children: ReactNode
   onClose: () => void
-  onDismiss?: () => void
   title: string
   visible: boolean
 }) {
@@ -34,7 +32,7 @@ export function Sheet({
   )
 
   return (
-    <BottomSheetModal onClose={onClose} onDismiss={onDismiss} visible={visible}>
+    <BottomSheetModal onClose={onClose} visible={visible}>
       <View style={{ paddingBottom: keyboardHeight }}>
         <SafeAreaView
           edges={["bottom"]}

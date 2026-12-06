@@ -106,7 +106,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
       {!conversionQuery.isLoading && conversionQuery.error ? (
         <ErrorNotice
           message={describeError(conversionQuery.error)}
-          onRetry={refresh.onRefresh}
+          onRetry={refresh.retry}
         />
       ) : null}
 

@@ -112,7 +112,7 @@ export function SettleUpView({
       {!paymentQuery.isLoading && paymentQuery.error ? (
         <ErrorNotice
           message={describeError(paymentQuery.error)}
-          onRetry={refresh.onRefresh}
+          onRetry={refresh.retry}
         />
       ) : null}
       {!paymentQuery.isLoading && !paymentQuery.error ? (
@@ -300,7 +300,7 @@ function SettleUpForm({
       {loadError ? (
         <ErrorNotice
           message={describeError(loadError)}
-          onRetry={refresh.onRefresh}
+          onRetry={refresh.retry}
         />
       ) : null}
 

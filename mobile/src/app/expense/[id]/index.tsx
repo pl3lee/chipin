@@ -2,13 +2,7 @@ import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import {
-  Alert,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  View,
-} from "react-native"
+import { Alert, Pressable, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Divider } from "@/components/divider"
@@ -276,22 +270,14 @@ export default function ExpenseDetailScreen() {
             paddingTop: 2,
           }}
           keyboardShouldPersistTaps="handled"
-          refreshControl={
-            <RefreshControl
-              colors={[colors.accent]}
-              key={refresh.controlKey}
-              onRefresh={refresh.onRefresh}
-              refreshing={refresh.refreshing}
-              tintColor={colors.accent}
-            />
-          }
+          refreshControl={refresh.control}
         >
           {loading ? <SkeletonList rows={2} /> : null}
 
           {!loading && !expense && error ? (
             <ErrorNotice
               message={describeError(error)}
-              onRetry={refresh.onRefresh}
+              onRetry={refresh.retry}
             />
           ) : null}
 

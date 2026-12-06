@@ -46,6 +46,16 @@ const localTimeFormatter = byCurrentOffset(
     })
 )
 
+const localShortDateTimeFormatter = byCurrentOffset(
+  () =>
+    new Intl.DateTimeFormat(DATE_LOCALE, {
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      month: "short",
+    })
+)
+
 const localLongDateFormatter = byCurrentOffset(
   () =>
     new Intl.DateTimeFormat(DATE_LOCALE, {
@@ -101,6 +111,22 @@ export const formatShortDate = (value: string): string => {
 
 export const formatLongDate = (date: Date): string =>
   localLongDateFormatter().format(date)
+
+export const formatISODateWithYear = (value: string): string | null => {
+  const date = parseISODate(value)
+  if (!date) {
+    return null
+  }
+
+  return utcShortDateWithYearFormatter.format(utcCalendarDay(date))
+}
+
+export const formatShortDateTime = (value: string): string | null => {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? null
+    : localShortDateTimeFormatter().format(date)
+}
 
 export const formatDayLabel = (
   value: string,

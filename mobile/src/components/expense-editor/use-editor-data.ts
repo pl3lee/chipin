@@ -7,6 +7,7 @@ import {
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { type EditorPerson, toEditorPerson } from "@/lib/person"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export { type EditorPerson, toEditorPerson } from "@/lib/person"
 
@@ -22,10 +23,15 @@ export type EditorGroup = {
 }
 
 export const useEditorDirectory = (query: string) => {
-  const meQuery = useGetV1Me()
-  const groupsQuery = useGetV1Groups({ include_archived: false })
+  const subscribed = useScreenSubscribed()
+  const meQuery = useGetV1Me({ query: { subscribed } })
+  const groupsQuery = useGetV1Groups(
+    { include_archived: false },
+    { query: { subscribed } }
+  )
   const peopleQuery = useGetV1People(
-    query.trim() === "" ? undefined : { q: query.trim() }
+    query.trim() === "" ? undefined : { q: query.trim() },
+    { query: { subscribed } }
   )
 
   const me = useMemo<EditorPerson | null>(() => {

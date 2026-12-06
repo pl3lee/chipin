@@ -248,10 +248,7 @@ export default function ExpensesSearchScreen() {
               void expensesQuery.fetchNextPage()
             }
           }}
-          controlKey={refresh.controlKey}
-          onRefresh={refresh.onRefresh}
-          onRetry={refresh.onRefresh}
-          refreshing={refresh.refreshing}
+          refresh={refresh}
           showFilteredEmpty={hasExpenseFilters(filters)}
         />
 

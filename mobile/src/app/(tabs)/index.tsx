@@ -307,7 +307,7 @@ export default function HomeScreen() {
       {balancesQuery.error ? (
         <ErrorNotice
           message={describeError(balancesQuery.error)}
-          onRetry={refresh.onRefresh}
+          onRetry={refresh.retry}
         />
       ) : null}
 

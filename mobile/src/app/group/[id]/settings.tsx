@@ -49,10 +49,7 @@ export default function GroupSettingsScreen() {
       {groupQuery.isLoading ? <SkeletonList rows={3} /> : null}
 
       {error && !isNotFoundError(error) ? (
-        <ErrorNotice
-          message={describeError(error)}
-          onRetry={refresh.onRefresh}
-        />
+        <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
       ) : null}
 
       {!groupQuery.isLoading && !group ? (

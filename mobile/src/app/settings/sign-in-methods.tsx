@@ -252,7 +252,7 @@ export default function SignInMethodsScreen() {
       {!methodsQuery.isLoading && methodsQuery.error ? (
         <ErrorNotice
           message={describeError(methodsQuery.error)}
-          onRetry={refresh.onRefresh}
+          onRetry={refresh.retry}
         />
       ) : null}
 

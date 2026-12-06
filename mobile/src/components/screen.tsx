@@ -1,6 +1,6 @@
 import type { ComponentRef, ReactNode, RefObject } from "react"
 import type { StyleProp, ViewStyle } from "react-native"
-import { RefreshControl, ScrollView, View } from "react-native"
+import { ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { useKeyboardHeight } from "@/components/keyboard"
@@ -56,17 +56,7 @@ export function Screen({
           keyboardShouldPersistTaps="handled"
           ref={scrollRef}
           style={{ flex: 1 }}
-          refreshControl={
-            refresh ? (
-              <RefreshControl
-                colors={[colors.accent]}
-                key={refresh.controlKey}
-                onRefresh={refresh.onRefresh}
-                refreshing={refresh.refreshing}
-                tintColor={colors.accent}
-              />
-            ) : undefined
-          }
+          refreshControl={refresh?.control}
         >
           <View
             style={[

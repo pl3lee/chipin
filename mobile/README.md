@@ -565,38 +565,42 @@ its data but stops fetching, and subscribing again when the screen is in front r
 stale. Queries in a navigator layout (the tab bar's unread count) and queries outside a navigator
 screen (the root layout's session bootstrap) keep their options.
 
-A pull to refresh runs through `usePullToRefresh` (`src/lib/use-pull-to-refresh.ts`): the spinner
-appears only for a pull, never for a background refetch, and when the refetches settle on a hidden
-screen it stays up until the screen is in front again, because iOS ignores a stop it receives
-while the native control is off screen.
+A pull to refresh runs through `usePullToRefresh` (`src/lib/use-pull-to-refresh.tsx`), which
+hands back two things: `control`, the screen's finished `<RefreshControl>` for `Screen`'s
+`refresh` or a list's `refreshControl`, and `retry`, the same refetches without the pull. The
+spinner appears only for a pull, never for a background refetch or a **Retry** on an error notice.
 
-The hook also counts the screen's focus gains in `controlKey`, which every `RefreshControl` takes as
-its `key`, so a screen that comes back in front gets a new native control. A control can be
-mid-animation when its screen leaves the window and never receives the prop that would end it;
-mounting a fresh one detaches the old control, which stops its animation.
+The control is keyed by the screen's count of focus gains, so a screen that comes back in front gets
+a new native control: iOS keeps a `UIRefreshControl` that was mid-animation when its screen left
+the window and never receives the prop that would end it, and mounting a fresh one detaches the
+old control, which stops its animation. The fresh control mounts with the current refreshing value,
+so a pull whose refetches settle while the screen is hidden is covered too.
 
 ## Sheets and native presentations
 
-Every bottom sheet is a `BottomSheetModal` (`src/components/bottom-sheet-modal.tsx`), whose
-timings and reduce-motion decision live in `src/lib/sheet-motion.ts`: the `Modal` is transparent
-with no animation of its own, the backdrop fades where it is while the panel slides up from the
-bottom edge, 250ms eased out on the way in and 200ms eased in on the way out, and with reduce
-motion enabled only the opacity moves. A sheet hands that component its panel as children and keeps
-its own styles, keyboard padding and safe-area handling, and its `visible={false}` keeps the modal
-mounted until the exit animation ends, which is what moves `onDismiss` past it. Do not set
-`animationType` on a sheet: `Modal`'s own slide drags the backdrop along with the panel.
+Every bottom sheet is a `BottomSheetModal` (`src/components/bottom-sheet-modal.tsx`), which
+keeps its own timings and reduce-motion decision: the `Modal` is transparent with no animation of
+its own, the backdrop fades where it is while the panel slides up from the bottom edge, 250ms eased
+out on the way in and 200ms eased in on the way out, and with reduce motion enabled only the
+opacity moves. A sheet hands that component its panel as children and keeps its own styles, keyboard
+padding and safe-area handling, and its `visible={false}` keeps the modal mounted until the exit
+animation ends. While it leaves, the sheet takes no touches, so a tap that lands on it reaches the
+screen behind. Do not set `animationType` on a sheet: `Modal`'s own slide drags the backdrop along
+with the panel.
 
 iOS presents one view controller at a time, so a second native presentation — an alert, the share
 sheet, another `Modal` — started while a `Modal` is still dismissing is dropped.
-`src/lib/sheet-presses.ts` holds that rule: `runsAfterDismiss` is true on iOS, where
-`Modal.onDismiss` fires only after the dismissal finished
-([Modal](https://reactnative.dev/docs/modal#ondismiss)), and `createSheetPresses` closes the
-sheet, holds the tapped row's action and runs it from the modal's `onDismiss`. Every row of a
-sheet that closes to open something runs through it: the group menu (`ActionSheet`), and the
-friend page's `Sheet` for **Add expense**, **Convert direct balance**, **Edit details**,
-**Remove friend** and **Remind**. The first two only push, but to a modal route
-(`/expense/new`, `/convert`), which presents a view controller of its own, so the push waits for
-the dismissal like an alert does.
+`src/lib/sheet-presses.ts` holds what a sheet row does about it: `createSheetPresses` holds the
+pressed row's action and runs it once the sheet is gone. On iOS that moment is `Modal.onDismiss`,
+which fires only after the dismissal finished
+([Modal](https://reactnative.dev/docs/modal#ondismiss)); on every other platform it is the end of
+the exit animation, because no such callback comes. `BottomSheetModal` owns one instance and gives
+its rows `useSheetAction()`, which closes the sheet and then runs the action, and the first row
+pressed wins: later presses are ignored until the sheet opens again. Every row that closes the
+sheet to open something runs through it: the group menu (`ActionSheet`) and the friend page's
+`Sheet` for **Add expense**, **Convert direct balance**, **Remind**, **Edit details** and
+**Remove friend**. The first two only push, but to a modal route (`/expense/new`, `/convert`),
+which presents a view controller of its own, so the push waits for the dismissal like an alert does.
 
 A `Modal` declared inside another `Modal` instead presents from the inner one's own view
 controller: React Native 0.88.1 walks up the view hierarchy to the nearest one

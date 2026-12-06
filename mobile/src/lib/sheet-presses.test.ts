@@ -1,22 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { createSheetPresses, runsAfterDismiss } from "./sheet-presses"
-
-describe("runsAfterDismiss", () => {
-  it("waits for the dismiss on iOS, where Modal.onDismiss fires", () => {
-    expect(runsAfterDismiss("ios")).toBe(true)
-  })
-
-  it("runs at once where Modal.onDismiss does not fire", () => {
-    expect(runsAfterDismiss("android")).toBe(false)
-    expect(runsAfterDismiss("web")).toBe(false)
-  })
-})
+import { createSheetPresses } from "./sheet-presses"
 
 describe("createSheetPresses", () => {
-  it("closes the sheet and holds the action until the dismiss on iOS", () => {
+  it("closes the sheet and holds the action until the sheet is gone", () => {
     const calls: string[] = []
-    const presses = createSheetPresses("ios")
+    const presses = createSheetPresses()
 
     presses.press(
       () => calls.push("share"),
@@ -28,9 +17,26 @@ describe("createSheetPresses", () => {
     expect(calls).toEqual(["close", "share"])
   })
 
+  it("runs the first pressed row and ignores the rest", () => {
+    const calls: string[] = []
+    const presses = createSheetPresses()
+
+    presses.press(
+      () => calls.push("archive"),
+      () => calls.push("close")
+    )
+    presses.press(
+      () => calls.push("delete"),
+      () => calls.push("close")
+    )
+    presses.dismissed()
+
+    expect(calls).toEqual(["close", "archive"])
+  })
+
   it("runs a held action once, and a dismiss with none runs nothing", () => {
     const actions: string[] = []
-    const presses = createSheetPresses("ios")
+    const presses = createSheetPresses()
 
     presses.dismissed()
     expect(actions).toEqual([])
@@ -44,17 +50,40 @@ describe("createSheetPresses", () => {
     expect(actions).toEqual(["archive"])
   })
 
-  it("closes and runs in that order at once elsewhere", () => {
-    const calls: string[] = []
-    const presses = createSheetPresses("android")
+  it("takes rows again once the sheet opens", () => {
+    const actions: string[] = []
+    const presses = createSheetPresses()
 
     presses.press(
-      () => calls.push("settings"),
-      () => calls.push("close")
+      () => actions.push("first"),
+      () => undefined
     )
-    expect(calls).toEqual(["close", "settings"])
-
     presses.dismissed()
-    expect(calls).toEqual(["close", "settings"])
+    presses.opened()
+    presses.press(
+      () => actions.push("second"),
+      () => undefined
+    )
+    presses.dismissed()
+
+    expect(actions).toEqual(["first", "second"])
+  })
+
+  it("drops a held action when the sheet opens again", () => {
+    const actions: string[] = []
+    const presses = createSheetPresses()
+
+    presses.press(
+      () => actions.push("first"),
+      () => undefined
+    )
+    presses.opened()
+    presses.press(
+      () => actions.push("second"),
+      () => undefined
+    )
+    presses.dismissed()
+
+    expect(actions).toEqual(["second"])
   })
 })

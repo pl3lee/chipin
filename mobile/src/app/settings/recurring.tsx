@@ -85,7 +85,7 @@ export default function RecurringScreen() {
       {!recurringQuery.isLoading && recurringQuery.error ? (
         <ErrorNotice
           message={describeError(recurringQuery.error)}
-          onRetry={refresh.onRefresh}
+          onRetry={refresh.retry}
         />
       ) : null}
 

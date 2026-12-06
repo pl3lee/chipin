@@ -58,10 +58,7 @@ export default function FriendsScreen() {
       {friendsQuery.isLoading ? <SkeletonList rows={3} /> : null}
 
       {error ? (
-        <ErrorNotice
-          message={describeError(error)}
-          onRetry={refresh.onRefresh}
-        />
+        <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
       ) : null}
 
       {!friendsQuery.isLoading && !error && friends.length === 0 ? (

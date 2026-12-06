@@ -81,7 +81,7 @@ export default function AgentsScreen() {
         connections={connections}
         error={connectionsQuery.error}
         isLoading={connectionsQuery.isLoading}
-        onRetry={refresh.onRefresh}
+        onRetry={refresh.retry}
       />
 
       <ApproveDeviceSheet

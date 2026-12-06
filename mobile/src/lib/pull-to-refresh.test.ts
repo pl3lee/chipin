@@ -12,51 +12,28 @@ const reduce = (events: readonly PullToRefreshEvent[]) =>
   events.reduce(pullToRefreshReducer, initialPullToRefreshState)
 
 describe("pullToRefreshReducer", () => {
-  it("stops the spinner when a focused screen's pull settles", () => {
-    const pulling = reduce([
-      { focused: true, type: "focusChanged" },
-      { type: "pull" },
-    ])
+  it("shows the spinner from the pull until it settles", () => {
+    const pulling = reduce([{ type: "pull" }])
     expect(isRefreshing(pulling)).toBe(true)
 
     const settled = pullToRefreshReducer(pulling, { type: "settled" })
     expect(isRefreshing(settled)).toBe(false)
   })
 
-  it("holds a spinner that settles while the screen is hidden", () => {
-    const pulling = reduce([
-      { focused: true, type: "focusChanged" },
-      { type: "pull" },
-    ])
-    const hidden = pullToRefreshReducer(pulling, {
-      focused: false,
-      type: "focusChanged",
-    })
+  it("keeps a second pull behind the first one", () => {
+    const pulling = reduce([{ type: "pull" }, { type: "pull" }])
+    expect(isRefreshing(pulling)).toBe(true)
 
-    const settled = pullToRefreshReducer(hidden, { type: "settled" })
-    expect(isRefreshing(settled)).toBe(true)
-    expect(
-      isRefreshing(pullToRefreshReducer(settled, { type: "settled" }))
-    ).toBe(true)
-
-    const back = pullToRefreshReducer(settled, {
-      focused: true,
-      type: "focusChanged",
-    })
-    expect(isRefreshing(back)).toBe(false)
+    const first = pullToRefreshReducer(pulling, { type: "settled" })
+    expect(isRefreshing(first)).toBe(true)
+    expect(isRefreshing(pullToRefreshReducer(first, { type: "settled" }))).toBe(
+      false
+    )
   })
 
-  it("keeps a second pull behind the first one", () => {
-    const pulling = reduce([
-      { focused: true, type: "focusChanged" },
-      { type: "pull" },
-      { type: "pull" },
-      { type: "settled" },
-    ])
-    expect(isRefreshing(pulling)).toBe(true)
-    expect(
-      isRefreshing(pullToRefreshReducer(pulling, { type: "settled" }))
-    ).toBe(false)
+  it("stays idle when a settle arrives without a pull", () => {
+    const settled = reduce([{ type: "settled" }])
+    expect(isRefreshing(settled)).toBe(false)
   })
 })
 

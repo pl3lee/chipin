@@ -37,7 +37,7 @@ export default function ProfileScreen() {
       {!meQuery.isLoading && meQuery.error ? (
         <ErrorNotice
           message={describeError(meQuery.error)}
-          onRetry={refresh.onRefresh}
+          onRetry={refresh.retry}
         />
       ) : null}
 

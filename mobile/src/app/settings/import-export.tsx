@@ -44,7 +44,7 @@ export default function ImportExportScreen() {
       {!groupsQuery.isLoading && groupsQuery.error ? (
         <ErrorNotice
           message={describeError(groupsQuery.error)}
-          onRetry={refresh.onRefresh}
+          onRetry={refresh.retry}
         />
       ) : null}
 

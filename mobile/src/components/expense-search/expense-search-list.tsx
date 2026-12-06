@@ -1,9 +1,4 @@
-import {
-  ActivityIndicator,
-  RefreshControl,
-  SectionList,
-  View,
-} from "react-native"
+import { ActivityIndicator, SectionList, View } from "react-native"
 
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
@@ -14,10 +9,10 @@ import { AppText } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 import { groupExpensesByMonth } from "@/lib/expense-search"
+import type { PullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useTheme } from "@/theme/use-theme"
 
 export function ExpenseSearchList({
-  controlKey,
   error,
   expenses,
   fetchingNext,
@@ -26,12 +21,9 @@ export function ExpenseSearchList({
   meId,
   onAddExpense,
   onEndReached,
-  onRefresh,
-  onRetry,
-  refreshing,
+  refresh,
   showFilteredEmpty,
 }: {
-  controlKey: number
   error: Error | null
   expenses: readonly Expense[]
   fetchingNext: boolean
@@ -40,9 +32,7 @@ export function ExpenseSearchList({
   meId: string
   onAddExpense: () => void
   onEndReached: () => void
-  onRefresh: () => void
-  onRetry: () => void
-  refreshing: boolean
+  refresh: PullToRefresh
   showFilteredEmpty: boolean
 }) {
   const { colors } = useTheme()
@@ -62,7 +52,7 @@ export function ExpenseSearchList({
     if (error) {
       return (
         <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
-          <ErrorNotice message={describeError(error)} onRetry={onRetry} />
+          <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
         </View>
       )
     }
@@ -111,15 +101,7 @@ export function ExpenseSearchList({
       }
       onEndReached={hasNextPage ? onEndReached : undefined}
       onEndReachedThreshold={0.5}
-      refreshControl={
-        <RefreshControl
-          colors={[colors.accent]}
-          key={controlKey}
-          onRefresh={onRefresh}
-          refreshing={refreshing}
-          tintColor={colors.accent}
-        />
-      }
+      refreshControl={refresh.control}
       renderItem={({ item }) => (
         <ExpenseRow expense={item} meId={meId} showGroup />
       )}

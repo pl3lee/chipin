@@ -1,10 +1,11 @@
-import { useRef } from "react"
-import { Platform, Pressable, View } from "react-native"
+import { Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
-import { BottomSheetModal } from "@/components/bottom-sheet-modal"
+import {
+  BottomSheetModal,
+  useSheetAction,
+} from "@/components/bottom-sheet-modal"
 import { AppText } from "@/components/text"
-import { createSheetPresses } from "@/lib/sheet-presses"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -26,14 +27,9 @@ export function ActionSheet({
   visible: boolean
 }) {
   const { colors } = useTheme()
-  const presses = useRef(createSheetPresses(Platform.OS))
 
   return (
-    <BottomSheetModal
-      onClose={onClose}
-      onDismiss={presses.current.dismissed}
-      visible={visible}
-    >
+    <BottomSheetModal onClose={onClose} visible={visible}>
       <SafeAreaView
         edges={["bottom", "left", "right"]}
         style={{
@@ -67,23 +63,7 @@ export function ActionSheet({
                 {index > 0 ? (
                   <View style={{ backgroundColor: colors.border, height: 1 }} />
                 ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => presses.current.press(action.onPress, onClose)}
-                  style={({ pressed }) => ({
-                    justifyContent: "center",
-                    minHeight: 52,
-                    paddingHorizontal: 16,
-                    opacity: pressed ? 0.6 : 1,
-                  })}
-                >
-                  <AppText
-                    tone={action.destructive ? "owe" : "ink"}
-                    variant="body"
-                  >
-                    {action.label}
-                  </AppText>
-                </Pressable>
+                <ActionSheetRow action={action} />
               </View>
             ))}
           </View>
@@ -106,5 +86,26 @@ export function ActionSheet({
         </View>
       </SafeAreaView>
     </BottomSheetModal>
+  )
+}
+
+function ActionSheetRow({ action }: { action: ActionSheetAction }) {
+  const runInSheet = useSheetAction()
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => runInSheet(action.onPress)}
+      style={({ pressed }) => ({
+        justifyContent: "center",
+        minHeight: 52,
+        paddingHorizontal: 16,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <AppText tone={action.destructive ? "owe" : "ink"} variant="body">
+        {action.label}
+      </AppText>
+    </Pressable>
   )
 }

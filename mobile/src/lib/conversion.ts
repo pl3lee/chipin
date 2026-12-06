@@ -5,7 +5,7 @@ import type {
   MoneyBody,
 } from "@/generated/api/model"
 
-import { parseISODate } from "./date"
+import { formatISODateWithYear } from "./date"
 import { formatMoney, normalizeCurrency } from "./money"
 
 export type ConvertedAmount = {
@@ -13,18 +13,8 @@ export type ConvertedAmount = {
   currency: string
 }
 
-export const formatRatesDate = (ratesDate: string): string => {
-  const date = parseISODate(ratesDate)
-  if (!date) {
-    return ratesDate
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date)
-}
+export const formatRatesDate = (ratesDate: string): string =>
+  formatISODateWithYear(ratesDate) ?? ratesDate
 
 export const ratesSentence = (ratesDate: string): string =>
   `Converted at rates of ${formatRatesDate(ratesDate)}`

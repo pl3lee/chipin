@@ -1,6 +1,6 @@
 import type { ActivityBody, Expense } from "@/generated/api/model"
 
-import { parseISODate } from "./date"
+import { formatISODateWithYear, formatShortDateTime } from "./date"
 import { displayName, midSentenceName } from "./person"
 import { pluralize } from "./plural"
 
@@ -26,34 +26,11 @@ const REPEAT_LABELS: Readonly<Record<string, string>> = {
 export const repeatLabel = (repeat: string): string =>
   REPEAT_LABELS[repeat] ?? repeat
 
-const isoDay = (value: string): string => value.slice(0, 10)
+export const formatDetailDate = (value: string): string =>
+  formatISODateWithYear(value.slice(0, 10)) ?? value
 
-export const formatDetailDate = (value: string): string => {
-  const date = parseISODate(isoDay(value))
-  if (!date) {
-    return value
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date)
-}
-
-export const formatDetailTime = (value: string): string => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    month: "short",
-  }).format(date)
-}
+export const formatDetailTime = (value: string): string =>
+  formatShortDateTime(value) ?? value
 
 export const expenseSubtitle = (expense: Expense): string =>
   `${formatDetailDate(expense.date)} · ${expense.group_name || "Direct"}`

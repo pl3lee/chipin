@@ -1,4 +1,4 @@
-import { parseISODate } from "./date"
+import { formatISODateWithYear } from "./date"
 
 const FREQUENCY_LABELS: Readonly<Record<string, string>> = {
   biweekly: "every two weeks",
@@ -13,18 +13,8 @@ export const frequencyLabel = (frequency: string): string =>
     ? `${frequency.charAt(0).toUpperCase()}${frequency.slice(1)}`
     : "once")
 
-export const formatScheduleDate = (value: string): string => {
-  const date = parseISODate(value.slice(0, 10))
-  if (!date) {
-    return value
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date)
-}
+export const formatScheduleDate = (value: string): string =>
+  formatISODateWithYear(value.slice(0, 10)) ?? value
 
 export const scheduleCadence = (frequency: string, nextDate: string): string =>
   `${frequencyLabel(frequency)} · next on ${formatScheduleDate(nextDate)}`

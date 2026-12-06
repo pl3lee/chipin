@@ -181,10 +181,7 @@ export default function GroupsScreen() {
       ) : null}
 
       {error ? (
-        <ErrorNotice
-          message={describeError(error)}
-          onRetry={refresh.onRefresh}
-        />
+        <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
       ) : null}
 
       {!groupsQuery.isLoading && !error && groups.length === 0 ? (
