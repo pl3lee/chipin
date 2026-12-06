@@ -6,8 +6,10 @@ import { Alert } from "react-native"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
-import { RecurringList } from "@/components/settings/recurring-list"
-import { SkeletonList } from "@/components/skeleton"
+import {
+  RecurringList,
+  RecurringListSkeleton,
+} from "@/components/settings/recurring-list"
 import { AppText } from "@/components/text"
 import {
   useDeleteV1RecurringByScheduleId,
@@ -80,7 +82,7 @@ export default function RecurringScreen() {
         </AppText>
       ) : null}
 
-      {recurringQuery.isLoading ? <SkeletonList rows={2} /> : null}
+      {recurringQuery.isLoading ? <RecurringListSkeleton rows={2} /> : null}
 
       {!recurringQuery.isLoading && recurringQuery.error ? (
         <ErrorNotice

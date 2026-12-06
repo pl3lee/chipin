@@ -1,8 +1,14 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useState } from "react"
+import type { ViewStyle } from "react-native"
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
+import {
+  SkeletonBlock,
+  SkeletonCircle,
+  SkeletonText,
+} from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { CommentBody } from "@/generated/api/model"
 import { formatDetailTime } from "@/lib/expense-detail"
@@ -10,7 +16,16 @@ import { displayName } from "@/lib/person"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-import { DetailSection } from "./section"
+import { DetailSection, DetailSectionSkeleton } from "./section"
+
+const COMMENT_ROW: ViewStyle = { flexDirection: "row", gap: 10 }
+const COMMENT_AVATAR_SIZE = 30
+const COMPOSER_ROW: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 8,
+}
+const COMPOSER_HEIGHT = 46
 
 export function CommentsSection({
   comments,
@@ -53,12 +68,12 @@ export function CommentsSection({
       {comments.length > 0 ? (
         <View style={{ gap: 14 }}>
           {comments.map((comment) => (
-            <View key={comment.id} style={{ flexDirection: "row", gap: 10 }}>
+            <View key={comment.id} style={COMMENT_ROW}>
               <Avatar
                 id={comment.author.id}
                 isPlaceholder={comment.author.is_placeholder}
                 name={comment.author.name}
-                size={30}
+                size={COMMENT_AVATAR_SIZE}
               />
               <View style={{ flex: 1, gap: 2 }}>
                 <View
@@ -107,7 +122,7 @@ export function CommentsSection({
         </View>
       ) : null}
 
-      <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+      <View style={COMPOSER_ROW}>
         <TextInput
           accessibilityLabel="Add a comment"
           autoCapitalize="sentences"
@@ -126,7 +141,7 @@ export function CommentsSection({
             flex: 1,
             fontFamily: "Geist_400Regular",
             fontSize: 16,
-            minHeight: 46,
+            minHeight: COMPOSER_HEIGHT,
             paddingHorizontal: 12,
             paddingVertical: 10,
           }}
@@ -143,10 +158,10 @@ export function CommentsSection({
             alignItems: "center",
             backgroundColor: colors.accent,
             borderRadius: radii.control,
-            height: 46,
+            height: COMPOSER_HEIGHT,
             justifyContent: "center",
             opacity: canSend ? 1 : 0.5,
-            width: 46,
+            width: COMPOSER_HEIGHT,
           }}
         >
           {sending ? (
@@ -157,5 +172,43 @@ export function CommentsSection({
         </Pressable>
       </View>
     </DetailSection>
+  )
+}
+
+export function CommentsSectionSkeleton({
+  comments = 1,
+}: {
+  comments?: number
+}) {
+  return (
+    <DetailSectionSkeleton>
+      {[0, 1, 2].slice(0, comments).map((line) => (
+        <View key={`comment-skeleton-${line}`} style={COMMENT_ROW}>
+          <SkeletonCircle size={COMMENT_AVATAR_SIZE} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              <SkeletonText variant="small" width={70} />
+              <SkeletonText variant="caption" width={48} />
+            </View>
+            <SkeletonText variant="small" width="80%" />
+          </View>
+        </View>
+      ))}
+
+      <View style={COMPOSER_ROW}>
+        <View style={{ flex: 1 }}>
+          <SkeletonBlock
+            height={COMPOSER_HEIGHT}
+            radius={radii.control}
+            width="100%"
+          />
+        </View>
+        <SkeletonBlock
+          height={COMPOSER_HEIGHT}
+          radius={radii.control}
+          width={COMPOSER_HEIGHT}
+        />
+      </View>
+    </DetailSectionSkeleton>
   )
 }

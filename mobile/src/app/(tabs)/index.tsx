@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import { useState } from "react"
+import type { ViewStyle } from "react-native"
 import { Alert, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
@@ -11,7 +12,7 @@ import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
 import { Screen } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
+import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
 import {
@@ -37,8 +38,41 @@ import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useLargeText, useStackedRows } from "@/theme/layout"
-import { radii } from "@/theme/tokens"
+import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const SKELETON_ROWS = [0, 1, 2, 3] as const
+const AVATAR_SIZE = 40
+const AVATAR_GAP = 12
+const SETTLE_LABEL_WIDTH = 58
+const TEXT_GAP = 3
+
+const personRowFrame: ViewStyle = { gap: 10, paddingVertical: 10 }
+
+const personLineFrame = (stacked: boolean): ViewStyle => ({
+  alignItems: stacked ? "flex-start" : "center",
+  flexDirection: "row",
+  gap: 10,
+})
+
+const personContentFrame = (stacked: boolean): ViewStyle => ({
+  alignItems: stacked ? "flex-start" : "center",
+  flex: 1,
+  flexDirection: "row",
+  gap: AVATAR_GAP,
+})
+
+const settleFrame = (colors: ThemeColors): ViewStyle => ({
+  alignSelf: "flex-start",
+  borderColor: colors.border,
+  borderRadius: radii.pill,
+  borderWidth: 1,
+  justifyContent: "center",
+  minHeight: 44,
+  paddingHorizontal: 12,
+})
+
+const settleIndent: ViewStyle = { paddingLeft: AVATAR_SIZE + AVATAR_GAP }
 
 const summaryLabels: Record<HomeSummaryEntry["direction"], string> = {
   owe: "you owe",
@@ -179,14 +213,8 @@ function PersonRow({
       accessibilityRole="button"
       onPress={onSettle}
       style={({ pressed }) => ({
-        alignSelf: "flex-start",
-        borderColor: colors.border,
-        borderRadius: radii.pill,
-        borderWidth: 1,
-        justifyContent: "center",
-        minHeight: 44,
+        ...settleFrame(colors),
         opacity: pressed ? 0.65 : 1,
-        paddingHorizontal: 12,
       })}
     >
       <AppText tone="accent" variant="small">
@@ -196,23 +224,14 @@ function PersonRow({
   )
 
   return (
-    <View style={{ gap: 10, paddingVertical: 10 }}>
-      <View
-        style={{
-          alignItems: stacked ? "flex-start" : "center",
-          flexDirection: "row",
-          gap: 10,
-        }}
-      >
+    <View style={personRowFrame}>
+      <View style={personLineFrame(stacked)}>
         <Pressable
           accessibilityHint="Opens this person"
           accessibilityRole="button"
           onPress={onOpen}
           style={({ pressed }) => ({
-            alignItems: stacked ? "flex-start" : "center",
-            flex: 1,
-            flexDirection: "row",
-            gap: 12,
+            ...personContentFrame(stacked),
             opacity: pressed ? 0.65 : 1,
           })}
           testID="balance-row"
@@ -221,8 +240,9 @@ function PersonRow({
             id={entry.person.id}
             isPlaceholder={entry.person.is_placeholder}
             name={entry.person.name}
+            size={AVATAR_SIZE}
           />
-          <View style={{ flex: 1, gap: 3 }}>
+          <View style={{ flex: 1, gap: TEXT_GAP }}>
             <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
               {name}
             </AppText>
@@ -248,7 +268,53 @@ function PersonRow({
         </Pressable>
         {stacked ? null : settleUp}
       </View>
-      {stacked ? <View style={{ paddingLeft: 52 }}>{settleUp}</View> : null}
+      {stacked ? <View style={settleIndent}>{settleUp}</View> : null}
+    </View>
+  )
+}
+
+function PersonRowSkeleton() {
+  const { colors } = useTheme()
+  const stacked = useStackedRows()
+
+  const settle = (
+    <View style={settleFrame(colors)}>
+      <SkeletonText variant="small" width={SETTLE_LABEL_WIDTH} />
+    </View>
+  )
+
+  return (
+    <View style={personRowFrame}>
+      <View style={personLineFrame(stacked)}>
+        <View style={personContentFrame(stacked)}>
+          <SkeletonCircle size={AVATAR_SIZE} />
+          <View style={{ flex: 1, gap: TEXT_GAP }}>
+            <SkeletonText variant="heading" width="45%" />
+            <SkeletonText variant="small" width="55%" />
+          </View>
+        </View>
+        {stacked ? null : settle}
+      </View>
+      {stacked ? <View style={settleIndent}>{settle}</View> : null}
+    </View>
+  )
+}
+
+function HomeSkeleton() {
+  return (
+    <View style={{ gap: 20 }}>
+      <View style={{ gap: 6 }}>
+        <SkeletonText variant="title" width="80%" />
+        <SkeletonText variant="small" width="45%" />
+      </View>
+      <View>
+        {SKELETON_ROWS.map((line) => (
+          <View key={`home-skeleton-${line}`}>
+            {line > 0 ? <Divider /> : null}
+            <PersonRowSkeleton />
+          </View>
+        ))}
+      </View>
     </View>
   )
 }
@@ -313,7 +379,7 @@ export default function HomeScreen() {
         title="Home"
       />
 
-      {loading ? <SkeletonList rows={4} /> : null}
+      {loading ? <HomeSkeleton /> : null}
 
       {balancesQuery.error ? (
         <ErrorNotice

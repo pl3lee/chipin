@@ -1,9 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
+import type { ViewStyle } from "react-native"
 import { Alert, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
+import { Divider } from "@/components/divider"
+import {
+  SkeletonBlock,
+  SkeletonCircle,
+  SkeletonText,
+} from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import {
@@ -14,10 +21,19 @@ import type { GroupBody, GroupMemberBody } from "@/generated/api/model"
 import { groupErrorMessage } from "@/lib/group-error"
 import { displayName } from "@/lib/person"
 import { pluralize } from "@/lib/plural"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 import { PersonSearch } from "./person-search"
-import { SettingsSection } from "./settings-section"
+import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
+
+const MEMBER_ROW: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 10,
+  paddingVertical: 8,
+}
+const MEMBER_AVATAR_SIZE = 34
 
 type NewPerson = {
   email: string
@@ -139,22 +155,13 @@ export function GroupSettingsMembers({
 
         return (
           <View key={member.id}>
-            {index > 0 ? (
-              <View style={{ backgroundColor: colors.border, height: 1 }} />
-            ) : null}
-            <View
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 10,
-                paddingVertical: 8,
-              }}
-            >
+            {index > 0 ? <Divider /> : null}
+            <View style={MEMBER_ROW}>
               <Avatar
                 id={member.id}
                 isPlaceholder={member.is_placeholder}
                 name={member.name}
-                size={34}
+                size={MEMBER_AVATAR_SIZE}
               />
               <View style={{ flex: 1 }}>
                 <AppText numberOfLines={1} variant="small">
@@ -295,5 +302,44 @@ export function GroupSettingsMembers({
         />
       </View>
     </SettingsSection>
+  )
+}
+
+export function GroupSettingsMembersSkeleton() {
+  const { colors } = useTheme()
+
+  return (
+    <SettingsSectionSkeleton>
+      {[0, 1].map((line) => (
+        <View key={`member-skeleton-${line}`}>
+          {line > 0 ? <Divider /> : null}
+          <View style={MEMBER_ROW}>
+            <SkeletonCircle size={MEMBER_AVATAR_SIZE} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <SkeletonText variant="small" width="45%" />
+              <SkeletonText variant="caption" width="65%" />
+            </View>
+          </View>
+        </View>
+      ))}
+
+      <View style={{ gap: 8 }}>
+        <SkeletonText variant="caption" width={88} />
+        <SkeletonBlock height={50} radius={radii.control} width="100%" />
+      </View>
+
+      <View
+        style={{
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          gap: 8,
+          paddingTop: 12,
+        }}
+      >
+        <SkeletonText variant="small" width={110} />
+        <SkeletonText variant="caption" width="75%" />
+        <SkeletonBlock height={48} radius={radii.control} width={120} />
+      </View>
+    </SettingsSectionSkeleton>
   )
 }

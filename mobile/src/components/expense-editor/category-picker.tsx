@@ -9,6 +9,8 @@ import { useTheme } from "@/theme/use-theme"
 
 import { EditorSheet, SheetRow, SheetSearch } from "./sheet"
 
+export const CATEGORY_TILE_SIZE = 48
+
 export type EditorCategory = {
   id: string
   label: string
@@ -127,10 +129,10 @@ export function CategoryPicker({
           borderColor: colors.border,
           borderRadius: 10,
           borderWidth: 1,
-          height: 48,
+          height: CATEGORY_TILE_SIZE,
           justifyContent: "center",
           opacity: pressed ? 0.6 : 1,
-          width: 48,
+          width: CATEGORY_TILE_SIZE,
         })}
       >
         <CategoryIcon category={value} size={32} />

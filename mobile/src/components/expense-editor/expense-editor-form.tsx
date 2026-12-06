@@ -9,6 +9,7 @@ import {
   StyleSheet,
   TextInput,
   View,
+  type ViewStyle,
 } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -36,6 +37,7 @@ import { todayISO } from "@/lib/date"
 import {
   buildExpenseInput,
   type EditorReceipt,
+  type ExpenseEditorMode,
   type ExpenseEditorState,
   editorTotalMinor,
   expenseEditorReducer,
@@ -51,7 +53,7 @@ import {
 import { fromMinor } from "@/lib/money"
 import { displayName } from "@/lib/person"
 import { rateHintTarget } from "@/lib/rate-hint"
-import { radii } from "@/theme/tokens"
+import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 import { AmountField } from "./amount-field"
 import { CategoryPicker, type EditorCategory } from "./category-picker"
@@ -71,6 +73,39 @@ import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024
+
+export const EDITOR_HEADER_FRAME = {
+  paddingHorizontal: 20,
+  paddingVertical: 8,
+} as const
+export const EDITOR_CONTENT_FRAME = {
+  gap: 20,
+  paddingHorizontal: 20,
+  paddingTop: 4,
+} as const
+export const DESCRIPTION_FIELD_HEIGHT = 48
+export const FOOTER_BUTTON_HEIGHT = 48
+
+export const editorFooterFrame = (colors: ThemeColors): ViewStyle => ({
+  alignItems: "center",
+  backgroundColor: colors.page,
+  borderTopColor: colors.border,
+  borderTopWidth: 1,
+  flexDirection: "row",
+  gap: 10,
+  left: 0,
+  paddingHorizontal: 20,
+  paddingTop: 12,
+  position: "absolute",
+  right: 0,
+})
+
+export const editorTitle = (mode: ExpenseEditorMode) =>
+  mode === "edit"
+    ? "Edit expense"
+    : mode === "duplicate"
+      ? "Duplicate expense"
+      : "Add expense"
 
 export function ExpenseEditorForm({
   categories,
@@ -396,7 +431,7 @@ export function ExpenseEditorForm({
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
       <View style={[{ flex: 1 }, contentColumn]}>
-        <View style={{ paddingHorizontal: 20, paddingVertical: 8 }}>
+        <View style={EDITOR_HEADER_FRAME}>
           <ScreenHeader
             right={
               <HeaderAction
@@ -405,27 +440,21 @@ export function ExpenseEditorForm({
                 onPress={close}
               />
             }
-            title={
-              state.mode === "edit"
-                ? "Edit expense"
-                : state.mode === "duplicate"
-                  ? "Duplicate expense"
-                  : "Add expense"
-            }
+            title={editorTitle(state.mode)}
           />
         </View>
 
         <View style={{ flex: 1 }}>
           <ScrollView
-            contentContainerStyle={{
-              gap: 20,
-              // The Save row floats over the scroll, and the keyboard covers the
-              // window, so the content clears both and a focused field can be
-              // scrolled to the top of what is left.
-              paddingBottom: 32 + footerHeight + keyboardHeight,
-              paddingHorizontal: 20,
-              paddingTop: 4,
-            }}
+            contentContainerStyle={[
+              EDITOR_CONTENT_FRAME,
+              {
+                // The Save row floats over the scroll, and the keyboard covers
+                // the window, so the content clears both and a focused field
+                // can be scrolled to the top of what is left.
+                paddingBottom: 32 + footerHeight + keyboardHeight,
+              },
+            ]}
             keyboardShouldPersistTaps="handled"
             ref={scrollRef}
             style={{ flex: 1 }}
@@ -701,21 +730,13 @@ export function ExpenseEditorForm({
             onLayout={(event) =>
               setFooterHeight(event.nativeEvent.layout.height)
             }
-            style={{
-              alignItems: "center",
-              backgroundColor: colors.page,
-              borderTopColor: colors.border,
-              borderTopWidth: 1,
-              bottom: keyboardHeight,
-              flexDirection: "row",
-              gap: 10,
-              left: 0,
-              paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
-              paddingHorizontal: 20,
-              paddingTop: 12,
-              position: "absolute",
-              right: 0,
-            }}
+            style={[
+              editorFooterFrame(colors),
+              {
+                bottom: keyboardHeight,
+                paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
+              },
+            ]}
           >
             {state.mode === "create" ? (
               <Button
@@ -744,7 +765,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flex: 1,
     fontSize: 16,
-    minHeight: 48,
+    minHeight: DESCRIPTION_FIELD_HEIGHT,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },

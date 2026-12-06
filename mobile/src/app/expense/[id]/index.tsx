@@ -7,20 +7,35 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { CommentsSection } from "@/components/expense-detail/comments-section"
+import {
+  CommentsSection,
+  CommentsSectionSkeleton,
+} from "@/components/expense-detail/comments-section"
 import { ExpenseActions } from "@/components/expense-detail/expense-actions"
-import { ExpenseSummary } from "@/components/expense-detail/expense-summary"
+import {
+  ExpenseSummary,
+  ExpenseSummarySkeleton,
+} from "@/components/expense-detail/expense-summary"
 import { HistorySection } from "@/components/expense-detail/history-section"
 import { ItemsSection } from "@/components/expense-detail/items-section"
-import { PayersSection } from "@/components/expense-detail/payers-section"
+import {
+  PayersSection,
+  PayersSectionSkeleton,
+} from "@/components/expense-detail/payers-section"
 import { ReceiptSection } from "@/components/expense-detail/receipt-section"
 import { RecurrenceSection } from "@/components/expense-detail/recurrence-section"
-import { DetailSection } from "@/components/expense-detail/section"
-import { SharesSection } from "@/components/expense-detail/shares-section"
+import {
+  DetailSection,
+  DetailSectionSkeleton,
+} from "@/components/expense-detail/section"
+import {
+  SharesSection,
+  SharesSectionSkeleton,
+} from "@/components/expense-detail/shares-section"
 import { ScreenHeader } from "@/components/header"
 import { useKeyboardHeight } from "@/components/keyboard"
 import { ContentColumn } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   postV1ExpensesByExpenseIdRestore,
@@ -258,7 +273,18 @@ export default function ExpenseDetailScreen() {
           keyboardShouldPersistTaps="handled"
           refreshControl={refresh.control}
         >
-          {loading ? <SkeletonList rows={2} /> : null}
+          {loading ? (
+            <>
+              <ExpenseSummarySkeleton />
+              <PayersSectionSkeleton />
+              <SharesSectionSkeleton rows={2} />
+              <DetailSectionSkeleton>
+                <SkeletonText variant="small" width="80%" />
+              </DetailSectionSkeleton>
+              <Divider />
+              <CommentsSectionSkeleton comments={1} />
+            </>
+          ) : null}
 
           {!loading && !expense && error ? (
             <ErrorNotice

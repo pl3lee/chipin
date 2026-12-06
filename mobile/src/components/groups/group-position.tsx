@@ -1,11 +1,13 @@
 import { Pressable, View } from "react-native"
 
 import { Money } from "@/components/money"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { debtInvolving, type GroupDebt } from "@/lib/group-debts"
 import { displayName } from "@/lib/person"
 
 const MAX_SENTENCES = 3
+const LIST_GAP = 4
 
 export function GroupPosition({
   debts,
@@ -30,7 +32,7 @@ export function GroupPosition({
   const hiddenCount = mine.length - visible.length
 
   return (
-    <View style={{ gap: 4 }}>
+    <View style={{ gap: LIST_GAP }}>
       {visible.map((debt) => {
         const iOwe = debt.from.id === meId
         const counterpart = iOwe ? debt.to : debt.from
@@ -76,6 +78,15 @@ export function GroupPosition({
           </AppText>
         </Pressable>
       ) : null}
+    </View>
+  )
+}
+
+export function GroupPositionSkeleton() {
+  return (
+    <View style={{ gap: LIST_GAP }}>
+      <SkeletonText width="65%" />
+      <SkeletonText width="55%" />
     </View>
   )
 }

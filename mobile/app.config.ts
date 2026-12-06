@@ -65,6 +65,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         tinted: "./assets/icon-tinted.png",
       },
       infoPlist: {
+        CADisableMinimumFrameDurationOnPhone: true,
         // App Store Connect asks every TestFlight build the export compliance
         // question; the app only makes standard TLS connections through the OS,
         // so this answers it once.

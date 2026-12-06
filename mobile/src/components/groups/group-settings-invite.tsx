@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Alert, Share, View } from "react-native"
 
 import { Button } from "@/components/button"
+import { SkeletonBlock } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import { usePostV1GroupsByGroupIdInviteRotate } from "@/generated/api/client"
 import type { GroupBody } from "@/generated/api/model"
@@ -11,7 +12,7 @@ import { groupErrorMessage } from "@/lib/group-error"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-import { SettingsSection } from "./settings-section"
+import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 
 export function GroupSettingsInvite({ group }: { group: GroupBody }) {
   const { colors } = useTheme()
@@ -117,5 +118,22 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
         </AppText>
       ) : null}
     </SettingsSection>
+  )
+}
+
+export function GroupSettingsInviteSkeleton() {
+  return (
+    <SettingsSectionSkeleton>
+      <SkeletonBlock height={44} radius={radii.control} width="100%" />
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <SkeletonBlock height={48} radius={radii.control} width="100%" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <SkeletonBlock height={48} radius={radii.control} width="100%" />
+        </View>
+      </View>
+      <SkeletonBlock height={48} radius={radii.control} width="100%" />
+    </SettingsSectionSkeleton>
   )
 }

@@ -11,6 +11,9 @@ import { useTheme } from "@/theme/use-theme"
 
 import { AppText } from "./text"
 
+export const FIELD_HEIGHT = 50
+export const FIELD_HEIGHT_MONO = 52
+
 export function TextField({
   autoCapitalize = "none",
   autoComplete,
@@ -77,7 +80,7 @@ export function TextField({
           borderRadius: radii.control,
           borderWidth: 1,
           flexDirection: "row",
-          minHeight: mono ? 52 : 50,
+          minHeight: mono ? FIELD_HEIGHT_MONO : FIELD_HEIGHT,
           paddingHorizontal: 14,
         }}
       >

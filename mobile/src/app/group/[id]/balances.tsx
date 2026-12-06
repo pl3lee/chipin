@@ -4,12 +4,19 @@ import { View } from "react-native"
 import { Button } from "@/components/button"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { GroupBalances } from "@/components/groups/group-balances"
-import { GroupTotals } from "@/components/groups/group-totals"
+import {
+  GroupBalances,
+  GroupBalancesSkeleton,
+} from "@/components/groups/group-balances"
+import {
+  GroupTotals,
+  GroupTotalsSkeleton,
+  TOTALS_GAP,
+} from "@/components/groups/group-totals"
+import { SegmentedSkeleton } from "@/components/groups/segmented"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
-import { SectionLabel } from "@/components/section-label"
-import { SkeletonList } from "@/components/skeleton"
+import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import {
   useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
@@ -19,6 +26,7 @@ import { successData } from "@/lib/api-response"
 import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
 import { isNotFoundError } from "@/lib/group-error"
+import { TOTALS_PRESETS } from "@/lib/group-totals"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
@@ -63,7 +71,18 @@ export default function GroupBalancesScreen() {
         title="Balances & totals"
       />
 
-      {isLoading ? <SkeletonList rows={3} /> : null}
+      {isLoading && !group ? (
+        <>
+          <GroupBalancesSkeleton />
+          <View>
+            <SectionLabelSkeleton width={44} />
+            <View style={{ gap: TOTALS_GAP }}>
+              <SegmentedSkeleton segments={TOTALS_PRESETS.length} />
+              <GroupTotalsSkeleton />
+            </View>
+          </View>
+        </>
+      ) : null}
 
       {error && !isNotFoundError(error) ? (
         <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />

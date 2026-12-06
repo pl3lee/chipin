@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import type { GroupBody, ImportPreviewBody } from "@/generated/api/model"
@@ -28,7 +29,7 @@ import {
   pickSplitwiseCsv,
   previewSplitwiseCsv,
 } from "./import-api"
-import { SettingsBlock, SettingsGroup } from "./rows"
+import { SettingsBlock, SettingsGroup, SettingsGroupSkeleton } from "./rows"
 
 type Busy = "import" | "preview" | null
 
@@ -320,5 +321,22 @@ export function ImportSection({
         visible={mappingColumn !== null}
       />
     </>
+  )
+}
+
+export function ImportSectionSkeleton() {
+  return (
+    <SettingsGroupSkeleton>
+      <SettingsBlock>
+        <View style={{ gap: 6 }}>
+          <SkeletonText variant="small" width={72} />
+          <SkeletonBlock height={50} radius={radii.control} width="100%" />
+        </View>
+        <View style={{ gap: 6 }}>
+          <SkeletonBlock height={48} radius={radii.control} width="100%" />
+          <SkeletonText variant="caption" width="85%" />
+        </View>
+      </SettingsBlock>
+    </SettingsGroupSkeleton>
   )
 }

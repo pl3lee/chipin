@@ -23,7 +23,7 @@ export type TextVariant =
   | "small"
   | "title"
 
-const variants: Record<TextVariant, TextStyle> = {
+export const textVariants: Record<TextVariant, TextStyle> = {
   body: { fontFamily: "Geist_400Regular", fontSize: 16 },
   caption: { fontFamily: "Geist_400Regular", fontSize: 12 },
   display: {
@@ -75,7 +75,7 @@ export function AppText({
   return (
     <Text
       {...rest}
-      style={[variants[variant], { color: colors[toneKey[tone]] }, style]}
+      style={[textVariants[variant], { color: colors[toneKey[tone]] }, style]}
     />
   )
 }

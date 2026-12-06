@@ -5,9 +5,14 @@ import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
-import { ExportSection } from "@/components/settings/export-section"
-import { ImportSection } from "@/components/settings/import-section"
-import { SkeletonList } from "@/components/skeleton"
+import {
+  ExportSection,
+  ExportSectionSkeleton,
+} from "@/components/settings/export-section"
+import {
+  ImportSection,
+  ImportSectionSkeleton,
+} from "@/components/settings/import-section"
 import { useGetV1Groups } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
@@ -39,7 +44,12 @@ export default function ImportExportScreen() {
     <Screen refresh={refresh}>
       <ScreenHeader onBack={goBack} title="Import & export" />
 
-      {groupsQuery.isLoading ? <SkeletonList rows={2} /> : null}
+      {groupsQuery.isLoading ? (
+        <View style={{ gap: 20 }}>
+          <ImportSectionSkeleton />
+          <ExportSectionSkeleton />
+        </View>
+      ) : null}
 
       {!groupsQuery.isLoading && groupsQuery.error ? (
         <ErrorNotice

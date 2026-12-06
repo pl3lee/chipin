@@ -1,7 +1,9 @@
+import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
+import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type {
   ConvertedBalancesBody,
@@ -12,6 +14,25 @@ import type {
 import { useStackedRows } from "@/theme/layout"
 
 import { BalanceLabel } from "./balance-label"
+
+const AVATAR_SIZE = 40
+const TEXT_GAP = 3
+const AMOUNTS_GAP = 2
+
+const rowFrame = (stacked: boolean): ViewStyle => ({
+  alignItems: stacked ? "flex-start" : "center",
+  flexDirection: "row",
+  gap: 12,
+  paddingHorizontal: 14,
+  paddingVertical: 12,
+})
+
+const amountsFrame = (stacked: boolean): ViewStyle => ({
+  alignItems: stacked ? "flex-start" : "flex-end",
+  flexShrink: 1,
+  gap: AMOUNTS_GAP,
+  maxWidth: stacked ? "100%" : "52%",
+})
 
 export function PersonRow({
   balances,
@@ -29,14 +50,7 @@ export function PersonRow({
   const stacked = useStackedRows()
 
   const amounts = (
-    <View
-      style={{
-        alignItems: stacked ? "flex-start" : "flex-end",
-        flexShrink: 1,
-        gap: 2,
-        maxWidth: stacked ? "100%" : "52%",
-      }}
-    >
+    <View style={amountsFrame(stacked)}>
       {balances.length === 0 ? (
         <AppText numberOfLines={1} tone="muted" variant="small">
           Settled up
@@ -61,12 +75,8 @@ export function PersonRow({
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
-        alignItems: stacked ? "flex-start" : "center",
-        flexDirection: "row",
-        gap: 12,
+        ...rowFrame(stacked),
         opacity: pressed ? 0.65 : 1,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
       })}
       testID="friend-row"
     >
@@ -74,8 +84,9 @@ export function PersonRow({
         id={person.id}
         isPlaceholder={person.is_placeholder}
         name={person.name}
+        size={AVATAR_SIZE}
       />
-      <View style={{ flex: 1, gap: 3 }}>
+      <View style={{ flex: 1, gap: TEXT_GAP }}>
         <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
           {person.name.trim() || "Someone"}
         </AppText>
@@ -86,5 +97,28 @@ export function PersonRow({
       </View>
       {stacked ? null : amounts}
     </Pressable>
+  )
+}
+
+export function PersonRowSkeleton() {
+  const stacked = useStackedRows()
+
+  const amounts = (
+    <View style={amountsFrame(stacked)}>
+      <SkeletonText variant="caption" width={70} />
+      <SkeletonText variant="money" width={58} />
+    </View>
+  )
+
+  return (
+    <View style={rowFrame(stacked)}>
+      <SkeletonCircle size={AVATAR_SIZE} />
+      <View style={{ flex: 1, gap: TEXT_GAP }}>
+        <SkeletonText variant="heading" width="45%" />
+        <SkeletonText variant="caption" width="60%" />
+        {stacked ? <View style={{ paddingTop: 2 }}>{amounts}</View> : null}
+      </View>
+      {stacked ? null : amounts}
+    </View>
   )
 }

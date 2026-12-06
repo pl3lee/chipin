@@ -3,8 +3,8 @@ import { View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
-import { SectionLabel } from "@/components/section-label"
-import { SkeletonList } from "@/components/skeleton"
+import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   useGetV1Categories,
@@ -21,10 +21,22 @@ import {
   totalsRange,
 } from "@/lib/group-totals"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { radii } from "@/theme/tokens"
 
 import { Segmented } from "./segmented"
 
 const MONTH_PATTERN = /^(\d{4})-(\d{2})$/
+
+export const TOTALS_GAP = 12
+
+const LIST_GAP = 8
+const CATEGORY_LINE = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 10,
+} as const
+const CATEGORY_ICON_SIZE = 28
+const PERCENT_WIDTH = 42
 
 const monthFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -95,7 +107,7 @@ export function GroupTotals({
   const isEmpty = spent.length === 0 && categoryData.length === 0
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: TOTALS_GAP }}>
       <Segmented
         equal
         onChange={setPreset}
@@ -103,7 +115,7 @@ export function GroupTotals({
         value={preset}
       />
 
-      {isLoading ? <SkeletonList rows={1} /> : null}
+      {isLoading ? <GroupTotalsSkeleton compact={compact} /> : null}
 
       {!isLoading && isEmpty ? (
         <AppText tone="muted" variant="small">
@@ -145,19 +157,18 @@ export function GroupTotals({
                     No expenses in this range involve you.
                   </AppText>
                 ) : (
-                  <View style={{ gap: 8 }}>
+                  <View style={{ gap: LIST_GAP }}>
                     {categoryData.map((entry) => (
                       <View
                         collapsable={false}
                         key={entry.category}
-                        style={{
-                          alignItems: "center",
-                          flexDirection: "row",
-                          gap: 10,
-                        }}
+                        style={CATEGORY_LINE}
                         testID="category-line"
                       >
-                        <CategoryIcon category={entry.category} size={28} />
+                        <CategoryIcon
+                          category={entry.category}
+                          size={CATEGORY_ICON_SIZE}
+                        />
                         <AppText
                           numberOfLines={1}
                           style={{ flex: 1 }}
@@ -172,7 +183,7 @@ export function GroupTotals({
                           variant="small"
                         />
                         <AppText
-                          style={{ textAlign: "right", width: 42 }}
+                          style={{ textAlign: "right", width: PERCENT_WIDTH }}
                           tone="muted"
                           variant="caption"
                         >
@@ -191,7 +202,7 @@ export function GroupTotals({
                     No expenses in this range.
                   </AppText>
                 ) : (
-                  <View style={{ gap: 8 }}>
+                  <View style={{ gap: LIST_GAP }}>
                     {monthData.map((entry) => (
                       <View key={entry.month} style={{ gap: 2 }}>
                         <AppText variant="small">{entry.label}</AppText>
@@ -218,6 +229,56 @@ export function GroupTotals({
           )}
         </>
       ) : null}
+    </View>
+  )
+}
+
+export function GroupTotalsSkeleton({
+  compact = false,
+}: {
+  compact?: boolean
+}) {
+  return (
+    <View style={{ gap: TOTALS_GAP }}>
+      <SkeletonText variant="small" width="70%" />
+
+      {compact ? null : (
+        <>
+          <View>
+            <SectionLabelSkeleton width={130} />
+            <View style={{ gap: LIST_GAP }}>
+              {[0, 1, 2].map((line) => (
+                <View key={`category-skeleton-${line}`} style={CATEGORY_LINE}>
+                  <SkeletonBlock
+                    height={CATEGORY_ICON_SIZE}
+                    radius={radii.control}
+                    width={CATEGORY_ICON_SIZE}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <SkeletonText variant="small" width="60%" />
+                  </View>
+                  <SkeletonText variant="small" width={54} />
+                  <View style={{ width: PERCENT_WIDTH }}>
+                    <SkeletonText variant="caption" width="100%" />
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          <View>
+            <SectionLabelSkeleton width={120} />
+            <View style={{ gap: LIST_GAP }}>
+              {[0, 1].map((line) => (
+                <View key={`month-skeleton-${line}`} style={{ gap: 2 }}>
+                  <SkeletonText variant="small" width={62} />
+                  <SkeletonText variant="caption" width="70%" />
+                </View>
+              ))}
+            </View>
+          </View>
+        </>
+      )}
     </View>
   )
 }

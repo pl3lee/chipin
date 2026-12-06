@@ -1,8 +1,14 @@
 import { Ionicons } from "@expo/vector-icons"
+import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Money } from "@/components/money"
+import {
+  SkeletonBlock,
+  SkeletonCircle,
+  SkeletonText,
+} from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { ActivityBody } from "@/generated/api/model"
 import { activityEffect, describeActivity } from "@/lib/activity"
@@ -10,6 +16,19 @@ import { activityTarget } from "@/lib/activity-feed"
 import { formatTime } from "@/lib/date"
 import { formatMoney } from "@/lib/money"
 import { useTheme } from "@/theme/use-theme"
+
+const ROW_FRAME: ViewStyle = {
+  alignItems: "flex-start",
+  flexDirection: "row",
+  gap: 12,
+  paddingHorizontal: 14,
+  paddingVertical: 12,
+}
+const ACTOR_SIZE = 32
+const ACTOR_ICON_SIZE = 16
+const CHEVRON_SIZE = 16
+const CHEVRON_MARGIN_TOP = 6
+const TEXT_GAP = 3
 
 export function ActivityRow({
   activity,
@@ -42,37 +61,34 @@ export function ActivityRow({
     <View
       accessible={!target}
       accessibilityLabel={target ? undefined : spoken}
-      style={{
-        alignItems: "flex-start",
-        backgroundColor: colors.card,
-        flexDirection: "row",
-        gap: 12,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-      }}
+      style={[ROW_FRAME, { backgroundColor: colors.card }]}
     >
       {activity.actor ? (
         <Avatar
           id={activity.actor.id}
           isPlaceholder={activity.actor.is_placeholder}
           name={activity.actor.name}
-          size={32}
+          size={ACTOR_SIZE}
         />
       ) : (
         <View
           style={{
             alignItems: "center",
             backgroundColor: colors.cardAlt,
-            borderRadius: 16,
-            height: 32,
+            borderRadius: ACTOR_SIZE / 2,
+            height: ACTOR_SIZE,
             justifyContent: "center",
-            width: 32,
+            width: ACTOR_SIZE,
           }}
         >
-          <Ionicons color={colors.muted} name="pulse-outline" size={16} />
+          <Ionicons
+            color={colors.muted}
+            name="pulse-outline"
+            size={ACTOR_ICON_SIZE}
+          />
         </View>
       )}
-      <View style={{ flex: 1, gap: 3 }}>
+      <View style={{ flex: 1, gap: TEXT_GAP }}>
         <AppText variant="small">
           {!activity.read ? (
             <AppText style={{ color: colors.accent }} variant="small">
@@ -112,8 +128,8 @@ export function ActivityRow({
         <Ionicons
           color={colors.muted}
           name="chevron-forward"
-          size={16}
-          style={{ marginTop: 6 }}
+          size={CHEVRON_SIZE}
+          style={{ marginTop: CHEVRON_MARGIN_TOP }}
         />
       ) : null}
     </View>
@@ -133,5 +149,22 @@ export function ActivityRow({
     >
       {content}
     </Pressable>
+  )
+}
+
+export function ActivityRowSkeleton() {
+  const { colors } = useTheme()
+
+  return (
+    <View style={[ROW_FRAME, { backgroundColor: colors.card }]}>
+      <SkeletonCircle size={ACTOR_SIZE} />
+      <View style={{ flex: 1, gap: TEXT_GAP }}>
+        <SkeletonText variant="small" width="85%" />
+        <SkeletonText variant="caption" width="30%" />
+      </View>
+      <View style={{ marginTop: CHEVRON_MARGIN_TOP }}>
+        <SkeletonBlock height={CHEVRON_SIZE} radius={8} width={CHEVRON_SIZE} />
+      </View>
+    </View>
   )
 }

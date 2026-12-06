@@ -1,21 +1,12 @@
 import type { ReactNode } from "react"
 import { View } from "react-native"
 
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-export function SettingsSection({
-  action,
-  children,
-  description,
-  title,
-}: {
-  action?: ReactNode
-  children: ReactNode
-  description?: string
-  title: string
-}) {
+function SectionFrame({ children }: { children: ReactNode }) {
   const { colors } = useTheme()
 
   return (
@@ -29,6 +20,24 @@ export function SettingsSection({
         padding: 16,
       }}
     >
+      {children}
+    </View>
+  )
+}
+
+export function SettingsSection({
+  action,
+  children,
+  description,
+  title,
+}: {
+  action?: ReactNode
+  children: ReactNode
+  description?: string
+  title: string
+}) {
+  return (
+    <SectionFrame>
       <View style={{ gap: 4 }}>
         <View
           style={{
@@ -50,6 +59,18 @@ export function SettingsSection({
         ) : null}
       </View>
       {children}
-    </View>
+    </SectionFrame>
+  )
+}
+
+export function SettingsSectionSkeleton({ children }: { children: ReactNode }) {
+  return (
+    <SectionFrame>
+      <View style={{ gap: 4 }}>
+        <SkeletonText variant="heading" width={120} />
+        <SkeletonText variant="caption" width="85%" />
+      </View>
+      {children}
+    </SectionFrame>
   )
 }

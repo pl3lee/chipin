@@ -17,6 +17,8 @@ const EXPRESSION_PATTERN = /[+\-*/()]/
 const AMOUNT_KEYBOARD =
   Platform.OS === "ios" ? "numbers-and-punctuation" : "decimal-pad"
 
+export const AMOUNT_FIELD_HEIGHT = 52
+
 export function AmountField({
   amount,
   currency,
@@ -60,7 +62,7 @@ export function AmountField({
             borderWidth: 1,
             flex: 1,
             justifyContent: "center",
-            minHeight: 52,
+            minHeight: AMOUNT_FIELD_HEIGHT,
             paddingHorizontal: 14,
           }}
         >

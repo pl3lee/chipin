@@ -3,6 +3,7 @@ import type { DateTimePickerEvent } from "@react-native-community/datetimepicker
 import DateTimePicker from "@react-native-community/datetimepicker"
 import { useQueryClient } from "@tanstack/react-query"
 import { useMemo, useRef, useState } from "react"
+import type { ViewStyle } from "react-native"
 import { Platform, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -16,9 +17,17 @@ import { ScreenHeader } from "@/components/header"
 import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { Money } from "@/components/money"
 import { contentColumn, Screen } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
+import {
+  SkeletonBlock,
+  SkeletonCircle,
+  SkeletonText,
+} from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { TextField } from "@/components/text-field"
+import {
+  FIELD_HEIGHT,
+  FIELD_HEIGHT_MONO,
+  TextField,
+} from "@/components/text-field"
 import {
   useGetV1ExpensesByExpenseId,
   useGetV1Friends,
@@ -57,6 +66,18 @@ const withPinned = (
     ? [pinned, ...people.filter((person) => person.id !== pinned.id)]
     : [...people]
 
+const SUGGESTION_ROW: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 10,
+  paddingVertical: 12,
+}
+const SUGGESTION_AVATAR_SIZE = 28
+const SUGGESTION_TEXT_GAP = 2
+const SUGGESTION_CHEVRON_SIZE = 16
+const FORM_GAP = 14
+const CHIP_HEIGHT = 44
+
 const suggestionParams = (groupId: string | null, personId: string | null) =>
   groupId === null && personId === null
     ? undefined
@@ -64,6 +85,98 @@ const suggestionParams = (groupId: string | null, personId: string | null) =>
         ...(groupId === null ? {} : { group_id: groupId }),
         ...(personId === null ? {} : { person_id: personId }),
       }
+
+function SuggestionRowsSkeleton() {
+  return (
+    <View>
+      {[0, 1].map((line) => (
+        <View key={`suggestion-skeleton-${line}`}>
+          {line > 0 ? <Divider /> : null}
+          <View style={SUGGESTION_ROW}>
+            <SkeletonCircle size={SUGGESTION_AVATAR_SIZE} />
+            <View style={{ flex: 1, gap: SUGGESTION_TEXT_GAP }}>
+              <SkeletonText variant="small" width="75%" />
+              <SkeletonText variant="caption" width="35%" />
+            </View>
+            <SkeletonBlock
+              height={SUGGESTION_CHEVRON_SIZE}
+              radius={8}
+              width={SUGGESTION_CHEVRON_SIZE}
+            />
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+function SettleUpFormSkeleton() {
+  const stacked = useStackedRows()
+
+  return (
+    <View style={{ gap: FORM_GAP }}>
+      <View
+        style={{
+          alignItems: stacked ? "stretch" : "flex-end",
+          flexDirection: stacked ? "column" : "row",
+          gap: 8,
+        }}
+      >
+        {[0, 1].map((field) => (
+          <View
+            key={`person-field-skeleton-${field}`}
+            style={{ flex: 1, gap: 6 }}
+          >
+            <SkeletonText variant="small" width={32} />
+            <SkeletonBlock
+              height={FIELD_HEIGHT}
+              radius={radii.control}
+              width="100%"
+            />
+          </View>
+        ))}
+      </View>
+
+      <View style={{ alignItems: "flex-end", flexDirection: "row", gap: 10 }}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <SkeletonText variant="small" width={58} />
+          <SkeletonBlock
+            height={FIELD_HEIGHT_MONO}
+            radius={radii.control}
+            width="100%"
+          />
+        </View>
+        <SkeletonBlock
+          height={FIELD_HEIGHT_MONO}
+          radius={radii.control}
+          width={76}
+        />
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <SkeletonText variant="small" width={30} />
+        <SkeletonBlock
+          height={FIELD_HEIGHT}
+          radius={radii.control}
+          width="100%"
+        />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <SkeletonBlock height={CHIP_HEIGHT} radius={radii.pill} width={68} />
+          <SkeletonBlock height={CHIP_HEIGHT} radius={radii.pill} width={96} />
+        </View>
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <SkeletonText variant="small" width={92} />
+        <SkeletonBlock
+          height={FIELD_HEIGHT}
+          radius={radii.control}
+          width="100%"
+        />
+      </View>
+    </View>
+  )
+}
 
 export function SettleUpView({
   groupId,
@@ -110,7 +223,7 @@ export function SettleUpView({
   return (
     <Screen refresh={refresh}>
       <ScreenHeader onBack={onClose} title="Edit payment" />
-      {paymentQuery.isLoading ? <SkeletonList rows={2} /> : null}
+      {paymentQuery.isLoading ? <SettleUpFormSkeleton /> : null}
       {!paymentQuery.isLoading && paymentQuery.error ? (
         <ErrorNotice
           message={describeError(paymentQuery.error)}
@@ -317,7 +430,7 @@ function SettleUpForm({
         ) : null}
 
         {payment === null && suggestionsQuery.isLoading ? (
-          <SkeletonList rows={2} />
+          <SuggestionRowsSkeleton />
         ) : null}
 
         {payment === null ? (
@@ -351,14 +464,11 @@ function SettleUpForm({
                       accessibilityState={{ selected: active }}
                       onPress={() => applySuggestion(suggestion)}
                       style={({ pressed }) => ({
-                        alignItems: "center",
+                        ...SUGGESTION_ROW,
                         backgroundColor: active
                           ? colors.accentSoft
                           : "transparent",
-                        flexDirection: "row",
-                        gap: 10,
                         opacity: pressed ? 0.75 : 1,
-                        paddingVertical: 12,
                       })}
                       testID="suggestion-row"
                     >
@@ -366,9 +476,9 @@ function SettleUpForm({
                         id={other.id}
                         isPlaceholder={other.is_placeholder}
                         name={other.name}
-                        size={28}
+                        size={SUGGESTION_AVATAR_SIZE}
                       />
-                      <View style={{ flex: 1, gap: 2 }}>
+                      <View style={{ flex: 1, gap: SUGGESTION_TEXT_GAP }}>
                         <AppText variant="small">
                           {phrase.beforeName ? `${phrase.beforeName} ` : ""}
                           <AppText
@@ -391,7 +501,7 @@ function SettleUpForm({
                       <Ionicons
                         color={colors.muted}
                         name="chevron-forward"
-                        size={16}
+                        size={SUGGESTION_CHEVRON_SIZE}
                       />
                     </Pressable>
                   </View>

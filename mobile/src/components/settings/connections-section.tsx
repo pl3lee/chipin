@@ -3,7 +3,7 @@ import { Alert, Pressable, View } from "react-native"
 
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { SkeletonList } from "@/components/skeleton"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   getListV1OauthConnectionsQueryKey,
@@ -17,7 +17,29 @@ import {
 } from "@/lib/agent-connections"
 import { describeError } from "@/lib/errors"
 
-import { SettingsBlock, SettingsGroup } from "./rows"
+import { SettingsBlock, SettingsGroup, SettingsGroupSkeleton } from "./rows"
+
+function ConnectionsSkeleton() {
+  return (
+    <SettingsGroupSkeleton>
+      <SettingsBlock gap={6}>
+        <View
+          style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <SkeletonText variant="heading" width="55%" />
+            <SkeletonText variant="caption" width="40%" />
+          </View>
+          <View style={{ justifyContent: "center", minHeight: 44 }}>
+            <SkeletonText variant="small" width={72} />
+          </View>
+        </View>
+        <SkeletonText variant="small" width="70%" />
+        <SkeletonText variant="caption" width="50%" />
+      </SettingsBlock>
+    </SettingsGroupSkeleton>
+  )
+}
 
 function ConnectionRow({
   connection,
@@ -113,7 +135,7 @@ export function ConnectionsSection({
 
   return (
     <View style={{ gap: 20 }}>
-      {isLoading && connections.length === 0 ? <SkeletonList rows={1} /> : null}
+      {isLoading && connections.length === 0 ? <ConnectionsSkeleton /> : null}
 
       {!isLoading && error === null && connections.length === 0 ? (
         <EmptyState title="No agents connected yet." />

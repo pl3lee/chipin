@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { View } from "react-native"
 
-import { SectionLabel } from "@/components/section-label"
+import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { AppText } from "@/components/text"
 
 export function DetailSection({
@@ -30,6 +30,15 @@ export function DetailSection({
           </AppText>
         ) : null}
       </View>
+      <View style={{ gap: 10 }}>{children}</View>
+    </View>
+  )
+}
+
+export function DetailSectionSkeleton({ children }: { children: ReactNode }) {
+  return (
+    <View>
+      <SectionLabelSkeleton width={70} />
       <View style={{ gap: 10 }}>{children}</View>
     </View>
   )

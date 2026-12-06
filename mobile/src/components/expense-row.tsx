@@ -1,16 +1,30 @@
 import { useRouter } from "expo-router"
 import type { ReactNode } from "react"
+import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
 import { ApproximateMoney } from "@/components/conversion/converted-amount"
 import { Money, type MoneyTone } from "@/components/money"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText, type TextVariant } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
 import { approximateMoneyLabel, expenseConvertedAmount } from "@/lib/conversion"
 import { formatShortDate } from "@/lib/date"
 import { expenseEffect } from "@/lib/expense-effect"
 import { displayName } from "@/lib/person"
+import { radii } from "@/theme/tokens"
+
+const ROW_FRAME: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 12,
+  paddingVertical: 14,
+}
+const ICON_SIZE = 34
+const TEXT_GAP = 3
+const META_GAP = 8
+const TRAILING_GAP = 2
 
 const amountIn = (
   amountMinor: number,
@@ -130,21 +144,21 @@ export function ExpenseRow({
       }
       accessibilityRole="button"
       onPress={open}
-      style={({ pressed }) => ({
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 12,
-        opacity: pressed ? 0.6 : 1,
-        paddingVertical: 14,
-      })}
+      style={({ pressed }) => ({ ...ROW_FRAME, opacity: pressed ? 0.6 : 1 })}
       testID="expense-row"
     >
-      <CategoryIcon category={icon} />
-      <View style={{ flex: 1, gap: 3 }}>
+      <CategoryIcon category={icon} size={ICON_SIZE} />
+      <View style={{ flex: 1, gap: TEXT_GAP }}>
         <AppText numberOfLines={2} variant="heading">
           {title}
         </AppText>
-        <View style={{ alignItems: "flex-end", flexDirection: "row", gap: 8 }}>
+        <View
+          style={{
+            alignItems: "flex-end",
+            flexDirection: "row",
+            gap: META_GAP,
+          }}
+        >
           {payer === null ? null : (
             <AppText
               numberOfLines={1}
@@ -168,7 +182,7 @@ export function ExpenseRow({
         )}
       </View>
       {effect === null && convertedAmount === null ? null : (
-        <View style={{ alignItems: "flex-end", gap: 2 }}>
+        <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
           {effect === null ? null : effect.tone === "muted" ? (
             <AppText tone="muted" variant="caption">
               {effect.label}
@@ -199,5 +213,39 @@ export function ExpenseRow({
         </View>
       )}
     </Pressable>
+  )
+}
+
+export function ExpenseRowSkeleton({
+  showGroup = false,
+}: {
+  showGroup?: boolean
+}) {
+  return (
+    <View style={ROW_FRAME}>
+      <SkeletonBlock
+        height={ICON_SIZE}
+        radius={radii.control}
+        width={ICON_SIZE}
+      />
+      <View style={{ flex: 1, gap: TEXT_GAP }}>
+        <SkeletonText variant="heading" width="70%" />
+        <View
+          style={{
+            alignItems: "flex-end",
+            flexDirection: "row",
+            gap: META_GAP,
+          }}
+        >
+          <SkeletonText variant="caption" width="40%" />
+          <SkeletonText variant="caption" width={44} />
+        </View>
+        {showGroup ? <SkeletonText variant="caption" width="45%" /> : null}
+      </View>
+      <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
+        <SkeletonText variant="caption" width={40} />
+        <SkeletonText variant="money" width={62} />
+      </View>
+    </View>
   )
 }

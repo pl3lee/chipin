@@ -10,8 +10,12 @@ import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
-import { SettingsGroup, SettingsRow } from "@/components/settings/rows"
-import { SkeletonList } from "@/components/skeleton"
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsRowSkeleton,
+} from "@/components/settings/rows"
+import { SkeletonBlock } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   useDeleteV1MeSignInMethodsProvider,
@@ -38,8 +42,12 @@ import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { isAppleSignInCancellation } from "@/session/apple"
 import { createNonce, createState } from "@/session/pkce"
 import { useSession } from "@/session/use-session"
+import { radii } from "@/theme/tokens"
 
 const CONNECT_REDIRECT_PATH = "settings/sign-in-methods"
+const SKELETON_ROWS = [0, 1] as const
+const ACTION_WIDTH = 112
+const ACTION_HEIGHT = 44
 
 export default function SignInMethodsScreen() {
   const router = useRouter()
@@ -247,7 +255,22 @@ export default function SignInMethodsScreen() {
         the server offers, or disconnect the ones you no longer use.
       </AppText>
 
-      {methodsQuery.isLoading ? <SkeletonList rows={2} /> : null}
+      {methodsQuery.isLoading ? (
+        <SettingsGroup>
+          {SKELETON_ROWS.map((line) => (
+            <SettingsRowSkeleton
+              key={`method-skeleton-${line}`}
+              trailing={
+                <SkeletonBlock
+                  height={ACTION_HEIGHT}
+                  radius={radii.control}
+                  width={ACTION_WIDTH}
+                />
+              }
+            />
+          ))}
+        </SettingsGroup>
+      ) : null}
 
       {!methodsQuery.isLoading && methodsQuery.error ? (
         <ErrorNotice

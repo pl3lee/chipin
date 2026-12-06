@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import { useState } from "react"
+import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 
 import { Button } from "@/components/button"
@@ -10,7 +11,7 @@ import { GroupKindIcon } from "@/components/groups/group-kind-icon"
 import { ScreenHeader } from "@/components/header"
 import { BalanceLabel } from "@/components/people/balance-label"
 import { Screen } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
 import { useGetV1Balances, useGetV1Groups } from "@/generated/api/client"
@@ -22,8 +23,36 @@ import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useLargeText, useStackedRows } from "@/theme/layout"
-import { radii } from "@/theme/tokens"
+import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const SKELETON_ROWS = [0, 1, 2] as const
+const KIND_ICON_SIZE = 34
+const TEXT_GAP = 2
+
+const listCard = (colors: ThemeColors): ViewStyle => ({
+  backgroundColor: colors.card,
+  borderColor: colors.border,
+  borderRadius: radii.card,
+  borderWidth: 1,
+  overflow: "hidden",
+})
+
+const rowFrame = (stacked: boolean): ViewStyle => ({
+  alignItems: stacked ? "flex-start" : "center",
+  flexDirection: "row",
+  gap: 12,
+  minHeight: 64,
+  paddingHorizontal: 14,
+  paddingVertical: 12,
+})
+
+const amountsFrame = (stacked: boolean): ViewStyle => ({
+  alignItems: stacked ? "flex-start" : "flex-end",
+  flexShrink: 1,
+  gap: TEXT_GAP,
+  maxWidth: stacked ? "100%" : "52%",
+})
 
 const GroupRow = ({
   converted,
@@ -42,14 +71,7 @@ const GroupRow = ({
   const stacked = useStackedRows()
 
   const balances = (
-    <View
-      style={{
-        alignItems: stacked ? "flex-start" : "flex-end",
-        flexShrink: 1,
-        gap: 2,
-        maxWidth: stacked ? "100%" : "52%",
-      }}
-    >
+    <View style={amountsFrame(stacked)}>
       {net.length === 0 ? (
         <BalanceLabel amountMinor={0} currency={group.default_currency} />
       ) : (
@@ -75,18 +97,13 @@ const GroupRow = ({
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
-        alignItems: stacked ? "flex-start" : "center",
-        flexDirection: "row",
-        gap: 12,
-        minHeight: 64,
+        ...rowFrame(stacked),
         opacity: pressed ? 0.65 : 1,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
       })}
       testID="group-row"
     >
       <GroupKindIcon kind={group.kind} />
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: TEXT_GAP }}>
         <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
           {group.name}
           {group.archived_at ? " · archived" : ""}
@@ -98,6 +115,33 @@ const GroupRow = ({
       </View>
       {stacked ? null : balances}
     </Pressable>
+  )
+}
+
+function GroupRowSkeleton() {
+  const stacked = useStackedRows()
+
+  const amounts = (
+    <View style={amountsFrame(stacked)}>
+      <SkeletonText variant="caption" width={70} />
+      <SkeletonText variant="money" width={58} />
+    </View>
+  )
+
+  return (
+    <View style={rowFrame(stacked)}>
+      <SkeletonBlock
+        height={KIND_ICON_SIZE}
+        radius={radii.control}
+        width={KIND_ICON_SIZE}
+      />
+      <View style={{ flex: 1, gap: TEXT_GAP }}>
+        <SkeletonText variant="heading" width="50%" />
+        <SkeletonText variant="caption" width="30%" />
+        {stacked ? <View style={{ paddingTop: 2 }}>{amounts}</View> : null}
+      </View>
+      {stacked ? null : amounts}
+    </View>
   )
 }
 
@@ -150,7 +194,16 @@ export default function GroupsScreen() {
       </View>
 
       {groupsQuery.isLoading || balancesQuery.isLoading ? (
-        <SkeletonList rows={3} />
+        <View style={listCard(colors)}>
+          {SKELETON_ROWS.map((line) => (
+            <View key={`group-skeleton-${line}`}>
+              {line > 0 ? (
+                <View style={{ backgroundColor: colors.border, height: 1 }} />
+              ) : null}
+              <GroupRowSkeleton />
+            </View>
+          ))}
+        </View>
       ) : null}
 
       {error ? (
@@ -167,15 +220,7 @@ export default function GroupsScreen() {
       ) : null}
 
       {active.length > 0 ? (
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderColor: colors.border,
-            borderRadius: radii.card,
-            borderWidth: 1,
-            overflow: "hidden",
-          }}
-        >
+        <View style={listCard(colors)}>
           {active.map((group, index) => (
             <View key={group.id}>
               {index > 0 ? (
@@ -204,15 +249,7 @@ export default function GroupsScreen() {
           </TextLink>
 
           {showArchived ? (
-            <View
-              style={{
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: radii.card,
-                borderWidth: 1,
-                overflow: "hidden",
-              }}
-            >
+            <View style={listCard(colors)}>
               {archived.map((group, index) => (
                 <View key={group.id}>
                   {index > 0 ? (

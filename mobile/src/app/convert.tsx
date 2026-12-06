@@ -4,11 +4,17 @@ import { useState } from "react"
 import { Alert, View } from "react-native"
 
 import { Button } from "@/components/button"
-import { ConversionLegs } from "@/components/conversion/conversion-legs"
-import { CurrencyPicker } from "@/components/currency-picker"
+import {
+  ConversionLegs,
+  ConversionLegsSkeleton,
+} from "@/components/conversion/conversion-legs"
+import {
+  CurrencyPicker,
+  CurrencyPickerSkeleton,
+} from "@/components/currency-picker"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   useDeleteV1ConversionsByConversionId,
@@ -22,6 +28,16 @@ import { successData } from "@/lib/api-response"
 import { ratesNote } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+
+function ConversionPreviewSkeleton() {
+  return (
+    <View style={{ gap: 8 }}>
+      <SkeletonText variant="heading" width={150} />
+      <ConversionLegsSkeleton legs={3} />
+      <SkeletonText variant="small" width="60%" />
+    </View>
+  )
+}
 
 export default function ConvertScreen() {
   const router = useRouter()
@@ -117,7 +133,10 @@ export default function ConvertScreen() {
       <ScreenHeader onBack={close} title="Convert balances" />
 
       {loading ? (
-        <SkeletonList rows={3} />
+        <>
+          <CurrencyPickerSkeleton />
+          <ConversionPreviewSkeleton />
+        </>
       ) : (
         <CurrencyPicker
           disabled={create.isPending}
@@ -130,7 +149,9 @@ export default function ConvertScreen() {
         />
       )}
 
-      {previewQuery.isLoading && !loading ? <SkeletonList rows={3} /> : null}
+      {previewQuery.isLoading && !loading ? (
+        <ConversionPreviewSkeleton />
+      ) : null}
 
       {previewQuery.error ? (
         <AppText tone="owe" variant="small">

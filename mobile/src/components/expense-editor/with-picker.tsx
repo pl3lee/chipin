@@ -12,6 +12,8 @@ import { useTheme } from "@/theme/use-theme"
 import { EditorSheet, SheetList, SheetRow, SheetSearch } from "./sheet"
 import type { EditorGroup, EditorPerson } from "./use-editor-data"
 
+export const WITH_PILL_HEIGHT = 44
+
 export function WithPicker({
   adding,
   directory,
@@ -130,7 +132,7 @@ export function WithPicker({
             borderWidth: 1,
             flexDirection: "row",
             gap: 6,
-            minHeight: 44,
+            minHeight: WITH_PILL_HEIGHT,
             opacity: pressed ? 0.6 : 1,
             paddingHorizontal: 12,
           })}

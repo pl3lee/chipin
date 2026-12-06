@@ -13,17 +13,25 @@ import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { ExpenseRow } from "@/components/expense-row"
+import { ExpenseRow, ExpenseRowSkeleton } from "@/components/expense-row"
 import { ActionSheet } from "@/components/groups/action-sheet"
 import { GroupKindIcon } from "@/components/groups/group-kind-icon"
-import { GroupPosition } from "@/components/groups/group-position"
-import { GroupTotals } from "@/components/groups/group-totals"
+import {
+  GroupPosition,
+  GroupPositionSkeleton,
+} from "@/components/groups/group-position"
+import {
+  GroupTotals,
+  GroupTotalsSkeleton,
+  TOTALS_GAP,
+} from "@/components/groups/group-totals"
+import { SegmentedSkeleton } from "@/components/groups/segmented"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
-import { SectionLabel } from "@/components/section-label"
-import { SkeletonList } from "@/components/skeleton"
+import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   getGetV1ExpensesQueryKey,
@@ -40,10 +48,16 @@ import { describeError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
 import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
 import { groupKind } from "@/lib/group-kind"
+import { TOTALS_PRESETS } from "@/lib/group-totals"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const GROUP_KIND_ICON_SIZE = 28
+const BUTTON_HEIGHT = 48
+const EXPENSE_SKELETON_ROWS = [0, 1] as const
 
 export default function GroupDetailScreen() {
   const router = useRouter()
@@ -225,7 +239,14 @@ export default function GroupDetailScreen() {
         keyExtractor={(expense) => expense.id}
         ListEmptyComponent={
           expensesQuery.isLoading ? (
-            <SkeletonList rows={2} />
+            <View>
+              {EXPENSE_SKELETON_ROWS.map((row) => (
+                <View key={`expense-skeleton-${row}`}>
+                  {row > 0 ? <Divider /> : null}
+                  <ExpenseRowSkeleton />
+                </View>
+              ))}
+            </View>
           ) : group ? (
             <EmptyState
               body="Add the first one for this group."
@@ -269,7 +290,55 @@ export default function GroupDetailScreen() {
               </View>
             ) : null}
 
-            {isLoading ? <SkeletonList rows={3} /> : null}
+            {isLoading && !group ? (
+              <View style={{ gap: 20 }}>
+                <View
+                  style={{
+                    alignItems: "center",
+                    flexDirection: "row",
+                    gap: 10,
+                  }}
+                >
+                  <SkeletonBlock
+                    height={GROUP_KIND_ICON_SIZE}
+                    radius={radii.control}
+                    width={GROUP_KIND_ICON_SIZE}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <SkeletonText variant="small" width="55%" />
+                  </View>
+                </View>
+
+                <GroupPositionSkeleton />
+
+                <SkeletonBlock height={BUTTON_HEIGHT} radius={radii.control} />
+
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <SkeletonBlock
+                      height={BUTTON_HEIGHT}
+                      radius={radii.control}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <SkeletonBlock
+                      height={BUTTON_HEIGHT}
+                      radius={radii.control}
+                    />
+                  </View>
+                </View>
+
+                <View>
+                  <SectionLabelSkeleton width={44} />
+                  <View style={{ gap: TOTALS_GAP }}>
+                    <SegmentedSkeleton segments={TOTALS_PRESETS.length} />
+                    <GroupTotalsSkeleton compact />
+                  </View>
+                </View>
+
+                <SectionLabelSkeleton width={64} />
+              </View>
+            ) : null}
 
             {error && !isNotFoundError(error) ? (
               <ErrorNotice

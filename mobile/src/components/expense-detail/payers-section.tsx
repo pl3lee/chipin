@@ -1,9 +1,9 @@
 import type { Expense } from "@/generated/api/model"
 import { displayName } from "@/lib/person"
 
-import { PersonLine } from "./person-line"
+import { PersonLine, PersonLineSkeleton } from "./person-line"
 import { PlainMoney } from "./plain-money"
-import { DetailSection } from "./section"
+import { DetailSection, DetailSectionSkeleton } from "./section"
 
 export function PayersSection({
   expense,
@@ -33,5 +33,15 @@ export function PayersSection({
         />
       ))}
     </DetailSection>
+  )
+}
+
+export function PayersSectionSkeleton({ rows = 1 }: { rows?: number }) {
+  return (
+    <DetailSectionSkeleton>
+      {[0, 1, 2].slice(0, rows).map((line) => (
+        <PersonLineSkeleton key={`payer-skeleton-${line}`} />
+      ))}
+    </DetailSectionSkeleton>
   )
 }

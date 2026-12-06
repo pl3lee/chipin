@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams } from "expo-router"
 import { useState } from "react"
+import type { DimensionValue, ViewStyle } from "react-native"
 import { ScrollView, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
@@ -13,9 +14,9 @@ import { Notice } from "@/components/notice"
 import { FlowBack } from "@/components/onboarding/flow-back"
 import { useTarget } from "@/components/onboarding/target"
 import { contentColumn } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { TextField } from "@/components/text-field"
+import { FIELD_HEIGHT, TextField } from "@/components/text-field"
 import {
   getGetV1MeQueryKey,
   type getV1MeResponse,
@@ -33,7 +34,21 @@ import {
 } from "@/lib/settings-profile"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useFinishOnboarding } from "@/session/onboarding"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const FORM_GAP = 20
+const FIELD_GAP = 6
+const NAME_LABEL_WIDTH = 40
+const CURRENCY_LABEL_WIDTH = 104
+const BUTTON_HEIGHT = 48
+const SKIP_BUTTON_WIDTH = 68
+
+const buttonRow: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 12,
+}
 
 export default function AboutScreen() {
   const params = useLocalSearchParams<{ invite?: string }>()
@@ -67,7 +82,7 @@ export default function AboutScreen() {
         >
           <FlowBack onPress={() => target({ kind: "back" })} />
 
-          {meQuery.isLoading ? <SkeletonList rows={2} /> : null}
+          {meQuery.isLoading ? <AboutFormSkeleton /> : null}
 
           {!meQuery.isLoading && meQuery.error ? (
             <ErrorNotice
@@ -144,14 +159,8 @@ function AboutForm({
   }
 
   return (
-    <View style={{ gap: 20 }}>
-      <View style={{ gap: 8 }}>
-        <AppText variant="display">About you</AppText>
-        <AppText tone="muted">
-          The name on your expenses, and the currency new groups and expenses
-          start in.
-        </AppText>
-      </View>
+    <View style={{ gap: FORM_GAP }}>
+      <AboutHeader />
 
       <TextField
         autoCapitalize="words"
@@ -180,7 +189,7 @@ function AboutForm({
 
       {notice ? <Notice message={notice} tone="error" /> : null}
 
-      <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
+      <View style={buttonRow}>
         <Button
           label={saving ? "Saving…" : "Continue"}
           loading={saving}
@@ -188,6 +197,73 @@ function AboutForm({
           style={{ flex: 1 }}
         />
         <Button disabled={saving} label="Skip" onPress={skip} variant="ghost" />
+      </View>
+    </View>
+  )
+}
+
+function AboutHeader() {
+  return (
+    <View style={{ gap: 8 }}>
+      <AppText variant="display">About you</AppText>
+      <AppText tone="muted">
+        The name on your expenses, and the currency new groups and expenses
+        start in.
+      </AppText>
+    </View>
+  )
+}
+
+function FieldSkeleton({
+  hintWidth,
+  labelWidth,
+}: {
+  hintWidth: DimensionValue
+  labelWidth: number
+}) {
+  return (
+    <View style={{ gap: FIELD_GAP }}>
+      <SkeletonText variant="small" width={labelWidth} />
+      <SkeletonBlock
+        height={FIELD_HEIGHT}
+        radius={radii.control}
+        width="100%"
+      />
+      <SkeletonText variant="small" width={hintWidth} />
+    </View>
+  )
+}
+
+function AboutFormSkeleton() {
+  return (
+    <View style={{ gap: FORM_GAP }}>
+      <AboutHeader />
+
+      <FieldSkeleton hintWidth="85%" labelWidth={NAME_LABEL_WIDTH} />
+
+      <View style={{ gap: FIELD_GAP }}>
+        <SkeletonText variant="small" width={CURRENCY_LABEL_WIDTH} />
+        <SkeletonBlock
+          height={FIELD_HEIGHT}
+          radius={radii.control}
+          width="100%"
+        />
+        <SkeletonText variant="caption" width="65%" />
+      </View>
+
+      <View style={buttonRow}>
+        <View style={{ flex: 1 }}>
+          <SkeletonBlock
+            height={BUTTON_HEIGHT}
+            radius={radii.control}
+            width="100%"
+          />
+        </View>
+        <SkeletonBlock
+          height={BUTTON_HEIGHT}
+          radius={radii.control}
+          width={SKIP_BUTTON_WIDTH}
+        />
       </View>
     </View>
   )

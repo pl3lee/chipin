@@ -8,8 +8,11 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { AboutSection } from "@/components/settings/about-section"
-import { SettingsGroup, SettingsRow } from "@/components/settings/rows"
-import { SkeletonList } from "@/components/skeleton"
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsRowSkeleton,
+} from "@/components/settings/rows"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
@@ -66,7 +69,11 @@ export default function SettingsScreen() {
     <Screen refresh={refresh}>
       <ScreenHeader title="Settings" />
 
-      {meQuery.isLoading ? <SkeletonList rows={1} /> : null}
+      {meQuery.isLoading ? (
+        <SettingsGroup>
+          <SettingsRowSkeleton leading />
+        </SettingsGroup>
+      ) : null}
 
       {me ? (
         <SettingsGroup>

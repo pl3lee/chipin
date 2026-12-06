@@ -5,16 +5,20 @@ import {
 } from "@tanstack/react-query"
 import { useFocusEffect, useRouter } from "expo-router"
 import { useCallback, useRef } from "react"
+import type { ViewStyle } from "react-native"
 import { Alert, FlatList, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
-import { ActivityRow } from "@/components/activity/activity-row"
+import {
+  ActivityRow,
+  ActivityRowSkeleton,
+} from "@/components/activity/activity-row"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { contentColumn } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   getGetV1ActivityQueryKey,
@@ -32,8 +36,44 @@ import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { radii } from "@/theme/tokens"
+import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const SKELETON_DAYS = [
+  { id: "today", lines: [0, 1, 2] },
+  { id: "yesterday", lines: [0, 1] },
+] as const
+const DAY_LABEL_WIDTH = 90
+
+const dayCard = (colors: ThemeColors): ViewStyle => ({
+  backgroundColor: colors.card,
+  borderColor: colors.border,
+  borderRadius: radii.card,
+  borderWidth: 1,
+  overflow: "hidden",
+})
+
+function ActivityFeedSkeleton() {
+  const { colors } = useTheme()
+
+  return (
+    <View style={{ gap: 18 }}>
+      {SKELETON_DAYS.map((day) => (
+        <View key={`activity-day-skeleton-${day.id}`} style={{ gap: 8 }}>
+          <SkeletonText variant="small" width={DAY_LABEL_WIDTH} />
+          <View style={dayCard(colors)}>
+            {day.lines.map((line) => (
+              <View key={`activity-skeleton-${day.id}-${line}`}>
+                {line > 0 ? <Divider /> : null}
+                <ActivityRowSkeleton />
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
 
 export default function ActivityScreen() {
   const router = useRouter()
@@ -173,7 +213,7 @@ export default function ActivityScreen() {
         keyExtractor={(day) => day.key}
         ListEmptyComponent={
           activityQuery.isLoading || meQuery.isLoading ? (
-            <SkeletonList rows={4} />
+            <ActivityFeedSkeleton />
           ) : error ? (
             <ErrorNotice
               message={describeError(error)}
@@ -255,15 +295,7 @@ export default function ActivityScreen() {
             <AppText tone="muted" variant="small">
               {day.label}
             </AppText>
-            <View
-              style={{
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: radii.card,
-                borderWidth: 1,
-                overflow: "hidden",
-              }}
-            >
+            <View style={dayCard(colors)}>
               {day.activities.map((activity, index) => (
                 <View key={activity.id}>
                   {index > 0 ? <Divider /> : null}

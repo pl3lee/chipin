@@ -4,8 +4,10 @@ import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
-import { ProfileForm } from "@/components/settings/profile-form"
-import { SkeletonList } from "@/components/skeleton"
+import {
+  ProfileForm,
+  ProfileFormSkeleton,
+} from "@/components/settings/profile-form"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
@@ -32,7 +34,7 @@ export default function ProfileScreen() {
     <Screen refresh={refresh}>
       <ScreenHeader onBack={goBack} title="Profile" />
 
-      {meQuery.isLoading ? <SkeletonList rows={2} /> : null}
+      {meQuery.isLoading ? <ProfileFormSkeleton /> : null}
 
       {!meQuery.isLoading && meQuery.error ? (
         <ErrorNotice

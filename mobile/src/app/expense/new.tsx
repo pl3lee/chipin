@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { ErrorNotice } from "@/components/error-notice"
 import { toEditorCategories } from "@/components/expense-editor/category-picker"
 import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-form"
-import { LoadingScreen } from "@/components/skeleton"
+import { ExpenseEditorSkeleton } from "@/components/expense-editor/expense-editor-skeleton"
 import {
   getGetV1GroupsQueryKey,
   getGetV1MeQueryKey,
@@ -197,7 +197,10 @@ export default function NewExpenseScreen() {
           onRetry={retry}
         />
       ) : (
-        <LoadingScreen />
+        <ExpenseEditorSkeleton
+          mode={duplicateOfId === null ? "create" : "duplicate"}
+          onCancel={() => router.back()}
+        />
       )}
     </>
   )

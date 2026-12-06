@@ -3,14 +3,28 @@ import { View } from "react-native"
 
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { GroupSettingsDanger } from "@/components/groups/group-settings-danger"
-import { GroupSettingsDetails } from "@/components/groups/group-settings-details"
-import { GroupSettingsInvite } from "@/components/groups/group-settings-invite"
-import { GroupSettingsMembers } from "@/components/groups/group-settings-members"
-import { GroupSettingsSplit } from "@/components/groups/group-settings-split"
+import {
+  GroupSettingsDanger,
+  GroupSettingsDangerSkeleton,
+} from "@/components/groups/group-settings-danger"
+import {
+  GroupSettingsDetails,
+  GroupSettingsDetailsSkeleton,
+} from "@/components/groups/group-settings-details"
+import {
+  GroupSettingsInvite,
+  GroupSettingsInviteSkeleton,
+} from "@/components/groups/group-settings-invite"
+import {
+  GroupSettingsMembers,
+  GroupSettingsMembersSkeleton,
+} from "@/components/groups/group-settings-members"
+import {
+  GroupSettingsSplit,
+  GroupSettingsSplitSkeleton,
+} from "@/components/groups/group-settings-split"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { useGetV1GroupsByGroupId, useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
@@ -46,7 +60,15 @@ export default function GroupSettingsScreen() {
         title="Settings"
       />
 
-      {groupQuery.isLoading ? <SkeletonList rows={3} /> : null}
+      {groupQuery.isLoading ? (
+        <>
+          <GroupSettingsDetailsSkeleton />
+          <GroupSettingsSplitSkeleton />
+          <GroupSettingsMembersSkeleton />
+          <GroupSettingsInviteSkeleton />
+          <GroupSettingsDangerSkeleton />
+        </>
+      ) : null}
 
       {error && !isNotFoundError(error) ? (
         <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />

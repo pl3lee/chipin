@@ -700,6 +700,28 @@ One component per piece of chrome, so a screen never draws its own:
 - **`TextLink`** (`src/components/text-link.tsx`) is a quiet text button for a list's
   show-and-hide line ("Show 3 settled friends"): muted, no underline, a full 44dp target.
 
+## Loading skeletons
+
+A screen that waits for data shows a skeleton of the content it will show, so nothing moves when
+the data arrives:
+
+- **Same frame.** A skeleton keeps the real layout: the same sections in the same order, the same
+  cards, dividers, paddings, gaps, avatars, icons, and trailing amounts. Rows that share one card
+  with dividers stay in one card; a row that has a 40dp avatar has a 40dp circle. A loaded
+  section label, header or summary card has its skeleton too.
+- **Same height.** Each line of text is a `SkeletonText` of the variant the real line uses. It
+  reserves the line height of that variant, so a skeleton row is as tall as a loaded row with
+  one-line values.
+- **Next to the real component.** A row or card exports its skeleton from its own file
+  (`ExpenseRow` and `ExpenseRowSkeleton`) and builds both from the same layout constants, so the
+  two cannot drift apart.
+- **Typical count.** A list shows about as many rows as fill the first screen of typical data,
+  and never more rows than the screen holds.
+- **Static.** Skeleton shapes do not animate. They are hidden from screen readers.
+
+The primitives (`SkeletonText`, `SkeletonBlock`, `SkeletonCircle`) live in
+`src/components/skeleton.tsx`. Skip a skeleton only for app start, which shows `LoadingScreen`.
+
 ## Checks
 
 ```bash

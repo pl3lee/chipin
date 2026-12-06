@@ -5,9 +5,9 @@ import type { Expense } from "@/generated/api/model"
 import { shareValueLabel, splitMethodLabel } from "@/lib/expense-detail"
 import { displayName } from "@/lib/person"
 
-import { PersonLine } from "./person-line"
+import { PersonLine, PersonLineSkeleton } from "./person-line"
 import { PlainMoney } from "./plain-money"
-import { DetailSection } from "./section"
+import { DetailSection, DetailSectionSkeleton } from "./section"
 
 export function SharesSection({
   expense,
@@ -56,5 +56,15 @@ export function SharesSection({
         )
       })}
     </DetailSection>
+  )
+}
+
+export function SharesSectionSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <DetailSectionSkeleton>
+      {[0, 1, 2].slice(0, rows).map((line) => (
+        <PersonLineSkeleton key={`share-skeleton-${line}`} />
+      ))}
+    </DetailSectionSkeleton>
   )
 }

@@ -1,12 +1,23 @@
+import type { ViewStyle } from "react-native"
 import { View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
+import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { LegBody } from "@/generated/api/model"
 import { conversionSourceText } from "@/lib/conversion"
 import { displayName } from "@/lib/person"
+
+const LEG_ROW: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 12,
+  paddingVertical: 10,
+}
+const AVATAR_SIZE = 30
+const TEXT_GAP = 2
 
 export function ConversionLegs({
   legs,
@@ -29,23 +40,14 @@ export function ConversionLegs({
         return (
           <View key={leg.person.id}>
             {index > 0 ? <Divider /> : null}
-            <View
-              collapsable={false}
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 12,
-                paddingVertical: 10,
-              }}
-              testID="conversion-leg"
-            >
+            <View collapsable={false} style={LEG_ROW} testID="conversion-leg">
               <Avatar
                 id={leg.person.id}
                 isPlaceholder={leg.person.is_placeholder}
                 name={leg.person.name}
-                size={30}
+                size={AVATAR_SIZE}
               />
-              <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flex: 1, gap: TEXT_GAP }}>
                 <AppText numberOfLines={1} variant="small">
                   {displayName(leg.person, meId)}
                 </AppText>
@@ -72,7 +74,7 @@ export function ConversionLegs({
                   ))}
                 </AppText>
               </View>
-              <View style={{ alignItems: "flex-end", gap: 2 }}>
+              <View style={{ alignItems: "flex-end", gap: TEXT_GAP }}>
                 <AppText tone="muted" variant="caption">
                   becomes
                 </AppText>
@@ -87,6 +89,29 @@ export function ConversionLegs({
           </View>
         )
       })}
+    </View>
+  )
+}
+
+export function ConversionLegsSkeleton({ legs = 2 }: { legs?: number }) {
+  return (
+    <View>
+      {[0, 1].slice(0, legs).map((line) => (
+        <View key={`conversion-leg-skeleton-${line}`}>
+          {line > 0 ? <Divider /> : null}
+          <View style={LEG_ROW}>
+            <SkeletonCircle size={AVATAR_SIZE} />
+            <View style={{ flex: 1, gap: TEXT_GAP }}>
+              <SkeletonText variant="small" width="45%" />
+              <SkeletonText variant="caption" width="60%" />
+            </View>
+            <View style={{ alignItems: "flex-end", gap: TEXT_GAP }}>
+              <SkeletonText variant="caption" width={52} />
+              <SkeletonText variant="small" width={64} />
+            </View>
+          </View>
+        </View>
+      ))}
     </View>
   )
 }

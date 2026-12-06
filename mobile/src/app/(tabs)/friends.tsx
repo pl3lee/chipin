@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import { useState } from "react"
+import type { ViewStyle } from "react-native"
 import { View } from "react-native"
 
 import { Divider } from "@/components/divider"
@@ -8,9 +9,8 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
-import { PersonRow } from "@/components/people/person-row"
+import { PersonRow, PersonRowSkeleton } from "@/components/people/person-row"
 import { Screen } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
 import { useGetV1Balances, useGetV1Friends } from "@/generated/api/client"
 import type { FriendBalanceBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
@@ -18,7 +18,18 @@ import { describeError } from "@/lib/errors"
 import { outstandingMoney } from "@/lib/friend-balance"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const SKELETON_ROWS = [0, 1, 2] as const
+
+const listCard = (colors: ThemeColors): ViewStyle => ({
+  backgroundColor: colors.card,
+  borderColor: colors.border,
+  borderRadius: radii.card,
+  borderWidth: 1,
+  overflow: "hidden",
+})
 
 export default function FriendsScreen() {
   const router = useRouter()
@@ -55,7 +66,16 @@ export default function FriendsScreen() {
         title="Friends"
       />
 
-      {friendsQuery.isLoading ? <SkeletonList rows={3} /> : null}
+      {friendsQuery.isLoading ? (
+        <View style={listCard(colors)}>
+          {SKELETON_ROWS.map((line) => (
+            <View key={`friend-skeleton-${line}`}>
+              {line > 0 ? <Divider /> : null}
+              <PersonRowSkeleton />
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {error ? (
         <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
@@ -71,15 +91,7 @@ export default function FriendsScreen() {
       ) : null}
 
       {friends.length > 0 ? (
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderColor: colors.border,
-            borderRadius: 12,
-            borderWidth: 1,
-            overflow: "hidden",
-          }}
-        >
+        <View style={listCard(colors)}>
           {friends.map((friend, index) => (
             <View key={friend.id}>
               {index > 0 ? <Divider /> : null}

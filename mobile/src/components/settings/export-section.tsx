@@ -3,12 +3,15 @@ import { View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { GroupBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
+import { radii } from "@/theme/tokens"
+
 import { ALL_GROUPS, GroupField } from "./group-field"
 import { exportExpensesCsv, shareCsv } from "./import-api"
-import { SettingsBlock, SettingsGroup } from "./rows"
+import { SettingsBlock, SettingsGroup, SettingsGroupSkeleton } from "./rows"
 
 export function ExportSection({
   groups,
@@ -59,5 +62,22 @@ export function ExportSection({
         {error ? <ErrorNotice message={error} /> : null}
       </SettingsBlock>
     </SettingsGroup>
+  )
+}
+
+export function ExportSectionSkeleton() {
+  return (
+    <SettingsGroupSkeleton>
+      <SettingsBlock>
+        <View style={{ gap: 6 }}>
+          <SkeletonText variant="small" width={32} />
+          <SkeletonBlock height={50} radius={radii.control} width="100%" />
+        </View>
+        <View style={{ gap: 6 }}>
+          <SkeletonBlock height={48} radius={radii.control} width="100%" />
+          <SkeletonText variant="caption" width="85%" />
+        </View>
+      </SettingsBlock>
+    </SettingsGroupSkeleton>
   )
 }

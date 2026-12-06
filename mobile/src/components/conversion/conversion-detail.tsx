@@ -3,13 +3,16 @@ import { useRouter } from "expo-router"
 import { Alert, View } from "react-native"
 
 import { Button } from "@/components/button"
-import { ConversionLegs } from "@/components/conversion/conversion-legs"
+import {
+  ConversionLegs,
+  ConversionLegsSkeleton,
+} from "@/components/conversion/conversion-legs"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { DeletedBanner } from "@/components/expense-detail/deleted-banner"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
-import { SkeletonList } from "@/components/skeleton"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   useDeleteV1ConversionsByConversionId,
@@ -25,6 +28,20 @@ import { describeError } from "@/lib/errors"
 import { displayName } from "@/lib/person"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { radii } from "@/theme/tokens"
+
+export function ConversionDetailSkeleton() {
+  return (
+    <>
+      <View style={{ gap: 8 }}>
+        <ConversionLegsSkeleton />
+        <SkeletonText variant="small" width="60%" />
+      </View>
+      <SkeletonText variant="caption" width="75%" />
+      <SkeletonBlock height={48} radius={radii.control} width="100%" />
+    </>
+  )
+}
 
 export function ConversionDetail({ conversionId }: { conversionId: string }) {
   const router = useRouter()
@@ -101,7 +118,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
         title={conversion ? conversionTitle(conversion.currency) : "Conversion"}
       />
 
-      {conversionQuery.isLoading ? <SkeletonList rows={3} /> : null}
+      {conversionQuery.isLoading ? <ConversionDetailSkeleton /> : null}
 
       {!conversionQuery.isLoading && conversionQuery.error ? (
         <ErrorNotice

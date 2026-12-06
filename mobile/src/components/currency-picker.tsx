@@ -3,6 +3,7 @@ import { useMemo, useState } from "react"
 import { Pressable, View } from "react-native"
 
 import { Sheet } from "@/components/people/sheet"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import {
@@ -12,6 +13,9 @@ import {
 } from "@/lib/currencies"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const CURRENCY_ROW_HEIGHT = 50
+const COMPACT_ROW_HEIGHT = 52
 
 export function CurrencyPicker({
   compact = false,
@@ -60,7 +64,7 @@ export function CurrencyPicker({
           flexDirection: "row",
           gap: compact ? 6 : 10,
           justifyContent: compact ? "center" : undefined,
-          minHeight: compact ? 52 : 50,
+          minHeight: compact ? COMPACT_ROW_HEIGHT : CURRENCY_ROW_HEIGHT,
           opacity: pressed || disabled ? 0.65 : 1,
           paddingHorizontal: compact ? 12 : 14,
         })}
@@ -141,6 +145,22 @@ export function CurrencyPicker({
           </View>
         )}
       </Sheet>
+    </View>
+  )
+}
+
+export function CurrencyPickerSkeleton({
+  compact = false,
+}: {
+  compact?: boolean
+}) {
+  return (
+    <View style={{ gap: 6 }}>
+      {compact ? null : <SkeletonText variant="small" width={90} />}
+      <SkeletonBlock
+        height={compact ? COMPACT_ROW_HEIGHT : CURRENCY_ROW_HEIGHT}
+        radius={radii.control}
+      />
     </View>
   )
 }

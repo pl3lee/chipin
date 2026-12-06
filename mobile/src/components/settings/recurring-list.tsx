@@ -1,15 +1,52 @@
 import { useRouter } from "expo-router"
+import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { ScheduleBody } from "@/generated/api/model"
 import { scheduleCadence, scheduleTitle } from "@/lib/settings-recurring"
 import { useStackedRows } from "@/theme/layout"
+import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const ICON_SIZE = 34
+const TEXT_GAP = 3
+
+const listCard = (colors: ThemeColors): ViewStyle => ({
+  backgroundColor: colors.card,
+  borderColor: colors.border,
+  borderRadius: radii.card,
+  borderWidth: 1,
+  overflow: "hidden",
+})
+
+const ROW: ViewStyle = { alignItems: "center", flexDirection: "row", gap: 8 }
+
+const itemFrame = (stacked: boolean): ViewStyle => ({
+  alignItems: stacked ? "flex-start" : "center",
+  flex: 1,
+  flexDirection: "row",
+  gap: 12,
+  paddingHorizontal: 14,
+  paddingVertical: 12,
+})
+
+const titleFrame = (stacked: boolean): ViewStyle => ({
+  alignItems: stacked ? "flex-start" : "baseline",
+  flexDirection: stacked ? "column" : "row",
+  gap: stacked ? 2 : 8,
+})
+
+const STOP_FRAME: ViewStyle = {
+  justifyContent: "center",
+  minHeight: 44,
+  paddingRight: 14,
+}
 
 export function RecurringList({
   onOpen,
@@ -27,42 +64,26 @@ export function RecurringList({
   const stacked = useStackedRows()
 
   return (
-    <View
-      style={{
-        backgroundColor: colors.card,
-        borderColor: colors.border,
-        borderRadius: radii.card,
-        borderWidth: 1,
-        overflow: "hidden",
-      }}
-    >
+    <View style={listCard(colors)}>
       {schedules.map((schedule, index) => (
         <View key={schedule.id}>
           {index > 0 ? <Divider /> : null}
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+          <View style={ROW}>
             <Pressable
               accessibilityHint="Opens the expense to edit it"
               accessibilityRole="button"
               onPress={() => onOpen(schedule.template.id)}
               style={({ pressed }) => ({
-                alignItems: stacked ? "flex-start" : "center",
-                flex: 1,
-                flexDirection: "row",
-                gap: 12,
+                ...itemFrame(stacked),
                 opacity: pressed ? 0.6 : 1,
-                paddingHorizontal: 14,
-                paddingVertical: 12,
               })}
             >
-              <CategoryIcon category={schedule.template.category} />
-              <View style={{ flex: 1, gap: 3 }}>
-                <View
-                  style={{
-                    alignItems: stacked ? "flex-start" : "baseline",
-                    flexDirection: stacked ? "column" : "row",
-                    gap: stacked ? 2 : 8,
-                  }}
-                >
+              <CategoryIcon
+                category={schedule.template.category}
+                size={ICON_SIZE}
+              />
+              <View style={{ flex: 1, gap: TEXT_GAP }}>
+                <View style={titleFrame(stacked)}>
                   <AppText
                     numberOfLines={1}
                     style={stacked ? undefined : { flex: 1 }}
@@ -94,10 +115,8 @@ export function RecurringList({
               hitSlop={8}
               onPress={() => onStop(schedule)}
               style={({ pressed }) => ({
-                justifyContent: "center",
-                minHeight: 44,
+                ...STOP_FRAME,
                 opacity: pressed || stopping ? 0.6 : 1,
-                paddingRight: 14,
               })}
             >
               <AppText tone="accent" variant="small">
@@ -127,6 +146,42 @@ export function RecurringList({
           </AppText>
         </Pressable>
       ) : null}
+    </View>
+  )
+}
+
+export function RecurringListSkeleton({ rows = 2 }: { rows?: number }) {
+  const { colors } = useTheme()
+  const stacked = useStackedRows()
+
+  return (
+    <View style={listCard(colors)}>
+      {[0, 1].slice(0, rows).map((line) => (
+        <View key={`recurring-skeleton-${line}`}>
+          {line > 0 ? <Divider /> : null}
+          <View style={ROW}>
+            <View style={itemFrame(stacked)}>
+              <SkeletonBlock
+                height={ICON_SIZE}
+                radius={radii.control}
+                width={ICON_SIZE}
+              />
+              <View style={{ flex: 1, gap: TEXT_GAP }}>
+                <View style={titleFrame(stacked)}>
+                  <View style={{ flex: 1 }}>
+                    <SkeletonText variant="heading" width="60%" />
+                  </View>
+                  <SkeletonText variant="money" width={58} />
+                </View>
+                <SkeletonText variant="caption" width="75%" />
+              </View>
+            </View>
+            <View style={STOP_FRAME}>
+              <SkeletonText variant="small" width={32} />
+            </View>
+          </View>
+        </View>
+      ))}
     </View>
   )
 }

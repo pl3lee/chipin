@@ -2,13 +2,29 @@ import { View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
 import { convertedExpenseLine } from "@/lib/conversion"
 import { addedByLine, expenseSubtitle } from "@/lib/expense-detail"
 import { expenseEffect } from "@/lib/expense-effect"
+import { radii } from "@/theme/tokens"
 
 import { DeletedBanner } from "./deleted-banner"
+
+const ICON_SIZE = 44
+const SUMMARY_GAP = 12
+const HEADER_ROW = {
+  alignItems: "flex-start",
+  flexDirection: "row",
+  gap: 12,
+} as const
+const AMOUNT_ROW = {
+  alignItems: "flex-end",
+  flexDirection: "row",
+  flexWrap: "wrap",
+  gap: 10,
+} as const
 
 export function ExpenseSummary({
   expense,
@@ -28,9 +44,9 @@ export function ExpenseSummary({
   const effectTone = deleted ? "muted" : effect?.tone
 
   return (
-    <View style={{ gap: 12 }}>
-      <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}>
-        <CategoryIcon category={expense.category} size={44} />
+    <View style={{ gap: SUMMARY_GAP }}>
+      <View style={HEADER_ROW}>
+        <CategoryIcon category={expense.category} size={ICON_SIZE} />
         <View style={{ flex: 1, gap: 3, paddingTop: 2 }}>
           <AppText variant="title">
             {expense.description.trim() === ""
@@ -43,14 +59,7 @@ export function ExpenseSummary({
         </View>
       </View>
 
-      <View
-        style={{
-          alignItems: "flex-end",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: 10,
-        }}
-      >
+      <View style={AMOUNT_ROW}>
         <Money
           amountMinor={expense.total_minor}
           currency={expense.currency}
@@ -94,6 +103,31 @@ export function ExpenseSummary({
       <AppText tone="muted" variant="caption">
         {addedByLine(expense, meId, viaAgent)}
       </AppText>
+    </View>
+  )
+}
+
+export function ExpenseSummarySkeleton() {
+  return (
+    <View style={{ gap: SUMMARY_GAP }}>
+      <View style={HEADER_ROW}>
+        <SkeletonBlock
+          height={ICON_SIZE}
+          radius={radii.control}
+          width={ICON_SIZE}
+        />
+        <View style={{ flex: 1, gap: 3, paddingTop: 2 }}>
+          <SkeletonText variant="title" width="70%" />
+          <SkeletonText variant="small" width="45%" />
+        </View>
+      </View>
+
+      <View style={AMOUNT_ROW}>
+        <SkeletonText variant="moneyLarge" width={140} />
+        <SkeletonText variant="small" width={90} />
+      </View>
+
+      <SkeletonText variant="caption" width="55%" />
     </View>
   )
 }

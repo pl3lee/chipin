@@ -5,6 +5,7 @@ import { View } from "react-native"
 import { Button } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { Notice } from "@/components/notice"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
@@ -12,9 +13,10 @@ import type { GroupBody } from "@/generated/api/model"
 import { groupErrorMessage } from "@/lib/group-error"
 import { type GroupKind, isGroupKind } from "@/lib/group-kind"
 import { useStackedRows } from "@/theme/layout"
+import { radii } from "@/theme/tokens"
 
 import { GroupKindPicker } from "./group-kind-picker"
-import { SettingsSection } from "./settings-section"
+import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 
 export function GroupSettingsDetails({ group }: { group: GroupBody }) {
   const queryClient = useQueryClient()
@@ -120,5 +122,46 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
         {stacked ? null : status}
       </View>
     </SettingsSection>
+  )
+}
+
+export function GroupSettingsDetailsSkeleton() {
+  return (
+    <SettingsSectionSkeleton>
+      <View style={{ gap: 6 }}>
+        <SkeletonText variant="small" width={40} />
+        <SkeletonBlock height={50} radius={radii.control} width="100%" />
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <SkeletonText variant="small" width={32} />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <SkeletonBlock height={64} radius={radii.control} width="100%" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <SkeletonBlock height={64} radius={radii.control} width="100%" />
+          </View>
+        </View>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <SkeletonBlock height={64} radius={radii.control} width="100%" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <SkeletonBlock height={64} radius={radii.control} width="100%" />
+          </View>
+        </View>
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <SkeletonText variant="small" width={104} />
+        <SkeletonBlock height={50} radius={radii.control} width="100%" />
+      </View>
+
+      <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
+        <SkeletonBlock height={48} radius={radii.control} width={142} />
+        <SkeletonText variant="caption" width={120} />
+      </View>
+    </SettingsSectionSkeleton>
   )
 }

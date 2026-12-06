@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
+import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
@@ -7,7 +8,12 @@ import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
 import { Notice } from "@/components/notice"
-import { SectionLabel } from "@/components/section-label"
+import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
+import {
+  SkeletonBlock,
+  SkeletonCircle,
+  SkeletonText,
+} from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { usePostV1Reminders } from "@/generated/api/client"
 import type {
@@ -20,6 +26,28 @@ import { groupErrorMessage } from "@/lib/group-error"
 import { displayName } from "@/lib/person"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const SECTIONS_GAP = 24
+const MEMBER_ROW: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 12,
+  paddingVertical: 10,
+}
+const MEMBER_AVATAR_SIZE = 30
+const TRAILING_GAP = 2
+const DEBT_ROW: ViewStyle = { gap: 6, paddingVertical: 10 }
+const DEBT_LINE: ViewStyle = {
+  alignItems: "baseline",
+  flexDirection: "row",
+  gap: 8,
+}
+const DEBT_ACTIONS: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 8,
+  justifyContent: "flex-end",
+}
 
 const settledWords = (isMe: boolean) =>
   isMe ? "are settled up" : "is settled up"
@@ -42,7 +70,7 @@ function MemberBalances({
   }
 
   return (
-    <View style={{ alignItems: "flex-end", gap: 2 }}>
+    <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
       {totals.map((total) => {
         const positive = total.amountMinor > 0
         const words = isMe
@@ -113,7 +141,7 @@ export function GroupBalances({
   }
 
   return (
-    <View style={{ gap: 24 }}>
+    <View style={{ gap: SECTIONS_GAP }}>
       <View>
         <SectionLabel>Balances</SectionLabel>
         {members.length === 0 ? (
@@ -129,19 +157,14 @@ export function GroupBalances({
                 {index > 0 ? <Divider /> : null}
                 <View
                   collapsable={false}
-                  style={{
-                    alignItems: "center",
-                    flexDirection: "row",
-                    gap: 12,
-                    paddingVertical: 10,
-                  }}
+                  style={MEMBER_ROW}
                   testID="member-balance"
                 >
                   <Avatar
                     id={member.person.id}
                     isPlaceholder={member.person.is_placeholder}
                     name={member.person.name}
-                    size={30}
+                    size={MEMBER_AVATAR_SIZE}
                   />
                   <AppText
                     numberOfLines={1}
@@ -183,14 +206,10 @@ export function GroupBalances({
             return (
               <View key={`${debt.from.id}-${debt.to.id}-${debt.currency}`}>
                 {index > 0 ? <Divider /> : null}
-                <View style={{ gap: 6, paddingVertical: 10 }}>
+                <View style={DEBT_ROW}>
                   <View
                     collapsable={false}
-                    style={{
-                      alignItems: "baseline",
-                      flexDirection: "row",
-                      gap: 8,
-                    }}
+                    style={DEBT_LINE}
                     testID="debt-line"
                   >
                     <AppText
@@ -237,14 +256,7 @@ export function GroupBalances({
                   </View>
 
                   {iOwe || owesMe ? (
-                    <View
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 8,
-                        justifyContent: "flex-end",
-                      }}
-                    >
+                    <View style={DEBT_ACTIONS}>
                       {owesMe ? (
                         <Pressable
                           accessibilityRole="button"
@@ -298,6 +310,52 @@ export function GroupBalances({
         )}
 
         {message ? <Notice message={message.text} tone={message.tone} /> : null}
+      </View>
+    </View>
+  )
+}
+
+export function GroupBalancesSkeleton() {
+  return (
+    <View style={{ gap: SECTIONS_GAP }}>
+      <View>
+        <SectionLabelSkeleton width={70} />
+        {[0, 1, 2].map((line) => (
+          <View key={`member-skeleton-${line}`}>
+            {line > 0 ? <Divider /> : null}
+            <View style={MEMBER_ROW}>
+              <SkeletonCircle size={MEMBER_AVATAR_SIZE} />
+              <View style={{ flex: 1 }}>
+                <SkeletonText variant="small" width="45%" />
+              </View>
+              <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
+                <SkeletonText variant="small" width={92} />
+                <SkeletonText variant="caption" width={56} />
+              </View>
+            </View>
+          </View>
+        ))}
+      </View>
+
+      <View>
+        <SectionLabelSkeleton width={50} />
+        <SkeletonText variant="small" width="85%" />
+        {[0, 1].map((line) => (
+          <View key={`debt-skeleton-${line}`}>
+            {line > 0 ? <Divider /> : null}
+            <View style={DEBT_ROW}>
+              <View style={DEBT_LINE}>
+                <View style={{ flex: 1 }}>
+                  <SkeletonText variant="small" width="70%" />
+                </View>
+                <SkeletonText variant="small" width={62} />
+              </View>
+              <View style={DEBT_ACTIONS}>
+                <SkeletonBlock height={44} radius={radii.control} width={124} />
+              </View>
+            </View>
+          </View>
+        ))}
       </View>
     </View>
   )
