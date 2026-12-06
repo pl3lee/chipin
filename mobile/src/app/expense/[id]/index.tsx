@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { Alert, ScrollView, View } from "react-native"
+import { Alert, ScrollView, View, type ViewStyle } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
+import { ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
@@ -24,10 +25,7 @@ import {
 } from "@/components/expense-detail/payers-section"
 import { ReceiptSection } from "@/components/expense-detail/receipt-section"
 import { RecurrenceSection } from "@/components/expense-detail/recurrence-section"
-import {
-  DetailSection,
-  DetailSectionSkeleton,
-} from "@/components/expense-detail/section"
+import { DetailSection } from "@/components/expense-detail/section"
 import {
   SharesSection,
   SharesSectionSkeleton,
@@ -35,7 +33,7 @@ import {
 import { ScreenHeader } from "@/components/header"
 import { useKeyboardHeight } from "@/components/keyboard"
 import { ContentColumn } from "@/components/screen"
-import { SkeletonText } from "@/components/skeleton"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   postV1ExpensesByExpenseIdRestore,
@@ -56,7 +54,22 @@ import { describeError } from "@/lib/errors"
 import { createdViaAgent } from "@/lib/expense-detail"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import type { ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const HISTORY_TOGGLE_ROW = {
+  alignItems: "center",
+  alignSelf: "flex-start",
+  flexDirection: "row",
+  gap: 6,
+} as const
+
+const actionsFooterFrame = (colors: ThemeColors): ViewStyle => ({
+  borderTopColor: colors.border,
+  borderTopWidth: 1,
+  paddingHorizontal: 20,
+  paddingTop: 12,
+})
 
 export default function ExpenseDetailScreen() {
   const router = useRouter()
@@ -278,11 +291,12 @@ export default function ExpenseDetailScreen() {
               <ExpenseSummarySkeleton />
               <PayersSectionSkeleton />
               <SharesSectionSkeleton rows={2} />
-              <DetailSectionSkeleton>
-                <SkeletonText variant="small" width="80%" />
-              </DetailSectionSkeleton>
               <Divider />
-              <CommentsSectionSkeleton comments={1} />
+              <CommentsSectionSkeleton />
+              <View style={HISTORY_TOGGLE_ROW}>
+                <SkeletonText variant="heading" width={110} />
+                <SkeletonBlock height={16} radius={8} width={16} />
+              </View>
             </>
           ) : null}
 
@@ -340,7 +354,7 @@ export default function ExpenseDetailScreen() {
               <Divider />
 
               {commentsQuery.isLoading ? (
-                <CommentsSectionSkeleton comments={1} />
+                <CommentsSectionSkeleton />
               ) : (
                 <CommentsSection
                   comments={comments}
@@ -355,15 +369,33 @@ export default function ExpenseDetailScreen() {
           ) : null}
         </ScrollView>
 
-        {expense ? (
+        {loading ? (
           <View
-            style={{
-              borderTopColor: colors.border,
-              borderTopWidth: 1,
-              paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
-              paddingHorizontal: 20,
-              paddingTop: 12,
-            }}
+            style={[
+              actionsFooterFrame(colors),
+              { paddingBottom: insets.bottom },
+            ]}
+          >
+            <View style={{ gap: 10 }}>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <ButtonSkeleton />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <ButtonSkeleton />
+                </View>
+              </View>
+              <ButtonSkeleton />
+            </View>
+          </View>
+        ) : expense ? (
+          <View
+            style={[
+              actionsFooterFrame(colors),
+              {
+                paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
+              },
+            ]}
           >
             <ExpenseActions
               canDuplicate={expense.kind !== "payment"}

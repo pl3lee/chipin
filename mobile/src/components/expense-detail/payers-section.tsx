@@ -36,12 +36,10 @@ export function PayersSection({
   )
 }
 
-export function PayersSectionSkeleton({ rows = 1 }: { rows?: number }) {
+export function PayersSectionSkeleton() {
   return (
     <DetailSectionSkeleton>
-      {[0, 1, 2].slice(0, rows).map((line) => (
-        <PersonLineSkeleton key={`payer-skeleton-${line}`} />
-      ))}
+      <PersonLineSkeleton />
     </DetailSectionSkeleton>
   )
 }

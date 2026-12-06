@@ -175,25 +175,19 @@ export function CommentsSection({
   )
 }
 
-export function CommentsSectionSkeleton({
-  comments = 1,
-}: {
-  comments?: number
-}) {
+export function CommentsSectionSkeleton() {
   return (
     <DetailSectionSkeleton>
-      {[0, 1, 2].slice(0, comments).map((line) => (
-        <View key={`comment-skeleton-${line}`} style={COMMENT_ROW}>
-          <SkeletonCircle size={COMMENT_AVATAR_SIZE} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              <SkeletonText variant="small" width={70} />
-              <SkeletonText variant="caption" width={48} />
-            </View>
-            <SkeletonText variant="small" width="80%" />
+      <View style={COMMENT_ROW}>
+        <SkeletonCircle size={COMMENT_AVATAR_SIZE} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            <SkeletonText variant="small" width={70} />
+            <SkeletonText variant="caption" width={48} />
           </View>
+          <SkeletonText variant="small" width="80%" />
         </View>
-      ))}
+      </View>
 
       <View style={COMPOSER_ROW}>
         <View style={{ flex: 1 }}>

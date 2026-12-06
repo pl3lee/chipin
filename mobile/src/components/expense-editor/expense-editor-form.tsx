@@ -84,7 +84,6 @@ export const EDITOR_CONTENT_FRAME = {
   paddingTop: 4,
 } as const
 export const DESCRIPTION_FIELD_HEIGHT = 48
-export const FOOTER_BUTTON_HEIGHT = 48
 
 export const editorFooterFrame = (colors: ThemeColors): ViewStyle => ({
   alignItems: "center",

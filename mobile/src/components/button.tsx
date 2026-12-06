@@ -1,9 +1,12 @@
-import type { StyleProp, ViewStyle } from "react-native"
+import type { DimensionValue, StyleProp, ViewStyle } from "react-native"
 import { ActivityIndicator, Pressable } from "react-native"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
+import { SkeletonBlock } from "./skeleton"
 import { AppText } from "./text"
+
+export const BUTTON_HEIGHT = 48
 
 export type ButtonVariant = "ghost" | "primary" | "secondary" | "destructive"
 
@@ -60,7 +63,7 @@ export function Button({
           borderRadius: radii.control,
           borderWidth: variant === "secondary" ? 1 : 0,
           justifyContent: "center",
-          minHeight: 48,
+          minHeight: BUTTON_HEIGHT,
           opacity: pressed || inactive ? 0.65 : 1,
           paddingHorizontal: 18,
         },
@@ -82,5 +85,15 @@ export function Button({
         </AppText>
       )}
     </Pressable>
+  )
+}
+
+export function ButtonSkeleton({ width }: { width?: DimensionValue }) {
+  return (
+    <SkeletonBlock
+      height={BUTTON_HEIGHT}
+      radius={radii.control}
+      width={width}
+    />
   )
 }

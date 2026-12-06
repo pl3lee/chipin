@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react-native"
 import { Heart, House, Plane, UsersRound } from "lucide-react-native"
 import { View } from "react-native"
 
+import { SkeletonBlock } from "@/components/skeleton"
 import { type GroupKind, groupKind } from "@/lib/group-kind"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -42,4 +43,14 @@ export function GroupKindIcon({
       <Icon color={colors.accent} size={box * 0.52} strokeWidth={1.8} />
     </View>
   )
+}
+
+export function GroupKindIconSkeleton({
+  size = "md",
+}: {
+  size?: keyof typeof SIZES
+}) {
+  const box = SIZES[size]
+
+  return <SkeletonBlock height={box} radius={radii.control} width={box} />
 }

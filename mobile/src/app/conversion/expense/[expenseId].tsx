@@ -2,11 +2,10 @@ import { useLocalSearchParams, useRouter } from "expo-router"
 
 import {
   ConversionDetail,
-  ConversionDetailSkeleton,
+  ConversionDetailLoading,
 } from "@/components/conversion/conversion-detail"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { useGetV1ExpensesByExpenseId } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
@@ -40,10 +39,7 @@ export default function ConversionFromExpenseScreen() {
   return (
     <Screen refresh={refresh}>
       {expenseQuery.isLoading ? (
-        <>
-          <ScreenHeader onBack={close} title="Conversion" />
-          <ConversionDetailSkeleton />
-        </>
+        <ConversionDetailLoading onBack={close} />
       ) : null}
       {!expenseQuery.isLoading && expenseQuery.error ? (
         <ErrorNotice message={describeError(expenseQuery.error)} />

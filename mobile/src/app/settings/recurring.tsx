@@ -82,7 +82,7 @@ export default function RecurringScreen() {
         </AppText>
       ) : null}
 
-      {recurringQuery.isLoading ? <RecurringListSkeleton rows={2} /> : null}
+      {recurringQuery.isLoading ? <RecurringListSkeleton /> : null}
 
       {!recurringQuery.isLoading && recurringQuery.error ? (
         <ErrorNotice

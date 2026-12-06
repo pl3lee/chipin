@@ -21,7 +21,7 @@ import { SettingsBlock, SettingsGroup, SettingsGroupSkeleton } from "./rows"
 
 function ConnectionsSkeleton() {
   return (
-    <SettingsGroupSkeleton>
+    <SettingsGroupSkeleton title={110}>
       <SettingsBlock gap={6}>
         <View
           style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}

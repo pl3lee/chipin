@@ -96,7 +96,7 @@ export function ConversionLegs({
 export function ConversionLegsSkeleton({ legs = 2 }: { legs?: number }) {
   return (
     <View>
-      {[0, 1].slice(0, legs).map((line) => (
+      {Array.from({ length: legs }, (_, line) => line).map((line) => (
         <View key={`conversion-leg-skeleton-${line}`}>
           {line > 0 ? <Divider /> : null}
           <View style={LEG_ROW}>

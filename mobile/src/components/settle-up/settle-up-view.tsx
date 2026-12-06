@@ -8,9 +8,12 @@ import { Platform, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Avatar } from "@/components/avatar"
-import { Button } from "@/components/button"
+import { BUTTON_HEIGHT, Button, ButtonSkeleton } from "@/components/button"
 import { Chip } from "@/components/chip"
-import { CurrencyPicker } from "@/components/currency-picker"
+import {
+  CurrencyPicker,
+  CurrencyPickerSkeleton,
+} from "@/components/currency-picker"
 import { Divider } from "@/components/divider"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -23,11 +26,7 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import {
-  FIELD_HEIGHT,
-  FIELD_HEIGHT_MONO,
-  TextField,
-} from "@/components/text-field"
+import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import {
   useGetV1ExpensesByExpenseId,
   useGetV1Friends,
@@ -53,6 +52,7 @@ import {
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useStackedRows } from "@/theme/layout"
+import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -77,6 +77,43 @@ const SUGGESTION_TEXT_GAP = 2
 const SUGGESTION_CHEVRON_SIZE = 16
 const FORM_GAP = 14
 const CHIP_HEIGHT = 44
+const CHIP_WIDTHS = [68, 96] as const
+const PERSON_ARROW_SIZE = 16
+const PERSON_ARROW_MARGIN = 17
+const CURRENCY_WIDTH = 76
+const CANCEL_WIDTH = 96
+const SKELETON_FORM_BOTTOM = 24 + BUTTON_HEIGHT + 12
+
+const peopleRowFrame = (stacked: boolean): ViewStyle => ({
+  alignItems: stacked ? "stretch" : "flex-end",
+  flexDirection: stacked ? "column" : "row",
+  gap: 8,
+})
+
+const arrowFrame = (stacked: boolean): ViewStyle =>
+  stacked ? { alignSelf: "center" } : { marginBottom: PERSON_ARROW_MARGIN }
+
+const FOOTER_ACTIONS: ViewStyle = {
+  flexDirection: "row",
+  gap: 10,
+  paddingHorizontal: 20,
+}
+
+const footerFrame = (
+  colors: ThemeColors,
+  safeBottom: number,
+  keyboardHeight: number
+): ViewStyle => ({
+  backgroundColor: colors.page,
+  borderTopColor: colors.border,
+  borderTopWidth: 1,
+  bottom: keyboardHeight,
+  left: 0,
+  paddingBottom: keyboardHeight > 0 ? 12 : safeBottom,
+  paddingTop: 12,
+  position: "absolute",
+  right: 0,
+})
 
 const suggestionParams = (groupId: string | null, personId: string | null) =>
   groupId === null && personId === null
@@ -115,64 +152,62 @@ function SettleUpFormSkeleton() {
 
   return (
     <View style={{ gap: FORM_GAP }}>
-      <View
-        style={{
-          alignItems: stacked ? "stretch" : "flex-end",
-          flexDirection: stacked ? "column" : "row",
-          gap: 8,
-        }}
-      >
-        {[0, 1].map((field) => (
-          <View
-            key={`person-field-skeleton-${field}`}
-            style={{ flex: 1, gap: 6 }}
-          >
-            <SkeletonText variant="small" width={32} />
-            <SkeletonBlock
-              height={FIELD_HEIGHT}
-              radius={radii.control}
-              width="100%"
-            />
-          </View>
-        ))}
+      <View style={peopleRowFrame(stacked)}>
+        <View style={{ flex: 1 }}>
+          <TextFieldSkeleton label={30} />
+        </View>
+        <View style={arrowFrame(stacked)}>
+          <SkeletonBlock
+            height={PERSON_ARROW_SIZE}
+            radius={8}
+            width={PERSON_ARROW_SIZE}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <TextFieldSkeleton label={18} />
+        </View>
       </View>
 
       <View style={{ alignItems: "flex-end", flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1, gap: 6 }}>
-          <SkeletonText variant="small" width={58} />
-          <SkeletonBlock
-            height={FIELD_HEIGHT_MONO}
-            radius={radii.control}
-            width="100%"
-          />
+        <View style={{ flex: 1 }}>
+          <TextFieldSkeleton label={58} mono />
         </View>
-        <SkeletonBlock
-          height={FIELD_HEIGHT_MONO}
-          radius={radii.control}
-          width={76}
-        />
+        <View style={{ width: CURRENCY_WIDTH }}>
+          <CurrencyPickerSkeleton compact />
+        </View>
       </View>
 
       <View style={{ gap: 6 }}>
-        <SkeletonText variant="small" width={30} />
-        <SkeletonBlock
-          height={FIELD_HEIGHT}
-          radius={radii.control}
-          width="100%"
-        />
+        <TextFieldSkeleton label={30} />
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <SkeletonBlock height={CHIP_HEIGHT} radius={radii.pill} width={68} />
-          <SkeletonBlock height={CHIP_HEIGHT} radius={radii.pill} width={96} />
+          {CHIP_WIDTHS.map((width) => (
+            <SkeletonBlock
+              height={CHIP_HEIGHT}
+              key={`chip-skeleton-${width}`}
+              radius={radii.pill}
+              width={width}
+            />
+          ))}
         </View>
       </View>
 
-      <View style={{ gap: 6 }}>
-        <SkeletonText variant="small" width={92} />
-        <SkeletonBlock
-          height={FIELD_HEIGHT}
-          radius={radii.control}
-          width="100%"
-        />
+      <TextFieldSkeleton label={92} />
+    </View>
+  )
+}
+
+function SettleUpFooterSkeleton() {
+  const { colors } = useTheme()
+  const insets = useSafeAreaInsets()
+  const keyboardHeight = useKeyboardHeight()
+
+  return (
+    <View style={footerFrame(colors, insets.bottom, keyboardHeight)}>
+      <View style={[contentColumn, FOOTER_ACTIONS]}>
+        <ButtonSkeleton width={CANCEL_WIDTH} />
+        <View style={{ flex: 1 }}>
+          <ButtonSkeleton />
+        </View>
       </View>
     </View>
   )
@@ -190,6 +225,7 @@ export function SettleUpView({
   personId: string | null
 }) {
   const subscribed = useScreenSubscribed()
+  const insets = useSafeAreaInsets()
   const paymentQuery = useGetV1ExpensesByExpenseId(paymentId ?? "", {
     query: { enabled: paymentId !== null, subscribed },
   })
@@ -221,21 +257,31 @@ export function SettleUpView({
   }
 
   return (
-    <Screen refresh={refresh}>
-      <ScreenHeader onBack={onClose} title="Edit payment" />
-      {paymentQuery.isLoading ? <SettleUpFormSkeleton /> : null}
-      {!paymentQuery.isLoading && paymentQuery.error ? (
-        <ErrorNotice
-          message={describeError(paymentQuery.error)}
-          onRetry={refresh.retry}
-        />
-      ) : null}
-      {!paymentQuery.isLoading && !paymentQuery.error ? (
-        <AppText tone="muted" variant="small">
-          This payment is not available.
-        </AppText>
-      ) : null}
-    </Screen>
+    <View style={{ flex: 1 }}>
+      <Screen
+        contentStyle={
+          paymentQuery.isLoading
+            ? { paddingBottom: SKELETON_FORM_BOTTOM + insets.bottom }
+            : undefined
+        }
+        refresh={refresh}
+      >
+        <ScreenHeader onBack={onClose} title="Edit payment" />
+        {paymentQuery.isLoading ? <SettleUpFormSkeleton /> : null}
+        {!paymentQuery.isLoading && paymentQuery.error ? (
+          <ErrorNotice
+            message={describeError(paymentQuery.error)}
+            onRetry={refresh.retry}
+          />
+        ) : null}
+        {!paymentQuery.isLoading && !paymentQuery.error ? (
+          <AppText tone="muted" variant="small">
+            This payment is not available.
+          </AppText>
+        ) : null}
+      </Screen>
+      {paymentQuery.isLoading ? <SettleUpFooterSkeleton /> : null}
+    </View>
   )
 }
 
@@ -534,13 +580,7 @@ function SettleUpForm({
           >
             {/* On a phone column, or at big text, two name selects cannot share a
               row without cutting the name, so they stack with the arrow down. */}
-            <View
-              style={{
-                alignItems: stacked ? "stretch" : "flex-end",
-                flexDirection: stacked ? "column" : "row",
-                gap: 8,
-              }}
-            >
+            <View style={peopleRowFrame(stacked)}>
               <PersonField
                 disabledId={toId}
                 label="From"
@@ -552,8 +592,8 @@ function SettleUpForm({
               <Ionicons
                 color={colors.muted}
                 name={stacked ? "arrow-down" : "arrow-forward"}
-                size={16}
-                style={stacked ? { alignSelf: "center" } : { marginBottom: 17 }}
+                size={PERSON_ARROW_SIZE}
+                style={arrowFrame(stacked)}
               />
               <PersonField
                 disabledId={fromId}
@@ -712,24 +752,9 @@ function SettleUpForm({
       {formVisible ? (
         <View
           onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
-          style={{
-            backgroundColor: colors.page,
-            borderTopColor: colors.border,
-            borderTopWidth: 1,
-            bottom: keyboardHeight,
-            left: 0,
-            paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
-            paddingTop: 12,
-            position: "absolute",
-            right: 0,
-          }}
+          style={footerFrame(colors, insets.bottom, keyboardHeight)}
         >
-          <View
-            style={[
-              contentColumn,
-              { flexDirection: "row", gap: 10, paddingHorizontal: 20 },
-            ]}
-          >
+          <View style={[contentColumn, FOOTER_ACTIONS]}>
             <Button
               disabled={saving}
               label="Cancel"

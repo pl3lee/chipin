@@ -62,7 +62,7 @@ export function SharesSection({
 export function SharesSectionSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <DetailSectionSkeleton>
-      {[0, 1, 2].slice(0, rows).map((line) => (
+      {Array.from({ length: rows }, (_, line) => line).map((line) => (
         <PersonLineSkeleton key={`share-skeleton-${line}`} />
       ))}
     </DetailSectionSkeleton>

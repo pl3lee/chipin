@@ -11,8 +11,6 @@ const PILL_GAP = 6
 const EQUAL_PADDING = 6
 const PILL_PADDING = 14
 
-const SEGMENT_SLOTS = [0, 1, 2, 3, 4, 5] as const
-
 export function Segmented<T extends string>({
   equal = false,
   onChange,
@@ -77,7 +75,7 @@ export function Segmented<T extends string>({
 export function SegmentedSkeleton({ segments }: { segments: number }) {
   return (
     <View style={{ flexDirection: "row", gap: EQUAL_GAP }}>
-      {SEGMENT_SLOTS.slice(0, segments).map((slot) => (
+      {Array.from({ length: segments }, (_, index) => index).map((slot) => (
         <View key={`segment-skeleton-${slot}`} style={{ flex: 1 }}>
           <SkeletonBlock height={SEGMENT_HEIGHT} radius={radii.pill} />
         </View>

@@ -9,29 +9,30 @@ import { useState } from "react"
 import { ActivityIndicator, FlatList, Share, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
-import { Button } from "@/components/button"
+import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseRow, ExpenseRowSkeleton } from "@/components/expense-row"
 import { ActionSheet } from "@/components/groups/action-sheet"
-import { GroupKindIcon } from "@/components/groups/group-kind-icon"
+import {
+  GroupKindIcon,
+  GroupKindIconSkeleton,
+} from "@/components/groups/group-kind-icon"
 import {
   GroupPosition,
   GroupPositionSkeleton,
 } from "@/components/groups/group-position"
 import {
   GroupTotals,
-  GroupTotalsSkeleton,
-  TOTALS_GAP,
+  TotalsSectionSkeleton,
 } from "@/components/groups/group-totals"
-import { SegmentedSkeleton } from "@/components/groups/segmented"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
-import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   getGetV1ExpensesQueryKey,
@@ -48,15 +49,11 @@ import { describeError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
 import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
 import { groupKind } from "@/lib/group-kind"
-import { TOTALS_PRESETS } from "@/lib/group-totals"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-const GROUP_KIND_ICON_SIZE = 28
-const BUTTON_HEIGHT = 48
 const EXPENSE_SKELETON_ROWS = [0, 1] as const
 
 export default function GroupDetailScreen() {
@@ -299,11 +296,7 @@ export default function GroupDetailScreen() {
                     gap: 10,
                   }}
                 >
-                  <SkeletonBlock
-                    height={GROUP_KIND_ICON_SIZE}
-                    radius={radii.control}
-                    width={GROUP_KIND_ICON_SIZE}
-                  />
+                  <GroupKindIconSkeleton size="sm" />
                   <View style={{ flex: 1 }}>
                     <SkeletonText variant="small" width="55%" />
                   </View>
@@ -311,30 +304,18 @@ export default function GroupDetailScreen() {
 
                 <GroupPositionSkeleton />
 
-                <SkeletonBlock height={BUTTON_HEIGHT} radius={radii.control} />
+                <ButtonSkeleton />
 
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   <View style={{ flex: 1 }}>
-                    <SkeletonBlock
-                      height={BUTTON_HEIGHT}
-                      radius={radii.control}
-                    />
+                    <ButtonSkeleton />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <SkeletonBlock
-                      height={BUTTON_HEIGHT}
-                      radius={radii.control}
-                    />
+                    <ButtonSkeleton />
                   </View>
                 </View>
 
-                <View>
-                  <SectionLabelSkeleton width={44} />
-                  <View style={{ gap: TOTALS_GAP }}>
-                    <SegmentedSkeleton segments={TOTALS_PRESETS.length} />
-                    <GroupTotalsSkeleton compact />
-                  </View>
-                </View>
+                <TotalsSectionSkeleton compact />
 
                 <SectionLabelSkeleton width={64} />
               </View>
@@ -358,11 +339,15 @@ export default function GroupDetailScreen() {
 
             {group ? (
               <>
-                <GroupPosition
-                  debts={groupDebts(groupBalances?.debts)}
-                  meId={meId}
-                  onShowAll={() => router.push(`/group/${group.id}/balances`)}
-                />
+                {balancesQuery.isLoading ? (
+                  <GroupPositionSkeleton />
+                ) : (
+                  <GroupPosition
+                    debts={groupDebts(groupBalances?.debts)}
+                    meId={meId}
+                    onShowAll={() => router.push(`/group/${group.id}/balances`)}
+                  />
+                )}
 
                 <Button
                   label="Add expense"

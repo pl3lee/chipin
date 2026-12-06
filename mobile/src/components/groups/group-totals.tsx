@@ -23,7 +23,7 @@ import {
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { radii } from "@/theme/tokens"
 
-import { Segmented } from "./segmented"
+import { Segmented, SegmentedSkeleton } from "./segmented"
 
 const MONTH_PATTERN = /^(\d{4})-(\d{2})$/
 
@@ -229,6 +229,22 @@ export function GroupTotals({
           )}
         </>
       ) : null}
+    </View>
+  )
+}
+
+export function TotalsSectionSkeleton({
+  compact = false,
+}: {
+  compact?: boolean
+}) {
+  return (
+    <View>
+      <SectionLabelSkeleton width={44} />
+      <View style={{ gap: TOTALS_GAP }}>
+        <SegmentedSkeleton segments={TOTALS_PRESETS.length} />
+        <GroupTotalsSkeleton compact={compact} />
+      </View>
     </View>
   )
 }

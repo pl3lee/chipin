@@ -4,7 +4,7 @@ import type { ViewStyle } from "react-native"
 import { Pressable, Switch, TextInput, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
-import { Button } from "@/components/button"
+import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
 import {
   SkeletonBlock,
@@ -39,6 +39,9 @@ const WEIGHT_ROW: ViewStyle = {
 const WEIGHT_AVATAR_SIZE = 30
 const WEIGHT_INPUT_HEIGHT = 40
 const WEIGHT_INPUT_WIDTH = 56
+const WEIGHT_ROWS = 2
+const SWITCH_WIDTH = 51
+const SWITCH_HEIGHT = 31
 
 type Message = { text: string; tone: TextTone }
 
@@ -282,12 +285,21 @@ export function GroupSettingsSplit({
 export function GroupSettingsSplitSkeleton() {
   return (
     <>
-      <SettingsSectionSkeleton>
+      <SettingsSectionSkeleton
+        action={
+          <SkeletonBlock
+            height={SWITCH_HEIGHT}
+            radius={radii.pill}
+            width={SWITCH_WIDTH}
+          />
+        }
+      >
         <SkeletonText variant="caption" width="90%" />
+        <SkeletonText variant="caption" width="70%" />
       </SettingsSectionSkeleton>
 
       <SettingsSectionSkeleton>
-        {[0, 1].map((line) => (
+        {Array.from({ length: WEIGHT_ROWS }, (_, line) => line).map((line) => (
           <View key={`weight-skeleton-${line}`}>
             {line > 0 ? <Divider /> : null}
             <View style={WEIGHT_ROW}>
@@ -306,7 +318,7 @@ export function GroupSettingsSplitSkeleton() {
         ))}
 
         <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
-          <SkeletonBlock height={48} radius={radii.control} width={118} />
+          <ButtonSkeleton width={118} />
           <SkeletonText variant="caption" width={80} />
         </View>
       </SettingsSectionSkeleton>

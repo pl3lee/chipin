@@ -5,17 +5,16 @@ import { useEffect, useState } from "react"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
-import { Button } from "@/components/button"
+import { Button, ButtonSkeleton } from "@/components/button"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { GroupKindIcon } from "@/components/groups/group-kind-icon"
+import {
+  GroupKindIcon,
+  GroupKindIconSkeleton,
+} from "@/components/groups/group-kind-icon"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
-import {
-  SkeletonBlock,
-  SkeletonCircle,
-  SkeletonText,
-} from "@/components/skeleton"
+import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   useGetV1Groups,
@@ -36,8 +35,6 @@ import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 const NEW_PERSON = "new"
-const GROUP_ICON_SIZE = 44
-const BUTTON_HEIGHT = 48
 const CLAIM_OPTION_FRAME: ViewStyle = {
   alignItems: "center",
   borderRadius: radii.control,
@@ -211,7 +208,8 @@ export default function JoinTokenScreen() {
   }
 
   const signedInAs = me?.email ?? me?.name ?? "your ChipIn account"
-  const isLoading = inviteQuery.isLoading || groupsQuery.isLoading
+  const isLoading =
+    inviteQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
   const notFound =
     inviteQuery.data?.status === 404 || isNotFoundError(inviteQuery.error)
   const loadError = inviteQuery.error && !notFound ? inviteQuery.error : null
@@ -220,14 +218,10 @@ export default function JoinTokenScreen() {
     <Screen>
       <ScreenHeader onBack={leave} title="Join a group" />
 
-      {isLoading && !group ? (
+      {isLoading && !notFound && !loadError ? (
         <>
           <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
-            <SkeletonBlock
-              height={GROUP_ICON_SIZE}
-              radius={radii.control}
-              width={GROUP_ICON_SIZE}
-            />
+            <GroupKindIconSkeleton size="lg" />
             <View style={{ flex: 1 }}>
               <SkeletonText variant="title" width="70%" />
               <SkeletonText variant="small" width="40%" />
@@ -241,7 +235,7 @@ export default function JoinTokenScreen() {
                 <ClaimOptionSkeleton key={`claim-skeleton-${row}`} />
               ))}
             </View>
-            <SkeletonBlock height={BUTTON_HEIGHT} radius={radii.control} />
+            <ButtonSkeleton />
           </View>
         </>
       ) : null}
@@ -265,7 +259,7 @@ export default function JoinTokenScreen() {
         />
       ) : null}
 
-      {group ? (
+      {!isLoading && group ? (
         <>
           <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
             <GroupKindIcon kind={group.kind} size="lg" />

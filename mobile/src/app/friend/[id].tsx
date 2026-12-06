@@ -7,7 +7,7 @@ import { Alert, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { useSheetAction } from "@/components/bottom-sheet-modal"
-import { Button } from "@/components/button"
+import { Button, ButtonSkeleton } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
@@ -20,11 +20,7 @@ import { FriendFormSheet } from "@/components/people/friend-form-sheet"
 import { Sheet } from "@/components/people/sheet"
 import { Screen } from "@/components/screen"
 import { SectionLabel } from "@/components/section-label"
-import {
-  SkeletonBlock,
-  SkeletonCircle,
-  SkeletonText,
-} from "@/components/skeleton"
+import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   useDeleteV1FriendsByPersonId,
@@ -42,11 +38,9 @@ import { shortName } from "@/lib/person"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useStackedRows } from "@/theme/layout"
-import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 const BALANCE_AVATAR_SIZE = 48
-const BUTTON_HEIGHT = 48
 const EXPENSE_SKELETON_ROWS = [0, 1] as const
 
 export default function FriendScreen() {
@@ -197,7 +191,13 @@ export default function FriendScreen() {
             </View>
           </View>
 
-          <SkeletonBlock height={BUTTON_HEIGHT} radius={radii.control} />
+          <View style={{ gap: 4 }}>
+            <View style={{ gap: 1 }}>
+              <SkeletonText variant="small" width="70%" />
+            </View>
+          </View>
+
+          <ButtonSkeleton />
         </View>
       ) : null}
 
@@ -220,7 +220,7 @@ export default function FriendScreen() {
               id={person.id}
               isPlaceholder={person.is_placeholder}
               name={person.name}
-              size={48}
+              size={BALANCE_AVATAR_SIZE}
             />
             <View style={{ flex: 1, gap: 3 }}>
               <AppText variant="body">

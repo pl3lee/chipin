@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons"
 import type { ReactNode } from "react"
-import type { ViewStyle } from "react-native"
+import type { DimensionValue, ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 
 import {
@@ -60,12 +60,18 @@ export function SettingsGroup({
   )
 }
 
-export function SettingsGroupSkeleton({ children }: { children: ReactNode }) {
+export function SettingsGroupSkeleton({
+  children,
+  title,
+}: {
+  children: ReactNode
+  title?: DimensionValue
+}) {
   const { colors } = useTheme()
 
   return (
     <View style={{ gap: 8 }}>
-      <SkeletonText variant="small" width={110} />
+      {title ? <SkeletonText variant="small" width={title} /> : null}
       <View style={groupCard(colors)}>{children}</View>
     </View>
   )
@@ -138,11 +144,9 @@ export function SettingsRow({
 }
 
 export function SettingsRowSkeleton({
-  detail = true,
   leading = false,
   trailing,
 }: {
-  detail?: boolean
   leading?: boolean
   trailing?: ReactNode
 }) {
@@ -153,7 +157,7 @@ export function SettingsRowSkeleton({
       {leading ? <SkeletonCircle size={LEADING_SIZE} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
         <SkeletonText variant="body" width="45%" />
-        {detail ? <SkeletonText variant="caption" width="65%" /> : null}
+        <SkeletonText variant="caption" width="65%" />
       </View>
       {trailing ?? (
         <SkeletonBlock height={CHEVRON_SIZE} radius={9} width={CHEVRON_SIZE} />

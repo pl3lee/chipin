@@ -1,6 +1,7 @@
 import { View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
+import { ButtonSkeleton } from "@/components/button"
 import { CurrencyPickerSkeleton } from "@/components/currency-picker"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
@@ -18,7 +19,6 @@ import {
   EDITOR_HEADER_FRAME,
   editorFooterFrame,
   editorTitle,
-  FOOTER_BUTTON_HEIGHT,
 } from "./expense-editor-form"
 import { WITH_PILL_HEIGHT } from "./with-picker"
 
@@ -117,17 +117,10 @@ export function ExpenseEditorSkeleton({
             ]}
           >
             {mode === "create" ? (
-              <SkeletonBlock
-                height={FOOTER_BUTTON_HEIGHT}
-                radius={radii.control}
-                width={SAVE_AND_NEW_WIDTH}
-              />
+              <ButtonSkeleton width={SAVE_AND_NEW_WIDTH} />
             ) : null}
             <View style={{ flex: 1 }}>
-              <SkeletonBlock
-                height={FOOTER_BUTTON_HEIGHT}
-                radius={radii.control}
-              />
+              <ButtonSkeleton />
             </View>
           </View>
         </View>

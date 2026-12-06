@@ -63,11 +63,27 @@ export function SettingsSection({
   )
 }
 
-export function SettingsSectionSkeleton({ children }: { children: ReactNode }) {
+export function SettingsSectionSkeleton({
+  action,
+  children,
+}: {
+  action?: ReactNode
+  children: ReactNode
+}) {
   return (
     <SectionFrame>
       <View style={{ gap: 4 }}>
-        <SkeletonText variant="heading" width={120} />
+        <View
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            gap: 8,
+            justifyContent: "space-between",
+          }}
+        >
+          <SkeletonText variant="heading" width={120} />
+          {action}
+        </View>
         <SkeletonText variant="caption" width="85%" />
       </View>
       {children}

@@ -2,8 +2,8 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { Alert, View } from "react-native"
 
-import { Button } from "@/components/button"
-import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
+import { Button, ButtonSkeleton } from "@/components/button"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import {
   useDeleteV1GroupsByGroupId,
@@ -12,7 +12,6 @@ import {
 } from "@/generated/api/client"
 import type { GroupBody } from "@/generated/api/model"
 import { groupErrorMessage } from "@/lib/group-error"
-import { radii } from "@/theme/tokens"
 
 import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 
@@ -131,7 +130,7 @@ export function GroupSettingsDangerSkeleton() {
         <View key={`danger-skeleton-${line}`} style={{ gap: 8 }}>
           <SkeletonText variant="small" width={150} />
           <SkeletonText variant="caption" width="55%" />
-          <SkeletonBlock height={48} radius={radii.control} width={140} />
+          <ButtonSkeleton width={140} />
         </View>
       ))}
     </SettingsSectionSkeleton>

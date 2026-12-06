@@ -7,14 +7,18 @@ import { Button } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { GroupKindIcon } from "@/components/groups/group-kind-icon"
+import {
+  GroupKindIcon,
+  GroupKindIconSkeleton,
+} from "@/components/groups/group-kind-icon"
 import { ScreenHeader } from "@/components/header"
+import { ListCard } from "@/components/list-card"
 import {
   BalanceLabel,
   BalanceLabelSkeleton,
 } from "@/components/people/balance-label"
 import { Screen } from "@/components/screen"
-import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
 import { useGetV1Balances, useGetV1Groups } from "@/generated/api/client"
@@ -26,20 +30,9 @@ import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useLargeText, useStackedRows } from "@/theme/layout"
-import { radii, type ThemeColors } from "@/theme/tokens"
-import { useTheme } from "@/theme/use-theme"
 
 const SKELETON_ROWS = [0, 1, 2] as const
-const KIND_ICON_SIZE = 34
 const TEXT_GAP = 2
-
-const listCard = (colors: ThemeColors): ViewStyle => ({
-  backgroundColor: colors.card,
-  borderColor: colors.border,
-  borderRadius: radii.card,
-  borderWidth: 1,
-  overflow: "hidden",
-})
 
 const rowFrame = (stacked: boolean): ViewStyle => ({
   alignItems: stacked ? "flex-start" : "center",
@@ -132,11 +125,7 @@ function GroupRowSkeleton() {
 
   return (
     <View style={rowFrame(stacked)}>
-      <SkeletonBlock
-        height={KIND_ICON_SIZE}
-        radius={radii.control}
-        width={KIND_ICON_SIZE}
-      />
+      <GroupKindIconSkeleton />
       <View style={{ flex: 1, gap: TEXT_GAP }}>
         <SkeletonText variant="heading" width="50%" />
         <SkeletonText variant="caption" width="30%" />
@@ -149,7 +138,6 @@ function GroupRowSkeleton() {
 
 export default function GroupsScreen() {
   const router = useRouter()
-  const { colors } = useTheme()
   // Two half-width buttons leave "Join a group" two words at the largest text
   // size, so they stack instead.
   const stackedActions = useLargeText()
@@ -197,16 +185,11 @@ export default function GroupsScreen() {
       </View>
 
       {loading ? (
-        <View style={listCard(colors)}>
+        <ListCard>
           {SKELETON_ROWS.map((line) => (
-            <View key={`group-skeleton-${line}`}>
-              {line > 0 ? (
-                <View style={{ backgroundColor: colors.border, height: 1 }} />
-              ) : null}
-              <GroupRowSkeleton />
-            </View>
+            <GroupRowSkeleton key={`group-skeleton-${line}`} />
           ))}
-        </View>
+        </ListCard>
       ) : (
         <>
           {error ? (
@@ -226,23 +209,17 @@ export default function GroupsScreen() {
           ) : null}
 
           {active.length > 0 ? (
-            <View style={listCard(colors)}>
-              {active.map((group, index) => (
-                <View key={group.id}>
-                  {index > 0 ? (
-                    <View
-                      style={{ backgroundColor: colors.border, height: 1 }}
-                    />
-                  ) : null}
-                  <GroupRow
-                    converted={lineFor(group.id)?.converted}
-                    group={group}
-                    net={netFor(group.id)}
-                    onPress={() => router.push(`/group/${group.id}`)}
-                  />
-                </View>
+            <ListCard>
+              {active.map((group) => (
+                <GroupRow
+                  converted={lineFor(group.id)?.converted}
+                  group={group}
+                  key={group.id}
+                  net={netFor(group.id)}
+                  onPress={() => router.push(`/group/${group.id}`)}
+                />
               ))}
-            </View>
+            </ListCard>
           ) : null}
 
           {archived.length > 0 ? (
@@ -257,23 +234,17 @@ export default function GroupsScreen() {
               </TextLink>
 
               {showArchived ? (
-                <View style={listCard(colors)}>
-                  {archived.map((group, index) => (
-                    <View key={group.id}>
-                      {index > 0 ? (
-                        <View
-                          style={{ backgroundColor: colors.border, height: 1 }}
-                        />
-                      ) : null}
-                      <GroupRow
-                        converted={lineFor(group.id)?.converted}
-                        group={group}
-                        net={netFor(group.id)}
-                        onPress={() => router.push(`/group/${group.id}`)}
-                      />
-                    </View>
+                <ListCard>
+                  {archived.map((group) => (
+                    <GroupRow
+                      converted={lineFor(group.id)?.converted}
+                      group={group}
+                      key={group.id}
+                      net={netFor(group.id)}
+                      onPress={() => router.push(`/group/${group.id}`)}
+                    />
                   ))}
-                </View>
+                </ListCard>
               ) : null}
             </View>
           ) : null}

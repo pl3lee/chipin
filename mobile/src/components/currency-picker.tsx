@@ -3,9 +3,9 @@ import { useMemo, useState } from "react"
 import { Pressable, View } from "react-native"
 
 import { Sheet } from "@/components/people/sheet"
-import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
+import { SkeletonBlock } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { TextField } from "@/components/text-field"
+import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import {
   type CurrencyOption,
   currencyOption,
@@ -154,13 +154,9 @@ export function CurrencyPickerSkeleton({
 }: {
   compact?: boolean
 }) {
-  return (
-    <View style={{ gap: 6 }}>
-      {compact ? null : <SkeletonText variant="small" width={90} />}
-      <SkeletonBlock
-        height={compact ? COMPACT_ROW_HEIGHT : CURRENCY_ROW_HEIGHT}
-        radius={radii.control}
-      />
-    </View>
-  )
+  if (!compact) {
+    return <TextFieldSkeleton label={90} />
+  }
+
+  return <SkeletonBlock height={COMPACT_ROW_HEIGHT} radius={radii.control} />
 }

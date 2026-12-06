@@ -3,7 +3,7 @@ import * as Clipboard from "expo-clipboard"
 import { useState } from "react"
 import { Alert, Share, View } from "react-native"
 
-import { Button } from "@/components/button"
+import { Button, ButtonSkeleton } from "@/components/button"
 import { SkeletonBlock } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import { usePostV1GroupsByGroupIdInviteRotate } from "@/generated/api/client"
@@ -127,13 +127,13 @@ export function GroupSettingsInviteSkeleton() {
       <SkeletonBlock height={44} radius={radii.control} width="100%" />
       <View style={{ flexDirection: "row", gap: 10 }}>
         <View style={{ flex: 1 }}>
-          <SkeletonBlock height={48} radius={radii.control} width="100%" />
+          <ButtonSkeleton />
         </View>
         <View style={{ flex: 1 }}>
-          <SkeletonBlock height={48} radius={radii.control} width="100%" />
+          <ButtonSkeleton />
         </View>
       </View>
-      <SkeletonBlock height={48} radius={radii.control} width="100%" />
+      <ButtonSkeleton />
     </SettingsSectionSkeleton>
   )
 }

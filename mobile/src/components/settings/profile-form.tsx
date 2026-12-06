@@ -2,12 +2,12 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { View } from "react-native"
 
-import { Button } from "@/components/button"
+import { Button, ButtonSkeleton } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { Notice } from "@/components/notice"
-import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { TextField } from "@/components/text-field"
+import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import { usePatchV1Me } from "@/generated/api/client"
 import type { MeResponseBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
@@ -17,7 +17,6 @@ import {
   validateProfileName,
 } from "@/lib/settings-profile"
 import { useStackedRows } from "@/theme/layout"
-import { radii } from "@/theme/tokens"
 
 import { SettingsBlock, SettingsGroup, SettingsGroupSkeleton } from "./rows"
 
@@ -132,19 +131,17 @@ export function ProfileFormSkeleton() {
       <SettingsGroup>
         <SettingsBlock>
           <View style={{ gap: 6 }}>
-            <SkeletonText variant="small" width={40} />
-            <SkeletonBlock height={50} radius={radii.control} width="100%" />
+            <TextFieldSkeleton label={40} />
             <SkeletonText variant="caption" width="70%" />
           </View>
           <View style={{ gap: 6 }}>
-            <SkeletonText variant="small" width={104} />
-            <SkeletonBlock height={50} radius={radii.control} width="100%" />
+            <TextFieldSkeleton label={104} />
             <SkeletonText variant="caption" width="60%" />
           </View>
         </SettingsBlock>
       </SettingsGroup>
 
-      <SettingsGroupSkeleton>
+      <SettingsGroupSkeleton title={40}>
         <SettingsBlock gap={6}>
           <SkeletonText variant="body" width="55%" />
           <SkeletonText variant="caption" width="80%" />
@@ -152,7 +149,7 @@ export function ProfileFormSkeleton() {
       </SettingsGroupSkeleton>
 
       <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
-        <SkeletonBlock height={48} radius={radii.control} width={142} />
+        <ButtonSkeleton width={142} />
         <SkeletonText variant="caption" width={120} />
       </View>
     </View>

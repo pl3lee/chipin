@@ -298,7 +298,7 @@ export default function SignInMethodsScreen() {
                     }
                     void connect(method.provider)
                   }}
-                  style={{ minHeight: 44 }}
+                  style={{ minHeight: ACTION_HEIGHT }}
                   variant="secondary"
                 />
               }

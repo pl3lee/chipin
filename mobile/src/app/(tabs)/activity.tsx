@@ -5,7 +5,6 @@ import {
 } from "@tanstack/react-query"
 import { useFocusEffect, useRouter } from "expo-router"
 import { useCallback, useRef } from "react"
-import type { ViewStyle } from "react-native"
 import { Alert, FlatList, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
@@ -13,10 +12,10 @@ import {
   ActivityRow,
   ActivityRowSkeleton,
 } from "@/components/activity/activity-row"
-import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
+import { ListCard } from "@/components/list-card"
 import { contentColumn } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -36,7 +35,6 @@ import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 const SKELETON_DAYS = [
@@ -45,30 +43,19 @@ const SKELETON_DAYS = [
 ] as const
 const DAY_LABEL_WIDTH = 90
 
-const dayCard = (colors: ThemeColors): ViewStyle => ({
-  backgroundColor: colors.card,
-  borderColor: colors.border,
-  borderRadius: radii.card,
-  borderWidth: 1,
-  overflow: "hidden",
-})
-
 function ActivityFeedSkeleton() {
-  const { colors } = useTheme()
-
   return (
     <View style={{ gap: 18 }}>
       {SKELETON_DAYS.map((day) => (
         <View key={`activity-day-skeleton-${day.id}`} style={{ gap: 8 }}>
           <SkeletonText variant="small" width={DAY_LABEL_WIDTH} />
-          <View style={dayCard(colors)}>
+          <ListCard>
             {day.lines.map((line) => (
-              <View key={`activity-skeleton-${day.id}-${line}`}>
-                {line > 0 ? <Divider /> : null}
-                <ActivityRowSkeleton />
-              </View>
+              <ActivityRowSkeleton
+                key={`activity-skeleton-${day.id}-${line}`}
+              />
             ))}
-          </View>
+          </ListCard>
         </View>
       ))}
     </View>
@@ -295,19 +282,17 @@ export default function ActivityScreen() {
             <AppText tone="muted" variant="small">
               {day.label}
             </AppText>
-            <View style={dayCard(colors)}>
-              {day.activities.map((activity, index) => (
-                <View key={activity.id}>
-                  {index > 0 ? <Divider /> : null}
-                  <ActivityRow
-                    activity={activity}
-                    defaultCurrency={defaultCurrency}
-                    meId={meId}
-                    onPress={open}
-                  />
-                </View>
+            <ListCard>
+              {day.activities.map((activity) => (
+                <ActivityRow
+                  activity={activity}
+                  defaultCurrency={defaultCurrency}
+                  key={activity.id}
+                  meId={meId}
+                  onPress={open}
+                />
               ))}
-            </View>
+            </ListCard>
           </View>
         )}
       />

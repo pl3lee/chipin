@@ -4,15 +4,11 @@ import type { ViewStyle } from "react-native"
 import { Alert, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
-import { Button } from "@/components/button"
+import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
-import {
-  SkeletonBlock,
-  SkeletonCircle,
-  SkeletonText,
-} from "@/components/skeleton"
+import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
-import { TextField } from "@/components/text-field"
+import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
   usePostV1GroupsByGroupIdMembers,
@@ -21,7 +17,6 @@ import type { GroupBody, GroupMemberBody } from "@/generated/api/model"
 import { groupErrorMessage } from "@/lib/group-error"
 import { displayName } from "@/lib/person"
 import { pluralize } from "@/lib/plural"
-import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 import { PersonSearch } from "./person-search"
@@ -323,10 +318,7 @@ export function GroupSettingsMembersSkeleton() {
         </View>
       ))}
 
-      <View style={{ gap: 8 }}>
-        <SkeletonText variant="caption" width={88} />
-        <SkeletonBlock height={50} radius={radii.control} width="100%" />
-      </View>
+      <TextFieldSkeleton label={88} />
 
       <View
         style={{
@@ -338,7 +330,7 @@ export function GroupSettingsMembersSkeleton() {
       >
         <SkeletonText variant="small" width={110} />
         <SkeletonText variant="caption" width="75%" />
-        <SkeletonBlock height={48} radius={radii.control} width={120} />
+        <ButtonSkeleton width={120} />
       </View>
     </SettingsSectionSkeleton>
   )
