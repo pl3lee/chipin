@@ -3,7 +3,8 @@ name: Pull-to-refresh spinner stays hidden, and the group menu opens the share s
 tags: [refresh]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*|Settings)"
+- tapOn:
+    point: "90%,95%"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000
@@ -13,12 +14,14 @@ tags: [refresh]
     visible: "never-on-screen"
     timeout: 20000
     optional: true
-- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*|Activity)"
+- tapOn:
+    point: "70%,95%"
 - extendedWaitUntil:
     visible: "never-on-screen"
     timeout: 5000
     optional: true
-- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*|Settings)"
+- tapOn:
+    point: "90%,95%"
 - extendedWaitUntil:
     visible: "never-on-screen"
     timeout: 3000
