@@ -13,7 +13,7 @@ import type {
 
 import { useStackedRows } from "@/theme/layout"
 
-import { BalanceLabel } from "./balance-label"
+import { BalanceLabel, BalanceLabelSkeleton } from "./balance-label"
 
 const AVATAR_SIZE = 40
 const TEXT_GAP = 3
@@ -105,8 +105,7 @@ export function PersonRowSkeleton() {
 
   const amounts = (
     <View style={amountsFrame(stacked)}>
-      <SkeletonText variant="caption" width={70} />
-      <SkeletonText variant="money" width={58} />
+      <BalanceLabelSkeleton twoLine={!stacked} />
     </View>
   )
 

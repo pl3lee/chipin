@@ -1,7 +1,15 @@
+import type { ViewStyle } from "react-native"
 import { View } from "react-native"
 
 import { Money } from "@/components/money"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+
+const SENTENCE_WIDTH = 128
+const LABEL_WIDTH = 70
+const MONEY_WIDTH = 58
+
+const twoLineFrame: ViewStyle = { alignItems: "flex-end", gap: 1 }
 
 /**
  * A person's balance. Beside a name the label and the amount take one line
@@ -46,11 +54,28 @@ export function BalanceLabel({
   }
 
   return (
-    <View style={{ alignItems: "flex-end", gap: 1 }}>
+    <View style={twoLineFrame}>
       <AppText numberOfLines={1} tone="muted" variant="caption">
         {owed ? "You are owed" : "You owe"}
       </AppText>
       {money}
+    </View>
+  )
+}
+
+export function BalanceLabelSkeleton({
+  twoLine = false,
+}: {
+  twoLine?: boolean
+}) {
+  if (!twoLine) {
+    return <SkeletonText variant="small" width={SENTENCE_WIDTH} />
+  }
+
+  return (
+    <View style={twoLineFrame}>
+      <SkeletonText variant="caption" width={LABEL_WIDTH} />
+      <SkeletonText variant="money" width={MONEY_WIDTH} />
     </View>
   )
 }

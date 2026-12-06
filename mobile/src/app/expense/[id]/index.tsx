@@ -98,7 +98,7 @@ export default function ExpenseDetailScreen() {
     successData(recurringQuery.data?.data)?.schedules ?? []
   ).find((candidate) => candidate.id === expense?.recurring_schedule_id)
   const error = expenseQuery.error ?? meQuery.error
-  const loading = expenseQuery.isLoading || meQuery.isLoading
+  const loading = !expense && (expenseQuery.isLoading || meQuery.isLoading)
 
   const refresh = usePullToRefresh([
     expenseQuery.refetch,
@@ -339,12 +339,16 @@ export default function ExpenseDetailScreen() {
 
               <Divider />
 
-              <CommentsSection
-                comments={comments}
-                meId={meId}
-                onAdd={submitComment}
-                onDelete={confirmDeleteComment}
-              />
+              {commentsQuery.isLoading ? (
+                <CommentsSectionSkeleton comments={1} />
+              ) : (
+                <CommentsSection
+                  comments={comments}
+                  meId={meId}
+                  onAdd={submitComment}
+                  onDelete={confirmDeleteComment}
+                />
+              )}
 
               <HistorySection activities={activities} meId={meId} />
             </>

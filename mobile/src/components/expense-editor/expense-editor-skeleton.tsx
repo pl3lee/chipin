@@ -113,7 +113,7 @@ export function ExpenseEditorSkeleton({
           <View
             style={[
               editorFooterFrame(colors),
-              { paddingBottom: insets.bottom },
+              { bottom: 0, paddingBottom: insets.bottom },
             ]}
           >
             {mode === "create" ? (
