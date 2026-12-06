@@ -59,6 +59,7 @@ import { AmountField } from "./amount-field"
 import { CategoryPicker, type EditorCategory } from "./category-picker"
 import { DateRow } from "./date-row"
 import { errorField, errorMessage } from "./editor-errors"
+import { ExpenseEditorSkeleton } from "./expense-editor-skeleton"
 import { PaidByPanel } from "./paid-by-panel"
 import { ReceiptField } from "./receipt-field"
 import { uploadReceiptFile } from "./receipt-upload"
@@ -423,6 +424,10 @@ export function ExpenseEditorForm({
   }
 
   const effectiveCategory = state.categoryId ?? guessCategory(state.description)
+
+  if (directoryQuery.isLoading) {
+    return <ExpenseEditorSkeleton mode={state.mode} onCancel={onClose} />
+  }
 
   return (
     <SafeAreaView

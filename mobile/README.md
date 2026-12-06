@@ -710,7 +710,8 @@ the data arrives:
 - **Same frame.** A skeleton keeps the real layout: the same sections in the same order, the same
   cards, dividers, paddings, gaps, avatars, icons, and trailing amounts. Rows that share one card
   with dividers stay in one card; a row that has a 40dp avatar has a 40dp circle. A loaded
-  section label, header or summary card has its skeleton too.
+  section label, header or summary card has its skeleton too. A screen header whose subtitle
+  comes from loading data keeps the subtitle line (`ScreenHeader subtitleLoading`).
 - **Same height.** Each line of text is a `SkeletonText` of the variant the real line uses. It
   reserves the line height of that variant, so a skeleton row is as tall as a loaded row with
   one-line values.

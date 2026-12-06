@@ -65,6 +65,7 @@ export default function GroupBalancesScreen() {
       <ScreenHeader
         onBack={() => router.back()}
         subtitle={group?.name}
+        subtitleLoading={groupQuery.isLoading}
         title="Balances & totals"
       />
 

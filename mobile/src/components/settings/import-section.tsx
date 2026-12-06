@@ -331,7 +331,10 @@ export function ImportSectionSkeleton() {
         <TextFieldSkeleton label={72} />
         <View style={{ gap: 6 }}>
           <ButtonSkeleton />
-          <SkeletonText variant="caption" width="85%" />
+          <View>
+            <SkeletonText variant="caption" width="100%" />
+            <SkeletonText variant="caption" width="60%" />
+          </View>
         </View>
       </SettingsBlock>
     </SettingsGroupSkeleton>

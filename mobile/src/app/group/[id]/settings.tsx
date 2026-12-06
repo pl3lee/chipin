@@ -57,6 +57,7 @@ export default function GroupSettingsScreen() {
       <ScreenHeader
         onBack={() => router.back()}
         subtitle={group?.name}
+        subtitleLoading={groupQuery.isLoading}
         title="Settings"
       />
 

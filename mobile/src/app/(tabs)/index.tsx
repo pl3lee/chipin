@@ -291,6 +291,7 @@ function PersonRowSkeleton() {
           <View style={{ flex: 1, gap: TEXT_GAP }}>
             <SkeletonText variant="heading" width="45%" />
             <SkeletonText variant="small" width="55%" />
+            <SkeletonText variant="caption" width="50%" />
           </View>
         </View>
         {stacked ? null : settle}

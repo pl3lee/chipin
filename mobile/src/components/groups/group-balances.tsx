@@ -331,7 +331,6 @@ export function GroupBalancesSkeleton() {
               </View>
               <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
                 <SkeletonText variant="small" width={92} />
-                <SkeletonText variant="caption" width={56} />
               </View>
             </View>
           </View>

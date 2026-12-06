@@ -45,7 +45,7 @@ function ConversionDetailSkeleton() {
 export function ConversionDetailLoading({ onBack }: { onBack: () => void }) {
   return (
     <>
-      <ScreenHeader onBack={onBack} title="Conversion" />
+      <ScreenHeader onBack={onBack} subtitleLoading title="Conversion" />
       <ConversionDetailSkeleton />
     </>
   )
