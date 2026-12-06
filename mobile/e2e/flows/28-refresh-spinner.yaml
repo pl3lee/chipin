@@ -1,5 +1,5 @@
 appId: app.chipin.mobile
-name: Pull-to-refresh spinner stays hidden after background refetches
+name: Pull-to-refresh spinner stays hidden, and the group menu opens the share sheet
 tags: [refresh]
 ---
 - runFlow: ../subflows/boot.yaml
@@ -12,23 +12,23 @@ tags: [refresh]
 - extendedWaitUntil:
     visible: "never-on-screen"
     timeout: 20000
-  optional: true
+    optional: true
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
     visible: "never-on-screen"
     timeout: 5000
-  optional: true
+    optional: true
 - tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
 - extendedWaitUntil:
     visible: "never-on-screen"
     timeout: 3000
-  optional: true
+    optional: true
 - takeScreenshot: settings-after-activity
 
 - extendedWaitUntil:
     visible: "never-on-screen"
     timeout: 20000
-  optional: true
+    optional: true
 - tapOn: "(Dev User|Dev User, .*)"
 - extendedWaitUntil:
     visible: "Save changes|Everything is saved[.]"
@@ -37,5 +37,19 @@ tags: [refresh]
 - extendedWaitUntil:
     visible: "never-on-screen"
     timeout: 3000
-  optional: true
+    optional: true
 - takeScreenshot: settings-after-profile
+
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Lisbon trip"
+      VALUE: "€127[.]73"
+- tapOn: "More group actions"
+- tapOn: "Share invite link"
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 3000
+    optional: true
+- takeScreenshot: share-sheet
+- assertVisible: "Copy"
