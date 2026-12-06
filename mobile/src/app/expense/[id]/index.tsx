@@ -353,7 +353,9 @@ export default function ExpenseDetailScreen() {
           ) : null}
 
           {expense || loading ? (
-            historyQuery.isLoading ? (
+            historyQuery.isLoading ||
+            expenseQuery.isLoading ||
+            meQuery.isLoading ? (
               <HistorySectionSkeleton />
             ) : (
               <HistorySection activities={activities} meId={meId} />

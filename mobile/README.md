@@ -717,16 +717,16 @@ the data arrives:
 - **Next to the real component.** A row or card exports its skeleton from its own file
   (`ExpenseRow` and `ExpenseRowSkeleton`) and builds both from the same layout constants, so the
   two cannot drift apart.
-- **Typical count.** A list shows about as many rows as fill the first screen of typical data,
-  and never more rows than the screen holds.
+- **Typical count.** A list shows about as many rows as fill the first screen of typical data.
+  Rows past the bottom edge are clipped, so they do not move anything.
 - **Static.** Skeleton shapes do not animate. They are hidden from screen readers.
-
 - **One query, one region.** A region shows its skeleton until every query it reads has
   resolved, and a skeleton never shows beside the content it stands in for.
 
 The primitives (`SkeletonText`, `SkeletonBlock`, `SkeletonCircle`) live in
 `src/components/skeleton.tsx`. Shared controls export their own: `ButtonSkeleton`,
-`TextFieldSkeleton`, `GroupKindIconSkeleton`. Skip a skeleton only for app start, which shows `LoadingScreen`.
+`TextFieldSkeleton`, `GroupKindIconSkeleton`. Skip a skeleton only for app start, which shows
+`LoadingScreen`.
 
 ## Checks
 
