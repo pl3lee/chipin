@@ -1,0 +1,41 @@
+appId: app.chipin.mobile
+name: Pull-to-refresh spinner stays hidden after background refetches
+tags: [refresh]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- extendedWaitUntil:
+    visible: "(Dev User|Dev User, .*)"
+    timeout: 45000
+- takeScreenshot: settings-start
+
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 20000
+  optional: true
+- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 5000
+  optional: true
+- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 3000
+  optional: true
+- takeScreenshot: settings-after-activity
+
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 20000
+  optional: true
+- tapOn: "(Dev User|Dev User, .*)"
+- extendedWaitUntil:
+    visible: "Save changes|Everything is saved[.]"
+    timeout: 20000
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "never-on-screen"
+    timeout: 3000
+  optional: true
+- takeScreenshot: settings-after-profile
