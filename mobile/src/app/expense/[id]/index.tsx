@@ -254,6 +254,7 @@ export default function ExpenseDetailScreen() {
             paddingHorizontal: 20,
             paddingTop: 2,
           }}
+          key={refresh.scrollKey}
           keyboardShouldPersistTaps="handled"
           refreshControl={refresh.control}
         >

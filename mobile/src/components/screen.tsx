@@ -53,6 +53,7 @@ export function Screen({
       <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
+          key={refresh?.scrollKey}
           keyboardShouldPersistTaps="handled"
           ref={scrollRef}
           style={{ flex: 1 }}

@@ -221,6 +221,7 @@ export default function GroupDetailScreen() {
           paddingTop: 8,
         }}
         data={expenses}
+        key={refresh.scrollKey}
         keyExtractor={(expense) => expense.id}
         ListEmptyComponent={
           expensesQuery.isLoading ? (

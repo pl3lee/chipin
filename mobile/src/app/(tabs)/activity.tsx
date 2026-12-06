@@ -169,6 +169,7 @@ export default function ActivityScreen() {
           paddingTop: 8,
         }}
         data={days}
+        key={refresh.scrollKey}
         keyExtractor={(day) => day.key}
         ListEmptyComponent={
           activityQuery.isLoading || meQuery.isLoading ? (

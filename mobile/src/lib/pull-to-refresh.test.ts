@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest"
 import {
   initialPullToRefreshState,
   isRefreshing,
+  needsRemountOnReturn,
+  PULL_SETTLE_REMOUNT_MS,
   type PullToRefreshEvent,
   pullToRefreshReducer,
   runRefetches,
@@ -34,6 +36,44 @@ describe("pullToRefreshReducer", () => {
   it("stays idle when a settle arrives without a pull", () => {
     const settled = reduce([{ type: "settled" }])
     expect(isRefreshing(settled)).toBe(false)
+  })
+})
+
+describe("needsRemountOnReturn", () => {
+  const blurAt = 1_000_000
+
+  it("remounts when the screen blurred while the pull was running", () => {
+    expect(needsRemountOnReturn(reduce([{ type: "pull" }]), null, blurAt)).toBe(
+      true
+    )
+  })
+
+  it("remounts when the pull settled 300ms before the blur", () => {
+    expect(
+      needsRemountOnReturn(initialPullToRefreshState, blurAt - 300, blurAt)
+    ).toBe(true)
+  })
+
+  it("keeps the scroll view when the pull settled 2000ms before the blur", () => {
+    expect(
+      needsRemountOnReturn(initialPullToRefreshState, blurAt - 2000, blurAt)
+    ).toBe(false)
+  })
+
+  it("keeps the scroll view when the screen never pulled", () => {
+    expect(needsRemountOnReturn(initialPullToRefreshState, null, blurAt)).toBe(
+      false
+    )
+  })
+
+  it("counts the threshold itself as long enough ago", () => {
+    expect(
+      needsRemountOnReturn(
+        initialPullToRefreshState,
+        blurAt - PULL_SETTLE_REMOUNT_MS,
+        blurAt
+      )
+    ).toBe(false)
   })
 })
 

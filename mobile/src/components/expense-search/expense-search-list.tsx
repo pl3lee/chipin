@@ -83,6 +83,7 @@ export function ExpenseSearchList({
         paddingHorizontal: 20,
       }}
       ItemSeparatorComponent={() => <Divider />}
+      key={refresh.scrollKey}
       keyExtractor={(item) => item.id}
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"

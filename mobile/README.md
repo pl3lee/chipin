@@ -566,15 +566,20 @@ stale. Queries in a navigator layout (the tab bar's unread count) and queries ou
 screen (the root layout's session bootstrap) keep their options.
 
 A pull to refresh runs through `usePullToRefresh` (`src/lib/use-pull-to-refresh.tsx`), which
-hands back two things: `control`, the screen's finished `<RefreshControl>` for `Screen`'s
-`refresh` or a list's `refreshControl`, and `retry`, the same refetches without the pull. The
-spinner appears only for a pull, never for a background refetch or a **Retry** on an error notice.
+hands back three things: `control`, the screen's finished `<RefreshControl>` for `Screen`'s
+`refresh` or a list's `refreshControl`; `scrollKey`, the key for the scroll view that holds it;
+and `retry`, the same refetches without the pull. The spinner appears only for a pull, never for a
+background refetch or a **Retry** on an error notice.
 
-The control is keyed by the screen's count of focus gains, so a screen that comes back in front gets
-a new native control: iOS keeps a `UIRefreshControl` that was mid-animation when its screen left
-the window and never receives the prop that would end it, and mounting a fresh one detaches the
-old control, which stops its animation. The fresh control mounts with the current refreshing value,
-so a pull whose refetches settle while the screen is hidden is covered too.
+`scrollKey` changes only when the screen lost focus during a pull, or within 1000 ms of one
+settling, and `scrollKey` keys the scroll view itself, never the control on its own. iOS adds a
+top content inset to the scroll view while a `UIRefreshControl` refreshes or animates its end and
+keeps it when the control goes away in that state
+([source](https://github.com/facebook/react-native/blob/v0.88.1/packages/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTPullToRefreshViewComponentView.mm)),
+so remounting only the control left the content pushed down after a pull, a tab switch and a
+return. Remounting the scroll view drops the inset, and it also stops a spinner that was
+mid-animation when the screen left the window. A normal tab switch keeps the key, so the scroll
+position survives it; `src/lib/pull-to-refresh.ts` holds that rule.
 
 ## Sheets and native presentations
 
