@@ -577,6 +577,15 @@ mounting a fresh one detaches the old control, which stops its animation.
 
 ## Sheets and native presentations
 
+Every bottom sheet is a `BottomSheetModal` (`src/components/bottom-sheet-modal.tsx`), whose
+timings and reduce-motion decision live in `src/lib/sheet-motion.ts`: the `Modal` is transparent
+with no animation of its own, the backdrop fades where it is while the panel slides up from the
+bottom edge, 250ms eased out on the way in and 200ms eased in on the way out, and with reduce
+motion enabled only the opacity moves. A sheet hands that component its panel as children and keeps
+its own styles, keyboard padding and safe-area handling, and its `visible={false}` keeps the modal
+mounted until the exit animation ends, which is what moves `onDismiss` past it. Do not set
+`animationType` on a sheet: `Modal`'s own slide drags the backdrop along with the panel.
+
 iOS presents one view controller at a time, so a second native presentation — an alert, the share
 sheet, another `Modal` — started while a `Modal` is still dismissing is dropped.
 `src/lib/sheet-presses.ts` holds that rule: `runsAfterDismiss` is true on iOS, where

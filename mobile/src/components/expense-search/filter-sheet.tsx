@@ -3,15 +3,16 @@ import type { DateTimePickerEvent } from "@react-native-community/datetimepicker
 import DateTimePicker from "@react-native-community/datetimepicker"
 import { useState } from "react"
 import {
-  Modal,
   Platform,
   Pressable,
   ScrollView,
   Switch,
+  useWindowDimensions,
   View,
 } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
+import { BottomSheetModal } from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { AppText } from "@/components/text"
@@ -148,6 +149,7 @@ export function ExpenseFilterSheet({
 }) {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
   const [picker, setPicker] = useState<PickerKind | null>(null)
   const [dateField, setDateField] = useState<DateField | null>(null)
   const [pendingDate, setPendingDate] = useState<Date | null>(null)
@@ -219,244 +221,224 @@ export function ExpenseFilterSheet({
           : "Filters"
 
   return (
-    <Modal
-      animationType="slide"
-      onRequestClose={close}
+    <BottomSheetModal
+      backdropLabel="Close filters"
+      onClose={close}
       statusBarTranslucent
-      transparent
       visible={visible}
     >
       <View
         style={{
-          backgroundColor: colors.overlay,
-          flex: 1,
-          justifyContent: "flex-end",
+          backgroundColor: colors.page,
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          maxHeight: height * 0.88,
+          paddingBottom: 20 + insets.bottom,
         }}
       >
-        <Pressable
-          accessible
-          accessibilityLabel="Close filters"
-          accessibilityRole="button"
-          onPress={close}
-          style={{ flex: 1 }}
-        />
         <View
           style={{
-            backgroundColor: colors.page,
-            borderTopLeftRadius: 20,
-            borderTopRightRadius: 20,
-            maxHeight: "88%",
-            paddingBottom: 20 + insets.bottom,
+            alignItems: "center",
+            flexDirection: "row",
+            gap: 12,
+            paddingHorizontal: 20,
+            paddingVertical: 14,
           }}
         >
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 12,
-              paddingHorizontal: 20,
-              paddingVertical: 14,
-            }}
-          >
-            {picker !== null || dateField !== null ? (
-              <Pressable
-                accessible
-                accessibilityLabel="Back"
-                accessibilityRole="button"
-                hitSlop={8}
-                onPress={() => {
-                  setPicker(null)
-                  setDateField(null)
-                  setPendingDate(null)
-                }}
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <Ionicons color={colors.ink} name="chevron-back" size={22} />
-              </Pressable>
-            ) : null}
-            <AppText style={{ flex: 1 }} variant="heading">
-              {title}
-            </AppText>
+          {picker !== null || dateField !== null ? (
             <Pressable
               accessible
-              accessibilityLabel="Done"
+              accessibilityLabel="Back"
               accessibilityRole="button"
               hitSlop={8}
-              onPress={close}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+              onPress={() => {
+                setPicker(null)
+                setDateField(null)
+                setPendingDate(null)
+              }}
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.6 : 1,
+              })}
             >
-              <AppText tone="accent" variant="heading">
-                Done
-              </AppText>
+              <Ionicons color={colors.ink} name="chevron-back" size={22} />
             </Pressable>
-          </View>
-          <Divider />
-
-          <ScrollView
-            contentContainerStyle={{
-              paddingBottom: 8,
-              paddingHorizontal: 20,
-              paddingTop: 4,
-            }}
-            keyboardShouldPersistTaps="handled"
-            style={{ flexShrink: 1 }}
+          ) : null}
+          <AppText style={{ flex: 1 }} variant="heading">
+            {title}
+          </AppText>
+          <Pressable
+            accessible
+            accessibilityLabel="Done"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={close}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
           >
-            {picker !== null ? (
-              optionsFor(picker, choices).map((option) => {
-                const selected = selectedId(picker, filters) === option.id
-                return (
-                  <Pressable
-                    accessible
-                    accessibilityLabel={option.label}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    key={option.id === "" ? "all" : option.id}
-                    onPress={() => applyChoice(picker, option.id)}
-                    style={({ pressed }) => ({
-                      alignItems: "center",
-                      borderBottomColor: colors.border,
-                      borderBottomWidth: 1,
-                      flexDirection: "row",
-                      gap: 12,
-                      minHeight: 52,
-                      opacity: pressed ? 0.6 : 1,
-                    })}
-                  >
-                    <AppText style={{ flex: 1 }} variant="small">
-                      {option.label}
-                    </AppText>
-                    {selected ? (
-                      <Ionicons
-                        color={colors.accent}
-                        name="checkmark"
-                        size={20}
-                      />
-                    ) : null}
-                  </Pressable>
-                )
-              })
-            ) : dateField !== null ? (
-              <View style={{ gap: 14, paddingTop: 10 }}>
-                <DateTimePicker
-                  display={Platform.OS === "ios" ? "spinner" : "default"}
-                  mode="date"
-                  onChange={onDateChange}
-                  value={pendingDate ?? new Date()}
-                />
-                {Platform.OS === "ios" ? (
-                  <Button
-                    label="Done"
-                    onPress={() => {
-                      if (pendingDate !== null) {
-                        commitDate(dateField, dateToISO(pendingDate))
-                      }
-                      setDateField(null)
-                      setPendingDate(null)
-                    }}
-                  />
-                ) : null}
+            <AppText tone="accent" variant="heading">
+              Done
+            </AppText>
+          </Pressable>
+        </View>
+        <Divider />
+
+        <ScrollView
+          contentContainerStyle={{
+            paddingBottom: 8,
+            paddingHorizontal: 20,
+            paddingTop: 4,
+          }}
+          keyboardShouldPersistTaps="handled"
+          style={{ flexShrink: 1 }}
+        >
+          {picker !== null ? (
+            optionsFor(picker, choices).map((option) => {
+              const selected = selectedId(picker, filters) === option.id
+              return (
+                <Pressable
+                  accessible
+                  accessibilityLabel={option.label}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  key={option.id === "" ? "all" : option.id}
+                  onPress={() => applyChoice(picker, option.id)}
+                  style={({ pressed }) => ({
+                    alignItems: "center",
+                    borderBottomColor: colors.border,
+                    borderBottomWidth: 1,
+                    flexDirection: "row",
+                    gap: 12,
+                    minHeight: 52,
+                    opacity: pressed ? 0.6 : 1,
+                  })}
+                >
+                  <AppText style={{ flex: 1 }} variant="small">
+                    {option.label}
+                  </AppText>
+                  {selected ? (
+                    <Ionicons
+                      color={colors.accent}
+                      name="checkmark"
+                      size={20}
+                    />
+                  ) : null}
+                </Pressable>
+              )
+            })
+          ) : dateField !== null ? (
+            <View style={{ gap: 14, paddingTop: 10 }}>
+              <DateTimePicker
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                mode="date"
+                onChange={onDateChange}
+                value={pendingDate ?? new Date()}
+              />
+              {Platform.OS === "ios" ? (
                 <Button
-                  label="Clear date"
+                  label="Done"
                   onPress={() => {
-                    commitDate(dateField, "")
+                    if (pendingDate !== null) {
+                      commitDate(dateField, dateToISO(pendingDate))
+                    }
                     setDateField(null)
                     setPendingDate(null)
                   }}
-                  variant="ghost"
                 />
-              </View>
-            ) : (
-              <View>
-                <FilterRow
-                  label="Group"
-                  onPress={() => setPicker("group")}
-                  value={labelFor(
-                    choices.groups,
-                    filters.groupId,
-                    "All groups"
-                  )}
-                />
-                <FilterRow
-                  label="Person"
-                  onPress={() => setPicker("person")}
-                  value={labelFor(choices.people, filters.personId, "Anyone")}
-                />
-                <FilterRow
-                  label="Category"
-                  onPress={() => setPicker("category")}
-                  value={labelFor(
-                    choices.categories,
-                    filters.category,
-                    "Every category"
-                  )}
-                />
-                <FilterRow
-                  label="Kind"
-                  onPress={() => setPicker("kind")}
-                  value={
-                    KIND_OPTIONS.find((option) => option.id === filters.kind)
-                      ?.label ?? "Everything"
-                  }
-                />
-                <FilterRow
-                  label="From"
-                  onPress={() => openDate("dateFrom")}
-                  value={
-                    filters.dateFrom === ""
-                      ? "Any date"
-                      : formatShortDate(filters.dateFrom)
-                  }
-                />
-                <FilterRow
-                  label="To"
-                  onPress={() => openDate("dateTo")}
-                  value={
-                    filters.dateTo === ""
-                      ? "Any date"
-                      : formatShortDate(filters.dateTo)
-                  }
-                />
-                <View
-                  style={{
-                    alignItems: "center",
-                    flexDirection: "row",
-                    gap: 12,
-                    minHeight: 56,
+              ) : null}
+              <Button
+                label="Clear date"
+                onPress={() => {
+                  commitDate(dateField, "")
+                  setDateField(null)
+                  setPendingDate(null)
+                }}
+                variant="ghost"
+              />
+            </View>
+          ) : (
+            <View>
+              <FilterRow
+                label="Group"
+                onPress={() => setPicker("group")}
+                value={labelFor(choices.groups, filters.groupId, "All groups")}
+              />
+              <FilterRow
+                label="Person"
+                onPress={() => setPicker("person")}
+                value={labelFor(choices.people, filters.personId, "Anyone")}
+              />
+              <FilterRow
+                label="Category"
+                onPress={() => setPicker("category")}
+                value={labelFor(
+                  choices.categories,
+                  filters.category,
+                  "Every category"
+                )}
+              />
+              <FilterRow
+                label="Kind"
+                onPress={() => setPicker("kind")}
+                value={
+                  KIND_OPTIONS.find((option) => option.id === filters.kind)
+                    ?.label ?? "Everything"
+                }
+              />
+              <FilterRow
+                label="From"
+                onPress={() => openDate("dateFrom")}
+                value={
+                  filters.dateFrom === ""
+                    ? "Any date"
+                    : formatShortDate(filters.dateFrom)
+                }
+              />
+              <FilterRow
+                label="To"
+                onPress={() => openDate("dateTo")}
+                value={
+                  filters.dateTo === ""
+                    ? "Any date"
+                    : formatShortDate(filters.dateTo)
+                }
+              />
+              <View
+                style={{
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: 12,
+                  minHeight: 56,
+                }}
+              >
+                <AppText style={{ flex: 1 }} variant="small">
+                  Include deleted
+                </AppText>
+                <Switch
+                  accessibilityLabel="Include deleted"
+                  onValueChange={(value) => update({ includeDeleted: value })}
+                  thumbColor={colors.card}
+                  trackColor={{
+                    false: colors.cardAlt,
+                    true: colors.accent,
                   }}
-                >
-                  <AppText style={{ flex: 1 }} variant="small">
-                    Include deleted
-                  </AppText>
-                  <Switch
-                    accessibilityLabel="Include deleted"
-                    onValueChange={(value) => update({ includeDeleted: value })}
-                    thumbColor={colors.card}
-                    trackColor={{
-                      false: colors.cardAlt,
-                      true: colors.accent,
-                    }}
-                    value={filters.includeDeleted}
-                  />
-                </View>
-                <Button
-                  disabled={!hasExpenseFilters({ ...filters, q: "" })}
-                  label="Clear filters"
-                  onPress={() =>
-                    onChange({
-                      ...EMPTY_EXPENSE_SEARCH_FILTERS,
-                      q: filters.q,
-                    })
-                  }
-                  style={{ marginTop: 10 }}
-                  variant="ghost"
+                  value={filters.includeDeleted}
                 />
               </View>
-            )}
-          </ScrollView>
-        </View>
+              <Button
+                disabled={!hasExpenseFilters({ ...filters, q: "" })}
+                label="Clear filters"
+                onPress={() =>
+                  onChange({
+                    ...EMPTY_EXPENSE_SEARCH_FILTERS,
+                    q: filters.q,
+                  })
+                }
+                style={{ marginTop: 10 }}
+                variant="ghost"
+              />
+            </View>
+          )}
+        </ScrollView>
       </View>
-    </Modal>
+    </BottomSheetModal>
   )
 }

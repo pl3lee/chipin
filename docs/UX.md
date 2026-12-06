@@ -28,8 +28,11 @@ Warm, calm, precise. It should feel like a well-made paper ledger, not a SaaS da
 - Avatars: initials on a color derived from the person id (8 warm, accessible hues). A dashed
   outline marks a placeholder.
 - Category icons: lucide icon in a 32px rounded square tinted by section.
-- Motion: 150ms ease-out for hovers and sheet entry; numbers do not animate. Respect
-  `prefers-reduced-motion`.
+- Motion: on web, 150ms ease-out for hovers and sheet entry; numbers do not animate. On
+  mobile a bottom sheet fades its backdrop in place while the panel slides up from the bottom
+  edge, over 250ms eased out, and leaves over 200ms eased in, the panel sliding back down; with
+  reduce motion the panel fades instead of sliding. Respect `prefers-reduced-motion` on web and
+  the system's reduce-motion setting on mobile.
 - Dates in lists: a date "stub" on the left (month abbreviation over day number), like a receipt.
 
 ## Simplicity rules
