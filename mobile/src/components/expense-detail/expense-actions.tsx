@@ -1,6 +1,18 @@
-import { View } from "react-native"
+import { View, type ViewStyle } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { Button } from "@/components/button"
+import { Button, ButtonSkeleton } from "@/components/button"
+import type { ThemeColors } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+const ACTIONS_GAP = 10
+
+export const expenseActionsFooterFrame = (colors: ThemeColors): ViewStyle => ({
+  borderTopColor: colors.border,
+  borderTopWidth: 1,
+  paddingHorizontal: 20,
+  paddingTop: 12,
+})
 
 export function ExpenseActions({
   canDuplicate,
@@ -33,8 +45,8 @@ export function ExpenseActions({
   }
 
   return (
-    <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: "row", gap: 10 }}>
+    <View style={{ gap: ACTIONS_GAP }}>
+      <View style={{ flexDirection: "row", gap: ACTIONS_GAP }}>
         <Button
           disabled={deleting}
           label="Edit"
@@ -59,6 +71,32 @@ export function ExpenseActions({
         onPress={onDelete}
         variant="destructive"
       />
+    </View>
+  )
+}
+
+export function ExpenseActionsSkeleton() {
+  const { colors } = useTheme()
+  const insets = useSafeAreaInsets()
+
+  return (
+    <View
+      style={[
+        expenseActionsFooterFrame(colors),
+        { paddingBottom: insets.bottom },
+      ]}
+    >
+      <View style={{ gap: ACTIONS_GAP }}>
+        <View style={{ flexDirection: "row", gap: ACTIONS_GAP }}>
+          <View style={{ flex: 1 }}>
+            <ButtonSkeleton />
+          </View>
+          <View style={{ flex: 1 }}>
+            <ButtonSkeleton />
+          </View>
+        </View>
+        <ButtonSkeleton />
+      </View>
     </View>
   )
 }

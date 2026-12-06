@@ -25,6 +25,7 @@ import {
 } from "@/lib/group-default-split"
 import { groupErrorMessage } from "@/lib/group-error"
 import { displayName } from "@/lib/person"
+import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -42,6 +43,21 @@ const WEIGHT_INPUT_WIDTH = 56
 const WEIGHT_ROWS = 2
 const SWITCH_WIDTH = 51
 const SWITCH_HEIGHT = 31
+const SWITCH_ROW: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 8,
+}
+const SWITCH_CAPTION_WIDTH = 18
+const EQUAL_LABEL_WIDTH = 34
+
+const equalFrame = (colors: ThemeColors): ViewStyle => ({
+  borderColor: colors.border,
+  borderRadius: radii.control,
+  borderWidth: 1,
+  paddingHorizontal: 12,
+  paddingVertical: 6,
+})
 
 type Message = { text: string; tone: TextTone }
 
@@ -126,7 +142,7 @@ export function GroupSettingsSplit({
     <>
       <SettingsSection
         action={
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+          <View style={SWITCH_ROW}>
             <AppText tone="muted" variant="caption">
               {group.simplify_debts ? "On" : "Off"}
             </AppText>
@@ -168,12 +184,8 @@ export function GroupSettingsSplit({
               setWeightsMessage(null)
             }}
             style={({ pressed }) => ({
-              borderColor: colors.border,
-              borderRadius: radii.control,
-              borderWidth: 1,
+              ...equalFrame(colors),
               opacity: pressed ? 0.6 : 1,
-              paddingHorizontal: 12,
-              paddingVertical: 6,
             })}
           >
             <AppText tone="accent" variant="small">
@@ -283,22 +295,33 @@ export function GroupSettingsSplit({
 }
 
 export function GroupSettingsSplitSkeleton() {
+  const { colors } = useTheme()
+
   return (
     <>
       <SettingsSectionSkeleton
         action={
-          <SkeletonBlock
-            height={SWITCH_HEIGHT}
-            radius={radii.pill}
-            width={SWITCH_WIDTH}
-          />
+          <View style={SWITCH_ROW}>
+            <SkeletonText variant="caption" width={SWITCH_CAPTION_WIDTH} />
+            <SkeletonBlock
+              height={SWITCH_HEIGHT}
+              radius={radii.pill}
+              width={SWITCH_WIDTH}
+            />
+          </View>
         }
       >
         <SkeletonText variant="caption" width="90%" />
         <SkeletonText variant="caption" width="70%" />
       </SettingsSectionSkeleton>
 
-      <SettingsSectionSkeleton>
+      <SettingsSectionSkeleton
+        action={
+          <View style={equalFrame(colors)}>
+            <SkeletonText variant="small" width={EQUAL_LABEL_WIDTH} />
+          </View>
+        }
+      >
         {Array.from({ length: WEIGHT_ROWS }, (_, line) => line).map((line) => (
           <View key={`weight-skeleton-${line}`}>
             {line > 0 ? <Divider /> : null}

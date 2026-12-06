@@ -15,6 +15,8 @@ import { useDebouncedValue } from "./use-debounced-value"
 
 const MAX_RESULTS = 5
 
+export const PERSON_SEARCH_HEIGHT = 50
+
 export function PersonSearch({
   disabled = false,
   excludeIds,
@@ -57,7 +59,7 @@ export function PersonSearch({
           borderWidth: 1,
           flexDirection: "row",
           gap: 8,
-          minHeight: 50,
+          minHeight: PERSON_SEARCH_HEIGHT,
           paddingHorizontal: 12,
         }}
       >

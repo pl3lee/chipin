@@ -6,9 +6,13 @@ import { Alert, Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
-import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
+import {
+  SkeletonBlock,
+  SkeletonCircle,
+  SkeletonText,
+} from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
-import { TextField, TextFieldSkeleton } from "@/components/text-field"
+import { TextField } from "@/components/text-field"
 import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
   usePostV1GroupsByGroupIdMembers,
@@ -17,9 +21,10 @@ import type { GroupBody, GroupMemberBody } from "@/generated/api/model"
 import { groupErrorMessage } from "@/lib/group-error"
 import { displayName } from "@/lib/person"
 import { pluralize } from "@/lib/plural"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-import { PersonSearch } from "./person-search"
+import { PERSON_SEARCH_HEIGHT, PersonSearch } from "./person-search"
 import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 
 const MEMBER_ROW: ViewStyle = {
@@ -29,6 +34,7 @@ const MEMBER_ROW: ViewStyle = {
   paddingVertical: 8,
 }
 const MEMBER_AVATAR_SIZE = 34
+const MEMBER_SEARCH_GAP = 8
 
 type NewPerson = {
   email: string
@@ -192,7 +198,7 @@ export function GroupSettingsMembers({
         )
       })}
 
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: MEMBER_SEARCH_GAP }}>
         <AppText tone="muted" variant="caption">
           Add a member
         </AppText>
@@ -318,7 +324,14 @@ export function GroupSettingsMembersSkeleton() {
         </View>
       ))}
 
-      <TextFieldSkeleton label={88} />
+      <View style={{ gap: MEMBER_SEARCH_GAP }}>
+        <SkeletonText variant="caption" width={88} />
+        <SkeletonBlock
+          height={PERSON_SEARCH_HEIGHT}
+          radius={radii.control}
+          width="100%"
+        />
+      </View>
 
       <View
         style={{

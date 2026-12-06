@@ -697,6 +697,8 @@ One component per piece of chrome, so a screen never draws its own:
   form a modal form's **Cancel** takes.
 - **`SectionLabel`** (`src/components/section-label.tsx`) is the label above a section: muted, the
   `small` face, sentence case, 8dp above what it names.
+- **`ListCard`** (`src/components/list-card.tsx`) is the card that holds a list of rows, with a
+  divider between rows. A loaded list and its skeleton both use it.
 - **`TextLink`** (`src/components/text-link.tsx`) is a quiet text button for a list's
   show-and-hide line ("Show 3 settled friends"): muted, no underline, a full 44dp target.
 
@@ -719,8 +721,12 @@ the data arrives:
   and never more rows than the screen holds.
 - **Static.** Skeleton shapes do not animate. They are hidden from screen readers.
 
+- **One query, one region.** A region shows its skeleton until every query it reads has
+  resolved, and a skeleton never shows beside the content it stands in for.
+
 The primitives (`SkeletonText`, `SkeletonBlock`, `SkeletonCircle`) live in
-`src/components/skeleton.tsx`. Skip a skeleton only for app start, which shows `LoadingScreen`.
+`src/components/skeleton.tsx`. Shared controls export their own: `ButtonSkeleton`,
+`TextFieldSkeleton`, `GroupKindIconSkeleton`. Skip a skeleton only for app start, which shows `LoadingScreen`.
 
 ## Checks
 

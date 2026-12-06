@@ -1,10 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { Alert, ScrollView, View, type ViewStyle } from "react-native"
+import { Alert, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
@@ -12,12 +11,19 @@ import {
   CommentsSection,
   CommentsSectionSkeleton,
 } from "@/components/expense-detail/comments-section"
-import { ExpenseActions } from "@/components/expense-detail/expense-actions"
+import {
+  ExpenseActions,
+  ExpenseActionsSkeleton,
+  expenseActionsFooterFrame,
+} from "@/components/expense-detail/expense-actions"
 import {
   ExpenseSummary,
   ExpenseSummarySkeleton,
 } from "@/components/expense-detail/expense-summary"
-import { HistorySection } from "@/components/expense-detail/history-section"
+import {
+  HistorySection,
+  HistorySectionSkeleton,
+} from "@/components/expense-detail/history-section"
 import { ItemsSection } from "@/components/expense-detail/items-section"
 import {
   PayersSection,
@@ -33,7 +39,6 @@ import {
 import { ScreenHeader } from "@/components/header"
 import { useKeyboardHeight } from "@/components/keyboard"
 import { ContentColumn } from "@/components/screen"
-import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   postV1ExpensesByExpenseIdRestore,
@@ -54,22 +59,7 @@ import { describeError } from "@/lib/errors"
 import { createdViaAgent } from "@/lib/expense-detail"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import type { ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
-
-const HISTORY_TOGGLE_ROW = {
-  alignItems: "center",
-  alignSelf: "flex-start",
-  flexDirection: "row",
-  gap: 6,
-} as const
-
-const actionsFooterFrame = (colors: ThemeColors): ViewStyle => ({
-  borderTopColor: colors.border,
-  borderTopWidth: 1,
-  paddingHorizontal: 20,
-  paddingTop: 12,
-})
 
 export default function ExpenseDetailScreen() {
   const router = useRouter()
@@ -293,10 +283,6 @@ export default function ExpenseDetailScreen() {
               <SharesSectionSkeleton rows={2} />
               <Divider />
               <CommentsSectionSkeleton />
-              <View style={HISTORY_TOGGLE_ROW}>
-                <SkeletonText variant="heading" width={110} />
-                <SkeletonBlock height={16} radius={8} width={16} />
-              </View>
             </>
           ) : null}
 
@@ -363,35 +349,24 @@ export default function ExpenseDetailScreen() {
                   onDelete={confirmDeleteComment}
                 />
               )}
-
-              <HistorySection activities={activities} meId={meId} />
             </>
+          ) : null}
+
+          {expense || loading ? (
+            historyQuery.isLoading ? (
+              <HistorySectionSkeleton />
+            ) : (
+              <HistorySection activities={activities} meId={meId} />
+            )
           ) : null}
         </ScrollView>
 
         {loading ? (
-          <View
-            style={[
-              actionsFooterFrame(colors),
-              { paddingBottom: insets.bottom },
-            ]}
-          >
-            <View style={{ gap: 10 }}>
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <ButtonSkeleton />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <ButtonSkeleton />
-                </View>
-              </View>
-              <ButtonSkeleton />
-            </View>
-          </View>
+          <ExpenseActionsSkeleton />
         ) : expense ? (
           <View
             style={[
-              actionsFooterFrame(colors),
+              expenseActionsFooterFrame(colors),
               {
                 paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
               },

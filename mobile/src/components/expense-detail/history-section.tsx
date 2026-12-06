@@ -1,13 +1,22 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useState } from "react"
-import { Pressable, View } from "react-native"
+import { Pressable, View, type ViewStyle } from "react-native"
 
 import { Avatar } from "@/components/avatar"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { ActivityBody } from "@/generated/api/model"
 import { expenseHistorySentence, formatDetailTime } from "@/lib/expense-detail"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+const TOGGLE_ROW: ViewStyle = {
+  alignItems: "center",
+  alignSelf: "flex-start",
+  flexDirection: "row",
+  gap: 6,
+}
+const CHEVRON_SIZE = 16
 
 export function HistorySection({
   activities,
@@ -31,13 +40,7 @@ export function HistorySection({
         accessibilityState={{ expanded: open }}
         hitSlop={8}
         onPress={() => setOpen((current) => !current)}
-        style={({ pressed }) => ({
-          alignItems: "center",
-          alignSelf: "flex-start",
-          flexDirection: "row",
-          gap: 6,
-          opacity: pressed ? 0.6 : 1,
-        })}
+        style={({ pressed }) => [TOGGLE_ROW, { opacity: pressed ? 0.6 : 1 }]}
       >
         <AppText tone="accent" variant="heading">
           {open ? "Hide history" : "Show history"}
@@ -45,7 +48,7 @@ export function HistorySection({
         <Ionicons
           color={colors.accent}
           name={open ? "chevron-up" : "chevron-down"}
-          size={16}
+          size={CHEVRON_SIZE}
         />
       </Pressable>
 
@@ -94,6 +97,19 @@ export function HistorySection({
           ))}
         </View>
       ) : null}
+    </View>
+  )
+}
+
+export function HistorySectionSkeleton() {
+  return (
+    <View style={TOGGLE_ROW}>
+      <SkeletonText variant="heading" width={110} />
+      <SkeletonBlock
+        height={CHEVRON_SIZE}
+        radius={CHEVRON_SIZE / 2}
+        width={CHEVRON_SIZE}
+      />
     </View>
   )
 }

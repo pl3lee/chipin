@@ -48,6 +48,7 @@ const DEBT_ACTIONS: ViewStyle = {
   gap: 8,
   justifyContent: "flex-end",
 }
+const DEBT_ACTION_HEIGHT = 44
 
 const settledWords = (isMe: boolean) =>
   isMe ? "are settled up" : "is settled up"
@@ -269,7 +270,7 @@ export function GroupBalances({
                           }}
                           style={({ pressed }) => ({
                             justifyContent: "center",
-                            minHeight: 44,
+                            minHeight: DEBT_ACTION_HEIGHT,
                             opacity:
                               pressed || remindingId === debt.from.id ? 0.6 : 1,
                             paddingHorizontal: 8,
@@ -292,7 +293,7 @@ export function GroupBalances({
                           borderRadius: radii.control,
                           borderWidth: 1,
                           justifyContent: "center",
-                          minHeight: 44,
+                          minHeight: DEBT_ACTION_HEIGHT,
                           opacity: pressed ? 0.6 : 1,
                           paddingHorizontal: 12,
                         })}
@@ -351,7 +352,11 @@ export function GroupBalancesSkeleton() {
                 <SkeletonText variant="small" width={62} />
               </View>
               <View style={DEBT_ACTIONS}>
-                <SkeletonBlock height={44} radius={radii.control} width={124} />
+                <SkeletonBlock
+                  height={DEBT_ACTION_HEIGHT}
+                  radius={radii.control}
+                  width={124}
+                />
               </View>
             </View>
           </View>

@@ -18,7 +18,7 @@ export function ListCard({ children }: { children: ReactNode }) {
         overflow: "hidden",
       }}
     >
-      {Children.map(children, (child, index) => (
+      {Children.map(Children.toArray(children), (child, index) => (
         <>
           {index > 0 ? <Divider /> : null}
           {child}

@@ -25,6 +25,33 @@ function SectionFrame({ children }: { children: ReactNode }) {
   )
 }
 
+function SectionHeader({
+  action,
+  description,
+  title,
+}: {
+  action?: ReactNode
+  description?: ReactNode
+  title: ReactNode
+}) {
+  return (
+    <View style={{ gap: 4 }}>
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: 8,
+          justifyContent: "space-between",
+        }}
+      >
+        <View style={{ flex: 1 }}>{title}</View>
+        {action}
+      </View>
+      {description}
+    </View>
+  )
+}
+
 export function SettingsSection({
   action,
   children,
@@ -38,26 +65,17 @@ export function SettingsSection({
 }) {
   return (
     <SectionFrame>
-      <View style={{ gap: 4 }}>
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: 8,
-            justifyContent: "space-between",
-          }}
-        >
-          <AppText style={{ flex: 1 }} variant="heading">
-            {title}
-          </AppText>
-          {action}
-        </View>
-        {description ? (
-          <AppText tone="muted" variant="caption">
-            {description}
-          </AppText>
-        ) : null}
-      </View>
+      <SectionHeader
+        action={action}
+        description={
+          description ? (
+            <AppText tone="muted" variant="caption">
+              {description}
+            </AppText>
+          ) : null
+        }
+        title={<AppText variant="heading">{title}</AppText>}
+      />
       {children}
     </SectionFrame>
   )
@@ -72,20 +90,11 @@ export function SettingsSectionSkeleton({
 }) {
   return (
     <SectionFrame>
-      <View style={{ gap: 4 }}>
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: 8,
-            justifyContent: "space-between",
-          }}
-        >
-          <SkeletonText variant="heading" width={120} />
-          {action}
-        </View>
-        <SkeletonText variant="caption" width="85%" />
-      </View>
+      <SectionHeader
+        action={action}
+        description={<SkeletonText variant="caption" width="85%" />}
+        title={<SkeletonText variant="heading" width={120} />}
+      />
       {children}
     </SectionFrame>
   )

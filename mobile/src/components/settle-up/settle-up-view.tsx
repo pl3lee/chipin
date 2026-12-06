@@ -82,7 +82,9 @@ const PERSON_ARROW_SIZE = 16
 const PERSON_ARROW_MARGIN = 17
 const CURRENCY_WIDTH = 76
 const CANCEL_WIDTH = 96
-const SKELETON_FORM_BOTTOM = 24 + BUTTON_HEIGHT + 12
+const FORM_BOTTOM_GAP = 24
+const FOOTER_PADDING = 12
+const SKELETON_FORM_BOTTOM = FORM_BOTTOM_GAP + BUTTON_HEIGHT + FOOTER_PADDING
 
 const peopleRowFrame = (stacked: boolean): ViewStyle => ({
   alignItems: stacked ? "stretch" : "flex-end",
@@ -109,8 +111,8 @@ const footerFrame = (
   borderTopWidth: 1,
   bottom: keyboardHeight,
   left: 0,
-  paddingBottom: keyboardHeight > 0 ? 12 : safeBottom,
-  paddingTop: 12,
+  paddingBottom: keyboardHeight > 0 ? FOOTER_PADDING : safeBottom,
+  paddingTop: FOOTER_PADDING,
   position: "absolute",
   right: 0,
 })
@@ -457,7 +459,9 @@ function SettleUpForm({
     <View style={{ flex: 1 }}>
       <Screen
         contentStyle={
-          formVisible ? { paddingBottom: 24 + footerHeight } : undefined
+          formVisible
+            ? { paddingBottom: FORM_BOTTOM_GAP + footerHeight }
+            : undefined
         }
         refresh={refresh}
         scrollRef={scrollRef}

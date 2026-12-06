@@ -191,11 +191,7 @@ export default function FriendScreen() {
             </View>
           </View>
 
-          <View style={{ gap: 4 }}>
-            <View style={{ gap: 1 }}>
-              <SkeletonText variant="small" width="70%" />
-            </View>
-          </View>
+          <SkeletonText variant="small" width="70%" />
 
           <ButtonSkeleton />
         </View>
