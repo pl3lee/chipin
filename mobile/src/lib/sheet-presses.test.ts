@@ -1,14 +1,6 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
-vi.mock("react-native", () => ({
-  Modal: () => null,
-  Platform: { OS: "ios" },
-  Pressable: () => null,
-  View: () => null,
-}))
-vi.mock("react-native-safe-area-context", () => ({ SafeAreaView: () => null }))
-
-import { createActionSheetPresses, runsAfterDismiss } from "./action-sheet"
+import { createSheetPresses, runsAfterDismiss } from "./sheet-presses"
 
 describe("runsAfterDismiss", () => {
   it("waits for the dismiss on iOS, where Modal.onDismiss fires", () => {
@@ -21,10 +13,10 @@ describe("runsAfterDismiss", () => {
   })
 })
 
-describe("createActionSheetPresses", () => {
+describe("createSheetPresses", () => {
   it("closes the sheet and holds the action until the dismiss on iOS", () => {
     const calls: string[] = []
-    const presses = createActionSheetPresses("ios")
+    const presses = createSheetPresses("ios")
 
     presses.press(
       () => calls.push("share"),
@@ -38,7 +30,7 @@ describe("createActionSheetPresses", () => {
 
   it("runs a held action once, and a dismiss with none runs nothing", () => {
     const actions: string[] = []
-    const presses = createActionSheetPresses("ios")
+    const presses = createSheetPresses("ios")
 
     presses.dismissed()
     expect(actions).toEqual([])
@@ -54,7 +46,7 @@ describe("createActionSheetPresses", () => {
 
   it("closes and runs in that order at once elsewhere", () => {
     const calls: string[] = []
-    const presses = createActionSheetPresses("android")
+    const presses = createSheetPresses("android")
 
     presses.press(
       () => calls.push("settings"),

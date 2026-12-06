@@ -91,16 +91,61 @@ export type FormatMoneyOptions = {
 
 type CurrencyDisplay = "narrowSymbol" | "symbol"
 
+type CurrencyDisplayOption = NonNullable<
+  Intl.NumberFormatOptions["currencyDisplay"]
+>
+
+type SignDisplayOption = NonNullable<Intl.NumberFormatOptions["signDisplay"]>
+
+type CurrencyFormatterKey = {
+  currencyCode: string
+  currencyDisplay: CurrencyDisplayOption
+  exponent: number
+  locale: string
+  signDisplay: SignDisplayOption
+}
+
+const formatterKey = (key: CurrencyFormatterKey): string =>
+  [
+    key.locale,
+    key.currencyCode,
+    key.currencyDisplay,
+    key.signDisplay,
+    key.exponent,
+  ].join("\u0000")
+
+const currencyFormatters = new Map<string, Intl.NumberFormat>()
+
+const currencyFormatter = (key: CurrencyFormatterKey): Intl.NumberFormat => {
+  const id = formatterKey(key)
+  const cached = currencyFormatters.get(id)
+  if (cached) {
+    return cached
+  }
+
+  const formatter = new Intl.NumberFormat(key.locale, {
+    currency: key.currencyCode,
+    currencyDisplay: key.currencyDisplay,
+    maximumFractionDigits: key.exponent,
+    minimumFractionDigits: key.exponent,
+    signDisplay: key.signDisplay,
+    style: "currency",
+  })
+  currencyFormatters.set(id, formatter)
+
+  return formatter
+}
+
 const displayCache = new Map<string, CurrencyDisplay>()
 
 // Hermes on iOS has no Intl.NumberFormat.prototype.formatToParts.
 const currencyPart = (currencyCode: string, display: CurrencyDisplay) =>
-  new Intl.NumberFormat("en-US", {
-    currency: currencyCode,
+  currencyFormatter({
+    currencyCode,
     currencyDisplay: display,
-    maximumFractionDigits: 0,
-    minimumFractionDigits: 0,
-    style: "currency",
+    exponent: 0,
+    locale: "en-US",
+    signDisplay: "auto",
   })
     .format(0)
     .replace(/[\d\s]/gu, "")
@@ -132,14 +177,13 @@ export const formatMoney = (
   const exponent = minorExponent(currency)
   const currencyCode = normalizeCurrency(currency)
 
-  return new Intl.NumberFormat(options.locale ?? "en-US", {
-    currency: currencyCode,
+  return currencyFormatter({
+    currencyCode,
     currencyDisplay:
       options.currencyDisplay ?? defaultCurrencyDisplay(currencyCode),
-    maximumFractionDigits: exponent,
-    minimumFractionDigits: exponent,
+    exponent,
+    locale: options.locale ?? "en-US",
     signDisplay: options.signDisplay ?? "auto",
-    style: "currency",
   }).format(amountMinor / 10 ** exponent)
 }
 

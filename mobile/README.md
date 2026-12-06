@@ -570,6 +570,24 @@ appears only for a pull, never for a background refetch, and when the refetches 
 screen it stays up until the screen is in front again, because iOS ignores a stop it receives
 while the native control is off screen.
 
+## Sheets and native presentations
+
+iOS presents one view controller at a time, so a second native presentation — an alert, the share
+sheet, another `Modal` — started while a `Modal` is still dismissing is dropped.
+`src/lib/sheet-presses.ts` holds that rule: `runsAfterDismiss` is true on iOS, where
+`Modal.onDismiss` fires only after the dismissal finished
+([Modal](https://reactnative.dev/docs/modal#ondismiss)), and `createSheetPresses` closes the
+sheet, holds the tapped row's action and runs it from the modal's `onDismiss`. Every sheet that
+closes to open something runs its rows through it: the group menu (`ActionSheet`), and the friend
+page's `Sheet` for **Edit details**, **Remove friend** and **Remind**. A row that only navigates
+closes the sheet and pushes at once, because a navigation push is not a native presentation.
+
+A `Modal` declared inside another `Modal` instead presents from the inner one's own view
+controller: React Native 0.88.1 walks up the view hierarchy to the nearest one
+(`RCTModalHostViewComponentView.mm:157`). That is why the approve-a-device sheet keeps its QR
+scanner among its children rather than next to the sheet, where the scanner would be presented
+from the screen's view controller while it already presents the sheet.
+
 ## Layout
 
 ```

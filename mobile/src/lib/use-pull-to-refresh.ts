@@ -19,7 +19,10 @@ export function usePullToRefresh(refetchQueries: readonly Refetch[]): {
   )
   const mounted = useRef(true)
   const refetches = useRef(refetchQueries)
-  refetches.current = refetchQueries
+
+  useEffect(() => {
+    refetches.current = refetchQueries
+  }, [refetchQueries])
 
   useEffect(() => {
     mounted.current = true

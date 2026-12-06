@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useState } from "react"
-import { Alert, Pressable, View } from "react-native"
+import { useRef, useState } from "react"
+import { Alert, Platform, Pressable, View } from "react-native"
 
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
@@ -31,6 +31,7 @@ import { describeError } from "@/lib/errors"
 import { friendBalanceClaims, friendBalanceLines } from "@/lib/friend-balance"
 import { DEFAULT_CURRENCY } from "@/lib/money"
 import { shortName } from "@/lib/person"
+import { createSheetPresses } from "@/lib/sheet-presses"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useStackedRows } from "@/theme/layout"
@@ -58,12 +59,15 @@ export default function FriendScreen() {
 
   const [moreOpen, setMoreOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  const morePresses = useRef(createSheetPresses(Platform.OS))
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
   const body = successData(balanceQuery.data?.data)
   const expenses = successData(expensesQuery.data?.data)?.expenses ?? []
   const error = balanceQuery.error ?? expensesQuery.error
+
+  const closeMore = () => setMoreOpen(false)
 
   const close = () => {
     if (router.canGoBack()) {
@@ -316,7 +320,8 @@ export default function FriendScreen() {
       {person ? (
         <>
           <Sheet
-            onClose={() => setMoreOpen(false)}
+            onClose={closeMore}
+            onDismiss={morePresses.current.dismissed}
             title={person.name}
             visible={moreOpen}
           >
@@ -385,10 +390,9 @@ export default function FriendScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ disabled: remindMutation.isPending }}
                 disabled={remindMutation.isPending}
-                onPress={() => {
-                  setMoreOpen(false)
-                  void remind()
-                }}
+                onPress={() =>
+                  morePresses.current.press(() => void remind(), closeMore)
+                }
                 style={({ pressed }) => ({
                   alignItems: "center",
                   borderBottomColor: colors.border,
@@ -412,10 +416,9 @@ export default function FriendScreen() {
             {person.is_placeholder ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => {
-                  setMoreOpen(false)
-                  setEditOpen(true)
-                }}
+                onPress={() =>
+                  morePresses.current.press(() => setEditOpen(true), closeMore)
+                }
                 style={({ pressed }) => ({
                   alignItems: "center",
                   borderBottomColor: colors.border,
@@ -438,10 +441,9 @@ export default function FriendScreen() {
               accessibilityRole="button"
               accessibilityState={{ disabled: deleteFriend.isPending }}
               disabled={deleteFriend.isPending}
-              onPress={() => {
-                setMoreOpen(false)
-                confirmRemove()
-              }}
+              onPress={() =>
+                morePresses.current.press(confirmRemove, closeMore)
+              }
               style={({ pressed }) => ({
                 alignItems: "center",
                 flexDirection: "row",

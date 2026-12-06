@@ -18,11 +18,13 @@ const SHEET_MAX_WIDTH = 560
 export function Sheet({
   children,
   onClose,
+  onDismiss,
   title,
   visible,
 }: {
   children: ReactNode
   onClose: () => void
+  onDismiss?: () => void
   title: string
   visible: boolean
 }) {
@@ -39,6 +41,7 @@ export function Sheet({
   return (
     <Modal
       animationType="slide"
+      onDismiss={onDismiss}
       onRequestClose={onClose}
       transparent
       visible={visible}

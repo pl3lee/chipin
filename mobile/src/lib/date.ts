@@ -1,5 +1,17 @@
 const pad = (value: number) => String(value).padStart(2, "0")
 
+const DATE_LOCALE = "en-US"
+
+const shortDateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
+  day: "numeric",
+  month: "short",
+})
+
+const timeFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
+  hour: "numeric",
+  minute: "2-digit",
+})
+
 export const todayISO = (now: Date = new Date()): string =>
   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 
@@ -35,10 +47,7 @@ export const formatShortDate = (value: string): string => {
     return value
   }
 
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    month: "short",
-  }).format(date)
+  return shortDateFormatter.format(date)
 }
 
 export const formatLongDate = (date: Date): string =>
@@ -86,10 +95,7 @@ export const formatTime = (value: string): string => {
     return ""
   }
 
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date)
+  return timeFormatter.format(date)
 }
 
 export const dayKey = (value: string): string => {

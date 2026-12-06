@@ -206,16 +206,20 @@ export const hasExpenseFilters = (filters: ExpenseSearchFilters): boolean =>
 
 const MONTH_PATTERN = /^(\d{4})-(\d{2})$/
 
+const monthFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+})
+
 export const formatMonthLabel = (month: string): string => {
   const match = MONTH_PATTERN.exec(month)
   if (!match) {
     return month
   }
 
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(Number(match[1]), Number(match[2]) - 1, 1))
+  return monthFormatter.format(
+    new Date(Number(match[1]), Number(match[2]) - 1, 1)
+  )
 }
 
 export type ExpenseMonthGroup = {

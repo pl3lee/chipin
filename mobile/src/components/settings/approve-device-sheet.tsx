@@ -115,100 +115,105 @@ export function ApproveDeviceSheet({
   const showCode = result === null && request === null
 
   return (
-    <>
-      <Sheet onClose={onClose} title="Approve a device" visible={visible}>
-        {showCode ? (
-          <View style={{ gap: 12 }}>
+    <Sheet onClose={onClose} title="Approve a device" visible={visible}>
+      {showCode ? (
+        <View style={{ gap: 12 }}>
+          <AppText tone="muted" variant="small">
+            Type the code your agent shows. An agent without a browser shows
+            eight characters like BCDF-GHJK.
+          </AppText>
+          <TextField
+            autoCapitalize="characters"
+            autoCorrect={false}
+            error={
+              lookup !== null && requestQuery.error
+                ? deviceRequestErrorMessage(requestQuery.error)
+                : null
+            }
+            label="Code"
+            onChangeText={editCode}
+            onSubmitEditing={lookUp}
+            placeholder="XXXX-XXXX"
+            returnKeyType="go"
+            value={code}
+          />
+          <Button
+            disabled={!isUserCodeComplete(code)}
+            label="Continue"
+            loading={requestQuery.isFetching}
+            onPress={lookUp}
+          />
+          <Button
+            label="Scan QR code"
+            onPress={() => setScanning(true)}
+            variant="secondary"
+          />
+        </View>
+      ) : null}
+
+      {request !== null && result === null ? (
+        <View style={{ gap: 10 }}>
+          <AppText variant="title">{request.client.name}</AppText>
+          {host === "" ? null : (
             <AppText tone="muted" variant="small">
-              Type the code your agent shows. An agent without a browser shows
-              eight characters like BCDF-GHJK.
+              {host}
             </AppText>
-            <TextField
-              autoCapitalize="characters"
-              autoCorrect={false}
-              error={
-                lookup !== null && requestQuery.error
-                  ? deviceRequestErrorMessage(requestQuery.error)
-                  : null
-              }
-              label="Code"
-              onChangeText={editCode}
-              onSubmitEditing={lookUp}
-              placeholder="XXXX-XXXX"
-              returnKeyType="go"
-              value={code}
+          )}
+          <AppText tone="muted" variant="caption">
+            Not verified by ChipIn
+          </AppText>
+          <AppText variant="small">wants to use your ChipIn account</AppText>
+          <View style={{ gap: 6 }}>
+            {scopeAccessLines(request.scopes).map((line) => (
+              <View key={line} style={{ flexDirection: "row", gap: 8 }}>
+                <AppText tone="muted">•</AppText>
+                <AppText style={{ flex: 1 }} tone="muted" variant="small">
+                  {line}
+                </AppText>
+              </View>
+            ))}
+          </View>
+
+          {decisionError ? <ErrorNotice message={decisionError} /> : null}
+
+          <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
+            <Button
+              disabled={decideRequest.isPending}
+              label="Allow"
+              loading={decideRequest.isPending}
+              onPress={() => void decide(true)}
+              style={{ flex: 1 }}
             />
             <Button
-              disabled={!isUserCodeComplete(code)}
-              label="Continue"
-              loading={requestQuery.isFetching}
-              onPress={lookUp}
-            />
-            <Button
-              label="Scan QR code"
-              onPress={() => setScanning(true)}
+              disabled={decideRequest.isPending}
+              label="Deny"
+              onPress={() => void decide(false)}
+              style={{ flex: 1 }}
               variant="secondary"
             />
           </View>
-        ) : null}
+        </View>
+      ) : null}
 
-        {request !== null && result === null ? (
-          <View style={{ gap: 10 }}>
-            <AppText variant="title">{request.client.name}</AppText>
-            {host === "" ? null : (
-              <AppText tone="muted" variant="small">
-                {host}
-              </AppText>
-            )}
-            <AppText tone="muted" variant="caption">
-              Not verified by ChipIn
-            </AppText>
-            <AppText variant="small">wants to use your ChipIn account</AppText>
-            <View style={{ gap: 6 }}>
-              {scopeAccessLines(request.scopes).map((line) => (
-                <View key={line} style={{ flexDirection: "row", gap: 8 }}>
-                  <AppText tone="muted">•</AppText>
-                  <AppText style={{ flex: 1 }} tone="muted" variant="small">
-                    {line}
-                  </AppText>
-                </View>
-              ))}
-            </View>
+      {result !== null ? (
+        <View style={{ gap: 16 }}>
+          <AppText variant="heading">{result}</AppText>
+          <Button label="Done" onPress={onClose} />
+        </View>
+      ) : null}
 
-            {decisionError ? <ErrorNotice message={decisionError} /> : null}
-
-            <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
-              <Button
-                disabled={decideRequest.isPending}
-                label="Allow"
-                loading={decideRequest.isPending}
-                onPress={() => void decide(true)}
-                style={{ flex: 1 }}
-              />
-              <Button
-                disabled={decideRequest.isPending}
-                label="Deny"
-                onPress={() => void decide(false)}
-                style={{ flex: 1 }}
-                variant="secondary"
-              />
-            </View>
-          </View>
-        ) : null}
-
-        {result !== null ? (
-          <View style={{ gap: 16 }}>
-            <AppText variant="heading">{result}</AppText>
-            <Button label="Done" onPress={onClose} />
-          </View>
-        ) : null}
-      </Sheet>
-
+      {/* The scanner is a second Modal, and React Native 0.88.1 presents it from
+          the nearest view controller up the view hierarchy
+          (RCTModalHostViewComponentView.mm:157). Declared here it presents from
+          this sheet's, which is free; declared next to the sheet it would
+          present from the screen's, which iOS refuses while it presents the
+          sheet.
+          https://reactnative.dev/docs/modal */}
       <DeviceCodeScanner
         onClose={() => setScanning(false)}
         onScan={scanned}
         visible={scanning}
       />
-    </>
+    </Sheet>
   )
 }

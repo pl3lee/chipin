@@ -23,13 +23,17 @@ import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 import { Segmented } from "./segmented"
 
+const MONTH_PATTERN = /^(\d{4})-(\d{2})$/
+
+const monthFormatter = new Intl.DateTimeFormat("en-US", { month: "short" })
+
 const monthLabel = (month: string): string => {
-  const match = /^(\d{4})-(\d{2})$/.exec(month)
+  const match = MONTH_PATTERN.exec(month)
   if (!match) {
     return month
   }
 
-  return new Intl.DateTimeFormat("en-US", { month: "short" }).format(
+  return monthFormatter.format(
     new Date(Number(match[1]), Number(match[2]) - 1, 1)
   )
 }
