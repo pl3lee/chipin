@@ -34,6 +34,7 @@ import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { formatMoney, fromMinor } from "~/lib/money"
 import { displayName } from "~/lib/person-name"
+import { rateHintTarget } from "~/lib/rate-hint"
 import { cn } from "~/lib/utils"
 import { AmountField } from "./amount-field"
 import { guessCategory } from "./category-guess"
@@ -396,12 +397,18 @@ function ExpenseEditorForm({
   }, [previewShares])
 
   const amountResult = evaluateAmountExpression(state.amount, state.currency)
-  const rateHint = useRateHint({
-    amountMinor: amountResult.ok ? amountResult.amountMinor : null,
-    currency: state.currency,
+  const targetCurrency = rateHintTarget({
     groupCurrency: activeGroup?.currency ?? null,
     hasGroup: state.groupId !== null,
-    itemized: state.splitMethod === "itemized",
+    myCurrency: directoryQuery.myCurrency,
+  })
+  const rateHint = useRateHint({
+    amountMinor:
+      amountResult.ok && state.splitMethod !== "itemized"
+        ? amountResult.amountMinor
+        : null,
+    currency: state.currency,
+    targetCurrency,
   })
   const effectiveCategory = state.categoryId ?? guessCategory(state.description)
   const payerNames = state.multiplePayers

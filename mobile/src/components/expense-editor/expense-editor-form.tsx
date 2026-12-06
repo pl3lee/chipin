@@ -50,6 +50,7 @@ import {
 } from "@/lib/expense-editor-state"
 import { fromMinor } from "@/lib/money"
 import { displayName } from "@/lib/person"
+import { rateHintTarget } from "@/lib/rate-hint"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 import { AmountField } from "./amount-field"
@@ -152,12 +153,18 @@ export function ExpenseEditorForm({
   }, [withQuery])
 
   const amountResult = evaluateAmountExpression(state.amount, state.currency)
-  const rateHint = useRateHint({
-    amountMinor: amountResult.ok ? amountResult.amountMinor : null,
-    currency: state.currency,
+  const targetCurrency = rateHintTarget({
     groupCurrency: activeGroup?.currency ?? null,
     hasGroup: state.groupId !== null,
-    itemized: state.splitMethod === "itemized",
+    myCurrency: directoryQuery.myCurrency,
+  })
+  const rateHint = useRateHint({
+    amountMinor:
+      amountResult.ok && state.splitMethod !== "itemized"
+        ? amountResult.amountMinor
+        : null,
+    currency: state.currency,
+    targetCurrency,
   })
 
   const applyRateHint = () => {

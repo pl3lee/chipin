@@ -1,6 +1,7 @@
 import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native"
 
 import { CurrencyPicker } from "@/components/currency-picker"
+import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
 import { evaluateAmountExpression } from "@/lib/amount-expression"
 import { formatMoney } from "@/lib/money"
@@ -101,7 +102,7 @@ export function AmountField({
       ) : null}
       {rateHint ? (
         <Pressable
-          accessibilityLabel={rateHint.label}
+          accessibilityLabel={`Use ${formatMoney(rateHint.convertedMinor, rateHint.targetCurrency)} at today's rate`}
           accessibilityRole="button"
           hitSlop={8}
           onPress={onUseRateHint}
@@ -113,13 +114,12 @@ export function AmountField({
         >
           <AppText tone="muted" variant="caption">
             {"≈ "}
-            <AppText
-              style={{ fontFamily: fonts.mono }}
+            <Money
+              amountMinor={rateHint.convertedMinor}
+              currency={rateHint.targetCurrency}
               tone="muted"
               variant="caption"
-            >
-              {rateHint.amountText}
-            </AppText>
+            />
             {" at today's rate"}
           </AppText>
         </Pressable>

@@ -1,46 +1,31 @@
-import { useGetV1FxRates, useGetV1Me } from "~/generated/api/client"
+import { useGetV1FxRates } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
-import { formatMoney, normalizeCurrency } from "~/lib/money"
-import { convertMinorUnits } from "~/lib/rate-hint"
+import { normalizeCurrency } from "~/lib/money"
+import { rateHintAmount } from "~/lib/rate-hint"
 
 const RATES_STALE_TIME = 12 * 60 * 60 * 1000
 
 export type RateHintSource = {
   amountMinor: number | null
   currency: string
-  groupCurrency: string | null
-  hasGroup: boolean
-  itemized: boolean
+  targetCurrency: string | null
 }
 
 export type RateHint = {
-  amountText: string
   convertedMinor: number
-  label: string
   targetCurrency: string
 }
 
 export function useRateHint({
   amountMinor,
   currency,
-  groupCurrency,
-  hasGroup,
-  itemized,
+  targetCurrency,
 }: RateHintSource): RateHint | null {
-  const meQuery = useGetV1Me()
-  const me = successData(meQuery.data?.data)
   const base = normalizeCurrency(currency)
-  const target = hasGroup
-    ? groupCurrency === null
-      ? null
-      : normalizeCurrency(groupCurrency)
-    : normalizeCurrency(me?.default_currency ?? "")
+  const target =
+    targetCurrency === null ? null : normalizeCurrency(targetCurrency)
   const enabled =
-    !itemized &&
-    amountMinor !== null &&
-    target !== null &&
-    target !== "" &&
-    target !== base
+    amountMinor !== null && target !== null && target !== "" && target !== base
 
   const ratesQuery = useGetV1FxRates(
     { base },
@@ -53,7 +38,7 @@ export function useRateHint({
     return null
   }
 
-  const convertedMinor = convertMinorUnits({
+  const convertedMinor = rateHintAmount({
     amountMinor,
     currency: base,
     rate,
@@ -63,12 +48,5 @@ export function useRateHint({
     return null
   }
 
-  const amountText = formatMoney(convertedMinor, target)
-
-  return {
-    amountText,
-    convertedMinor,
-    label: `Use ${amountText} at today's rate`,
-    targetCurrency: target,
-  }
+  return { convertedMinor, targetCurrency: target }
 }

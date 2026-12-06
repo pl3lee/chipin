@@ -5,6 +5,7 @@ import {
   fromMinor,
   MoneyError,
   minorExponent,
+  roundHalfUp,
   toMinor,
 } from "./money"
 
@@ -88,5 +89,15 @@ describe("formatMoney", () => {
     expect(formatMoney(1234, "USD")).toBe("$12.34")
     expect(formatMoney(1234, "CAD")).toBe("CA$12.34")
     expect(formatMoney(1234, "EUR")).toBe("€12.34")
+  })
+})
+
+describe("roundHalfUp", () => {
+  it("rounds half away from zero", () => {
+    expect(roundHalfUp(1n, 2n)).toBe(1n)
+    expect(roundHalfUp(-1n, 2n)).toBe(-1n)
+    expect(roundHalfUp(3n, 2n)).toBe(2n)
+    expect(roundHalfUp(-3n, 2n)).toBe(-2n)
+    expect(roundHalfUp(1n, 3n)).toBe(0n)
   })
 })

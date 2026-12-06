@@ -1,3 +1,4 @@
+import { Money } from "~/components/money"
 import { Input } from "~/components/ui/input"
 import { evaluateAmountExpression } from "~/lib/amount-expression"
 import { CURRENCY_OPTIONS } from "~/lib/currencies"
@@ -72,13 +73,18 @@ export function AmountField({
       </div>
       {rateHint ? (
         <button
-          aria-label={rateHint.label}
           className="text-left text-muted-foreground text-xs hover:underline"
           onClick={onUseRateHint}
           type="button"
         >
-          ≈ <span className="font-mono">{rateHint.amountText}</span> at today's
-          rate
+          <span aria-hidden>≈ </span>
+          <span className="sr-only">Use </span>
+          <Money
+            amountMinor={rateHint.convertedMinor}
+            currency={rateHint.targetCurrency}
+            tone="muted"
+          />
+          {" at today's rate"}
         </button>
       ) : null}
       {error ? <p className="text-destructive text-xs">{error}</p> : null}

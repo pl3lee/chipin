@@ -1,4 +1,5 @@
-import { minorExponent } from "./money"
+import { CURRENCY_OPTIONS } from "./currencies"
+import { minorExponent, normalizeCurrency, roundHalfUp } from "./money"
 
 export type RateConversionInput = {
   amountMinor: number
@@ -7,12 +8,22 @@ export type RateConversionInput = {
   targetCurrency: string
 }
 
+export type RateHintTargetInput = {
+  groupCurrency: string | null
+  hasGroup: boolean
+  myCurrency: string | null
+}
+
 type Decimal = {
   denominator: bigint
   numerator: bigint
 }
 
 const DECIMAL_PATTERN = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/
+
+const CURRENCY_CODES: ReadonlySet<string> = new Set(
+  CURRENCY_OPTIONS.map((option) => option.code)
+)
 
 const parseDecimal = (value: string): Decimal | null => {
   const match = DECIMAL_PATTERN.exec(value.trim())
@@ -39,15 +50,21 @@ const parseDecimal = (value: string): Decimal | null => {
     : { denominator: 10n ** BigInt(-power), numerator }
 }
 
-const roundHalfAwayFromZero = (
-  numerator: bigint,
-  denominator: bigint
-): bigint => {
-  const sign = numerator < 0n ? -1n : 1n
-  const magnitude = numerator < 0n ? -numerator : numerator
-  const rounded = (magnitude * 2n + denominator) / (denominator * 2n)
-  return sign * rounded
+const knownCurrency = (code: string | null): string | null => {
+  if (code === null) {
+    return null
+  }
+
+  const normalized = normalizeCurrency(code)
+  return CURRENCY_CODES.has(normalized) ? normalized : null
 }
+
+export const rateHintTarget = ({
+  groupCurrency,
+  hasGroup,
+  myCurrency,
+}: RateHintTargetInput): string | null =>
+  knownCurrency(hasGroup ? groupCurrency : myCurrency)
 
 export const convertMinorUnits = ({
   amountMinor,
@@ -70,7 +87,7 @@ export const convertMinorUnits = ({
     10n ** BigInt(minorExponent(targetCurrency))
   const denominator =
     parsed.denominator * 10n ** BigInt(minorExponent(currency))
-  const converted = roundHalfAwayFromZero(numerator, denominator)
+  const converted = roundHalfUp(numerator, denominator)
 
   if (
     converted > BigInt(Number.MAX_SAFE_INTEGER) ||
@@ -80,4 +97,9 @@ export const convertMinorUnits = ({
   }
 
   return Number(converted)
+}
+
+export const rateHintAmount = (input: RateConversionInput): number | null => {
+  const converted = convertMinorUnits(input)
+  return converted === null || converted <= 0 ? null : converted
 }

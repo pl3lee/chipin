@@ -35,7 +35,7 @@ const DECIMAL_PATTERN = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/
 
 const scaleFor = (currency: string) => 10n ** BigInt(minorExponent(currency))
 
-const roundHalfUp = (numerator: bigint, denominator: bigint) => {
+export const roundHalfUp = (numerator: bigint, denominator: bigint) => {
   const sign = numerator < 0n ? -1n : 1n
   const magnitude = numerator < 0n ? -numerator : numerator
   const rounded = (magnitude * 2n + denominator) / (denominator * 2n)

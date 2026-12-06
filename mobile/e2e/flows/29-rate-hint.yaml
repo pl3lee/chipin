@@ -4,17 +4,18 @@ tags: [currency]
 ---
 - runFlow: ../subflows/boot.yaml
 
-# A USD group, an expense typed in CAD: the hint offers the group's figure.
+# A EUR group on a USD-default person, an expense typed in CAD: the hint
+# offers the group's figure, so the group currency wins over my default.
 - runFlow:
     file: ../subflows/open-group.yaml
     env:
-      NAME: "Maple Street"
-      VALUE: "[$]780[.]31"
+      NAME: "Lisbon trip"
+      VALUE: "€127[.]73"
 - runFlow:
     file: ../subflows/start-expense.yaml
     env:
       TITLE: "Rate hint lunch"
-- tapOn: "Currency: USD US Dollar"
+- tapOn: "Currency: EUR Euro"
 - extendedWaitUntil:
     visible: "Search currencies"
     timeout: 20000
@@ -23,15 +24,15 @@ tags: [currency]
 - inputText: "50"
 - pressKey: Enter
 - extendedWaitUntil:
-    visible: "Use [$]40[.]00 at today's rate"
+    visible: "Use €32[.]00 at today's rate"
     timeout: 30000
 - assertVisible: "Currency: CAD Canadian Dollar"
 
 # Tapping the hint switches the currency and sets the converted amount.
-- tapOn: "Use [$]40[.]00 at today's rate"
+- tapOn: "Use €32[.]00 at today's rate"
 - extendedWaitUntil:
-    visible: "Currency: USD US Dollar"
+    visible: "Currency: EUR Euro"
     timeout: 20000
-- assertVisible: "Amount in USD"
-- assertVisible: "40[.]00"
+- assertVisible: "Amount in EUR"
+- assertVisible: "32[.]00"
 - assertNotVisible: "at today's rate"

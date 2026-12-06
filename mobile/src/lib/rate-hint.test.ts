@@ -1,6 +1,64 @@
 import { describe, expect, it } from "vitest"
 
-import { convertMinorUnits } from "./rate-hint"
+import { convertMinorUnits, rateHintAmount, rateHintTarget } from "./rate-hint"
+
+describe("rateHintTarget", () => {
+  it("uses my currency for a direct expense", () => {
+    expect(
+      rateHintTarget({
+        groupCurrency: null,
+        hasGroup: false,
+        myCurrency: "USD",
+      })
+    ).toBe("USD")
+  })
+
+  it("uses the group's currency for a group expense", () => {
+    expect(
+      rateHintTarget({
+        groupCurrency: "EUR",
+        hasGroup: true,
+        myCurrency: "USD",
+      })
+    ).toBe("EUR")
+  })
+
+  it("shows nothing when the group's currency is unknown", () => {
+    expect(
+      rateHintTarget({ groupCurrency: null, hasGroup: true, myCurrency: "USD" })
+    ).toBeNull()
+    expect(
+      rateHintTarget({
+        groupCurrency: "ZZZ",
+        hasGroup: true,
+        myCurrency: "USD",
+      })
+    ).toBeNull()
+  })
+
+  it("shows nothing when my currency is missing or unknown", () => {
+    expect(
+      rateHintTarget({ groupCurrency: null, hasGroup: false, myCurrency: null })
+    ).toBeNull()
+    expect(
+      rateHintTarget({
+        groupCurrency: "EUR",
+        hasGroup: false,
+        myCurrency: "ZZZ",
+      })
+    ).toBeNull()
+  })
+
+  it("normalizes the code it picks", () => {
+    expect(
+      rateHintTarget({
+        groupCurrency: null,
+        hasGroup: false,
+        myCurrency: " eur ",
+      })
+    ).toBe("EUR")
+  })
+})
 
 describe("convertMinorUnits", () => {
   it("converts with a four-decimal rate", () => {
@@ -36,6 +94,17 @@ describe("convertMinorUnits", () => {
     ).toBe(10000)
   })
 
+  it("converts between two three-decimal currencies", () => {
+    expect(
+      convertMinorUnits({
+        amountMinor: 1000,
+        currency: "KWD",
+        rate: "0.25",
+        targetCurrency: "USD",
+      })
+    ).toBe(25)
+  })
+
   it("keeps a rate with many decimals exact", () => {
     expect(
       convertMinorUnits({
@@ -45,6 +114,17 @@ describe("convertMinorUnits", () => {
         targetCurrency: "EUR",
       })
     ).toBe(921_346)
+  })
+
+  it("reads a rate in exponent notation", () => {
+    expect(
+      convertMinorUnits({
+        amountMinor: 8000,
+        currency: "USD",
+        rate: "1.355e0",
+        targetCurrency: "CAD",
+      })
+    ).toBe(10840)
   })
 
   it("rounds half away from zero", () => {
@@ -91,5 +171,40 @@ describe("convertMinorUnits", () => {
         targetCurrency: "CAD",
       })
     ).toBeNull()
+  })
+})
+
+describe("rateHintAmount", () => {
+  it("hides an amount that converts to nothing", () => {
+    expect(
+      rateHintAmount({
+        amountMinor: 1,
+        currency: "VND",
+        rate: "0.00004",
+        targetCurrency: "USD",
+      })
+    ).toBeNull()
+  })
+
+  it("hides a negative amount", () => {
+    expect(
+      rateHintAmount({
+        amountMinor: -8000,
+        currency: "USD",
+        rate: "1.3550",
+        targetCurrency: "CAD",
+      })
+    ).toBeNull()
+  })
+
+  it("returns a positive converted amount", () => {
+    expect(
+      rateHintAmount({
+        amountMinor: 8000,
+        currency: "USD",
+        rate: "1.3550",
+        targetCurrency: "CAD",
+      })
+    ).toBe(10840)
   })
 })

@@ -92,6 +92,7 @@ export const useEditorDirectory = (query: string) => {
     groups,
     isLoading: meQuery.isLoading || groupsQuery.isLoading,
     me,
+    myCurrency: successData(meQuery.data?.data)?.default_currency ?? null,
     people,
     peopleLoading: peopleQuery.isFetching,
   }
