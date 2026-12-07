@@ -559,6 +559,38 @@ starts from the state the failed attempt began in. It never uses `sudo`. After
 a deploy, open `https://getchipin.app` and sign in; `/healthz` is private, so
 it is not the public health check.
 
+### Deploy from GitHub Actions
+
+`.github/workflows/deploy.yml` runs the same `deploy.sh` from a manual dispatch
+on `main`:
+
+```sh
+gh workflow run deploy.yml --ref main            # the head of main
+gh workflow run deploy.yml --ref main -f sha=<sha>
+```
+
+The job waits for a reviewer on the `production` environment. It then checks
+that the commit is on `main` and that both images for it are in GHCR, joins the
+tailnet, runs `deploy.sh <sha>` on the droplet over SSH and checks
+`https://getchipin.app/`. One deploy runs at a time; a second one waits.
+
+The setup, once:
+
+| Where | What |
+| --- | --- |
+| GitHub environment `production` | Required reviewer, deployments from `main` only. Secret `DEPLOY_SSH_KEY` (private ed25519 key). Variables `DEPLOY_HOST` (the droplet's MagicDNS name), `DEPLOY_USER`, `DEPLOY_KNOWN_HOSTS` (one `ssh-keyscan -t ed25519` line), `TS_OIDC_CLIENT_ID`, `TS_OIDC_AUDIENCE`. |
+| Tailscale policy file | `tag:chipin-ci-deployer` in `tagOwners`, a grant from it to the droplet's tailnet IP on `tcp:22` only, and a test that accepts port 22 and denies other ports and hosts. |
+| Tailscale trust credentials | An OpenID Connect credential, issuer GitHub, subject `repo:pl3lee@64212628/chipin@1467308575:environment:production` (the repository uses immutable OIDC subjects), scope Auth Keys write with tag `tag:chipin-ci-deployer`. Its client ID and audience go into the variables above. |
+| Droplet `~/.ssh/authorized_keys` | The public key with a forced command, so the key can run nothing but `deploy.sh`: |
+
+```text
+command="cd ~/chipin && ./deploy.sh \"$SSH_ORIGINAL_COMMAND\"",restrict,from="100.64.0.0/10" ssh-ed25519 AAAA... github-actions deploy pl3lee/chipin
+```
+
+The workflow sends the SHA as the SSH command; `deploy.sh` refuses anything
+that is not a hex SHA. To rotate the key, generate a new pair, replace the line
+on the droplet and the `DEPLOY_SSH_KEY` secret.
+
 ### Rollback
 
 ```sh

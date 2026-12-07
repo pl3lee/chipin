@@ -1,0 +1,100 @@
+name: deploy
+
+# The tailnet policy lets tag:chipin-ci-deployer reach only the droplet's SSH
+# port, and the droplet pins DEPLOY_SSH_KEY to a forced command that runs only
+# deploy.sh. Setup: "Deploy from GitHub Actions" in deploy/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit on main to deploy (empty deploys the head of main)
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://getchipin.app
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Resolve the commit
+        id: commit
+        env:
+          REF: ${{ github.ref }}
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Deploy runs from main only, not $REF"
+            exit 1
+          fi
+          sha="$(git rev-parse --verify --quiet "${INPUT_SHA:-HEAD}^{commit}")" || {
+            echo "::error::$INPUT_SHA is not a commit"
+            exit 1
+          }
+          if ! git merge-base --is-ancestor "$sha" "$GITHUB_SHA"; then
+            echo "::error::$sha is not on main"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check the images are published
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          for image in chipin-api chipin-web; do
+            if ! docker manifest inspect "ghcr.io/pl3lee/$image:$SHA" > /dev/null; then
+              echo "::error::ghcr.io/pl3lee/$image:$SHA is not published; wait for publish-images"
+              exit 1
+            fi
+          done
+
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_OIDC_CLIENT_ID }}
+          audience: ${{ vars.TS_OIDC_AUDIENCE }}
+          tags: tag:chipin-ci-deployer
+          ping: ${{ vars.DEPLOY_HOST }}
+
+      - name: Run deploy.sh on the droplet
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          key="$RUNNER_TEMP/deploy_key"
+          known_hosts="$RUNNER_TEMP/known_hosts"
+          install -m 600 /dev/null "$key"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
+          ssh -i "$key" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$known_hosts" \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$SHA"
+
+      - name: Check the public site
+        run: curl --silent --show-error --fail --output /dev/null --max-time 10 --retry 5 --retry-delay 3 https://getchipin.app/
