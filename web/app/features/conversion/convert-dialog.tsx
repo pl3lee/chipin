@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
+import { todayISO } from "~/features/expense-editor/editor-state"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { errorMessage } from "~/features/shell/error-message"
 import {
@@ -74,11 +75,12 @@ export function ConvertDialog({
   const confirm = async () => {
     setError(null)
     try {
+      const date = todayISO()
       const response = await convert.mutateAsync({
         data:
           "personId" in scope
-            ? { currency: target, person_id: scope.personId }
-            : { currency: target, group_id: scope.groupId },
+            ? { currency: target, date, person_id: scope.personId }
+            : { currency: target, date, group_id: scope.groupId },
       })
       const created = successData(response.data)
       onClose()

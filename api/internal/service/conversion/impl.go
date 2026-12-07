@@ -61,6 +61,10 @@ func (s *ConversionServiceImpl) Preview(ctx context.Context, input Input) (Previ
 
 func (s *ConversionServiceImpl) Create(ctx context.Context, input Input) (Conversion, error) {
 	now := s.now()
+	date, err := ledgerDate(input.Date, now)
+	if err != nil {
+		return Conversion{}, err
+	}
 	loaded, err := s.scope(ctx, s.entryRepository, input.Actor, input.GroupID, input.PersonID)
 	if err != nil {
 		return Conversion{}, err
@@ -70,7 +74,7 @@ func (s *ConversionServiceImpl) Create(ctx context.Context, input Input) (Conver
 		if readErr != nil {
 			return domainconversion.Record{}, readErr
 		}
-		return s.build(ctx, input, loaded, entries, now)
+		return s.build(ctx, input, loaded, entries, now, date)
 	})
 	if err != nil {
 		return Conversion{}, err
@@ -87,6 +91,7 @@ func (s *ConversionServiceImpl) build(
 	loaded scope,
 	entries []domainbalance.Entry,
 	now time.Time,
+	date time.Time,
 ) (domainconversion.Record, error) {
 	planned, err := s.plan(ctx, rates.NewCache(s.fxGateway), loaded, entries, input.Currency)
 	if err != nil {
@@ -100,7 +105,7 @@ func (s *ConversionServiceImpl) build(
 	if err != nil {
 		return domainconversion.Record{}, fmt.Errorf("new activity id: %w", err)
 	}
-	legs, primaryID, err := conversionLegs(loaded.ref, planned, input.Actor, conversionID, now)
+	legs, primaryID, err := conversionLegs(loaded.ref, planned, input.Actor, conversionID, date, now)
 	if err != nil {
 		return domainconversion.Record{}, err
 	}
@@ -399,6 +404,7 @@ func conversionLegs(
 	planned domainconversion.Result,
 	actor domainuser.User,
 	conversionID uuid.UUID,
+	date time.Time,
 	now time.Time,
 ) ([]domainexpense.Expense, uuid.UUID, error) {
 	description := conversionDescription(planned.Target)
@@ -445,7 +451,7 @@ func conversionLegs(
 			Currency:     entry.Currency,
 			TotalMinor:   total,
 			SplitMethod:  split.MethodExact,
-			Date:         dateOnly(now),
+			Date:         date,
 			Payers:       payers,
 			Shares:       shares,
 			ConversionID: conversionID,
@@ -658,6 +664,19 @@ func containsPerson(people []domainuser.User, personID uuid.UUID) bool {
 	}
 
 	return false
+}
+
+func ledgerDate(requested time.Time, now time.Time) (time.Time, error) {
+	today := dateOnly(now)
+	if requested.IsZero() {
+		return today, nil
+	}
+	date := dateOnly(requested)
+	if date.Before(today.AddDate(0, 0, -1)) || date.After(today.AddDate(0, 0, 1)) {
+		return time.Time{}, domainconversion.ErrInvalidDate
+	}
+
+	return date, nil
 }
 
 func dateOnly(value time.Time) time.Time {

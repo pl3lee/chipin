@@ -9,6 +9,7 @@ export interface ConvertBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   currency: string;
+  date?: string;
   group_id?: string;
   person_id?: string;
 }

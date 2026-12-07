@@ -49,8 +49,8 @@ func reviewPlan() plan {
 		expenses: reviewExpenses(),
 		payments: reviewPayments(),
 		conversions: []conversionPlan{
-			{person: rileyName, currency: "USD"},
-			{group: kyotoGroup, currency: "USD"},
+			{person: rileyName, currency: "USD", daysAgo: 1},
+			{group: kyotoGroup, currency: "USD", daysAgo: 1},
 		},
 	}
 }

@@ -66,6 +66,7 @@ type ConvertBody struct {
 	GroupID  *string `json:"group_id,omitempty"`
 	PersonID *string `json:"person_id,omitempty"`
 	Currency string  `json:"currency"`
+	Date     string  `json:"date,omitempty"`
 }
 
 type PreviewConversionInput struct {
@@ -171,12 +172,17 @@ func (h Handler) createConversion(ctx context.Context, input *CreateConversionIn
 	if currencyErr != nil {
 		return nil, currencyErr
 	}
+	date, dateErr := parseDate(input.Body.Date)
+	if dateErr != nil {
+		return nil, dateErr
+	}
 	created, createErr := h.service.Create(ctx, conversionservice.Input{
 		Actor:    authenticated.User,
 		ViaAgent: authenticated.ViaAgent(),
 		GroupID:  groupID,
 		PersonID: personID,
 		Currency: currency,
+		Date:     date,
 	})
 	if createErr != nil {
 		return nil, mapError(ctx, createErr)
@@ -324,6 +330,18 @@ func parseCurrency(raw string) (money.Currency, error) {
 	return currency, nil
 }
 
+func parseDate(raw string) (time.Time, error) {
+	if raw == "" {
+		return time.Time{}, nil
+	}
+	date, err := time.Parse(time.DateOnly, raw)
+	if err != nil {
+		return time.Time{}, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "date must be a date in YYYY-MM-DD")
+	}
+
+	return date, nil
+}
+
 func optionalUUID(raw string) (uuid.UUID, error) {
 	if raw == "" {
 		return uuid.Nil, nil
@@ -374,6 +392,8 @@ func mapError(ctx context.Context, err error) error {
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "currency must be a three-letter ISO 4217 currency code")
 	case errors.Is(err, domainconversion.ErrInvalidScope):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "a conversion needs exactly one of group_id or person_id")
+	case errors.Is(err, domainconversion.ErrInvalidDate):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "date must be within one day of the server's UTC date")
 	default:
 		return sharedapi.InternalError(ctx, err)
 	}

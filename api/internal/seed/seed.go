@@ -83,6 +83,7 @@ type conversionPlan struct {
 	group    string
 	person   string
 	currency domainmoney.Currency
+	daysAgo  int
 }
 
 type plan struct {
@@ -349,7 +350,11 @@ func (s *seeder) createConversions(planned []conversionPlan) error {
 			log.Printf("skip conversion of %q: no exchange rates", conversion.group)
 			continue
 		}
-		input := conversionservice.Input{Actor: s.actor, Currency: conversion.currency}
+		input := conversionservice.Input{
+			Actor:    s.actor,
+			Currency: conversion.currency,
+			Date:     dayStart(s.anchor.AddDate(0, 0, -conversion.daysAgo)),
+		}
 		if conversion.person != "" {
 			input.PersonID = s.personID(conversion.person)
 		} else {

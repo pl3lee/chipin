@@ -329,6 +329,69 @@ func TestCreateRecordsOneLegPerPairwiseDebt(t *testing.T) {
 	require.Len(t, created.Legs, 2)
 }
 
+func TestCreateUsesTheRequestedLocalDateOnEveryLeg(t *testing.T) {
+	t.Parallel()
+
+	localDay := time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)
+	legs := createGroupLegs(t, Input{Date: localDay})
+	require.Len(t, legs, 2)
+	for _, leg := range legs {
+		require.Equal(t, localDay, leg.Date)
+	}
+}
+
+func TestCreateFallsBackToTheUTCDateWithoutADate(t *testing.T) {
+	t.Parallel()
+
+	legs := createGroupLegs(t, Input{})
+	require.Len(t, legs, 2)
+	for _, leg := range legs {
+		require.Equal(t, time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), leg.Date)
+	}
+}
+
+func TestCreateRejectsADateTwoDaysOff(t *testing.T) {
+	t.Parallel()
+
+	service, _, _, _ := newTestService(t)
+	_, err := service.Create(context.Background(), Input{
+		Actor:    alex,
+		GroupID:  groupID,
+		Currency: "CAD",
+		Date:     time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC),
+	})
+	require.ErrorIs(t, err, domainconversion.ErrInvalidDate)
+}
+
+func createGroupLegs(t *testing.T, input Input) []domainexpense.Expense {
+	t.Helper()
+
+	service, entries, conversions, gateway := newTestService(t)
+	entries.EXPECT().GetGroup(mock.Anything, groupID).Return(domaingroup.Group{ID: groupID, Name: "Flat"}, nil)
+	entries.EXPECT().ListGroupMembers(mock.Anything, groupID).Return([]domainuser.User{alex, bea}, nil)
+	entries.EXPECT().ListEntriesByGroup(mock.Anything, groupID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-000000030006", groupID, "USD",
+			[]split.Payer{payer(alexID, 1000)}, []split.Share{share(alexID, 500), share(beaID, 500)}),
+	}, nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("USD")).Return(usdRates(), nil).Once()
+	var legs []domainexpense.Expense
+	conversions.EXPECT().CreateConversion(mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(ctx context.Context, _ domainconversion.ScopeRef, build domainconversion.BuildFunc) (domainconversion.Conversion, error) {
+			record, buildErr := build(ctx, entries)
+			legs = record.Legs
+
+			return record.Conversion, buildErr
+		})
+	entries.EXPECT().ListPersons(mock.Anything, mock.Anything).Return([]domainuser.User{alex, bea}, nil)
+	input.Actor = alex
+	input.GroupID = groupID
+	input.Currency = "CAD"
+	_, err := service.Create(context.Background(), input)
+	require.NoError(t, err)
+
+	return legs
+}
+
 func sortedRecipients(recipients []uuid.UUID) []uuid.UUID {
 	sorted := append([]uuid.UUID(nil), recipients...)
 	slices.SortFunc(sorted, func(a, b uuid.UUID) int {

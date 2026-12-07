@@ -26,6 +26,7 @@ import {
 import type { ConvertBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { ratesNote } from "@/lib/conversion"
+import { todayISO } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
@@ -99,6 +100,7 @@ export default function ConvertScreen() {
     setFailure(null)
     const body: ConvertBody = {
       currency,
+      date: todayISO(),
       ...(groupId === "" ? {} : { group_id: groupId }),
       ...(personId === "" ? {} : { person_id: personId }),
     }

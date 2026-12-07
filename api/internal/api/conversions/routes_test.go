@@ -80,6 +80,25 @@ func TestConversionsRoutes_CreateNamesTheCurrencyWithoutARate(t *testing.T) {
 	}, body))
 }
 
+func TestConversionsRoutes_CreateRejectsAMalformedDate(t *testing.T) {
+	t.Parallel()
+
+	service := conversionsapi.NewServiceMock(t)
+	handler := newConversionsHandler(t, service, newAuthService(t))
+
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/conversions",
+		map[string]string{"group_id": "019d37b7-0001-7aaa-8aaa-000000000002", "currency": "CAD", "date": "6 Dec 2026"}, &body,
+		apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "date must be a date in YYYY-MM-DD",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, body))
+}
+
 func TestConversionsRoutes_PreviewReportsATemporaryOutage(t *testing.T) {
 	t.Parallel()
 

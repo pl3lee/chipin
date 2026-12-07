@@ -561,6 +561,9 @@
           "currency": {
             "type": "string"
           },
+          "date": {
+            "type": "string"
+          },
           "group_id": {
             "type": "string"
           },

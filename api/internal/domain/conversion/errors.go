@@ -10,4 +10,5 @@ var (
 	ErrConversionDeleted  = errors.New("currency conversion is deleted")
 	ErrRatesUnavailable   = errors.New("exchange rates unavailable")
 	ErrInvalidScope       = errors.New("a conversion needs exactly one of a group or a person")
+	ErrInvalidDate        = errors.New("invalid conversion date")
 )
