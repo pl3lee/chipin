@@ -32,7 +32,7 @@ import {
 import { successData } from "~/lib/api-response"
 import { displayName, midSentenceName } from "~/lib/person-name"
 
-import { conversionTitle, ratesDateLabel } from "./conversion"
+import { conversionTitle, convertedOnLabel, ratesDateLabel } from "./conversion"
 
 export type ConversionDetailProps = {
   conversionId: string
@@ -184,7 +184,7 @@ export function ConversionDetail({
         <p className="text-muted-foreground text-xs">
           Rates of {ratesDateLabel(conversion.rates_date)}. Converted by{" "}
           {midSentenceName(conversion.created_by, meId)} on{" "}
-          {ratesDateLabel(conversion.created_at.slice(0, 10))}.
+          {convertedOnLabel(conversion.created_at)}.
         </p>
       </div>
 

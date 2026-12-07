@@ -39,17 +39,33 @@ export const expenseConvertedAmount = (
 
 const RATES_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/
 
+const DAY_MONTH_YEAR = {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+} as const
+
+const dateLabel = (date: Date, timeZone?: string) =>
+  new Intl.DateTimeFormat("en-GB", { ...DAY_MONTH_YEAR, timeZone }).format(date)
+
 export const ratesDateLabel = (value: string): string => {
   const match = RATES_DATE_PATTERN.exec(value)
   if (!match) {
     return value
   }
 
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  return dateLabel(
+    new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  )
+}
+
+export const convertedOnLabel = (value: string, timeZone?: string): string => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+
+  return dateLabel(date, timeZone)
 }
 
 export const convertedAtRates = (ratesDate: string) =>

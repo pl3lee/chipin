@@ -596,8 +596,9 @@ Validation errors return 422 with Huma's error model; the `detail` names the rul
   the two people of a direct friendship. `date` (`YYYY-MM-DD`) is the date the conversion's ledger
   rows carry, so lists show it on the day the person converted: both clients send the device's
   local date. It must be within one day of the server's UTC date, the span every time zone covers;
-  a malformed date or any other date is a 422 `invalid_request`. Without `date` the rows carry the UTC date, which is what an agent's
-  `convert_balances` gets.
+  a malformed date or any other date is a 422 `invalid_request`. Without `date` the rows carry the
+  UTC date, which is what an agent's `convert_balances` gets. Clients show `created_at` in the
+  viewer's time zone.
 - `GET /v1/conversions/{id}` → the same body. `DELETE /v1/conversions/{id}` soft deletes every
   ledger leg (undo; 204) and records `conversion_deleted`. `POST /v1/conversions/{id}/restore`
   brings them back, records `conversion_restored` and returns the conversion; restoring one that

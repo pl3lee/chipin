@@ -6,6 +6,7 @@ import {
   conversionScopeTitle,
   conversionTitle,
   convertedAtRates,
+  convertedOnLabel,
   expenseConvertedAmount,
   holdsConvertibleBalance,
   ratesDateLabel,
@@ -25,6 +26,15 @@ describe("ratesDateLabel", () => {
     expect(convertedAtRates("2026-11-27")).toBe(
       "Converted at rates of 27 Nov 2026"
     )
+  })
+})
+
+describe("convertedOnLabel", () => {
+  it("shows the day the viewer was in, not the UTC day", () => {
+    expect(
+      convertedOnLabel("2026-12-07T04:00:00Z", "America/Los_Angeles")
+    ).toBe("6 Dec 2026")
+    expect(convertedOnLabel("2026-12-07T04:00:00Z", "UTC")).toBe("7 Dec 2026")
   })
 })
 

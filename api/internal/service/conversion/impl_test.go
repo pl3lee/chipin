@@ -329,14 +329,18 @@ func TestCreateRecordsOneLegPerPairwiseDebt(t *testing.T) {
 	require.Len(t, created.Legs, 2)
 }
 
-func TestCreateUsesTheRequestedLocalDateOnEveryLeg(t *testing.T) {
+func TestCreateUsesTheRequestedDateOnEveryLegAtEitherEdge(t *testing.T) {
 	t.Parallel()
 
-	localDay := time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)
-	legs := createGroupLegs(t, Input{Date: localDay})
-	require.Len(t, legs, 2)
-	for _, leg := range legs {
-		require.Equal(t, localDay, leg.Date)
+	for _, requested := range []time.Time{
+		time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC),
+	} {
+		legs := createGroupLegs(t, Input{Date: requested})
+		require.Len(t, legs, 2)
+		for _, leg := range legs {
+			require.Equal(t, requested, leg.Date)
+		}
 	}
 }
 
