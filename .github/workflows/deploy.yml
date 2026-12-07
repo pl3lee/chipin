@@ -30,6 +30,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
     steps:
       - name: Check out main
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -61,7 +62,10 @@ jobs:
       - name: Check the images are published
         env:
           SHA: ${{ steps.commit.outputs.sha }}
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
         run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
           for image in chipin-api chipin-web; do
             if ! docker manifest inspect "ghcr.io/pl3lee/$image:$SHA" > /dev/null; then
               echo "::error::ghcr.io/pl3lee/$image:$SHA is not published; wait for publish-images"
