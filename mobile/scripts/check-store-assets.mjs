@@ -155,18 +155,27 @@ for (const name of screenshots) {
 }
 
 const expectedNames = SHOTS.map((shot) => shot.file).join(", ")
+const checkedScreenshots = []
 
 for (const set of SCREENSHOT_SETS) {
-  for (const output of set.outputs) {
+  const outputs = set.outputs.map((output) => ({
+    names: pngFiles(join(appDir, output.dir)),
+    output,
+  }))
+  const skipped =
+    set.optional &&
+    pngFiles(join(appDir, set.raw)).length === 0 &&
+    outputs.every(({ names }) => names.length === 0)
+
+  if (skipped) {
+    checkedScreenshots.push(
+      `${set.outputs.map((output) => output.dir).join(" and ")} skipped (no raw pictures)`
+    )
+    continue
+  }
+
+  for (const { names, output } of outputs) {
     const dir = join(appDir, output.dir)
-    const names = pngFiles(dir)
-    if (
-      set.optional &&
-      names.length === 0 &&
-      pngFiles(join(appDir, set.raw)).length === 0
-    ) {
-      continue
-    }
     if (names.join(", ") !== expectedNames) {
       fail(
         `${output.dir} holds ${names.join(", ") || "nothing"}, and it must hold ${expectedNames}; run pnpm --filter mobile store:compose`
@@ -185,6 +194,9 @@ for (const set of SCREENSHOT_SETS) {
         )
       }
     }
+    checkedScreenshots.push(
+      `${output.dir} ${names.length} at ${output.width}x${output.height}`
+    )
   }
 }
 
@@ -196,5 +208,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `store-assets: ${TARGETS.length} images and ${screenshots.length} Play screenshots match their limits`
+  `store-assets: ${TARGETS.length} images match their limits; screenshots: ${checkedScreenshots.join(", ")}`
 )
