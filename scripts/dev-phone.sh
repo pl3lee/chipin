@@ -61,6 +61,17 @@ stop_previous() {
 		if [ "$pid" != "$$" ] && kill -0 "$pid" 2>/dev/null; then
 			log "stopping Metro from an earlier run"
 			pkill -TERM -P "$pid" 2>/dev/null || true
+			for _ in $(seq 1 150); do
+				if ! kill -0 "$pid" 2>/dev/null; then
+					break
+				fi
+				sleep 0.1
+			done
+			if kill -0 "$pid" 2>/dev/null; then
+				log "killing the earlier run"
+				pkill -KILL -P "$pid" 2>/dev/null || true
+				kill -KILL "$pid" 2>/dev/null || true
+			fi
 		fi
 		rm -f "$RUN_DIR/phone.pid"
 	fi
@@ -70,6 +81,9 @@ stop_previous() {
 
 cleanup() {
 	pkill -TERM -P $$ 2>/dev/null || true
+	if [ -f "$RUN_DIR/phone.pid" ] && [ "$(cat "$RUN_DIR/phone.pid")" != "$$" ]; then
+		return 0
+	fi
 	stop_previous
 }
 
