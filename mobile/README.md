@@ -169,15 +169,18 @@ Steps:
 5. Tap **Continue** on the connect screen. The script filled in `http://<host>:5173`.
 
 The phone and the computer must be on one network. The script uses the computer's LAN address for
-the server and for the bundle. `DEV_HOST` names another address; with both machines on one
-Tailscale tailnet, that address works from anywhere:
+the server and for the bundle. The stack serves the local auth bypass on that network (the web dev
+server listens on `0.0.0.0:5173`), so anyone on the same network or tailnet can act as Dev User:
+use a trusted network. `DEV_HOST` names another address; with both machines on one Tailscale
+tailnet, that address works from anywhere:
 
 ```bash
 DEV_HOST=$(tailscale ip -4) pnpm dev:phone
 ```
 
 `DEV_API_PORT`, `DEV_WEB_PORT` and `DEV_METRO_PORT` move the three ports from their defaults of
-8080, 5173 and 8081.
+8080, 5173 and 8081. They move the ports only: every run uses the one Compose database, so a
+parallel run or a second worktree belongs on [`e2e/up.sh`](#an-isolated-stack).
 
 ### The second user
 
@@ -192,7 +195,8 @@ The script turns on the App Review sign-in for this stack and creates one accoun
 | Placeholder it claims | `Priya Nair` (`DEV_FRIEND_CLAIMS`) |
 
 Sign in as that person with the **App Review sign-in** link on the app's sign-in screen, or at
-`/app-review` on the web app. The route behind it is
+`/app-review` on the web app. To switch users on the phone, sign out in Settings, then use that
+link. The route behind it is
 `POST /v1/auth/review/session {email,password}`, which answers `session_token`; send that as
 `Authorization: Bearer <token>`. A request with no credential still acts as Dev User.
 
@@ -218,12 +222,13 @@ stack. Its review account is `review@example.com` / `app-review-password`, and i
 with Dev User. Point a phone at it:
 
 ```bash
-REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan
+REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan --port 8082
 ```
 
-On the connect screen enter `http://<host>:15173`, where `<host>` is the computer's LAN or
-tailnet address. `e2e/reset.sh` reseeds that stack, and
-[`../e2e/README.md`](../e2e/README.md) lists every variable.
+`--port 8082` keeps this Metro off port 8081, which belongs to `pnpm dev:phone`. On the connect
+screen enter `http://<host>:15173`, where `<host>` is the computer's LAN or tailnet address.
+`e2e/reset.sh` reseeds that stack, and [`../e2e/README.md`](../e2e/README.md) lists every
+variable.
 
 Expo Go brings its own manifest and accepts plain http, and so does a development build. A preview
 or production build accepts it only where the section below allows it.

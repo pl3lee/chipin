@@ -30,8 +30,10 @@ An Orca terminal works too. A harness background task is stopped after its time 
 stop takes Metro with it. Leave `CI` unset: `CI=1` turns off Metro reloads.
 
 `pnpm dev:phone` stops an earlier run first, so a second start is safe. It refuses a port that
-something else holds, and names the variable that moves it: `DEV_API_PORT`, `DEV_WEB_PORT`,
-`DEV_METRO_PORT`. It needs `docker`, `go`, `pnpm`, `node` and `curl`.
+something else holds, and names `pnpm dev:phone:down` and the variable that moves it:
+`DEV_API_PORT`, `DEV_WEB_PORT`, `DEV_METRO_PORT`. Those variables move the ports only: every run
+uses the one Compose database, so a parallel run or a second worktree belongs on `e2e/up.sh`. The
+script needs `docker`, `go`, `pnpm`, `node` and `curl`.
 
 ## Wait until it is ready
 
@@ -48,11 +50,14 @@ second user and the log directory. Without a TTY Metro prints no QR code, so giv
 ## Users and sign-in
 
 - **Dev User** (`dev@chipin.local`). Every request with no credential acts as this person, and
-  <http://localhost:5173> is already signed in as them.
+  <http://localhost:5173> is already signed in as them. The stack serves that bypass on the LAN
+  (web on `0.0.0.0:5173`), so anyone on the same network or tailnet can act as Dev User: use a
+  trusted network.
 - **App Review** (`friend@chipin.local` / `chipin-friend`). The second user, with data of its own.
   Sign in through the **App Review sign-in** link on the app's sign-in screen, or at `/app-review`
-  on web. The stack claims Dev User's placeholder **Priya Nair** for this account, so one group and
-  its expenses are shared and both people see them.
+  on web. To switch users on the phone, sign out in Settings, then use that link. The stack claims
+  Dev User's placeholder **Priya Nair** for this account, so one group and its expenses are shared
+  and both people see them.
 
 Both are fixtures. `DEV_FRIEND_EMAIL`, `DEV_FRIEND_PASSWORD` and `DEV_FRIEND_CLAIMS` override
 them.
@@ -68,7 +73,7 @@ curl -s -X POST http://127.0.0.1:8080/v1/friends \
   -d '{"name":"Test Person"}'
 ```
 
-The second user is one header away:
+The second user is one header away (this sample needs `jq`):
 
 ```bash
 token=$(curl -s -X POST http://127.0.0.1:8080/v1/auth/review/session \
@@ -99,8 +104,8 @@ ledger first with `GET /v1/groups` and `GET /v1/friends` to copy ids.
 - A phone on another network needs one address on both sides.
   `DEV_HOST=$(tailscale ip -4) pnpm dev:phone` puts the tailnet address in the bundle and on the
   connect screen. For the e2e stack, start Metro with
-  `REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan` and enter
-  `http://<host>:15173` on the connect screen.
+  `REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan --port 8082`
+  (8081 belongs to `pnpm dev:phone`) and enter `http://<host>:15173` on the connect screen.
 - The Android emulator reaches the host as `10.0.2.2`: enter `http://10.0.2.2:5173` and press
   `a` in Metro to open the app there.
 - `LOCAL_AUTH_BYPASS=true` is what makes a request with no credential Dev User. Both stacks set

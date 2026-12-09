@@ -1,14 +1,14 @@
 // Makes the dev stack's second user a member of a group with Dev User, by
 // claiming one of Dev User's placeholders through the group's invite link.
 //
-// usage: node scripts/dev-friend.mjs <api url> <email> <password> <placeholder name> <api dir> <seed command...>
+// usage: node scripts/dev-friend.mjs <api url> <email> <password> <placeholder name> <api dir>
 
 import { spawnSync } from "node:child_process"
 
-const [apiURL, email, password, placeholderName, apiDir, ...seedCommand] = process.argv.slice(2)
+const [apiURL, email, password, placeholderName, apiDir] = process.argv.slice(2)
 
-if (seedCommand.length === 0) {
-  console.error("usage: dev-friend.mjs <api url> <email> <password> <placeholder name> <api dir> <seed command...>")
+if (!apiDir) {
+  console.error("usage: dev-friend.mjs <api url> <email> <password> <placeholder name> <api dir>")
   process.exit(1)
 }
 
@@ -63,8 +63,7 @@ const signInOrCreate = async () => {
   }
 
   console.log(`creating ${email}`)
-  const [command, ...args] = seedCommand
-  const result = spawnSync(command, args, { cwd: apiDir, stdio: "inherit" })
+  const result = spawnSync("go", ["run", "./cmd/review-account", "seed"], { cwd: apiDir, stdio: "inherit" })
   if (result.status !== 0) {
     throw new Error(`creating ${email} failed`)
   }
@@ -89,13 +88,25 @@ if (shared) {
   process.exit(0)
 }
 
-const target = devGroups.find((group) =>
-  group.members.some((member) => member.is_placeholder && member.name === placeholderName),
-)
-if (!target) {
+const placeholders = new Map()
+for (const group of devGroups) {
+  for (const member of group.members) {
+    if (!member.is_placeholder || member.name !== placeholderName) {
+      continue
+    }
+    const entry = placeholders.get(member.id) ?? { member, groups: [] }
+    entry.groups.push(group)
+    placeholders.set(member.id, entry)
+  }
+}
+if (placeholders.size === 0) {
   throw new Error(`no group of Dev User's has the placeholder ${placeholderName}`)
 }
-const placeholder = target.members.find((member) => member.name === placeholderName)
+const mostSharedPlaceholder = [...placeholders.values()].reduce((most, candidate) =>
+  candidate.groups.length > most.groups.length ? candidate : most,
+)
+const target = mostSharedPlaceholder.groups[0]
+const placeholder = mostSharedPlaceholder.member
 
 const detail = await expectOK(await request(`/v1/groups/${target.id}`), `read ${target.name}`)
 const inviteToken = detail.invite_url.split("/").pop()

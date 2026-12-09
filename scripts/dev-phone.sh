@@ -32,8 +32,30 @@ usage:
 EOF
 }
 
+stop_process() {
+	local name="$1" file="$RUN_DIR/$1.pid" pid
+	if [ ! -f "$file" ]; then
+		return 0
+	fi
+	pid="$(cat "$file")"
+	rm -f "$file"
+	if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+		return 0
+	fi
+	log "stopping the $name"
+	kill -TERM -- "-$pid" 2>/dev/null || true
+	for _ in $(seq 1 100); do
+		if ! kill -0 "$pid" 2>/dev/null; then
+			return 0
+		fi
+		sleep 0.1
+	done
+	log "killing the $name"
+	kill -KILL -- "-$pid" 2>/dev/null || true
+}
+
 stop_previous() {
-	local name pid
+	local pid
 	if [ -f "$RUN_DIR/phone.pid" ]; then
 		pid="$(cat "$RUN_DIR/phone.pid")"
 		if [ "$pid" != "$$" ] && kill -0 "$pid" 2>/dev/null; then
@@ -42,15 +64,13 @@ stop_previous() {
 		fi
 		rm -f "$RUN_DIR/phone.pid"
 	fi
-	for name in api web; do
-		[ -f "$RUN_DIR/$name.pid" ] || continue
-		pid="$(cat "$RUN_DIR/$name.pid")"
-		if kill -0 "$pid" 2>/dev/null; then
-			log "stopping the $name from an earlier run"
-			kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
-		fi
-		rm -f "$RUN_DIR/$name.pid"
-	done
+	stop_process api
+	stop_process web
+}
+
+cleanup() {
+	pkill -TERM -P $$ 2>/dev/null || true
+	stop_previous
 }
 
 require_command() {
@@ -67,14 +87,14 @@ detect_host() {
 			ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true
 			;;
 		*)
-			ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1
+			ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1 || true
 			;;
 	esac
 }
 
 require_free_port() {
 	if curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$1/"; then
-		fail "port $1 is in use; stop what listens there or set $2"
+		fail "port $1 is in use; run pnpm dev:phone:down, stop what listens there, or set $2"
 	fi
 }
 
@@ -120,6 +140,9 @@ API_URL="http://127.0.0.1:$API_PORT"
 
 mkdir -p "$LOG_DIR"
 stop_previous
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+printf '%s\n' "$$" > "$RUN_DIR/phone.pid"
 require_free_port "$API_PORT" DEV_API_PORT
 require_free_port "$WEB_PORT" DEV_WEB_PORT
 require_free_port "$METRO_PORT" DEV_METRO_PORT
@@ -131,6 +154,10 @@ log "installing JavaScript dependencies"
 log "starting PostgreSQL and Redis"
 (cd "$ROOT_DIR/api" && docker compose up -d --wait) > "$LOG_DIR/datastores.log" 2>&1 ||
 	fail "docker compose could not start PostgreSQL and Redis" "$LOG_DIR/datastores.log"
+
+export DATABASE_URL="postgres://chipin:chipin@localhost:54329/chipin?sslmode=disable"
+export POSTGRES_DSN="$DATABASE_URL"
+export REDIS_ADDR="localhost:63799"
 
 log "running migrations and the seed"
 (cd "$ROOT_DIR/api" && make migrate-up && make seed) > "$LOG_DIR/seed.log" 2>&1 ||
@@ -164,10 +191,12 @@ wait_for_url "$API_URL/v1/server" API "$LOG_DIR/api.log" "$API_PID"
 wait_for_url "http://127.0.0.1:$WEB_PORT/v1/server" "web dev server" "$LOG_DIR/web.log" "$WEB_PID"
 
 log "signing in the second user and joining them to a group with you"
-FRIEND_SEED=(env "REVIEW_ACCOUNT_EMAIL=$FRIEND_EMAIL" "REVIEW_ACCOUNT_PASSWORD_HASH=$FRIEND_HASH" go run ./cmd/review-account seed)
-node "$ROOT_DIR/scripts/dev-friend.mjs" "$API_URL" "$FRIEND_EMAIL" "$FRIEND_PASSWORD" "$FRIEND_CLAIMS" \
-	"$ROOT_DIR/api" "${FRIEND_SEED[@]}" > "$LOG_DIR/friend.log" 2>&1 ||
-	fail "setting up the second user failed" "$LOG_DIR/friend.log"
+FRIEND_READY="  Second user          $FRIEND_EMAIL / $FRIEND_PASSWORD   (\"App Review sign-in\" link)"
+if ! node "$ROOT_DIR/scripts/dev-friend.mjs" "$API_URL" "$FRIEND_EMAIL" "$FRIEND_PASSWORD" "$FRIEND_CLAIMS" \
+	"$ROOT_DIR/api" > "$LOG_DIR/friend.log" 2>&1; then
+	FRIEND_READY="  Second user          unavailable, see $LOG_DIR/friend.log"
+	log "warning: the second user is unavailable; read $LOG_DIR/friend.log, check DEV_FRIEND_CLAIMS, and run make seed-reset in api/ to rebuild Dev User's groups"
+fi
 
 cat >&2 <<EOF
 
@@ -175,7 +204,7 @@ cat >&2 <<EOF
   Server for the app   $WEB_URL   (the connect screen is filled in)
   Web on this computer http://localhost:$WEB_PORT   (signed in as Dev User)
   You                  Dev User, no sign-in
-  Second user          $FRIEND_EMAIL / $FRIEND_PASSWORD   ("App Review sign-in" link)
+$FRIEND_READY
   Logs                 $LOG_DIR
   Expo Go              scan the QR code below, or open exp://$HOST:$METRO_PORT
 
@@ -183,10 +212,6 @@ EOF
 if command -v tailscale >/dev/null 2>&1; then
 	log "phone on another network: DEV_HOST=\$(tailscale ip -4) pnpm dev:phone"
 fi
-
-trap stop_previous EXIT
-trap 'exit 130' INT TERM
-printf '%s\n' "$$" > "$RUN_DIR/phone.pid"
 
 cd "$ROOT_DIR/mobile"
 env REACT_NATIVE_PACKAGER_HOSTNAME="$HOST" EXPO_PUBLIC_DEFAULT_SERVER_URL="$WEB_URL" \
