@@ -21,6 +21,7 @@ import {
   usePostV1Expenses,
   usePostV1ExpensesPreview,
   usePostV1Friends,
+  usePostV1GroupsByGroupIdItemizedDrafts,
   usePutV1ExpensesByExpenseId,
   usePutV1ExpensesByExpenseIdReceipt,
 } from "~/generated/api/client"
@@ -48,6 +49,7 @@ import { errorField, errorMessage, type FieldError } from "./editor-errors"
 import { EditorFooter } from "./editor-footer"
 import {
   buildExpenseInput,
+  buildItemizedDraftInput,
   createEditorState,
   type ExpenseEditorState,
   editorTotalMinor,
@@ -270,6 +272,12 @@ function ExpenseEditorForm({
 }: ExpenseEditorFormProps) {
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
+  const [letPeopleClaim, setLetPeopleClaim] = useState(false)
+  const canCreateDraft =
+    Boolean(state.groupId) &&
+    !state.expenseId &&
+    state.splitMethod === "itemized"
+  const draftMode = canCreateDraft && letPeopleClaim
   const [withQuery, setWithQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
@@ -320,6 +328,7 @@ function ExpenseEditorForm({
     : null
 
   const createExpense = usePostV1Expenses()
+  const createDraft = usePostV1GroupsByGroupIdItemizedDrafts()
   const updateExpense = usePutV1ExpensesByExpenseId()
   const uploadReceipt = usePutV1ExpensesByExpenseIdReceipt()
   const deleteReceipt = useDeleteV1ExpensesByExpenseIdReceipt()
@@ -347,6 +356,7 @@ function ExpenseEditorForm({
   const input = buildExpenseInput(state)
   const total = editorTotalMinor(state)
   const canPreview =
+    !draftMode &&
     state.description.trim() !== "" &&
     state.peopleIds.length > 0 &&
     total !== null &&
@@ -525,6 +535,21 @@ function ExpenseEditorForm({
   }
 
   const save = async (mode: "close" | "another") => {
+    if (
+      draftMode &&
+      (!state.participants.some((person) => person.included) ||
+        state.receipt ||
+        state.repeat !== "none")
+    ) {
+      setSaveError({
+        field: "general",
+        message:
+          state.receipt || state.repeat !== "none"
+            ? "Remove the receipt or repeat setting before saving the draft. You can attach a receipt after it posts."
+            : "Include at least one person in the draft.",
+      })
+      return
+    }
     const localError = validate()
     if (localError) {
       setSaveError(localError)
@@ -534,6 +559,16 @@ function ExpenseEditorForm({
     setSaveError(null)
     setSaving(true)
     try {
+      if (draftMode && state.groupId) {
+        await createDraft.mutateAsync({
+          data: buildItemizedDraftInput(state),
+          groupId: state.groupId,
+        })
+        void queryClient.invalidateQueries()
+        toast.success("Draft saved. People can now claim their items.")
+        onClose()
+        return
+      }
       const response = state.expenseId
         ? await updateExpense.mutateAsync({
             data: input,
@@ -732,6 +767,8 @@ function ExpenseEditorForm({
           ) : null}
           {state.activePanel === "split" ? (
             <SplitPanel
+              draftMode={draftMode}
+              onDraftModeChange={canCreateDraft ? setLetPeopleClaim : undefined}
               currency={state.currency}
               defaultSplitGroup={defaultSplitGroup}
               directory={directory}
@@ -847,6 +884,7 @@ function ExpenseEditorForm({
       </div>
 
       <EditorFooter
+        draftMode={draftMode}
         editing={state.expenseId !== null}
         error={saveError?.field === "general" ? saveError.message : null}
         onSave={(mode) => void save(mode)}

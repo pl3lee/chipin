@@ -291,6 +291,24 @@ common case and nothing else until asked.
    it stays on one line at the largest text size. No shortcut hint text in
    the footer (the shortcut still works; it's listed in the `?` dialog).
 
+### Claimable itemized expenses
+
+In the group expense editor, the **Itemized** panel offers **Let people claim items**.
+The creator adds each item and its price, selects the people included, and can mark individual
+lines **Split among everyone** to preselect every included person. Open drafts appear in the
+group under **Waiting for claims**.
+
+The draft detail shows each item in a pill-shaped row with a circular checkbox on the left,
+the item name, the price, and the current claimants. The checkbox is for your own claim and
+has an accessible checked state. People can uncheck a preselected item to opt out. Use the
+existing detail sheet on web and a native detail screen on mobile.
+
+Show the allocated item count and how many people still need to confirm. A participant can
+select **Done claiming** at any point, including if they received nothing. The creator's
+**Finish expense** button becomes available once all included people have confirmed. If any
+line still has no claims, show a warning beside the button and keep the draft open. A successful
+finish opens the posted expense in the ordinary expense detail.
+
 ### Settle up (dialog)
 
 Shows my suggestions in context (group/friend/all). Pick one → amount prefilled (editable,

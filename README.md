@@ -17,6 +17,7 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 - Six split methods: equal, exact amounts, percent, shares, adjustment, and itemized.
 - Multiple payers on one expense.
 - Itemized receipts with tax, tip and fees in extras spread proportionally.
+- Claimable itemized group expenses that the creator can finish once every item is allocated and everyone has confirmed.
 - Receipt images and PDFs attached to an expense.
 - Comments on expenses, with comment counts and history.
 - Recurring expenses (weekly, biweekly, monthly, yearly) created by a background loop.
@@ -166,7 +167,11 @@ Tools: `whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`,
 `list_friends`, `add_friend`, `get_balances`, `explain_balance`, `get_group_balances`,
 `list_expenses`, `get_expense`, `add_expense`, `update_expense`, `delete_expense`,
 `restore_expense`, `record_payment`, `settle_up_suggestions`, `convert_balances`, `add_comment`,
-`list_activity` and `list_categories`.
+`list_activity`, `list_categories` and `create_itemized_expense_draft`.
+
+To split a receipt collaboratively, attach the screenshot in an image-capable MCP client.
+The client reads the receipt and sends the items and amounts to `create_itemized_expense_draft`.
+People claim their lines in ChipIn before the expense updates balances.
 
 People, groups and categories accept an id, an exact case-insensitive name, an email, or `"me"`.
 Amounts are decimal strings such as `"84.20"`. Write tools record their activity as coming from an

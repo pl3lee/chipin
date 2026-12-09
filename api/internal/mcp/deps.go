@@ -60,11 +60,13 @@ type ActivityService interface {
 
 // Services are the services every tool calls. Tools never go through HTTP.
 type Services struct {
-	People      PeopleService
-	Groups      GroupService
-	Balances    BalanceService
-	Expenses    ExpenseService
-	Payments    PaymentService
-	Conversions ConversionService
-	Activity    ActivityService
+	People       PeopleService
+	Groups       GroupService
+	Balances     BalanceService
+	Expenses     ExpenseService
+	Payments     PaymentService
+	Conversions  ConversionService
+	Activity     ActivityService
+	Drafts       *expenseservice.ItemizedDraftServiceImpl
+	PublicOrigin string
 }

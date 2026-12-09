@@ -126,6 +126,7 @@ function RootNavigator() {
               options={{ presentation: "modal" }}
             />
             <Stack.Screen name="group/[id]/index" />
+            <Stack.Screen name="group/[id]/itemized-draft/[draftId]" />
             <Stack.Screen name="group/[id]/balances" />
             <Stack.Screen name="group/[id]/settings" />
             <Stack.Screen

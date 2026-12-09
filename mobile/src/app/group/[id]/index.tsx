@@ -6,7 +6,13 @@ import {
 import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { ActivityIndicator, FlatList, Share, View } from "react-native"
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  Share,
+  View,
+} from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button, ButtonSkeleton } from "@/components/button"
@@ -29,6 +35,7 @@ import {
 } from "@/components/groups/group-totals"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
+import { Money } from "@/components/money"
 import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
@@ -39,6 +46,7 @@ import {
   getV1Expenses,
   useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
+  useGetV1GroupsByGroupIdItemizedDrafts,
   useGetV1Me,
   usePostV1GroupsByGroupIdArchive,
   usePostV1GroupsByGroupIdUnarchive,
@@ -70,6 +78,9 @@ export default function GroupDetailScreen() {
   })
   const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
     query: { subscribed },
+  })
+  const draftsQuery = useGetV1GroupsByGroupIdItemizedDrafts(groupId, {
+    query: { enabled: Boolean(groupId), subscribed },
   })
   const archive = usePostV1GroupsByGroupIdArchive()
   const unarchive = usePostV1GroupsByGroupIdUnarchive()
@@ -107,6 +118,7 @@ export default function GroupDetailScreen() {
     (page) => page.expenses ?? []
   )
   const members = group?.members ?? []
+  const drafts = successData(draftsQuery.data?.data)?.drafts ?? []
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [message, setMessage] = useState<{
@@ -124,6 +136,7 @@ export default function GroupDetailScreen() {
     groupQuery.refetch,
     balancesQuery.refetch,
     expensesQuery.refetch,
+    draftsQuery.refetch,
     meQuery.refetch,
   ])
 
@@ -357,6 +370,45 @@ export default function GroupDetailScreen() {
                     )
                   }
                 />
+
+                {drafts.length > 0 ? (
+                  <View style={{ gap: 6 }}>
+                    <SectionLabel>Waiting for claims</SectionLabel>
+                    {drafts.map((draft) => (
+                      <Pressable
+                        accessibilityRole="button"
+                        key={draft.id}
+                        onPress={() =>
+                          router.push({
+                            pathname: "/group/[id]/itemized-draft/[draftId]",
+                            params: { id: groupId, draftId: draft.id },
+                          })
+                        }
+                        style={{
+                          alignItems: "center",
+                          borderBottomColor: colors.border,
+                          borderBottomWidth: 1,
+                          flexDirection: "row",
+                          gap: 8,
+                          minHeight: 48,
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <AppText>{draft.description}</AppText>
+                          <AppText tone="muted" variant="caption">
+                            {draft.allocated_item_count} of {draft.items.length}{" "}
+                            items allocated
+                          </AppText>
+                        </View>
+                        <Money
+                          currency={draft.currency}
+                          amountMinor={draft.total_minor}
+                          tone="ink"
+                        />
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
 
                 {/* With nothing in the ledger, settling up and searching have
                     nothing to act on, so the empty state keeps one way in. */}

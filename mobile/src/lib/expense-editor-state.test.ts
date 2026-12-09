@@ -4,6 +4,7 @@ import type { Expense, Person } from "@/generated/api/model"
 
 import {
   buildExpenseInput,
+  buildItemizedDraftInput,
   createEditorState,
   editorTotalMinor,
   expenseEditorReducer,
@@ -397,6 +398,21 @@ describe("buildExpenseInput", () => {
     })
     expect(buildExpenseInput(state).split.participants).toBeUndefined()
     expect(buildExpenseInput(state).total_minor).toBe(3650)
+    expect(
+      buildItemizedDraftInput({
+        ...state,
+        items: state.items.map((item, index) =>
+          index === 1 ? { ...item, shared: true } : item
+        ),
+      })
+    ).toMatchObject({
+      extras_minor: 200,
+      items: [
+        { amount_minor: 2450, name: "Pasta", shared: false },
+        { amount_minor: 1000, name: "Garlic bread", shared: true },
+      ],
+      total_minor: 3650,
+    })
   })
 })
 

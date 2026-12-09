@@ -56,11 +56,11 @@ import (
 
 const (
 	testAuthSecret = "mcp-integration-secret"
-	wantToolCount  = 22
+	wantToolCount  = 23
 )
 
 var wantTools = []string{
-	"add_comment", "add_expense", "add_friend", "add_group_member", "convert_balances", "create_group",
+	"add_comment", "add_expense", "add_friend", "add_group_member", "convert_balances", "create_group", "create_itemized_expense_draft",
 	"delete_expense", "explain_balance", "get_balances", "get_expense", "get_group",
 	"get_group_balances", "list_activity", "list_categories", "list_expenses", "list_friends",
 	"list_groups", "record_payment", "restore_expense", "settle_up_suggestions",
@@ -135,20 +135,21 @@ func newServer(t *testing.T) *server {
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 
 	handler := api.New(cfg, api.Dependencies{
-		AuthService:      authSvc,
-		OAuthService:     oauthSvc,
-		PeopleService:    peopleService,
-		FriendsService:   peopleService,
-		GroupService:     groupService,
-		InviteService:    groupService,
-		ActivityService:  activityService,
-		ReminderService:  peopleService,
-		BalanceService:   balanceService,
-		FXService:        fxGateway,
-		InsightsService:  insightsService,
-		ExpenseService:   expenseService,
-		PaymentService:   expenseService,
-		RecurringService: recurringService,
+		AuthService:          authSvc,
+		OAuthService:         oauthSvc,
+		PeopleService:        peopleService,
+		FriendsService:       peopleService,
+		GroupService:         groupService,
+		InviteService:        groupService,
+		ActivityService:      activityService,
+		ReminderService:      peopleService,
+		BalanceService:       balanceService,
+		FXService:            fxGateway,
+		InsightsService:      insightsService,
+		ExpenseService:       expenseService,
+		ItemizedDraftService: expenseservice.NewItemizedDraftService(expenseRepository),
+		PaymentService:       expenseService,
+		RecurringService:     recurringService,
 	})
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)
@@ -453,6 +454,44 @@ func TestMCPRequiresAnAccessToken(t *testing.T) {
 		"Authorization": "Bearer " + domainoauth.AccessTokenPrefix + "not-a-real-token",
 	})
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+func TestMCPReceiptCreatesClaimableDraft(t *testing.T) {
+	t.Parallel()
+	srv := newServer(t)
+	sessionToken, userID := srv.session(t)
+	session := srv.connect(t, srv.agentToken(t, userID, domainoauth.AllScopes()))
+	group, _ := callTool[mcpserver.GetGroupResult](t, session, "create_group", map[string]any{"name": "Trip dinner", "default_currency": "CAD"})
+	args := map[string]any{
+		"group": group.Group.ID, "description": "Dinner receipt", "currency": "CAD", "amount": "30.00",
+		"items":  []map[string]any{{"name": "Pasta", "amount": "18.00"}, {"name": "Salad", "amount": "10.00", "shared": true}},
+		"extras": "2.00",
+	}
+	readOnly := srv.connect(t, srv.agentToken(t, userID, domainoauth.NewScopeSet(domainoauth.ScopeRead)))
+	denied, err := readOnly.CallTool(t.Context(), &sdk.CallToolParams{Name: "create_itemized_expense_draft", Arguments: args})
+	require.NoError(t, err)
+	require.True(t, denied.IsError)
+	require.Contains(t, sentenceOf(t, denied), string(domainoauth.ScopeWrite))
+	args["amount"] = "29.00"
+	invalid, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "create_itemized_expense_draft", Arguments: args})
+	require.NoError(t, err)
+	require.True(t, invalid.IsError)
+	args["amount"] = "30.00"
+	draft, _ := callTool[struct {
+		ID  string `json:"draft_id"`
+		URL string `json:"url"`
+	}](t, session, "create_itemized_expense_draft", args)
+	require.Contains(t, draft.URL, "?itemized-draft="+draft.ID)
+	path := "/v1/groups/" + group.Group.ID + "/itemized-drafts/" + draft.ID
+	response := srv.do(t, http.MethodGet, path, nil, map[string]string{"Authorization": "Bearer " + sessionToken})
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	var body struct {
+		ID        string `json:"id"`
+		Allocated int    `json:"allocated_item_count"`
+	}
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&body))
+	require.Equal(t, draft.ID, body.ID)
+	require.Equal(t, 1, body.Allocated)
 }
 
 func TestMCPEnforcesToolScopes(t *testing.T) {

@@ -536,6 +536,44 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
 Validation errors return 422 with Huma's error model; the `detail` names the rule, such as
 `"split percents add up to 99.5, not 100"` or `"payers paid 80.00, total is 84.20"`.
 
+### Claimable itemized expenses
+
+- A group member creates a draft with expense details, payers, a snapshot of included current
+  group members, and one or more item lines with stable IDs. Each line has a positive amount in
+  minor units. The lines plus non-negative extras must add up to the total, and the payers must
+  cover the total. Only the posted expense contributes to the ledger.
+- Every line has individual claims. Marking it **Split among everyone** preselects all included
+  people, and each can change their own claim. An actual claim change clears that person's
+  confirmation. Turning off the default in the editor clears the line's claims. Other edits to
+  an unchanged line preserve its claims and opt-outs for retained participants. Editing resets
+  confirmations.
+- Any included person can confirm their claims even while lines remain unallocated or if they
+  claimed nothing. Each confirmation must use the current revision and leaves it unchanged.
+  Once every line is allocated, a preview uses the ordinary itemized split rules, including
+  proportional extras.
+- The creator can finish the draft after every line is allocated and every included person has
+  confirmed. Finishing uses the final item assignees and the existing itemized expense write
+  path. Membership is rechecked at posting, and the final ledger write and draft completion
+  happen in a single transaction so retries produce at most one expense.
+- Only current group members can see the draft. The creator can edit or cancel an open draft and
+  claim or confirm for a placeholder. Editing resets confirmations. Claiming a placeholder
+  transfers their item claims to the member and resets confirmations. The creator can remove an
+  unavailable participant or replace a payer before posting. Open drafts are hidden while the
+  creator is no longer a member or their account is deleted.
+- Draft routes are under `/v1/groups/{id}/itemized-drafts`. `GET` lists open drafts and `POST`
+  creates a draft. The body carries expense metadata, `participant_ids`, `payers`, and `items`
+  with `name`, `amount_minor`, and an optional `shared` flag that preselects people. Omitted
+  participants default to current group members and omitted payers default to the creator.
+- `GET /{draftId}` returns progress, each item's current claims in `person_ids`, estimated shares
+  when all lines are allocated, and `posted_expense_id` after posting. `PUT /{draftId}` edits
+  the draft using its current `revision` and the existing item IDs for lines to keep.
+  `DELETE /{draftId}?revision=…` cancels it.
+- `PUT` and `DELETE /{draftId}/items/{itemId}/claim` set and clear the caller's claim.
+  `POST /{draftId}/confirm` takes the current `revision` and records the person's confirmation.
+  For creator actions on behalf of a placeholder, pass `person_id` in the claim query or the
+  confirmation body. `POST /{draftId}/finish` takes the current `revision` and posts the expense.
+  It returns 409 if a line is unallocated or a participant still needs to confirm.
+
 ### Balances, settle up, insights
 
 - `GET /v1/balances` → `{ totals: [{ currency, owed_to_me_minor, i_owe_minor, net_minor }],
@@ -797,7 +835,13 @@ caller.
 `list_expenses` (filters as REST), `get_expense`, `add_expense`, `update_expense`,
 `delete_expense`, `restore_expense`, `record_payment`, `settle_up_suggestions`,
 `convert_balances` (group or person, target currency), `add_comment`, `list_activity`,
-`list_categories`.
+`list_categories` and `create_itemized_expense_draft`.
+
+`create_itemized_expense_draft` takes a group, verified receipt currency and total, item names
+and decimal amounts, and any extras. The agent reads the receipt image in its own client and
+sends structured values. Draft items stay open for claims unless the person requested a shared
+line. The tool returns the draft ID and a link to the group view. A receipt file can be attached
+through the ordinary expense receipt flow once the draft posts.
 
 `add_expense` defaults: payer `me` paying the full amount, participants = all group members (or
 me + the named friends for a direct expense), method `equal`, currency = group default (else my

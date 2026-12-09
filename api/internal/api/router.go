@@ -33,30 +33,32 @@ import (
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	mcpserver "github.com/pl3lee/chipin/api/internal/mcp"
+	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 type Dependencies struct {
-	AuthService         sharedapi.AuthService
-	AccountService      meapi.AccountService
-	OAuthService        oauthapi.Service
-	PeopleService       peopleapi.Service
-	FriendsService      friendsapi.Service
-	GroupService        groupsapi.Service
-	InviteService       invitesapi.Service
-	ActivityService     activityapi.Service
-	ReminderService     remindersapi.Service
-	BalanceService      balancesapi.Service
-	FXService           fxapi.Service
-	InsightsService     insightsapi.Service
-	ExpenseService      expensesapi.ExpenseService
-	PaymentService      paymentsapi.PaymentService
-	ConversionService   conversionsapi.Service
-	RecurringService    recurringapi.RecurringService
-	CSVService          csvexchangeapi.Service
-	ReviewSignInService sharedapi.ReviewSignInService
-	SignInMethodService authapi.SignInMethodService
-	LocalSession        LocalSessionCreator
+	AuthService          sharedapi.AuthService
+	AccountService       meapi.AccountService
+	OAuthService         oauthapi.Service
+	PeopleService        peopleapi.Service
+	FriendsService       friendsapi.Service
+	GroupService         groupsapi.Service
+	InviteService        invitesapi.Service
+	ActivityService      activityapi.Service
+	ReminderService      remindersapi.Service
+	BalanceService       balancesapi.Service
+	FXService            fxapi.Service
+	InsightsService      insightsapi.Service
+	ExpenseService       expensesapi.ExpenseService
+	ItemizedDraftService *expenseservice.ItemizedDraftServiceImpl
+	PaymentService       paymentsapi.PaymentService
+	ConversionService    conversionsapi.Service
+	RecurringService     recurringapi.RecurringService
+	CSVService           csvexchangeapi.Service
+	ReviewSignInService  sharedapi.ReviewSignInService
+	SignInMethodService  authapi.SignInMethodService
+	LocalSession         LocalSessionCreator
 	// Analytics is where product events and unexpected server errors go. Nil or
 	// analytics.Noop means the server has analytics off.
 	Analytics domainanalytics.Recorder
@@ -76,6 +78,7 @@ func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	remindersapi.RegisterRoutes(api, deps.ReminderService, deps.AuthService)
 	balancesapi.RegisterRoutes(api, deps.BalanceService, deps.AuthService)
 	expensesapi.RegisterRoutes(api, deps.AuthService, deps.ExpenseService)
+	expensesapi.RegisterItemizedDraftRoutes(api, deps.AuthService, deps.ItemizedDraftService)
 	paymentsapi.RegisterRoutes(api, deps.AuthService, deps.PaymentService)
 	conversionsapi.RegisterRoutes(api, deps.ConversionService, deps.AuthService)
 	recurringapi.RegisterRoutes(api, deps.AuthService, deps.RecurringService)
@@ -122,13 +125,15 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 	RegisterRoutes(humaAPI, cfg, deps)
 	oauthapi.RegisterRawRoutes(router, oauthapi.NewAgentHandler(deps.OAuthService, cfg.PublicAppOrigin, oauthapi.SupportedScopes))
 	mcpapi.RegisterRoutes(router, deps.AuthService, mcpserver.Services{
-		People:      deps.FriendsService,
-		Groups:      deps.GroupService,
-		Balances:    deps.BalanceService,
-		Expenses:    deps.ExpenseService,
-		Payments:    deps.PaymentService,
-		Conversions: deps.ConversionService,
-		Activity:    deps.ActivityService,
+		People:       deps.FriendsService,
+		Groups:       deps.GroupService,
+		Balances:     deps.BalanceService,
+		Expenses:     deps.ExpenseService,
+		Drafts:       deps.ItemizedDraftService,
+		PublicOrigin: publicOrigin,
+		Payments:     deps.PaymentService,
+		Conversions:  deps.ConversionService,
+		Activity:     deps.ActivityService,
 	})
 	return router
 }

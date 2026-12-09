@@ -75,6 +75,7 @@ export type EditorItem = {
   name: string
   amount: string
   personIds: string[]
+  shared?: boolean
 }
 
 /** A receipt picked on the device and not uploaded yet. */
@@ -718,7 +719,7 @@ export const parseDecimalScaled = (
   return sign === "-" ? -rounded : rounded
 }
 
-const parseMinor = (value: string, currency: string): number | null => {
+export const parseMinor = (value: string, currency: string): number | null => {
   const trimmed = value.trim()
   if (trimmed === "") {
     return null
@@ -898,6 +899,30 @@ export const buildExpenseInput = (state: ExpenseEditorState): Input => {
       participants: state.splitMethod === "itemized" ? undefined : participants,
     },
     total_minor: total,
+  }
+}
+
+export function buildItemizedDraftInput(state: ExpenseEditorState) {
+  const input = buildExpenseInput(state)
+  return {
+    category: input.category,
+    currency: input.currency,
+    date: input.date,
+    description: input.description,
+    extras_minor: input.split.extras_minor,
+    items: state.items
+      .filter((item) => item.name.trim() !== "" || item.amount.trim() !== "")
+      .map((item) => ({
+        amount_minor: parseMinor(item.amount, state.currency) ?? 0,
+        name: item.name.trim(),
+        shared: item.shared ?? false,
+      })),
+    notes: input.notes,
+    participant_ids: state.participants
+      .filter((participant) => participant.included)
+      .map((participant) => participant.personId),
+    payers: input.payers,
+    total_minor: input.total_minor,
   }
 }
 

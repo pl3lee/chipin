@@ -15,6 +15,7 @@ import (
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
+	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
 )
 
 type GroupRepositoryImpl struct {
@@ -465,7 +466,9 @@ func (r *GroupRepositoryImpl) ClaimPlaceholder(ctx context.Context, input domain
 	var claimed domaingroup.Group
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
-		if err := lockGroupTx(ctx, queries, input.GroupID); err != nil {
+		// Claiming moves memberships in other groups too. Hold their group
+		// locks so a draft cannot post with the old participant during the move.
+		if _, err := queries.LockMemberGroups(ctx, pgtypeUUID(input.PlaceholderID)); err != nil {
 			return err
 		}
 
@@ -612,6 +615,9 @@ func (r *GroupRepositoryImpl) ClaimPlaceholder(ctx context.Context, input domain
 			return err
 		}
 		if err := reassignConversionLegs(ctx, queries, input.ClaimerID, input.PlaceholderID); err != nil {
+			return err
+		}
+		if err := expenserepo.ReassignItemizedDraftPersonTx(ctx, queries, input.PlaceholderID, input.ClaimerID); err != nil {
 			return err
 		}
 

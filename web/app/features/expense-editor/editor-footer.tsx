@@ -4,6 +4,7 @@ import { Button } from "~/components/ui/button"
 import { DialogFooter } from "~/components/ui/dialog"
 
 export type EditorFooterProps = {
+  draftMode?: boolean
   editing: boolean
   error: string | null
   onSave: (mode: "close" | "another") => void
@@ -11,6 +12,7 @@ export type EditorFooterProps = {
 }
 
 export function EditorFooter({
+  draftMode,
   editing,
   error,
   onSave,
@@ -21,14 +23,14 @@ export function EditorFooter({
       {error ? (
         <p className="mr-auto text-destructive text-sm">{error}</p>
       ) : null}
-      {editing ? null : (
+      {editing || draftMode ? null : (
         <Button onClick={() => onSave("another")} type="button" variant="ghost">
           Save &amp; add another
         </Button>
       )}
       <Button disabled={saving} onClick={() => onSave("close")} type="button">
         {saving ? <Loader2 className="animate-spin" /> : null}
-        Save
+        {draftMode ? "Save draft" : "Save"}
       </Button>
     </DialogFooter>
   )

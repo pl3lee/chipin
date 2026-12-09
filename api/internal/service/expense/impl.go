@@ -566,9 +566,17 @@ func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User,
 		return preparedExpense{}, domainexpense.ErrNotInvolved
 	}
 
+	built, err := buildExpense(actor, validated, shares, people, now)
+	if err != nil {
+		return preparedExpense{}, err
+	}
+	return preparedExpense{expense: built, involved: involved, members: members}, nil
+}
+
+func buildExpense(actor domainuser.User, validated domainexpense.Input, shares []domainexpense.Share, people map[uuid.UUID]domainuser.User, now time.Time) (domainexpense.Expense, error) {
 	expenseID, err := uuid.NewV7()
 	if err != nil {
-		return preparedExpense{}, fmt.Errorf("new expense id: %w", err)
+		return domainexpense.Expense{}, fmt.Errorf("new expense id: %w", err)
 	}
 	built := domainexpense.Expense{
 		ID:          expenseID,
@@ -592,10 +600,9 @@ func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User,
 	}
 	built.Items, err = buildItems(validated.Split.Items, people)
 	if err != nil {
-		return preparedExpense{}, err
+		return domainexpense.Expense{}, err
 	}
-
-	return preparedExpense{expense: built, involved: involved, members: members}, nil
+	return built, nil
 }
 
 func prepareReplaceFields(expense *domainexpense.Expense, existing domainexpense.Expense, now time.Time) {

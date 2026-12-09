@@ -21,6 +21,7 @@ import {
   useGroupPage,
 } from "./group-page"
 import { GroupPosition } from "./group-position"
+import { ItemizedDrafts } from "./itemized-drafts"
 import { useDebouncedValue } from "./use-debounced-value"
 import { useGroupArchive } from "./use-group-archive"
 
@@ -82,6 +83,12 @@ export function GroupDetail() {
       <GroupPosition
         debts={toDebtLines(balances?.debts)}
         groupId={groupId}
+        meId={me.id}
+      />
+
+      <ItemizedDrafts
+        groupId={groupId}
+        members={group.members ?? []}
         meId={me.id}
       />
 

@@ -21,6 +21,7 @@ const Instructions = `ChipIn records who paid for shared costs and who owes whom
 - People, groups and categories accept an id, an exact case-insensitive name, an email, or "me". An ambiguous reference fails with the candidates, a misspelt one fails with the closest names.
 - Call get_balances first for an overview of who owes whom, then get_group_balances for one group or explain_balance for one friend to see why a balance is what it is.
 - Use dry_run: true on add_expense or update_expense before a large or unusual split: it returns the computed shares and saves nothing.
+- Use create_itemized_expense_draft when people will claim the items themselves. Read the receipt in your client, verify its currency and reconcile lines and extras to the printed total. Ask the person about unclear values before creating a draft.
 - convert_balances moves a group's or a friendship's balances into one currency. It changes balances and is undoable, so confirm before converting.
 - add_expense defaults to you paying the full amount, equal parts for the group (or you and the people you name), the group currency and today. Repeat is none unless you pass it.
 - Writes made through this server are recorded in the activity feed as agent activity.`
@@ -141,6 +142,9 @@ func sentence(text string) *sdk.CallToolResult {
 }
 
 func (t *toolset) registerAll(server *sdk.Server) {
+	if t.services.Drafts != nil {
+		registerTool(server, t, writeTool("create_itemized_expense_draft", "Create an itemized group expense draft for participants to claim. Supply verified receipt item names and decimal amounts. Lines start open for individual claims unless explicitly marked shared. No balance changes until people confirm their claims.", false), t.createItemizedDraft)
+	}
 	registerTool(server, t, readOnlyTool("whoami", "Report the person this API key acts as, with their id, name, email and default currency. Call it first when you do not know who you are acting for. Example: whoami {} returns {\"person\": {\"id\": \"019d…\", \"name\": \"Alex Rivera\", …}, \"default_currency\": \"USD\"}."), t.whoami)
 	registerTool(server, t, readOnlyTool("list_groups", "List the groups you are a member of, most recently active first, each with its members. Archived groups are hidden unless include_archived is true. Example: list_groups {} or list_groups {\"include_archived\": true}."), t.listGroups)
 	registerTool(server, t, readOnlyTool("get_group", "Read one group by id or name, with its kind, default currency, simplify_debts switch and current members. Example: get_group {\"group\": \"Lisbon trip\"}."), t.getGroup)

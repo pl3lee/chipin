@@ -27,6 +27,7 @@ import {
   useDeleteV1ExpensesByExpenseIdReceipt,
   usePostV1Expenses,
   usePostV1Friends,
+  usePostV1GroupsByGroupIdItemizedDrafts,
   usePutV1ExpensesByExpenseId,
 } from "@/generated/api/client"
 import type { PreviewShareBody } from "@/generated/api/model"
@@ -36,6 +37,7 @@ import { guessCategory } from "@/lib/category-guess"
 import { todayISO } from "@/lib/date"
 import {
   buildExpenseInput,
+  buildItemizedDraftInput,
   type EditorReceipt,
   type ExpenseEditorMode,
   type ExpenseEditorState,
@@ -127,6 +129,12 @@ export function ExpenseEditorForm({
     useScrollToFocused(keyboardHeight)
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
+  const [letPeopleClaim, setLetPeopleClaim] = useState(false)
+  const canCreateDraft =
+    Boolean(state.groupId) &&
+    !state.expenseId &&
+    state.splitMethod === "itemized"
+  const draftMode = canCreateDraft && letPeopleClaim
   const [withQuery, setWithQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
@@ -178,6 +186,7 @@ export function ExpenseEditorForm({
     : null
 
   const createExpense = usePostV1Expenses()
+  const createDraft = usePostV1GroupsByGroupIdItemizedDrafts()
   const updateExpense = usePutV1ExpensesByExpenseId()
   const deleteReceipt = useDeleteV1ExpensesByExpenseIdReceipt()
   const createFriend = usePostV1Friends()
@@ -215,6 +224,7 @@ export function ExpenseEditorForm({
 
   const total = editorTotalMinor(state)
   const canPreview =
+    !draftMode &&
     state.description.trim() !== "" &&
     state.peopleIds.length > 0 &&
     total !== null &&
@@ -348,6 +358,21 @@ export function ExpenseEditorForm({
   }
 
   const save = async (mode: "close" | "another") => {
+    if (
+      draftMode &&
+      (!state.participants.some((person) => person.included) ||
+        state.receipt ||
+        state.repeat !== "none")
+    ) {
+      setSaveError({
+        field: "general",
+        message:
+          state.receipt || state.repeat !== "none"
+            ? "Remove the receipt or repeat setting before saving the draft. You can attach a receipt after it posts."
+            : "Include at least one person in the draft.",
+      })
+      return
+    }
     const localError = validateExpenseEditor(state)
     if (localError) {
       setSaveError(localError)
@@ -357,6 +382,15 @@ export function ExpenseEditorForm({
     setSaveError(null)
     setSaving(true)
     try {
+      if (draftMode && state.groupId) {
+        await createDraft.mutateAsync({
+          data: buildItemizedDraftInput(state),
+          groupId: state.groupId,
+        })
+        void queryClient.invalidateQueries()
+        onClose()
+        return
+      }
       const data = buildExpenseInput(state)
       const response = state.expenseId
         ? await updateExpense.mutateAsync({
@@ -608,6 +642,10 @@ export function ExpenseEditorForm({
               ) : null}
               {state.activePanel === "split" ? (
                 <SplitPanel
+                  draftMode={draftMode}
+                  onDraftModeChange={
+                    canCreateDraft ? setLetPeopleClaim : undefined
+                  }
                   currency={state.currency}
                   defaultSplitGroup={defaultSplitGroup}
                   directory={directory}
@@ -742,7 +780,7 @@ export function ExpenseEditorForm({
               },
             ]}
           >
-            {state.mode === "create" ? (
+            {state.mode === "create" && !draftMode ? (
               <Button
                 disabled={saving}
                 label="Save & new"
@@ -751,7 +789,7 @@ export function ExpenseEditorForm({
               />
             ) : null}
             <Button
-              label="Save"
+              label={draftMode ? "Save draft" : "Save"}
               loading={saving}
               onPress={() => void save("close")}
               style={{ flex: 1 }}

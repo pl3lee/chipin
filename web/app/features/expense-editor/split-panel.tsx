@@ -29,8 +29,10 @@ export type SplitPanelProps = {
   defaultSplitGroup?: { id: string; name: string } | null
   directory: Record<string, EditorPerson>
   dispatch: Dispatch<ExpenseEditorAction>
+  draftMode?: boolean
   error?: string | null
   meId: string
+  onDraftModeChange?: (enabled: boolean) => void
   pending: boolean
   preview: Record<string, number> | null
   state: ExpenseEditorState
@@ -138,8 +140,10 @@ export function SplitPanel({
   defaultSplitGroup,
   directory,
   dispatch,
+  draftMode,
   error,
   meId,
+  onDraftModeChange,
   pending,
   preview,
   state,
@@ -280,6 +284,16 @@ export function SplitPanel({
 
       {state.splitMethod === "itemized" ? (
         <div className="space-y-2 border-border border-t pt-3">
+          {onDraftModeChange ? (
+            <label className="flex min-h-9 items-center gap-2 text-sm">
+              <input
+                checked={draftMode}
+                onChange={(event) => onDraftModeChange(event.target.checked)}
+                type="checkbox"
+              />
+              Let people claim items
+            </label>
+          ) : null}
           {state.items.map((item) => (
             <div className="space-y-2 rounded-md bg-card p-2" key={item.key}>
               <div className="flex items-center gap-2">
@@ -322,40 +336,59 @@ export function SplitPanel({
                   <X />
                 </Button>
               </div>
-              <div className="flex flex-wrap gap-1">
-                {state.participants.map((participant) => {
-                  const person = directory[participant.personId]
-                  const assigned = item.personIds.includes(participant.personId)
-                  return (
-                    <button
-                      aria-pressed={assigned}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full border py-0 pr-2 pl-0.5 text-xs transition-colors",
-                        assigned
-                          ? "border-primary/40 bg-accent text-accent-foreground"
-                          : "border-border text-muted-foreground hover:bg-muted"
-                      )}
-                      key={participant.personId}
-                      onClick={() =>
-                        dispatch({
-                          type: "toggleItemPerson",
-                          key: item.key,
-                          personId: participant.personId,
-                        })
-                      }
-                      type="button"
-                    >
-                      <PersonAvatar
-                        id={participant.personId}
-                        isPlaceholder={person?.isPlaceholder}
-                        name={person?.name ?? "?"}
-                        size="sm"
-                      />
-                      {displayName(person, meId, "Unknown")}
-                    </button>
-                  )
-                })}
-              </div>
+              {draftMode ? (
+                <label className="flex min-h-9 items-center gap-2 text-sm">
+                  <input
+                    checked={item.shared ?? false}
+                    onChange={(event) =>
+                      dispatch({
+                        type: "setItem",
+                        key: item.key,
+                        patch: { shared: event.target.checked },
+                      })
+                    }
+                    type="checkbox"
+                  />
+                  Split among everyone
+                </label>
+              ) : (
+                <div className="flex flex-wrap gap-1">
+                  {state.participants.map((participant) => {
+                    const person = directory[participant.personId]
+                    const assigned = item.personIds.includes(
+                      participant.personId
+                    )
+                    return (
+                      <button
+                        aria-pressed={assigned}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border py-0 pr-2 pl-0.5 text-xs transition-colors",
+                          assigned
+                            ? "border-primary/40 bg-accent text-accent-foreground"
+                            : "border-border text-muted-foreground hover:bg-muted"
+                        )}
+                        key={participant.personId}
+                        onClick={() =>
+                          dispatch({
+                            type: "toggleItemPerson",
+                            key: item.key,
+                            personId: participant.personId,
+                          })
+                        }
+                        type="button"
+                      >
+                        <PersonAvatar
+                          id={participant.personId}
+                          isPlaceholder={person?.isPlaceholder}
+                          name={person?.name ?? "?"}
+                          size="sm"
+                        />
+                        {displayName(person, meId, "Unknown")}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           ))}
           <div className="flex items-center justify-between gap-2">
@@ -394,7 +427,11 @@ export function SplitPanel({
       ) : null}
 
       <div className="flex items-center justify-between gap-2 border-border border-t pt-2 text-xs">
-        <span>{remainingLabel(state)}</span>
+        <span>
+          {draftMode
+            ? "Balances update after everyone confirms."
+            : remainingLabel(state)}
+        </span>
         {total !== null ? (
           <span className="text-muted-foreground">
             Total{" "}

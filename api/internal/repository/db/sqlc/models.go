@@ -137,6 +137,16 @@ type GroupMember struct {
 	RemovedAt     pgtype.Timestamptz `json:"removed_at"`
 }
 
+type ItemizedExpenseDraft struct {
+	ID              pgtype.UUID `json:"id"`
+	GroupID         pgtype.UUID `json:"group_id"`
+	CreatorID       pgtype.UUID `json:"creator_id"`
+	State           []byte      `json:"state"`
+	ViaAgent        bool        `json:"via_agent"`
+	PostedExpenseID pgtype.UUID `json:"posted_expense_id"`
+	Cancelled       bool        `json:"cancelled"`
+}
+
 type OauthAccessToken struct {
 	ID        pgtype.UUID        `json:"id"`
 	GrantID   pgtype.UUID        `json:"grant_id"`

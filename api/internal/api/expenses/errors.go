@@ -14,6 +14,16 @@ import (
 
 func expenseError(ctx context.Context, err error) error {
 	switch {
+	case errors.Is(err, domainexpense.ErrDraftNotFound), errors.Is(err, domainexpense.ErrDraftItemNotFound):
+		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, err.Error())
+	case errors.Is(err, domainexpense.ErrDraftCreator), errors.Is(err, domainexpense.ErrDraftNotParticipant):
+		return huma.Error403Forbidden(err.Error())
+	case errors.Is(err, domainexpense.ErrDraftUnallocated):
+		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, "Not all items have been claimed. Claim the remaining items before finishing.")
+	case errors.Is(err, domainexpense.ErrDraftRevision), errors.Is(err, domainexpense.ErrDraftPosted), errors.Is(err, domainexpense.ErrDraftUnconfirmed):
+		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, err.Error())
+	case errors.Is(err, domainexpense.ErrDraftGroupRequired), errors.Is(err, domainexpense.ErrDraftParticipants):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, err.Error())
 	case errors.Is(err, domainexpense.ErrExpenseNotFound), errors.Is(err, domainexpense.ErrExpenseForbidden):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "expense not found")
 	case errors.Is(err, domainexpense.ErrExpenseDeleted):

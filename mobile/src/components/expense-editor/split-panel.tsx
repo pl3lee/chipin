@@ -33,8 +33,10 @@ export function SplitPanel({
   defaultSplitGroup,
   directory,
   dispatch,
+  draftMode,
   error,
   meId,
+  onDraftModeChange,
   pending,
   preview,
   state,
@@ -43,8 +45,10 @@ export function SplitPanel({
   defaultSplitGroup?: { id: string; name: string } | null
   directory: Record<string, EditorPerson>
   dispatch: Dispatch<ExpenseEditorAction>
+  draftMode?: boolean
   error?: string | null
   meId: string
+  onDraftModeChange?: (enabled: boolean) => void
   pending: boolean
   preview: Record<string, number> | null
   state: ExpenseEditorState
@@ -213,6 +217,21 @@ export function SplitPanel({
 
       {state.splitMethod === "itemized" ? (
         <View style={{ gap: 10 }}>
+          {onDraftModeChange ? (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: Boolean(draftMode) }}
+              onPress={() => onDraftModeChange(!draftMode)}
+              style={styles.draftToggle}
+            >
+              <Ionicons
+                color={colors.accent}
+                name={draftMode ? "checkbox-outline" : "square-outline"}
+                size={20}
+              />
+              <AppText>Let people claim items</AppText>
+            </Pressable>
+          ) : null}
           {state.items.map((item) => (
             <View
               key={item.key}
@@ -286,51 +305,77 @@ export function SplitPanel({
                   <Ionicons color={colors.muted} name="close" size={18} />
                 </Pressable>
               </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {state.participants.map((participant) => {
-                  const person = directory[participant.personId]
-                  const assigned = item.personIds.includes(participant.personId)
-                  return (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: assigned }}
-                      key={participant.personId}
-                      onPress={() =>
-                        dispatch({
-                          type: "toggleItemPerson",
-                          key: item.key,
-                          personId: participant.personId,
-                        })
-                      }
-                      style={({ pressed }) => ({
-                        alignItems: "center",
-                        backgroundColor: assigned
-                          ? colors.accentSoft
-                          : "transparent",
-                        borderColor: assigned ? colors.accent : colors.border,
-                        borderRadius: 999,
-                        borderWidth: 1,
-                        flexDirection: "row",
-                        gap: 6,
-                        minHeight: 32,
-                        opacity: pressed ? 0.6 : 1,
-                        paddingLeft: 4,
-                        paddingRight: 10,
-                      })}
-                    >
-                      <Avatar
-                        id={participant.personId}
-                        isPlaceholder={person?.isPlaceholder}
-                        name={person?.name ?? "?"}
-                        size={24}
-                      />
-                      <AppText variant="caption">
-                        {displayName(person, meId, "Unknown")}
-                      </AppText>
-                    </Pressable>
-                  )
-                })}
-              </View>
+              {draftMode ? (
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: Boolean(item.shared) }}
+                  onPress={() =>
+                    dispatch({
+                      type: "setItem",
+                      key: item.key,
+                      patch: { shared: !item.shared },
+                    })
+                  }
+                  style={styles.draftToggle}
+                >
+                  <Ionicons
+                    color={colors.accent}
+                    name={item.shared ? "checkbox-outline" : "square-outline"}
+                    size={20}
+                  />
+                  <AppText>Split among everyone</AppText>
+                </Pressable>
+              ) : (
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+                >
+                  {state.participants.map((participant) => {
+                    const person = directory[participant.personId]
+                    const assigned = item.personIds.includes(
+                      participant.personId
+                    )
+                    return (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: assigned }}
+                        key={participant.personId}
+                        onPress={() =>
+                          dispatch({
+                            type: "toggleItemPerson",
+                            key: item.key,
+                            personId: participant.personId,
+                          })
+                        }
+                        style={({ pressed }) => ({
+                          alignItems: "center",
+                          backgroundColor: assigned
+                            ? colors.accentSoft
+                            : "transparent",
+                          borderColor: assigned ? colors.accent : colors.border,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          flexDirection: "row",
+                          gap: 6,
+                          minHeight: 32,
+                          opacity: pressed ? 0.6 : 1,
+                          paddingLeft: 4,
+                          paddingRight: 10,
+                        })}
+                      >
+                        <Avatar
+                          id={participant.personId}
+                          isPlaceholder={person?.isPlaceholder}
+                          name={person?.name ?? "?"}
+                          size={24}
+                        />
+                        <AppText variant="caption">
+                          {displayName(person, meId, "Unknown")}
+                        </AppText>
+                      </Pressable>
+                    )
+                  })}
+                </View>
+              )}
             </View>
           ))}
 
@@ -533,6 +578,12 @@ const remainingLabel = (state: ExpenseEditorState) => {
 }
 
 const styles = StyleSheet.create({
+  draftToggle: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+    minHeight: 44,
+  },
   amount: {
     borderRadius: 8,
     borderWidth: 1,

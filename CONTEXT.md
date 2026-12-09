@@ -71,6 +71,13 @@ A cost that one or more **Payers** paid and one or more **Participants** owe. It
 currency, a date, a category, a split method and optional itemized lines, notes, receipt,
 comments and recurrence. An expense outside any group is a **Direct Expense** between friends.
 
+**Claimable Itemized Expense**:
+A group expense with receipt lines that people claim for themselves. A line is divided
+among the people who claim it. Marking a line **Split among everyone** initially claims it for
+all included people, who can then opt out. People can confirm
+their own claims while lines are still unallocated. Once every line is allocated and every
+included person has confirmed, the draft creator can finish the expense and update balances.
+
 **Payment**:
 Money one person sent another to settle up. Stored as a ledger entry of kind `payment`. It moves
 both balances toward zero.

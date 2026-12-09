@@ -33,6 +33,7 @@ import type {
   BalancesResponseBody,
   CommentBody,
   CommentRequestBody,
+  ConfirmDraftRequestBody,
   ConversionResponseBody,
   ConvertBody,
   CreateGroupRequestBody,
@@ -41,10 +42,16 @@ import type {
   DecideDeviceRequestBody,
   DeleteGroupOutputBody,
   DeleteMeRequestBody,
+  DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams,
+  DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdParams,
   DeviceRequestResponseBody,
+  DraftBody,
+  DraftDetailsBody,
+  DraftListOutputBody,
   ErrorModel,
   Expense,
   ExpenseHistoryResponseBody,
+  FinishDraftRequestBody,
   FinishSignInMethodConnectRequestBody,
   FriendBalanceResponseBody,
   GetV1ActivityParams,
@@ -92,6 +99,7 @@ import type {
   PreviewInviteResponseBody,
   PreviewResponseBody,
   PutV1ExpensesByExpenseIdReceiptBody,
+  PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams,
   RatesResponseBody,
   RemoveFriendOutputBody,
   RemoveMemberOutputBody,
@@ -106,6 +114,7 @@ import type {
   StartSignInMethodConnectRequestBody,
   StartSignInMethodConnectResponseBody,
   UnreadCountResponseBody,
+  UpdateDraftRequestBody,
   UpdateGroupRequestBody,
   UpdateMeRequestBody,
   UpdatePersonRequestBody
@@ -5225,6 +5234,935 @@ export const usePostV1GroupsByGroupIdInviteRotate = <TError = ErrorType<ErrorMod
       > => {
 
       const mutationOptions = getPostV1GroupsByGroupIdInviteRotateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Get v1 groups by group ID itemized drafts
+ */
+export type getV1GroupsByGroupIdItemizedDraftsResponse200 = {
+  data: DraftListOutputBody
+  status: 200
+}
+
+export type getV1GroupsByGroupIdItemizedDraftsResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1GroupsByGroupIdItemizedDraftsResponseSuccess = (getV1GroupsByGroupIdItemizedDraftsResponse200) & {
+  headers: Headers;
+};
+export type getV1GroupsByGroupIdItemizedDraftsResponseError = (getV1GroupsByGroupIdItemizedDraftsResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1GroupsByGroupIdItemizedDraftsResponse = (getV1GroupsByGroupIdItemizedDraftsResponseSuccess | getV1GroupsByGroupIdItemizedDraftsResponseError)
+
+export const getGetV1GroupsByGroupIdItemizedDraftsUrl = (groupId: string,) => {
+
+
+  
+
+  return `/v1/groups/${groupId}/itemized-drafts`
+}
+
+export const getV1GroupsByGroupIdItemizedDrafts = async (groupId: string, options?: RequestInit): Promise<getV1GroupsByGroupIdItemizedDraftsResponse> => {
+  
+  return customFetch<getV1GroupsByGroupIdItemizedDraftsResponse>(getGetV1GroupsByGroupIdItemizedDraftsUrl(groupId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1GroupsByGroupIdItemizedDraftsQueryKey = (groupId?: string,) => {
+    return [
+    `/v1/groups/${groupId}/itemized-drafts`
+    ] as const;
+    }
+
+    
+export const getGetV1GroupsByGroupIdItemizedDraftsQueryOptions = <TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError = ErrorType<ErrorModel>>(groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1GroupsByGroupIdItemizedDraftsQueryKey(groupId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>> = ({ signal }) => getV1GroupsByGroupIdItemizedDrafts(groupId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(groupId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1GroupsByGroupIdItemizedDraftsQueryResult = NonNullable<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>>
+export type GetV1GroupsByGroupIdItemizedDraftsQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1GroupsByGroupIdItemizedDrafts<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError = ErrorType<ErrorModel>>(
+ groupId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1GroupsByGroupIdItemizedDrafts<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError = ErrorType<ErrorModel>>(
+ groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1GroupsByGroupIdItemizedDrafts<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError = ErrorType<ErrorModel>>(
+ groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 groups by group ID itemized drafts
+ */
+
+export function useGetV1GroupsByGroupIdItemizedDrafts<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError = ErrorType<ErrorModel>>(
+ groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1GroupsByGroupIdItemizedDraftsQueryOptions(groupId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+/**
+ * @summary Post v1 groups by group ID itemized drafts
+ */
+export type postV1GroupsByGroupIdItemizedDraftsResponse201 = {
+  data: DraftBody
+  status: 201
+}
+
+export type postV1GroupsByGroupIdItemizedDraftsResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 201>
+}
+    
+export type postV1GroupsByGroupIdItemizedDraftsResponseSuccess = (postV1GroupsByGroupIdItemizedDraftsResponse201) & {
+  headers: Headers;
+};
+export type postV1GroupsByGroupIdItemizedDraftsResponseError = (postV1GroupsByGroupIdItemizedDraftsResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1GroupsByGroupIdItemizedDraftsResponse = (postV1GroupsByGroupIdItemizedDraftsResponseSuccess | postV1GroupsByGroupIdItemizedDraftsResponseError)
+
+export const getPostV1GroupsByGroupIdItemizedDraftsUrl = (groupId: string,) => {
+
+
+  
+
+  return `/v1/groups/${groupId}/itemized-drafts`
+}
+
+export const postV1GroupsByGroupIdItemizedDrafts = async (groupId: string,
+    draftDetailsBody: NonReadonly<DraftDetailsBody>, options?: RequestInit): Promise<postV1GroupsByGroupIdItemizedDraftsResponse> => {
+  
+  return customFetch<postV1GroupsByGroupIdItemizedDraftsResponse>(getPostV1GroupsByGroupIdItemizedDraftsUrl(groupId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      draftDetailsBody,)
+  }
+);}
+
+
+
+
+export const getPostV1GroupsByGroupIdItemizedDraftsMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDrafts>>, TError,{groupId: string;data: BodyType<NonReadonly<DraftDetailsBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDrafts>>, TError,{groupId: string;data: BodyType<NonReadonly<DraftDetailsBody>>}, TContext> => {
+
+const mutationKey = ['postV1GroupsByGroupIdItemizedDrafts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDrafts>>, {groupId: string;data: BodyType<NonReadonly<DraftDetailsBody>>}> = (props) => {
+          const {groupId,data} = props ?? {};
+
+          return  postV1GroupsByGroupIdItemizedDrafts(groupId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1GroupsByGroupIdItemizedDraftsMutationResult = NonNullable<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDrafts>>>
+    export type PostV1GroupsByGroupIdItemizedDraftsMutationBody = BodyType<NonReadonly<DraftDetailsBody>>
+    export type PostV1GroupsByGroupIdItemizedDraftsMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 groups by group ID itemized drafts
+ */
+export const usePostV1GroupsByGroupIdItemizedDrafts = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDrafts>>, TError,{groupId: string;data: BodyType<NonReadonly<DraftDetailsBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDrafts>>,
+        TError,
+        {groupId: string;data: BodyType<NonReadonly<DraftDetailsBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1GroupsByGroupIdItemizedDraftsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Delete v1 groups by group ID itemized drafts by draft ID
+ */
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponseSuccess = (deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponse204) & {
+  headers: Headers;
+};
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponseError = (deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponse = (deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponseSuccess | deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponseError)
+
+export const getDeleteV1GroupsByGroupIdItemizedDraftsByDraftIdUrl = (groupId: string,
+    draftId: string,
+    params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/groups/${groupId}/itemized-drafts/${draftId}?${stringifiedParams}` : `/v1/groups/${groupId}/itemized-drafts/${draftId}`
+}
+
+export const deleteV1GroupsByGroupIdItemizedDraftsByDraftId = async (groupId: string,
+    draftId: string,
+    params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdParams, options?: RequestInit): Promise<deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponse> => {
+  
+  return customFetch<deleteV1GroupsByGroupIdItemizedDraftsByDraftIdResponse>(getDeleteV1GroupsByGroupIdItemizedDraftsByDraftIdUrl(groupId,draftId,params),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getDeleteV1GroupsByGroupIdItemizedDraftsByDraftIdMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError,{groupId: string;draftId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError,{groupId: string;draftId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdParams}, TContext> => {
+
+const mutationKey = ['deleteV1GroupsByGroupIdItemizedDraftsByDraftId'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftId>>, {groupId: string;draftId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdParams}> = (props) => {
+          const {groupId,draftId,params} = props ?? {};
+
+          return  deleteV1GroupsByGroupIdItemizedDraftsByDraftId(groupId,draftId,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftId>>>
+    
+    export type DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Delete v1 groups by group ID itemized drafts by draft ID
+ */
+export const useDeleteV1GroupsByGroupIdItemizedDraftsByDraftId = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError,{groupId: string;draftId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftId>>,
+        TError,
+        {groupId: string;draftId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdParams},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteV1GroupsByGroupIdItemizedDraftsByDraftIdMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Get v1 groups by group ID itemized drafts by draft ID
+ */
+export type getV1GroupsByGroupIdItemizedDraftsByDraftIdResponse200 = {
+  data: DraftBody
+  status: 200
+}
+
+export type getV1GroupsByGroupIdItemizedDraftsByDraftIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1GroupsByGroupIdItemizedDraftsByDraftIdResponseSuccess = (getV1GroupsByGroupIdItemizedDraftsByDraftIdResponse200) & {
+  headers: Headers;
+};
+export type getV1GroupsByGroupIdItemizedDraftsByDraftIdResponseError = (getV1GroupsByGroupIdItemizedDraftsByDraftIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1GroupsByGroupIdItemizedDraftsByDraftIdResponse = (getV1GroupsByGroupIdItemizedDraftsByDraftIdResponseSuccess | getV1GroupsByGroupIdItemizedDraftsByDraftIdResponseError)
+
+export const getGetV1GroupsByGroupIdItemizedDraftsByDraftIdUrl = (groupId: string,
+    draftId: string,) => {
+
+
+  
+
+  return `/v1/groups/${groupId}/itemized-drafts/${draftId}`
+}
+
+export const getV1GroupsByGroupIdItemizedDraftsByDraftId = async (groupId: string,
+    draftId: string, options?: RequestInit): Promise<getV1GroupsByGroupIdItemizedDraftsByDraftIdResponse> => {
+  
+  return customFetch<getV1GroupsByGroupIdItemizedDraftsByDraftIdResponse>(getGetV1GroupsByGroupIdItemizedDraftsByDraftIdUrl(groupId,draftId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1GroupsByGroupIdItemizedDraftsByDraftIdQueryKey = (groupId?: string,
+    draftId?: string,) => {
+    return [
+    `/v1/groups/${groupId}/itemized-drafts/${draftId}`
+    ] as const;
+    }
+
+    
+export const getGetV1GroupsByGroupIdItemizedDraftsByDraftIdQueryOptions = <TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError = ErrorType<ErrorModel>>(groupId: string,
+    draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1GroupsByGroupIdItemizedDraftsByDraftIdQueryKey(groupId,draftId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>> = ({ signal }) => getV1GroupsByGroupIdItemizedDraftsByDraftId(groupId,draftId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(groupId && draftId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1GroupsByGroupIdItemizedDraftsByDraftIdQueryResult = NonNullable<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>>
+export type GetV1GroupsByGroupIdItemizedDraftsByDraftIdQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1GroupsByGroupIdItemizedDraftsByDraftId<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError = ErrorType<ErrorModel>>(
+ groupId: string,
+    draftId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>,
+          TError,
+          Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1GroupsByGroupIdItemizedDraftsByDraftId<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError = ErrorType<ErrorModel>>(
+ groupId: string,
+    draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>,
+          TError,
+          Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1GroupsByGroupIdItemizedDraftsByDraftId<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError = ErrorType<ErrorModel>>(
+ groupId: string,
+    draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 groups by group ID itemized drafts by draft ID
+ */
+
+export function useGetV1GroupsByGroupIdItemizedDraftsByDraftId<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError = ErrorType<ErrorModel>>(
+ groupId: string,
+    draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1GroupsByGroupIdItemizedDraftsByDraftIdQueryOptions(groupId,draftId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+/**
+ * @summary Put v1 groups by group ID itemized drafts by draft ID
+ */
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdResponse200 = {
+  data: DraftBody
+  status: 200
+}
+
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdResponseSuccess = (putV1GroupsByGroupIdItemizedDraftsByDraftIdResponse200) & {
+  headers: Headers;
+};
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdResponseError = (putV1GroupsByGroupIdItemizedDraftsByDraftIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdResponse = (putV1GroupsByGroupIdItemizedDraftsByDraftIdResponseSuccess | putV1GroupsByGroupIdItemizedDraftsByDraftIdResponseError)
+
+export const getPutV1GroupsByGroupIdItemizedDraftsByDraftIdUrl = (groupId: string,
+    draftId: string,) => {
+
+
+  
+
+  return `/v1/groups/${groupId}/itemized-drafts/${draftId}`
+}
+
+export const putV1GroupsByGroupIdItemizedDraftsByDraftId = async (groupId: string,
+    draftId: string,
+    updateDraftRequestBody: NonReadonly<UpdateDraftRequestBody>, options?: RequestInit): Promise<putV1GroupsByGroupIdItemizedDraftsByDraftIdResponse> => {
+  
+  return customFetch<putV1GroupsByGroupIdItemizedDraftsByDraftIdResponse>(getPutV1GroupsByGroupIdItemizedDraftsByDraftIdUrl(groupId,draftId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateDraftRequestBody,)
+  }
+);}
+
+
+
+
+export const getPutV1GroupsByGroupIdItemizedDraftsByDraftIdMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError,{groupId: string;draftId: string;data: BodyType<NonReadonly<UpdateDraftRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError,{groupId: string;draftId: string;data: BodyType<NonReadonly<UpdateDraftRequestBody>>}, TContext> => {
+
+const mutationKey = ['putV1GroupsByGroupIdItemizedDraftsByDraftId'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftId>>, {groupId: string;draftId: string;data: BodyType<NonReadonly<UpdateDraftRequestBody>>}> = (props) => {
+          const {groupId,draftId,data} = props ?? {};
+
+          return  putV1GroupsByGroupIdItemizedDraftsByDraftId(groupId,draftId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutV1GroupsByGroupIdItemizedDraftsByDraftIdMutationResult = NonNullable<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftId>>>
+    export type PutV1GroupsByGroupIdItemizedDraftsByDraftIdMutationBody = BodyType<NonReadonly<UpdateDraftRequestBody>>
+    export type PutV1GroupsByGroupIdItemizedDraftsByDraftIdMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Put v1 groups by group ID itemized drafts by draft ID
+ */
+export const usePutV1GroupsByGroupIdItemizedDraftsByDraftId = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftId>>, TError,{groupId: string;draftId: string;data: BodyType<NonReadonly<UpdateDraftRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftId>>,
+        TError,
+        {groupId: string;draftId: string;data: BodyType<NonReadonly<UpdateDraftRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPutV1GroupsByGroupIdItemizedDraftsByDraftIdMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Post v1 groups by group ID itemized drafts by draft ID confirm
+ */
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponse200 = {
+  data: DraftBody
+  status: 200
+}
+
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponseSuccess = (postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponse200) & {
+  headers: Headers;
+};
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponseError = (postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponse = (postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponseSuccess | postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponseError)
+
+export const getPostV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmUrl = (groupId: string,
+    draftId: string,) => {
+
+
+  
+
+  return `/v1/groups/${groupId}/itemized-drafts/${draftId}/confirm`
+}
+
+export const postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm = async (groupId: string,
+    draftId: string,
+    confirmDraftRequestBody: NonReadonly<ConfirmDraftRequestBody>, options?: RequestInit): Promise<postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponse> => {
+  
+  return customFetch<postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmResponse>(getPostV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmUrl(groupId,draftId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      confirmDraftRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm>>, TError,{groupId: string;draftId: string;data: BodyType<NonReadonly<ConfirmDraftRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm>>, TError,{groupId: string;draftId: string;data: BodyType<NonReadonly<ConfirmDraftRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm>>, {groupId: string;draftId: string;data: BodyType<NonReadonly<ConfirmDraftRequestBody>>}> = (props) => {
+          const {groupId,draftId,data} = props ?? {};
+
+          return  postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm(groupId,draftId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmMutationResult = NonNullable<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm>>>
+    export type PostV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmMutationBody = BodyType<NonReadonly<ConfirmDraftRequestBody>>
+    export type PostV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 groups by group ID itemized drafts by draft ID confirm
+ */
+export const usePostV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm>>, TError,{groupId: string;draftId: string;data: BodyType<NonReadonly<ConfirmDraftRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdConfirm>>,
+        TError,
+        {groupId: string;draftId: string;data: BodyType<NonReadonly<ConfirmDraftRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1GroupsByGroupIdItemizedDraftsByDraftIdConfirmMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Post v1 groups by group ID itemized drafts by draft ID finish
+ */
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponse200 = {
+  data: DraftBody
+  status: 200
+}
+
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponseSuccess = (postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponse200) & {
+  headers: Headers;
+};
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponseError = (postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponse = (postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponseSuccess | postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponseError)
+
+export const getPostV1GroupsByGroupIdItemizedDraftsByDraftIdFinishUrl = (groupId: string,
+    draftId: string,) => {
+
+
+  
+
+  return `/v1/groups/${groupId}/itemized-drafts/${draftId}/finish`
+}
+
+export const postV1GroupsByGroupIdItemizedDraftsByDraftIdFinish = async (groupId: string,
+    draftId: string,
+    finishDraftRequestBody: NonReadonly<FinishDraftRequestBody>, options?: RequestInit): Promise<postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponse> => {
+  
+  return customFetch<postV1GroupsByGroupIdItemizedDraftsByDraftIdFinishResponse>(getPostV1GroupsByGroupIdItemizedDraftsByDraftIdFinishUrl(groupId,draftId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      finishDraftRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1GroupsByGroupIdItemizedDraftsByDraftIdFinishMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdFinish>>, TError,{groupId: string;draftId: string;data: BodyType<NonReadonly<FinishDraftRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdFinish>>, TError,{groupId: string;draftId: string;data: BodyType<NonReadonly<FinishDraftRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1GroupsByGroupIdItemizedDraftsByDraftIdFinish'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdFinish>>, {groupId: string;draftId: string;data: BodyType<NonReadonly<FinishDraftRequestBody>>}> = (props) => {
+          const {groupId,draftId,data} = props ?? {};
+
+          return  postV1GroupsByGroupIdItemizedDraftsByDraftIdFinish(groupId,draftId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1GroupsByGroupIdItemizedDraftsByDraftIdFinishMutationResult = NonNullable<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdFinish>>>
+    export type PostV1GroupsByGroupIdItemizedDraftsByDraftIdFinishMutationBody = BodyType<NonReadonly<FinishDraftRequestBody>>
+    export type PostV1GroupsByGroupIdItemizedDraftsByDraftIdFinishMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 groups by group ID itemized drafts by draft ID finish
+ */
+export const usePostV1GroupsByGroupIdItemizedDraftsByDraftIdFinish = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdFinish>>, TError,{groupId: string;draftId: string;data: BodyType<NonReadonly<FinishDraftRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1GroupsByGroupIdItemizedDraftsByDraftIdFinish>>,
+        TError,
+        {groupId: string;draftId: string;data: BodyType<NonReadonly<FinishDraftRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1GroupsByGroupIdItemizedDraftsByDraftIdFinishMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Delete v1 groups by group ID itemized drafts by draft ID items by item ID claim
+ */
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse200 = {
+  data: DraftBody
+  status: 200
+}
+
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseSuccess = (deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse200) & {
+  headers: Headers;
+};
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseError = (deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse = (deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseSuccess | deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseError)
+
+export const getDeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimUrl = (groupId: string,
+    draftId: string,
+    itemId: string,
+    params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/groups/${groupId}/itemized-drafts/${draftId}/items/${itemId}/claim?${stringifiedParams}` : `/v1/groups/${groupId}/itemized-drafts/${draftId}/items/${itemId}/claim`
+}
+
+export const deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim = async (groupId: string,
+    draftId: string,
+    itemId: string,
+    params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams, options?: RequestInit): Promise<deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse> => {
+  
+  return customFetch<deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse>(getDeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimUrl(groupId,draftId,itemId,params),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getDeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>, TError,{groupId: string;draftId: string;itemId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>, TError,{groupId: string;draftId: string;itemId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams}, TContext> => {
+
+const mutationKey = ['deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>, {groupId: string;draftId: string;itemId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams}> = (props) => {
+          const {groupId,draftId,itemId,params} = props ?? {};
+
+          return  deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim(groupId,draftId,itemId,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>>
+    
+    export type DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Delete v1 groups by group ID itemized drafts by draft ID items by item ID claim
+ */
+export const useDeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>, TError,{groupId: string;draftId: string;itemId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>,
+        TError,
+        {groupId: string;draftId: string;itemId: string;params?: DeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Put v1 groups by group ID itemized drafts by draft ID items by item ID claim
+ */
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse200 = {
+  data: DraftBody
+  status: 200
+}
+
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseSuccess = (putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse200) & {
+  headers: Headers;
+};
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseError = (putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseDefault) & {
+  headers: Headers;
+};
+
+export type putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse = (putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseSuccess | putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponseError)
+
+export const getPutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimUrl = (groupId: string,
+    draftId: string,
+    itemId: string,
+    params?: PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/groups/${groupId}/itemized-drafts/${draftId}/items/${itemId}/claim?${stringifiedParams}` : `/v1/groups/${groupId}/itemized-drafts/${draftId}/items/${itemId}/claim`
+}
+
+export const putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim = async (groupId: string,
+    draftId: string,
+    itemId: string,
+    params?: PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams, options?: RequestInit): Promise<putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse> => {
+  
+  return customFetch<putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimResponse>(getPutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimUrl(groupId,draftId,itemId,params),
+  {      
+    ...options,
+    method: 'PUT'
+    
+    
+  }
+);}
+
+
+
+
+export const getPutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>, TError,{groupId: string;draftId: string;itemId: string;params?: PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>, TError,{groupId: string;draftId: string;itemId: string;params?: PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams}, TContext> => {
+
+const mutationKey = ['putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>, {groupId: string;draftId: string;itemId: string;params?: PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams}> = (props) => {
+          const {groupId,draftId,itemId,params} = props ?? {};
+
+          return  putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim(groupId,draftId,itemId,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimMutationResult = NonNullable<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>>
+    
+    export type PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Put v1 groups by group ID itemized drafts by draft ID items by item ID claim
+ */
+export const usePutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>, TError,{groupId: string;draftId: string;itemId: string;params?: PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaim>>,
+        TError,
+        {groupId: string;draftId: string;itemId: string;params?: PutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimParams},
+        TContext
+      > => {
+
+      const mutationOptions = getPutV1GroupsByGroupIdItemizedDraftsByDraftIdItemsByItemIdClaimMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
