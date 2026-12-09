@@ -9,12 +9,12 @@ import {
   type ExpenseEditorAction,
   type ExpenseEditorState,
   editorTotalMinor,
+  hasUnclaimedLines,
   itemTotalMinor,
   remainingToAssign,
   SPLIT_METHOD_CONTROL_LABELS,
   SPLIT_METHODS,
   splitValuePlaceholder,
-  unclaimedEditorItems,
 } from "@/lib/expense-editor-state"
 import { displayName } from "@/lib/person"
 import { pluralize } from "@/lib/plural"
@@ -59,7 +59,7 @@ export function SplitPanel({
     state.splitMethod === "shares" && defaultSplitGroup
       ? defaultSplitGroup
       : null
-  const unclaimedLineCount = unclaimedEditorItems(state).length
+  const unclaimedLines = hasUnclaimedLines(state)
 
   return (
     <View
@@ -405,7 +405,7 @@ export function SplitPanel({
           <AppText tone="muted" variant="caption">
             Extras spread proportionally over the items.
           </AppText>
-          {state.groupId !== null && unclaimedLineCount > 0 ? (
+          {state.groupId !== null && unclaimedLines ? (
             <AppText tone="muted" variant="caption">
               Unclaimed lines count toward the payer until someone claims them.
             </AppText>

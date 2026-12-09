@@ -131,6 +131,7 @@ function ClaimLine({
       accessibilityRole="checkbox"
       accessibilityState={{ busy: pending, checked: claimed }}
       delayLongPress={400}
+      disabled={pending}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === "claimFor") {
           onLongPress()
