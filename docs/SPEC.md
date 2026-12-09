@@ -495,7 +495,7 @@ omitted for `equal`/`itemized`. An item's `person_ids` may be empty on a group e
 is unclaimed (see "Item claims"). An item's `id` matters only on `PUT`: an id that names a line
 of this expense keeps that line's id, so links and claims to it stay valid; an id that is not a
 line of this expense is 422 `"item <id> is not on this expense"`; a line without an id gets a new
-one. `POST` and `preview` ignore item ids. `category` omitted → `Guess(description)`. For a group expense
+one; one id on two lines is 422 `"item <id> appears twice"`. `POST` and `preview` ignore item ids. `category` omitted → `Guess(description)`. For a group expense
 every payer and participant must be a current member. For a direct expense the creator must be a
 payer or participant, and all people become friends of each other.
 

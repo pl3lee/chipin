@@ -741,8 +741,6 @@ func (r *ExpenseRepositoryImpl) hydrate(ctx context.Context, queries *sqlc.Queri
 			AmountMinor: row.AmountMinor,
 		})
 	}
-	// The item pointers are taken after every append, because an append can move
-	// the slice and leave an earlier pointer naming a copy.
 	for expenseIndex := range expenses {
 		for itemIndex := range expenses[expenseIndex].Items {
 			item := &expenses[expenseIndex].Items[itemIndex]

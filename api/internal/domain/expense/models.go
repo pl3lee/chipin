@@ -125,7 +125,6 @@ type Item struct {
 	People      []domainuser.User
 }
 
-// HasPerson reports whether the line is claimed by this person.
 func (i Item) HasPerson(personID uuid.UUID) bool {
 	for _, person := range i.People {
 		if person.ID == personID {
@@ -478,7 +477,6 @@ func itemInputs(items []Item) []ItemInput {
 	return out
 }
 
-// Item returns the line with this id.
 func (e Expense) Item(itemID uuid.UUID) (Item, bool) {
 	for _, item := range e.Items {
 		if item.ID == itemID {

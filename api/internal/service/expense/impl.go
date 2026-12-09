@@ -1003,11 +1003,16 @@ func existingItemIDs(existing *domainexpense.Expense) map[uuid.UUID]struct{} {
 
 func buildItems(items []domainexpense.ItemInput, people map[uuid.UUID]domainuser.User, kept map[uuid.UUID]struct{}) ([]domainexpense.Item, error) {
 	built := make([]domainexpense.Item, 0, len(items))
+	used := make(map[uuid.UUID]struct{}, len(items))
 	for _, item := range items {
 		if kept != nil && item.ID != uuid.Nil {
 			if _, ok := kept[item.ID]; !ok {
 				return nil, fmt.Errorf("%w %s is not on this expense", domainexpense.ErrInvalidItem, item.ID)
 			}
+			if _, ok := used[item.ID]; ok {
+				return nil, fmt.Errorf("%w %s appears twice", domainexpense.ErrInvalidItem, item.ID)
+			}
+			used[item.ID] = struct{}{}
 		}
 		itemID := item.ID
 		if kept == nil || itemID == uuid.Nil {

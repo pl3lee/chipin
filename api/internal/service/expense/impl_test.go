@@ -979,59 +979,76 @@ func TestCreateExpenseAllowsUnclaimedLineInGroup(t *testing.T) {
 	require.Equal(t, []int64{2710, 2710}, owedShares(gotExpense.Shares))
 }
 
-func TestUpdateExpenseKeepsKnownItemIDs(t *testing.T) {
+func TestUpdateExpenseItemIDs(t *testing.T) {
 	t.Parallel()
 
-	repository := expenseservice.NewExpenseRepositoryMock(t)
-	schedules := expenseservice.NewScheduleRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, schedules, expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 	existing := claimedLineExpense(uuid.MustParse("0195df03-b401-7000-8000-000000008204"), sam)
 	existing.Repeat = domainexpense.RepeatNone
-	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
-	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam}, nil)
-	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
+	pastaID := existing.Items[0].ID
+	wineID := existing.Items[1].ID
+	dessertID := existing.Items[2].ID
+	unknownID := uuid.MustParse("0195df03-b401-7000-8000-000000008299")
 
-	var gotExpense domainexpense.Expense
-	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, input domainexpense.Expense, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
-			gotExpense = input
-			return input, nil
-		})
-
-	input := itemizedGroupInput()
-	for index := range input.Split.Items {
-		input.Split.Items[index].ID = existing.Items[index].ID
+	tests := []struct {
+		name    string
+		ids     []uuid.UUID
+		wantIDs []uuid.UUID
+		wantErr string
+	}{
+		{
+			name:    "the ids of this expense are kept",
+			ids:     []uuid.UUID{pastaID, wineID, dessertID},
+			wantIDs: []uuid.UUID{pastaID, wineID, dessertID},
+		},
+		{
+			name:    "an id that is not on this expense is refused",
+			ids:     []uuid.UUID{pastaID, unknownID, dessertID},
+			wantErr: "item " + unknownID.String() + " is not on this expense",
+		},
+		{
+			name:    "one id on two lines is refused",
+			ids:     []uuid.UUID{pastaID, wineID, wineID},
+			wantErr: "item " + wineID.String() + " appears twice",
+		},
 	}
-	_, err := service.UpdateExpense(context.Background(), expenseservice.UpdateExpenseInput{
-		Actor:     alex,
-		ExpenseID: existing.ID,
-		Expense:   input,
-	})
-	require.NoError(t, err)
-	require.Equal(t, []uuid.UUID{existing.Items[0].ID, existing.Items[1].ID, existing.Items[2].ID}, itemIDs(gotExpense.Items))
-}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
 
-func TestUpdateExpenseRejectsUnknownItemID(t *testing.T) {
-	t.Parallel()
+			repository := expenseservice.NewExpenseRepositoryMock(t)
+			service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+			repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
+			repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam}, nil)
+			repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
 
-	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
-	existing := claimedLineExpense(uuid.MustParse("0195df03-b401-7000-8000-000000008204"), sam)
-	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
-	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam}, nil)
-	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
+			input := itemizedGroupInput()
+			for index := range input.Split.Items {
+				input.Split.Items[index].ID = test.ids[index]
+			}
 
-	unknown := uuid.MustParse("0195df03-b401-7000-8000-000000008299")
-	input := itemizedGroupInput()
-	input.Split.Items[0].ID = unknown
+			var gotExpense domainexpense.Expense
+			if test.wantErr == "" {
+				repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything).
+					RunAndReturn(func(_ context.Context, input domainexpense.Expense, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
+						gotExpense = input
+						return input, nil
+					})
+			}
 
-	_, err := service.UpdateExpense(context.Background(), expenseservice.UpdateExpenseInput{
-		Actor:     alex,
-		ExpenseID: existing.ID,
-		Expense:   input,
-	})
-	require.ErrorIs(t, err, domainexpense.ErrInvalidItem)
-	require.EqualError(t, err, "item "+unknown.String()+" is not on this expense")
+			_, err := service.UpdateExpense(context.Background(), expenseservice.UpdateExpenseInput{
+				Actor:     alex,
+				ExpenseID: existing.ID,
+				Expense:   input,
+			})
+			if test.wantErr != "" {
+				require.ErrorIs(t, err, domainexpense.ErrInvalidItem)
+				require.EqualError(t, err, test.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, test.wantIDs, itemIDs(gotExpense.Items))
+		})
+	}
 }
 
 func TestSetItemClaimRecordsTheClaim(t *testing.T) {
