@@ -176,14 +176,11 @@ func (r *ExpenseRepositoryImpl) SetExpenseDeleted(ctx context.Context, input dom
 
 // SetItemClaim changes one line's assignees, recomputes every share from the
 // lines and records the change in one transaction that locks the expense row, so
-// two claims at once never lose each other. It reports whether it changed
-// anything: a claim the person already has, or an unclaim of one they do not,
+// two claims at once never lose each other. Expense.ApplyItemClaim decides the
+// change, so a claim the person already has, or an unclaim of one they do not,
 // writes and records nothing.
-func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, bool, error) {
-	var (
-		updated domainexpense.Expense
-		changed bool
-	)
+func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, error) {
+	var updated domainexpense.Expense
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
 		row, err := queries.LockExpenseRow(ctx, pgtypeUUID(input.ExpenseID))
@@ -203,60 +200,17 @@ func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainex
 		if lockErr != nil {
 			return lockErr
 		}
-		item, ok := locked[0].Item(input.ItemID)
-		if !ok {
-			return domainexpense.ErrExpenseItemNotFound
-		}
-		if item.HasPerson(input.PersonID) == input.Claim {
-			updated = locked[0]
-			return nil
-		}
-		if !input.Claim && domainexpense.Repeat(repeat).Active() && len(item.People) == 1 {
-			return domainexpense.ErrUnclaimedRepeat
-		}
-		if input.Claim {
-			if err := queries.CreateExpenseItemAssignee(ctx, sqlc.CreateExpenseItemAssigneeParams{
-				ItemID: pgtypeUUID(input.ItemID),
-				UserID: pgtypeUUID(input.PersonID),
-			}); err != nil {
-				return err
-			}
-		} else if err := queries.DeleteExpenseItemAssignee(ctx, sqlc.DeleteExpenseItemAssigneeParams{
-			ItemID: pgtypeUUID(input.ItemID),
-			UserID: pgtypeUUID(input.PersonID),
-		}); err != nil {
-			return err
-		}
-		claimed, claimErr := r.hydrate(ctx, queries, []expenseRecord{lockedRecord})
+		changed, claimErr := locked[0].ApplyItemClaim(input.ItemID, input.PersonID, input.Claim)
 		if claimErr != nil {
 			return claimErr
 		}
-		shares, sharesErr := claimed[0].ItemizedShares()
-		if sharesErr != nil {
-			return sharesErr
-		}
-		if err := queries.TouchExpense(ctx, sqlc.TouchExpenseParams{
-			UpdatedByUserID: pgtypeUUID(input.ActorUserID),
-			UpdatedAt:       pgtypeTimestamptz(input.UpdatedAt),
-			ID:              pgtypeUUID(input.ExpenseID),
-		}); err != nil {
-			return err
-		}
-		if err := queries.DeleteExpenseShares(ctx, pgtypeUUID(input.ExpenseID)); err != nil {
-			return err
-		}
-		for _, share := range shares {
-			if err := queries.CreateExpenseShare(ctx, sqlc.CreateExpenseShareParams{
-				ExpenseID:  pgtypeUUID(input.ExpenseID),
-				UserID:     pgtypeUUID(share.Person.ID),
-				OwedMinor:  share.OwedMinor,
-				InputValue: share.Value,
-			}); err != nil {
+		if changed {
+			if writeErr := r.writeItemClaim(ctx, queries, input, lockedRecord); writeErr != nil {
+				return writeErr
+			}
+			if err := r.record(ctx, queries, record); err != nil {
 				return err
 			}
-		}
-		if err := r.record(ctx, queries, record); err != nil {
-			return err
 		}
 		reread, rereadErr := r.getExpense(ctx, queries, domainexpense.GetInput{
 			ActorUserID:    input.ActorUserID,
@@ -267,15 +221,60 @@ func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainex
 			return rereadErr
 		}
 		updated = reread
-		changed = true
 
 		return nil
 	})
 	if txErr != nil {
-		return domainexpense.Expense{}, false, fmt.Errorf("set item claim: %w", txErr)
+		return domainexpense.Expense{}, fmt.Errorf("set item claim: %w", txErr)
 	}
 
-	return updated, changed, nil
+	return updated, nil
+}
+
+func (r *ExpenseRepositoryImpl) writeItemClaim(ctx context.Context, queries *sqlc.Queries, input domainexpense.ItemClaim, lockedRecord expenseRecord) error {
+	if input.Claim {
+		if err := queries.CreateExpenseItemAssignee(ctx, sqlc.CreateExpenseItemAssigneeParams{
+			ItemID: pgtypeUUID(input.ItemID),
+			UserID: pgtypeUUID(input.PersonID),
+		}); err != nil {
+			return err
+		}
+	} else if err := queries.DeleteExpenseItemAssignee(ctx, sqlc.DeleteExpenseItemAssigneeParams{
+		ItemID: pgtypeUUID(input.ItemID),
+		UserID: pgtypeUUID(input.PersonID),
+	}); err != nil {
+		return err
+	}
+	claimed, claimErr := r.hydrate(ctx, queries, []expenseRecord{lockedRecord})
+	if claimErr != nil {
+		return claimErr
+	}
+	shares, sharesErr := claimed[0].ItemizedShares()
+	if sharesErr != nil {
+		return sharesErr
+	}
+	if err := queries.TouchExpense(ctx, sqlc.TouchExpenseParams{
+		UpdatedByUserID: pgtypeUUID(input.ActorUserID),
+		UpdatedAt:       pgtypeTimestamptz(input.UpdatedAt),
+		ID:              pgtypeUUID(input.ExpenseID),
+	}); err != nil {
+		return err
+	}
+	if err := queries.DeleteExpenseShares(ctx, pgtypeUUID(input.ExpenseID)); err != nil {
+		return err
+	}
+	for _, share := range shares {
+		if err := queries.CreateExpenseShare(ctx, sqlc.CreateExpenseShareParams{
+			ExpenseID:  pgtypeUUID(input.ExpenseID),
+			UserID:     pgtypeUUID(share.Person.ID),
+			OwedMinor:  share.OwedMinor,
+			InputValue: share.Value,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (r *ExpenseRepositoryImpl) SetExpenseReceipt(ctx context.Context, input domainexpense.ReceiptUpdate) (domainexpense.Expense, error) {

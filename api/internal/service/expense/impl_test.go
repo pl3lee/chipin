@@ -1067,10 +1067,10 @@ func TestSetItemClaimRecordsTheClaim(t *testing.T) {
 	var gotActivity domainactivity.NewActivity
 	claimed := claimedLineExpense(wineID, sam)
 	repository.EXPECT().SetItemClaim(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, input domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, bool, error) {
+		RunAndReturn(func(_ context.Context, input domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, error) {
 			gotClaim = input
 			gotActivity = record
-			return claimed, true, nil
+			return claimed, nil
 		})
 
 	returned, err := service.SetItemClaim(context.Background(), expenseservice.ClaimItemInput{
@@ -1109,9 +1109,9 @@ func TestSetItemUnclaimRecordsTheUnclaim(t *testing.T) {
 	repository.EXPECT().SetItemClaim(mock.Anything, mock.MatchedBy(func(input domainexpense.ItemClaim) bool {
 		return !input.Claim
 	}), mock.Anything).
-		RunAndReturn(func(_ context.Context, _ domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, bool, error) {
+		RunAndReturn(func(_ context.Context, _ domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, error) {
 			gotActivity = record
-			return unclaimed, true, nil
+			return unclaimed, nil
 		})
 
 	returned, err := service.SetItemClaim(context.Background(), expenseservice.ClaimItemInput{
@@ -1128,29 +1128,6 @@ func TestSetItemUnclaimRecordsTheUnclaim(t *testing.T) {
 	require.Equal(t, domainactivity.KindItemUnclaimed, gotActivity.Kind)
 	require.Equal(t, "Wine", gotActivity.Payload.ItemName)
 	require.Equal(t, []uuid.UUID{alex.ID, sam.ID}, gotActivity.Recipients)
-}
-
-func TestSetItemClaimIsANoOpWhenThePersonAlreadyHasTheLine(t *testing.T) {
-	t.Parallel()
-
-	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
-	wineID := uuid.MustParse("0195df03-b401-7000-8000-000000008204")
-	existing := claimedLineExpense(wineID, sam)
-	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
-	repository.EXPECT().ListPeopleByIDs(mock.Anything, []uuid.UUID{sam.ID}).Return([]domainuser.User{sam}, nil)
-	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
-
-	returned, err := service.SetItemClaim(context.Background(), expenseservice.ClaimItemInput{
-		Actor:     alex,
-		ExpenseID: existing.ID,
-		ItemID:    wineID,
-		PersonID:  sam.ID,
-		Claim:     true,
-	})
-	require.NoError(t, err)
-	require.Equal(t, existing, returned)
-	repository.AssertNotCalled(t, "SetItemClaim", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestSetItemClaimRefusals(t *testing.T) {
@@ -1189,16 +1166,15 @@ func TestSetItemClaimRefusals(t *testing.T) {
 			wantErr: domainexpense.ErrExpenseNotFound,
 		},
 		{
-			name: "unclaiming the last person of a repeating line",
+			name: "an expense that is not an itemized group expense",
 			expense: func() domainexpense.Expense {
 				existing := claimedLineExpense(wineID, sam)
-				existing.Repeat = domainexpense.RepeatMonthly
+				existing.GroupID = uuid.Nil
 				return existing
 			},
-			input:       expenseservice.ClaimItemInput{ItemID: wineID, PersonID: sam.ID, Claim: false},
-			listPeople:  []domainuser.User{sam},
-			wantErr:     domainexpense.ErrUnclaimedRepeat,
-			wantMessage: "a repeating expense cannot have unclaimed lines",
+			input:       expenseservice.ClaimItemInput{ItemID: wineID, PersonID: sam.ID, Claim: true},
+			wantErr:     domainexpense.ErrClaimNotItemized,
+			wantMessage: "only lines of an itemized group expense can be claimed",
 		},
 	}
 	for _, test := range tests {

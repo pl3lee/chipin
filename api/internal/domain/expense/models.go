@@ -487,6 +487,33 @@ func (e Expense) Item(itemID uuid.UUID) (Item, bool) {
 	return Item{}, false
 }
 
+// ApplyItemClaim decides one claim change and reports whether it changes the
+// expense. It answers on a locked expense, so it sees the current repeat state
+// and the current people on the line.
+func (e Expense) ApplyItemClaim(itemID uuid.UUID, personID uuid.UUID, claim bool) (bool, error) {
+	if e.Deleted() {
+		return false, ErrExpenseDeleted
+	}
+	item, ok := e.Item(itemID)
+	if !ok {
+		return false, ErrExpenseItemNotFound
+	}
+	if item.HasPerson(personID) == claim {
+		return false, nil
+	}
+	if !claim && e.Repeat.Active() && len(item.People) == 1 {
+		return false, ErrUnclaimedRepeat
+	}
+
+	return true, nil
+}
+
+// AllowsItemClaims reports whether the expense has claimable lines: only an
+// itemized group expense does.
+func (e Expense) AllowsItemClaims() bool {
+	return e.Kind == KindExpense && e.GroupID != uuid.Nil && e.SplitMethod == domainsplit.MethodItemized
+}
+
 func personIDs(ids []uuid.UUID) []domainsplit.PersonID {
 	out := make([]domainsplit.PersonID, 0, len(ids))
 	for _, id := range ids {

@@ -571,6 +571,8 @@ lines is read from its items. Rules:
 - `DELETE /v1/expenses/{id}/items/{item_id}/claims/{person_id}` → `Expense`. Removes the person
   from the line; when nobody is left the line is unclaimed again. Removing a person who is not on
   the line changes nothing and records nothing.
+- Only lines of an itemized group expense can be claimed: a direct or non-itemized expense →
+  422 `"only lines of an itemized group expense can be claimed"`.
 - A missing expense, an expense I cannot see, a payment, a conversion or an item that is not on
   that expense → 404. A deleted expense answers as `PUT` does for a deleted expense.
 - Each claim change runs in one transaction that locks the expense row

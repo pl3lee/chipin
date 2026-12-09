@@ -755,7 +755,7 @@ func TestClaimItemRoute(t *testing.T) {
 
 	var body expensetransport.Expense
 	path := "/v1/expenses/" + uid(1).String() + "/items/" + uid(3).String() + "/claims"
-	resp := apitest.DoJSON(t, handler, http.MethodPost, path, map[string]any{"person_id": sam.ID.String()}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	resp := apitest.DoJSON(t, handler, http.MethodPost, path, expensesapi.ClaimItemRequestBody{PersonID: sam.ID.String()}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Empty(t, cmp.Diff(expectedExpenseBody(), body))
 }
@@ -795,7 +795,7 @@ func TestClaimItemRouteRefusesUnknownItem(t *testing.T) {
 
 	var body sharedapi.ErrorModel
 	path := "/v1/expenses/" + uid(1).String() + "/items/" + uid(9).String() + "/claims"
-	resp := apitest.DoJSON(t, handler, http.MethodPost, path, map[string]any{}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	resp := apitest.DoJSON(t, handler, http.MethodPost, path, expensesapi.ClaimItemRequestBody{}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusNotFound,

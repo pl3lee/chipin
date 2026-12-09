@@ -21,6 +21,7 @@ var (
 	ErrExpenseItemNotFound = errors.New("expense item not found")
 	ErrUnclaimedRepeat     = errors.New("a repeating expense cannot have unclaimed lines")
 	ErrClaimDeletedPerson  = errors.New("a deleted person cannot take part in an expense")
+	ErrClaimNotItemized    = errors.New("only lines of an itemized group expense can be claimed")
 	ErrInvalidPerson       = errors.New("person")
 	ErrPersonNotFound      = errors.New("person not found")
 	ErrGroupNotFound       = errors.New("group not found")

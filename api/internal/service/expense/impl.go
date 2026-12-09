@@ -544,8 +544,8 @@ func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemIn
 	if existing.IsPayment() || existing.IsConversion() {
 		return domainexpense.Expense{}, domainexpense.ErrExpenseNotFound
 	}
-	if existing.Deleted() {
-		return domainexpense.Expense{}, domainexpense.ErrExpenseDeleted
+	if !existing.AllowsItemClaims() {
+		return domainexpense.Expense{}, domainexpense.ErrClaimNotItemized
 	}
 	item, ok := existing.Item(input.ItemID)
 	if !ok {
@@ -569,12 +569,6 @@ func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemIn
 	if !slices.Contains(members, subjectID) {
 		return domainexpense.Expense{}, &domainexpense.PersonNotInGroupError{PersonName: subject.Name}
 	}
-	if item.HasPerson(subjectID) == input.Claim {
-		return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, existing), nil
-	}
-	if !input.Claim && existing.Repeat.Active() && len(item.People) == 1 {
-		return domainexpense.Expense{}, domainexpense.ErrUnclaimedRepeat
-	}
 	kind := domainactivity.KindItemClaimed
 	if !input.Claim {
 		kind = domainactivity.KindItemUnclaimed
@@ -591,7 +585,7 @@ func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemIn
 	record.Payload.ItemName = item.Name
 	record.Payload.TotalMinor = &lineMinor
 	record.Payload.SubjectPersonID = &subjectID
-	claimed, _, err := s.repository.SetItemClaim(ctx, domainexpense.ItemClaim{
+	claimed, err := s.repository.SetItemClaim(ctx, domainexpense.ItemClaim{
 		ActorUserID: input.Actor.ID,
 		ExpenseID:   existing.ID,
 		ItemID:      item.ID,

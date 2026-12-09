@@ -808,7 +808,7 @@ func (_c *ExpenseRepositoryMock_SetExpenseReceipt_Call) RunAndReturn(run func(ct
 }
 
 // SetItemClaim provides a mock function for the type ExpenseRepositoryMock
-func (_mock *ExpenseRepositoryMock) SetItemClaim(ctx context.Context, input expense.ItemClaim, record activity.NewActivity) (expense.Expense, bool, error) {
+func (_mock *ExpenseRepositoryMock) SetItemClaim(ctx context.Context, input expense.ItemClaim, record activity.NewActivity) (expense.Expense, error) {
 	ret := _mock.Called(ctx, input, record)
 
 	if len(ret) == 0 {
@@ -816,9 +816,8 @@ func (_mock *ExpenseRepositoryMock) SetItemClaim(ctx context.Context, input expe
 	}
 
 	var r0 expense.Expense
-	var r1 bool
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.ItemClaim, activity.NewActivity) (expense.Expense, bool, error)); ok {
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.ItemClaim, activity.NewActivity) (expense.Expense, error)); ok {
 		return returnFunc(ctx, input, record)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.ItemClaim, activity.NewActivity) expense.Expense); ok {
@@ -826,17 +825,12 @@ func (_mock *ExpenseRepositoryMock) SetItemClaim(ctx context.Context, input expe
 	} else {
 		r0 = ret.Get(0).(expense.Expense)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, expense.ItemClaim, activity.NewActivity) bool); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, expense.ItemClaim, activity.NewActivity) error); ok {
 		r1 = returnFunc(ctx, input, record)
 	} else {
-		r1 = ret.Get(1).(bool)
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, expense.ItemClaim, activity.NewActivity) error); ok {
-		r2 = returnFunc(ctx, input, record)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // ExpenseRepositoryMock_SetItemClaim_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetItemClaim'
@@ -875,12 +869,12 @@ func (_c *ExpenseRepositoryMock_SetItemClaim_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *ExpenseRepositoryMock_SetItemClaim_Call) Return(expense1 expense.Expense, b bool, err error) *ExpenseRepositoryMock_SetItemClaim_Call {
-	_c.Call.Return(expense1, b, err)
+func (_c *ExpenseRepositoryMock_SetItemClaim_Call) Return(expense1 expense.Expense, err error) *ExpenseRepositoryMock_SetItemClaim_Call {
+	_c.Call.Return(expense1, err)
 	return _c
 }
 
-func (_c *ExpenseRepositoryMock_SetItemClaim_Call) RunAndReturn(run func(ctx context.Context, input expense.ItemClaim, record activity.NewActivity) (expense.Expense, bool, error)) *ExpenseRepositoryMock_SetItemClaim_Call {
+func (_c *ExpenseRepositoryMock_SetItemClaim_Call) RunAndReturn(run func(ctx context.Context, input expense.ItemClaim, record activity.NewActivity) (expense.Expense, error)) *ExpenseRepositoryMock_SetItemClaim_Call {
 	_c.Call.Return(run)
 	return _c
 }

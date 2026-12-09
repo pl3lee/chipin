@@ -15,6 +15,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	activityapi "github.com/pl3lee/chipin/api/internal/api/activity"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
+	expensesapi "github.com/pl3lee/chipin/api/internal/api/expenses"
 	expensetransport "github.com/pl3lee/chipin/api/internal/api/expensetransport"
 	groupsapi "github.com/pl3lee/chipin/api/internal/api/groups"
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
@@ -41,7 +42,7 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 
 	claimsPath := "/v1/expenses/" + created.ID + "/items/" + wineID + "/claims"
 	var claimed expensetransport.Expense
-	resp := alex.RequestJSON(t, http.MethodPost, claimsPath, map[string]any{"person_id": sam.UserID}, &claimed)
+	resp := alex.RequestJSON(t, http.MethodPost, claimsPath, expensesapi.ClaimItemRequestBody{PersonID: sam.UserID}, &claimed)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
 	want := created
@@ -52,6 +53,13 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 	want.UpdatedAt = claimed.UpdatedAt
 	if diff := cmp.Diff(want, claimed); diff != "" {
 		t.Errorf("claimed expense mismatch (-want +got):\n%s", diff)
+	}
+
+	var repeated expensetransport.Expense
+	resp = alex.RequestJSON(t, http.MethodPost, claimsPath, expensesapi.ClaimItemRequestBody{PersonID: sam.UserID}, &repeated)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if diff := cmp.Diff(claimed, repeated); diff != "" {
+		t.Errorf("a repeated claim changed the expense (-want +got):\n%s", diff)
 	}
 
 	var unclaimed expensetransport.Expense
@@ -135,20 +143,22 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 	var reread expensetransport.Expense
 	resp = alex.RequestJSON(t, http.MethodGet, "/v1/expenses/"+created.ID, nil, &reread)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	if diff := cmp.Diff([]string{sam.UserID}, linePeople(t, reread, "Wine")); diff != "" {
-		t.Errorf("wine people mismatch (-want +got):\n%s", diff)
-	}
-	if diff := cmp.Diff([]string{grandmaID}, linePeople(t, reread, "Dessert")); diff != "" {
-		t.Errorf("dessert people mismatch (-want +got):\n%s", diff)
-	}
-	var owed int64
-	for _, share := range reread.Shares {
-		owed += share.OwedMinor
-	}
-	require.Equal(t, reread.TotalMinor, owed)
-
+	samPerson = memberPerson(t, group, "Sam Chen")
 	grandmaPerson := memberPerson(t, group, "Grandma")
 	require.True(t, grandmaPerson.IsPlaceholder)
+	wantReread := updated
+	wantReread.Items = withLinePeople(updated.Items, "Wine", []string{sam.UserID})
+	wantReread.Items = withLinePeople(wantReread.Items, "Dessert", []string{grandmaID})
+	wantReread.Shares = []expensetransport.Share{
+		{Person: samPerson, OwedMinor: 4065},
+		{Person: grandmaPerson, OwedMinor: 1355},
+	}
+	wantReread.MyEffectMinor = 5420
+	wantReread.UpdatedAt = reread.UpdatedAt
+	if diff := cmp.Diff(wantReread, reread); diff != "" {
+		t.Errorf("claimed expense mismatch (-want +got):\n%s", diff)
+	}
+
 	dessertMinor := int64(1200)
 	claimedHistory := fetchHistory(t, alex, created.ID)
 	dessertActivity := historyActivity(t, claimedHistory, "item_claimed", "Dessert")
@@ -227,22 +237,34 @@ func TestConcurrentUnclaimsOfARepeatingLine(t *testing.T) {
 	var reread expensetransport.Expense
 	resp = alex.RequestJSON(t, http.MethodGet, "/v1/expenses/"+created.ID, nil, &reread)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	people := linePeople(t, reread, "Wine")
-	require.Len(t, people, 1)
-	require.Contains(t, []string{sam.UserID, grandmaID}, people[0])
+	samPerson := memberPerson(t, group, "Sam Chen")
+	grandmaPerson := memberPerson(t, group, "Grandma")
+	wantRemaining := []string{sam.UserID}
+	left := samPerson
+	if people := linePeople(t, reread, "Wine"); len(people) == 1 && people[0] == grandmaID {
+		wantRemaining = []string{grandmaID}
+		left = grandmaPerson
+	}
+	want := created
+	want.Items = withLinePeople(created.Items, "Wine", wantRemaining)
+	want.Shares = []expensetransport.Share{{Person: left, OwedMinor: 1200}}
+	want.UpdatedAt = reread.UpdatedAt
+	if diff := cmp.Diff(want, reread); diff != "" {
+		t.Errorf("unclaimed expense mismatch (-want +got):\n%s", diff)
+	}
 }
 
 func createHomeGroup(t *testing.T, client *apitest.Client, samID string) groupsapi.GroupBody {
 	t.Helper()
 
 	var group groupsapi.GroupBody
-	resp := client.RequestJSON(t, http.MethodPost, "/v1/groups", map[string]any{
-		"name":             "Home",
-		"kind":             "home",
-		"default_currency": "USD",
-		"members": []map[string]any{
-			{"person_id": samID},
-			{"name": "Grandma"},
+	resp := client.RequestJSON(t, http.MethodPost, "/v1/groups", groupsapi.CreateGroupRequestBody{
+		Name:            "Home",
+		Kind:            "home",
+		DefaultCurrency: "USD",
+		Members: []groupsapi.MemberRequestBody{
+			{PersonID: &samID},
+			{Name: "Grandma"},
 		},
 	}, &group)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
@@ -446,7 +468,7 @@ func claimStatuses(responses []claimResponse) []int {
 func sendClaim(method string, url string, token string, personID string) claimResponse {
 	var body io.Reader
 	if method != http.MethodDelete {
-		payload, err := json.Marshal(map[string]any{"person_id": personID})
+		payload, err := json.Marshal(expensesapi.ClaimItemRequestBody{PersonID: personID})
 		if err != nil {
 			return claimResponse{err: err}
 		}
