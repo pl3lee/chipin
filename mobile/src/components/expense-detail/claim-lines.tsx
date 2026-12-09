@@ -25,6 +25,7 @@ const CHECK_SIZE = 22
 const FACE_SIZE = 22
 const FACE_OVERLAP = -7
 const FACES_SHOWN = 4
+const CAPTION_LINE_HEIGHT = 16
 
 export type { ClaimablePerson }
 
@@ -64,11 +65,6 @@ export function ClaimLines({
 
   return (
     <DetailSection title="Items">
-      {notice ? (
-        <AppText tone="muted" variant="caption">
-          {notice}
-        </AppText>
-      ) : null}
       <View style={{ gap: 2 }}>
         {(expense.items ?? []).map((item) => (
           <ClaimLine
@@ -85,6 +81,11 @@ export function ClaimLines({
         ))}
         <ItemsExtrasLine expense={expense} />
       </View>
+      {notice ? (
+        <AppText tone="muted" variant="caption">
+          {notice}
+        </AppText>
+      ) : null}
     </DetailSection>
   )
 }
@@ -109,6 +110,11 @@ function ClaimLine({
   pending: boolean
 }) {
   const { colors } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const slotHeight = Math.max(
+    FACE_SIZE,
+    Math.ceil(CAPTION_LINE_HEIGHT * fontScale)
+  )
   const assignees = linePeople(item)
   const hidden = Math.max(assignees.length - FACES_SHOWN, 0)
   const spoken = [
@@ -157,11 +163,23 @@ function ClaimLine({
       <View style={{ flex: 1, gap: 3 }}>
         <AppText variant="small">{item.name}</AppText>
         {assignees.length === 0 ? (
-          <AppText tone="muted" variant="caption">
-            Unclaimed
-          </AppText>
+          <View style={{ height: slotHeight, justifyContent: "center" }}>
+            <AppText
+              style={{ lineHeight: CAPTION_LINE_HEIGHT }}
+              tone="muted"
+              variant="caption"
+            >
+              Unclaimed
+            </AppText>
+          </View>
         ) : (
-          <View style={{ alignItems: "center", flexDirection: "row" }}>
+          <View
+            style={{
+              alignItems: "center",
+              flexDirection: "row",
+              height: slotHeight,
+            }}
+          >
             {assignees.slice(0, FACES_SHOWN).map((personId, index) => {
               const person = people.find(
                 (candidate) => candidate.id === personId

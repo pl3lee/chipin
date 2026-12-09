@@ -413,26 +413,26 @@ export default function ExpenseDetailScreen() {
                 viaAgent={createdViaAgent(activities)}
               />
               <PayersSection expense={expense} meId={meId} />
+              {showsClaimLines(expense) ? (
+                <ClaimLines
+                  expense={expense}
+                  meId={meId}
+                  onLongPress={(item) => setClaimSheetItemId(item.id)}
+                  onToggle={(item) =>
+                    void setClaim(
+                      item,
+                      meId,
+                      !(item.person_ids ?? []).includes(meId)
+                    )
+                  }
+                  people={claimPeople}
+                  pendingItemId={pendingClaimItemId}
+                />
+              ) : null}
               <SharesSection expense={expense} meId={meId} />
-              {expense.split_method === "itemized" ? (
-                showsClaimLines(expense) ? (
-                  <ClaimLines
-                    expense={expense}
-                    meId={meId}
-                    onLongPress={(item) => setClaimSheetItemId(item.id)}
-                    onToggle={(item) =>
-                      void setClaim(
-                        item,
-                        meId,
-                        !(item.person_ids ?? []).includes(meId)
-                      )
-                    }
-                    people={claimPeople}
-                    pendingItemId={pendingClaimItemId}
-                  />
-                ) : (
-                  <ItemsSection expense={expense} meId={meId} />
-                )
+              {expense.split_method === "itemized" &&
+              !showsClaimLines(expense) ? (
+                <ItemsSection expense={expense} meId={meId} />
               ) : null}
               {expense.notes.trim() !== "" ? (
                 <DetailSection title="Notes">

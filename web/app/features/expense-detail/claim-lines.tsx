@@ -76,9 +76,6 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
   return (
     <section className="space-y-2">
       <h3 className="font-medium text-sm">Items</h3>
-      {summary ? (
-        <p className="text-muted-foreground text-xs">{summary}</p>
-      ) : null}
       <ul className="space-y-1.5">
         {items.map((item) => (
           <ClaimLine
@@ -103,6 +100,9 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
           />
         ))}
       </ul>
+      {summary ? (
+        <p className="text-muted-foreground text-xs">{summary}</p>
+      ) : null}
       {expense.extras_minor > 0 ? (
         <div className="flex items-center justify-between border-border border-t pt-2 text-sm">
           <span className="text-muted-foreground">Tax, tip &amp; fees</span>
@@ -154,7 +154,7 @@ function ClaimLine({
   const busy = pending !== null
 
   return (
-    <li className="flex items-center gap-2 text-sm">
+    <li className="flex min-h-6 items-center gap-2 text-sm">
       {readOnly ? null : (
         <Checkbox
           aria-label="I had this"
@@ -171,13 +171,13 @@ function ClaimLine({
         className="shrink-0 text-foreground"
         currency={currency}
       />
-      {claimants.length === 0 ? (
-        <span className="shrink-0 text-muted-foreground text-xs">
-          Unclaimed
-        </span>
-      ) : (
-        <AvatarStack className="shrink-0" people={claimants} size="sm" />
-      )}
+      <span className="flex w-24 shrink-0 justify-end">
+        {claimants.length === 0 ? (
+          <span className="text-muted-foreground text-xs">Unclaimed</span>
+        ) : (
+          <AvatarStack people={claimants} size="sm" />
+        )}
+      </span>
       {readOnly ? null : (
         <DropdownMenu>
           <DropdownMenuTrigger

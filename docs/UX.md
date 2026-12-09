@@ -254,20 +254,23 @@ under the search field. Export CSV lives in a `⋯` menu next to Filters.
 ### Expense detail (sheet, URL `?expense=<id>` on any app page)
 
 Right-side sheet (full screen on mobile): category icon, description, total, date, group,
-"Added by Sam on Nov 20 · edited by Alex", payers and each person's share with method shown
-("split by percent"), itemized lines with assignees, notes, receipt preview (image inline, PDF
+"Added by Sam on Nov 20 · edited by Alex" (one line, cut with an ellipsis), payers and each
+person's share with method shown ("split by percent"), itemized lines with assignees (above the
+shares while they are a claim checklist), notes, receipt preview (image inline, PDF
 link), recurrence ("repeats monthly, next on Dec 20 · Stop"), comments thread with composer,
 history timeline (from `/history`), actions Edit, Delete (with undo toast that calls restore),
 Duplicate.
 
 **Claim lines** (itemized group expense). The lines section reads as a checklist, each row: the
 line name, its amount in mono, and the people on it as small avatars, or a muted "Unclaimed".
+A claim does not move the rows under a thumb: the checklist sits above the shares, each row
+keeps one height whether it shows avatars or "Unclaimed", and the notice sits under the rows.
 - My own toggle on each row: a checkbox labelled "I had this" (web) / the whole row is the tap
   target with a check at the left (mobile, light haptic on toggle). It claims or unclaims the line
   for me at once, optimistically, and rolls back with a toast on failure.
 - "Claim for…" in a row's `⋯` menu (web) or on long-press (mobile, opens a people sheet) claims
   or unclaims for another member, such as a placeholder.
-- Above the lines, while any line is unclaimed: "4 of 11 lines unclaimed · they count toward
+- Under the lines, while any line is unclaimed: "4 of 11 lines unclaimed · they count toward
   Sam until claimed" (Sam = the payer; "you" when I paid; "the payers" with several).
 - Under the lines, sticky on mobile: "Your share so far **$24.10** incl. tax and tip", my owed
   share from the expense's `shares`. It updates from each claim's response.
