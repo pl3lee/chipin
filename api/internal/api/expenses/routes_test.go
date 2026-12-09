@@ -736,3 +736,71 @@ func TestGetDeletedExpenseReceipt(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []byte("png-bytes"), data)
 }
+
+func TestClaimItemRoute(t *testing.T) {
+	t.Parallel()
+
+	authService := sharedapi.NewAuthServiceMock(t)
+	service := expensesapi.NewExpenseServiceMock(t)
+	expectAuthenticated(authService, alex)
+	service.EXPECT().SetItemClaim(mock.Anything, expenseservice.ClaimItemInput{
+		Actor:     alex,
+		ExpenseID: uid(1),
+		ItemID:    uid(3),
+		PersonID:  sam.ID,
+		Claim:     true,
+	}).Return(sampleExpense(), nil)
+
+	handler := newHandler(t, service, authService)
+
+	var body expensetransport.Expense
+	path := "/v1/expenses/" + uid(1).String() + "/items/" + uid(3).String() + "/claims"
+	resp := apitest.DoJSON(t, handler, http.MethodPost, path, expensesapi.ClaimItemRequestBody{PersonID: sam.ID.String()}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Empty(t, cmp.Diff(expectedExpenseBody(), body))
+}
+
+func TestUnclaimItemRoute(t *testing.T) {
+	t.Parallel()
+
+	authService := sharedapi.NewAuthServiceMock(t)
+	service := expensesapi.NewExpenseServiceMock(t)
+	expectAuthenticated(authService, alex)
+	service.EXPECT().SetItemClaim(mock.Anything, expenseservice.ClaimItemInput{
+		Actor:     alex,
+		ExpenseID: uid(1),
+		ItemID:    uid(3),
+		PersonID:  sam.ID,
+		Claim:     false,
+	}).Return(sampleExpense(), nil)
+
+	handler := newHandler(t, service, authService)
+
+	var body expensetransport.Expense
+	path := "/v1/expenses/" + uid(1).String() + "/items/" + uid(3).String() + "/claims/" + sam.ID.String()
+	resp := apitest.DoJSON(t, handler, http.MethodDelete, path, nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Empty(t, cmp.Diff(expectedExpenseBody(), body))
+}
+
+func TestClaimItemRouteRefusesUnknownItem(t *testing.T) {
+	t.Parallel()
+
+	authService := sharedapi.NewAuthServiceMock(t)
+	service := expensesapi.NewExpenseServiceMock(t)
+	expectAuthenticated(authService, alex)
+	service.EXPECT().SetItemClaim(mock.Anything, mock.Anything).Return(domainexpense.Expense{}, domainexpense.ErrExpenseItemNotFound)
+
+	handler := newHandler(t, service, authService)
+
+	var body sharedapi.ErrorModel
+	path := "/v1/expenses/" + uid(1).String() + "/items/" + uid(9).String() + "/claims"
+	resp := apitest.DoJSON(t, handler, http.MethodPost, path, expensesapi.ClaimItemRequestBody{}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusNotFound,
+		Title:  "Not Found",
+		Detail: "item not found",
+		Key:    sharedapi.ErrorKeyNotFound,
+	}, body))
+}

@@ -368,6 +368,69 @@ func TestListActivity(t *testing.T) {
 	}
 }
 
+func TestActivityPhrase(t *testing.T) {
+	t.Parallel()
+
+	alex := PersonView{ID: testActorID.String(), Name: "Alex Rivera"}
+	grandma := PersonView{ID: "019d37b7-0002-7aaa-8aaa-0000000000a1", Name: "Grandma", IsPlaceholder: true}
+
+	tests := []struct {
+		name string
+		item ActivityView
+		want string
+	}{
+		{
+			name: "an expense names its description",
+			item: ActivityView{
+				Kind:      "expense_created",
+				Actor:     &alex,
+				Payload:   ActivityPayloadView{ExpenseDescription: "Dinner", Total: "48.00", Currency: "EUR"},
+				GroupName: "Lisbon trip",
+			},
+			want: "expense_created by Alex Rivera \"Dinner\" 48.00 EUR in Lisbon trip",
+		},
+		{
+			name: "a claim names the line and the person who has it",
+			item: ActivityView{
+				Kind:      "item_claimed",
+				Actor:     &alex,
+				Payload:   ActivityPayloadView{ItemName: "Pasta", Total: "24.00", Currency: "EUR", SubjectPerson: &grandma},
+				GroupName: "Lisbon trip",
+			},
+			want: "item_claimed by Alex Rivera \"Pasta\" 24.00 EUR for Grandma in Lisbon trip",
+		},
+		{
+			name: "a claim for the actor repeats no name",
+			item: ActivityView{
+				Kind:      "item_claimed",
+				Actor:     &alex,
+				Payload:   ActivityPayloadView{ItemName: "Pasta", Total: "24.00", Currency: "EUR", SubjectPerson: &alex},
+				GroupName: "Lisbon trip",
+			},
+			want: "item_claimed by Alex Rivera \"Pasta\" 24.00 EUR in Lisbon trip",
+		},
+		{
+			name: "an unclaim names the line and the person who lost it",
+			item: ActivityView{
+				Kind:      "item_unclaimed",
+				Actor:     &alex,
+				Payload:   ActivityPayloadView{ItemName: "Wine", Total: "12.00", Currency: "EUR", SubjectPerson: &grandma},
+				GroupName: "Lisbon trip",
+			},
+			want: "item_unclaimed by Alex Rivera \"Wine\" 12.00 EUR for Grandma in Lisbon trip",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			if diff := cmp.Diff(test.want, activityPhrase(test.item)); diff != "" {
+				t.Errorf("phrase mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestListCategories(t *testing.T) {
 	t.Parallel()
 

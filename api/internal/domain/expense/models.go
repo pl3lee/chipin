@@ -125,6 +125,16 @@ type Item struct {
 	People      []domainuser.User
 }
 
+func (i Item) HasPerson(personID uuid.UUID) bool {
+	for _, person := range i.People {
+		if person.ID == personID {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Converted is an expense total, my share of it and my effect on it in the
 // viewer's default currency, converted at the quote date the FX gateway
 // returned.
@@ -222,9 +232,22 @@ type Participant struct {
 }
 
 type ItemInput struct {
+	// ID names a line of the expense an update replaces; an empty ID asks for a
+	// new one, and create and preview ignore it.
+	ID          uuid.UUID
 	Name        string
 	AmountMinor int64
 	PersonIDs   []uuid.UUID
+}
+
+// ItemClaim is one claim or unclaim of a line of an itemized expense.
+type ItemClaim struct {
+	ActorUserID uuid.UUID
+	ExpenseID   uuid.UUID
+	ItemID      uuid.UUID
+	PersonID    uuid.UUID
+	Claim       bool
+	UpdatedAt   time.Time
 }
 
 type SplitInput struct {
@@ -292,6 +315,9 @@ func (i Input) Validated() (Input, error) {
 	if i.Kind == KindPayment && i.Repeat.Active() {
 		return Input{}, ErrPaymentRepeat
 	}
+	if i.Repeat.Active() && hasUnclaimedItem(i.Split.Items) {
+		return Input{}, ErrUnclaimedRepeat
+	}
 	if len(i.Payers) == 0 {
 		return Input{}, fmt.Errorf("%w are required", ErrInvalidPayers)
 	}
@@ -329,6 +355,7 @@ func normalizeItems(items []ItemInput) []ItemInput {
 	out := make([]ItemInput, 0, len(items))
 	for _, item := range items {
 		out = append(out, ItemInput{
+			ID:          item.ID,
 			Name:        strings.TrimSpace(item.Name),
 			AmountMinor: item.AmountMinor,
 			PersonIDs:   append([]uuid.UUID(nil), item.PersonIDs...),
@@ -338,15 +365,33 @@ func normalizeItems(items []ItemInput) []ItemInput {
 	return out
 }
 
+func hasUnclaimedItem(items []ItemInput) bool {
+	for _, item := range items {
+		if len(item.PersonIDs) == 0 {
+			return true
+		}
+	}
+
+	return false
+}
+
+// AllowsUnclaimed reports whether a line may be saved with nobody on it: only a
+// group expense that does not repeat, so its payers carry the line until a
+// member claims it.
+func (i Input) AllowsUnclaimed() bool {
+	return i.Kind == KindExpense && i.GroupID != uuid.Nil && !i.Repeat.Active()
+}
+
 func (i Input) ComputedShares() ([]Share, error) {
 	splitInput := domainsplit.Input{
-		Currency:     i.Currency,
-		Total:        i.TotalMinor,
-		Method:       i.Split.Method,
-		ExtrasMinor:  i.Split.ExtrasMinor,
-		Participants: make([]domainsplit.Participant, 0, len(i.Split.Participants)),
-		Items:        make([]domainsplit.Item, 0, len(i.Split.Items)),
-		Payers:       make([]domainsplit.Payer, 0, len(i.Payers)),
+		Currency:       i.Currency,
+		Total:          i.TotalMinor,
+		Method:         i.Split.Method,
+		AllowUnclaimed: i.AllowsUnclaimed(),
+		ExtrasMinor:    i.Split.ExtrasMinor,
+		Participants:   make([]domainsplit.Participant, 0, len(i.Split.Participants)),
+		Items:          make([]domainsplit.Item, 0, len(i.Split.Items)),
+		Payers:         make([]domainsplit.Payer, 0, len(i.Payers)),
 	}
 	values := make(map[uuid.UUID]string, len(i.Split.Participants))
 	for _, participant := range i.Split.Participants {
@@ -391,6 +436,82 @@ func (i Input) ComputedShares() ([]Share, error) {
 	}
 
 	return shares, nil
+}
+
+// ItemizedShares recomputes an itemized expense's shares from its payers and
+// lines, which is how a claim change keeps every share equal to the lines.
+func (e Expense) ItemizedShares() ([]Share, error) {
+	return Input{
+		Kind:        e.Kind,
+		GroupID:     e.GroupID,
+		Description: e.Description,
+		Category:    e.Category,
+		Currency:    e.Currency,
+		TotalMinor:  e.TotalMinor,
+		Date:        e.Date,
+		Payers:      e.Payers,
+		Repeat:      e.Repeat,
+		Split: SplitInput{
+			Method:      e.SplitMethod,
+			Items:       itemInputs(e.Items),
+			ExtrasMinor: e.ExtrasMinor,
+		},
+	}.ComputedShares()
+}
+
+func itemInputs(items []Item) []ItemInput {
+	out := make([]ItemInput, 0, len(items))
+	for _, item := range items {
+		personIDs := make([]uuid.UUID, 0, len(item.People))
+		for _, person := range item.People {
+			personIDs = append(personIDs, person.ID)
+		}
+		out = append(out, ItemInput{
+			ID:          item.ID,
+			Name:        item.Name,
+			AmountMinor: item.AmountMinor,
+			PersonIDs:   personIDs,
+		})
+	}
+
+	return out
+}
+
+func (e Expense) Item(itemID uuid.UUID) (Item, bool) {
+	for _, item := range e.Items {
+		if item.ID == itemID {
+			return item, true
+		}
+	}
+
+	return Item{}, false
+}
+
+// ApplyItemClaim decides one claim change and reports whether it changes the
+// expense. It answers on a locked expense, so it sees the current repeat state
+// and the current people on the line.
+func (e Expense) ApplyItemClaim(itemID uuid.UUID, personID uuid.UUID, claim bool) (bool, error) {
+	if e.Deleted() {
+		return false, ErrExpenseDeleted
+	}
+	item, ok := e.Item(itemID)
+	if !ok {
+		return false, ErrExpenseItemNotFound
+	}
+	if item.HasPerson(personID) == claim {
+		return false, nil
+	}
+	if !claim && e.Repeat.Active() && len(item.People) == 1 {
+		return false, ErrUnclaimedRepeat
+	}
+
+	return true, nil
+}
+
+// AllowsItemClaims reports whether the expense has claimable lines: only an
+// itemized group expense does.
+func (e Expense) AllowsItemClaims() bool {
+	return e.Kind == KindExpense && e.GroupID != uuid.Nil && e.SplitMethod == domainsplit.MethodItemized
 }
 
 func personIDs(ids []uuid.UUID) []domainsplit.PersonID {

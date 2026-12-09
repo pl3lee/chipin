@@ -31,6 +31,7 @@ import type {
   AppleSignInMethodConnectRequestBody,
   AuthorizationRequestResponseBody,
   BalancesResponseBody,
+  ClaimItemRequestBody,
   CommentBody,
   CommentRequestBody,
   ConversionResponseBody,
@@ -3140,6 +3141,194 @@ export function useGetV1ExpensesByExpenseIdHistory<TData = Awaited<ReturnType<ty
 
 
 
+/**
+ * @summary Post v1 expenses by expense ID items by item ID claims
+ */
+export type postV1ExpensesByExpenseIdItemsByItemIdClaimsResponse200 = {
+  data: Expense
+  status: 200
+}
+
+export type postV1ExpensesByExpenseIdItemsByItemIdClaimsResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type postV1ExpensesByExpenseIdItemsByItemIdClaimsResponseSuccess = (postV1ExpensesByExpenseIdItemsByItemIdClaimsResponse200) & {
+  headers: Headers;
+};
+export type postV1ExpensesByExpenseIdItemsByItemIdClaimsResponseError = (postV1ExpensesByExpenseIdItemsByItemIdClaimsResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1ExpensesByExpenseIdItemsByItemIdClaimsResponse = (postV1ExpensesByExpenseIdItemsByItemIdClaimsResponseSuccess | postV1ExpensesByExpenseIdItemsByItemIdClaimsResponseError)
+
+export const getPostV1ExpensesByExpenseIdItemsByItemIdClaimsUrl = (expenseId: string,
+    itemId: string,) => {
+
+
+  
+
+  return `/v1/expenses/${expenseId}/items/${itemId}/claims`
+}
+
+export const postV1ExpensesByExpenseIdItemsByItemIdClaims = async (expenseId: string,
+    itemId: string,
+    claimItemRequestBody: NonReadonly<ClaimItemRequestBody>, options?: RequestInit): Promise<postV1ExpensesByExpenseIdItemsByItemIdClaimsResponse> => {
+  
+  return customFetch<postV1ExpensesByExpenseIdItemsByItemIdClaimsResponse>(getPostV1ExpensesByExpenseIdItemsByItemIdClaimsUrl(expenseId,itemId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      claimItemRequestBody,)
+  }
+);}
+
+
+
+
+export const getPostV1ExpensesByExpenseIdItemsByItemIdClaimsMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemsByItemIdClaims>>, TError,{expenseId: string;itemId: string;data: BodyType<NonReadonly<ClaimItemRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemsByItemIdClaims>>, TError,{expenseId: string;itemId: string;data: BodyType<NonReadonly<ClaimItemRequestBody>>}, TContext> => {
+
+const mutationKey = ['postV1ExpensesByExpenseIdItemsByItemIdClaims'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemsByItemIdClaims>>, {expenseId: string;itemId: string;data: BodyType<NonReadonly<ClaimItemRequestBody>>}> = (props) => {
+          const {expenseId,itemId,data} = props ?? {};
+
+          return  postV1ExpensesByExpenseIdItemsByItemIdClaims(expenseId,itemId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1ExpensesByExpenseIdItemsByItemIdClaimsMutationResult = NonNullable<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemsByItemIdClaims>>>
+    export type PostV1ExpensesByExpenseIdItemsByItemIdClaimsMutationBody = BodyType<NonReadonly<ClaimItemRequestBody>>
+    export type PostV1ExpensesByExpenseIdItemsByItemIdClaimsMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 expenses by expense ID items by item ID claims
+ */
+export const usePostV1ExpensesByExpenseIdItemsByItemIdClaims = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemsByItemIdClaims>>, TError,{expenseId: string;itemId: string;data: BodyType<NonReadonly<ClaimItemRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemsByItemIdClaims>>,
+        TError,
+        {expenseId: string;itemId: string;data: BodyType<NonReadonly<ClaimItemRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1ExpensesByExpenseIdItemsByItemIdClaimsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Delete v1 expenses by expense ID items by item ID claims by person ID
+ */
+export type deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponse200 = {
+  data: Expense
+  status: 200
+}
+
+export type deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponseSuccess = (deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponse200) & {
+  headers: Headers;
+};
+export type deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponseError = (deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponse = (deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponseSuccess | deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponseError)
+
+export const getDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdUrl = (expenseId: string,
+    itemId: string,
+    personId: string,) => {
+
+
+  
+
+  return `/v1/expenses/${expenseId}/items/${itemId}/claims/${personId}`
+}
+
+export const deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId = async (expenseId: string,
+    itemId: string,
+    personId: string, options?: RequestInit): Promise<deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponse> => {
+  
+  return customFetch<deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdResponse>(getDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdUrl(expenseId,itemId,personId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId>>, TError,{expenseId: string;itemId: string;personId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId>>, TError,{expenseId: string;itemId: string;personId: string}, TContext> => {
+
+const mutationKey = ['deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId>>, {expenseId: string;itemId: string;personId: string}> = (props) => {
+          const {expenseId,itemId,personId} = props ?? {};
+
+          return  deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId(expenseId,itemId,personId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId>>>
+    
+    export type DeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Delete v1 expenses by expense ID items by item ID claims by person ID
+ */
+export const useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId>>, TError,{expenseId: string;itemId: string;personId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId>>,
+        TError,
+        {expenseId: string;itemId: string;personId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonIdMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
 /**
  * @summary Delete v1 expenses by expense ID receipt
  */

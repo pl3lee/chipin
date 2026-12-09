@@ -174,6 +174,109 @@ func (r *ExpenseRepositoryImpl) SetExpenseDeleted(ctx context.Context, input dom
 	return updated, nil
 }
 
+// SetItemClaim changes one line's assignees, recomputes every share from the
+// lines and records the change in one transaction that locks the expense row, so
+// two claims at once never lose each other. Expense.ApplyItemClaim decides the
+// change, so a claim the person already has, or an unclaim of one they do not,
+// writes and records nothing.
+func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, error) {
+	var updated domainexpense.Expense
+
+	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		row, err := queries.LockExpenseRow(ctx, pgtypeUUID(input.ExpenseID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainexpense.ErrExpenseNotFound
+		}
+		if err != nil {
+			return err
+		}
+		repeat, repeatErr := queries.ExpenseRepeat(ctx, pgtypeUUID(input.ExpenseID))
+		if repeatErr != nil {
+			return repeatErr
+		}
+		lockedRecord := recordFromExpenseRow(row)
+		lockedRecord.Repeat = repeat
+		locked, lockErr := r.hydrate(ctx, queries, []expenseRecord{lockedRecord})
+		if lockErr != nil {
+			return lockErr
+		}
+		changed, claimErr := locked[0].ApplyItemClaim(input.ItemID, input.PersonID, input.Claim)
+		if claimErr != nil {
+			return claimErr
+		}
+		if changed {
+			if writeErr := r.writeItemClaim(ctx, queries, input, lockedRecord); writeErr != nil {
+				return writeErr
+			}
+			if err := r.record(ctx, queries, record); err != nil {
+				return err
+			}
+		}
+		reread, rereadErr := r.getExpense(ctx, queries, domainexpense.GetInput{
+			ActorUserID:    input.ActorUserID,
+			ExpenseID:      input.ExpenseID,
+			IncludeDeleted: true,
+		})
+		if rereadErr != nil {
+			return rereadErr
+		}
+		updated = reread
+
+		return nil
+	})
+	if txErr != nil {
+		return domainexpense.Expense{}, fmt.Errorf("set item claim: %w", txErr)
+	}
+
+	return updated, nil
+}
+
+func (r *ExpenseRepositoryImpl) writeItemClaim(ctx context.Context, queries *sqlc.Queries, input domainexpense.ItemClaim, lockedRecord expenseRecord) error {
+	if input.Claim {
+		if err := queries.CreateExpenseItemAssignee(ctx, sqlc.CreateExpenseItemAssigneeParams{
+			ItemID: pgtypeUUID(input.ItemID),
+			UserID: pgtypeUUID(input.PersonID),
+		}); err != nil {
+			return err
+		}
+	} else if err := queries.DeleteExpenseItemAssignee(ctx, sqlc.DeleteExpenseItemAssigneeParams{
+		ItemID: pgtypeUUID(input.ItemID),
+		UserID: pgtypeUUID(input.PersonID),
+	}); err != nil {
+		return err
+	}
+	claimed, claimErr := r.hydrate(ctx, queries, []expenseRecord{lockedRecord})
+	if claimErr != nil {
+		return claimErr
+	}
+	shares, sharesErr := claimed[0].ItemizedShares()
+	if sharesErr != nil {
+		return sharesErr
+	}
+	if err := queries.TouchExpense(ctx, sqlc.TouchExpenseParams{
+		UpdatedByUserID: pgtypeUUID(input.ActorUserID),
+		UpdatedAt:       pgtypeTimestamptz(input.UpdatedAt),
+		ID:              pgtypeUUID(input.ExpenseID),
+	}); err != nil {
+		return err
+	}
+	if err := queries.DeleteExpenseShares(ctx, pgtypeUUID(input.ExpenseID)); err != nil {
+		return err
+	}
+	for _, share := range shares {
+		if err := queries.CreateExpenseShare(ctx, sqlc.CreateExpenseShareParams{
+			ExpenseID:  pgtypeUUID(input.ExpenseID),
+			UserID:     pgtypeUUID(share.Person.ID),
+			OwedMinor:  share.OwedMinor,
+			InputValue: share.Value,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (r *ExpenseRepositoryImpl) SetExpenseReceipt(ctx context.Context, input domainexpense.ReceiptUpdate) (domainexpense.Expense, error) {
 	row, err := r.queries.SetExpenseReceipt(ctx, sqlc.SetExpenseReceiptParams{
 		ReceiptPath:        pgtypeText(input.Path),
@@ -645,7 +748,12 @@ func (r *ExpenseRepositoryImpl) hydrate(ctx context.Context, queries *sqlc.Queri
 			Name:        row.Name,
 			AmountMinor: row.AmountMinor,
 		})
-		itemsByID[uuidFromPgtype(row.ID)] = &expense.Items[len(expense.Items)-1]
+	}
+	for expenseIndex := range expenses {
+		for itemIndex := range expenses[expenseIndex].Items {
+			item := &expenses[expenseIndex].Items[itemIndex]
+			itemsByID[item.ID] = item
+		}
 	}
 
 	assignees, err := queries.ListExpenseItemAssigneesByExpenseIDs(ctx, ids)

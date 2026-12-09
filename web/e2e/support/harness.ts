@@ -44,6 +44,13 @@ export type ApiGroup = {
   members: (ApiPerson & { default_weight: number | null })[]
 }
 
+export type ApiItem = {
+  id: string
+  name: string
+  amount_minor: number
+  person_ids: string[] | null
+}
+
 export type ApiExpense = {
   id: string
   group_id: string | null
@@ -54,8 +61,11 @@ export type ApiExpense = {
   date: string
   deleted_at: string | null
   kind: string
+  extras_minor?: number
+  items?: ApiItem[] | null
   payers: { person: ApiPerson; paid_minor: number }[]
   shares: { person: ApiPerson; owed_minor: number }[]
+  split_method?: string
 }
 
 export type ApiSignInMethod = {
@@ -147,6 +157,53 @@ export const devApi = {
   signInMethods: async () =>
     (await apiJson<{ methods: ApiSignInMethod[] }>("/v1/me/sign-in-methods"))
       .methods,
+}
+
+export type ItemizedLine = {
+  amountMinor: number
+  name: string
+  personIds: string[]
+}
+
+export type ItemizedExpenseDraft = {
+  currency: string
+  date: string
+  description: string
+  extrasMinor?: number
+  groupId: string
+  items: ItemizedLine[]
+  payerId: string
+}
+
+// createItemizedExpense writes a group expense whose lines may name nobody, so a
+// spec can start from an open bill without walking the editor. Only a group
+// expense that does not repeat may hold an unclaimed line.
+export const createItemizedExpense = async (
+  draft: ItemizedExpenseDraft
+): Promise<ApiExpense> => {
+  const extras = draft.extrasMinor ?? 0
+  const total = draft.items.reduce((sum, item) => sum + item.amountMinor, 0)
+
+  return await apiJson<ApiExpense>(
+    "/v1/expenses",
+    jsonInit({
+      currency: draft.currency,
+      date: draft.date,
+      description: draft.description,
+      group_id: draft.groupId,
+      payers: [{ paid_minor: total + extras, person_id: draft.payerId }],
+      split: {
+        extras_minor: extras,
+        items: draft.items.map((item) => ({
+          amount_minor: item.amountMinor,
+          name: item.name,
+          person_ids: item.personIds,
+        })),
+        method: "itemized",
+      },
+      total_minor: total + extras,
+    })
+  )
 }
 
 export type TestSignInIdentity = {

@@ -1,3 +1,5 @@
+import { View } from "react-native"
+
 import { AppText } from "@/components/text"
 import {
   SPLIT_METHOD_SENTENCE,
@@ -18,6 +20,9 @@ const nameList = (names: string[]) => {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 }
 
+const token = { textDecorationLine: "underline" as const }
+
+/** "Paid by **you**, split **equally**." One sentence, two words that open their panel. */
 export function SentenceSummary({
   onTogglePaid,
   onToggleSplit,
@@ -29,19 +34,43 @@ export function SentenceSummary({
   payerNames: string[]
   splitMethod: SplitMethod
 }) {
-  const token = { textDecorationLine: "underline" as const }
-
   return (
-    <AppText tone="muted" variant="body">
-      Paid by{" "}
-      <AppText onPress={onTogglePaid} style={token} tone="accent">
+    <View
+      style={{
+        alignItems: "baseline",
+        flexDirection: "row",
+        flexWrap: "wrap",
+      }}
+    >
+      <AppText tone="muted" variant="body">
+        Paid by{" "}
+      </AppText>
+      <AppText
+        accessibilityHint="Opens the payer panel"
+        accessibilityRole="button"
+        onPress={onTogglePaid}
+        style={token}
+        tone="accent"
+        variant="body"
+      >
         {nameList(payerNames)}
       </AppText>
-      {", split "}
-      <AppText onPress={onToggleSplit} style={token} tone="accent">
+      <AppText tone="muted" variant="body">
+        {", split "}
+      </AppText>
+      <AppText
+        accessibilityHint="Opens the split panel"
+        accessibilityRole="button"
+        onPress={onToggleSplit}
+        style={token}
+        tone="accent"
+        variant="body"
+      >
         {SPLIT_METHOD_SENTENCE[splitMethod]}
       </AppText>
-      {"."}
-    </AppText>
+      <AppText tone="muted" variant="body">
+        .
+      </AppText>
+    </View>
   )
 }

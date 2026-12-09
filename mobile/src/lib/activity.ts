@@ -43,6 +43,9 @@ const isConversion = (kind: string) =>
   kind === "conversion_deleted" ||
   kind === "conversion_restored"
 
+const isItemClaim = (kind: string) =>
+  kind === "item_claimed" || kind === "item_unclaimed"
+
 const conversionSegments = (
   actor: ActivitySegment,
   activity: ActivityBody,
@@ -68,6 +71,28 @@ const paymentAmount = (activity: ActivityBody) => {
     return null
   }
   return formatMoney(totalMinor, currency)
+}
+
+const claimSegments = (
+  actor: ActivitySegment,
+  activity: ActivityBody,
+  meId: string,
+  verb: "claimed" | "unclaimed"
+): ActivitySegment[] => {
+  const subject = activity.payload.subject_person
+  const claimedFor =
+    subject && subject.id !== activity.actor?.id
+      ? [plain(" for "), strong(midSentenceName(subject, meId))]
+      : []
+
+  return [
+    actor,
+    plain(` ${verb} `),
+    strong(activity.payload.item_name?.trim() || "a line"),
+    ...claimedFor,
+    plain(" on "),
+    strong(expenseName(activity)),
+  ]
 }
 
 const segmentsFor = (
@@ -198,6 +223,10 @@ const segmentsFor = (
         ],
         activity
       )
+    case "item_claimed":
+      return claimSegments(actor, activity, meId, "claimed")
+    case "item_unclaimed":
+      return claimSegments(actor, activity, meId, "unclaimed")
     case "reminder_sent":
       return [
         actor,
@@ -235,7 +264,8 @@ export const activityEffect = (
   if (
     activity.my_effect_minor === 0 ||
     activity.kind === "expense_deleted" ||
-    isConversion(activity.kind)
+    isConversion(activity.kind) ||
+    isItemClaim(activity.kind)
   ) {
     return null
   }

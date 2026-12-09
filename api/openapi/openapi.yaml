@@ -71,6 +71,8 @@ components:
           type: string
         expense_description:
           type: string
+        item_name:
+          type: string
         subject_person:
           $ref: "#/components/schemas/Person"
         total_minor:
@@ -266,6 +268,19 @@ components:
         - section
         - section_label
         - icon
+      type: object
+    ClaimItemRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ClaimItemRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        person_id:
+          type: string
       type: object
     CommentBody:
       additionalProperties: false
@@ -1319,6 +1334,8 @@ components:
         amount_minor:
           format: int64
           type: integer
+        id:
+          type: string
         name:
           type: string
         person_ids:
@@ -3306,6 +3323,81 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Get v1 expenses by expense ID history
+  /v1/expenses/{expenseId}/items/{itemId}/claims:
+    post:
+      operationId: post-v1-expenses-by-expense-id-items-by-item-id-claims
+      parameters:
+        - in: header
+          name: Authorization
+          schema:
+            type: string
+        - in: path
+          name: expenseId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: itemId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimItemRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Post v1 expenses by expense ID items by item ID claims
+  /v1/expenses/{expenseId}/items/{itemId}/claims/{personId}:
+    delete:
+      operationId: delete-v1-expenses-by-expense-id-items-by-item-id-claims-by-person-id
+      parameters:
+        - in: header
+          name: Authorization
+          schema:
+            type: string
+        - in: path
+          name: expenseId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: itemId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: personId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Delete v1 expenses by expense ID items by item ID claims by person ID
   /v1/expenses/{expenseId}/receipt:
     delete:
       operationId: delete-v1-expenses-by-expense-id-receipt

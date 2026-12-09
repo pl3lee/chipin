@@ -44,6 +44,17 @@ type deleteExpenseArgs struct {
 	ExpenseID string `json:"expense_id" jsonschema:"The expense id, as returned by list_expenses or add_expense."`
 }
 
+type claimItemsArgs struct {
+	Expense string   `json:"expense" jsonschema:"The expense id, as returned by list_expenses or add_expense."`
+	Items   []string `json:"items" jsonschema:"The lines to change: line ids, or exact line names of that expense."`
+	Person  string   `json:"person,omitempty" jsonschema:"Who the lines are for: an id, an exact name, an email, or me. Defaults to me."`
+}
+
+type ItemClaimsResult struct {
+	Expense ExpenseView `json:"expense"`
+	Items   []ItemView  `json:"items"`
+}
+
 type addCommentArgs struct {
 	ExpenseID string `json:"expense_id" jsonschema:"The expense id, as returned by list_expenses or add_expense."`
 	Body      string `json:"body" jsonschema:"The comment, 1 to 2000 characters."`
@@ -176,12 +187,130 @@ func (t *toolset) getExpense(ctx context.Context, c *call, in getExpenseArgs) (*
 		return nil, ExpenseDetailView{}, err
 	}
 	result := ExpenseDetailView{Expense: newExpenseView(expense), Comments: newCommentsView(comments)}
-	text := fmt.Sprintf("%s on %s (%s): %s; %s.", expensePhrase(expense.Description, expense.TotalMinor, expense.Currency, expense.GroupName), expense.Date.Format(time.DateOnly), expense.Category, payerPhrase(expense.Payers, c.actor.ID), sharePhrase(expense.Shares, expense.Currency, c.actor.ID))
+	text := fmt.Sprintf("%s on %s (%s): %s; %s%s.", expensePhrase(expense.Description, expense.TotalMinor, expense.Currency, expense.GroupName), expense.Date.Format(time.DateOnly), expense.Category, payerPhrase(expense.Payers, c.actor.ID), sharePhrase(expense.Shares, expense.Currency, c.actor.ID), itemPhrase(expense.Items, c.actor.ID))
 	if len(result.Comments) > 0 {
 		text += fmt.Sprintf(" %d %s.", len(result.Comments), plural(len(result.Comments), "comment", "comments"))
 	}
 
 	return sentence(text), result, nil
+}
+
+func (t *toolset) claimItems(ctx context.Context, c *call, in claimItemsArgs) (*sdk.CallToolResult, ItemClaimsResult, error) {
+	return t.changeItemClaims(ctx, c, in, true)
+}
+
+func (t *toolset) unclaimItems(ctx context.Context, c *call, in claimItemsArgs) (*sdk.CallToolResult, ItemClaimsResult, error) {
+	return t.changeItemClaims(ctx, c, in, false)
+}
+
+// changeItemClaims resolves every reference before it writes anything, so one
+// wrong line leaves the expense as it was, then makes each line its own claim
+// change with its own activity.
+func (t *toolset) changeItemClaims(ctx context.Context, c *call, in claimItemsArgs, claim bool) (*sdk.CallToolResult, ItemClaimsResult, error) {
+	expenseID, err := parseExpenseID(in.Expense)
+	if err != nil {
+		return nil, ItemClaimsResult{}, err
+	}
+	expense, err := t.services.Expenses.GetExpense(ctx, expenseservice.GetExpenseInput{Actor: c.actor, ExpenseID: expenseID})
+	if err != nil {
+		return nil, ItemClaimsResult{}, err
+	}
+	lines, err := resolveLines(expense, in.Items)
+	if err != nil {
+		return nil, ItemClaimsResult{}, err
+	}
+	person := c.actor
+	if trimmed := strings.TrimSpace(in.Person); trimmed != "" {
+		person, err = c.resolver.person(ctx, trimmed)
+		if err != nil {
+			return nil, ItemClaimsResult{}, err
+		}
+	}
+	changed := expense
+	for _, line := range lines {
+		next, claimErr := t.services.Expenses.SetItemClaim(ctx, expenseservice.ClaimItemInput{
+			Actor:     c.actor,
+			ViaAgent:  true,
+			ExpenseID: expenseID,
+			ItemID:    line.ID,
+			PersonID:  person.ID,
+			Claim:     claim,
+		})
+		if claimErr != nil {
+			return nil, ItemClaimsResult{}, claimErr
+		}
+		changed = next
+	}
+	result := ItemClaimsResult{Expense: newExpenseView(changed), Items: make([]ItemView, 0, len(lines))}
+	names := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if fresh, ok := changed.Item(line.ID); ok {
+			result.Items = append(result.Items, newItemView(changed, fresh))
+		}
+		names = append(names, strconv.Quote(line.Name))
+	}
+	verb := "Claimed"
+	if !claim {
+		verb = "Unclaimed"
+	}
+	text := fmt.Sprintf("%s %s for %s on %s.", verb, joinLabels(names), personLabel(person, c.actor.ID), expensePhrase(changed.Description, changed.TotalMinor, changed.Currency, changed.GroupName))
+
+	return sentence(text), result, nil
+}
+
+// resolveLines turns the line references a claim tool takes into lines of that
+// expense: an id, or a name that matches exactly one line.
+func resolveLines(expense domainexpense.Expense, refs []string) ([]domainexpense.Item, error) {
+	if len(refs) == 0 {
+		return nil, fmt.Errorf("items is required: pass the line ids or exact line names to change, from get_expense")
+	}
+	lines := make([]domainexpense.Item, 0, len(refs))
+	seen := make(map[uuid.UUID]struct{}, len(refs))
+	for _, ref := range refs {
+		line, err := resolveLine(expense, strings.TrimSpace(ref))
+		if err != nil {
+			return nil, err
+		}
+		if _, exists := seen[line.ID]; exists {
+			continue
+		}
+		seen[line.ID] = struct{}{}
+		lines = append(lines, line)
+	}
+
+	return lines, nil
+}
+
+func resolveLine(expense domainexpense.Expense, ref string) (domainexpense.Item, error) {
+	if ref == "" {
+		return domainexpense.Item{}, fmt.Errorf("each item is required: pass a line id or an exact line name, from get_expense")
+	}
+	if id, err := uuid.Parse(ref); err == nil {
+		if line, ok := expense.Item(id); ok {
+			return line, nil
+		}
+
+		return domainexpense.Item{}, fmt.Errorf("line %q is not on that expense: read the line ids with get_expense", ref)
+	}
+	matches := make([]domainexpense.Item, 0, 1)
+	for _, line := range expense.Items {
+		if strings.EqualFold(strings.TrimSpace(line.Name), ref) {
+			matches = append(matches, line)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return domainexpense.Item{}, fmt.Errorf("line %q is not on that expense: read the line names with get_expense", ref)
+	case 1:
+		return matches[0], nil
+	default:
+		candidates := make([]string, 0, len(matches))
+		for _, line := range matches {
+			candidates = append(candidates, candidate{id: line.ID, name: line.Name}.String())
+		}
+
+		return domainexpense.Item{}, fmt.Errorf("line %q matches %d lines: %s", ref, len(matches), strings.Join(candidates, ", "))
+	}
 }
 
 func (t *toolset) listExpenses(ctx context.Context, c *call, in listExpensesArgs) (*sdk.CallToolResult, ListExpensesResult, error) {

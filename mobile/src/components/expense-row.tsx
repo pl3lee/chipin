@@ -11,9 +11,11 @@ import { AppText, type TextVariant } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
 import { approximateMoneyLabel, expenseConvertedAmount } from "@/lib/conversion"
 import { formatShortDate } from "@/lib/date"
+import { claimPillLabel } from "@/lib/expense-detail"
 import { expenseEffect } from "@/lib/expense-effect"
 import { displayName } from "@/lib/person"
 import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
 
 const ROW_FRAME: ViewStyle = {
   alignItems: "center",
@@ -115,6 +117,7 @@ export function ExpenseRow({
   showGroup?: boolean
 }) {
   const router = useRouter()
+  const { colors } = useTheme()
   const conversion = expense.kind === "conversion"
   const ledger = conversion || expense.kind === "payment"
   const effect = ledger ? null : expenseEffect(expense, meId)
@@ -126,6 +129,7 @@ export function ExpenseRow({
       ? paymentLine(expense, meId, "ink", "heading")
       : expense.description.trim() || "Expense"
   const payer = ledger ? null : payerLine(expense, meId, "muted", "caption")
+  const claimPill = ledger || conversion ? null : claimPillLabel(expense)
   const group = showGroup && expense.group_name !== "" ? expense.group_name : ""
   const icon = conversion ? "conversion" : ledger ? "payment" : expense.category
   const open = () => {
@@ -149,9 +153,37 @@ export function ExpenseRow({
     >
       <CategoryIcon category={icon} size={ICON_SIZE} />
       <View style={{ flex: 1, gap: TEXT_GAP }}>
-        <AppText numberOfLines={2} variant="heading">
-          {title}
-        </AppText>
+        <View
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: 6,
+          }}
+        >
+          <AppText
+            numberOfLines={2}
+            style={{ flexShrink: 1 }}
+            variant="heading"
+          >
+            {title}
+          </AppText>
+          {claimPill ? (
+            <View
+              style={{
+                backgroundColor: colors.accentSoft,
+                borderRadius: radii.pill,
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+              }}
+              testID="claim-pill"
+            >
+              <AppText tone="accent" variant="caption">
+                {claimPill}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
         <View
           style={{
             alignItems: "flex-end",

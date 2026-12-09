@@ -144,6 +144,81 @@ describe("conversion activity copy", () => {
     }
   })
 })
+describe("claim activity copy", () => {
+  const sentence = (activity: ActivityBody) =>
+    describeActivity(activity, "me")
+      .map((segment) => segment.text)
+      .join("")
+
+  const claim = (
+    kind: string,
+    payload: ActivityBody["payload"],
+    actor = person("Alex Chen")
+  ): ActivityBody =>
+    activity({
+      actor,
+      expense_id: "e1",
+      group_id: "g1",
+      group_name: "Sunday suppers",
+      kind,
+      payload: { expense_description: "Dinner at Lupa", ...payload },
+    })
+
+  it("names the line and the expense it was claimed on", () => {
+    expect(
+      sentence(claim("item_claimed", { item_name: "Pasta" }, person("me")))
+    ).toBe("You claimed Pasta on Dinner at Lupa")
+    expect(sentence(claim("item_claimed", { item_name: "Pasta" }))).toBe(
+      "Alex Chen claimed Pasta on Dinner at Lupa"
+    )
+  })
+
+  it("names who the line was claimed for", () => {
+    expect(
+      sentence(
+        claim("item_claimed", {
+          item_name: "Pasta",
+          subject_person: person("grandma"),
+        })
+      )
+    ).toBe("Alex Chen claimed Pasta for grandma on Dinner at Lupa")
+    expect(
+      sentence(
+        claim("item_claimed", {
+          item_name: "Pasta",
+          subject_person: person("me"),
+        })
+      )
+    ).toBe("Alex Chen claimed Pasta for you on Dinner at Lupa")
+  })
+
+  it("leaves a claim without an effect of its own", () => {
+    for (const kind of ["item_claimed", "item_unclaimed"]) {
+      expect(
+        activityEffect(
+          activity({
+            kind,
+            my_effect_minor: -2400,
+            payload: { currency: "USD", item_name: "Pasta" },
+          }),
+          "USD"
+        )
+      ).toBeNull()
+    }
+  })
+
+  it("says a line was given up", () => {
+    expect(
+      sentence(
+        claim("item_unclaimed", {
+          item_name: "Pasta",
+          subject_person: person("grandma"),
+        })
+      )
+    ).toBe("Alex Chen unclaimed Pasta for grandma on Dinner at Lupa")
+  })
+})
+
 describe("activityEffect tones", () => {
   const moved = (kind: string, amountMinor: number): ActivityBody =>
     activity({

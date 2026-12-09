@@ -44,6 +44,7 @@ type ExpenseService interface {
 	PreviewExpense(ctx context.Context, input expenseservice.PreviewExpenseInput) (expenseservice.PreviewExpenseOutput, error)
 	ListComments(ctx context.Context, input expenseservice.ListCommentsInput) ([]domainexpense.Comment, error)
 	AddComment(ctx context.Context, input expenseservice.AddCommentInput) (domainexpense.Comment, error)
+	SetItemClaim(ctx context.Context, input expenseservice.ClaimItemInput) (domainexpense.Expense, error)
 }
 
 type PaymentService interface {

@@ -12,6 +12,7 @@ export interface ActivityPayloadBody {
   comment_body?: string;
   currency?: string;
   expense_description?: string;
+  item_name?: string;
   subject_person?: Person;
   total_minor?: number;
 }

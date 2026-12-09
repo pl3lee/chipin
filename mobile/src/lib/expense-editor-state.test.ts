@@ -5,10 +5,12 @@ import type { Expense, Person } from "@/generated/api/model"
 import {
   buildExpenseInput,
   createEditorState,
+  type ExpenseEditorState,
   editorTotalMinor,
   expenseEditorReducer,
   expensePeople,
   groupDefaultSplit,
+  hasUnclaimedLines,
   itemTotalMinor,
   liveMembers,
   nextExpenseState,
@@ -362,6 +364,30 @@ describe("buildExpenseInput", () => {
       { paid_minor: 4000, person_id: sam.id },
     ])
     expect(payerRemainingMinor(state)).toBe(0)
+  })
+
+  it("sends each line's id and people, so a save keeps every claim", () => {
+    const state = stateFromExpense(
+      expense({
+        items: [
+          { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+          { amount_minor: 5400, id: "i-2", name: "Wine", person_ids: [] },
+        ],
+        split_method: "itemized",
+        total_minor: 7800,
+      })
+    )
+
+    expect(state.items.map((line) => line.id)).toEqual(["i-1", "i-2"])
+    expect(buildExpenseInput(state).split.items).toEqual([
+      {
+        amount_minor: 2400,
+        id: "i-1",
+        name: "Pasta",
+        person_ids: [me.id],
+      },
+      { amount_minor: 5400, id: "i-2", name: "Wine", person_ids: [] },
+    ])
   })
 
   it("fills the itemized total from items and extras", () => {
@@ -812,6 +838,62 @@ describe("validateExpenseEditor", () => {
 
     const withItem = expenseEditorReducer(empty, { type: "addItem" })
     expect(validateExpenseEditor(withItem)).toBeNull()
+  })
+
+  const stateWithOpenLine = (patch: Partial<ExpenseEditorState> = {}) => {
+    const base = expenseEditorReducer(
+      { ...stateFor(), amount: "0", description: "Groceries", repeat: "none" },
+      { type: "setSplitMethod", method: "itemized" }
+    )
+    const withItem = expenseEditorReducer(base, { type: "addItem" })
+    const line = withItem.items[0]
+    const open = expenseEditorReducer(withItem, {
+      type: "setItem",
+      key: line?.key ?? "",
+      patch: { amount: "12.00", name: "Pasta", personIds: [] },
+    })
+
+    return { ...open, ...patch }
+  }
+
+  it("lets a group line wait for someone to claim it", () => {
+    const state = stateWithOpenLine()
+
+    expect(validateExpenseEditor(state)).toBeNull()
+    expect(hasUnclaimedLines(state)).toBe(true)
+  })
+
+  it("refuses an open line in a direct expense", () => {
+    expect(validateExpenseEditor(stateWithOpenLine({ groupId: null }))).toEqual(
+      { field: "split", message: 'item "Pasta" has no people' }
+    )
+  })
+
+  it("blocks a repeating expense with an open line", () => {
+    expect(
+      validateExpenseEditor(stateWithOpenLine({ repeat: "monthly" }))
+    ).toEqual({
+      field: "split",
+      message: "a repeating expense cannot have unclaimed lines",
+    })
+  })
+
+  it("ignores a blank row the save leaves out", () => {
+    const open = stateWithOpenLine({ repeat: "monthly" })
+    const claimed = expenseEditorReducer(open, {
+      type: "toggleItemPerson",
+      key: open.items[0]?.key ?? "",
+      personId: me.id,
+    })
+    const added = expenseEditorReducer(claimed, { type: "addItem" })
+    const blank = expenseEditorReducer(added, {
+      type: "setItem",
+      key: added.items[1]?.key ?? "",
+      patch: { personIds: [] },
+    })
+
+    expect(hasUnclaimedLines(blank)).toBe(false)
+    expect(validateExpenseEditor(blank)).toBeNull()
   })
 
   it("leaves split math the server owns to the preview", () => {

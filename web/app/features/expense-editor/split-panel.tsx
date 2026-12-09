@@ -16,6 +16,7 @@ import {
   type ExpenseEditorAction,
   type ExpenseEditorState,
   editorTotalMinor,
+  hasUnclaimedLines,
   itemTotalMinor,
   remainingToAssign,
   SPLIT_METHOD_CONTROL_LABELS,
@@ -322,7 +323,12 @@ export function SplitPanel({
                   <X />
                 </Button>
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap items-center gap-1">
+                {item.personIds.length === 0 ? (
+                  <span className="mr-0.5 text-[11px] text-muted-foreground">
+                    Unclaimed
+                  </span>
+                ) : null}
                 {state.participants.map((participant) => {
                   const person = directory[participant.personId]
                   const assigned = item.personIds.includes(participant.personId)
@@ -390,6 +396,11 @@ export function SplitPanel({
           <p className="text-[11px] text-muted-foreground">
             Extras spread proportionally over the items.
           </p>
+          {state.groupId !== null && hasUnclaimedLines(state) ? (
+            <p className="text-[11px] text-muted-foreground">
+              Unclaimed lines count toward the payer until someone claims them.
+            </p>
+          ) : null}
         </div>
       ) : null}
 

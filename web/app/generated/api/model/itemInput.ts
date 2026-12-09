@@ -8,6 +8,7 @@ import type { ItemInputPersonIds } from './itemInputPersonIds';
 
 export interface ItemInput {
   amount_minor: number;
+  id?: string;
   name: string;
   person_ids: ItemInputPersonIds;
 }

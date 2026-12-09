@@ -1,0 +1,141 @@
+appId: app.chipin.mobile
+name: Item claims - claim a line, claim one for another member, the list pill
+tags: [expenses]
+---
+- runFlow: ../subflows/boot.yaml
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Maple Street"
+      VALUE: "[$]780[.]31"
+
+# An itemized expense Alex paid for, with two lines nobody is on yet.
+- runFlow:
+    file: ../subflows/start-expense.yaml
+    env:
+      TITLE: "Claim dinner"
+- pressKey: Enter
+- tapOn: "\\s*you\\s*"
+- extendedWaitUntil:
+    visible: "Multiple people"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Alex Chen"
+- tapOn: "Alex Chen"
+- tapOn: "\\s*by shares"
+- extendedWaitUntil:
+    visible: "Equally"
+    timeout: 20000
+- tapOn: "Itemize"
+
+# Line one: pasta, with nobody on it, which the panel says out loud.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "([\\uE000-\\uF8FF], )?Add item"
+- tapOn: "([\\uE000-\\uF8FF], )?Add item"
+- tapOn: "Item name"
+- inputText: "Pasta"
+- pressKey: Enter
+- tapOn: "Pasta amount"
+- inputText: "10"
+- pressKey: Enter
+- tapOn: "Pasta for You"
+- tapOn: "Pasta for Alex Chen"
+- extendedWaitUntil:
+    visible: "Unclaimed"
+    timeout: 20000
+- assertVisible: "Unclaimed lines count toward the payer until someone claims them[.]"
+
+# Line two: wine, also unclaimed.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "([\\uE000-\\uF8FF], )?Add item"
+- tapOn: "([\\uE000-\\uF8FF], )?Add item"
+- tapOn: "Item name"
+- inputText: "Wine"
+- pressKey: Enter
+- tapOn: "Wine amount"
+- inputText: "20"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Wine for Alex Chen"
+- tapOn: "Wine for You"
+- tapOn: "Wine for Alex Chen"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "More group actions"
+    timeout: 30000
+- waitForAnimationToEnd
+
+# The list row carries the count of open lines until they are claimed.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "2 to claim"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "expense-row"
+      NAME: "Claim dinner"
+      VALUE: "Not involved"
+- tapOn: "Claim dinner"
+- extendedWaitUntil:
+    visible: "Paid by"
+    timeout: 20000
+
+# Nobody is on either line, so my share is nothing and Alex carries them.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "2 of 2 lines unclaimed · they count toward Alex Chen until claimed"
+- assertVisible: "Your share so far [$]0[.]00 incl[.] tax and tip"
+
+# The whole row claims the line for me, and my share moves with it.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Pasta, [$]10[.]00, Unclaimed"
+- tapOn: "Pasta, [$]10[.]00, Unclaimed"
+- extendedWaitUntil:
+    visible: "1 of 2 lines unclaimed · they count toward Alex Chen until claimed"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Your share so far [$]10[.]00 incl[.] tax and tip"
+    timeout: 20000
+
+# A long press claims the second line for another member, at the table.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Wine, [$]20[.]00, Unclaimed"
+- longPressOn: "Wine, [$]20[.]00, Unclaimed"
+- extendedWaitUntil:
+    visible: "Claim for.*"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Claim for Alex Chen"
+    timeout: 20000
+- tapOn: "Claim for Alex Chen"
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "of 2 lines unclaimed"
+    timeout: 20000
+- assertVisible: "Your share so far [$]10[.]00 incl[.] tax and tip"
+
+# Every line is claimed, so the row loses its pill. The group page keeps the
+# list where it was scrolled to, which leaves the header off screen, so the row
+# the screen refetched is what proves the state.
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/expense.yaml
+    env:
+      NAME: "Claim dinner"
+      EFFECT: "You borrowed"
+      AMOUNT: "[$]10[.]00"
+- assertNotVisible: "([0-9]+) to claim"

@@ -26,6 +26,8 @@ func expenseError(ctx context.Context, err error) error {
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "recurring schedule not found")
 	case errors.Is(err, domainexpense.ErrReceiptNotFound):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "receipt not found")
+	case errors.Is(err, domainexpense.ErrExpenseItemNotFound):
+		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "item not found")
 	case errors.Is(err, domainexpense.ErrReceiptTooLarge):
 		return huma.NewError(http.StatusRequestEntityTooLarge, "receipt file must be 10 MB or smaller")
 	case errors.Is(err, domainexpense.ErrPersonNotInGroup):
@@ -46,6 +48,8 @@ func expenseError(ctx context.Context, err error) error {
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "a payment needs two different people")
 	case errors.Is(err, domainexpense.ErrPaymentRepeat):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "a payment cannot repeat")
+	case errors.Is(err, domainexpense.ErrUnclaimedRepeat), errors.Is(err, domainexpense.ErrClaimDeletedPerson), errors.Is(err, domainexpense.ErrClaimNotItemized):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, err.Error())
 	case errors.Is(err, domainexpense.ErrReceiptUnsupported):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "receipt must be a JPEG, PNG, WebP, HEIC or PDF file")
 	case errors.Is(err, domainexpense.ErrReceiptEmpty):

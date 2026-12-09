@@ -64,6 +64,7 @@ import {
   type RepeatOption,
   stateFromExpense,
   todayISO,
+  unclaimedLinesError,
 } from "./editor-state"
 import { PaidByPanel } from "./paid-by-panel"
 import { ReceiptField } from "./receipt-field"
@@ -520,6 +521,10 @@ function ExpenseEditorForm({
     }
     if (state.splitMethod === "itemized" && state.items.length === 0) {
       return { field: "split", message: "Add at least one item." }
+    }
+    const unclaimed = unclaimedLinesError(state)
+    if (unclaimed !== null) {
+      return { field: "split", message: unclaimed }
     }
     return null
   }
