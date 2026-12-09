@@ -14,6 +14,7 @@ import {
   SPLIT_METHOD_CONTROL_LABELS,
   SPLIT_METHODS,
   splitValuePlaceholder,
+  unclaimedEditorItems,
 } from "@/lib/expense-editor-state"
 import { displayName } from "@/lib/person"
 import { pluralize } from "@/lib/plural"
@@ -58,6 +59,7 @@ export function SplitPanel({
     state.splitMethod === "shares" && defaultSplitGroup
       ? defaultSplitGroup
       : null
+  const unclaimedLineCount = unclaimedEditorItems(state).length
 
   return (
     <View
@@ -227,7 +229,7 @@ export function SplitPanel({
                 style={{ alignItems: "center", flexDirection: "row", gap: 8 }}
               >
                 <TextInput
-                  accessibilityLabel="Item name"
+                  accessibilityLabel={`${item.name.trim() || "Item"} name`}
                   onChangeText={(value) =>
                     dispatch({
                       type: "setItem",
@@ -287,11 +289,23 @@ export function SplitPanel({
                 </Pressable>
               </View>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {/* A line of a group expense may be saved with nobody on it;
+                    a direct expense still needs every line claimed. */}
+                {state.groupId !== null && item.personIds.length === 0 ? (
+                  <AppText
+                    style={{ alignSelf: "center" }}
+                    tone="muted"
+                    variant="caption"
+                  >
+                    Unclaimed
+                  </AppText>
+                ) : null}
                 {state.participants.map((participant) => {
                   const person = directory[participant.personId]
                   const assigned = item.personIds.includes(participant.personId)
                   return (
                     <Pressable
+                      accessibilityLabel={`${item.name.trim() || "Item"} for ${displayName(person, meId, "Unknown")}`}
                       accessibilityRole="button"
                       accessibilityState={{ selected: assigned }}
                       key={participant.personId}
@@ -391,6 +405,11 @@ export function SplitPanel({
           <AppText tone="muted" variant="caption">
             Extras spread proportionally over the items.
           </AppText>
+          {state.groupId !== null && unclaimedLineCount > 0 ? (
+            <AppText tone="muted" variant="caption">
+              Unclaimed lines count toward the payer until someone claims them.
+            </AppText>
+          ) : null}
         </View>
       ) : null}
 

@@ -364,6 +364,30 @@ describe("buildExpenseInput", () => {
     expect(payerRemainingMinor(state)).toBe(0)
   })
 
+  it("sends each line's id and people, so a save keeps every claim", () => {
+    const state = stateFromExpense(
+      expense({
+        items: [
+          { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+          { amount_minor: 5400, id: "i-2", name: "Wine", person_ids: [] },
+        ],
+        split_method: "itemized",
+        total_minor: 7800,
+      })
+    )
+
+    expect(state.items.map((line) => line.id)).toEqual(["i-1", "i-2"])
+    expect(buildExpenseInput(state).split.items).toEqual([
+      {
+        amount_minor: 2400,
+        id: "i-1",
+        name: "Pasta",
+        person_ids: [me.id],
+      },
+      { amount_minor: 5400, id: "i-2", name: "Wine", person_ids: [] },
+    ])
+  })
+
   it("fills the itemized total from items and extras", () => {
     let state = expenseEditorReducer(
       { ...stateFor(), amount: "0", description: "Groceries" },
@@ -812,6 +836,38 @@ describe("validateExpenseEditor", () => {
 
     const withItem = expenseEditorReducer(empty, { type: "addItem" })
     expect(validateExpenseEditor(withItem)).toBeNull()
+  })
+
+  it("allows a line with no people unless the expense repeats", () => {
+    const itemized = (repeat: string) => {
+      const base = expenseEditorReducer(
+        {
+          ...stateFor(),
+          amount: "0",
+          description: "Groceries",
+          repeat: "none",
+        },
+        { type: "setSplitMethod", method: "itemized" }
+      )
+      const withItem = expenseEditorReducer(base, { type: "addItem" })
+      const line = withItem.items[0]
+      const unclaimed = expenseEditorReducer(withItem, {
+        type: "setItem",
+        key: line?.key ?? "",
+        patch: { amount: "12.00", name: "Pasta", personIds: [] },
+      })
+
+      return expenseEditorReducer(unclaimed, {
+        type: "setRepeat",
+        repeat: repeat === "none" ? "none" : "monthly",
+      })
+    }
+
+    expect(validateExpenseEditor(itemized("none"))).toBeNull()
+    expect(validateExpenseEditor(itemized("monthly"))).toEqual({
+      field: "split",
+      message: "A repeating expense cannot have unclaimed lines.",
+    })
   })
 
   it("leaves split math the server owns to the preview", () => {

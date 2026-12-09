@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
+import * as Haptics from "expo-haptics"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, ScrollView, View } from "react-native"
@@ -7,6 +8,11 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
+import {
+  ClaimForSheet,
+  ClaimLines,
+  ClaimShareFooter,
+} from "@/components/expense-detail/claim-lines"
 import {
   CommentsSection,
   CommentsSectionSkeleton,
@@ -40,26 +46,44 @@ import { ScreenHeader } from "@/components/header"
 import { useKeyboardHeight } from "@/components/keyboard"
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
+import type {
+  getV1ExpensesByExpenseIdResponse,
+  getV1ExpensesByExpenseIdResponseSuccess,
+} from "@/generated/api/client"
 import {
+  getGetV1ExpensesByExpenseIdQueryKey,
   postV1ExpensesByExpenseIdRestore,
   useDeleteV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdCommentsByCommentId,
+  useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId,
   useDeleteV1RecurringByScheduleId,
   useGetV1ExpensesByExpenseId,
   useGetV1ExpensesByExpenseIdComments,
   useGetV1ExpensesByExpenseIdHistory,
+  useGetV1GroupsByGroupId,
   useGetV1Me,
   useGetV1Recurring,
   usePostV1ExpensesByExpenseIdComments,
+  usePostV1ExpensesByExpenseIdItemsByItemIdClaims,
   usePostV1ExpensesByExpenseIdRestore,
 } from "@/generated/api/client"
-import type { CommentBody } from "@/generated/api/model"
+import type { CommentBody, Expense, Item } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import { createdViaAgent } from "@/lib/expense-detail"
+import {
+  claimablePeople,
+  createdViaAgent,
+  showsClaimLines,
+  withItemClaim,
+} from "@/lib/expense-detail"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
+
+const isExpenseResponse = (
+  response: getV1ExpensesByExpenseIdResponse | undefined
+): response is getV1ExpensesByExpenseIdResponseSuccess =>
+  response !== undefined && response.status === 200
 
 export default function ExpenseDetailScreen() {
   const router = useRouter()
@@ -88,8 +112,15 @@ export default function ExpenseDetailScreen() {
   const removeExpense = useDeleteV1ExpensesByExpenseId()
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
   const stopRecurring = useDeleteV1RecurringByScheduleId()
+  const claimItem = usePostV1ExpensesByExpenseIdItemsByItemIdClaims()
+  const unclaimItem =
+    useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId()
 
   const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
+  const [claimSheetItemId, setClaimSheetItemId] = useState<string | null>(null)
+  const [pendingClaimItemId, setPendingClaimItemId] = useState<string | null>(
+    null
+  )
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
@@ -102,6 +133,20 @@ export default function ExpenseDetailScreen() {
   ).find((candidate) => candidate.id === expense?.recurring_schedule_id)
   const error = expenseQuery.error ?? meQuery.error
   const loading = !expense && (expenseQuery.isLoading || meQuery.isLoading)
+
+  const groupId = expense?.group_id ?? ""
+  const groupQuery = useGetV1GroupsByGroupId(groupId, {
+    query: {
+      enabled: claimSheetItemId !== null && groupId !== "",
+      subscribed,
+    },
+  })
+  const members = (successData(groupQuery.data?.data)?.members ?? []).filter(
+    (member) => !member.is_deleted
+  )
+  const claimPeople = expense ? claimablePeople(expense) : []
+  const claimSheetItem =
+    (expense?.items ?? []).find((item) => item.id === claimSheetItemId) ?? null
 
   const refresh = usePullToRefresh([
     expenseQuery.refetch,
@@ -188,6 +233,63 @@ export default function ExpenseDetailScreen() {
         },
       ]
     )
+  }
+
+  const cacheExpense = (saved: Expense) => {
+    queryClient.setQueryData<getV1ExpensesByExpenseIdResponse>(
+      getGetV1ExpensesByExpenseIdQueryKey(saved.id),
+      (current) =>
+        isExpenseResponse(current) ? { ...current, data: saved } : current
+    )
+  }
+
+  const patchClaim = (item: Item, personId: string, claimed: boolean) => {
+    queryClient.setQueryData<getV1ExpensesByExpenseIdResponse>(
+      getGetV1ExpensesByExpenseIdQueryKey(expenseId),
+      (current) =>
+        isExpenseResponse(current)
+          ? {
+              ...current,
+              data: withItemClaim(current.data, item.id, personId, claimed),
+            }
+          : current
+    )
+  }
+
+  const setClaim = async (item: Item, personId: string, claimed: boolean) => {
+    if (!expense) {
+      return
+    }
+    const key = getGetV1ExpensesByExpenseIdQueryKey(expense.id)
+    const previous =
+      queryClient.getQueryData<getV1ExpensesByExpenseIdResponse>(key)
+    void Haptics.selectionAsync()
+    setPendingClaimItemId(item.id)
+    patchClaim(item, personId, claimed)
+
+    try {
+      const response = claimed
+        ? await claimItem.mutateAsync({
+            data: { person_id: personId },
+            expenseId: expense.id,
+            itemId: item.id,
+          })
+        : await unclaimItem.mutateAsync({
+            expenseId: expense.id,
+            itemId: item.id,
+            personId,
+          })
+      const saved = successData(response.data)
+      if (saved) {
+        cacheExpense(saved)
+      }
+      void queryClient.invalidateQueries()
+    } catch (caught) {
+      queryClient.setQueryData<getV1ExpensesByExpenseIdResponse>(key, previous)
+      Alert.alert("Could not change the claim", describeError(caught))
+    } finally {
+      setPendingClaimItemId(null)
+    }
   }
 
   const submitComment = async (body: string) => {
@@ -314,7 +416,24 @@ export default function ExpenseDetailScreen() {
               <PayersSection expense={expense} meId={meId} />
               <SharesSection expense={expense} meId={meId} />
               {expense.split_method === "itemized" ? (
-                <ItemsSection expense={expense} meId={meId} />
+                showsClaimLines(expense) ? (
+                  <ClaimLines
+                    expense={expense}
+                    meId={meId}
+                    onLongPress={(item) => setClaimSheetItemId(item.id)}
+                    onToggle={(item) =>
+                      void setClaim(
+                        item,
+                        meId,
+                        !(item.person_ids ?? []).includes(meId)
+                      )
+                    }
+                    people={claimPeople}
+                    pendingItemId={pendingClaimItemId}
+                  />
+                ) : (
+                  <ItemsSection expense={expense} meId={meId} />
+                )
               ) : null}
               {expense.notes.trim() !== "" ? (
                 <DetailSection title="Notes">
@@ -374,6 +493,9 @@ export default function ExpenseDetailScreen() {
               },
             ]}
           >
+            {showsClaimLines(expense) ? (
+              <ClaimShareFooter expense={expense} meId={meId} />
+            ) : null}
             <ExpenseActions
               canDuplicate={expense.kind !== "payment"}
               deleted={expense.deleted_at !== null}
@@ -398,6 +520,24 @@ export default function ExpenseDetailScreen() {
             />
           </View>
         ) : null}
+
+        <ClaimForSheet
+          item={claimSheetItem}
+          loading={groupQuery.isLoading}
+          meId={meId}
+          onClose={() => setClaimSheetItemId(null)}
+          onSetClaim={(personId, claimed) => {
+            if (claimSheetItem) {
+              void setClaim(claimSheetItem, personId, claimed)
+            }
+          }}
+          people={members.map((member) => ({
+            id: member.id,
+            isPlaceholder: member.is_placeholder,
+            name: member.name,
+          }))}
+          pendingItemId={pendingClaimItemId}
+        />
       </ContentColumn>
     </SafeAreaView>
   )

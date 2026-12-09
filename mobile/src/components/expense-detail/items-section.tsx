@@ -8,6 +8,32 @@ import { midSentenceName } from "@/lib/person"
 import { PlainMoney } from "./plain-money"
 import { DetailSection } from "./section"
 
+/** The tax, tip and fees row both the plain lines and the claim checklist end on. */
+export function ItemsExtrasLine({ expense }: { expense: Expense }) {
+  if (expense.extras_minor <= 0) {
+    return null
+  }
+
+  return (
+    <View style={{ gap: 10, paddingTop: 2 }}>
+      <Divider />
+      <View
+        collapsable={false}
+        style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+        testID="item-line"
+      >
+        <AppText style={{ flex: 1 }} tone="muted" variant="small">
+          {"Tax, tip & fees"}
+        </AppText>
+        <PlainMoney
+          amountMinor={expense.extras_minor}
+          currency={expense.currency}
+        />
+      </View>
+    </View>
+  )
+}
+
 export function ItemsSection({
   expense,
   meId,
@@ -56,24 +82,7 @@ export function ItemsSection({
           </View>
         )
       })}
-      {expense.extras_minor > 0 ? (
-        <View style={{ gap: 10, paddingTop: 2 }}>
-          <Divider />
-          <View
-            collapsable={false}
-            style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
-            testID="item-line"
-          >
-            <AppText style={{ flex: 1 }} tone="muted" variant="small">
-              {"Tax, tip & fees"}
-            </AppText>
-            <PlainMoney
-              amountMinor={expense.extras_minor}
-              currency={expense.currency}
-            />
-          </View>
-        </View>
-      ) : null}
+      <ItemsExtrasLine expense={expense} />
     </DetailSection>
   )
 }
