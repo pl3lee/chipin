@@ -77,11 +77,17 @@ func activityPhrase(item ActivityView) string {
 		actor = item.Actor.Name
 	}
 	parts := []string{item.Kind, "by " + actor}
-	if item.Payload.ExpenseDescription != "" {
+	line := item.Payload.ItemName
+	if line != "" {
+		parts = append(parts, "\""+line+"\"")
+	} else if item.Payload.ExpenseDescription != "" {
 		parts = append(parts, "\""+item.Payload.ExpenseDescription+"\"")
 	}
 	if item.Payload.Total != "" && item.Payload.Currency != "" {
 		parts = append(parts, item.Payload.Total+" "+item.Payload.Currency)
+	}
+	if subject := item.Payload.SubjectPerson; line != "" && subject != nil && (item.Actor == nil || subject.ID != item.Actor.ID) {
+		parts = append(parts, "for "+subject.Name)
 	}
 	if item.GroupName != "" {
 		parts = append(parts, "in "+item.GroupName)

@@ -16,6 +16,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	expensetransport "github.com/pl3lee/chipin/api/internal/api/expensetransport"
 	groupsapi "github.com/pl3lee/chipin/api/internal/api/groups"
+	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
 	"github.com/stretchr/testify/require"
 )
 
@@ -60,24 +61,43 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 		t.Errorf("unclaimed expense mismatch (-want +got):\n%s", diff)
 	}
 
-	type historyRow struct {
-		Kind     string
-		ItemName string
-	}
-	var history activityapi.ExpenseHistoryResponseBody
-	resp = alex.RequestJSON(t, http.MethodGet, "/v1/expenses/"+created.ID+"/history", nil, &history)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	got := make([]historyRow, 0, len(history.Activities))
+	history := fetchHistory(t, alex, created.ID)
+	wantKinds := []string{"item_unclaimed", "item_claimed", "expense_created"}
+	gotKinds := make([]string, 0, len(history.Activities))
 	for _, entry := range history.Activities {
-		got = append(got, historyRow{Kind: entry.Kind, ItemName: entry.Payload.ItemName})
+		gotKinds = append(gotKinds, entry.Kind)
 	}
-	wantHistory := []historyRow{
-		{Kind: "item_unclaimed", ItemName: "Wine"},
-		{Kind: "item_claimed", ItemName: "Wine"},
-		{Kind: "expense_created"},
+	if diff := cmp.Diff(wantKinds, gotKinds); diff != "" {
+		t.Errorf("history kinds mismatch (-want +got):\n%s", diff)
 	}
-	if diff := cmp.Diff(wantHistory, got); diff != "" {
-		t.Errorf("history mismatch (-want +got):\n%s", diff)
+
+	alexPerson := memberPerson(t, group, "Alex Rivera")
+	samPerson := memberPerson(t, group, "Sam Chen")
+	wineMinor := int64(1200)
+	winePayload := activityapi.ActivityPayloadBody{
+		ExpenseDescription: "Dinner at Lupa",
+		TotalMinor:         &wineMinor,
+		Currency:           "USD",
+		ItemName:           "Wine",
+		SubjectPerson:      &samPerson,
+	}
+	for _, kind := range []string{"item_claimed", "item_unclaimed"} {
+		activity := historyActivity(t, history, kind, "Wine")
+		wantActivity := activityapi.ActivityBody{
+			ID:            activity.ID,
+			Kind:          kind,
+			Actor:         &alexPerson,
+			GroupID:       &group.ID,
+			GroupName:     "Home",
+			ExpenseID:     &created.ID,
+			Payload:       winePayload,
+			MyEffectMinor: 2710,
+			CreatedAt:     activity.CreatedAt,
+			Read:          true,
+		}
+		if diff := cmp.Diff(wantActivity, activity); diff != "" {
+			t.Errorf("%s activity mismatch (-want +got):\n%s", kind, diff)
+		}
 	}
 
 	put := expensetransport.Input{
@@ -123,6 +143,33 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 		owed += share.OwedMinor
 	}
 	require.Equal(t, reread.TotalMinor, owed)
+
+	grandmaPerson := memberPerson(t, group, "Grandma")
+	require.True(t, grandmaPerson.IsPlaceholder)
+	dessertMinor := int64(1200)
+	claimedHistory := fetchHistory(t, alex, created.ID)
+	dessertActivity := historyActivity(t, claimedHistory, "item_claimed", "Dessert")
+	wantDessert := activityapi.ActivityBody{
+		ID:        dessertActivity.ID,
+		Kind:      "item_claimed",
+		Actor:     &alexPerson,
+		GroupID:   &group.ID,
+		GroupName: "Home",
+		ExpenseID: &created.ID,
+		Payload: activityapi.ActivityPayloadBody{
+			ExpenseDescription: "Dinner at Lupa",
+			TotalMinor:         &dessertMinor,
+			Currency:           "USD",
+			ItemName:           "Dessert",
+			SubjectPerson:      &grandmaPerson,
+		},
+		MyEffectMinor: 5420,
+		CreatedAt:     dessertActivity.CreatedAt,
+		Read:          true,
+	}
+	if diff := cmp.Diff(wantDessert, dessertActivity); diff != "" {
+		t.Errorf("placeholder item_claimed activity mismatch (-want +got):\n%s", diff)
+	}
 }
 
 func createHomeGroup(t *testing.T, client *apitest.Client, samID string) groupsapi.GroupBody {
@@ -173,14 +220,43 @@ func createItemizedExpense(t *testing.T, client *apitest.Client, groupID string,
 func memberID(t *testing.T, group groupsapi.GroupBody, name string) string {
 	t.Helper()
 
+	return memberPerson(t, group, name).ID
+}
+
+func memberPerson(t *testing.T, group groupsapi.GroupBody, name string) persontransport.Person {
+	t.Helper()
+
 	for _, member := range group.Members {
 		if member.Name == name {
-			return member.ID
+			return member.Person
 		}
 	}
 	t.Fatalf("group has no member named %q", name)
 
-	return ""
+	return persontransport.Person{}
+}
+
+func fetchHistory(t *testing.T, client *apitest.Client, expenseID string) activityapi.ExpenseHistoryResponseBody {
+	t.Helper()
+
+	var history activityapi.ExpenseHistoryResponseBody
+	resp := client.RequestJSON(t, http.MethodGet, "/v1/expenses/"+expenseID+"/history", nil, &history)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	return history
+}
+
+func historyActivity(t *testing.T, history activityapi.ExpenseHistoryResponseBody, kind string, itemName string) activityapi.ActivityBody {
+	t.Helper()
+
+	for _, activity := range history.Activities {
+		if activity.Kind == kind && activity.Payload.ItemName == itemName {
+			return activity
+		}
+	}
+	t.Fatalf("history has no %s activity for line %q", kind, itemName)
+
+	return activityapi.ActivityBody{}
 }
 
 func lineID(t *testing.T, expense expensetransport.Expense, name string) string {

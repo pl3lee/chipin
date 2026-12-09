@@ -584,7 +584,10 @@ func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemIn
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
+	lineMinor := item.AmountMinor
 	record.Payload.ItemName = item.Name
+	record.Payload.TotalMinor = &lineMinor
+	record.Payload.SubjectPersonID = &subjectID
 	claimed, _, err := s.repository.SetItemClaim(ctx, domainexpense.ItemClaim{
 		ActorUserID: input.Actor.ID,
 		ExpenseID:   existing.ID,
