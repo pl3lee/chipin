@@ -57,3 +57,9 @@ Thumbs.db
 !.vscode/settings.json
 *.swp
 .playwright-cli/
+
+# Local phone dev stack
+.dev-phone/
+
+# Claude Code local settings, written through the .claude link
+.agents/settings.local.json

@@ -72,6 +72,21 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 
 Prerequisites: Go 1.26, Node 22 with pnpm 10, and Docker with Compose.
 
+One command starts the whole stack with live reload:
+
+```bash
+pnpm dev:phone
+```
+
+It installs the JavaScript dependencies, starts PostgreSQL and Redis, runs the migrations and the
+seed, starts the API on port 8080 and the web dev server on `0.0.0.0:5173`, and starts Metro on
+port 8081 with the phone's server address already filled in. Open <http://localhost:5173>, or scan
+the QR code that Metro prints with a phone that runs Expo Go. Ctrl-C stops it, and
+`pnpm dev:phone:down` stops a run left in the background.
+[`mobile/README.md`](mobile/README.md#test-on-your-phone) has the phone steps and the second user.
+
+The steps below start the same stack by hand, one piece at a time.
+
 1. Install JavaScript dependencies:
 
    ```bash
@@ -134,16 +149,13 @@ device's secure storage. Sign-in is Google via PKCE or the local auth bypass; pl
 origins are allowed for self-hosters and show an unencrypted-traffic warning.
 
 ```bash
-pnpm install
-LOCAL_AUTH_BYPASS=true pnpm dev:api
-LOCAL_AUTH_BYPASS=true pnpm dev:web
-pnpm --filter mobile android
+pnpm dev:phone
 ```
 
-On the Android emulator the local server is `http://10.0.2.2:5173`. On a phone use the computer's
-LAN address. `pnpm lint:mobile` runs the app's typecheck and Biome, and
-[`mobile/README.md`](mobile/README.md) covers the EAS build profiles and the Expo Go redirect
-setting.
+That command starts the API, the web dev server and Metro together, and fills in the address on
+the app's connect screen. [`mobile/README.md`](mobile/README.md#test-on-your-phone) covers the
+phone, the Android emulator and the second signed-in person; the same file covers the EAS build
+profiles and the Expo Go redirect setting. `pnpm lint:mobile` runs the app's typecheck and Biome.
 
 ## MCP
 

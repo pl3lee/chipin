@@ -129,75 +129,109 @@ pnpm install
 ## Run on the Android emulator
 
 1. Start the emulator (the `Pixel_API_36` AVD is already set up on this machine).
-2. Start the web dev server with the local auth bypass:
-
-   ```bash
-   LOCAL_AUTH_BYPASS=true pnpm dev:web
-   ```
-
-3. Start the API in another terminal:
-
-   ```bash
-   LOCAL_AUTH_BYPASS=true pnpm dev:api
-   ```
-
-4. Start the app. Expo Go is installed on the emulator automatically:
-
-   ```bash
-   pnpm --filter mobile android
-   ```
-
-   `pnpm dev:mobile` starts Metro without opening a device; press `a` there to
-   open Android.
-
-5. On the connect screen enter the web dev server as seen from the emulator:
+2. Start the stack with `pnpm dev:phone`. It starts the API, the web dev server and Metro, and
+   it creates the second user; see [Test on your phone](#test-on-your-phone).
+3. In the Metro terminal press `a`. Expo Go is installed on the emulator, so it opens the app
+   there.
+4. On the connect screen enter the web dev server as seen from the emulator:
 
    ```
    http://10.0.2.2:5173
    ```
 
-   `10.0.2.2` is the emulator's name for the host loopback. If the web server
-   listens on another port, use that port.
+   `10.0.2.2` is the emulator's name for the host loopback. When `DEV_WEB_PORT` names another
+   port, enter that port.
 
-The server must run with `LOCAL_AUTH_BYPASS=true` for the emulator flow: the
-discovery route then answers `local-bypass`, and the app takes the session from
-an anonymous `/v1/me` response. No Google credentials are needed.
+The stack runs with `LOCAL_AUTH_BYPASS=true`, so the discovery route answers `local-bypass` and
+the app takes the session from an anonymous `/v1/me` response. No Google credentials are needed.
 
-## Run on an iPhone with Expo Go
+## Test on your phone
+
+`pnpm dev:phone` starts the whole stack for a phone in one command. It:
+
+1. installs the JavaScript dependencies with `pnpm install --frozen-lockfile`;
+2. starts PostgreSQL and Redis with `api/docker-compose.yml`, on ports 54329 and 63799, which hold
+   the normal dev data;
+3. runs `make migrate-up` and `make seed` in `api/`;
+4. starts the API with live reload on port 8080 and the web dev server on `0.0.0.0:5173`, both
+   with `LOCAL_AUTH_BYPASS=true`;
+5. starts Metro on port 8081 in the foreground, with the connect screen's server address filled
+   in.
+
+Steps:
 
 1. Install Expo Go from the App Store on the phone.
-2. Run `pnpm dev:mobile` and scan the QR code with the Camera app. The phone and
-   the computer must be on the same network.
-3. Enter a server address the phone can reach. `localhost` points at the phone,
-   not at the computer: use the computer's LAN address, for example
-   `http://192.168.1.20:5173`. The web dev server binds to localhost by default;
-   start it with `pnpm --filter web exec react-router dev --host 0.0.0.0` to
-   accept LAN connections, or use a server that is already reachable.
+2. Run `pnpm dev:phone` in the repository root, and keep that terminal open: Metro prints the QR
+   code there and takes the keys.
+3. Wait for the `[dev-phone] ready` block. It names the server for the app and the second user.
+4. Open the app: scan the QR code with the Camera app, or type the `exp://<host>:8081` address
+   from the ready block in Expo Go.
+5. Tap **Continue** on the connect screen. The script filled in `http://<host>:5173`.
 
-Expo Go brings its own manifest and accepts plain http, and so does a
-development build. A preview or production build accepts it only where the
-section below allows it.
+The phone and the computer must be on one network. The script uses the computer's LAN address for
+the server and for the bundle. The stack serves the local auth bypass on that network (the web dev
+server listens on `0.0.0.0:5173`), so anyone on the same network or tailnet can act as Dev User:
+use a trusted network. `DEV_HOST` names another address; with both machines on one Tailscale
+tailnet, that address works from anywhere:
 
-### A phone on another network
+```bash
+DEV_HOST=$(tailscale ip -4) pnpm dev:phone
+```
 
-The steps above need one network. When the phone is elsewhere, put the phone and
-the computer on one Tailscale tailnet and run against the seeded e2e stack:
+`DEV_API_PORT`, `DEV_WEB_PORT` and `DEV_METRO_PORT` move the three ports from their defaults of
+8080, 5173 and 8081. They move the ports only: every run uses the one Compose database, so a
+parallel run or a second worktree belongs on [`e2e/up.sh`](#an-isolated-stack).
 
-1. Start the stack with `e2e/up.sh`. The web app listens on
-   `0.0.0.0:15173` (`E2E_WEB_PORT`), and the API runs with
-   `LOCAL_AUTH_BYPASS=true`, so the app shows no sign-in screen.
-2. Read the computer's tailnet address with `tailscale ip -4`.
-3. Start Metro on that address:
+### The second user
 
-   ```bash
-   REACT_NATIVE_PACKAGER_HOSTNAME=100.x.y.z pnpm --filter mobile exec expo start --lan
-   ```
+The script turns on the App Review sign-in for this stack and creates one account. It shows as
+"App Review" and has sample data of its own. The script also makes it claim Dev User's placeholder
+**Priya Nair**, through the group's invite link, so the two people share a group and its expenses.
 
-   `REACT_NATIVE_PACKAGER_HOSTNAME` is the host Expo puts in the URL it prints.
-   Add `--port <port>` when 8081 is taken.
-4. Open the app in Expo Go: scan the QR code that Metro prints with the
-   Camera app, or type the `exp://100.x.y.z:8081` URL in Expo Go.
-5. On the connect screen enter `http://100.x.y.z:15173`.
+| What | Value |
+| --- | --- |
+| Email | `friend@chipin.local` (`DEV_FRIEND_EMAIL`) |
+| Password | `chipin-friend` (`DEV_FRIEND_PASSWORD`) |
+| Placeholder it claims | `Priya Nair` (`DEV_FRIEND_CLAIMS`) |
+
+Sign in as that person with the **App Review sign-in** link on the app's sign-in screen, or at
+`/app-review` on the web app. To switch users on the phone, sign out in Settings, then use that
+link. The route behind it is
+`POST /v1/auth/review/session {email,password}`, which answers `session_token`; send that as
+`Authorization: Bearer <token>`. A request with no credential still acts as Dev User.
+
+### Stop the stack
+
+Press Ctrl-C to stop everything. A run in the background outlives its terminal, so stop it by
+name:
+
+```bash
+pnpm dev:phone:down
+```
+
+PostgreSQL and Redis keep running for the next run; `cd api && make down` stops them. The logs
+are in `.dev-phone/logs/`. A rerun is safe: the script stops the earlier run first, and the
+second-user step does nothing once the account shares a group.
+
+### An isolated stack
+
+`e2e/up.sh` starts a second stack with its own ports (`E2E_API_PORT` 18080, `E2E_WEB_PORT`
+15173), a production build of the web app and a fresh tmpfs database that it reseeds on each run.
+It does not hot-reload, so it suits a parallel run or a branch to try without touching the dev
+stack. Its review account is `review@example.com` / `app-review-password`, and it shares nothing
+with Dev User. Point a phone at it:
+
+```bash
+REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan --port 8082
+```
+
+`--port 8082` keeps this Metro off port 8081, which belongs to `pnpm dev:phone`. On the connect
+screen enter `http://<host>:15173`, where `<host>` is the computer's LAN or tailnet address.
+`e2e/reset.sh` reseeds that stack, and [`../e2e/README.md`](../e2e/README.md) lists every
+variable.
+
+Expo Go brings its own manifest and accepts plain http, and so does a development build. A preview
+or production build accepts it only where the section below allows it.
 
 ## Set a server
 

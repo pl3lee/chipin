@@ -7,6 +7,8 @@
     "dev:web": "pnpm --filter web dev",
     "dev:mobile": "pnpm --filter mobile start",
     "build:web": "pnpm --filter web build",
-    "lint:mobile": "pnpm --filter mobile lint"
+    "lint:mobile": "pnpm --filter mobile lint",
+    "dev:phone": "bash scripts/dev-phone.sh",
+    "dev:phone:down": "bash scripts/dev-phone.sh down"
   }
 }
