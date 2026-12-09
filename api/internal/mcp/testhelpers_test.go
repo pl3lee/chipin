@@ -12,12 +12,14 @@ import (
 )
 
 var (
-	testActorID   = uuid.MustParse("0195df03-b401-7000-8000-0000000a0001")
-	testSamID     = uuid.MustParse("0195df03-b401-7000-8000-0000000a0002")
-	testJoID      = uuid.MustParse("0195df03-b401-7000-8000-0000000a0003")
-	testGrandmaID = uuid.MustParse("0195df03-b401-7000-8000-0000000a0004")
-	testGroupID   = uuid.MustParse("0195df03-b401-7000-8000-0000000b0001")
-	testExpenseID = uuid.MustParse("0195df03-b401-7000-8000-0000000c0001")
+	testActorID     = uuid.MustParse("0195df03-b401-7000-8000-0000000a0001")
+	testSamID       = uuid.MustParse("0195df03-b401-7000-8000-0000000a0002")
+	testJoID        = uuid.MustParse("0195df03-b401-7000-8000-0000000a0003")
+	testGrandmaID   = uuid.MustParse("0195df03-b401-7000-8000-0000000a0004")
+	testGroupID     = uuid.MustParse("0195df03-b401-7000-8000-0000000b0001")
+	testExpenseID   = uuid.MustParse("0195df03-b401-7000-8000-0000000c0001")
+	testPastaItemID = uuid.MustParse("0195df03-b401-7000-8000-0000000c0002")
+	testWineItemID  = uuid.MustParse("0195df03-b401-7000-8000-0000000c0003")
 )
 
 func testActor() domainuser.User {

@@ -33,38 +33,40 @@ type ItemArg struct {
 }
 
 type addExpenseArgs struct {
-	Description  string           `json:"description" jsonschema:"What the cost was, 1 to 200 characters, for example \"Dinner at Lupa\"."`
-	Amount       string           `json:"amount" jsonschema:"The total as a decimal string in the expense currency, for example \"84.20\"."`
-	Group        string           `json:"group,omitempty" jsonschema:"The group id or exact name. Omit for a direct expense between friends."`
-	Currency     string           `json:"currency,omitempty" jsonschema:"ISO 4217 code such as EUR. Defaults to the group currency, else your own default currency."`
-	Date         string           `json:"date,omitempty" jsonschema:"The date as YYYY-MM-DD. Defaults to today."`
-	Category     string           `json:"category,omitempty" jsonschema:"A category id or label such as dining. Defaults to the category guessed from the description."`
-	Notes        string           `json:"notes,omitempty" jsonschema:"Free-text notes."`
-	Payers       []PayerArg       `json:"payers,omitempty" jsonschema:"Who paid. Defaults to you paying the full amount."`
-	Method       string           `json:"method,omitempty" jsonschema:"equal, exact, percent, shares, adjustment or itemized. Defaults to equal."`
-	Participants []ParticipantArg `json:"participants,omitempty" jsonschema:"Who shares the cost. Defaults to every group member, or you and the people you name."`
-	Items        []ItemArg        `json:"items,omitempty" jsonschema:"Itemized lines, required for method itemized."`
-	Extras       string           `json:"extras,omitempty" jsonschema:"Tax, tip and fees added on top of the itemized lines, as a decimal string."`
-	Repeat       string           `json:"repeat,omitempty" jsonschema:"none, weekly, biweekly, monthly or yearly. Defaults to none."`
-	DryRun       bool             `json:"dry_run,omitempty" jsonschema:"When true the shares are computed and returned but nothing is saved."`
+	Description    string           `json:"description" jsonschema:"What the cost was, 1 to 200 characters, for example \"Dinner at Lupa\"."`
+	Amount         string           `json:"amount" jsonschema:"The total as a decimal string in the expense currency, for example \"84.20\"."`
+	Group          string           `json:"group,omitempty" jsonschema:"The group id or exact name. Omit for a direct expense between friends."`
+	Currency       string           `json:"currency,omitempty" jsonschema:"ISO 4217 code such as EUR. Defaults to the group currency, else your own default currency."`
+	Date           string           `json:"date,omitempty" jsonschema:"The date as YYYY-MM-DD. Defaults to today."`
+	Category       string           `json:"category,omitempty" jsonschema:"A category id or label such as dining. Defaults to the category guessed from the description."`
+	Notes          string           `json:"notes,omitempty" jsonschema:"Free-text notes."`
+	Payers         []PayerArg       `json:"payers,omitempty" jsonschema:"Who paid. Defaults to you paying the full amount."`
+	Method         string           `json:"method,omitempty" jsonschema:"equal, exact, percent, shares, adjustment or itemized. Defaults to equal."`
+	Participants   []ParticipantArg `json:"participants,omitempty" jsonschema:"Who shares the cost. Defaults to every group member, or you and the people you name."`
+	Items          []ItemArg        `json:"items,omitempty" jsonschema:"Itemized lines, required for method itemized."`
+	Extras         string           `json:"extras,omitempty" jsonschema:"Tax, tip and fees added on top of the itemized lines, as a decimal string."`
+	Repeat         string           `json:"repeat,omitempty" jsonschema:"none, weekly, biweekly, monthly or yearly. Defaults to none."`
+	LeaveUnclaimed bool             `json:"leave_unclaimed,omitempty" jsonschema:"Leave an itemized line that names nobody unclaimed, so the group's members claim it later, instead of sharing it over every participant. Group expenses that do not repeat only."`
+	DryRun         bool             `json:"dry_run,omitempty" jsonschema:"When true the shares are computed and returned but nothing is saved."`
 }
 
 type updateExpenseArgs struct {
-	ExpenseID    string           `json:"expense_id" jsonschema:"The expense id, as returned by list_expenses or add_expense."`
-	Description  *string          `json:"description,omitempty" jsonschema:"A new description."`
-	Amount       *string          `json:"amount,omitempty" jsonschema:"A new total as a decimal string in the expense currency."`
-	Group        *string          `json:"group,omitempty" jsonschema:"Move the expense to this group by id or exact name; an empty string makes it a direct expense."`
-	Currency     *string          `json:"currency,omitempty" jsonschema:"A new ISO 4217 currency code."`
-	Date         *string          `json:"date,omitempty" jsonschema:"A new date as YYYY-MM-DD."`
-	Category     *string          `json:"category,omitempty" jsonschema:"A new category id or label."`
-	Notes        *string          `json:"notes,omitempty" jsonschema:"New notes; an empty string clears them."`
-	Payers       []PayerArg       `json:"payers,omitempty" jsonschema:"Replacement payers. Omit to keep them, which follows a new total when only one person paid."`
-	Method       *string          `json:"method,omitempty" jsonschema:"A new split method."`
-	Participants []ParticipantArg `json:"participants,omitempty" jsonschema:"Replacement participants. Omit to keep them."`
-	Items        []ItemArg        `json:"items,omitempty" jsonschema:"Replacement itemized lines. Omit to keep them."`
-	Extras       *string          `json:"extras,omitempty" jsonschema:"Replacement extras as a decimal string."`
-	Repeat       *string          `json:"repeat,omitempty" jsonschema:"A new repeat: none, weekly, biweekly, monthly or yearly."`
-	DryRun       bool             `json:"dry_run,omitempty" jsonschema:"When true the shares are recomputed and returned but nothing is saved."`
+	ExpenseID      string           `json:"expense_id" jsonschema:"The expense id, as returned by list_expenses or add_expense."`
+	Description    *string          `json:"description,omitempty" jsonschema:"A new description."`
+	Amount         *string          `json:"amount,omitempty" jsonschema:"A new total as a decimal string in the expense currency."`
+	Group          *string          `json:"group,omitempty" jsonschema:"Move the expense to this group by id or exact name; an empty string makes it a direct expense."`
+	Currency       *string          `json:"currency,omitempty" jsonschema:"A new ISO 4217 currency code."`
+	Date           *string          `json:"date,omitempty" jsonschema:"A new date as YYYY-MM-DD."`
+	Category       *string          `json:"category,omitempty" jsonschema:"A new category id or label."`
+	Notes          *string          `json:"notes,omitempty" jsonschema:"New notes; an empty string clears them."`
+	Payers         []PayerArg       `json:"payers,omitempty" jsonschema:"Replacement payers. Omit to keep them, which follows a new total when only one person paid."`
+	Method         *string          `json:"method,omitempty" jsonschema:"A new split method."`
+	Participants   []ParticipantArg `json:"participants,omitempty" jsonschema:"Replacement participants. Omit to keep them."`
+	Items          []ItemArg        `json:"items,omitempty" jsonschema:"Replacement itemized lines. Omit to keep them."`
+	Extras         *string          `json:"extras,omitempty" jsonschema:"Replacement extras as a decimal string."`
+	Repeat         *string          `json:"repeat,omitempty" jsonschema:"A new repeat: none, weekly, biweekly, monthly or yearly."`
+	LeaveUnclaimed bool             `json:"leave_unclaimed,omitempty" jsonschema:"Leave a replacement line that names nobody unclaimed, so the group's members claim it later, instead of sharing it over every participant. Group expenses that do not repeat only."`
+	DryRun         bool             `json:"dry_run,omitempty" jsonschema:"When true the shares are recomputed and returned but nothing is saved."`
 }
 
 // expenseScope resolves the group and currency of an expense: the group when
@@ -138,7 +140,7 @@ func (t *toolset) buildNewExpense(ctx context.Context, c *call, in addExpenseArg
 	if len(itemPeople) == 0 {
 		itemPeople = c.defaultParticipantsFor(group, payers, nil)
 	}
-	items, err := c.resolveItems(ctx, in.Items, currency, participantIDs(itemPeople))
+	items, err := c.resolveItems(ctx, in.Items, currency, participantIDs(itemPeople), in.LeaveUnclaimed)
 	if err != nil {
 		return domainexpense.Input{}, err
 	}
@@ -269,8 +271,9 @@ func (c *call) resolvePayers(ctx context.Context, args []PayerArg, currency mone
 }
 
 // resolveItems resolves itemized lines; a line that names nobody is shared by
-// everyone the expense is for.
-func (c *call) resolveItems(ctx context.Context, args []ItemArg, currency money.Currency, defaultPeople []uuid.UUID) ([]domainexpense.ItemInput, error) {
+// everyone the expense is for, unless the call asks to leave it unclaimed for
+// the group's members to claim.
+func (c *call) resolveItems(ctx context.Context, args []ItemArg, currency money.Currency, defaultPeople []uuid.UUID, leaveUnclaimed bool) ([]domainexpense.ItemInput, error) {
 	if len(args) == 0 {
 		return nil, nil
 	}
@@ -288,7 +291,7 @@ func (c *call) resolveItems(ctx context.Context, args []ItemArg, currency money.
 			}
 			personIDs = append(personIDs, person.ID)
 		}
-		if len(personIDs) == 0 {
+		if len(personIDs) == 0 && !leaveUnclaimed {
 			personIDs = append(personIDs, defaultPeople...)
 		}
 		items = append(items, domainexpense.ItemInput{
@@ -426,7 +429,7 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 		}
 		itemPeople = participantIDs(c.defaultParticipantsFor(group, payers, nil))
 	}
-	items, err := c.updatedItems(ctx, existing, in.Items, currency, itemPeople)
+	items, err := c.updatedItems(ctx, existing, in.Items, currency, itemPeople, in.LeaveUnclaimed)
 	if err != nil {
 		return domainexpense.Input{}, err
 	}
@@ -492,9 +495,9 @@ func (c *call) updatedParticipants(ctx context.Context, existing domainexpense.E
 	return participants, nil
 }
 
-func (c *call) updatedItems(ctx context.Context, existing domainexpense.Expense, args []ItemArg, currency money.Currency, defaultPeople []uuid.UUID) ([]domainexpense.ItemInput, error) {
+func (c *call) updatedItems(ctx context.Context, existing domainexpense.Expense, args []ItemArg, currency money.Currency, defaultPeople []uuid.UUID, leaveUnclaimed bool) ([]domainexpense.ItemInput, error) {
 	if args != nil {
-		return c.resolveItems(ctx, args, currency, defaultPeople)
+		return c.resolveItems(ctx, args, currency, defaultPeople, leaveUnclaimed)
 	}
 	items := make([]domainexpense.ItemInput, 0, len(existing.Items))
 	for _, item := range existing.Items {
@@ -511,6 +514,7 @@ func (c *call) updatedItems(ctx context.Context, existing domainexpense.Expense,
 			personIDs = append(personIDs, person.ID)
 		}
 		items = append(items, domainexpense.ItemInput{
+			ID:          item.ID,
 			Name:        item.Name,
 			AmountMinor: amount,
 			PersonIDs:   personIDs,

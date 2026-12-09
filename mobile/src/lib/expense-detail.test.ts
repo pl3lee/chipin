@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest"
 
-import type { ActivityBody, Expense, Person } from "@/generated/api/model"
+import type { ActivityBody, Expense, Item, Person } from "@/generated/api/model"
 
 import {
   addedByLine,
+  claimPillLabel,
   createdViaAgent,
   expenseHistorySentence,
   expenseSubtitle,
   formatDetailDate,
   formatDetailTime,
+  myShareLine,
   receiptExtension,
   repeatLabel,
   shareValueLabel,
   splitMethodLabel,
+  unclaimedItemCount,
+  unclaimedLinesNotice,
+  withItemClaim,
 } from "./expense-detail"
 
 const person = (id: string, name: string): Person => ({
@@ -56,6 +61,13 @@ const expense = (overrides: Partial<Expense> = {}): Expense => ({
   updated_at: "2024-11-20T18:30:00Z",
   updated_by: me,
   ...overrides,
+})
+
+const item = (id: string, name: string, personIds: string[]): Item => ({
+  amount_minor: 1200,
+  id,
+  name,
+  person_ids: personIds,
 })
 
 const activity = (overrides: Partial<ActivityBody> = {}): ActivityBody => ({
@@ -154,6 +166,34 @@ describe("expenseHistorySentence", () => {
     ).toBe("You deleted Tacos")
   })
 
+  it("covers a line claimed or unclaimed, for the actor or someone else", () => {
+    const claimedFor = (subject: Person, actor: Person) =>
+      activity({
+        actor,
+        kind: "item_claimed",
+        payload: { item_name: "Pasta", subject_person: subject },
+      })
+
+    expect(expenseHistorySentence(claimedFor(alex, me), "me")).toBe(
+      "You claimed Pasta for Alex Chen"
+    )
+    expect(expenseHistorySentence(claimedFor(alex, alex), "me")).toBe(
+      "Alex Chen claimed Pasta"
+    )
+    expect(
+      expenseHistorySentence(
+        activity({
+          kind: "item_unclaimed",
+          payload: { item_name: "Pasta", subject_person: alex },
+        }),
+        "me"
+      )
+    ).toBe("Alex Chen unclaimed Pasta")
+    expect(
+      expenseHistorySentence(activity({ kind: "item_claimed" }), "me")
+    ).toBe("Alex Chen claimed a line")
+  })
+
   it("covers comments and payments", () => {
     expect(
       expenseHistorySentence(activity({ kind: "comment_added" }), "me")
@@ -161,6 +201,139 @@ describe("expenseHistorySentence", () => {
     expect(
       expenseHistorySentence(activity({ kind: "payment_updated" }), "me")
     ).toBe("Alex Chen edited a payment")
+  })
+})
+
+describe("unclaimedLinesNotice", () => {
+  const lines = [
+    item("item-1", "Pasta", []),
+    item("item-2", "Wine", []),
+    item("item-3", "Bread", ["alex"]),
+  ]
+
+  it("counts the open lines and names who carries them", () => {
+    const cases: {
+      expected: string
+      items?: Item[]
+      meId: string
+      payers: Expense["payers"]
+    }[] = [
+      {
+        expected:
+          "2 of 3 lines unclaimed · they count toward you until claimed",
+        meId: "me",
+        payers: [{ paid_minor: 2400, person: me }],
+      },
+      {
+        expected:
+          "2 of 3 lines unclaimed · they count toward Alex Chen until claimed",
+        meId: "me",
+        payers: [{ paid_minor: 2400, person: alex }],
+      },
+      {
+        expected:
+          "2 of 3 lines unclaimed · they count toward the payers until claimed",
+        meId: "me",
+        payers: [
+          { paid_minor: 1200, person: me },
+          { paid_minor: 1200, person: alex },
+        ],
+      },
+      {
+        expected: "1 of 1 line unclaimed · they count toward you until claimed",
+        meId: "me",
+        payers: [{ paid_minor: 2400, person: me }],
+        items: [item("item-1", "Pasta", [])],
+      },
+    ]
+
+    for (const { expected, items, meId, payers } of cases) {
+      const subject = expense({ items: items ?? lines, payers })
+      expect(unclaimedLinesNotice(subject, meId)).toBe(expected)
+      expect(unclaimedItemCount(subject)).toBe(
+        (items ?? lines).filter((line) => (line.person_ids ?? []).length === 0)
+          .length
+      )
+    }
+  })
+
+  it("says nothing when every line is claimed", () => {
+    expect(
+      unclaimedLinesNotice(
+        expense({ items: [item("item-1", "Pasta", ["me"])] }),
+        "me"
+      )
+    ).toBeNull()
+    expect(unclaimedItemCount(expense())).toBe(0)
+  })
+})
+
+describe("claimPillLabel", () => {
+  const lines = [
+    item("item-1", "Pasta", []),
+    item("item-2", "Wine", []),
+    item("item-3", "Bread", ["me"]),
+  ]
+
+  it("counts the lines left to claim on an itemized group expense", () => {
+    const cases: { expected: string | null; overrides: Partial<Expense> }[] = [
+      { expected: "2 to claim", overrides: { items: lines } },
+      {
+        expected: null,
+        overrides: {
+          items: [item("item-1", "Pasta", ["me"])],
+        },
+      },
+      {
+        expected: null,
+        overrides: { deleted_at: "2024-11-21T09:00:00Z", items: lines },
+      },
+      { expected: null, overrides: { group_id: null, items: lines } },
+      { expected: null, overrides: { items: lines, split_method: "equal" } },
+    ]
+
+    for (const { expected, overrides } of cases) {
+      expect(
+        claimPillLabel(expense({ split_method: "itemized", ...overrides }))
+      ).toBe(expected)
+    }
+  })
+})
+
+describe("myShareLine", () => {
+  it("reads my owed share off the expense", () => {
+    expect(
+      myShareLine(
+        expense({
+          shares: [
+            { owed_minor: 2410, person: me, value: "" },
+            { owed_minor: 6010, person: alex, value: "" },
+          ],
+        }),
+        "me"
+      )
+    ).toEqual({ amountMinor: 2410, currency: "USD" })
+    expect(myShareLine(expense(), "me")).toBeNull()
+  })
+})
+
+describe("withItemClaim", () => {
+  it("claims or unclaims one line and leaves the rest alone", () => {
+    const base = expense({
+      items: [item("item-1", "Pasta", []), item("item-2", "Wine", ["alex"])],
+    })
+    const claimed = withItemClaim(base, "item-1", "me", true)
+
+    expect((claimed.items ?? []).map((line) => line.person_ids)).toEqual([
+      ["me"],
+      ["alex"],
+    ])
+    expect(
+      (withItemClaim(claimed, "item-1", "me", false).items ?? []).map(
+        (line) => line.person_ids
+      )
+    ).toEqual([[], ["alex"]])
+    expect(withItemClaim(base, "missing", "me", true)).toBe(base)
   })
 })
 

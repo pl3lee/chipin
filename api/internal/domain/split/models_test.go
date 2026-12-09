@@ -573,6 +573,94 @@ func TestCompute(t *testing.T) {
 	}
 }
 
+func TestComputeUnclaimedItemized(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		input       Input
+		want        []Share
+		wantErr     error
+		wantMessage string
+	}{
+		{
+			name: "the only payer carries the line",
+			input: Input{
+				Currency:       money.Currency("USD"),
+				Total:          1000,
+				Method:         MethodItemized,
+				AllowUnclaimed: true,
+				Items:          []Item{{Name: "Pasta", AmountMinor: 1000}},
+				Payers:         []Payer{paid("alice", 1000)},
+			},
+			want: []Share{share("alice", 1000)},
+		},
+		{
+			name: "two payers carry it in proportion with a remainder",
+			input: Input{
+				Currency:       money.Currency("USD"),
+				Total:          100,
+				Method:         MethodItemized,
+				AllowUnclaimed: true,
+				Items:          []Item{{Name: "Pasta", AmountMinor: 70}},
+				ExtrasMinor:    30,
+				Payers:         []Payer{paid("alice", 33), paid("bob", 67)},
+			},
+			want: []Share{share("alice", 33), share("bob", 67)},
+		},
+		{
+			name: "extras are spread over the subtotals an unclaimed line made",
+			input: Input{
+				Currency:       money.Currency("USD"),
+				Total:          1100,
+				Method:         MethodItemized,
+				AllowUnclaimed: true,
+				Items: []Item{
+					{Name: "Pasta", AmountMinor: 400, PersonIDs: []PersonID{"bob"}},
+					{Name: "Wine", AmountMinor: 600},
+				},
+				ExtrasMinor: 100,
+				Payers:      []Payer{paid("alice", 1100)},
+			},
+			want: []Share{share("alice", 660), share("bob", 440)},
+		},
+		{
+			name: "a line with no people fails without the flag",
+			input: Input{
+				Currency: money.Currency("USD"),
+				Total:    100,
+				Method:   MethodItemized,
+				Items:    []Item{{Name: "Wine", AmountMinor: 100}},
+				Payers:   []Payer{paid("alice", 100)},
+			},
+			wantErr:     ErrItemNoPeople,
+			wantMessage: "item \"Wine\" has no people",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := Compute(test.input)
+			if test.wantErr != nil {
+				if !errors.Is(err, test.wantErr) {
+					t.Fatalf("Compute() error = %v, want %v", err, test.wantErr)
+				}
+				if test.wantMessage != "" && !strings.Contains(err.Error(), test.wantMessage) {
+					t.Errorf("Compute() error = %q, want it to contain %q", err, test.wantMessage)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Compute() unexpected error: %v", err)
+			}
+			if diff := cmp.Diff(test.want, got.Shares); diff != "" {
+				t.Errorf("Compute() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestComputeRandomSumsToTotal(t *testing.T) {
 	t.Parallel()
 

@@ -6,10 +6,12 @@ import { toast } from "sonner"
 
 import { CategoryIcon } from "~/components/category-icon"
 import { Money } from "~/components/money"
+import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { expenseConvertedAmount } from "~/features/conversion/conversion"
 import { expenseEffect } from "~/features/expenses/expense-effect"
+import { claimPillLabel, unclaimedCount } from "~/features/expenses/item-claims"
 import {
   usePostV1ConversionsByConversionIdRestore,
   usePostV1ExpensesByExpenseIdRestore,
@@ -191,6 +193,7 @@ export function ExpenseRow({
   }
 
   const effect = expenseEffect(expense, meId)
+  const claimCount = deleted ? 0 : unclaimedCount(expense)
 
   return (
     <RowFrame
@@ -202,16 +205,19 @@ export function ExpenseRow({
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            "flex items-center gap-1.5 truncate font-medium text-sm",
+            "flex min-w-0 items-center gap-1.5 font-medium text-sm",
             deleted && "text-muted-foreground line-through"
           )}
         >
-          {expense.description}
+          <span className="truncate">{expense.description}</span>
           {expense.repeat && expense.repeat !== "none" ? (
             <Repeat
               aria-label={`repeats ${expense.repeat}`}
-              className="size-3 text-muted-foreground"
+              className="size-3 shrink-0 text-muted-foreground"
             />
+          ) : null}
+          {claimCount > 0 ? (
+            <Badge className="text-[10px]">{claimPillLabel(claimCount)}</Badge>
           ) : null}
         </span>
         <span className="block truncate text-muted-foreground text-xs">

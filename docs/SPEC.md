@@ -104,9 +104,13 @@ Methods (participants are distinct person ids):
 | `percent` | percent as decimal string, up to 4 dp | values must sum to exactly 100; `Allocate(total, percents)` |
 | `shares` | positive decimal weight, up to 4 dp | `Allocate(total, shares)` |
 | `adjustment` | signed amount in minor units | `base = total - sum(adj)`; `owed_i = Allocate(base, 1 each)_i + adj_i`; base and every owed must be ≥ 0 |
-| `itemized` | none (items carry assignees) | each item is `Allocate(item, 1 each)` over its assignees; per-person subtotal; `extras` (tax/tip/fees) is `Allocate(extras, subtotals)`; owed = subtotal + extras share; total must equal sum(items) + extras; participants = union of assignees |
+| `itemized` | none (items carry assignees) | each item is `Allocate(item, 1 each)` over its assignees; an **unclaimed** item (no assignees) is `Allocate(item, paid)` over the payers, weighted by what each paid; per-person subtotal; `extras` (tax/tip/fees) is `Allocate(extras, subtotals)`; owed = subtotal + extras share; total must equal sum(items) + extras; participants = union of assignees, plus the payers when an item is unclaimed |
 
 Payers: one or more `(person_id, paid_minor)`, each > 0, summing to total.
+
+Unclaimed items are allowed only on a group expense that does not repeat (see "Item claims").
+The split package takes an `AllowUnclaimed` input flag; without it an item with no assignees
+fails with `ErrItemNoPeople` as before.
 
 A participant may owe 0 (for example an `exact` value of 0); such rows are dropped before saving.
 
@@ -194,11 +198,13 @@ gas/petrol/fuel→fuel, rent→rent, hydro/electric/water bill→utilities. Unkn
 `expense_created`, `expense_updated`, `expense_deleted`, `expense_restored`, `comment_added`,
 `payment_recorded`, `payment_updated`, `currency_converted`, `conversion_deleted`,
 `conversion_restored`, `group_created`, `group_updated`, `member_added`, `member_removed`,
-`member_joined`, `placeholder_claimed`, `reminder_sent`.
+`member_joined`, `placeholder_claimed`, `reminder_sent`, `item_claimed`, `item_unclaimed`.
 
 Payload (one Go struct, all fields optional, stored as JSONB):
 `expense_description`, `total_minor`, `currency`, `changed_fields []string`, `comment_body`,
-`subject_person_id`, `group_name`. The subject's name is never stored: the feed reads it from
+`subject_person_id`, `group_name`, `item_name`. For `item_claimed` and `item_unclaimed`,
+`subject_person_id` is the person who now has (or no longer has) the line, `item_name` is the
+line's name, and `total_minor`/`currency` are the line's amount. The subject's name is never stored: the feed reads it from
 `users` by id, so a renamed or deleted person always renders as they are now. A claim moves the
 activities that named the placeholder to the person who claimed it.
 
@@ -207,7 +213,9 @@ after the change, plus all current group members for group expenses. For group k
 group members. For `currency_converted`, `conversion_deleted` and `conversion_restored`, everyone
 whose balance the conversion changed; their `expense_id` is the conversion's primary ledger row
 and their payload carries the target `currency` (with the converted `total_minor` moved into it for
-`currency_converted`). For reminders, the reminded person. The actor is a recipient with
+`currency_converted`). For reminders, the reminded person. For `item_claimed` and `item_unclaimed`, the expense's payers
+and the subject person, never the rest of the group, so claims at the table do not light up every
+member's badge. The actor is a recipient with
 `read_at` set.
 `via_agent` is true when the request authenticated with an OAuth access token (see "Agent
 authorization (OAuth 2.1)").
@@ -475,7 +483,7 @@ members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight
   "split": {
     "method": "equal | exact | percent | shares | adjustment | itemized",
     "participants": [{ "person_id": "…", "value": "33.3333" }],
-    "items": [{ "name": "Pasta", "amount_minor": 2400, "person_ids": ["…"] }],
+    "items": [{ "id": "uuid, optional", "name": "Pasta", "amount_minor": 2400, "person_ids": ["…"] }],
     "extras_minor": 620
   },
   "repeat": "none | weekly | biweekly | monthly | yearly"
@@ -483,7 +491,11 @@ members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight
 ```
 
 `value` is a string: minor units for `exact`/`adjustment`, decimal for `percent`/`shares`,
-omitted for `equal`/`itemized`. `category` omitted → `Guess(description)`. For a group expense
+omitted for `equal`/`itemized`. An item's `person_ids` may be empty on a group expense: the line
+is unclaimed (see "Item claims"). An item's `id` matters only on `PUT`: an id that names a line
+of this expense keeps that line's id, so links and claims to it stay valid; an id that is not a
+line of this expense is 422 `"item <id> is not on this expense"`; a line without an id gets a new
+one; one id on two lines is 422 `"item <id> appears twice"`. `POST` and `preview` ignore item ids. `category` omitted → `Guess(description)`. For a group expense
 every payer and participant must be a current member. For a direct expense the creator must be a
 payer or participant, and all people become friends of each other.
 
@@ -527,6 +539,7 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   `UPLOAD_DIR`.
 - `POST /v1/payments` `{ group_id?, from_person_id, to_person_id, currency, amount_minor, date,
   notes? }` → `Expense` (kind `payment`). `PUT /v1/payments/{id}` same body.
+- Item claims (below).
 - `GET /v1/recurring` → `{ schedules: [{ id, frequency, next_date, template: Expense }] }`.
   `DELETE /v1/recurring/{id}` stops it. A background loop in the API (every 15 minutes, and at
   start) creates due expenses by copying the template with the due date and advances `next_date`
@@ -536,7 +549,40 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
 Validation errors return 422 with Huma's error model; the `detail` names the rule, such as
 `"split percents add up to 99.5, not 100"` or `"payers paid 80.00, total is 84.20"`.
 
-### Balances, settle up, insights
+### Item claims
+
+A line of an itemized group expense can be saved with no people (`person_ids: []`). It is then
+**unclaimed** and the payers carry it, in proportion to what each paid, until someone claims it.
+Balances stay complete at every moment and need no finalize step: whether an expense has open
+lines is read from its items. Rules:
+
+- Unclaimed lines are refused on a direct expense: 422 `"item \"<name>\" has no people"` (the
+  existing rule). Visibility of a direct expense comes from its payers and participants, so a friend
+  with nothing claimed could not see the bill.
+- Unclaimed lines are refused on an expense that repeats: 422
+  `"a repeating expense cannot have unclaimed lines"`.
+- Anyone who can see the expense may claim or unclaim a line, for themselves or for another
+  current member of the group (placeholders included). The person must be a current group member,
+  else 422 `"<name> is not a current member of this group"`, and must not be a deleted person (422
+  `"a deleted person cannot take part in an expense"`).
+- `POST /v1/expenses/{id}/items/{item_id}/claims` `{ person_id? }` (omitted = me) → `Expense`.
+  Adds the person to the line. Claiming a line the person already has changes nothing and records
+  nothing.
+- `DELETE /v1/expenses/{id}/items/{item_id}/claims/{person_id}` → `Expense`. Removes the person
+  from the line; when nobody is left the line is unclaimed again. Removing a person who is not on
+  the line changes nothing and records nothing.
+- Only lines of an itemized group expense can be claimed: a direct or non-itemized expense →
+  422 `"only lines of an itemized group expense can be claimed"`.
+- A missing expense, an expense I cannot see, a payment, a conversion or an item that is not on
+  that expense → 404. A deleted expense answers as `PUT` does for a deleted expense.
+- Each claim change runs in one transaction that locks the expense row
+  (`SELECT … FOR UPDATE`), changes the one line's assignees, recomputes every share with the split
+  math and writes the shares, so two people claiming at once never lose each other's claim and the
+  shares always match the lines. It updates `updated_by`/`updated_at`, but records `item_claimed`
+  or `item_unclaimed`, not `expense_updated`.
+- The editor's `PUT` replaces every line's people with what it sends, so a client sends back the
+  `person_ids` it read and the line `id`s.
+
 
 - `GET /v1/balances` → `{ totals: [{ currency, owed_to_me_minor, i_owe_minor, net_minor }],
   converted: { currency, owed_to_me_minor, i_owe_minor, net_minor, rates_date } | null,
@@ -795,14 +841,20 @@ caller.
 `whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`, `list_friends`,
 `add_friend`, `get_balances`, `explain_balance` (friend), `get_group_balances`,
 `list_expenses` (filters as REST), `get_expense`, `add_expense`, `update_expense`,
-`delete_expense`, `restore_expense`, `record_payment`, `settle_up_suggestions`,
+`delete_expense`, `restore_expense`, `claim_items`, `unclaim_items`, `record_payment`, `settle_up_suggestions`,
 `convert_balances` (group or person, target currency), `add_comment`, `list_activity`,
 `list_categories`.
 
 `add_expense` defaults: payer `me` paying the full amount, participants = all group members (or
 me + the named friends for a direct expense), method `equal`, currency = group default (else my
-default), date today, category guessed. `dry_run: true` returns the computed shares without
-saving. Every tool result is a short human-readable sentence plus structured JSON content.
+default), date today, category guessed. A line that names nobody is shared by every participant, unless
+`leave_unclaimed: true`, which leaves such lines unclaimed so the group's members claim them
+(group expenses only; a receipt-reading agent uses it when it does not know who ordered what).
+`get_expense` lists each line with its people or "unclaimed". `claim_items` and `unclaim_items`
+take an expense id, `items` (line ids or exact line names; a name must match one line of that
+expense) and `person` (default `me`), and apply the claim rules above. Every reference is resolved
+first, so one bad reference changes nothing; then each line is its own claim change with its own
+activity. `update_expense` takes `leave_unclaimed` too, for the replacement lines it sends. `dry_run: true` returns the computed shares without saving. Every tool result is a short human-readable sentence plus structured JSON content.
 
 Read tools (need `api.read`): `whoami`, `list_*`, `get_*`, `explain_balance`,
 `settle_up_suggestions`. Every other tool writes and needs `api.write`, including `add_expense` with

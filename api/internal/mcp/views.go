@@ -125,6 +125,7 @@ type ActivityPayloadView struct {
 	Currency           string      `json:"currency,omitempty"`
 	ChangedFields      []string    `json:"changed_fields,omitempty"`
 	CommentBody        string      `json:"comment_body,omitempty"`
+	ItemName           string      `json:"item_name,omitempty"`
 	SubjectPerson      *PersonView `json:"subject_person,omitempty"`
 }
 
@@ -339,23 +340,28 @@ func newExpenseView(expense domainexpense.Expense) ExpenseView {
 		})
 	}
 	for _, item := range expense.Items {
-		people := make([]PersonView, 0, len(item.People))
-		for _, person := range item.People {
-			people = append(people, newPersonView(person))
-		}
-		id := ""
-		if item.ID != uuid.Nil {
-			id = item.ID.String()
-		}
-		view.Items = append(view.Items, ItemView{
-			ID:     id,
-			Name:   item.Name,
-			Amount: decimalAmount(item.AmountMinor, expense.Currency),
-			People: people,
-		})
+		view.Items = append(view.Items, newItemView(expense, item))
 	}
 
 	return view
+}
+
+func newItemView(expense domainexpense.Expense, item domainexpense.Item) ItemView {
+	people := make([]PersonView, 0, len(item.People))
+	for _, person := range item.People {
+		people = append(people, newPersonView(person))
+	}
+	id := ""
+	if item.ID != uuid.Nil {
+		id = item.ID.String()
+	}
+
+	return ItemView{
+		ID:     id,
+		Name:   item.Name,
+		Amount: decimalAmount(item.AmountMinor, expense.Currency),
+		People: people,
+	}
 }
 
 func newExpensesView(expenses []domainexpense.Expense) []ExpenseView {
@@ -409,6 +415,7 @@ func newActivityPayloadView(payload domainactivity.Payload, subject *domainuser.
 		Currency:           payload.Currency,
 		ChangedFields:      payload.ChangedFields,
 		CommentBody:        payload.CommentBody,
+		ItemName:           payload.ItemName,
 		SubjectPerson:      newOptionalPersonView(derefUser(subject)),
 	}
 	if payload.TotalMinor != nil {

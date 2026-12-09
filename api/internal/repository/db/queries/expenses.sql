@@ -79,6 +79,26 @@ RETURNING *;
 -- name: GetExpenseRow :one
 SELECT * FROM expenses WHERE id = $1;
 
+-- name: LockExpenseRow :one
+SELECT * FROM expenses WHERE id = $1 FOR UPDATE;
+
+-- name: ExpenseRepeat :one
+SELECT COALESCE((
+    SELECT schedule.frequency
+    FROM recurring_schedules schedule
+    WHERE schedule.template_expense_id = expenses.id
+      AND schedule.stopped_at IS NULL
+    LIMIT 1
+), 'none')::text AS repeat
+FROM expenses
+WHERE expenses.id = sqlc.arg(expense_id);
+
+-- name: TouchExpense :exec
+UPDATE expenses
+SET updated_by_user_id = sqlc.arg(updated_by_user_id),
+    updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id);
+
 -- name: DeleteExpensePayers :exec
 DELETE FROM expense_payers WHERE expense_id = $1;
 
@@ -109,6 +129,9 @@ VALUES ($1, $2, $3, $4, $5);
 INSERT INTO expense_item_assignees (item_id, user_id)
 VALUES ($1, $2)
 ON CONFLICT DO NOTHING;
+
+-- name: DeleteExpenseItemAssignee :exec
+DELETE FROM expense_item_assignees WHERE item_id = $1 AND user_id = $2;
 
 -- name: ListExpensePayersByExpenseIDs :many
 SELECT

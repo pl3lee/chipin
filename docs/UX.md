@@ -226,7 +226,9 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   paid $36.75" (plus "· Maple Street" outside a group page); on the right my effect as one
   colored amount with a small muted word above it ("you lent" / "you borrowed"); not involved →
   muted "not involved" with no amount. The date is a muted "Nov 24" in the second line, not a
-  boxed date stub. Payments: one line "You paid Alex Chen $120.00", muted icon.
+  boxed date stub. Payments: one line "You paid Alex Chen $120.00", muted icon. An itemized
+  group expense with unclaimed lines adds a small accent pill "3 to claim" after the
+  description, so open bills stay visible until everyone has claimed.
 
 ### Friend `/app/friends/:id`
 
@@ -258,6 +260,20 @@ link), recurrence ("repeats monthly, next on Dec 20 · Stop"), comments thread w
 history timeline (from `/history`), actions Edit, Delete (with undo toast that calls restore),
 Duplicate.
 
+**Claim lines** (itemized group expense). The lines section reads as a checklist, each row: the
+line name, its amount in mono, and the people on it as small avatars, or a muted "Unclaimed".
+- My own toggle on each row: a checkbox labelled "I had this" (web) / the whole row is the tap
+  target with a check at the left (mobile, light haptic on toggle). It claims or unclaims the line
+  for me at once, optimistically, and rolls back with a toast on failure.
+- "Claim for…" in a row's `⋯` menu (web) or on long-press (mobile, opens a people sheet) claims
+  or unclaims for another member, such as a placeholder.
+- Above the lines, while any line is unclaimed: "4 of 11 lines unclaimed · they count toward
+  Sam until claimed" (Sam = the payer; "you" when I paid; "the payers" with several).
+- Under the lines, sticky on mobile: "Your share so far **$24.10** incl. tax and tip", my owed
+  share from the expense's `shares`. It updates from each claim's response.
+- History shows "Alex claimed **Pasta**" / "Alex claimed **Pasta** for Grandma" / "unclaimed".
+  The activity feed shows those sentences to the payers and to the person a line was claimed for.
+
 ### Expense editor (dialog, opened from anywhere)
 
 The single most important interaction. Opens in under 100ms, keyboard-first. It shows the
@@ -287,7 +303,12 @@ common case and nothing else until asked.
 5. One row: date chips (**Today**, Yesterday, pick a date) and a **More** toggle. The picker chip
    reads "Pick a date" until a custom date is chosen, then it shows that date and takes the
    selected style. More reveals notes, receipt and repeat.
-6. Footer: **Save** (primary) and a text button "Save & add another" — "Save & new" on mobile, so
+6. **Itemized panel**: in a group expense a line may have no people; it then shows a muted
+   "Unclaimed" in place of the people chips, and the panel's footer reads "Unclaimed lines count
+   toward the payer until someone claims them." In a direct expense every line still needs people.
+   Editing keeps each line's `id` and its people, so saving the editor never drops a claim. The
+   editor blocks saving a repeating expense with unclaimed lines, with the API's sentence.
+7. Footer: **Save** (primary) and a text button "Save & add another" — "Save & new" on mobile, so
    it stays on one line at the largest text size. No shortcut hint text in
    the footer (the shortcut still works; it's listed in the `?` dialog).
 

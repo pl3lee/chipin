@@ -29,6 +29,8 @@ const CONVERSION_KINDS: ReadonlySet<string> = new Set([
   "currency_converted",
 ])
 
+export type ActivityContext = "expenseHistory" | "feed"
+
 const plain = (text: string): ActivitySegment => ({ text })
 const strong = (text: string): ActivitySegment => ({ emphasis: true, text })
 
@@ -76,9 +78,41 @@ const paymentAmount = (payload: ActivityPayloadBody) => {
   return formatMoney(payload.total_minor, payload.currency)
 }
 
-const activitySegments = (
+const claimLine = (activity: ActivityBody) =>
+  activity.payload.item_name?.trim() || "a line"
+
+const claimTarget = (
   activity: ActivityBody,
   meId: string
+): ActivitySegment[] => {
+  const subject = activity.payload.subject_person
+  if (!subject || subject.id === activity.actor?.id) {
+    return []
+  }
+  return [plain(" for "), strong(midSentenceName(subject, meId, "someone"))]
+}
+
+const claimSegments = (
+  activity: ActivityBody,
+  meId: string,
+  context: ActivityContext,
+  verb: "claimed" | "unclaimed"
+): ActivitySegment[] => {
+  const segments = [
+    actorSegments(activity, meId),
+    plain(` ${verb} `),
+    strong(claimLine(activity)),
+    ...claimTarget(activity, meId),
+  ]
+  return context === "feed"
+    ? [...segments, plain(" on "), strong(expenseName(activity))]
+    : segments
+}
+
+const activitySegments = (
+  activity: ActivityBody,
+  meId: string,
+  context: ActivityContext
 ): ActivitySegment[] => {
   const actor = actorSegments(activity, meId)
 
@@ -212,6 +246,10 @@ const activitySegments = (
         plain(" restored the conversion of "),
         ...conversionScope(activity),
       ]
+    case "item_claimed":
+      return claimSegments(activity, meId, context, "claimed")
+    case "item_unclaimed":
+      return claimSegments(activity, meId, context, "unclaimed")
     case "reminder_sent":
       return [
         actor,
@@ -228,9 +266,10 @@ const activitySegments = (
 
 export const describeActivity = (
   activity: ActivityBody,
-  meId: string
+  meId: string,
+  context: ActivityContext = "feed"
 ): KeyedActivitySegment[] =>
-  activitySegments(activity, meId).map((segment, index) => ({
+  activitySegments(activity, meId, context).map((segment, index) => ({
     ...segment,
     id: index,
   }))
@@ -247,6 +286,8 @@ export const activityEffect = (
   // report.
   if (
     activity.kind === "expense_deleted" ||
+    activity.kind === "item_claimed" ||
+    activity.kind === "item_unclaimed" ||
     CONVERSION_KINDS.has(activity.kind)
   ) {
     return null

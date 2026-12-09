@@ -71,6 +71,7 @@ export type EditorPayer = {
 }
 
 export type EditorItem = {
+  id: string | null
   key: string
   name: string
   amount: string
@@ -218,6 +219,7 @@ export const stateFromExpense = (
   const shares = expense.shares ?? []
   const items = (expense.items ?? []).map((item, index) => ({
     amount: fromMinor(item.amount_minor, currency),
+    id: item.id,
     key: `item-${index}`,
     name: item.name,
     personIds: [...(item.person_ids ?? [])],
@@ -639,6 +641,7 @@ export const expenseEditorReducer = (
           ...state.items,
           {
             amount: "",
+            id: null,
             key: `item-${Date.now()}-${state.items.length}`,
             name: "",
             personIds: state.participants
@@ -871,13 +874,12 @@ export const buildExpenseInput = (state: ExpenseEditorState): Input => {
     }
   })
 
-  const items: ItemInput[] = state.items
-    .filter((item) => item.name.trim() !== "" || item.amount.trim() !== "")
-    .map((item) => ({
-      amount_minor: parseMinor(item.amount, state.currency) ?? 0,
-      name: item.name.trim() || "Item",
-      person_ids: item.personIds,
-    }))
+  const items: ItemInput[] = namedItems(state).map((item) => ({
+    amount_minor: parseMinor(item.amount, state.currency) ?? 0,
+    id: item.id ?? undefined,
+    name: item.name.trim() || "Item",
+    person_ids: item.personIds,
+  }))
 
   return {
     category: state.categoryId ?? undefined,
@@ -967,6 +969,36 @@ export const groupDefaultSplit = (
   return { method: hasWeight ? "shares" : "equal", weights }
 }
 
+const namedItems = (state: ExpenseEditorState) =>
+  state.items.filter(
+    (item) => item.name.trim() !== "" || item.amount.trim() !== ""
+  )
+
+export const unclaimedLinesError = (
+  state: ExpenseEditorState
+): string | null => {
+  if (state.splitMethod !== "itemized") {
+    return null
+  }
+
+  const open = namedItems(state).filter((item) => item.personIds.length === 0)
+  if (open.length === 0) {
+    return null
+  }
+  if (state.groupId === null) {
+    return `item "${open[0]?.name.trim() || "Item"}" has no people`
+  }
+  if (state.repeat !== "none") {
+    return "a repeating expense cannot have unclaimed lines"
+  }
+
+  return null
+}
+
+export const hasUnclaimedLines = (state: ExpenseEditorState): boolean =>
+  state.splitMethod === "itemized" &&
+  namedItems(state).some((item) => item.personIds.length === 0)
+
 export const payerIds = (state: ExpenseEditorState): string[] => {
   if (!state.multiplePayers) {
     return state.payers.slice(0, 1).map((payer) => payer.personId)
@@ -1022,6 +1054,11 @@ export const validateExpenseEditor = (
 
   if (state.splitMethod === "itemized" && state.items.length === 0) {
     return { field: "split", message: "Add at least one item." }
+  }
+
+  const unclaimed = unclaimedLinesError(state)
+  if (unclaimed !== null) {
+    return { field: "split", message: unclaimed }
   }
 
   return null

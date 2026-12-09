@@ -18,9 +18,17 @@ app remembers the address. It covers the same product as the web app in `web/`.
   settings: name, kind, default currency, default split, members, the invite link
   through the share sheet, archive and delete.
 - **Expenses** — add and edit with any of the six split methods, multiple payers,
-  itemized lines, notes, a receipt photo or PDF, comments and history, and delete
+  notes, a receipt photo or PDF, comments and history, and delete
   with undo. Search filters by group, person, category, kind (expenses, payments,
   conversions) and dates.
+- **Item claims** — the lines of an itemized group expense read as a checklist on its detail
+  screen: the whole row claims or unclaims the line for me with a light haptic, a long press
+  opens a **Claim for…** sheet for another member, and a muted "Unclaimed" and a count of the
+  open lines sit above them while the payers carry what nobody has claimed. A sticky line under
+  the checklist holds my share so far, incl. tax and tip, and it moves with each claim. A list
+  row of such an expense carries a small accent pill "2 to claim" until every line is taken. The
+  editor saves a group line with no people, says who carries it, and refuses a repeating expense
+  with an unclaimed line, as the API does.
 - **Currency** — converted totals (`≈ CA$12.34` with the rates date) on balances,
   friends and groups, an approximate converted amount on expenses in another
   currency, and a rate hint under the expense form's amount (`≈ €32.00 at

@@ -93,6 +93,14 @@ How the total is divided among participants: `equal`, `exact` (amounts), `percen
 (weights), `adjustment` (equal plus or minus per-person amounts), `itemized` (lines assigned to
 people, with tax/tip/fees in **Extras** spread proportionally).
 
+**Item Claim**:
+A person taking a line of an itemized group expense as theirs ("I had this"). A line can be
+saved with nobody on it, and is then **unclaimed**: the payers carry it until someone claims it,
+so balances are always complete. Several people who claim one line share it equally. Any member
+who can see the expense can claim or unclaim a line for themselves or for another member, such as
+a placeholder.
+_Avoid_: claim (alone; that word means a placeholder claim), assign, pick
+
 **Net Balance**:
 For one person in one scope (a group, a friend, everything) and one currency: what they paid
 minus what they owe. Positive means they are owed money.

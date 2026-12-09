@@ -5,9 +5,11 @@ import type { Expense, Person } from "~/generated/api/model"
 import {
   buildExpenseInput,
   createEditorState,
+  type ExpenseEditorState,
   editorTotalMinor,
   expenseEditorReducer,
   groupDefaultSplit,
+  hasUnclaimedLines,
   itemTotalMinor,
   liveMembers,
   nextExpenseState,
@@ -16,6 +18,7 @@ import {
   splitValuePlaceholder,
   stateFromExpense,
   todayISO,
+  unclaimedLinesError,
 } from "./editor-state"
 import { expensePeople } from "./use-editor-data"
 
@@ -176,6 +179,32 @@ describe("stateFromExpense", () => {
       { person_id: me.id, value: "3020" },
       { person_id: sam.id, value: "5400" },
     ])
+  })
+
+  it("keeps every line's id and people so a save never drops a claim", () => {
+    const state = stateFromExpense(
+      expense({
+        items: [
+          { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+          { amount_minor: 1200, id: "i-2", name: "Wine", person_ids: [] },
+        ],
+        payers: [{ paid_minor: 3600, person: me }],
+        repeat: "none",
+        shares: [{ owed_minor: 3600, person: me, value: "" }],
+        split_method: "itemized",
+        total_minor: 3600,
+      }),
+      { date: "2026-12-01", mode: "edit" }
+    )
+
+    expect(state.items.map((item) => item.id)).toEqual(["i-1", "i-2"])
+    expect(buildExpenseInput(state).split).toMatchObject({
+      items: [
+        { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+        { amount_minor: 1200, id: "i-2", name: "Wine", person_ids: [] },
+      ],
+      method: "itemized",
+    })
   })
 
   it("loads percent values from shares and keeps them", () => {
@@ -679,6 +708,81 @@ describe("nextExpenseState", () => {
 
     expect(next.splitMethod).toBe("percent")
     expect(next.participants.map((p) => p.value)).toEqual(["50", "50"])
+  })
+})
+
+describe("unclaimedLinesError", () => {
+  const stateWithOpenLine = (patch: Partial<ExpenseEditorState> = {}) => {
+    let state = expenseEditorReducer(
+      { ...stateFor(), amount: "0", description: "Dinner" },
+      { type: "setSplitMethod", method: "itemized" }
+    )
+    state = expenseEditorReducer(state, { type: "addItem" })
+    state = expenseEditorReducer(state, {
+      type: "setItem",
+      key: state.items[0].key,
+      patch: { amount: "24.00", name: "Pasta", personIds: [] },
+    })
+    return { ...state, ...patch }
+  }
+
+  it("lets a group line wait for someone to claim it", () => {
+    const state = stateWithOpenLine({ repeat: "none" })
+
+    expect(unclaimedLinesError(state)).toBeNull()
+    expect(hasUnclaimedLines(state)).toBe(true)
+  })
+
+  it("refuses an unclaimed line in a direct expense", () => {
+    expect(unclaimedLinesError(stateWithOpenLine({ groupId: null }))).toBe(
+      'item "Pasta" has no people'
+    )
+  })
+
+  it("blocks saving a repeating expense with unclaimed lines", () => {
+    expect(unclaimedLinesError(stateWithOpenLine({ repeat: "monthly" }))).toBe(
+      "a repeating expense cannot have unclaimed lines"
+    )
+  })
+
+  it("accepts a line once somebody is on it", () => {
+    const state = stateWithOpenLine({ repeat: "monthly" })
+    const claimed = expenseEditorReducer(state, {
+      type: "toggleItemPerson",
+      key: state.items[0].key,
+      personId: me.id,
+    })
+
+    expect(unclaimedLinesError(claimed)).toBeNull()
+    expect(hasUnclaimedLines(claimed)).toBe(false)
+  })
+
+  it("ignores a line with no name, no amount and nobody", () => {
+    const state = stateWithOpenLine({ repeat: "monthly" })
+    const claimed = expenseEditorReducer(state, {
+      type: "toggleItemPerson",
+      key: state.items[0].key,
+      personId: me.id,
+    })
+    const added = expenseEditorReducer(claimed, { type: "addItem" })
+    const blank = expenseEditorReducer(added, {
+      type: "setItem",
+      key: added.items[1].key,
+      patch: { personIds: [] },
+    })
+
+    expect(unclaimedLinesError(blank)).toBeNull()
+    expect(hasUnclaimedLines(blank)).toBe(false)
+  })
+
+  it("says nothing when the split is not itemized", () => {
+    const state = stateWithOpenLine({
+      repeat: "monthly",
+      splitMethod: "equal",
+    })
+
+    expect(unclaimedLinesError(state)).toBeNull()
+    expect(hasUnclaimedLines(state)).toBe(false)
   })
 })
 

@@ -24,6 +24,7 @@ export * from './balancesResponseBodyGroups';
 export * from './balancesResponseBodyTotals';
 export * from './categoryAmountBody';
 export * from './categoryBody';
+export * from './claimItemRequestBody';
 export * from './commentBody';
 export * from './commentRequestBody';
 export * from './connectionResponseBody';

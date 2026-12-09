@@ -121,6 +121,28 @@ func composeShares(labels []string, common string, equal bool) string {
 	}
 }
 
+// itemPhrase lists each itemized line with its people, or "unclaimed" for a line
+// nobody has claimed yet.
+func itemPhrase(items []domainexpense.Item, actorID uuid.UUID) string {
+	if len(items) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(items))
+	for _, item := range items {
+		people := make([]string, 0, len(item.People))
+		for _, person := range item.People {
+			people = append(people, personLabel(person, actorID))
+		}
+		if len(people) == 0 {
+			parts = append(parts, strconv.Quote(item.Name)+" unclaimed")
+			continue
+		}
+		parts = append(parts, strconv.Quote(item.Name)+" "+joinLabels(people))
+	}
+
+	return "; lines: " + strings.Join(parts, ", ")
+}
+
 func expensePhrase(description string, totalMinor int64, currency money.Currency, groupName string) string {
 	return `"` + description + `" ` + moneyAmount(totalMinor, currency) + groupPhrase(groupName)
 }
