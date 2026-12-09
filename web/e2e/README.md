@@ -26,8 +26,9 @@ Failures keep a trace and a screenshot in `web/e2e/.output`, and CI uploads them
 
 - `support/app.ts`: open the app, wait for notifications, resolve seeded groups/expenses, dialog helpers.
 - `support/expense.ts`: fill the expense editor, including every split method, and save it.
-- `support/harness.ts`: direct API reads and writes, `POST /test/auth/session` for a second user, the
-  signed `chipin_session` cookie that logs a browser context in as that user, and `e2e/reset.sh`.
+- `support/harness.ts`: direct API reads and writes (including `createItemizedExpense` for a group
+  bill whose lines start unclaimed), `POST /test/auth/session` for a second user, the signed
+  `chipin_session` cookie that logs a browser context in as that user, and `e2e/reset.sh`.
 - `support/env.ts`: the `E2E_*` ports and secrets from `e2e/lib.sh`, with the harness defaults.
 
 The API runs with `APP_ENV=test` and `E2E_AUTH_SECRET`, so `POST /test/auth/session` creates a real
@@ -109,6 +110,16 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Add a direct expense with a friend | `expenses.spec.ts` · adds a direct expense with a friend |
 | See the rate hint for a foreign amount and switch to the group's currency | `rate-hint.spec.ts` · converts the amount into the group's currency and switches to it |
 | Phone: add an expense from the floating button | `expenses.spec.ts` · @mobile adds an expense from the phone's floating button |
+
+### Item claims
+
+| Flow | Spec · test |
+| --- | --- |
+| Claim a line with "I had this", watch the open-line count and my share change, unclaim it, claim one for a placeholder, and see the list pill follow | `item-claims.spec.ts` · claims a line, unclaims it, and claims one for a placeholder |
+| Read who a line was claimed for in the expense history | `item-claims.spec.ts` · names the person a line was claimed for in the history |
+| Edit an expense and keep its claims, with an unclaimed line in the editor | `item-claims.spec.ts` · keeps the claims when the editor saves the expense |
+| Refuse to save a repeating expense with unclaimed lines, in the API's words | `item-claims.spec.ts` · refuses to save a repeating expense with unclaimed lines |
+| Phone: claim a line from the expense detail | `item-claims.spec.ts` · @mobile claims a line from the expense detail |
 
 ### Search
 

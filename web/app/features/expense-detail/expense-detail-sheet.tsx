@@ -27,6 +27,7 @@ import {
   SheetTitle,
 } from "~/components/ui/sheet"
 import { Skeleton } from "~/components/ui/skeleton"
+import { describeActivity } from "~/features/activity/activity"
 import {
   convertedAtRates,
   ratesDateLabel,
@@ -34,6 +35,7 @@ import {
 import { ConversionDetail } from "~/features/conversion/conversion-detail"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
 import { SPLIT_METHOD_SENTENCE } from "~/features/expense-editor/editor-state"
+import { isClaimChecklist } from "~/features/expenses/item-claims"
 import { useOptionalSettleUp } from "~/features/settle-up/settle-up-context"
 import {
   useDeleteV1ExpensesByExpenseId,
@@ -47,17 +49,14 @@ import {
   usePostV1ExpensesByExpenseIdComments,
   usePostV1ExpensesByExpenseIdRestore,
 } from "~/generated/api/client"
-import type {
-  ActivityBody,
-  CommentBody,
-  Expense,
-  Person,
-} from "~/generated/api/model"
+import type { CommentBody, Expense, Person } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { displayName, midSentenceName } from "~/lib/person-name"
 import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
+
+import { ClaimLines } from "./claim-lines"
 
 export function ExpenseDetailSheetHost() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -113,33 +112,6 @@ const repeatLabel: Record<string, string> = {
   monthly: "monthly",
   weekly: "weekly",
   yearly: "yearly",
-}
-
-const activitySentence = (activity: ActivityBody, meId: string) => {
-  const actor = displayName(activity.actor, meId, "Someone")
-  const description = activity.payload?.expense_description
-  switch (activity.kind) {
-    case "expense_created":
-      return `${actor} added ${description ?? "this expense"}`
-    case "expense_updated": {
-      const fields = activity.payload?.changed_fields ?? []
-      return fields.length > 0
-        ? `${actor} changed ${fields.join(", ")}`
-        : `${actor} edited ${description ?? "this expense"}`
-    }
-    case "expense_deleted":
-      return `${actor} deleted ${description ?? "this expense"}`
-    case "expense_restored":
-      return `${actor} restored ${description ?? "this expense"}`
-    case "comment_added":
-      return `${actor} commented`
-    case "payment_recorded":
-      return `${actor} recorded a payment`
-    case "payment_updated":
-      return `${actor} edited a payment`
-    default:
-      return `${actor} updated this entry`
-  }
 }
 
 export type ExpenseDetailSheetProps = {
@@ -490,49 +462,11 @@ function ExpenseDetail({
           </div>
         </section>
 
-        {expense.split_method === "itemized" &&
-        (expense.items ?? []).length > 0 ? (
-          <section className="space-y-2">
-            <h3 className="font-medium text-sm">Items</h3>
-            <div className="space-y-1.5">
-              {(expense.items ?? []).map((item) => (
-                <div key={item.id}>
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="flex-1 truncate">{item.name}</span>
-                    <Money
-                      amountMinor={item.amount_minor}
-                      className="text-foreground"
-                      currency={expense.currency}
-                    />
-                  </div>
-                  <p className="text-muted-foreground text-xs">
-                    {(item.person_ids ?? [])
-                      .map((personId) =>
-                        midSentenceName(
-                          (expense.shares ?? []).find(
-                            (candidate) => candidate.person.id === personId
-                          )?.person,
-                          meId
-                        )
-                      )
-                      .join(", ")}
-                  </p>
-                </div>
-              ))}
-            </div>
-            {expense.extras_minor > 0 ? (
-              <div className="flex items-center justify-between border-border border-t pt-2 text-sm">
-                <span className="text-muted-foreground">
-                  Tax, tip &amp; fees
-                </span>
-                <Money
-                  amountMinor={expense.extras_minor}
-                  className="text-foreground"
-                  currency={expense.currency}
-                />
-              </div>
-            ) : null}
-          </section>
+        {isClaimChecklist(expense) ? (
+          <ClaimLines expense={expense} meId={meId} readOnly={deleted} />
+        ) : expense.split_method === "itemized" &&
+          (expense.items ?? []).length > 0 ? (
+          <ItemLines expense={expense} meId={meId} />
         ) : null}
 
         {expense.notes ? (
@@ -698,10 +632,19 @@ function ExpenseDetail({
                       size="sm"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-1.5">
-                        {activitySentence(activity, meId)}
+                      <p>
+                        {describeActivity(activity, meId, "expenseHistory").map(
+                          (segment) =>
+                            segment.emphasis ? (
+                              <strong className="font-medium" key={segment.id}>
+                                {segment.text}
+                              </strong>
+                            ) : (
+                              <span key={segment.id}>{segment.text}</span>
+                            )
+                        )}
                         {activity.via_agent ? (
-                          <span className="rounded-full bg-secondary px-1.5 py-0.5 font-medium text-[10px] text-secondary-foreground">
+                          <span className="ml-1.5 rounded-full bg-secondary px-1.5 py-0.5 font-medium text-[10px] text-secondary-foreground">
                             via agent
                           </span>
                         ) : null}
@@ -771,6 +714,50 @@ function ExpenseDetail({
         )}
       </div>
     </div>
+  )
+}
+
+function ItemLines({ expense, meId }: { expense: Expense; meId: string }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="font-medium text-sm">Items</h3>
+      <div className="space-y-1.5">
+        {(expense.items ?? []).map((item) => (
+          <div key={item.id}>
+            <div className="flex items-center gap-2 text-sm">
+              <span className="flex-1 truncate">{item.name}</span>
+              <Money
+                amountMinor={item.amount_minor}
+                className="text-foreground"
+                currency={expense.currency}
+              />
+            </div>
+            <p className="text-muted-foreground text-xs">
+              {(item.person_ids ?? [])
+                .map((personId) =>
+                  midSentenceName(
+                    (expense.shares ?? []).find(
+                      (candidate) => candidate.person.id === personId
+                    )?.person,
+                    meId
+                  )
+                )
+                .join(", ")}
+            </p>
+          </div>
+        ))}
+      </div>
+      {expense.extras_minor > 0 ? (
+        <div className="flex items-center justify-between border-border border-t pt-2 text-sm">
+          <span className="text-muted-foreground">Tax, tip &amp; fees</span>
+          <Money
+            amountMinor={expense.extras_minor}
+            className="text-foreground"
+            currency={expense.currency}
+          />
+        </div>
+      ) : null}
+    </section>
   )
 }
 

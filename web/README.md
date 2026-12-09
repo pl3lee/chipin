@@ -73,6 +73,22 @@ receive the handoff code.
 | `/schemas/*` | `routes/schemas.proxy.ts` — proxies the JSON schemas |
 | `/mcp`, `/mcp/*` | `routes/mcp.proxy.ts` / `mcp-splat.proxy.ts` — proxies the MCP endpoint |
 
+## Item claims
+
+An itemized group expense may hold lines nobody has claimed; its payers carry them until someone
+does. `app/features/expenses/item-claims.ts` is the one reading of that: whether an expense is a
+claim checklist, which lines are open, the "2 of 3 lines unclaimed · they count toward Sam Rivera
+until claimed" sentence, and my share. The expense row turns the count into its "3 to claim" pill.
+`app/features/expense-detail/claim-lines.tsx` renders the checklist in the detail sheet: a
+checkbox per line that claims or unclaims it for me through
+`POST /v1/expenses/{id}/items/{item_id}/claims`, a `⋯` "Claim for…" menu that does the same for
+another member, the open-line sentence, and "Your share so far" from the expense's `shares`.
+`use-item-claim.ts` writes the new people optimistically, rolls back with a toast on failure, then
+replaces the sheet's expense with the response and invalidates the lists and balances. A direct
+expense keeps the plain line list. The editor sends every line's `id` and `person_ids` back, so
+saving never drops a claim, and refuses an unclaimed line in a direct or repeating expense with the
+API's sentence.
+
 ## Analytics and crash reports
 
 The web app reports to PostHog only when the API it proxies announces a project in

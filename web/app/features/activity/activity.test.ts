@@ -214,6 +214,85 @@ describe("describeActivity", () => {
     )
   })
 
+  it("names the line someone claimed, and who they claimed it for", () => {
+    const payload = {
+      currency: "USD",
+      expense_description: "Dinner at Lupa",
+      item_name: "Pasta",
+      total_minor: 2400,
+    }
+    const claimed = activity("item_claimed", { ...trip, payload })
+
+    expect(sentence(claimed)).toBe("Sam Rivera claimed Pasta on Dinner at Lupa")
+    expect(
+      sentence({
+        ...claimed,
+        payload: { ...payload, subject_person: grandma },
+      })
+    ).toBe("Sam Rivera claimed Pasta for Grandma on Dinner at Lupa")
+    expect(
+      sentence({
+        ...claimed,
+        payload: { ...payload, subject_person: sam },
+      })
+    ).toBe("Sam Rivera claimed Pasta on Dinner at Lupa")
+    expect(
+      sentence({
+        ...claimed,
+        payload: { ...payload, subject_person: me },
+      })
+    ).toBe("Sam Rivera claimed Pasta for you on Dinner at Lupa")
+    expect(
+      sentence({
+        ...claimed,
+        actor: me,
+        payload: { ...payload, subject_person: me },
+      })
+    ).toBe("You claimed Pasta on Dinner at Lupa")
+    expect(
+      sentence(
+        activity("item_unclaimed", {
+          ...trip,
+          payload: { ...payload, subject_person: grandma },
+        })
+      )
+    ).toBe("Sam Rivera unclaimed Pasta for Grandma on Dinner at Lupa")
+  })
+
+  it("emphasises the person and the line of a claim", () => {
+    const value = activity("item_claimed", {
+      ...trip,
+      payload: {
+        expense_description: "Dinner at Lupa",
+        item_name: "Pasta",
+        subject_person: grandma,
+      },
+    })
+
+    expect(
+      describeActivity(value, meId)
+        .filter((segment) => segment.emphasis)
+        .map((segment) => segment.text)
+    ).toEqual(["Sam Rivera", "Pasta", "Grandma", "Dinner at Lupa"])
+  })
+
+  it("leaves the expense out of its own history", () => {
+    const value = activity("item_claimed", {
+      ...trip,
+      payload: {
+        expense_description: "Dinner at Lupa",
+        item_name: "Pasta",
+        subject_person: grandma,
+      },
+    })
+
+    expect(
+      describeActivity(value, meId, "expenseHistory")
+        .map((segment) => segment.text)
+        .join("")
+    ).toBe("Sam Rivera claimed Pasta for Grandma")
+  })
+
   it("covers reminders", () => {
     expect(
       sentence(
