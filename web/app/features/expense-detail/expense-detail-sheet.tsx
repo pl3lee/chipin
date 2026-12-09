@@ -420,6 +420,10 @@ function ExpenseDetail({
           </div>
         </section>
 
+        {isClaimChecklist(expense) ? (
+          <ClaimLines expense={expense} meId={meId} readOnly={deleted} />
+        ) : null}
+
         <section className="space-y-2">
           <h3 className="font-medium text-sm">
             Split
@@ -462,10 +466,9 @@ function ExpenseDetail({
           </div>
         </section>
 
-        {isClaimChecklist(expense) ? (
-          <ClaimLines expense={expense} meId={meId} readOnly={deleted} />
-        ) : expense.split_method === "itemized" &&
-          (expense.items ?? []).length > 0 ? (
+        {!isClaimChecklist(expense) &&
+        expense.split_method === "itemized" &&
+        (expense.items ?? []).length > 0 ? (
           <ItemLines expense={expense} meId={meId} />
         ) : null}
 

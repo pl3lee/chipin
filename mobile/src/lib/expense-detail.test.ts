@@ -257,13 +257,13 @@ describe("unclaimedLinesNotice", () => {
     }
   })
 
-  it("says nothing when every line is claimed", () => {
+  it("keeps its line when every line is claimed", () => {
     expect(
       unclaimedLinesNotice(
         expense({ items: [item("item-1", "Pasta", ["me"])] }),
         "me"
       )
-    ).toBeNull()
+    ).toBe("All 1 line claimed")
     expect(unclaimedItemCount(expense())).toBe(0)
   })
 })

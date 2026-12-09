@@ -25,6 +25,7 @@ const CHECK_SIZE = 22
 const FACE_SIZE = 22
 const FACE_OVERLAP = -7
 const FACES_SHOWN = 4
+const NOTICE_LINE_HEIGHT = 16
 
 export type { ClaimablePerson }
 
@@ -65,7 +66,14 @@ export function ClaimLines({
   return (
     <DetailSection title="Items">
       {notice ? (
-        <AppText tone="muted" variant="caption">
+        <AppText
+          style={{
+            lineHeight: NOTICE_LINE_HEIGHT,
+            minHeight: NOTICE_LINE_HEIGHT * 2,
+          }}
+          tone="muted"
+          variant="caption"
+        >
           {notice}
         </AppText>
       ) : null}
@@ -157,11 +165,19 @@ function ClaimLine({
       <View style={{ flex: 1, gap: 3 }}>
         <AppText variant="small">{item.name}</AppText>
         {assignees.length === 0 ? (
-          <AppText tone="muted" variant="caption">
-            Unclaimed
-          </AppText>
+          <View style={{ height: FACE_SIZE, justifyContent: "center" }}>
+            <AppText tone="muted" variant="caption">
+              Unclaimed
+            </AppText>
+          </View>
         ) : (
-          <View style={{ alignItems: "center", flexDirection: "row" }}>
+          <View
+            style={{
+              alignItems: "center",
+              flexDirection: "row",
+              height: FACE_SIZE,
+            }}
+          >
             {assignees.slice(0, FACES_SHOWN).map((personId, index) => {
               const person = people.find(
                 (candidate) => candidate.id === personId
