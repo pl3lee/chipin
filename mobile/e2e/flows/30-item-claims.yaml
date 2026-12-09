@@ -128,13 +128,14 @@ tags: [expenses]
     timeout: 20000
 - assertVisible: "Your share so far [$]10[.]00 incl[.] tax and tip"
 
-# Every line is claimed, so the row loses its pill.
+# Every line is claimed, so the row loses its pill. The group page keeps the
+# list where it was scrolled to, which leaves the header off screen, so the row
+# the screen refetched is what proves the state.
 - runFlow: ../subflows/back.yaml
-- extendedWaitUntil:
-    visible: "More group actions"
-    timeout: 20000
 - runFlow:
-    file: ../subflows/down.yaml
+    file: ../subflows/expense.yaml
     env:
-      TARGET: "Claim dinner"
+      NAME: "Claim dinner"
+      EFFECT: "You borrowed"
+      AMOUNT: "[$]10[.]00"
 - assertNotVisible: "([0-9]+) to claim"
