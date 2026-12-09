@@ -18,7 +18,8 @@ app remembers the address. It covers the same product as the web app in `web/`.
   settings: name, kind, default currency, default split, members, the invite link
   through the share sheet, archive and delete.
 - **Expenses** — add and edit with any of the six split methods, multiple payers,
-  itemized lines, notes, a receipt photo or PDF, comments and history, and delete
+  itemized lines (lines of a group expense can stay unclaimed until each member taps the line
+  they had), notes, a receipt photo or PDF, comments and history, and delete
   with undo. Search filters by group, person, category, kind (expenses, payments,
   conversions) and dates.
 - **Currency** — converted totals (`≈ CA$12.34` with the rates date) on balances,
