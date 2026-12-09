@@ -384,6 +384,20 @@ describe("activityEffect", () => {
     expect(effectFor("conversion_restored")).toBeNull()
   })
 
+  it("never shows a lent or borrowed effect for a line claim", () => {
+    const effectFor = (kind: string) =>
+      activityEffect(
+        activity(kind, {
+          my_effect_minor: -4210,
+          payload: { item_name: "Pasta", currency: "USD", total_minor: 2400 },
+        }),
+        "USD"
+      )
+
+    expect(effectFor("item_claimed")).toBeNull()
+    expect(effectFor("item_unclaimed")).toBeNull()
+  })
+
   it("hides the effect of a deleted expense", () => {
     expect(
       activityEffect(

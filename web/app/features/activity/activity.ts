@@ -286,6 +286,8 @@ export const activityEffect = (
   // report.
   if (
     activity.kind === "expense_deleted" ||
+    activity.kind === "item_claimed" ||
+    activity.kind === "item_unclaimed" ||
     CONVERSION_KINDS.has(activity.kind)
   ) {
     return null

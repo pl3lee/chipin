@@ -66,7 +66,6 @@ export function useItemClaim(expenseId: string): ItemClaim {
   const change = async (next: ItemClaimChange) => {
     setPending(next)
     await queryClient.cancelQueries({ queryKey })
-    const previous = queryClient.getQueryData(queryKey)
     writePeople(next.itemId, next.personId, next.claim)
 
     try {
@@ -87,8 +86,8 @@ export function useItemClaim(expenseId: string): ItemClaim {
       }
       await queryClient.invalidateQueries()
     } catch (error) {
-      queryClient.setQueryData(queryKey, previous)
       toast.error(failureMessage(error))
+      await queryClient.invalidateQueries({ queryKey })
     } finally {
       setPending(null)
     }
