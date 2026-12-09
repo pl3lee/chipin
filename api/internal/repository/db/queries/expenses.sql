@@ -82,6 +82,17 @@ SELECT * FROM expenses WHERE id = $1;
 -- name: LockExpenseRow :one
 SELECT * FROM expenses WHERE id = $1 FOR UPDATE;
 
+-- name: ExpenseRepeat :one
+SELECT COALESCE((
+    SELECT schedule.frequency
+    FROM recurring_schedules schedule
+    WHERE schedule.template_expense_id = expenses.id
+      AND schedule.stopped_at IS NULL
+    LIMIT 1
+), 'none')::text AS repeat
+FROM expenses
+WHERE expenses.id = sqlc.arg(expense_id);
+
 -- name: TouchExpense :exec
 UPDATE expenses
 SET updated_by_user_id = sqlc.arg(updated_by_user_id),

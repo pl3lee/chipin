@@ -193,7 +193,13 @@ func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainex
 		if err != nil {
 			return err
 		}
-		locked, lockErr := r.hydrate(ctx, queries, []expenseRecord{recordFromExpenseRow(row)})
+		repeat, repeatErr := queries.ExpenseRepeat(ctx, pgtypeUUID(input.ExpenseID))
+		if repeatErr != nil {
+			return repeatErr
+		}
+		lockedRecord := recordFromExpenseRow(row)
+		lockedRecord.Repeat = repeat
+		locked, lockErr := r.hydrate(ctx, queries, []expenseRecord{lockedRecord})
 		if lockErr != nil {
 			return lockErr
 		}
@@ -204,6 +210,9 @@ func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainex
 		if item.HasPerson(input.PersonID) == input.Claim {
 			updated = locked[0]
 			return nil
+		}
+		if !input.Claim && domainexpense.Repeat(repeat).Active() && len(item.People) == 1 {
+			return domainexpense.ErrUnclaimedRepeat
 		}
 		if input.Claim {
 			if err := queries.CreateExpenseItemAssignee(ctx, sqlc.CreateExpenseItemAssigneeParams{
@@ -218,7 +227,7 @@ func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainex
 		}); err != nil {
 			return err
 		}
-		claimed, claimErr := r.hydrate(ctx, queries, []expenseRecord{recordFromExpenseRow(row)})
+		claimed, claimErr := r.hydrate(ctx, queries, []expenseRecord{lockedRecord})
 		if claimErr != nil {
 			return claimErr
 		}

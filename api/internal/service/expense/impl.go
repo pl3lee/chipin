@@ -600,6 +600,9 @@ func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemIn
 		UpdatedAt:   now,
 	}, record)
 	if err != nil {
+		if errors.Is(err, domainexpense.ErrUnclaimedRepeat) {
+			return domainexpense.Expense{}, domainexpense.ErrUnclaimedRepeat
+		}
 		return domainexpense.Expense{}, fmt.Errorf("set item claim: %w", err)
 	}
 

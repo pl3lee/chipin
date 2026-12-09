@@ -304,6 +304,25 @@ func (q *Queries) DeleteExpenseShares(ctx context.Context, expenseID pgtype.UUID
 	return err
 }
 
+const expenseRepeat = `-- name: ExpenseRepeat :one
+SELECT COALESCE((
+    SELECT schedule.frequency
+    FROM recurring_schedules schedule
+    WHERE schedule.template_expense_id = expenses.id
+      AND schedule.stopped_at IS NULL
+    LIMIT 1
+), 'none')::text AS repeat
+FROM expenses
+WHERE expenses.id = $1
+`
+
+func (q *Queries) ExpenseRepeat(ctx context.Context, expenseID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, expenseRepeat, expenseID)
+	var repeat string
+	err := row.Scan(&repeat)
+	return repeat, err
+}
+
 const getExpenseComment = `-- name: GetExpenseComment :one
 SELECT
     c.id,

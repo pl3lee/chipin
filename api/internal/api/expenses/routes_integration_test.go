@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 
@@ -17,6 +18,7 @@ import (
 	expensetransport "github.com/pl3lee/chipin/api/internal/api/expensetransport"
 	groupsapi "github.com/pl3lee/chipin/api/internal/api/groups"
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
+	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/stretchr/testify/require"
 )
 
@@ -124,10 +126,11 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 		t.Errorf("line ids after PUT mismatch (-want +got):\n%s", diff)
 	}
 
-	claimConcurrently(t, server.URL(), created.ID, []concurrentClaim{
-		{token: alex.SessionToken, itemID: wineID, personID: sam.UserID},
-		{token: alex.SessionToken, itemID: dessertID, personID: grandmaID},
+	claims := claimConcurrently(t, server.URL(), created.ID, []concurrentClaim{
+		{method: http.MethodPost, token: alex.SessionToken, itemID: wineID, personID: sam.UserID},
+		{method: http.MethodPost, token: alex.SessionToken, itemID: dessertID, personID: grandmaID},
 	})
+	require.Equal(t, []int{http.StatusOK, http.StatusOK}, claimStatuses(claims))
 
 	var reread expensetransport.Expense
 	resp = alex.RequestJSON(t, http.MethodGet, "/v1/expenses/"+created.ID, nil, &reread)
@@ -170,6 +173,63 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 	if diff := cmp.Diff(wantDessert, dessertActivity); diff != "" {
 		t.Errorf("placeholder item_claimed activity mismatch (-want +got):\n%s", diff)
 	}
+}
+
+func TestConcurrentUnclaimsOfARepeatingLine(t *testing.T) {
+	t.Parallel()
+
+	server := apitest.NewServer(t)
+	alex := server.NewAuthenticatedClient(t, "alex@example.com", "Alex Rivera")
+	sam := server.NewAuthenticatedClient(t, "sam@example.com", "Sam Chen")
+
+	group := createHomeGroup(t, alex, sam.UserID)
+	grandmaID := memberID(t, group, "Grandma")
+
+	var created expensetransport.Expense
+	resp := alex.RequestJSON(t, http.MethodPost, "/v1/expenses", expensetransport.Input{
+		GroupID:     &group.ID,
+		Description: "Sunday suppers",
+		Currency:    "USD",
+		TotalMinor:  1200,
+		Date:        "2026-11-20",
+		Repeat:      "monthly",
+		Payers:      []expensetransport.PayerInput{{PersonID: alex.UserID, PaidMinor: 1200}},
+		Split: expensetransport.SplitInput{
+			Method: "itemized",
+			Items:  []expensetransport.ItemInput{{Name: "Wine", AmountMinor: 1200, PersonIDs: []string{sam.UserID, grandmaID}}},
+		},
+	}, &created)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	require.Equal(t, "monthly", created.Repeat)
+	wineID := lineID(t, created, "Wine")
+
+	responses := claimConcurrently(t, server.URL(), created.ID, []concurrentClaim{
+		{method: http.MethodDelete, token: alex.SessionToken, itemID: wineID, personID: sam.UserID},
+		{method: http.MethodDelete, token: alex.SessionToken, itemID: wineID, personID: grandmaID},
+	})
+	require.Equal(t, []int{http.StatusOK, http.StatusUnprocessableEntity}, claimStatuses(responses))
+
+	var refusal sharedapi.ErrorModel
+	for _, response := range responses {
+		if response.status == http.StatusUnprocessableEntity {
+			require.NoError(t, json.Unmarshal(response.body, &refusal))
+		}
+	}
+	if diff := cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "a repeating expense cannot have unclaimed lines",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, refusal); diff != "" {
+		t.Errorf("refusal mismatch (-want +got):\n%s", diff)
+	}
+
+	var reread expensetransport.Expense
+	resp = alex.RequestJSON(t, http.MethodGet, "/v1/expenses/"+created.ID, nil, &reread)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	people := linePeople(t, reread, "Wine")
+	require.Len(t, people, 1)
+	require.Contains(t, []string{sam.UserID, grandmaID}, people[0])
 }
 
 func createHomeGroup(t *testing.T, client *apitest.Client, samID string) groupsapi.GroupBody {
@@ -328,6 +388,7 @@ func owedMinutes(shares []expensetransport.Share) []int64 {
 }
 
 type concurrentClaim struct {
+	method   string
 	token    string
 	itemID   string
 	personID string
@@ -341,7 +402,7 @@ type claimResponse struct {
 
 // claimConcurrently fires the claims at once so the test sees whether two claim
 // changes on one expense lose each other.
-func claimConcurrently(t *testing.T, baseURL string, expenseID string, claims []concurrentClaim) {
+func claimConcurrently(t *testing.T, baseURL string, expenseID string, claims []concurrentClaim) []claimResponse {
 	t.Helper()
 
 	start := make(chan struct{})
@@ -352,29 +413,46 @@ func claimConcurrently(t *testing.T, baseURL string, expenseID string, claims []
 		go func() {
 			defer wait.Done()
 			<-start
-			payload, err := json.Marshal(map[string]any{"person_id": claim.personID})
-			if err != nil {
-				results <- claimResponse{err: err}
-				return
-			}
 			path := baseURL + "/v1/expenses/" + expenseID + "/items/" + claim.itemID + "/claims"
-			results <- postJSON(path, claim.token, payload)
+			if claim.method == http.MethodDelete {
+				path += "/" + claim.personID
+			}
+			results <- sendClaim(claim.method, path, claim.token, claim.personID)
 		}()
 	}
 	close(start)
 	wait.Wait()
 	close(results)
 
-	var statuses []int
+	responses := make([]claimResponse, 0, len(claims))
 	for result := range results {
 		require.NoError(t, result.err)
-		statuses = append(statuses, result.status)
+		responses = append(responses, result)
 	}
-	require.Equal(t, []int{http.StatusOK, http.StatusOK}, statuses)
+
+	return responses
 }
 
-func postJSON(url string, token string, payload []byte) claimResponse {
-	request, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(payload))
+func claimStatuses(responses []claimResponse) []int {
+	out := make([]int, 0, len(responses))
+	for _, response := range responses {
+		out = append(out, response.status)
+	}
+	slices.Sort(out)
+
+	return out
+}
+
+func sendClaim(method string, url string, token string, personID string) claimResponse {
+	var body io.Reader
+	if method != http.MethodDelete {
+		payload, err := json.Marshal(map[string]any{"person_id": personID})
+		if err != nil {
+			return claimResponse{err: err}
+		}
+		body = bytes.NewReader(payload)
+	}
+	request, err := http.NewRequest(method, url, body)
 	if err != nil {
 		return claimResponse{err: err}
 	}
@@ -385,7 +463,7 @@ func postJSON(url string, token string, payload []byte) claimResponse {
 		return claimResponse{err: err}
 	}
 	defer func() { _ = response.Body.Close() }()
-	body, readErr := io.ReadAll(response.Body)
+	read, readErr := io.ReadAll(response.Body)
 
-	return claimResponse{status: response.StatusCode, body: body, err: readErr}
+	return claimResponse{status: response.StatusCode, body: read, err: readErr}
 }
