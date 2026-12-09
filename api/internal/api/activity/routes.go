@@ -35,6 +35,7 @@ type ActivityPayloadBody struct {
 	Currency           string                  `json:"currency,omitempty"`
 	ChangedFields      []string                `json:"changed_fields,omitempty"`
 	CommentBody        string                  `json:"comment_body,omitempty"`
+	ItemName           string                  `json:"item_name,omitempty"`
 	SubjectPerson      *persontransport.Person `json:"subject_person,omitempty"`
 }
 
@@ -300,6 +301,7 @@ func newActivityPayloadBody(item domainactivity.FeedItem) ActivityPayloadBody {
 		Currency:           item.Payload.Currency,
 		ChangedFields:      item.Payload.ChangedFields,
 		CommentBody:        item.Payload.CommentBody,
+		ItemName:           item.Payload.ItemName,
 	}
 
 	switch {

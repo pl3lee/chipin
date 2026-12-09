@@ -263,6 +263,20 @@ func (q *Queries) DeleteExpenseComment(ctx context.Context, arg DeleteExpenseCom
 	return result.RowsAffected(), nil
 }
 
+const deleteExpenseItemAssignee = `-- name: DeleteExpenseItemAssignee :exec
+DELETE FROM expense_item_assignees WHERE item_id = $1 AND user_id = $2
+`
+
+type DeleteExpenseItemAssigneeParams struct {
+	ItemID pgtype.UUID `json:"item_id"`
+	UserID pgtype.UUID `json:"user_id"`
+}
+
+func (q *Queries) DeleteExpenseItemAssignee(ctx context.Context, arg DeleteExpenseItemAssigneeParams) error {
+	_, err := q.db.Exec(ctx, deleteExpenseItemAssignee, arg.ItemID, arg.UserID)
+	return err
+}
+
 const deleteExpenseItems = `-- name: DeleteExpenseItems :exec
 DELETE FROM expense_items WHERE expense_id = $1
 `
@@ -1335,6 +1349,38 @@ func (q *Queries) ListExpenses(ctx context.Context, arg ListExpensesParams) ([]L
 	return items, nil
 }
 
+const lockExpenseRow = `-- name: LockExpenseRow :one
+SELECT id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id FROM expenses WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockExpenseRow(ctx context.Context, id pgtype.UUID) (Expense, error) {
+	row := q.db.QueryRow(ctx, lockExpenseRow, id)
+	var i Expense
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.Kind,
+		&i.Description,
+		&i.Category,
+		&i.Currency,
+		&i.TotalMinor,
+		&i.SplitMethod,
+		&i.ExtrasMinor,
+		&i.ExpenseDate,
+		&i.Notes,
+		&i.ReceiptPath,
+		&i.ReceiptContentType,
+		&i.RecurringScheduleID,
+		&i.CreatedByUserID,
+		&i.UpdatedByUserID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.ConversionID,
+	)
+	return i, err
+}
+
 const setExpenseDeleted = `-- name: SetExpenseDeleted :one
 UPDATE expenses
 SET deleted_at = $1,
@@ -1449,6 +1495,24 @@ type SetExpenseRecurringScheduleParams struct {
 
 func (q *Queries) SetExpenseRecurringSchedule(ctx context.Context, arg SetExpenseRecurringScheduleParams) error {
 	_, err := q.db.Exec(ctx, setExpenseRecurringSchedule, arg.RecurringScheduleID, arg.ID)
+	return err
+}
+
+const touchExpense = `-- name: TouchExpense :exec
+UPDATE expenses
+SET updated_by_user_id = $1,
+    updated_at = $2
+WHERE id = $3
+`
+
+type TouchExpenseParams struct {
+	UpdatedByUserID pgtype.UUID        `json:"updated_by_user_id"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ID              pgtype.UUID        `json:"id"`
+}
+
+func (q *Queries) TouchExpense(ctx context.Context, arg TouchExpenseParams) error {
+	_, err := q.db.Exec(ctx, touchExpense, arg.UpdatedByUserID, arg.UpdatedAt, arg.ID)
 	return err
 }
 

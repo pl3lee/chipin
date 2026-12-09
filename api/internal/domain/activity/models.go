@@ -14,6 +14,8 @@ const (
 	KindExpenseDeleted     Kind = "expense_deleted"
 	KindExpenseRestored    Kind = "expense_restored"
 	KindCommentAdded       Kind = "comment_added"
+	KindItemClaimed        Kind = "item_claimed"
+	KindItemUnclaimed      Kind = "item_unclaimed"
 	KindPaymentRecorded    Kind = "payment_recorded"
 	KindPaymentUpdated     Kind = "payment_updated"
 	KindGroupCreated       Kind = "group_created"
@@ -36,6 +38,7 @@ type Payload struct {
 	Currency           string     `json:"currency,omitempty"`
 	ChangedFields      []string   `json:"changed_fields,omitempty"`
 	CommentBody        string     `json:"comment_body,omitempty"`
+	ItemName           string     `json:"item_name,omitempty"`
 	SubjectPersonID    *uuid.UUID `json:"subject_person_id,omitempty"`
 	GroupName          string     `json:"group_name,omitempty"`
 }
@@ -93,6 +96,8 @@ func (k Kind) Valid() bool {
 		KindExpenseDeleted,
 		KindExpenseRestored,
 		KindCommentAdded,
+		KindItemClaimed,
+		KindItemUnclaimed,
 		KindPaymentRecorded,
 		KindPaymentUpdated,
 		KindGroupCreated,

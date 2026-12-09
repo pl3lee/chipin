@@ -4,9 +4,11 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
 	expensetransport "github.com/pl3lee/chipin/api/internal/api/expensetransport"
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
@@ -147,6 +149,32 @@ type DeleteCommentInput struct {
 
 type DeleteCommentOutput struct{}
 
+type ClaimItemRequestBody struct {
+	PersonID string `json:"person_id,omitempty"`
+}
+
+type ClaimItemInput struct {
+	Authorization string `header:"Authorization"`
+	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
+	ItemID        string `path:"itemId" apicheck:"required,uuid_not_nil"`
+	Body          ClaimItemRequestBody
+}
+
+type ClaimItemOutput struct {
+	Body expensetransport.Expense
+}
+
+type UnclaimItemInput struct {
+	Authorization string `header:"Authorization"`
+	ExpenseID     string `path:"expenseId" apicheck:"required,uuid_not_nil"`
+	ItemID        string `path:"itemId" apicheck:"required,uuid_not_nil"`
+	PersonID      string `path:"personId" apicheck:"required,uuid_not_nil"`
+}
+
+type UnclaimItemOutput struct {
+	Body expensetransport.Expense
+}
+
 type ReceiptForm struct {
 	File huma.FormFile `form:"file"`
 }
@@ -188,6 +216,8 @@ func RegisterRoutes(api huma.API, authService sharedapi.AuthService, expenseServ
 	huma.Get(api, "/v1/expenses/{expenseId}/comments", h.listComments)
 	huma.Post(api, "/v1/expenses/{expenseId}/comments", h.addComment, createdOperation)
 	huma.Delete(api, "/v1/expenses/{expenseId}/comments/{commentId}", h.deleteComment)
+	huma.Post(api, "/v1/expenses/{expenseId}/items/{itemId}/claims", h.claimItem)
+	huma.Delete(api, "/v1/expenses/{expenseId}/items/{itemId}/claims/{personId}", h.unclaimItem)
 	huma.Put(api, "/v1/expenses/{expenseId}/receipt", h.putReceipt)
 	huma.Get(api, "/v1/expenses/{expenseId}/receipt", h.getReceipt)
 	huma.Delete(api, "/v1/expenses/{expenseId}/receipt", h.deleteReceipt)
@@ -436,6 +466,85 @@ func (h Handler) deleteComment(ctx context.Context, input *DeleteCommentInput) (
 	}
 
 	return &DeleteCommentOutput{}, nil
+}
+
+func (h Handler) claimItem(ctx context.Context, input *ClaimItemInput) (*ClaimItemOutput, error) {
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
+	if err != nil {
+		return nil, err
+	}
+	if validateErr := sharedapi.ValidateStruct(input); validateErr != nil {
+		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, validateErr.Error())
+	}
+	expenseID, itemID, idsErr := h.claimIDs(input.ExpenseID, input.ItemID)
+	if idsErr != nil {
+		return nil, idsErr
+	}
+	var personID uuid.UUID
+	if raw := strings.TrimSpace(input.Body.PersonID); raw != "" {
+		parsed, parseErr := uuid.Parse(raw)
+		if parseErr != nil {
+			return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "person_id must be a uuid")
+		}
+		personID = parsed
+	}
+	claimed, claimErr := h.expenseService.SetItemClaim(ctx, expenseservice.ClaimItemInput{
+		Actor:     authenticated.User,
+		ViaAgent:  authenticated.ViaAgent(),
+		ExpenseID: expenseID,
+		ItemID:    itemID,
+		PersonID:  personID,
+		Claim:     true,
+	})
+	if claimErr != nil {
+		return nil, expenseError(ctx, claimErr)
+	}
+
+	return &ClaimItemOutput{Body: expensetransport.NewExpense(claimed)}, nil
+}
+
+func (h Handler) unclaimItem(ctx context.Context, input *UnclaimItemInput) (*UnclaimItemOutput, error) {
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
+	if err != nil {
+		return nil, err
+	}
+	if validateErr := sharedapi.ValidateStruct(input); validateErr != nil {
+		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, validateErr.Error())
+	}
+	expenseID, itemID, idsErr := h.claimIDs(input.ExpenseID, input.ItemID)
+	if idsErr != nil {
+		return nil, idsErr
+	}
+	personID, parseErr := uuid.Parse(input.PersonID)
+	if parseErr != nil {
+		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "person not found")
+	}
+	unclaimed, unclaimErr := h.expenseService.SetItemClaim(ctx, expenseservice.ClaimItemInput{
+		Actor:     authenticated.User,
+		ViaAgent:  authenticated.ViaAgent(),
+		ExpenseID: expenseID,
+		ItemID:    itemID,
+		PersonID:  personID,
+		Claim:     false,
+	})
+	if unclaimErr != nil {
+		return nil, expenseError(ctx, unclaimErr)
+	}
+
+	return &UnclaimItemOutput{Body: expensetransport.NewExpense(unclaimed)}, nil
+}
+
+func (h Handler) claimIDs(rawExpenseID string, rawItemID string) (uuid.UUID, uuid.UUID, error) {
+	expenseID, parseErr := expensetransport.ExpenseID(rawExpenseID)
+	if parseErr != nil {
+		return uuid.Nil, uuid.Nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "expense not found")
+	}
+	itemID, itemErr := expensetransport.ExpenseID(rawItemID)
+	if itemErr != nil {
+		return uuid.Nil, uuid.Nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "item not found")
+	}
+
+	return expenseID, itemID, nil
 }
 
 func (h Handler) putReceipt(ctx context.Context, input *PutReceiptInput) (*PutReceiptOutput, error) {

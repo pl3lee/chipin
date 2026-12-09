@@ -767,6 +767,72 @@ func (_c *ExpenseServiceMock_RestoreExpense_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// SetItemClaim provides a mock function for the type ExpenseServiceMock
+func (_mock *ExpenseServiceMock) SetItemClaim(ctx context.Context, input expense.ClaimItemInput) (expense0.Expense, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetItemClaim")
+	}
+
+	var r0 expense0.Expense
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.ClaimItemInput) (expense0.Expense, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.ClaimItemInput) expense0.Expense); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(expense0.Expense)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, expense.ClaimItemInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// ExpenseServiceMock_SetItemClaim_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetItemClaim'
+type ExpenseServiceMock_SetItemClaim_Call struct {
+	*mock.Call
+}
+
+// SetItemClaim is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input expense.ClaimItemInput
+func (_e *ExpenseServiceMock_Expecter) SetItemClaim(ctx any, input any) *ExpenseServiceMock_SetItemClaim_Call {
+	return &ExpenseServiceMock_SetItemClaim_Call{Call: _e.mock.On("SetItemClaim", ctx, input)}
+}
+
+func (_c *ExpenseServiceMock_SetItemClaim_Call) Run(run func(ctx context.Context, input expense.ClaimItemInput)) *ExpenseServiceMock_SetItemClaim_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 expense.ClaimItemInput
+		if args[1] != nil {
+			arg1 = args[1].(expense.ClaimItemInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *ExpenseServiceMock_SetItemClaim_Call) Return(expense1 expense0.Expense, err error) *ExpenseServiceMock_SetItemClaim_Call {
+	_c.Call.Return(expense1, err)
+	return _c
+}
+
+func (_c *ExpenseServiceMock_SetItemClaim_Call) RunAndReturn(run func(ctx context.Context, input expense.ClaimItemInput) (expense0.Expense, error)) *ExpenseServiceMock_SetItemClaim_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetReceipt provides a mock function for the type ExpenseServiceMock
 func (_mock *ExpenseServiceMock) SetReceipt(ctx context.Context, input expense.SetReceiptInput) (expense0.Expense, error) {
 	ret := _mock.Called(ctx, input)

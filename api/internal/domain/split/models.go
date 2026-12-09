@@ -79,6 +79,9 @@ type Input struct {
 	Items        []Item
 	ExtrasMinor  int64
 	Payers       []Payer
+	// AllowUnclaimed shares an itemized line that names nobody over the payers,
+	// weighted by what each paid, instead of failing with ErrItemNoPeople.
+	AllowUnclaimed bool
 }
 
 // Result holds the computed shares sorted by person id with zero rows dropped.
@@ -349,7 +352,14 @@ func shareItemized(input Input) (map[PersonID]int64, error) {
 		}
 		assignees := uniquePersonIDs(item.PersonIDs)
 		if len(assignees) == 0 {
-			return nil, fmt.Errorf("%w %q has no people", ErrItemNoPeople, item.Name)
+			if !input.AllowUnclaimed {
+				return nil, fmt.Errorf("%w %q has no people", ErrItemNoPeople, item.Name)
+			}
+			if err := allocateUnclaimed(input, item, subtotals); err != nil {
+				return nil, err
+			}
+			itemsTotal += item.AmountMinor
+			continue
 		}
 		amounts, err := Allocate(item.AmountMinor, equalWeights(assignees))
 		if err != nil {
@@ -385,6 +395,24 @@ func shareItemized(input Input) (map[PersonID]int64, error) {
 		}
 	}
 	return subtotals, nil
+}
+
+// allocateUnclaimed puts a line nobody claimed on the payers in proportion to
+// what each paid, so the payers carry it until someone claims it.
+func allocateUnclaimed(input Input, item Item, subtotals map[PersonID]int64) error {
+	weights := make([]Weight, 0, len(input.Payers))
+	for _, payer := range input.Payers {
+		weights = append(weights, Weight{PersonID: payer.PersonID, Value: new(big.Rat).SetInt64(payer.PaidMinor)})
+	}
+	amounts, err := Allocate(item.AmountMinor, weights)
+	if err != nil {
+		return err
+	}
+	for i, payer := range input.Payers {
+		subtotals[payer.PersonID] += amounts[i]
+	}
+
+	return nil
 }
 
 func participantIDs(participants []Participant) ([]PersonID, error) {

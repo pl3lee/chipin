@@ -132,6 +132,17 @@ type DeleteReceiptInput struct {
 	ExpenseID uuid.UUID
 }
 
+// ClaimItemInput adds one person to a line of an itemized expense, or removes
+// them. An empty PersonID means the actor.
+type ClaimItemInput struct {
+	Actor     domainuser.User
+	ViaAgent  bool
+	ExpenseID uuid.UUID
+	ItemID    uuid.UUID
+	PersonID  uuid.UUID
+	Claim     bool
+}
+
 type preparedExpense struct {
 	expense  domainexpense.Expense
 	involved []uuid.UUID
@@ -517,6 +528,78 @@ func (s *ExpenseServiceImpl) DeleteReceipt(ctx context.Context, input DeleteRece
 	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated), nil
 }
 
+// SetItemClaim claims or unclaims one line for one person. A claim the person
+// already has, or an unclaim of one they do not, changes nothing and records
+// nothing.
+func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemInput) (domainexpense.Expense, error) {
+	now := time.Now().UTC()
+	subjectID := input.PersonID
+	if subjectID == uuid.Nil {
+		subjectID = input.Actor.ID
+	}
+	existing, err := s.load(ctx, input.Actor.ID, input.ExpenseID, true)
+	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+	if existing.IsPayment() || existing.IsConversion() {
+		return domainexpense.Expense{}, domainexpense.ErrExpenseNotFound
+	}
+	if existing.Deleted() {
+		return domainexpense.Expense{}, domainexpense.ErrExpenseDeleted
+	}
+	item, ok := existing.Item(input.ItemID)
+	if !ok {
+		return domainexpense.Expense{}, domainexpense.ErrExpenseItemNotFound
+	}
+	people, err := s.peopleByID(ctx, []uuid.UUID{subjectID})
+	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+	subject, ok := people[subjectID]
+	if !ok {
+		return domainexpense.Expense{}, fmt.Errorf("%w: %s", domainexpense.ErrPersonNotFound, subjectID)
+	}
+	if subject.IsDeleted() {
+		return domainexpense.Expense{}, domainexpense.ErrClaimDeletedPerson
+	}
+	members, err := s.groupMembers(ctx, existing.GroupID)
+	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+	if !slices.Contains(members, subjectID) {
+		return domainexpense.Expense{}, &domainexpense.PersonNotInGroupError{PersonName: subject.Name}
+	}
+	if item.HasPerson(subjectID) == input.Claim {
+		return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, existing), nil
+	}
+	kind := domainactivity.KindItemClaimed
+	if !input.Claim {
+		kind = domainactivity.KindItemUnclaimed
+	}
+	payers := make([]uuid.UUID, 0, len(existing.Payers))
+	for _, payer := range existing.Payers {
+		payers = append(payers, payer.Person.ID)
+	}
+	record, err := newActivity(input.Actor, input.ViaAgent, kind, existing, activityRecipients(payers, []uuid.UUID{subjectID}), nil, "", now)
+	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+	record.Payload.ItemName = item.Name
+	claimed, _, err := s.repository.SetItemClaim(ctx, domainexpense.ItemClaim{
+		ActorUserID: input.Actor.ID,
+		ExpenseID:   existing.ID,
+		ItemID:      item.ID,
+		PersonID:    subjectID,
+		Claim:       input.Claim,
+		UpdatedAt:   now,
+	}, record)
+	if err != nil {
+		return domainexpense.Expense{}, fmt.Errorf("set item claim: %w", err)
+	}
+
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, claimed), nil
+}
+
 func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User, input domainexpense.Input, now time.Time, existing *domainexpense.Expense) (preparedExpense, error) {
 	validated, err := input.Validated()
 	if err != nil {
@@ -590,7 +673,7 @@ func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
-	built.Items, err = buildItems(validated.Split.Items, people)
+	built.Items, err = buildItems(validated.Split.Items, people, existingItemIDs(existing))
 	if err != nil {
 		return preparedExpense{}, err
 	}
@@ -904,12 +987,35 @@ func involvedPersonIDs(input domainexpense.Input) []uuid.UUID {
 	return ids
 }
 
-func buildItems(items []domainexpense.ItemInput, people map[uuid.UUID]domainuser.User) ([]domainexpense.Item, error) {
+// existingItemIDs are the line ids an update may keep, or nil for a create or
+// preview, which ignore the ids a client sends.
+func existingItemIDs(existing *domainexpense.Expense) map[uuid.UUID]struct{} {
+	if existing == nil {
+		return nil
+	}
+	ids := make(map[uuid.UUID]struct{}, len(existing.Items))
+	for _, item := range existing.Items {
+		ids[item.ID] = struct{}{}
+	}
+
+	return ids
+}
+
+func buildItems(items []domainexpense.ItemInput, people map[uuid.UUID]domainuser.User, kept map[uuid.UUID]struct{}) ([]domainexpense.Item, error) {
 	built := make([]domainexpense.Item, 0, len(items))
 	for _, item := range items {
-		itemID, err := uuid.NewV7()
-		if err != nil {
-			return nil, fmt.Errorf("new item id: %w", err)
+		if kept != nil && item.ID != uuid.Nil {
+			if _, ok := kept[item.ID]; !ok {
+				return nil, fmt.Errorf("%w %s is not on this expense", domainexpense.ErrInvalidItem, item.ID)
+			}
+		}
+		itemID := item.ID
+		if kept == nil || itemID == uuid.Nil {
+			generated, err := uuid.NewV7()
+			if err != nil {
+				return nil, fmt.Errorf("new item id: %w", err)
+			}
+			itemID = generated
 		}
 		assignees := make([]domainuser.User, 0, len(item.PersonIDs))
 		for _, personID := range item.PersonIDs {

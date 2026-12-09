@@ -4,6 +4,7 @@ package expensetransport
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -86,6 +87,7 @@ type ParticipantInput struct {
 }
 
 type ItemInput struct {
+	ID          string   `json:"id,omitempty"`
 	Name        string   `json:"name"`
 	AmountMinor int64    `json:"amount_minor"`
 	PersonIDs   []string `json:"person_ids"`
@@ -234,7 +236,16 @@ func (i Input) ToDomain() (domainexpense.Input, error) {
 			}
 			personIDs = append(personIDs, personID)
 		}
+		var itemID uuid.UUID
+		if rawID := strings.TrimSpace(item.ID); rawID != "" {
+			parsed, parseErr := uuid.Parse(rawID)
+			if parseErr != nil {
+				return domainexpense.Input{}, fmt.Errorf("split items must name a line id by uuid")
+			}
+			itemID = parsed
+		}
 		items = append(items, domainexpense.ItemInput{
+			ID:          itemID,
 			Name:        item.Name,
 			AmountMinor: item.AmountMinor,
 			PersonIDs:   personIDs,

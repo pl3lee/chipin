@@ -465,3 +465,155 @@ func TestRecordPaymentRejectsSamePerson(t *testing.T) {
 }
 
 var _ = uuid.Nil
+
+func testItemizedExpense() domainexpense.Expense {
+	return domainexpense.Expense{
+		ID:          testExpenseID,
+		Kind:        domainexpense.KindExpense,
+		GroupID:     testGroupID,
+		GroupName:   "Lisbon trip",
+		Description: "Dinner",
+		Category:    "dining",
+		Currency:    money.Currency("EUR"),
+		TotalMinor:  5420,
+		SplitMethod: domainsplit.MethodItemized,
+		ExtrasMinor: 620,
+		Date:        time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC),
+		Payers:      []domainexpense.Payer{{Person: testActor(), PaidMinor: 5420}},
+		Shares: []domainexpense.Share{
+			{Person: testActor(), OwedMinor: 2710},
+			{Person: testSam(), OwedMinor: 2710},
+		},
+		Items: []domainexpense.Item{
+			{ID: testPastaItemID, Name: "Pasta", AmountMinor: 2400, People: []domainuser.User{testSam()}},
+			{ID: testWineItemID, Name: "Wine", AmountMinor: 2400},
+		},
+		CreatedBy: testActor(),
+		UpdatedBy: testActor(),
+	}
+}
+
+func withItemPerson(expense domainexpense.Expense, itemID uuid.UUID, person domainuser.User) domainexpense.Expense {
+	for index := range expense.Items {
+		if expense.Items[index].ID == itemID {
+			expense.Items[index].People = []domainuser.User{person}
+		}
+	}
+
+	return expense
+}
+
+func TestClaimItemsResolvesNamesAndIDs(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	expense := testItemizedExpense()
+	m.expenses.EXPECT().GetExpense(mock.Anything, expenseservice.GetExpenseInput{Actor: testActor(), ExpenseID: testExpenseID}).Return(expense, nil)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{testSam()}}, nil)
+	m.expenses.EXPECT().SetItemClaim(mock.Anything, mock.MatchedBy(func(input expenseservice.ClaimItemInput) bool {
+		return input.ItemID == testWineItemID && input.PersonID == testSamID && input.Claim && input.ViaAgent && input.ExpenseID == testExpenseID
+	})).Return(withItemPerson(expense, testWineItemID, testSam()), nil)
+	m.expenses.EXPECT().SetItemClaim(mock.Anything, mock.MatchedBy(func(input expenseservice.ClaimItemInput) bool {
+		return input.ItemID == testPastaItemID && input.PersonID == testSamID && input.Claim
+	})).Return(withItemPerson(withItemPerson(expense, testWineItemID, testSam()), testPastaItemID, testSam()), nil)
+
+	result, out, err := m.toolset().claimItems(m.ctx(), m.call(t), claimItemsArgs{
+		Expense: testExpenseID.String(),
+		Items:   []string{" wine ", testPastaItemID.String()},
+		Person:  "Sam Chen",
+	})
+	require.NoError(t, err)
+	if diff := cmp.Diff(`Claimed "Wine" and "Pasta" for Sam Chen on "Dinner" 54.20 EUR in Lisbon trip.`, textOf(t, result)); diff != "" {
+		t.Errorf("sentence mismatch (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(2, len(out.Items)); diff != "" {
+		t.Errorf("lines mismatch (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]PersonView{newPersonView(testSam())}, out.Items[0].People); diff != "" {
+		t.Errorf("claimed people mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestClaimItemsChangesNothingWhenALineIsMissing(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	m.expenses.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(testItemizedExpense(), nil)
+
+	_, _, err := m.toolset().claimItems(m.ctx(), m.call(t), claimItemsArgs{
+		Expense: testExpenseID.String(),
+		Items:   []string{"Wine", "Nope"},
+	})
+	require.EqualError(t, err, `line "Nope" is not on that expense: read the line names with get_expense`)
+}
+
+func TestUnclaimItemsRemovesThePerson(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	expense := testItemizedExpense()
+	m.expenses.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(expense, nil)
+	m.expenses.EXPECT().SetItemClaim(mock.Anything, mock.MatchedBy(func(input expenseservice.ClaimItemInput) bool {
+		return input.ItemID == testPastaItemID && input.PersonID == testActorID && !input.Claim
+	})).Return(testItemizedExpense(), nil)
+
+	result, out, err := m.toolset().unclaimItems(m.ctx(), m.call(t), claimItemsArgs{
+		Expense: testExpenseID.String(),
+		Items:   []string{"Pasta"},
+	})
+	require.NoError(t, err)
+	if diff := cmp.Diff(`Unclaimed "Pasta" for you on "Dinner" 54.20 EUR in Lisbon trip.`, textOf(t, result)); diff != "" {
+		t.Errorf("sentence mismatch (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(1, len(out.Items)); diff != "" {
+		t.Errorf("lines mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestAddExpenseLeaveUnclaimedKeepsNamedLinesOpen(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
+		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{testSam()}}, nil)
+	m.expenses.EXPECT().CreateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.CreateExpenseInput) bool {
+		items := input.Expense.Split.Items
+		return input.Expense.Split.Method == domainsplit.MethodItemized &&
+			len(items) == 2 &&
+			len(items[0].PersonIDs) == 1 && items[0].PersonIDs[0] == testSamID &&
+			len(items[1].PersonIDs) == 0
+	})).Return(testItemizedExpense(), nil)
+
+	_, _, err := m.toolset().addExpense(m.ctx(), m.call(t), addExpenseArgs{
+		Description:    "Dinner",
+		Amount:         "54.20",
+		Group:          "Lisbon trip",
+		Date:           "2026-11-20",
+		Method:         "itemized",
+		LeaveUnclaimed: true,
+		Items: []ItemArg{
+			{Name: "Pasta", Amount: "24.00", People: []string{"Sam Chen"}},
+			{Name: "Wine", Amount: "24.00"},
+		},
+		Extras: "6.20",
+	})
+	require.NoError(t, err)
+}
+
+func TestGetExpenseSaysWhichLinesAreUnclaimed(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	m.expenses.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(testItemizedExpense(), nil)
+	m.expenses.EXPECT().ListComments(mock.Anything, mock.Anything).Return([]domainexpense.Comment{}, nil)
+
+	result, _, err := m.toolset().getExpense(m.ctx(), m.call(t), getExpenseArgs{ExpenseID: testExpenseID.String()})
+	require.NoError(t, err)
+	want := `"Dinner" 54.20 EUR in Lisbon trip on 2026-11-20 (dining): you paid; 27.10 each; lines: "Pasta" Sam Chen, "Wine" unclaimed.`
+	if diff := cmp.Diff(want, textOf(t, result)); diff != "" {
+		t.Errorf("sentence mismatch (-want +got):\n%s", diff)
+	}
+}

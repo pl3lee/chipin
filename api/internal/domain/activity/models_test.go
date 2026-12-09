@@ -16,6 +16,8 @@ func TestKindValid(t *testing.T) {
 		KindExpenseDeleted,
 		KindExpenseRestored,
 		KindCommentAdded,
+		KindItemClaimed,
+		KindItemUnclaimed,
 		KindPaymentRecorded,
 		KindPaymentUpdated,
 		KindGroupCreated,

@@ -556,14 +556,15 @@ A line of an itemized group expense can be saved with no people (`person_ids: []
 Balances stay complete at every moment and need no finalize step: whether an expense has open
 lines is read from its items. Rules:
 
-- Unclaimed lines are refused on a direct expense: 422 `"line \"<name>\" has no people"` (the
+- Unclaimed lines are refused on a direct expense: 422 `"item \"<name>\" has no people"` (the
   existing rule). Visibility of a direct expense comes from its payers and participants, so a friend
   with nothing claimed could not see the bill.
 - Unclaimed lines are refused on an expense that repeats: 422
   `"a repeating expense cannot have unclaimed lines"`.
 - Anyone who can see the expense may claim or unclaim a line, for themselves or for another
   current member of the group (placeholders included). The person must be a current group member,
-  else 422 `"<name> is not a member of this group"`, and must not be a deleted person (422).
+  else 422 `"<name> is not a current member of this group"`, and must not be a deleted person (422
+  `"a deleted person cannot take part in an expense"`).
 - `POST /v1/expenses/{id}/items/{item_id}/claims` `{ person_id? }` (omitted = me) → `Expense`.
   Adds the person to the line. Claiming a line the person already has changes nothing and records
   nothing.

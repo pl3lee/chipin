@@ -56,15 +56,15 @@ import (
 
 const (
 	testAuthSecret = "mcp-integration-secret"
-	wantToolCount  = 22
+	wantToolCount  = 24
 )
 
 var wantTools = []string{
-	"add_comment", "add_expense", "add_friend", "add_group_member", "convert_balances", "create_group",
+	"add_comment", "add_expense", "add_friend", "add_group_member", "claim_items", "convert_balances", "create_group",
 	"delete_expense", "explain_balance", "get_balances", "get_expense", "get_group",
 	"get_group_balances", "list_activity", "list_categories", "list_expenses", "list_friends",
 	"list_groups", "record_payment", "restore_expense", "settle_up_suggestions",
-	"update_expense", "whoami",
+	"unclaim_items", "update_expense", "whoami",
 }
 
 type server struct {
