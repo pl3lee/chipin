@@ -25,6 +25,7 @@ const CHECK_SIZE = 22
 const FACE_SIZE = 22
 const FACE_OVERLAP = -7
 const FACES_SHOWN = 4
+const CAPTION_LINE_HEIGHT = 16
 
 export type { ClaimablePerson }
 
@@ -109,6 +110,11 @@ function ClaimLine({
   pending: boolean
 }) {
   const { colors } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const slotHeight = Math.max(
+    FACE_SIZE,
+    Math.ceil(CAPTION_LINE_HEIGHT * fontScale)
+  )
   const assignees = linePeople(item)
   const hidden = Math.max(assignees.length - FACES_SHOWN, 0)
   const spoken = [
@@ -157,8 +163,12 @@ function ClaimLine({
       <View style={{ flex: 1, gap: 3 }}>
         <AppText variant="small">{item.name}</AppText>
         {assignees.length === 0 ? (
-          <View style={{ justifyContent: "center", minHeight: FACE_SIZE }}>
-            <AppText tone="muted" variant="caption">
+          <View style={{ height: slotHeight, justifyContent: "center" }}>
+            <AppText
+              style={{ lineHeight: CAPTION_LINE_HEIGHT }}
+              tone="muted"
+              variant="caption"
+            >
               Unclaimed
             </AppText>
           </View>
@@ -167,7 +177,7 @@ function ClaimLine({
             style={{
               alignItems: "center",
               flexDirection: "row",
-              minHeight: FACE_SIZE,
+              height: slotHeight,
             }}
           >
             {assignees.slice(0, FACES_SHOWN).map((personId, index) => {
