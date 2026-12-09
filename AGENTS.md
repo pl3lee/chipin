@@ -15,3 +15,6 @@ A feature stays on one platform only when it cannot work or has no purpose on th
 example the camera on web or an OAuth consent page on mobile. Record each such exception, with its
 reason, in "Platform differences" in [`mobile/README.md`](mobile/README.md) and in the PR
 description.
+
+The repository's agent skills live in [`.agents/skills/`](.agents/skills/), and `.claude` is a link
+to `.agents`; `chipin-dev-stack` starts and drives a local stack.

@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RUN_DIR="$ROOT_DIR/.dev-phone"
+LOG_DIR="$RUN_DIR/logs"
+
+API_PORT="${DEV_API_PORT:-8080}"
+WEB_PORT="${DEV_WEB_PORT:-5173}"
+METRO_PORT="${DEV_METRO_PORT:-8081}"
+FRIEND_EMAIL="${DEV_FRIEND_EMAIL:-friend@chipin.local}"
+FRIEND_PASSWORD="${DEV_FRIEND_PASSWORD:-chipin-friend}"
+FRIEND_CLAIMS="${DEV_FRIEND_CLAIMS:-Priya Nair}"
+
+log() {
+	printf '[dev-phone] %s\n' "$*" >&2
+}
+
+fail() {
+	log "$1"
+	if [ -n "${2:-}" ] && [ -f "$2" ]; then
+		tail -n 30 "$2" >&2 || true
+	fi
+	exit 1
+}
+
+usage() {
+	cat >&2 <<'EOF'
+usage:
+  scripts/dev-phone.sh        start the dev stack and Metro for a phone
+  scripts/dev-phone.sh down   stop the API, the web dev server and Metro of an earlier run
+EOF
+}
+
+stop_previous() {
+	local name pid
+	if [ -f "$RUN_DIR/phone.pid" ]; then
+		pid="$(cat "$RUN_DIR/phone.pid")"
+		if [ "$pid" != "$$" ] && kill -0 "$pid" 2>/dev/null; then
+			log "stopping Metro from an earlier run"
+			pkill -TERM -P "$pid" 2>/dev/null || true
+		fi
+		rm -f "$RUN_DIR/phone.pid"
+	fi
+	for name in api web; do
+		[ -f "$RUN_DIR/$name.pid" ] || continue
+		pid="$(cat "$RUN_DIR/$name.pid")"
+		if kill -0 "$pid" 2>/dev/null; then
+			log "stopping the $name from an earlier run"
+			kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+		fi
+		rm -f "$RUN_DIR/$name.pid"
+	done
+}
+
+require_command() {
+	command -v "$1" >/dev/null 2>&1 || fail "missing required command: $1"
+}
+
+detect_host() {
+	if [ -n "${DEV_HOST:-}" ]; then
+		printf '%s' "$DEV_HOST"
+		return
+	fi
+	case "$(uname -s)" in
+		Darwin)
+			ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true
+			;;
+		*)
+			ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1
+			;;
+	esac
+}
+
+require_free_port() {
+	if curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$1/"; then
+		fail "port $1 is in use; stop what listens there or set $2"
+	fi
+}
+
+wait_for_url() {
+	local url="$1" label="$2" log_file="$3" pid="$4"
+	local deadline=$(( $(date +%s) + 180 ))
+	until curl -sf -o /dev/null --max-time 2 "$url"; do
+		kill -0 "$pid" 2>/dev/null || fail "the $label stopped" "$log_file"
+		[ "$(date +%s)" -lt "$deadline" ] || fail "the $label did not answer at $url" "$log_file"
+		sleep 1
+	done
+}
+
+password_hash() {
+	local line
+	line="$(printf '%s\n' "$FRIEND_PASSWORD" | (cd "$ROOT_DIR/api" && go run ./cmd/review-account hash))" ||
+		fail "hashing the friend's password failed"
+	line="${line#REVIEW_ACCOUNT_PASSWORD_HASH=\'}"
+	printf '%s' "${line%\'}"
+}
+
+case "${1:-}" in
+	"") ;;
+	down)
+		stop_previous
+		log "stopped; PostgreSQL and Redis keep running (cd api && make down)"
+		exit 0
+		;;
+	*)
+		usage
+		exit 1
+		;;
+esac
+
+for command in docker go pnpm node curl; do
+	require_command "$command"
+done
+
+HOST="$(detect_host)"
+[ -n "$HOST" ] || fail "could not find this computer's LAN address; set DEV_HOST"
+WEB_URL="http://$HOST:$WEB_PORT"
+API_URL="http://127.0.0.1:$API_PORT"
+
+mkdir -p "$LOG_DIR"
+stop_previous
+require_free_port "$API_PORT" DEV_API_PORT
+require_free_port "$WEB_PORT" DEV_WEB_PORT
+require_free_port "$METRO_PORT" DEV_METRO_PORT
+
+log "installing JavaScript dependencies"
+(cd "$ROOT_DIR" && pnpm install --frozen-lockfile) > "$LOG_DIR/install.log" 2>&1 ||
+	fail "pnpm install failed" "$LOG_DIR/install.log"
+
+log "starting PostgreSQL and Redis"
+(cd "$ROOT_DIR/api" && docker compose up -d --wait) > "$LOG_DIR/datastores.log" 2>&1 ||
+	fail "docker compose could not start PostgreSQL and Redis" "$LOG_DIR/datastores.log"
+
+log "running migrations and the seed"
+(cd "$ROOT_DIR/api" && make migrate-up && make seed) > "$LOG_DIR/seed.log" 2>&1 ||
+	fail "migrations or the seed failed" "$LOG_DIR/seed.log"
+
+FRIEND_HASH="$(password_hash)"
+export LOCAL_AUTH_BYPASS=true
+export REVIEW_ACCOUNT_EMAIL="$FRIEND_EMAIL"
+export REVIEW_ACCOUNT_PASSWORD_HASH="$FRIEND_HASH"
+
+# Job control gives each background job its own process group, so stopping a
+# job also stops air's API child and the Vite workers.
+set -m
+
+log "starting the API with live reload on port $API_PORT"
+(cd "$ROOT_DIR/api" && exec env APP_ADDR=":$API_PORT" PUBLIC_APP_ORIGIN="$WEB_URL" go tool air -c .air.toml) \
+	> "$LOG_DIR/api.log" 2>&1 &
+API_PID=$!
+printf '%s\n' "$API_PID" > "$RUN_DIR/api.pid"
+
+log "starting the web dev server on 0.0.0.0:$WEB_PORT"
+(cd "$ROOT_DIR/web" && exec env API_ORIGIN="$API_URL" MOBILE_EXPO_GO_REDIRECTS=true \
+	pnpm exec react-router dev --host 0.0.0.0 --port "$WEB_PORT" --strictPort) \
+	> "$LOG_DIR/web.log" 2>&1 &
+WEB_PID=$!
+printf '%s\n' "$WEB_PID" > "$RUN_DIR/web.pid"
+
+set +m
+
+wait_for_url "$API_URL/v1/server" API "$LOG_DIR/api.log" "$API_PID"
+wait_for_url "http://127.0.0.1:$WEB_PORT/v1/server" "web dev server" "$LOG_DIR/web.log" "$WEB_PID"
+
+log "signing in the second user and joining them to a group with you"
+FRIEND_SEED=(env "REVIEW_ACCOUNT_EMAIL=$FRIEND_EMAIL" "REVIEW_ACCOUNT_PASSWORD_HASH=$FRIEND_HASH" go run ./cmd/review-account seed)
+node "$ROOT_DIR/scripts/dev-friend.mjs" "$API_URL" "$FRIEND_EMAIL" "$FRIEND_PASSWORD" "$FRIEND_CLAIMS" \
+	"$ROOT_DIR/api" "${FRIEND_SEED[@]}" > "$LOG_DIR/friend.log" 2>&1 ||
+	fail "setting up the second user failed" "$LOG_DIR/friend.log"
+
+cat >&2 <<EOF
+
+[dev-phone] ready
+  Server for the app   $WEB_URL   (the connect screen is filled in)
+  Web on this computer http://localhost:$WEB_PORT   (signed in as Dev User)
+  You                  Dev User, no sign-in
+  Second user          $FRIEND_EMAIL / $FRIEND_PASSWORD   ("App Review sign-in" link)
+  Logs                 $LOG_DIR
+  Expo Go              scan the QR code below, or open exp://$HOST:$METRO_PORT
+
+EOF
+if command -v tailscale >/dev/null 2>&1; then
+	log "phone on another network: DEV_HOST=\$(tailscale ip -4) pnpm dev:phone"
+fi
+
+trap stop_previous EXIT
+trap 'exit 130' INT TERM
+printf '%s\n' "$$" > "$RUN_DIR/phone.pid"
+
+cd "$ROOT_DIR/mobile"
+env REACT_NATIVE_PACKAGER_HOSTNAME="$HOST" EXPO_PUBLIC_DEFAULT_SERVER_URL="$WEB_URL" \
+	./node_modules/.bin/expo start --lan --port "$METRO_PORT"
