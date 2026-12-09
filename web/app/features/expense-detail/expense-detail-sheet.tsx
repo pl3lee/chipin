@@ -383,7 +383,7 @@ function ExpenseDetail({
       </SheetHeader>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        <p className="text-muted-foreground text-xs">
+        <p className="truncate text-muted-foreground text-xs">
           Added by {midSentenceName(expense.created_by, meId)} on{" "}
           {formatDate(expense.created_at.slice(0, 10))}
           {deleted

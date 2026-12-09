@@ -64,11 +64,8 @@ export const unclaimedLinesNotice = (
 ): string | null => {
   const lines = expense.items ?? []
   const unclaimed = unclaimedItemCount(expense)
-  if (lines.length === 0) {
+  if (unclaimed === 0 || lines.length === 0) {
     return null
-  }
-  if (unclaimed === 0) {
-    return `All ${pluralize(lines.length, "line")} claimed`
   }
   const payers = expense.payers ?? []
   const bearer =

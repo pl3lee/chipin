@@ -124,7 +124,7 @@ tags: [expenses]
 - tapOn: "Claim for Alex Chen"
 - tapOn: "Done"
 - extendedWaitUntil:
-    visible: "All 2 lines claimed"
+    notVisible: "of 2 lines unclaimed"
     timeout: 20000
 - assertVisible: "Your share so far [$]10[.]00 incl[.] tax and tip"
 

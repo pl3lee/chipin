@@ -100,7 +100,7 @@ export function ExpenseSummary({
         <DeletedBanner onRestore={onRestore} restoring={restoring} />
       ) : null}
 
-      <AppText tone="muted" variant="caption">
+      <AppText numberOfLines={1} tone="muted" variant="caption">
         {addedByLine(expense, meId, viaAgent)}
       </AppText>
     </View>

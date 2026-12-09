@@ -37,15 +37,12 @@ export const unclaimedSummary = (
   expense: Expense,
   meId: string
 ): string | null => {
-  if (!isClaimChecklist(expense)) {
+  const unclaimed = unclaimedCount(expense)
+  if (unclaimed === 0) {
     return null
   }
 
-  const unclaimed = unclaimedCount(expense)
   const total = itemsOf(expense).length
-  if (unclaimed === 0) {
-    return `All ${pluralize(total, "line")} claimed`
-  }
   return `${unclaimed} of ${pluralize(total, "line")} unclaimed · they count toward ${payerReference(expense, meId)} until claimed`
 }
 

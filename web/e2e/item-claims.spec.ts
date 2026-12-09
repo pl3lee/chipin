@@ -90,12 +90,20 @@ test.describe("item claims", () => {
     await expect(unclaimedSummary(detail, 2)).toBeVisible()
     await expect(shareLine(detail)).toContainText("$26.40")
 
+    const wineTop = (await line(detail, "Wine").boundingBox())?.y
     await claimFor(page, detail, "Wine")
+    await expect(
+      detail
+        .locator("section")
+        .filter({ has: page.getByRole("heading", { name: /^Split/ }) })
+        .getByText("Grandma")
+    ).toBeVisible()
     await expect(
       line(detail, "Wine").getByRole("img", { name: "Grandma" })
     ).toBeVisible()
     await expect(unclaimedSummary(detail, 1)).toBeVisible()
     await expect(shareLine(detail)).toContainText("$26.40")
+    expect((await line(detail, "Wine").boundingBox())?.y).toBe(wineTop)
 
     await detail.getByRole("button", { name: "Close" }).first().click()
     await expect(

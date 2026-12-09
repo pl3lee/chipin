@@ -175,7 +175,7 @@ describe("unclaimedSummary", () => {
       },
       {
         expense: itemized({ items: [line("i1", "Pasta", 2400, [meId])] }),
-        want: "All 1 line claimed",
+        want: null,
         why: "nothing is open",
       },
       {
@@ -185,7 +185,7 @@ describe("unclaimedSummary", () => {
             line("i2", "Risotto", 2000, [meId]),
           ],
         }),
-        want: "All 2 lines claimed",
+        want: null,
         why: "nothing is open on a two line bill",
       },
       {

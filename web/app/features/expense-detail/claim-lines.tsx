@@ -76,9 +76,6 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
   return (
     <section className="space-y-2">
       <h3 className="font-medium text-sm">Items</h3>
-      {summary ? (
-        <p className="min-h-8 text-muted-foreground text-xs">{summary}</p>
-      ) : null}
       <ul className="space-y-1.5">
         {items.map((item) => (
           <ClaimLine
@@ -103,6 +100,9 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
           />
         ))}
       </ul>
+      {summary ? (
+        <p className="text-muted-foreground text-xs">{summary}</p>
+      ) : null}
       {expense.extras_minor > 0 ? (
         <div className="flex items-center justify-between border-border border-t pt-2 text-sm">
           <span className="text-muted-foreground">Tax, tip &amp; fees</span>
