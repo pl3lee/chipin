@@ -572,6 +572,9 @@ func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemIn
 	if item.HasPerson(subjectID) == input.Claim {
 		return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, existing), nil
 	}
+	if !input.Claim && existing.Repeat.Active() && len(item.People) == 1 {
+		return domainexpense.Expense{}, domainexpense.ErrUnclaimedRepeat
+	}
 	kind := domainactivity.KindItemClaimed
 	if !input.Claim {
 		kind = domainactivity.KindItemUnclaimed

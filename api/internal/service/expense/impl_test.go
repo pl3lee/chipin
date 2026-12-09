@@ -1153,46 +1153,78 @@ func TestSetItemClaimIsANoOpWhenThePersonAlreadyHasTheLine(t *testing.T) {
 	repository.AssertNotCalled(t, "SetItemClaim", mock.Anything, mock.Anything, mock.Anything)
 }
 
-func TestSetItemClaimRefusesNonMember(t *testing.T) {
+func TestSetItemClaimRefusals(t *testing.T) {
 	t.Parallel()
 
-	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
 	wineID := uuid.MustParse("0195df03-b401-7000-8000-000000008204")
-	existing := claimedLineExpense(wineID, domainuser.User{})
-	existing.Items[1].People = nil
-	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
-	repository.EXPECT().ListPeopleByIDs(mock.Anything, []uuid.UUID{grandma.ID}).Return([]domainuser.User{grandma}, nil)
-	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
 
-	_, err := service.SetItemClaim(context.Background(), expenseservice.ClaimItemInput{
-		Actor:     alex,
-		ExpenseID: existing.ID,
-		ItemID:    wineID,
-		PersonID:  grandma.ID,
-		Claim:     true,
-	})
-	require.ErrorIs(t, err, domainexpense.ErrPersonNotInGroup)
-	require.EqualError(t, err, "Grandma is not a current member of this group")
-	repository.AssertNotCalled(t, "SetItemClaim", mock.Anything, mock.Anything, mock.Anything)
-}
+	tests := []struct {
+		name        string
+		expense     func() domainexpense.Expense
+		input       expenseservice.ClaimItemInput
+		listPeople  []domainuser.User
+		wantErr     error
+		wantMessage string
+	}{
+		{
+			name: "a person who is not in the group",
+			expense: func() domainexpense.Expense {
+				existing := claimedLineExpense(wineID, domainuser.User{})
+				existing.Items[1].People = nil
+				return existing
+			},
+			input:       expenseservice.ClaimItemInput{ItemID: wineID, PersonID: grandma.ID, Claim: true},
+			listPeople:  []domainuser.User{grandma},
+			wantErr:     domainexpense.ErrPersonNotInGroup,
+			wantMessage: "Grandma is not a current member of this group",
+		},
+		{
+			name: "a payment",
+			expense: func() domainexpense.Expense {
+				existing := claimedLineExpense(wineID, sam)
+				existing.Kind = domainexpense.KindPayment
+				return existing
+			},
+			input:   expenseservice.ClaimItemInput{ItemID: wineID, Claim: true},
+			wantErr: domainexpense.ErrExpenseNotFound,
+		},
+		{
+			name: "unclaiming the last person of a repeating line",
+			expense: func() domainexpense.Expense {
+				existing := claimedLineExpense(wineID, sam)
+				existing.Repeat = domainexpense.RepeatMonthly
+				return existing
+			},
+			input:       expenseservice.ClaimItemInput{ItemID: wineID, PersonID: sam.ID, Claim: false},
+			listPeople:  []domainuser.User{sam},
+			wantErr:     domainexpense.ErrUnclaimedRepeat,
+			wantMessage: "a repeating expense cannot have unclaimed lines",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
 
-func TestSetItemClaimRefusesPayment(t *testing.T) {
-	t.Parallel()
+			repository := expenseservice.NewExpenseRepositoryMock(t)
+			service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+			existing := test.expense()
+			repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
+			if len(test.listPeople) > 0 {
+				repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return(test.listPeople, nil)
+				repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
+			}
 
-	repository := expenseservice.NewExpenseRepositoryMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
-	payment := claimedLineExpense(uuid.MustParse("0195df03-b401-7000-8000-000000008204"), sam)
-	payment.Kind = domainexpense.KindPayment
-	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(payment, nil)
-
-	_, err := service.SetItemClaim(context.Background(), expenseservice.ClaimItemInput{
-		Actor:     alex,
-		ExpenseID: payment.ID,
-		ItemID:    payment.Items[0].ID,
-		Claim:     true,
-	})
-	require.ErrorIs(t, err, domainexpense.ErrExpenseNotFound)
+			input := test.input
+			input.Actor = alex
+			input.ExpenseID = existing.ID
+			_, err := service.SetItemClaim(context.Background(), input)
+			require.ErrorIs(t, err, test.wantErr)
+			if test.wantMessage != "" {
+				require.EqualError(t, err, test.wantMessage)
+			}
+			repository.AssertNotCalled(t, "SetItemClaim", mock.Anything, mock.Anything, mock.Anything)
+		})
+	}
 }
 
 func itemIDs(items []domainexpense.Item) []uuid.UUID {
