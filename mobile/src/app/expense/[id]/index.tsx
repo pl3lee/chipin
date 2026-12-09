@@ -260,9 +260,6 @@ export default function ExpenseDetailScreen() {
     if (!expense) {
       return
     }
-    const key = getGetV1ExpensesByExpenseIdQueryKey(expense.id)
-    const previous =
-      queryClient.getQueryData<getV1ExpensesByExpenseIdResponse>(key)
     void Haptics.selectionAsync()
     setPendingClaimItemId(item.id)
     patchClaim(item, personId, claimed)
@@ -285,8 +282,10 @@ export default function ExpenseDetailScreen() {
       }
       void queryClient.invalidateQueries()
     } catch (caught) {
-      queryClient.setQueryData<getV1ExpensesByExpenseIdResponse>(key, previous)
       Alert.alert("Could not change the claim", describeError(caught))
+      void queryClient.invalidateQueries({
+        queryKey: getGetV1ExpensesByExpenseIdQueryKey(expense.id),
+      })
     } finally {
       setPendingClaimItemId(null)
     }
