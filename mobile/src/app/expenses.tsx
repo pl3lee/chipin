@@ -83,7 +83,10 @@ export default function ExpensesSearchScreen() {
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const categories = successData(categoriesQuery.data?.data)?.categories ?? []
 
-  const listParams = expenseListParams(filters)
+  const listParams = {
+    ...expenseListParams(filters),
+    prioritize_item_claims: true,
+  }
   const expensesQuery = useInfiniteQuery<
     ListExpensesResponseBody,
     Error,

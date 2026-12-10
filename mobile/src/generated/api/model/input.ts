@@ -15,6 +15,7 @@ export interface Input {
   date: string;
   description: string;
   group_id?: string;
+  let_people_claim_items?: boolean;
   notes?: string;
   payers: InputPayers;
   repeat?: string;

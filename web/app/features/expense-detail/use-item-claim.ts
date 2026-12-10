@@ -11,10 +11,8 @@ import {
 import { successData } from "~/lib/api-response"
 
 export type ItemClaimChange = {
-  claim: boolean
   itemId: string
-  personId: string
-}
+} & ({ claim: boolean; personId: string } | { everyone: true })
 
 export type ItemClaim = {
   change: (change: ItemClaimChange) => Promise<void>
@@ -66,20 +64,26 @@ export function useItemClaim(expenseId: string): ItemClaim {
   const change = async (next: ItemClaimChange) => {
     setPending(next)
     await queryClient.cancelQueries({ queryKey })
-    writePeople(next.itemId, next.personId, next.claim)
+    if ("personId" in next) {
+      writePeople(next.itemId, next.personId, next.claim)
+    }
 
     try {
-      const response = next.claim
-        ? await claimItem.mutateAsync({
-            data: { person_id: next.personId },
-            expenseId,
-            itemId: next.itemId,
-          })
-        : await unclaimItem.mutateAsync({
-            expenseId,
-            itemId: next.itemId,
-            personId: next.personId,
-          })
+      const response =
+        "personId" in next && !next.claim
+          ? await unclaimItem.mutateAsync({
+              expenseId,
+              itemId: next.itemId,
+              personId: next.personId,
+            })
+          : await claimItem.mutateAsync({
+              data:
+                "personId" in next
+                  ? { person_id: next.personId }
+                  : { everyone: true },
+              expenseId,
+              itemId: next.itemId,
+            })
       const saved = successData(response.data)
       if (saved) {
         queryClient.setQueryData(queryKey, { ...response, data: saved })

@@ -73,6 +73,7 @@ type Expense struct {
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt           pgtype.Timestamptz `json:"deleted_at"`
 	ConversionID        pgtype.UUID        `json:"conversion_id"`
+	LetPeopleClaimItems bool               `json:"let_people_claim_items"`
 }
 
 type ExpenseComment struct {
@@ -95,6 +96,11 @@ type ExpenseItem struct {
 type ExpenseItemAssignee struct {
 	ItemID pgtype.UUID `json:"item_id"`
 	UserID pgtype.UUID `json:"user_id"`
+}
+
+type ExpenseItemClaimConfirmation struct {
+	ExpenseID pgtype.UUID `json:"expense_id"`
+	UserID    pgtype.UUID `json:"user_id"`
 }
 
 type ExpensePayer struct {

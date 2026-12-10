@@ -129,7 +129,10 @@ export function ExpenseRow({
       ? paymentLine(expense, meId, "ink", "heading")
       : expense.description.trim() || "Expense"
   const payer = ledger ? null : payerLine(expense, meId, "muted", "caption")
-  const claimPill = ledger || conversion ? null : claimPillLabel(expense)
+  const claimPill = ledger
+    ? null
+    : (claimPillLabel(expense) ??
+      (expense.needs_item_claim_confirmation ? "Confirm items" : null))
   const group = showGroup && expense.group_name !== "" ? expense.group_name : ""
   const icon = conversion ? "conversion" : ledger ? "payment" : expense.category
   const open = () => {

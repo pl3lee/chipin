@@ -35,7 +35,9 @@ export interface Expense {
   id: string;
   items: ExpenseItems;
   kind: string;
+  let_people_claim_items?: boolean;
   my_effect_minor: number;
+  needs_item_claim_confirmation?: boolean;
   notes: string;
   payers: ExpensePayers;
   rates_date: ExpenseRatesDate;

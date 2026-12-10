@@ -141,6 +141,7 @@ type ClaimItemInput struct {
 	ItemID    uuid.UUID
 	PersonID  uuid.UUID
 	Claim     bool
+	Everyone  bool
 }
 
 type preparedExpense struct {
@@ -551,6 +552,9 @@ func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemIn
 	if !ok {
 		return domainexpense.Expense{}, domainexpense.ErrExpenseItemNotFound
 	}
+	if input.Everyone {
+		return s.claimItemForEveryone(ctx, input, existing, item, now)
+	}
 	people, err := s.peopleByID(ctx, []uuid.UUID{subjectID})
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -569,22 +573,10 @@ func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemIn
 	if !slices.Contains(members, subjectID) {
 		return domainexpense.Expense{}, &domainexpense.PersonNotInGroupError{PersonName: subject.Name}
 	}
-	kind := domainactivity.KindItemClaimed
-	if !input.Claim {
-		kind = domainactivity.KindItemUnclaimed
-	}
-	payers := make([]uuid.UUID, 0, len(existing.Payers))
-	for _, payer := range existing.Payers {
-		payers = append(payers, payer.Person.ID)
-	}
-	record, err := newActivity(input.Actor, input.ViaAgent, kind, existing, activityRecipients(payers, []uuid.UUID{subjectID}), nil, "", now)
+	record, err := itemClaimActivity(input, existing, item, subjectID, now)
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
-	lineMinor := item.AmountMinor
-	record.Payload.ItemName = item.Name
-	record.Payload.TotalMinor = &lineMinor
-	record.Payload.SubjectPersonID = &subjectID
 	claimed, err := s.repository.SetItemClaim(ctx, domainexpense.ItemClaim{
 		ActorUserID: input.Actor.ID,
 		ExpenseID:   existing.ID,
@@ -601,6 +593,60 @@ func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemIn
 	}
 
 	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, claimed), nil
+}
+
+func (s *ExpenseServiceImpl) claimItemForEveryone(ctx context.Context, input ClaimItemInput, expense domainexpense.Expense, item domainexpense.Item, now time.Time) (domainexpense.Expense, error) {
+	members, err := s.groupMembers(ctx, expense.GroupID)
+	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+	people, err := s.peopleByID(ctx, members)
+	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+	records := make(map[uuid.UUID]domainactivity.NewActivity, len(people))
+	for _, personID := range members {
+		person, ok := people[personID]
+		if !ok || person.IsDeleted() {
+			continue
+		}
+		record, err := itemClaimActivity(input, expense, item, personID, now)
+		if err != nil {
+			return domainexpense.Expense{}, err
+		}
+		records[personID] = record
+	}
+	claimed, err := s.repository.SetItemClaims(ctx, domainexpense.ItemClaim{
+		ActorUserID: input.Actor.ID, ExpenseID: expense.ID, GroupID: expense.GroupID,
+		ItemID: item.ID, Claim: true, UpdatedAt: now,
+	}, records)
+	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, claimed), nil
+}
+
+func itemClaimActivity(input ClaimItemInput, expense domainexpense.Expense, item domainexpense.Item, subjectID uuid.UUID, now time.Time) (domainactivity.NewActivity, error) {
+	kind := domainactivity.KindItemClaimed
+	if !input.Claim {
+		kind = domainactivity.KindItemUnclaimed
+	}
+	payers := make([]uuid.UUID, 0, len(expense.Payers))
+	for _, payer := range expense.Payers {
+		payers = append(payers, payer.Person.ID)
+	}
+	record, err := newActivity(input.Actor, input.ViaAgent, kind, expense, activityRecipients(payers, []uuid.UUID{subjectID}), nil, "", now)
+	if err != nil {
+		return domainactivity.NewActivity{}, err
+	}
+	record.Payload.ItemName = item.Name
+	record.Payload.TotalMinor = &item.AmountMinor
+	record.Payload.SubjectPersonID = &subjectID
+	return record, nil
+}
+
+func (s *ExpenseServiceImpl) ConfirmItemClaims(ctx context.Context, input GetExpenseInput) error {
+	return s.repository.ConfirmItemClaims(ctx, domainexpense.GetInput{ActorUserID: input.Actor.ID, ExpenseID: input.ExpenseID})
 }
 
 func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User, input domainexpense.Input, now time.Time, existing *domainexpense.Expense) (preparedExpense, error) {
@@ -675,6 +721,18 @@ func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User,
 		UpdatedBy:   domainuser.User{ID: actor.ID},
 		CreatedAt:   now,
 		UpdatedAt:   now,
+	}
+	if built.AllowsItemClaims() && !built.Repeat.Active() {
+		switch {
+		case validated.LetPeopleClaimItems != nil:
+			built.LetPeopleClaimItems = *validated.LetPeopleClaimItems
+		case existing != nil:
+			built.LetPeopleClaimItems = existing.LetPeopleClaimItems
+		default:
+			built.LetPeopleClaimItems = slices.ContainsFunc(validated.Split.Items, func(item domainexpense.ItemInput) bool {
+				return len(item.PersonIDs) == 0
+			})
+		}
 	}
 	built.Items, err = buildItems(validated.Split.Items, people, existingItemIDs(existing))
 	if err != nil {

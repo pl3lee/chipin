@@ -46,34 +46,36 @@ type ConvertedExpense struct {
 }
 
 type Expense struct {
-	ID                  string                 `json:"id"`
-	Kind                string                 `json:"kind"`
-	GroupID             *string                `json:"group_id"`
-	GroupName           string                 `json:"group_name"`
-	Description         string                 `json:"description"`
-	Category            string                 `json:"category"`
-	Currency            string                 `json:"currency"`
-	TotalMinor          int64                  `json:"total_minor"`
-	Date                string                 `json:"date"`
-	Notes               string                 `json:"notes"`
-	SplitMethod         string                 `json:"split_method"`
-	ExtrasMinor         int64                  `json:"extras_minor"`
-	Payers              []Payer                `json:"payers"`
-	Shares              []Share                `json:"shares"`
-	Items               []Item                 `json:"items"`
-	Repeat              string                 `json:"repeat"`
-	RecurringScheduleID *string                `json:"recurring_schedule_id"`
-	ConversionID        *string                `json:"conversion_id"`
-	RatesDate           *string                `json:"rates_date"`
-	Converted           *ConvertedExpense      `json:"converted,omitempty"`
-	ReceiptURL          *string                `json:"receipt_url"`
-	CommentCount        int                    `json:"comment_count"`
-	MyEffectMinor       int64                  `json:"my_effect_minor"`
-	CreatedBy           persontransport.Person `json:"created_by"`
-	UpdatedBy           persontransport.Person `json:"updated_by"`
-	CreatedAt           string                 `json:"created_at"`
-	UpdatedAt           string                 `json:"updated_at"`
-	DeletedAt           *string                `json:"deleted_at"`
+	ID                         string                 `json:"id"`
+	Kind                       string                 `json:"kind"`
+	GroupID                    *string                `json:"group_id"`
+	GroupName                  string                 `json:"group_name"`
+	Description                string                 `json:"description"`
+	Category                   string                 `json:"category"`
+	Currency                   string                 `json:"currency"`
+	TotalMinor                 int64                  `json:"total_minor"`
+	Date                       string                 `json:"date"`
+	Notes                      string                 `json:"notes"`
+	SplitMethod                string                 `json:"split_method"`
+	ExtrasMinor                int64                  `json:"extras_minor"`
+	Payers                     []Payer                `json:"payers"`
+	Shares                     []Share                `json:"shares"`
+	Items                      []Item                 `json:"items"`
+	Repeat                     string                 `json:"repeat"`
+	RecurringScheduleID        *string                `json:"recurring_schedule_id"`
+	ConversionID               *string                `json:"conversion_id"`
+	RatesDate                  *string                `json:"rates_date"`
+	Converted                  *ConvertedExpense      `json:"converted,omitempty"`
+	ReceiptURL                 *string                `json:"receipt_url"`
+	CommentCount               int                    `json:"comment_count"`
+	MyEffectMinor              int64                  `json:"my_effect_minor"`
+	LetPeopleClaimItems        bool                   `json:"let_people_claim_items,omitempty"`
+	NeedsItemClaimConfirmation bool                   `json:"needs_item_claim_confirmation,omitempty"`
+	CreatedBy                  persontransport.Person `json:"created_by"`
+	UpdatedBy                  persontransport.Person `json:"updated_by"`
+	CreatedAt                  string                 `json:"created_at"`
+	UpdatedAt                  string                 `json:"updated_at"`
+	DeletedAt                  *string                `json:"deleted_at"`
 }
 
 type PayerInput struct {
@@ -101,47 +103,50 @@ type SplitInput struct {
 }
 
 type Input struct {
-	GroupID     *string      `json:"group_id,omitempty"`
-	Description string       `json:"description"`
-	Category    string       `json:"category,omitempty"`
-	Currency    string       `json:"currency"`
-	TotalMinor  int64        `json:"total_minor"`
-	Date        string       `json:"date"`
-	Notes       string       `json:"notes,omitempty"`
-	Payers      []PayerInput `json:"payers"`
-	Split       SplitInput   `json:"split"`
-	Repeat      string       `json:"repeat,omitempty"`
+	GroupID             *string      `json:"group_id,omitempty"`
+	Description         string       `json:"description"`
+	Category            string       `json:"category,omitempty"`
+	Currency            string       `json:"currency"`
+	TotalMinor          int64        `json:"total_minor"`
+	Date                string       `json:"date"`
+	Notes               string       `json:"notes,omitempty"`
+	Payers              []PayerInput `json:"payers"`
+	Split               SplitInput   `json:"split"`
+	Repeat              string       `json:"repeat,omitempty"`
+	LetPeopleClaimItems *bool        `json:"let_people_claim_items,omitempty"`
 }
 
 func NewExpense(expense domainexpense.Expense) Expense {
 	out := Expense{
-		ID:                  expense.ID.String(),
-		Kind:                string(expense.Kind),
-		GroupID:             optionalUUID(expense.GroupID),
-		GroupName:           expense.GroupName,
-		Description:         expense.Description,
-		Category:            string(expense.Category),
-		Currency:            expense.Currency.String(),
-		TotalMinor:          expense.TotalMinor,
-		Date:                expense.Date.Format(time.DateOnly),
-		Notes:               expense.Notes,
-		SplitMethod:         string(expense.SplitMethod),
-		ExtrasMinor:         expense.ExtrasMinor,
-		Payers:              make([]Payer, 0, len(expense.Payers)),
-		Shares:              make([]Share, 0, len(expense.Shares)),
-		Items:               make([]Item, 0, len(expense.Items)),
-		Repeat:              string(expense.Repeat),
-		RecurringScheduleID: optionalUUID(expense.RecurringScheduleID),
-		ConversionID:        optionalUUID(expense.ConversionID),
-		RatesDate:           optionalString(expense.ConversionRatesDate),
-		Converted:           newConvertedExpense(expense.Converted),
-		CommentCount:        expense.CommentCount,
-		MyEffectMinor:       expense.MyEffectMinor,
-		CreatedBy:           persontransport.New(expense.CreatedBy),
-		UpdatedBy:           persontransport.New(expense.UpdatedBy),
-		CreatedAt:           expense.CreatedAt.Format(time.RFC3339),
-		UpdatedAt:           expense.UpdatedAt.Format(time.RFC3339),
-		DeletedAt:           optionalTime(expense.DeletedAt),
+		ID:                         expense.ID.String(),
+		Kind:                       string(expense.Kind),
+		GroupID:                    optionalUUID(expense.GroupID),
+		GroupName:                  expense.GroupName,
+		Description:                expense.Description,
+		Category:                   string(expense.Category),
+		Currency:                   expense.Currency.String(),
+		TotalMinor:                 expense.TotalMinor,
+		Date:                       expense.Date.Format(time.DateOnly),
+		Notes:                      expense.Notes,
+		SplitMethod:                string(expense.SplitMethod),
+		ExtrasMinor:                expense.ExtrasMinor,
+		Payers:                     make([]Payer, 0, len(expense.Payers)),
+		Shares:                     make([]Share, 0, len(expense.Shares)),
+		Items:                      make([]Item, 0, len(expense.Items)),
+		Repeat:                     string(expense.Repeat),
+		RecurringScheduleID:        optionalUUID(expense.RecurringScheduleID),
+		ConversionID:               optionalUUID(expense.ConversionID),
+		RatesDate:                  optionalString(expense.ConversionRatesDate),
+		Converted:                  newConvertedExpense(expense.Converted),
+		CommentCount:               expense.CommentCount,
+		MyEffectMinor:              expense.MyEffectMinor,
+		LetPeopleClaimItems:        expense.LetPeopleClaimItems,
+		NeedsItemClaimConfirmation: expense.NeedsItemClaimConfirmation,
+		CreatedBy:                  persontransport.New(expense.CreatedBy),
+		UpdatedBy:                  persontransport.New(expense.UpdatedBy),
+		CreatedAt:                  expense.CreatedAt.Format(time.RFC3339),
+		UpdatedAt:                  expense.UpdatedAt.Format(time.RFC3339),
+		DeletedAt:                  optionalTime(expense.DeletedAt),
 	}
 	if expense.HasReceipt() {
 		url := "/v1/expenses/" + expense.ID.String() + "/receipt"
@@ -268,7 +273,8 @@ func (i Input) ToDomain() (domainexpense.Input, error) {
 			Items:        items,
 			ExtrasMinor:  i.Split.ExtrasMinor,
 		},
-		Repeat: repeat,
+		Repeat:              repeat,
+		LetPeopleClaimItems: i.LetPeopleClaimItems,
 	}, nil
 }
 

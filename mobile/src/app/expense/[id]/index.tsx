@@ -64,6 +64,7 @@ import {
   useGetV1Me,
   useGetV1Recurring,
   usePostV1ExpensesByExpenseIdComments,
+  usePostV1ExpensesByExpenseIdItemClaimsConfirm,
   usePostV1ExpensesByExpenseIdItemsByItemIdClaims,
   usePostV1ExpensesByExpenseIdRestore,
 } from "@/generated/api/client"
@@ -113,6 +114,13 @@ export default function ExpenseDetailScreen() {
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
   const stopRecurring = useDeleteV1RecurringByScheduleId()
   const claimItem = usePostV1ExpensesByExpenseIdItemsByItemIdClaims()
+  const confirmItemClaims = usePostV1ExpensesByExpenseIdItemClaimsConfirm({
+    mutation: {
+      onSuccess: () => queryClient.invalidateQueries(),
+      onError: (error) =>
+        Alert.alert("Could not confirm your claims", describeError(error)),
+    },
+  })
   const unclaimItem =
     useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId()
 
@@ -256,26 +264,39 @@ export default function ExpenseDetailScreen() {
     )
   }
 
-  const setClaim = async (item: Item, personId: string, claimed: boolean) => {
-    if (!expense) {
+  const setClaim = async (
+    item: Item,
+    change: { personId: string; claimed: boolean } | { everyone: true }
+  ) => {
+    if (
+      !expense ||
+      pendingClaimItemId !== null ||
+      confirmItemClaims.isPending
+    ) {
       return
     }
     void Haptics.selectionAsync()
     setPendingClaimItemId(item.id)
-    patchClaim(item, personId, claimed)
+    if ("personId" in change) {
+      patchClaim(item, change.personId, change.claimed)
+    }
 
     try {
-      const response = claimed
-        ? await claimItem.mutateAsync({
-            data: { person_id: personId },
-            expenseId: expense.id,
-            itemId: item.id,
-          })
-        : await unclaimItem.mutateAsync({
-            expenseId: expense.id,
-            itemId: item.id,
-            personId,
-          })
+      const response =
+        "personId" in change && !change.claimed
+          ? await unclaimItem.mutateAsync({
+              expenseId: expense.id,
+              itemId: item.id,
+              personId: change.personId,
+            })
+          : await claimItem.mutateAsync({
+              data:
+                "personId" in change
+                  ? { person_id: change.personId }
+                  : { everyone: true },
+              expenseId: expense.id,
+              itemId: item.id,
+            })
       const saved = successData(response.data)
       if (saved) {
         cacheExpense(saved)
@@ -415,15 +436,18 @@ export default function ExpenseDetailScreen() {
               <PayersSection expense={expense} meId={meId} />
               {showsClaimLines(expense) ? (
                 <ClaimLines
+                  confirming={confirmItemClaims.isPending}
                   expense={expense}
                   meId={meId}
+                  onConfirm={() =>
+                    confirmItemClaims.mutate({ expenseId: expense.id })
+                  }
                   onLongPress={(item) => setClaimSheetItemId(item.id)}
                   onToggle={(item) =>
-                    void setClaim(
-                      item,
-                      meId,
-                      !(item.person_ids ?? []).includes(meId)
-                    )
+                    void setClaim(item, {
+                      personId: meId,
+                      claimed: !(item.person_ids ?? []).includes(meId),
+                    })
                   }
                   people={claimPeople}
                   pendingItemId={pendingClaimItemId}
@@ -527,7 +551,12 @@ export default function ExpenseDetailScreen() {
           onClose={() => setClaimSheetItemId(null)}
           onSetClaim={(personId, claimed) => {
             if (claimSheetItem) {
-              void setClaim(claimSheetItem, personId, claimed)
+              void setClaim(claimSheetItem, { personId, claimed })
+            }
+          }}
+          onSplitAmongEveryone={() => {
+            if (claimSheetItem) {
+              void setClaim(claimSheetItem, { everyone: true })
             }
           }}
           people={members.map((member) => ({

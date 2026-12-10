@@ -54,10 +54,18 @@ export function ExpenseSearchList({
   showFilteredEmpty: boolean
 }) {
   const { colors } = useTheme()
-  const sections = groupExpensesByMonth(expenses).map((group) => ({
+  const pendingClaims = expenses.filter(
+    (expense) => expense.needs_item_claim_confirmation
+  )
+  const sections = groupExpensesByMonth(
+    expenses.filter((expense) => !expense.needs_item_claim_confirmation)
+  ).map((group) => ({
     data: group.expenses,
     title: group.label,
   }))
+  if (pendingClaims.length > 0) {
+    sections.unshift({ data: pendingClaims, title: "Items to confirm" })
+  }
 
   const empty = () => {
     if (isLoading) {

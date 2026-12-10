@@ -118,31 +118,33 @@ func numericText(value pgtype.Numeric) string {
 }
 
 type expenseRecord struct {
-	ID                  pgtype.UUID
-	GroupID             pgtype.UUID
-	Kind                string
-	Description         string
-	Category            string
-	Currency            string
-	TotalMinor          int64
-	SplitMethod         string
-	ExtrasMinor         int64
-	ExpenseDate         time.Time
-	Notes               string
-	ReceiptPath         pgtype.Text
-	ReceiptContentType  pgtype.Text
-	RecurringScheduleID pgtype.UUID
-	Repeat              string
-	ConversionID        pgtype.UUID
-	RatesDate           string
-	CreatedByUserID     pgtype.UUID
-	UpdatedByUserID     pgtype.UUID
-	CreatedAt           pgtype.Timestamptz
-	UpdatedAt           pgtype.Timestamptz
-	DeletedAt           pgtype.Timestamptz
-	GroupName           string
-	CommentCount        int64
-	MyEffectMinor       int64
+	ID                         pgtype.UUID
+	GroupID                    pgtype.UUID
+	Kind                       string
+	Description                string
+	Category                   string
+	Currency                   string
+	TotalMinor                 int64
+	SplitMethod                string
+	ExtrasMinor                int64
+	ExpenseDate                time.Time
+	Notes                      string
+	ReceiptPath                pgtype.Text
+	ReceiptContentType         pgtype.Text
+	RecurringScheduleID        pgtype.UUID
+	Repeat                     string
+	ConversionID               pgtype.UUID
+	RatesDate                  string
+	CreatedByUserID            pgtype.UUID
+	UpdatedByUserID            pgtype.UUID
+	CreatedAt                  pgtype.Timestamptz
+	UpdatedAt                  pgtype.Timestamptz
+	DeletedAt                  pgtype.Timestamptz
+	GroupName                  string
+	CommentCount               int64
+	MyEffectMinor              int64
+	LetPeopleClaimItems        bool
+	NeedsItemClaimConfirmation bool
 }
 
 func recordFromGetRow(row sqlc.GetExpenseForActorRow) expenseRecord {
@@ -156,6 +158,7 @@ func recordFromGetRow(row sqlc.GetExpenseForActorRow) expenseRecord {
 		CreatedByUserID: row.CreatedByUserID, UpdatedByUserID: row.UpdatedByUserID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt,
 		GroupName: row.GroupName, CommentCount: row.CommentCount, MyEffectMinor: row.MyEffectMinor,
+		LetPeopleClaimItems: row.LetPeopleClaimItems, NeedsItemClaimConfirmation: row.NeedsItemClaimConfirmation,
 	}
 }
 
@@ -170,6 +173,7 @@ func recordFromListRow(row sqlc.ListExpensesRow) expenseRecord {
 		CreatedByUserID: row.CreatedByUserID, UpdatedByUserID: row.UpdatedByUserID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt,
 		GroupName: row.GroupName, CommentCount: row.CommentCount, MyEffectMinor: row.MyEffectMinor,
+		LetPeopleClaimItems: row.LetPeopleClaimItems, NeedsItemClaimConfirmation: row.NeedsItemClaimConfirmation,
 	}
 }
 
@@ -184,6 +188,7 @@ func recordFromIDsRow(row sqlc.ListExpenseRowsForActorByIDsRow) expenseRecord {
 		CreatedByUserID: row.CreatedByUserID, UpdatedByUserID: row.UpdatedByUserID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt,
 		GroupName: row.GroupName, CommentCount: row.CommentCount, MyEffectMinor: row.MyEffectMinor,
+		LetPeopleClaimItems: row.LetPeopleClaimItems, NeedsItemClaimConfirmation: row.NeedsItemClaimConfirmation,
 	}
 }
 

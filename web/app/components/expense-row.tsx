@@ -218,6 +218,8 @@ export function ExpenseRow({
           ) : null}
           {claimCount > 0 ? (
             <Badge className="text-[10px]">{claimPillLabel(claimCount)}</Badge>
+          ) : expense.needs_item_claim_confirmation ? (
+            <Badge className="text-[10px]">Confirm items</Badge>
           ) : null}
         </span>
         <span className="block truncate text-muted-foreground text-xs">

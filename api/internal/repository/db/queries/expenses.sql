@@ -9,6 +9,7 @@ INSERT INTO expenses (
     total_minor,
     split_method,
     extras_minor,
+    let_people_claim_items,
     expense_date,
     notes,
     recurring_schedule_id,
@@ -27,6 +28,7 @@ INSERT INTO expenses (
     sqlc.arg(total_minor),
     sqlc.arg(split_method),
     sqlc.arg(extras_minor),
+    sqlc.arg(let_people_claim_items),
     sqlc.arg(expense_date),
     sqlc.arg(notes),
     sqlc.arg(recurring_schedule_id),
@@ -47,6 +49,7 @@ SET group_id = sqlc.arg(group_id),
     total_minor = sqlc.arg(total_minor),
     split_method = sqlc.arg(split_method),
     extras_minor = sqlc.arg(extras_minor),
+    let_people_claim_items = sqlc.arg(let_people_claim_items),
     expense_date = sqlc.arg(expense_date),
     notes = sqlc.arg(notes),
     updated_by_user_id = sqlc.arg(updated_by_user_id),
@@ -133,6 +136,16 @@ ON CONFLICT DO NOTHING;
 -- name: DeleteExpenseItemAssignee :exec
 DELETE FROM expense_item_assignees WHERE item_id = $1 AND user_id = $2;
 
+-- name: ConfirmExpenseItemClaims :exec
+INSERT INTO expense_item_claim_confirmations (expense_id, user_id) VALUES ($1, $2)
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteExpenseItemClaimConfirmation :exec
+DELETE FROM expense_item_claim_confirmations WHERE expense_id = $1 AND user_id = $2;
+
+-- name: DeleteExpenseItemClaimConfirmations :exec
+DELETE FROM expense_item_claim_confirmations WHERE expense_id = $1;
+
 -- name: ListExpensePayersByExpenseIDs :many
 SELECT
     p.expense_id,
@@ -209,6 +222,8 @@ SELECT
     e.total_minor,
     e.split_method,
     e.extras_minor,
+    e.let_people_claim_items,
+    (e.let_people_claim_items AND e.deleted_at IS NULL AND confirmation.user_id IS NULL)::boolean AS needs_item_claim_confirmation,
     e.expense_date,
     e.notes,
     e.receipt_path,
@@ -239,6 +254,8 @@ SELECT
         ), 0)
     )::bigint AS my_effect_minor
 FROM expenses e
+LEFT JOIN expense_item_claim_confirmations confirmation
+    ON confirmation.expense_id = e.id AND confirmation.user_id = sqlc.arg(actor_user_id)
 LEFT JOIN groups g ON g.id = e.group_id
 LEFT JOIN currency_conversions cc ON cc.id = e.conversion_id
 LEFT JOIN recurring_schedules schedule
@@ -282,6 +299,8 @@ SELECT
     e.total_minor,
     e.split_method,
     e.extras_minor,
+    e.let_people_claim_items,
+    (e.let_people_claim_items AND e.deleted_at IS NULL AND confirmation.user_id IS NULL)::boolean AS needs_item_claim_confirmation,
     e.expense_date,
     e.notes,
     e.receipt_path,
@@ -312,6 +331,8 @@ SELECT
         ), 0)
     )::bigint AS my_effect_minor
 FROM expenses e
+LEFT JOIN expense_item_claim_confirmations confirmation
+    ON confirmation.expense_id = e.id AND confirmation.user_id = sqlc.arg(actor_user_id)
 LEFT JOIN groups g ON g.id = e.group_id
 LEFT JOIN currency_conversions cc ON cc.id = e.conversion_id
 LEFT JOIN recurring_schedules schedule
@@ -354,6 +375,8 @@ SELECT
     e.total_minor,
     e.split_method,
     e.extras_minor,
+    e.let_people_claim_items,
+    claim_status.pending::boolean AS needs_item_claim_confirmation,
     e.expense_date,
     e.notes,
     e.receipt_path,
@@ -384,6 +407,11 @@ SELECT
         ), 0)
     )::bigint AS my_effect_minor
 FROM expenses e
+LEFT JOIN expense_item_claim_confirmations confirmation
+    ON confirmation.expense_id = e.id AND confirmation.user_id = sqlc.arg(actor_user_id)
+CROSS JOIN LATERAL (
+    SELECT (e.let_people_claim_items AND e.deleted_at IS NULL AND confirmation.user_id IS NULL) AS pending
+) claim_status
 LEFT JOIN groups g ON g.id = e.group_id
 LEFT JOIN currency_conversions cc ON cc.id = e.conversion_id
 LEFT JOIN recurring_schedules schedule
@@ -462,18 +490,12 @@ WHERE (sqlc.arg(include_deleted)::boolean OR e.deleted_at IS NULL)
   AND (NOT sqlc.arg(to_date_applied)::boolean OR e.expense_date <= sqlc.arg(to_date)::date)
   AND (
       NOT sqlc.arg(cursor_applied)::boolean
-      OR e.expense_date < sqlc.arg(cursor_date)::date
-      OR (
-          e.expense_date = sqlc.arg(cursor_date)::date
-          AND e.created_at < sqlc.arg(cursor_created_at)::timestamptz
-      )
-      OR (
-          e.expense_date = sqlc.arg(cursor_date)::date
-          AND e.created_at = sqlc.arg(cursor_created_at)::timestamptz
-          AND e.id < sqlc.arg(cursor_id)::uuid
-      )
+      OR ((sqlc.arg(prioritize_item_claims)::boolean AND claim_status.pending), e.expense_date, e.created_at, e.id)
+        < ((sqlc.arg(prioritize_item_claims)::boolean AND sqlc.arg(cursor_pending_item_claims)::boolean),
+           sqlc.arg(cursor_date)::date, sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
   )
-ORDER BY e.expense_date DESC, e.created_at DESC, e.id DESC
+ORDER BY (sqlc.arg(prioritize_item_claims)::boolean AND claim_status.pending) DESC,
+         e.expense_date DESC, e.created_at DESC, e.id DESC
 LIMIT sqlc.arg(limit_count);
 
 -- name: CreateExpenseComment :exec

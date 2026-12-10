@@ -104,7 +104,15 @@ export function ExpenseList({
   const expenses = (query.data?.pages ?? []).flatMap(
     (page) => page.expenses ?? []
   )
-  const months = groupByMonth(expenses)
+  const prioritized = Boolean(filters.prioritize_item_claims)
+  const pendingClaims = prioritized
+    ? expenses.filter((expense) => expense.needs_item_claim_confirmation)
+    : []
+  const months = groupByMonth(
+    prioritized
+      ? expenses.filter((expense) => !expense.needs_item_claim_confirmation)
+      : expenses
+  )
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = query
 
   useEffect(() => {
@@ -196,6 +204,23 @@ export function ExpenseList({
 
   return (
     <div className="space-y-6">
+      {pendingClaims.length > 0 ? (
+        <section aria-label="Items to confirm">
+          <h2 className="px-2 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
+            Items to confirm
+          </h2>
+          <div className="divide-y divide-border/70">
+            {pendingClaims.map((expense) => (
+              <ExpenseRow
+                expense={expense}
+                key={expense.id}
+                meId={me.id}
+                showGroup={showGroup}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
       {months.map((month) => (
         <section key={month.month}>
           <h2 className="px-2 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">

@@ -147,35 +147,37 @@ type Converted struct {
 }
 
 type Expense struct {
-	ID                  uuid.UUID
-	Kind                Kind
-	GroupID             uuid.UUID
-	GroupName           string
-	Description         string
-	Category            domaincategory.ID
-	Currency            domainmoney.Currency
-	TotalMinor          int64
-	SplitMethod         domainsplit.Method
-	ExtrasMinor         int64
-	Date                time.Time
-	Notes               string
-	ReceiptPath         string
-	ReceiptContentType  string
-	RecurringScheduleID uuid.UUID
-	ConversionID        uuid.UUID
-	ConversionRatesDate string
-	Converted           *Converted
-	Repeat              Repeat
-	CommentCount        int
-	MyEffectMinor       int64
-	Payers              []Payer
-	Shares              []Share
-	Items               []Item
-	CreatedBy           domainuser.User
-	UpdatedBy           domainuser.User
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-	DeletedAt           time.Time
+	ID                         uuid.UUID
+	Kind                       Kind
+	GroupID                    uuid.UUID
+	GroupName                  string
+	Description                string
+	Category                   domaincategory.ID
+	Currency                   domainmoney.Currency
+	TotalMinor                 int64
+	SplitMethod                domainsplit.Method
+	ExtrasMinor                int64
+	Date                       time.Time
+	Notes                      string
+	ReceiptPath                string
+	ReceiptContentType         string
+	RecurringScheduleID        uuid.UUID
+	ConversionID               uuid.UUID
+	ConversionRatesDate        string
+	Converted                  *Converted
+	Repeat                     Repeat
+	CommentCount               int
+	MyEffectMinor              int64
+	LetPeopleClaimItems        bool
+	NeedsItemClaimConfirmation bool
+	Payers                     []Payer
+	Shares                     []Share
+	Items                      []Item
+	CreatedBy                  domainuser.User
+	UpdatedBy                  domainuser.User
+	CreatedAt                  time.Time
+	UpdatedAt                  time.Time
+	DeletedAt                  time.Time
 }
 
 func (e Expense) HasReceipt() bool {
@@ -242,6 +244,7 @@ type ItemInput struct {
 
 // ItemClaim is one claim or unclaim of a line of an itemized expense.
 type ItemClaim struct {
+	GroupID     uuid.UUID
 	ActorUserID uuid.UUID
 	ExpenseID   uuid.UUID
 	ItemID      uuid.UUID
@@ -258,17 +261,18 @@ type SplitInput struct {
 }
 
 type Input struct {
-	Kind        Kind
-	GroupID     uuid.UUID
-	Description string
-	Category    domaincategory.ID
-	Currency    domainmoney.Currency
-	TotalMinor  int64
-	Date        time.Time
-	Notes       string
-	Payers      []Payer
-	Split       SplitInput
-	Repeat      Repeat
+	Kind                Kind
+	GroupID             uuid.UUID
+	Description         string
+	Category            domaincategory.ID
+	Currency            domainmoney.Currency
+	TotalMinor          int64
+	Date                time.Time
+	Notes               string
+	Payers              []Payer
+	Split               SplitInput
+	Repeat              Repeat
+	LetPeopleClaimItems *bool
 }
 
 type PaymentInput struct {
@@ -328,6 +332,9 @@ func (i Input) Validated() (Input, error) {
 	}
 	if !i.Split.Method.Valid() {
 		return Input{}, fmt.Errorf("%w: %q", ErrInvalidSplit, i.Split.Method)
+	}
+	if i.LetPeopleClaimItems != nil && *i.LetPeopleClaimItems && (!i.AllowsUnclaimed() || i.Split.Method != domainsplit.MethodItemized) {
+		return Input{}, ErrClaimConfirmationUnavailable
 	}
 	for _, participant := range i.Split.Participants {
 		if participant.PersonID == uuid.Nil {

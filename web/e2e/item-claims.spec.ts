@@ -142,8 +142,10 @@ test.describe("item claims", () => {
 
     const dialog = page.getByRole("dialog", { name: "Edit expense" })
     await expect(dialog).toBeVisible()
-    await dialog.getByRole("button", { name: "by item", exact: true }).click()
-    await expect(dialog.getByText("Unclaimed", { exact: true })).toBeVisible()
+    await expect(
+      dialog.getByRole("textbox", { name: "Item name" }).first()
+    ).toBeVisible()
+    await expect(dialog.getByText("Unclaimed", { exact: true })).toHaveCount(0)
     await expect(
       dialog.getByText(
         "Unclaimed lines count toward the payer until someone claims them."
@@ -176,7 +178,6 @@ test.describe("item claims", () => {
     await expect(dialog).toBeVisible()
     await dialog.getByRole("button", { name: "More" }).click()
     await dialog.getByLabel("Repeats").selectOption({ label: "Monthly" })
-    await dialog.getByRole("button", { name: "by item", exact: true }).click()
     await dialog.getByRole("button", { name: "Save", exact: true }).click()
 
     await expect(

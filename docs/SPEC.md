@@ -553,6 +553,19 @@ Validation errors return 422 with Huma's error model; the `detail` names the rul
 
 A line of an itemized group expense can be saved with no people (`person_ids: []`). It is then
 **unclaimed** and the payers carry it, in proportion to what each paid, until someone claims it.
+
+- A non-repeating itemized group expense can set `let_people_claim_items: true` on create or edit
+  to collect personal confirmations. When omitted, a new expense with unclaimed lines collects
+  confirmations and edits preserve the existing setting. These expenses post immediately and
+  keep their live balance calculations. Existing open receipts with unclaimed lines also collect
+  confirmations after upgrade.
+- `POST /v1/expenses/{id}/item-claims/confirm` returns 204 and records confirmation for the
+  authenticated group member. It works with no claims of their own or with unclaimed lines.
+  A later change to that person's claims reopens their confirmation. Editing the monetary split,
+  payers, currency or group reopens confirmations for everyone.
+- Expense responses include `needs_item_claim_confirmation: true` for a viewer who still needs
+  to confirm. `GET /v1/expenses?group_id=…&prioritize_item_claims=true` returns those expenses
+  ahead of the other matching expenses. Both sets keep their usual date ordering and pagination.
 Balances stay complete at every moment and need no finalize step: whether an expense has open
 lines is read from its items. Rules:
 
@@ -565,7 +578,9 @@ lines is read from its items. Rules:
   current member of the group (placeholders included). The person must be a current group member,
   else 422 `"<name> is not a current member of this group"`, and must not be a deleted person (422
   `"a deleted person cannot take part in an expense"`).
-- `POST /v1/expenses/{id}/items/{item_id}/claims` `{ person_id? }` (omitted = me) → `Expense`.
+- `POST /v1/expenses/{id}/items/{item_id}/claims` `{ person_id?, everyone? }` → `Expense`.
+  Send `everyone: true` without `person_id` to add all current, non-deleted group members to
+  the line in one transaction. Each person can still opt out. Omit both fields to claim for yourself.
   Adds the person to the line. Claiming a line the person already has changes nothing and records
   nothing.
 - `DELETE /v1/expenses/{id}/items/{item_id}/claims/{person_id}` → `Expense`. Removes the person

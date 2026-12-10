@@ -109,7 +109,7 @@ const fillSplit = async (_page: Page, dialog: Locator, split: SplitDraft) => {
       await dialog
         .getByRole("textbox", { name: `${item.name} amount` })
         .fill(item.amount)
-      // A new item starts assigned to everyone, so match the wanted set.
+      // Editors that require assignees still preselect the included people.
       const participants = await dialog
         .getByRole("checkbox", { name: /^Split with / })
         .evaluateAll((checkboxes) =>

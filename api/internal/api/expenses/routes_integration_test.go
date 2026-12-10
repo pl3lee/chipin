@@ -185,6 +185,90 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 	}
 }
 
+func TestItemClaimConfirmationPrioritizesExpensesPerAccount(t *testing.T) {
+	t.Parallel()
+	server := apitest.NewServer(t)
+	alex := server.NewAuthenticatedClient(t, "alex@example.com", "Alex Rivera")
+	sam := server.NewAuthenticatedClient(t, "sam@example.com", "Sam Chen")
+	outsider := server.NewAuthenticatedClient(t, "outside@example.com", "Outsider")
+	group := createHomeGroup(t, alex, sam.UserID)
+	receipt := createItemizedExpense(t, alex, group.ID, sam.UserID)
+	var newer expensetransport.Expense
+	resp := alex.RequestJSON(t, http.MethodPost, "/v1/expenses", expensetransport.Input{
+		GroupID: &group.ID, Description: "Newer expense", Currency: "USD", TotalMinor: 1000, Date: "2026-11-21",
+		Payers: []expensetransport.PayerInput{{PersonID: alex.UserID, PaidMinor: 1000}},
+		Split:  expensetransport.SplitInput{Method: "equal", Participants: []expensetransport.ParticipantInput{{PersonID: alex.UserID}}},
+	}, &newer)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+
+	listPath := "/v1/expenses?group_id=" + group.ID + "&prioritize_item_claims=true&limit=1"
+	list := func(client *apitest.Client, path string) expensesapi.ListExpensesResponseBody {
+		var page expensesapi.ListExpensesResponseBody
+		resp := client.RequestJSON(t, http.MethodGet, path, nil, &page)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Len(t, page.Expenses, 1)
+		return page
+	}
+	confirmPath := func(id string) string { return "/v1/expenses/" + id + "/item-claims/confirm" }
+	first := list(alex, listPath)
+	require.Equal(t, receipt.ID, first.Expenses[0].ID)
+	require.True(t, first.Expenses[0].NeedsItemClaimConfirmation)
+	require.NotNil(t, first.NextCursor)
+	require.Equal(t, newer.ID, list(alex, listPath+"&cursor="+*first.NextCursor).Expenses[0].ID)
+
+	resp = outsider.RequestJSON(t, http.MethodPost, confirmPath(receipt.ID), nil, nil)
+	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+	resp = alex.RequestJSON(t, http.MethodPost, confirmPath(newer.ID), nil, nil)
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	for range 2 {
+		resp = alex.RequestJSON(t, http.MethodPost, confirmPath(receipt.ID), nil, nil)
+		require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	}
+	first = list(alex, listPath)
+	require.Equal(t, newer.ID, first.Expenses[0].ID)
+	require.NotNil(t, first.NextCursor)
+	confirmed := list(alex, listPath+"&cursor="+*first.NextCursor).Expenses[0]
+	require.Equal(t, receipt.ID, confirmed.ID)
+	require.False(t, confirmed.NeedsItemClaimConfirmation)
+	require.Equal(t, receipt.Shares, confirmed.Shares)
+	require.True(t, list(sam, listPath).Expenses[0].NeedsItemClaimConfirmation)
+
+	var changed expensetransport.Expense
+	resp = alex.RequestJSON(t, http.MethodPost, "/v1/expenses/"+receipt.ID+"/items/"+lineID(t, receipt, "Wine")+"/claims",
+		expensesapi.ClaimItemRequestBody{}, &changed)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.True(t, changed.NeedsItemClaimConfirmation)
+	require.Equal(t, receipt.ID, list(alex, listPath).Expenses[0].ID)
+}
+
+func TestItemClaimForEveryone(t *testing.T) {
+	t.Parallel()
+	server := apitest.NewServer(t)
+	alex := server.NewAuthenticatedClient(t, "alex@example.com", "Alex Rivera")
+	sam := server.NewAuthenticatedClient(t, "sam@example.com", "Sam Chen")
+	group := createHomeGroup(t, alex, sam.UserID)
+	receipt := createItemizedExpense(t, alex, group.ID, sam.UserID)
+	path := "/v1/expenses/" + receipt.ID + "/items/" + lineID(t, receipt, "Wine") + "/claims"
+	resp := alex.RequestJSON(t, http.MethodPost, path, expensesapi.ClaimItemRequestBody{Everyone: true, PersonID: sam.UserID}, nil)
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	var shared expensetransport.Expense
+	resp = alex.RequestJSON(t, http.MethodPost, path, expensesapi.ClaimItemRequestBody{Everyone: true}, &shared)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	grandmaID := memberID(t, group, "Grandma")
+	require.ElementsMatch(t, []string{alex.UserID, sam.UserID, grandmaID}, linePeople(t, shared, "Wine"))
+
+	var repeated expensetransport.Expense
+	resp = sam.RequestJSON(t, http.MethodPost, path, expensesapi.ClaimItemRequestBody{Everyone: true}, &repeated)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, shared.UpdatedBy.ID, repeated.UpdatedBy.ID)
+	require.Equal(t, shared.Shares, repeated.Shares)
+
+	var optedOut expensetransport.Expense
+	resp = sam.RequestJSON(t, http.MethodDelete, path+"/"+sam.UserID, nil, &optedOut)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.ElementsMatch(t, []string{alex.UserID, grandmaID}, linePeople(t, optedOut, "Wine"))
+}
+
 func TestConcurrentUnclaimsOfARepeatingLine(t *testing.T) {
 	t.Parallel()
 

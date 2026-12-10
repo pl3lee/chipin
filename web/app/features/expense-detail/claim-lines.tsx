@@ -1,7 +1,10 @@
-import { MoreHorizontal } from "lucide-react"
+import { useQueryClient } from "@tanstack/react-query"
+import { MoreHorizontal, UsersRound } from "lucide-react"
+import { toast } from "sonner"
 
 import { AvatarStack } from "~/components/avatar-stack"
 import { Money } from "~/components/money"
+import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import { Checkbox } from "~/components/ui/checkbox"
 import {
@@ -9,6 +12,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
@@ -17,12 +21,15 @@ import {
   myShareMinor,
   unclaimedSummary,
 } from "~/features/expenses/item-claims"
-import { useGetV1Groups } from "~/generated/api/client"
+import {
+  useGetV1Groups,
+  usePostV1ExpensesByExpenseIdItemClaimsConfirm,
+} from "~/generated/api/client"
 import type { Expense, Item, Person } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 import { displayName } from "~/lib/person-name"
 
-import { useItemClaim } from "./use-item-claim"
+import { type ItemClaimChange, useItemClaim } from "./use-item-claim"
 
 export type ClaimLinesProps = {
   expense: Expense
@@ -43,8 +50,15 @@ const claimPerson = (person: Person): ClaimPerson => ({
 })
 
 export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
+  const queryClient = useQueryClient()
   const groupsQuery = useGetV1Groups({ include_archived: true })
   const { change, pending } = useItemClaim(expense.id)
+  const confirm = usePostV1ExpensesByExpenseIdItemClaimsConfirm({
+    mutation: {
+      onSuccess: () => queryClient.invalidateQueries(),
+      onError: (error) => toast.error(error.message),
+    },
+  })
 
   const group = (successData(groupsQuery.data?.data)?.groups ?? []).find(
     (candidate) => candidate.id === expense.group_id
@@ -79,6 +93,10 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
       <ul className="space-y-1.5">
         {items.map((item) => (
           <ClaimLine
+            canSplitAmongEveryone={(group?.members ?? []).some(
+              (member) =>
+                !member.is_deleted && !itemPeople(item).includes(member.id)
+            )}
             claimants={itemPeople(item).map(
               (personId) =>
                 directory[personId] ?? {
@@ -93,15 +111,26 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
             meId={meId}
             members={members}
             onChange={(next) => void change(next)}
-            pending={
-              pending !== null && pending.itemId === item.id ? pending : null
-            }
-            readOnly={readOnly}
+            busy={pending !== null}
+            readOnly={readOnly || confirm.isPending}
           />
         ))}
       </ul>
       {summary ? (
         <p className="text-muted-foreground text-xs">{summary}</p>
+      ) : null}
+      {expense.let_people_claim_items && !readOnly ? (
+        expense.needs_item_claim_confirmation ? (
+          <Button
+            disabled={pending !== null || confirm.isPending}
+            onClick={() => confirm.mutate({ expenseId: expense.id })}
+            size="sm"
+          >
+            Done claiming
+          </Button>
+        ) : (
+          <p className="text-muted-foreground text-xs">Claims confirmed</p>
+        )
       ) : null}
       {expense.extras_minor > 0 ? (
         <div className="flex items-center justify-between border-border border-t pt-2 text-sm">
@@ -127,31 +156,28 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
 }
 
 function ClaimLine({
+  busy,
+  canSplitAmongEveryone,
   claimants,
   currency,
   item,
   meId,
   members,
   onChange,
-  pending,
   readOnly,
 }: {
+  busy: boolean
+  canSplitAmongEveryone: boolean
   claimants: ClaimPerson[]
   currency: string
   item: Item
   meId: string
   members: ClaimPerson[]
-  onChange: (change: {
-    claim: boolean
-    itemId: string
-    personId: string
-  }) => void
-  pending: { claim: boolean; personId: string } | null
+  onChange: (change: ItemClaimChange) => void
   readOnly: boolean
 }) {
   const people = itemPeople(item)
   const mine = people.includes(meId)
-  const busy = pending !== null
 
   return (
     <li className="flex min-h-6 items-center gap-2 text-sm">
@@ -198,6 +224,18 @@ function ClaimLine({
               <DropdownMenuLabel className="normal-case tracking-normal">
                 Claim for…
               </DropdownMenuLabel>
+              <DropdownMenuItem
+                disabled={!canSplitAmongEveryone || busy}
+                onClick={() => onChange({ itemId: item.id, everyone: true })}
+              >
+                <span
+                  aria-hidden="true"
+                  className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
+                >
+                  <UsersRound className="size-3.5" />
+                </span>
+                Everyone
+              </DropdownMenuItem>
               {members.map((member) => (
                 <DropdownMenuCheckboxItem
                   checked={people.includes(member.id)}
@@ -211,6 +249,14 @@ function ClaimLine({
                     })
                   }
                 >
+                  <span aria-hidden="true" className="flex shrink-0">
+                    <PersonAvatar
+                      id={member.id}
+                      isPlaceholder={member.isPlaceholder}
+                      name={member.name}
+                      size="sm"
+                    />
+                  </span>
                   {displayName(
                     { id: member.id, name: member.name },
                     meId,

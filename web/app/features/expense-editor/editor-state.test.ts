@@ -418,8 +418,8 @@ describe("buildExpenseInput", () => {
     expect(buildExpenseInput(state).split).toMatchObject({
       extras_minor: 200,
       items: [
-        { amount_minor: 2450, name: "Pasta", person_ids: [me.id] },
-        { amount_minor: 1000, name: "Garlic bread", person_ids: [sam.id] },
+        { amount_minor: 2450, name: "Pasta", person_ids: [] },
+        { amount_minor: 1000, name: "Garlic bread", person_ids: [] },
       ],
       method: "itemized",
     })
@@ -533,7 +533,7 @@ describe("switching split methods", () => {
 describe("participants", () => {
   it("drops an unticked participant from the split and the items", () => {
     let state = expenseEditorReducer(
-      { ...stateFor(), amount: "100", description: "Rent" },
+      { ...stateFor(), amount: "100", description: "Rent", repeat: "monthly" },
       { type: "setSplitMethod", method: "itemized" }
     )
     state = expenseEditorReducer(state, { type: "addItem" })
@@ -721,7 +721,7 @@ describe("unclaimedLinesError", () => {
     state = expenseEditorReducer(state, {
       type: "setItem",
       key: state.items[0].key,
-      patch: { amount: "24.00", name: "Pasta", personIds: [] },
+      patch: { amount: "24.00", name: "Pasta" },
     })
     return { ...state, ...patch }
   }

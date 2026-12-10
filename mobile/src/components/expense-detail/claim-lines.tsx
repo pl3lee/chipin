@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Avatar } from "@/components/avatar"
 import { BottomSheetModal } from "@/components/bottom-sheet-modal"
+import { Button } from "@/components/button"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
 import type { Expense, Item } from "@/generated/api/model"
@@ -47,15 +48,19 @@ const nameOf = (
  * claim, a long press claims the line for someone else.
  */
 export function ClaimLines({
+  confirming,
   expense,
   meId,
+  onConfirm,
   onLongPress,
   onToggle,
   people,
   pendingItemId,
 }: {
+  confirming: boolean
   expense: Expense
   meId: string
+  onConfirm: () => void
   onLongPress: (item: Item) => void
   onToggle: (item: Item) => void
   people: readonly ClaimablePerson[]
@@ -76,7 +81,7 @@ export function ClaimLines({
             onLongPress={() => onLongPress(item)}
             onToggle={() => onToggle(item)}
             people={people}
-            pending={pendingItemId === item.id}
+            pending={confirming || pendingItemId !== null}
           />
         ))}
         <ItemsExtrasLine expense={expense} />
@@ -85,6 +90,19 @@ export function ClaimLines({
         <AppText tone="muted" variant="caption">
           {notice}
         </AppText>
+      ) : null}
+      {expense.let_people_claim_items && expense.deleted_at === null ? (
+        expense.needs_item_claim_confirmation ? (
+          <Button
+            disabled={confirming || pendingItemId !== null}
+            label="Done claiming"
+            onPress={onConfirm}
+          />
+        ) : (
+          <AppText tone="muted" variant="caption">
+            Claims confirmed
+          </AppText>
+        )
       ) : null}
     </DetailSection>
   )
@@ -259,6 +277,7 @@ export function ClaimForSheet({
   meId,
   onClose,
   onSetClaim,
+  onSplitAmongEveryone,
   people,
   pendingItemId,
 }: {
@@ -267,12 +286,26 @@ export function ClaimForSheet({
   meId: string
   onClose: () => void
   onSetClaim: (personId: string, claimed: boolean) => void
+  onSplitAmongEveryone: () => void
   people: readonly ClaimablePerson[]
   pendingItemId: string | null
 }) {
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
   const claimed = new Set(item ? linePeople(item) : [])
+  const everyoneDisabled =
+    loading ||
+    pendingItemId !== null ||
+    !people.some((person) => !claimed.has(person.id))
+  const claimForRow = {
+    alignItems: "center",
+    backgroundColor: colors.card,
+    flexDirection: "row",
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  } as const
 
   return (
     <BottomSheetModal onClose={onClose} visible={item !== null}>
@@ -330,6 +363,35 @@ export function ClaimForSheet({
                 overflow: "hidden",
               }}
             >
+              <Pressable
+                accessibilityRole="button"
+                disabled={everyoneDisabled}
+                onPress={onSplitAmongEveryone}
+                style={({ pressed }) => ({
+                  ...claimForRow,
+                  opacity: everyoneDisabled || pressed ? 0.6 : 1,
+                })}
+              >
+                <View
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={{
+                    alignItems: "center",
+                    backgroundColor: colors.cardAlt,
+                    borderRadius: 14,
+                    height: 28,
+                    justifyContent: "center",
+                    width: 28,
+                  }}
+                >
+                  <Ionicons
+                    color={colors.muted}
+                    name="people-outline"
+                    size={17}
+                  />
+                </View>
+                <AppText variant="body">Everyone</AppText>
+              </Pressable>
               {people.map((person) => {
                 const on = claimed.has(person.id)
                 const name = displayName(person, meId, "Unknown")
@@ -343,14 +405,8 @@ export function ClaimForSheet({
                     key={person.id}
                     onPress={() => onSetClaim(person.id, !on)}
                     style={({ pressed }) => ({
-                      alignItems: "center",
-                      backgroundColor: colors.card,
-                      flexDirection: "row",
-                      gap: 10,
-                      minHeight: 52,
+                      ...claimForRow,
                       opacity: pressed ? 0.6 : 1,
-                      paddingHorizontal: 14,
-                      paddingVertical: 8,
                     })}
                     testID="claim-for-row"
                   >

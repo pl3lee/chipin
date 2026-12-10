@@ -242,7 +242,8 @@ export const stateFromExpense = (
   }
 
   return {
-    activePanel: null,
+    activePanel:
+      options.mode === "edit" && method === "itemized" ? "split" : null,
     amount:
       expense.total_minor > 0 ? fromMinor(expense.total_minor, currency) : "",
     categoryId: expense.category || null,
@@ -644,9 +645,11 @@ export const expenseEditorReducer = (
             id: null,
             key: `item-${Date.now()}-${state.items.length}`,
             name: "",
-            personIds: state.participants
-              .filter((participant) => participant.included)
-              .map((participant) => participant.personId),
+            personIds: canCollectItemClaims(state)
+              ? []
+              : state.participants
+                  .filter((participant) => participant.included)
+                  .map((participant) => participant.personId),
           },
         ],
       })
@@ -878,7 +881,10 @@ export const buildExpenseInput = (state: ExpenseEditorState): Input => {
     amount_minor: parseMinor(item.amount, state.currency) ?? 0,
     id: item.id ?? undefined,
     name: item.name.trim() || "Item",
-    person_ids: item.personIds,
+    person_ids:
+      state.mode === "create" && canCollectItemClaims(state)
+        ? []
+        : item.personIds,
   }))
 
   return {
@@ -994,6 +1000,11 @@ export const unclaimedLinesError = (
 
   return null
 }
+
+export const canCollectItemClaims = (state: ExpenseEditorState): boolean =>
+  state.groupId !== null &&
+  state.splitMethod === "itemized" &&
+  state.repeat === "none"
 
 export const hasUnclaimedLines = (state: ExpenseEditorState): boolean =>
   state.splitMethod === "itemized" &&
