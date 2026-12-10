@@ -35,6 +35,7 @@ export function GroupDetail() {
   const filters = useMemo<ListExpensesParams>(
     () => ({
       group_id: groupId,
+      prioritize_item_claims: true,
       ...(debouncedSearch ? { q: debouncedSearch } : {}),
     }),
     [debouncedSearch, groupId]

@@ -342,6 +342,25 @@ tags: [expenses]
     timeout: 30000
 - waitForAnimationToEnd
 - runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Split itemized"
+- tapOn: "Split itemized"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Pizza, [$]100[.]00, Unclaimed"
+- longPressOn: "Pizza, [$]100[.]00, Unclaimed"
+- extendedWaitUntil:
+    visible: "Everyone"
+    timeout: 20000
+- tapOn: "Everyone"
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "1 of 1 line unclaimed.*"
+    timeout: 20000
+- runFlow: ../subflows/back.yaml
+- runFlow:
     file: ../subflows/expense.yaml
     env:
       NAME: "Split itemized"

@@ -18,6 +18,8 @@ type ExpenseRepository interface {
 	UpdateExpense(ctx context.Context, input domainexpense.Expense, record domainactivity.NewActivity) (domainexpense.Expense, error)
 	SetExpenseDeleted(ctx context.Context, input domainexpense.Deletion, record domainactivity.NewActivity) (domainexpense.Expense, error)
 	SetItemClaim(ctx context.Context, input domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, error)
+	SetItemClaims(ctx context.Context, input domainexpense.ItemClaim, records map[uuid.UUID]domainactivity.NewActivity) (domainexpense.Expense, error)
+	ConfirmItemClaims(ctx context.Context, input domainexpense.GetInput) error
 	SetExpenseReceipt(ctx context.Context, input domainexpense.ReceiptUpdate) (domainexpense.Expense, error)
 	GetExpense(ctx context.Context, input domainexpense.GetInput) (domainexpense.Expense, error)
 	ListExpenses(ctx context.Context, input domainexpense.ListQuery) (domainexpense.Page, error)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -95,18 +96,19 @@ func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domaine
 			return dateErr
 		}
 		_, err := queries.UpdateExpense(ctx, sqlc.UpdateExpenseParams{
-			GroupID:         pgtypeUUID(input.GroupID),
-			Description:     input.Description,
-			Category:        string(input.Category),
-			Currency:        input.Currency.String(),
-			TotalMinor:      input.TotalMinor,
-			SplitMethod:     string(input.SplitMethod),
-			ExtrasMinor:     input.ExtrasMinor,
-			ExpenseDate:     input.Date,
-			Notes:           input.Notes,
-			UpdatedByUserID: pgtypeUUID(input.UpdatedBy.ID),
-			UpdatedAt:       pgtypeTimestamptz(input.UpdatedAt),
-			ID:              pgtypeUUID(input.ID),
+			GroupID:             pgtypeUUID(input.GroupID),
+			Description:         input.Description,
+			Category:            string(input.Category),
+			Currency:            input.Currency.String(),
+			TotalMinor:          input.TotalMinor,
+			SplitMethod:         string(input.SplitMethod),
+			ExtrasMinor:         input.ExtrasMinor,
+			LetPeopleClaimItems: input.LetPeopleClaimItems,
+			ExpenseDate:         input.Date,
+			Notes:               input.Notes,
+			UpdatedByUserID:     pgtypeUUID(input.UpdatedBy.ID),
+			UpdatedAt:           pgtypeTimestamptz(input.UpdatedAt),
+			ID:                  pgtypeUUID(input.ID),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domainexpense.ErrExpenseNotFound
@@ -116,6 +118,13 @@ func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domaine
 		}
 		if err := replaceExpenseRows(ctx, queries, input); err != nil {
 			return err
+		}
+		if !input.LetPeopleClaimItems || slices.ContainsFunc(record.Payload.ChangedFields, func(field string) bool {
+			return field == "split" || field == "currency" || field == "payers" || field == "group"
+		}) {
+			if err := queries.DeleteExpenseItemClaimConfirmations(ctx, pgtypeUUID(input.ID)); err != nil {
+				return err
+			}
 		}
 		if err := rescheduleTemplate(ctx, queries, input, previousDate); err != nil {
 			return err
@@ -179,10 +188,48 @@ func (r *ExpenseRepositoryImpl) SetExpenseDeleted(ctx context.Context, input dom
 // two claims at once never lose each other. Expense.ApplyItemClaim decides the
 // change, so a claim the person already has, or an unclaim of one they do not,
 // writes and records nothing.
+func (r *ExpenseRepositoryImpl) ConfirmItemClaims(ctx context.Context, input domainexpense.GetInput) error {
+	id := pgtypeUUID(input.ExpenseID)
+	return r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		if _, err := queries.LockExpenseRow(ctx, id); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domainexpense.ErrExpenseNotFound
+			}
+			return err
+		}
+		actorID := pgtypeUUID(input.ActorUserID)
+		row, err := queries.GetExpenseForActor(ctx, sqlc.GetExpenseForActorParams{
+			ExpenseID: id, ActorUserID: actorID, IncludeDeleted: true,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainexpense.ErrExpenseNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if row.DeletedAt.Valid {
+			return domainexpense.ErrExpenseDeleted
+		}
+		if !row.LetPeopleClaimItems {
+			return domainexpense.ErrClaimConfirmationUnavailable
+		}
+		return queries.ConfirmExpenseItemClaims(ctx, sqlc.ConfirmExpenseItemClaimsParams{ExpenseID: id, UserID: actorID})
+	})
+}
+
 func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, error) {
+	return r.SetItemClaims(ctx, input, map[uuid.UUID]domainactivity.NewActivity{input.PersonID: record})
+}
+
+func (r *ExpenseRepositoryImpl) SetItemClaims(ctx context.Context, input domainexpense.ItemClaim, records map[uuid.UUID]domainactivity.NewActivity) (domainexpense.Expense, error) {
 	var updated domainexpense.Expense
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		if input.GroupID != uuid.Nil {
+			if err := checkClaimRoster(ctx, queries, input.GroupID, records); err != nil {
+				return err
+			}
+		}
 		row, err := queries.LockExpenseRow(ctx, pgtypeUUID(input.ExpenseID))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domainexpense.ErrExpenseNotFound
@@ -195,20 +242,41 @@ func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainex
 			return repeatErr
 		}
 		lockedRecord := recordFromExpenseRow(row)
+		if input.GroupID != uuid.Nil && uuidFromPgtype(row.GroupID) != input.GroupID {
+			return domainexpense.ErrExpenseNotFound
+		}
 		lockedRecord.Repeat = repeat
 		locked, lockErr := r.hydrate(ctx, queries, []expenseRecord{lockedRecord})
 		if lockErr != nil {
 			return lockErr
 		}
-		changed, claimErr := locked[0].ApplyItemClaim(input.ItemID, input.PersonID, input.Claim)
-		if claimErr != nil {
-			return claimErr
-		}
-		if changed {
-			if writeErr := r.writeItemClaim(ctx, queries, input, lockedRecord); writeErr != nil {
+		changedAny := false
+		for personID, record := range records {
+			changed, claimErr := locked[0].ApplyItemClaim(input.ItemID, personID, input.Claim)
+			if claimErr != nil {
+				return claimErr
+			}
+			if !changed {
+				continue
+			}
+			input.PersonID = personID
+			if writeErr := writeItemClaim(ctx, queries, input); writeErr != nil {
 				return writeErr
 			}
+			if row.LetPeopleClaimItems {
+				if err := queries.DeleteExpenseItemClaimConfirmation(ctx, sqlc.DeleteExpenseItemClaimConfirmationParams{
+					ExpenseID: row.ID, UserID: pgtypeUUID(input.PersonID),
+				}); err != nil {
+					return err
+				}
+			}
 			if err := r.record(ctx, queries, record); err != nil {
+				return err
+			}
+			changedAny = true
+		}
+		if changedAny {
+			if err := r.recalculateItemClaims(ctx, queries, input, lockedRecord); err != nil {
 				return err
 			}
 		}
@@ -231,7 +299,39 @@ func (r *ExpenseRepositoryImpl) SetItemClaim(ctx context.Context, input domainex
 	return updated, nil
 }
 
-func (r *ExpenseRepositoryImpl) writeItemClaim(ctx context.Context, queries *sqlc.Queries, input domainexpense.ItemClaim, lockedRecord expenseRecord) error {
+func checkClaimRoster(ctx context.Context, queries *sqlc.Queries, groupID uuid.UUID, records map[uuid.UUID]domainactivity.NewActivity) error {
+	id := pgtypeUUID(groupID)
+	if _, err := queries.LockGroup(ctx, id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainexpense.ErrExpenseNotFound
+		}
+		return err
+	}
+	members, err := queries.ListExpenseGroupMemberIDs(ctx, id)
+	if err != nil {
+		return err
+	}
+	people, err := queries.ListExpensePeopleByIDs(ctx, members)
+	if err != nil {
+		return err
+	}
+	count := 0
+	for _, person := range people {
+		if person.DeletedAt.Valid {
+			continue
+		}
+		if _, exists := records[uuidFromPgtype(person.ID)]; !exists {
+			return domainexpense.ErrClaimRosterChanged
+		}
+		count++
+	}
+	if count != len(records) {
+		return domainexpense.ErrClaimRosterChanged
+	}
+	return nil
+}
+
+func writeItemClaim(ctx context.Context, queries *sqlc.Queries, input domainexpense.ItemClaim) error {
 	if input.Claim {
 		if err := queries.CreateExpenseItemAssignee(ctx, sqlc.CreateExpenseItemAssigneeParams{
 			ItemID: pgtypeUUID(input.ItemID),
@@ -245,6 +345,10 @@ func (r *ExpenseRepositoryImpl) writeItemClaim(ctx context.Context, queries *sql
 	}); err != nil {
 		return err
 	}
+	return nil
+}
+
+func (r *ExpenseRepositoryImpl) recalculateItemClaims(ctx context.Context, queries *sqlc.Queries, input domainexpense.ItemClaim, lockedRecord expenseRecord) error {
 	claimed, claimErr := r.hydrate(ctx, queries, []expenseRecord{lockedRecord})
 	if claimErr != nil {
 		return claimErr
@@ -316,6 +420,7 @@ func (r *ExpenseRepositoryImpl) ListExpenses(ctx context.Context, query domainex
 	params := sqlc.ListExpensesParams{
 		ActorUserID:           pgtypeUUID(query.ActorUserID),
 		IncludeDeleted:        query.IncludeDeleted,
+		PrioritizeItemClaims:  query.PrioritizeItemClaims,
 		GroupIDApplied:        query.GroupID != uuid.Nil,
 		GroupID:               pgtypeUUID(query.GroupID),
 		PersonIDApplied:       query.PersonID != uuid.Nil,
@@ -338,6 +443,7 @@ func (r *ExpenseRepositoryImpl) ListExpenses(ctx context.Context, query domainex
 		params.CursorDate = query.Cursor.Date
 		params.CursorCreatedAt = pgtypeTimestamptz(query.Cursor.CreatedAt)
 		params.CursorID = pgtypeUUID(query.Cursor.ID)
+		params.CursorPendingItemClaims = query.Cursor.PendingItemClaims
 	}
 
 	rows, err := r.queries.ListExpenses(ctx, params)
@@ -354,9 +460,10 @@ func (r *ExpenseRepositoryImpl) ListExpenses(ctx context.Context, query domainex
 		records = records[:limit]
 		last := records[len(records)-1]
 		nextCursor = &domainexpense.Cursor{
-			Date:      last.ExpenseDate,
-			CreatedAt: timeFromPgtype(last.CreatedAt),
-			ID:        uuidFromPgtype(last.ID),
+			Date:              last.ExpenseDate,
+			CreatedAt:         timeFromPgtype(last.CreatedAt),
+			ID:                uuidFromPgtype(last.ID),
+			PendingItemClaims: query.PrioritizeItemClaims && last.NeedsItemClaimConfirmation,
 		}
 	}
 	expenses, hydrateErr := r.hydrate(ctx, r.queries, records)
@@ -786,34 +893,36 @@ func (r *ExpenseRepositoryImpl) hydrate(ctx context.Context, queries *sqlc.Queri
 
 func baseExpense(record expenseRecord) domainexpense.Expense {
 	return domainexpense.Expense{
-		ID:                  uuidFromPgtype(record.ID),
-		Kind:                domainexpense.Kind(record.Kind),
-		GroupID:             uuidFromPgtype(record.GroupID),
-		GroupName:           record.GroupName,
-		Description:         record.Description,
-		Category:            domaincategory.ID(record.Category),
-		Currency:            domainmoney.Currency(record.Currency),
-		TotalMinor:          record.TotalMinor,
-		SplitMethod:         domainsplit.Method(record.SplitMethod),
-		ExtrasMinor:         record.ExtrasMinor,
-		Date:                record.ExpenseDate,
-		Notes:               record.Notes,
-		ReceiptPath:         textFromPgtype(record.ReceiptPath),
-		ReceiptContentType:  textFromPgtype(record.ReceiptContentType),
-		RecurringScheduleID: uuidFromPgtype(record.RecurringScheduleID),
-		ConversionID:        uuidFromPgtype(record.ConversionID),
-		ConversionRatesDate: record.RatesDate,
-		Repeat:              domainexpense.Repeat(record.Repeat),
-		CommentCount:        int(record.CommentCount),
-		MyEffectMinor:       record.MyEffectMinor,
-		CreatedBy:           domainuser.User{ID: uuidFromPgtype(record.CreatedByUserID)},
-		UpdatedBy:           domainuser.User{ID: uuidFromPgtype(record.UpdatedByUserID)},
-		CreatedAt:           timeFromPgtype(record.CreatedAt),
-		UpdatedAt:           timeFromPgtype(record.UpdatedAt),
-		DeletedAt:           timeFromPgtype(record.DeletedAt),
-		Payers:              []domainexpense.Payer{},
-		Shares:              []domainexpense.Share{},
-		Items:               []domainexpense.Item{},
+		ID:                         uuidFromPgtype(record.ID),
+		Kind:                       domainexpense.Kind(record.Kind),
+		GroupID:                    uuidFromPgtype(record.GroupID),
+		GroupName:                  record.GroupName,
+		Description:                record.Description,
+		Category:                   domaincategory.ID(record.Category),
+		Currency:                   domainmoney.Currency(record.Currency),
+		TotalMinor:                 record.TotalMinor,
+		SplitMethod:                domainsplit.Method(record.SplitMethod),
+		ExtrasMinor:                record.ExtrasMinor,
+		Date:                       record.ExpenseDate,
+		Notes:                      record.Notes,
+		ReceiptPath:                textFromPgtype(record.ReceiptPath),
+		ReceiptContentType:         textFromPgtype(record.ReceiptContentType),
+		RecurringScheduleID:        uuidFromPgtype(record.RecurringScheduleID),
+		ConversionID:               uuidFromPgtype(record.ConversionID),
+		ConversionRatesDate:        record.RatesDate,
+		Repeat:                     domainexpense.Repeat(record.Repeat),
+		CommentCount:               int(record.CommentCount),
+		MyEffectMinor:              record.MyEffectMinor,
+		LetPeopleClaimItems:        record.LetPeopleClaimItems,
+		NeedsItemClaimConfirmation: record.NeedsItemClaimConfirmation,
+		CreatedBy:                  domainuser.User{ID: uuidFromPgtype(record.CreatedByUserID)},
+		UpdatedBy:                  domainuser.User{ID: uuidFromPgtype(record.UpdatedByUserID)},
+		CreatedAt:                  timeFromPgtype(record.CreatedAt),
+		UpdatedAt:                  timeFromPgtype(record.UpdatedAt),
+		DeletedAt:                  timeFromPgtype(record.DeletedAt),
+		Payers:                     []domainexpense.Payer{},
+		Shares:                     []domainexpense.Share{},
+		Items:                      []domainexpense.Item{},
 	}
 }
 
@@ -828,6 +937,7 @@ func insertExpense(ctx context.Context, queries *sqlc.Queries, input domainexpen
 		TotalMinor:          input.TotalMinor,
 		SplitMethod:         string(input.SplitMethod),
 		ExtrasMinor:         input.ExtrasMinor,
+		LetPeopleClaimItems: input.LetPeopleClaimItems,
 		ExpenseDate:         input.Date,
 		Notes:               input.Notes,
 		RecurringScheduleID: pgtypeUUID(input.RecurringScheduleID),

@@ -74,7 +74,7 @@ export default function GroupDetailScreen() {
   const archive = usePostV1GroupsByGroupIdArchive()
   const unarchive = usePostV1GroupsByGroupIdUnarchive()
 
-  const listParams = { group_id: groupId }
+  const listParams = { group_id: groupId, prioritize_item_claims: true }
   const expensesQuery = useInfiniteQuery<
     ListExpensesResponseBody,
     Error,

@@ -14,6 +14,7 @@ kind?: string;
 date_from?: string;
 date_to?: string;
 include_deleted?: boolean;
+prioritize_item_claims?: boolean;
 cursor?: string;
 limit?: string;
 };

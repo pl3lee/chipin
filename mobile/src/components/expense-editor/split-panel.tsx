@@ -6,6 +6,7 @@ import { Avatar } from "@/components/avatar"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
 import {
+  canCollectItemClaims,
   type ExpenseEditorAction,
   type ExpenseEditorState,
   editorTotalMinor,
@@ -52,6 +53,7 @@ export function SplitPanel({
 }) {
   const { colors, fonts } = useTheme()
   const total = editorTotalMinor(state)
+  const claimsAfterSave = canCollectItemClaims(state)
   const included = state.participants.filter(
     (participant) => participant.included
   )
@@ -98,120 +100,126 @@ export function SplitPanel({
         </AppText>
       ) : null}
 
-      <View style={{ gap: 2 }}>
-        {state.peopleIds.map((personId) => {
-          const person = directory[personId]
-          const participant = state.participants.find(
-            (candidate) => candidate.personId === personId
-          )
-          const isIncluded = participant?.included ?? false
-          const share = preview?.[personId]
-          const showsValue =
-            isIncluded &&
-            state.splitMethod !== "equal" &&
-            state.splitMethod !== "itemized"
+      {claimsAfterSave ? null : (
+        <View style={{ gap: 2 }}>
+          {state.peopleIds.map((personId) => {
+            const person = directory[personId]
+            const participant = state.participants.find(
+              (candidate) => candidate.personId === personId
+            )
+            const isIncluded = participant?.included ?? false
+            const share = preview?.[personId]
+            const showsValue =
+              isIncluded &&
+              state.splitMethod !== "equal" &&
+              state.splitMethod !== "itemized"
 
-          return (
-            <View
-              collapsable={false}
-              key={personId}
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 8,
-                minHeight: 48,
-                opacity: isIncluded ? 1 : 0.55,
-              }}
-              testID="split-row"
-            >
-              <Pressable
-                accessibilityLabel={`Split with ${displayName(person, meId, "person")}`}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: isIncluded }}
-                hitSlop={6}
-                onPress={() =>
-                  dispatch({ type: "toggleParticipant", personId })
-                }
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.5 : 1,
-                  padding: 4,
-                })}
+            return (
+              <View
+                collapsable={false}
+                key={personId}
+                style={{
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: 8,
+                  minHeight: 48,
+                  opacity: isIncluded ? 1 : 0.55,
+                }}
+                testID="split-row"
               >
-                <Ionicons
-                  color={isIncluded ? colors.accent : colors.muted}
-                  name={isIncluded ? "checkbox" : "square-outline"}
-                  size={22}
-                />
-              </Pressable>
-              <Avatar
-                id={personId}
-                isPlaceholder={person?.isPlaceholder}
-                name={person?.name ?? "?"}
-                size={30}
-              />
-              <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
-                {displayName(person, meId, "Unknown")}
-              </AppText>
-              {showsValue ? (
-                <View
-                  style={{ alignItems: "center", flexDirection: "row", gap: 4 }}
+                <Pressable
+                  accessibilityLabel={`Split with ${displayName(person, meId, "person")}`}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isIncluded }}
+                  hitSlop={6}
+                  onPress={() =>
+                    dispatch({ type: "toggleParticipant", personId })
+                  }
+                  style={({ pressed }) => ({
+                    opacity: pressed ? 0.5 : 1,
+                    padding: 4,
+                  })}
                 >
-                  <TextInput
-                    accessibilityLabel={`${displayName(person, meId, "Person")} split value`}
-                    inputMode="decimal"
-                    onChangeText={(value) =>
-                      dispatch({
-                        type: "setParticipantValue",
-                        personId,
-                        value,
-                      })
-                    }
-                    placeholder={splitValuePlaceholder(state.splitMethod)}
-                    placeholderTextColor={colors.muted}
-                    selectionColor={colors.accent}
-                    style={[
-                      styles.amount,
-                      {
-                        backgroundColor: colors.card,
-                        borderColor: colors.border,
-                        color: colors.ink,
-                        fontFamily: fonts.mono,
-                      },
-                    ]}
-                    value={participant?.value ?? ""}
+                  <Ionicons
+                    color={isIncluded ? colors.accent : colors.muted}
+                    name={isIncluded ? "checkbox" : "square-outline"}
+                    size={22}
                   />
-                  {state.splitMethod === "percent" ? (
+                </Pressable>
+                <Avatar
+                  id={personId}
+                  isPlaceholder={person?.isPlaceholder}
+                  name={person?.name ?? "?"}
+                  size={30}
+                />
+                <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
+                  {displayName(person, meId, "Unknown")}
+                </AppText>
+                {showsValue ? (
+                  <View
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: 4,
+                    }}
+                  >
+                    <TextInput
+                      accessibilityLabel={`${displayName(person, meId, "Person")} split value`}
+                      inputMode="decimal"
+                      onChangeText={(value) =>
+                        dispatch({
+                          type: "setParticipantValue",
+                          personId,
+                          value,
+                        })
+                      }
+                      placeholder={splitValuePlaceholder(state.splitMethod)}
+                      placeholderTextColor={colors.muted}
+                      selectionColor={colors.accent}
+                      style={[
+                        styles.amount,
+                        {
+                          backgroundColor: colors.card,
+                          borderColor: colors.border,
+                          color: colors.ink,
+                          fontFamily: fonts.mono,
+                        },
+                      ]}
+                      value={participant?.value ?? ""}
+                    />
+                    {state.splitMethod === "percent" ? (
+                      <AppText tone="muted" variant="caption">
+                        %
+                      </AppText>
+                    ) : null}
+                  </View>
+                ) : null}
+                <View style={{ alignItems: "flex-end", minWidth: 68 }}>
+                  {!isIncluded ? (
                     <AppText tone="muted" variant="caption">
-                      %
+                      excluded
                     </AppText>
-                  ) : null}
+                  ) : pending ? (
+                    <AppText tone="muted" variant="caption">
+                      {"\u2026"}
+                    </AppText>
+                  ) : share === undefined ? (
+                    <AppText tone="muted" variant="mono">
+                      {"\u2014"}
+                    </AppText>
+                  ) : (
+                    <Money
+                      amountMinor={share}
+                      currency={currency}
+                      variant="money"
+                    />
+                  )}
                 </View>
-              ) : null}
-              <View style={{ alignItems: "flex-end", minWidth: 68 }}>
-                {!isIncluded ? (
-                  <AppText tone="muted" variant="caption">
-                    excluded
-                  </AppText>
-                ) : pending ? (
-                  <AppText tone="muted" variant="caption">
-                    {"\u2026"}
-                  </AppText>
-                ) : share === undefined ? (
-                  <AppText tone="muted" variant="mono">
-                    {"\u2014"}
-                  </AppText>
-                ) : (
-                  <Money
-                    amountMinor={share}
-                    currency={currency}
-                    variant="money"
-                  />
-                )}
               </View>
-            </View>
-          )
-        })}
-      </View>
+            )
+          })}
+        </View>
+      )}
 
       {state.splitMethod === "itemized" ? (
         <View style={{ gap: 10 }}>
@@ -288,63 +296,58 @@ export function SplitPanel({
                   <Ionicons color={colors.muted} name="close" size={18} />
                 </Pressable>
               </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {/* A line of a group expense may be saved with nobody on it;
-                    a direct expense still needs every line claimed. */}
-                {state.groupId !== null && item.personIds.length === 0 ? (
-                  <AppText
-                    style={{ alignSelf: "center" }}
-                    tone="muted"
-                    variant="caption"
-                  >
-                    Unclaimed
-                  </AppText>
-                ) : null}
-                {state.participants.map((participant) => {
-                  const person = directory[participant.personId]
-                  const assigned = item.personIds.includes(participant.personId)
-                  return (
-                    <Pressable
-                      accessibilityLabel={`${item.name.trim() || "Item"} for ${displayName(person, meId, "Unknown")}`}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: assigned }}
-                      key={participant.personId}
-                      onPress={() =>
-                        dispatch({
-                          type: "toggleItemPerson",
-                          key: item.key,
-                          personId: participant.personId,
-                        })
-                      }
-                      style={({ pressed }) => ({
-                        alignItems: "center",
-                        backgroundColor: assigned
-                          ? colors.accentSoft
-                          : "transparent",
-                        borderColor: assigned ? colors.accent : colors.border,
-                        borderRadius: 999,
-                        borderWidth: 1,
-                        flexDirection: "row",
-                        gap: 6,
-                        minHeight: 32,
-                        opacity: pressed ? 0.6 : 1,
-                        paddingLeft: 4,
-                        paddingRight: 10,
-                      })}
-                    >
-                      <Avatar
-                        id={participant.personId}
-                        isPlaceholder={person?.isPlaceholder}
-                        name={person?.name ?? "?"}
-                        size={24}
-                      />
-                      <AppText variant="caption">
-                        {displayName(person, meId, "Unknown")}
-                      </AppText>
-                    </Pressable>
-                  )
-                })}
-              </View>
+              {claimsAfterSave ? null : (
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+                >
+                  {state.participants.map((participant) => {
+                    const person = directory[participant.personId]
+                    const assigned = item.personIds.includes(
+                      participant.personId
+                    )
+                    return (
+                      <Pressable
+                        accessibilityLabel={`${item.name.trim() || "Item"} for ${displayName(person, meId, "Unknown")}`}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: assigned }}
+                        key={participant.personId}
+                        onPress={() =>
+                          dispatch({
+                            type: "toggleItemPerson",
+                            key: item.key,
+                            personId: participant.personId,
+                          })
+                        }
+                        style={({ pressed }) => ({
+                          alignItems: "center",
+                          backgroundColor: assigned
+                            ? colors.accentSoft
+                            : "transparent",
+                          borderColor: assigned ? colors.accent : colors.border,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          flexDirection: "row",
+                          gap: 6,
+                          minHeight: 32,
+                          opacity: pressed ? 0.6 : 1,
+                          paddingLeft: 4,
+                          paddingRight: 10,
+                        })}
+                      >
+                        <Avatar
+                          id={participant.personId}
+                          isPlaceholder={person?.isPlaceholder}
+                          name={person?.name ?? "?"}
+                          size={24}
+                        />
+                        <AppText variant="caption">
+                          {displayName(person, meId, "Unknown")}
+                        </AppText>
+                      </Pressable>
+                    )
+                  })}
+                </View>
+              )}
             </View>
           ))}
 

@@ -13,6 +13,7 @@ import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
 
 import {
+  canCollectItemClaims,
   type ExpenseEditorAction,
   type ExpenseEditorState,
   editorTotalMinor,
@@ -146,6 +147,7 @@ export function SplitPanel({
   state,
 }: SplitPanelProps) {
   const total = editorTotalMinor(state)
+  const claimsAfterSave = canCollectItemClaims(state)
   const included = state.participants.filter(
     (participant) => participant.included
   )
@@ -198,86 +200,90 @@ export function SplitPanel({
         </p>
       ) : null}
 
-      <div className="space-y-1">
-        {state.peopleIds.map((personId) => {
-          const person = directory[personId]
-          const participant = methodValue(state, personId)
-          const isIncluded = participant?.included ?? false
-          const share = preview?.[personId]
+      {claimsAfterSave ? null : (
+        <div className="space-y-1">
+          {state.peopleIds.map((personId) => {
+            const person = directory[personId]
+            const participant = methodValue(state, personId)
+            const isIncluded = participant?.included ?? false
+            const share = preview?.[personId]
 
-          return (
-            <div
-              className={cn(
-                "flex items-center gap-2 rounded-md px-1.5 py-1",
-                !isIncluded && "opacity-60"
-              )}
-              key={personId}
-            >
-              <Checkbox
-                aria-label={`Split with ${displayName(person, meId, "person")}`}
-                checked={isIncluded}
-                onCheckedChange={() =>
-                  dispatch({ type: "toggleParticipant", personId })
-                }
-              />
-              <PersonAvatar
-                id={personId}
-                isPlaceholder={person?.isPlaceholder}
-                name={person?.name ?? "?"}
-                size="sm"
-              />
-              <span className="min-w-0 flex-1 truncate text-sm">
-                {displayName(person, meId, "Unknown")}
-              </span>
-              {isIncluded &&
-              state.splitMethod !== "equal" &&
-              state.splitMethod !== "itemized" ? (
-                <span className="flex items-center gap-1">
-                  <Input
-                    aria-label={`${displayName(person, meId, "Person")} split value`}
-                    className="h-8 w-24 text-right font-mono text-sm"
-                    inputMode="decimal"
-                    onChange={(event) =>
-                      dispatch({
-                        type: "setParticipantValue",
-                        personId,
-                        value: event.target.value,
-                      })
-                    }
-                    placeholder={state.splitMethod === "percent" ? "0" : "0.00"}
-                    value={participant?.value ?? ""}
-                  />
-                  {state.splitMethod === "percent" ? (
-                    <span className="text-muted-foreground text-xs">%</span>
-                  ) : null}
-                </span>
-              ) : null}
-              <span
+            return (
+              <div
                 className={cn(
-                  "w-20 shrink-0 text-right",
-                  !isIncluded && "text-muted-foreground"
+                  "flex items-center gap-2 rounded-md px-1.5 py-1",
+                  !isIncluded && "opacity-60"
                 )}
+                key={personId}
               >
-                {!isIncluded ? (
-                  <span className="text-[11px]">excluded</span>
-                ) : pending ? (
-                  <Skeleton className="ml-auto h-3 w-14" />
-                ) : share === undefined ? (
-                  <span className="font-mono text-muted-foreground text-xs">
-                    —
+                <Checkbox
+                  aria-label={`Split with ${displayName(person, meId, "person")}`}
+                  checked={isIncluded}
+                  onCheckedChange={() =>
+                    dispatch({ type: "toggleParticipant", personId })
+                  }
+                />
+                <PersonAvatar
+                  id={personId}
+                  isPlaceholder={person?.isPlaceholder}
+                  name={person?.name ?? "?"}
+                  size="sm"
+                />
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  {displayName(person, meId, "Unknown")}
+                </span>
+                {isIncluded &&
+                state.splitMethod !== "equal" &&
+                state.splitMethod !== "itemized" ? (
+                  <span className="flex items-center gap-1">
+                    <Input
+                      aria-label={`${displayName(person, meId, "Person")} split value`}
+                      className="h-8 w-24 text-right font-mono text-sm"
+                      inputMode="decimal"
+                      onChange={(event) =>
+                        dispatch({
+                          type: "setParticipantValue",
+                          personId,
+                          value: event.target.value,
+                        })
+                      }
+                      placeholder={
+                        state.splitMethod === "percent" ? "0" : "0.00"
+                      }
+                      value={participant?.value ?? ""}
+                    />
+                    {state.splitMethod === "percent" ? (
+                      <span className="text-muted-foreground text-xs">%</span>
+                    ) : null}
                   </span>
-                ) : (
-                  <Money
-                    amountMinor={share}
-                    className="font-medium text-sm"
-                    currency={currency}
-                  />
-                )}
-              </span>
-            </div>
-          )
-        })}
-      </div>
+                ) : null}
+                <span
+                  className={cn(
+                    "w-20 shrink-0 text-right",
+                    !isIncluded && "text-muted-foreground"
+                  )}
+                >
+                  {!isIncluded ? (
+                    <span className="text-[11px]">excluded</span>
+                  ) : pending ? (
+                    <Skeleton className="ml-auto h-3 w-14" />
+                  ) : share === undefined ? (
+                    <span className="font-mono text-muted-foreground text-xs">
+                      —
+                    </span>
+                  ) : (
+                    <Money
+                      amountMinor={share}
+                      className="font-medium text-sm"
+                      currency={currency}
+                    />
+                  )}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       {state.splitMethod === "itemized" ? (
         <div className="space-y-2 border-border border-t pt-3">
@@ -323,45 +329,44 @@ export function SplitPanel({
                   <X />
                 </Button>
               </div>
-              <div className="flex flex-wrap items-center gap-1">
-                {item.personIds.length === 0 ? (
-                  <span className="mr-0.5 text-[11px] text-muted-foreground">
-                    Unclaimed
-                  </span>
-                ) : null}
-                {state.participants.map((participant) => {
-                  const person = directory[participant.personId]
-                  const assigned = item.personIds.includes(participant.personId)
-                  return (
-                    <button
-                      aria-pressed={assigned}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full border py-0 pr-2 pl-0.5 text-xs transition-colors",
-                        assigned
-                          ? "border-primary/40 bg-accent text-accent-foreground"
-                          : "border-border text-muted-foreground hover:bg-muted"
-                      )}
-                      key={participant.personId}
-                      onClick={() =>
-                        dispatch({
-                          type: "toggleItemPerson",
-                          key: item.key,
-                          personId: participant.personId,
-                        })
-                      }
-                      type="button"
-                    >
-                      <PersonAvatar
-                        id={participant.personId}
-                        isPlaceholder={person?.isPlaceholder}
-                        name={person?.name ?? "?"}
-                        size="sm"
-                      />
-                      {displayName(person, meId, "Unknown")}
-                    </button>
-                  )
-                })}
-              </div>
+              {claimsAfterSave ? null : (
+                <div className="flex flex-wrap items-center gap-1">
+                  {state.participants.map((participant) => {
+                    const person = directory[participant.personId]
+                    const assigned = item.personIds.includes(
+                      participant.personId
+                    )
+                    return (
+                      <button
+                        aria-pressed={assigned}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border py-0 pr-2 pl-0.5 text-xs transition-colors",
+                          assigned
+                            ? "border-primary/40 bg-accent text-accent-foreground"
+                            : "border-border text-muted-foreground hover:bg-muted"
+                        )}
+                        key={participant.personId}
+                        onClick={() =>
+                          dispatch({
+                            type: "toggleItemPerson",
+                            key: item.key,
+                            personId: participant.personId,
+                          })
+                        }
+                        type="button"
+                      >
+                        <PersonAvatar
+                          id={participant.personId}
+                          isPlaceholder={person?.isPlaceholder}
+                          name={person?.name ?? "?"}
+                          size="sm"
+                        />
+                        {displayName(person, meId, "Unknown")}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           ))}
           <div className="flex items-center justify-between gap-2">

@@ -279,6 +279,8 @@ components:
           format: uri
           readOnly: true
           type: string
+        everyone:
+          type: boolean
         person_id:
           type: string
       type: object
@@ -764,9 +766,13 @@ components:
             - "null"
         kind:
           type: string
+        let_people_claim_items:
+          type: boolean
         my_effect_minor:
           format: int64
           type: integer
+        needs_item_claim_confirmation:
+          type: boolean
         notes:
           type: string
         payers:
@@ -1218,6 +1224,8 @@ components:
           type: string
         group_id:
           type: string
+        let_people_claim_items:
+          type: boolean
         notes:
           type: string
         payers:
@@ -3018,6 +3026,11 @@ paths:
             type: boolean
         - explode: false
           in: query
+          name: prioritize_item_claims
+          schema:
+            type: boolean
+        - explode: false
+          in: query
           name: cursor
           schema:
             type: string
@@ -3323,6 +3336,29 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Get v1 expenses by expense ID history
+  /v1/expenses/{expenseId}/item-claims/confirm:
+    post:
+      operationId: post-v1-expenses-by-expense-id-item-claims-confirm
+      parameters:
+        - in: header
+          name: Authorization
+          schema:
+            type: string
+        - in: path
+          name: expenseId
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Post v1 expenses by expense ID item claims confirm
   /v1/expenses/{expenseId}/items/{itemId}/claims:
     post:
       operationId: post-v1-expenses-by-expense-id-items-by-item-id-claims

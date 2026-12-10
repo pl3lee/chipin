@@ -18,15 +18,17 @@ const (
 )
 
 type cursorBody struct {
-	Date      string `json:"date"`
-	CreatedAt string `json:"created_at"`
-	ID        string `json:"id"`
+	Date              string `json:"date"`
+	CreatedAt         string `json:"created_at"`
+	ID                string `json:"id"`
+	PendingItemClaims bool   `json:"pending_item_claims,omitempty"`
 }
 
 func parseListQuery(input *ListExpensesInput) (domainexpense.ListQuery, error) {
 	query := domainexpense.ListQuery{
-		IncludeDeleted: input.IncludeDeleted,
-		Limit:          defaultLimit,
+		IncludeDeleted:       input.IncludeDeleted,
+		PrioritizeItemClaims: input.PrioritizeItemClaims,
+		Limit:                defaultLimit,
 	}
 	if strings.TrimSpace(input.Limit) != "" {
 		limit, err := strconv.Atoi(strings.TrimSpace(input.Limit))
@@ -94,9 +96,10 @@ func parseListQuery(input *ListExpensesInput) (domainexpense.ListQuery, error) {
 
 func encodeCursor(cursor domainexpense.Cursor) (string, error) {
 	return sharedapi.EncodeCursor(cursorBody{
-		Date:      cursor.Date.Format(time.DateOnly),
-		CreatedAt: cursor.CreatedAt.UTC().Format(time.RFC3339Nano),
-		ID:        cursor.ID.String(),
+		Date:              cursor.Date.Format(time.DateOnly),
+		CreatedAt:         cursor.CreatedAt.UTC().Format(time.RFC3339Nano),
+		ID:                cursor.ID.String(),
+		PendingItemClaims: cursor.PendingItemClaims,
 	})
 }
 
@@ -118,5 +121,5 @@ func decodeCursor(raw string) (*domainexpense.Cursor, error) {
 		return nil, err
 	}
 
-	return &domainexpense.Cursor{Date: date, CreatedAt: createdAt, ID: id}, nil
+	return &domainexpense.Cursor{Date: date, CreatedAt: createdAt, ID: id, PendingItemClaims: body.PendingItemClaims}, nil
 }

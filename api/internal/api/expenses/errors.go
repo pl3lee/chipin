@@ -18,6 +18,8 @@ func expenseError(ctx context.Context, err error) error {
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "expense not found")
 	case errors.Is(err, domainexpense.ErrExpenseDeleted):
 		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, "this expense is deleted; restore it first")
+	case errors.Is(err, domainexpense.ErrClaimRosterChanged):
+		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, domainexpense.ErrClaimRosterChanged.Error())
 	case errors.Is(err, domainexpense.ErrCommentNotFound), errors.Is(err, domainexpense.ErrCommentNotAuthor):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "comment not found")
 	case errors.Is(err, domainexpense.ErrGroupNotFound):
@@ -48,7 +50,7 @@ func expenseError(ctx context.Context, err error) error {
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "a payment needs two different people")
 	case errors.Is(err, domainexpense.ErrPaymentRepeat):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "a payment cannot repeat")
-	case errors.Is(err, domainexpense.ErrUnclaimedRepeat), errors.Is(err, domainexpense.ErrClaimDeletedPerson), errors.Is(err, domainexpense.ErrClaimNotItemized):
+	case errors.Is(err, domainexpense.ErrUnclaimedRepeat), errors.Is(err, domainexpense.ErrClaimDeletedPerson), errors.Is(err, domainexpense.ErrClaimNotItemized), errors.Is(err, domainexpense.ErrClaimConfirmationUnavailable):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, err.Error())
 	case errors.Is(err, domainexpense.ErrReceiptUnsupported):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "receipt must be a JPEG, PNG, WebP, HEIC or PDF file")

@@ -54,6 +54,63 @@ func (_m *ExpenseRepositoryMock) EXPECT() *ExpenseRepositoryMock_Expecter {
 	return &ExpenseRepositoryMock_Expecter{mock: &_m.Mock}
 }
 
+// ConfirmItemClaims provides a mock function for the type ExpenseRepositoryMock
+func (_mock *ExpenseRepositoryMock) ConfirmItemClaims(ctx context.Context, input expense.GetInput) error {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ConfirmItemClaims")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.GetInput) error); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// ExpenseRepositoryMock_ConfirmItemClaims_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ConfirmItemClaims'
+type ExpenseRepositoryMock_ConfirmItemClaims_Call struct {
+	*mock.Call
+}
+
+// ConfirmItemClaims is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input expense.GetInput
+func (_e *ExpenseRepositoryMock_Expecter) ConfirmItemClaims(ctx any, input any) *ExpenseRepositoryMock_ConfirmItemClaims_Call {
+	return &ExpenseRepositoryMock_ConfirmItemClaims_Call{Call: _e.mock.On("ConfirmItemClaims", ctx, input)}
+}
+
+func (_c *ExpenseRepositoryMock_ConfirmItemClaims_Call) Run(run func(ctx context.Context, input expense.GetInput)) *ExpenseRepositoryMock_ConfirmItemClaims_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 expense.GetInput
+		if args[1] != nil {
+			arg1 = args[1].(expense.GetInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *ExpenseRepositoryMock_ConfirmItemClaims_Call) Return(err error) *ExpenseRepositoryMock_ConfirmItemClaims_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *ExpenseRepositoryMock_ConfirmItemClaims_Call) RunAndReturn(run func(ctx context.Context, input expense.GetInput) error) *ExpenseRepositoryMock_ConfirmItemClaims_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateComment provides a mock function for the type ExpenseRepositoryMock
 func (_mock *ExpenseRepositoryMock) CreateComment(ctx context.Context, input expense.NewComment, record activity.NewActivity) (expense.Comment, error) {
 	ret := _mock.Called(ctx, input, record)
@@ -875,6 +932,78 @@ func (_c *ExpenseRepositoryMock_SetItemClaim_Call) Return(expense1 expense.Expen
 }
 
 func (_c *ExpenseRepositoryMock_SetItemClaim_Call) RunAndReturn(run func(ctx context.Context, input expense.ItemClaim, record activity.NewActivity) (expense.Expense, error)) *ExpenseRepositoryMock_SetItemClaim_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetItemClaims provides a mock function for the type ExpenseRepositoryMock
+func (_mock *ExpenseRepositoryMock) SetItemClaims(ctx context.Context, input expense.ItemClaim, records map[uuid.UUID]activity.NewActivity) (expense.Expense, error) {
+	ret := _mock.Called(ctx, input, records)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetItemClaims")
+	}
+
+	var r0 expense.Expense
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.ItemClaim, map[uuid.UUID]activity.NewActivity) (expense.Expense, error)); ok {
+		return returnFunc(ctx, input, records)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.ItemClaim, map[uuid.UUID]activity.NewActivity) expense.Expense); ok {
+		r0 = returnFunc(ctx, input, records)
+	} else {
+		r0 = ret.Get(0).(expense.Expense)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, expense.ItemClaim, map[uuid.UUID]activity.NewActivity) error); ok {
+		r1 = returnFunc(ctx, input, records)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// ExpenseRepositoryMock_SetItemClaims_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetItemClaims'
+type ExpenseRepositoryMock_SetItemClaims_Call struct {
+	*mock.Call
+}
+
+// SetItemClaims is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input expense.ItemClaim
+//   - records map[uuid.UUID]activity.NewActivity
+func (_e *ExpenseRepositoryMock_Expecter) SetItemClaims(ctx any, input any, records any) *ExpenseRepositoryMock_SetItemClaims_Call {
+	return &ExpenseRepositoryMock_SetItemClaims_Call{Call: _e.mock.On("SetItemClaims", ctx, input, records)}
+}
+
+func (_c *ExpenseRepositoryMock_SetItemClaims_Call) Run(run func(ctx context.Context, input expense.ItemClaim, records map[uuid.UUID]activity.NewActivity)) *ExpenseRepositoryMock_SetItemClaims_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 expense.ItemClaim
+		if args[1] != nil {
+			arg1 = args[1].(expense.ItemClaim)
+		}
+		var arg2 map[uuid.UUID]activity.NewActivity
+		if args[2] != nil {
+			arg2 = args[2].(map[uuid.UUID]activity.NewActivity)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *ExpenseRepositoryMock_SetItemClaims_Call) Return(expense1 expense.Expense, err error) *ExpenseRepositoryMock_SetItemClaims_Call {
+	_c.Call.Return(expense1, err)
+	return _c
+}
+
+func (_c *ExpenseRepositoryMock_SetItemClaims_Call) RunAndReturn(run func(ctx context.Context, input expense.ItemClaim, records map[uuid.UUID]activity.NewActivity) (expense.Expense, error)) *ExpenseRepositoryMock_SetItemClaims_Call {
 	_c.Call.Return(run)
 	return _c
 }

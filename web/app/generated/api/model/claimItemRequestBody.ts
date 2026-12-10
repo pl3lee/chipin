@@ -8,5 +8,6 @@
 export interface ClaimItemRequestBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
+  everyone?: boolean;
   person_id?: string;
 }

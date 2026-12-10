@@ -71,7 +71,10 @@ export default function AllExpensesRoute() {
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const me = successData(meQuery.data?.data)
   const categories = successData(categoriesQuery.data?.data)?.categories ?? []
-  const listFilters = expenseListFilters(filters)
+  const listFilters = {
+    ...expenseListFilters(filters),
+    prioritize_item_claims: true,
+  }
 
   const names = useMemo<ExpenseFilterNames>(() => {
     const people = new Map<string, string>()

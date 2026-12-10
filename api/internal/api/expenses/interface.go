@@ -22,4 +22,5 @@ type ExpenseService interface {
 	OpenReceipt(ctx context.Context, input expenseservice.OpenReceiptInput) (expenseservice.ReceiptFile, error)
 	DeleteReceipt(ctx context.Context, input expenseservice.DeleteReceiptInput) (domainexpense.Expense, error)
 	SetItemClaim(ctx context.Context, input expenseservice.ClaimItemInput) (domainexpense.Expense, error)
+	ConfirmItemClaims(ctx context.Context, input expenseservice.GetExpenseInput) error
 }

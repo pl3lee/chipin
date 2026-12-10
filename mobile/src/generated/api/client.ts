@@ -3142,6 +3142,96 @@ export function useGetV1ExpensesByExpenseIdHistory<TData = Awaited<ReturnType<ty
 
 
 /**
+ * @summary Post v1 expenses by expense ID item claims confirm
+ */
+export type postV1ExpensesByExpenseIdItemClaimsConfirmResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1ExpensesByExpenseIdItemClaimsConfirmResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type postV1ExpensesByExpenseIdItemClaimsConfirmResponseSuccess = (postV1ExpensesByExpenseIdItemClaimsConfirmResponse204) & {
+  headers: Headers;
+};
+export type postV1ExpensesByExpenseIdItemClaimsConfirmResponseError = (postV1ExpensesByExpenseIdItemClaimsConfirmResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1ExpensesByExpenseIdItemClaimsConfirmResponse = (postV1ExpensesByExpenseIdItemClaimsConfirmResponseSuccess | postV1ExpensesByExpenseIdItemClaimsConfirmResponseError)
+
+export const getPostV1ExpensesByExpenseIdItemClaimsConfirmUrl = (expenseId: string,) => {
+
+
+  
+
+  return `/v1/expenses/${expenseId}/item-claims/confirm`
+}
+
+export const postV1ExpensesByExpenseIdItemClaimsConfirm = async (expenseId: string, options?: RequestInit): Promise<postV1ExpensesByExpenseIdItemClaimsConfirmResponse> => {
+  
+  return customFetch<postV1ExpensesByExpenseIdItemClaimsConfirmResponse>(getPostV1ExpensesByExpenseIdItemClaimsConfirmUrl(expenseId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getPostV1ExpensesByExpenseIdItemClaimsConfirmMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemClaimsConfirm>>, TError,{expenseId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemClaimsConfirm>>, TError,{expenseId: string}, TContext> => {
+
+const mutationKey = ['postV1ExpensesByExpenseIdItemClaimsConfirm'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemClaimsConfirm>>, {expenseId: string}> = (props) => {
+          const {expenseId} = props ?? {};
+
+          return  postV1ExpensesByExpenseIdItemClaimsConfirm(expenseId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1ExpensesByExpenseIdItemClaimsConfirmMutationResult = NonNullable<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemClaimsConfirm>>>
+    
+    export type PostV1ExpensesByExpenseIdItemClaimsConfirmMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Post v1 expenses by expense ID item claims confirm
+ */
+export const usePostV1ExpensesByExpenseIdItemClaimsConfirm = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemClaimsConfirm>>, TError,{expenseId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1ExpensesByExpenseIdItemClaimsConfirm>>,
+        TError,
+        {expenseId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getPostV1ExpensesByExpenseIdItemClaimsConfirmMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
  * @summary Post v1 expenses by expense ID items by item ID claims
  */
 export type postV1ExpensesByExpenseIdItemsByItemIdClaimsResponse200 = {

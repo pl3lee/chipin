@@ -228,7 +228,7 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   muted "not involved" with no amount. The date is a muted "Nov 24" in the second line, not a
   boxed date stub. Payments: one line "You paid Alex Chen $120.00", muted icon. An itemized
   group expense with unclaimed lines adds a small accent pill "3 to claim" after the
-  description, so open bills stay visible until everyone has claimed.
+  description. Expenses that still need your confirmation float to the top of the expense list.
 
 ### Friend `/app/friends/:id`
 
@@ -265,11 +265,15 @@ Duplicate.
 line name, its amount in mono, and the people on it as small avatars, or a muted "Unclaimed".
 A claim does not move the rows under a thumb: the checklist sits above the shares, each row
 keeps one height whether it shows avatars or "Unclaimed", and the notice sits under the rows.
+For expenses collecting confirmations, **Done claiming** returns the expense to its normal
+position in your expense lists. You can confirm with zero items.
 - My own toggle on each row: a checkbox labelled "I had this" (web) / the whole row is the tap
   target with a check at the left (mobile, light haptic on toggle). It claims or unclaims the line
   for me at once, optimistically, and rolls back with a toast on failure.
 - "Claim for…" in a row's `⋯` menu (web) or on long-press (mobile, opens a people sheet) claims
   or unclaims for another member, such as a placeholder.
+- **Everyone** under **Claim for…** adds every current group member to that line. Each
+  person can uncheck the line afterwards to opt out.
 - Under the lines, while any line is unclaimed: "4 of 11 lines unclaimed · they count toward
   Sam until claimed" (Sam = the payer; "you" when I paid; "the payers" with several).
 - Under the lines, sticky on mobile: "Your share so far **$24.10** incl. tax and tip", my owed
@@ -306,11 +310,10 @@ common case and nothing else until asked.
 5. One row: date chips (**Today**, Yesterday, pick a date) and a **More** toggle. The picker chip
    reads "Pick a date" until a custom date is chosen, then it shows that date and takes the
    selected style. More reveals notes, receipt and repeat.
-6. **Itemized panel**: in a group expense a line may have no people; it then shows a muted
-   "Unclaimed" in place of the people chips, and the panel's footer reads "Unclaimed lines count
-   toward the payer until someone claims them." In a direct expense every line still needs people.
-   Editing keeps each line's `id` and its people, so saving the editor never drops a claim. The
-   editor blocks saving a repeating expense with unclaimed lines, with the API's sentence.
+6. **Itemized panel**: enter names and prices for a non-repeating group expense. New lines are
+   automatically unclaimed, and the saved expense shows **Unclaimed** until someone claims the
+   line. Direct and repeating expenses still require an assignee on each line. Editing opens the
+   panel automatically and retains each existing line's `id` and claims.
 7. Footer: **Save** (primary) and a text button "Save & add another" — "Save & new" on mobile, so
    it stays on one line at the largest text size. No shortcut hint text in
    the footer (the shortcut still works; it's listed in the `?` dialog).

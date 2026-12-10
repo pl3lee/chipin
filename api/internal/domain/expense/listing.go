@@ -10,9 +10,10 @@ import (
 // Cursor is the keyset position of the last row of a list page: expense date,
 // then creation time, then id, all descending.
 type Cursor struct {
-	Date      time.Time
-	CreatedAt time.Time
-	ID        uuid.UUID
+	Date              time.Time
+	CreatedAt         time.Time
+	ID                uuid.UUID
+	PendingItemClaims bool
 }
 
 // ListQuery is one filtered page of the expenses a person can see. Zero values
@@ -30,6 +31,7 @@ type ListQuery struct {
 	// IncludeConversionLegs returns every leg of a conversion instead of the
 	// one leg its lists show. The CSV export needs them all to round-trip.
 	IncludeConversionLegs bool
+	PrioritizeItemClaims  bool
 	Limit                 int
 	Cursor                *Cursor
 }
