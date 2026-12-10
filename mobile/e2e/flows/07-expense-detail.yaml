@@ -16,7 +16,7 @@ tags: [expenses]
       AMOUNT: "€17[.]16"
 - tapOn: "Taberna do Mar dinner(, .*)?"
 
-# The summary, payer, shares, itemized lines and notes of one expense.
+# The summary, payer, itemized lines, shares and notes of one expense.
 - extendedWaitUntil:
     visible: "Paid by"
     timeout: 20000
@@ -28,6 +28,30 @@ tags: [expenses]
       ROW: "person-line"
       NAME: "Alex Chen paid"
       VALUE: "€81[.]40"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "item-line"
+      NAME: "Bacalhau a bras"
+      VALUE: "€24[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "item-line"
+      NAME: "Arroz de marisco"
+      VALUE: "€32[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "item-line"
+      NAME: "Vinho verde"
+      VALUE: "€18[.]00"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "item-line"
+      NAME: "Tax, tip & fees"
+      VALUE: "€7[.]40"
 - runFlow:
     file: ../subflows/line.yaml
     env:
@@ -58,30 +82,6 @@ tags: [expenses]
       ROW: "person-line"
       NAME: "Jordan Blake"
       VALUE: "€3[.]96"
-- runFlow:
-    file: ../subflows/line.yaml
-    env:
-      ROW: "item-line"
-      NAME: "Bacalhau a bras"
-      VALUE: "€24[.]00"
-- runFlow:
-    file: ../subflows/line.yaml
-    env:
-      ROW: "item-line"
-      NAME: "Arroz de marisco"
-      VALUE: "€32[.]00"
-- runFlow:
-    file: ../subflows/line.yaml
-    env:
-      ROW: "item-line"
-      NAME: "Vinho verde"
-      VALUE: "€18[.]00"
-- runFlow:
-    file: ../subflows/line.yaml
-    env:
-      ROW: "item-line"
-      NAME: "Tax, tip & fees"
-      VALUE: "€7[.]40"
 - runFlow:
     file: ../subflows/down.yaml
     env:
