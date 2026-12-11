@@ -211,24 +211,76 @@ if [ "${#on_platform[@]}" -gt 0 ]; then
 	flows=("${on_platform[@]}")
 fi
 
-# CI spreads the flows over shards so no job carries the whole suite. Taking
-# every n-th file keeps the long flows apart instead of stacking them.
+# Measured CI seconds per flow, including the reset and setup that runs before
+# it.
+flow_seconds() {
+	case "$1" in
+	01-connect) printf '205' ;;
+	02-home) printf '102' ;;
+	03-groups) printf '197' ;;
+	04-group-balances) printf '103' ;;
+	05-group-settings) printf '390' ;;
+	06-expense-splits) printf '353' ;;
+	07-expense-detail) printf '183' ;;
+	08-expense-search) printf '275' ;;
+	09-currency-group) printf '169' ;;
+	10-currency-friend) printf '61' ;;
+	11-currency-fallback) printf '52' ;;
+	12-people) printf '165' ;;
+	13-join) printf '77' ;;
+	14-activity) printf '50' ;;
+	15-settings) printf '249' ;;
+	16-dark) printf '42' ;;
+	17-expense-receipt) printf '83' ;;
+	18-delete-account) printf '110' ;;
+	19-import) printf '126' ;;
+	20-activity-unread) printf '73' ;;
+	21-join-second-person) printf '108' ;;
+	22-expense-payers) printf '137' ;;
+	23-currency-no-rate) printf '155' ;;
+	24-group-members) printf '171' ;;
+	25-onboarding-android) printf '111' ;;
+	26-sign-in-methods) printf '50' ;;
+	27-approve-device) printf '82' ;;
+	28-group-share) printf '51' ;;
+	29-rate-hint) printf '66' ;;
+	30-item-claims) printf '133' ;;
+	*) printf '60' ;;
+	esac
+}
+
 if [ -n "${E2E_MOBILE_SHARD:-}" ]; then
 	shard="${E2E_MOBILE_SHARD%%/*}"
 	count="${E2E_MOBILE_SHARD##*/}"
 	sharded=()
-	index=0
-	for flow in "${flows[@]}"; do
-		if [ $(( index % count + 1 )) -eq "$shard" ]; then
-			sharded+=("$flow")
+	seconds=0
+	if [ "$PLATFORM" = android ]; then
+		packed=()
+		for flow in "${flows[@]}"; do
+			packed+=("$(flow_seconds "$(basename "$flow" .yaml)") $flow")
+		done
+		pack_shard "$shard" "$count" ${packed[@]+"${packed[@]}"}
+		seconds="$PACK_SECONDS"
+		if [ "${#PACK_ITEMS[@]}" -gt 0 ]; then
+			while IFS= read -r flow; do
+				sharded+=("$flow")
+			done < <(printf '%s\n' "${PACK_ITEMS[@]}" | sort)
 		fi
-		index=$(( index + 1 ))
-	done
+	else
+		# iOS runs on request only and has no measured flow times.
+		index=0
+		for flow in "${flows[@]}"; do
+			if [ $(( index % count + 1 )) -eq "$shard" ]; then
+				sharded+=("$flow")
+			fi
+			index=$(( index + 1 ))
+		done
+	fi
 	flows=()
 	if [ "${#sharded[@]}" -gt 0 ]; then
 		flows=("${sharded[@]}")
 	fi
-	log "shard ${shard} of ${count}: ${#flows[@]} flows"
+	log "shard ${shard} of ${count}: ${#flows[@]} flows, about ${seconds}s"
 fi
 
 # macOS runs bash 3.2, where an empty array trips set -u on expansion.
@@ -286,7 +338,7 @@ for flow in "${flows[@]}"; do
 	fi
 
 	if [ -f "$out/setup.env" ]; then
-		# shellcheck disable=SC1090
+		# shellcheck disable=SC1090,SC1091
 		source "$out/setup.env"
 	fi
 
@@ -312,6 +364,7 @@ for flow in "${flows[@]}"; do
 	fi
 
 	log "running $name"
+	# shellcheck disable=SC2016
 	if run_with_timeout "$FLOW_TIMEOUT" bash -c \
 		'set -o pipefail; "$@" 2>&1 | tee "$0"' \
 		"$out/maestro.log" "$MAESTRO" test "$flow" \

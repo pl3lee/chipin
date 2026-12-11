@@ -37,6 +37,22 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      - name: Cache the harness binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            e2e/.run/bin
+            e2e/.run/go-bin.stamp
+          key: e2e-bin-${{ runner.os }}-${{ hashFiles('api/**', 'e2e/fx-stub/**') }}
+
+      - name: Cache the web build
+        uses: actions/cache@v4
+        with:
+          path: |
+            web/build
+            web/build/.e2e-stamp
+          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'pnpm-lock.yaml', 'patches/**') }}
+
       - name: Start the stack
         run: e2e/up.sh
 
@@ -81,9 +97,14 @@ jobs:
           done
 
   web:
-    name: Web (Playwright)
+    name: Web (Playwright ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -111,6 +132,22 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
+      - name: Cache the harness binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            e2e/.run/bin
+            e2e/.run/go-bin.stamp
+          key: e2e-bin-${{ runner.os }}-${{ hashFiles('api/**', 'e2e/fx-stub/**') }}
+
+      - name: Cache the web build
+        uses: actions/cache@v4
+        with:
+          path: |
+            web/build
+            web/build/.e2e-stamp
+          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'pnpm-lock.yaml', 'patches/**') }}
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -120,8 +157,23 @@ jobs:
       - name: Start the stack
         run: e2e/up.sh
 
+      - name: List the specs of this shard
+        shell: bash
+        run: |
+          set -euo pipefail
+          specs="$(web/e2e/shard.sh ${{ matrix.shard }} ${{ strategy.job-total }})"
+          if [ -z "$specs" ]; then
+            echo "shard ${{ matrix.shard }} of ${{ strategy.job-total }} has no spec files" >&2
+            exit 1
+          fi
+          printf '%s\n' "$specs" | tee "$RUNNER_TEMP/shard-specs.txt"
+
       - name: Run the web suite
-        run: pnpm --filter web exec playwright test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t specs < "$RUNNER_TEMP/shard-specs.txt"
+          pnpm --filter web exec playwright test "${specs[@]}"
 
       - name: Stop the stack
         if: always()
@@ -132,7 +184,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           if-no-files-found: ignore
-          name: web-e2e-failure
+          name: web-e2e-failure-${{ matrix.shard }}
           path: |
             web/e2e/.output
             web/playwright-report

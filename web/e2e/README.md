@@ -22,6 +22,13 @@ Projects:
 
 Failures keep a trace and a screenshot in `web/e2e/.output`, and CI uploads them with the harness logs.
 
+CI runs the suite as four jobs with one stack each. `e2e/shard.sh <index> <total>` prints the spec
+files of one shard: it takes every `e2e/*.spec.ts`, weighs each by the measured seconds of its
+tests on both desktop projects and packs them longest first into the emptiest shard, so a spec
+added later runs in a shard without anyone editing the workflow. A file the table does not know
+weighs 20s. `playwright test --shard i/4` is not used because it hands a shard whole files:
+`expenses.spec.ts` alone is 219s, against 135s for each of the other three shards.
+
 ## How tests talk to the app
 
 - `support/app.ts`: open the app, wait for notifications, resolve seeded groups/expenses, dialog helpers.
