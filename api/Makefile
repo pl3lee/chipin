@@ -91,9 +91,9 @@ test-integration-db-up:
 		-e POSTGRES_PASSWORD=$(TEST_POSTGRES_PASSWORD) \
 		-p $(TEST_POSTGRES_PORT):5432 \
 		--tmpfs /var/lib/postgresql/data \
-		postgres:17 >/dev/null
+		postgres:17-alpine >/dev/null
 	@for i in $$(seq 1 30); do \
-		if docker exec $(TEST_DOCKER_POSTGRES_CONTAINER) pg_isready -U $(TEST_POSTGRES_USER) -d $(TEST_POSTGRES_DATABASE) >/dev/null 2>&1; then \
+		if docker exec $(TEST_DOCKER_POSTGRES_CONTAINER) pg_isready -h 127.0.0.1 -U $(TEST_POSTGRES_USER) -d $(TEST_POSTGRES_DATABASE) >/dev/null 2>&1; then \
 			exit 0; \
 		fi; \
 		sleep 1; \
