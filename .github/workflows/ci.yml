@@ -18,14 +18,16 @@ jobs:
         working-directory: ./api
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17-alpine
         env:
           POSTGRES_DB: chipin
           POSTGRES_USER: chipin
           POSTGRES_PASSWORD: chipin
         ports:
           - 55442:5432
+        # Every test clones the template database, so it belongs in memory.
         options: >-
+          --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -U chipin -d chipin"
           --health-interval 2s
           --health-timeout 5s
