@@ -7,10 +7,14 @@ import { ErrorNotice } from "@/components/error-notice"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { describeConnectFailure } from "@/lib/connect-form"
-import { decideInviteLink, parseInviteServerParams } from "@/lib/invite-server"
+import {
+  accessibleHome,
+  decideInviteLink,
+  parseInviteServerParams,
+} from "@/lib/invite-server"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
-import { keepPendingInvite } from "@/session/store"
+import { getSession, keepPendingInvite } from "@/session/store"
 import { useSession } from "@/session/use-session"
 
 export default function InviteServerScreen() {
@@ -37,7 +41,7 @@ export default function InviteServerScreen() {
 
   useEffect(() => {
     if (decision === null) {
-      router.replace("/")
+      router.replace(accessibleHome(getSession()))
       return
     }
     if (decision.kind === "open") {
@@ -46,7 +50,7 @@ export default function InviteServerScreen() {
     }
     if (decision.kind === "keep-invite") {
       keepPendingInvite(decision.token)
-      router.replace("/")
+      router.replace(accessibleHome(getSession()))
     }
   }, [decision, router])
 
@@ -65,7 +69,7 @@ export default function InviteServerScreen() {
       router.back()
       return
     }
-    router.replace("/")
+    router.replace(accessibleHome(getSession()))
   }
 
   const confirm = async () => {
@@ -76,7 +80,7 @@ export default function InviteServerScreen() {
     setBusy(true)
     try {
       await connectForInvite(decision.origin, decision.token)
-      router.replace("/")
+      router.replace(accessibleHome(getSession()))
     } catch (caught) {
       setError(describeConnectFailure(caught).message)
       setBusy(false)

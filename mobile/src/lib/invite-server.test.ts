@@ -7,6 +7,7 @@ import type {
   InviteServerTarget,
 } from "./invite-server"
 import {
+  accessibleHome,
   decideInviteLink,
   inviteLinkTarget,
   inviteServerHref,
@@ -172,6 +173,24 @@ describe("inviteLinkTarget", () => {
 describe("decideInviteLink", () => {
   it.each(decisionCases)("$name", ({ expected, session, target }) => {
     expect(decideInviteLink(target, session)).toEqual(expected)
+  })
+})
+
+describe("accessibleHome", () => {
+  it.each([
+    {
+      expected: "/connect",
+      name: "goes to the connect screen with no server",
+      session: noServer,
+    },
+    {
+      expected: "/sign-in",
+      name: "goes to the sign-in screen when signed out",
+      session: signedOut,
+    },
+    { expected: "/", name: "goes home when signed in", session: signedIn },
+  ])("$name", ({ expected, session }) => {
+    expect(accessibleHome(session)).toBe(expected)
   })
 })
 

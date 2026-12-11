@@ -102,6 +102,15 @@ export const parseInviteServerParams = (params: {
   }
 }
 
+export type AccessibleHome = "/" | "/connect" | "/sign-in"
+
+export const accessibleHome = (session: InviteLinkSession): AccessibleHome => {
+  if (session.origin === null) {
+    return "/connect"
+  }
+  return session.token === null ? "/sign-in" : "/"
+}
+
 export const decideInviteLink = (
   target: InviteServerTarget,
   session: InviteLinkSession
