@@ -52,13 +52,13 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-api-tests-${{ hashFiles('api/go.sum', 'api/go.mod') }}
+          key: go-${{ runner.os }}-api-tests-${{ matrix.shard }}-${{ hashFiles('api/go.sum', 'api/go.mod') }}
           restore-keys: |
-            go-${{ runner.os }}-api-tests-
+            go-${{ runner.os }}-api-tests-${{ matrix.shard }}-
 
       # Every package lands in exactly one shard. The heaviest go first, by the
       # number of databases their tests build, and are dealt out alternately.
-      - name: Pick the packages this shard runs
+      - name: Run the unit and integration tests
         run: |
           go list -f '{{.Dir}} {{.ImportPath}}' ./... |
             while read -r dir path; do
@@ -69,9 +69,7 @@ jobs:
             awk -v shard=${{ matrix.shard }} 'NR % 3 == shard % 3 { print $1 }' |
             paste -sd' ' - > "$RUNNER_TEMP/packages"
           echo "$(wc -w < "$RUNNER_TEMP/packages") packages" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Run the unit and integration tests
-        run: make test-integration-external TEST_PACKAGES="$(cat "$RUNNER_TEMP/packages")"
+          make test-integration-external TEST_PACKAGES="$(cat "$RUNNER_TEMP/packages")"
 
   api-lint:
     name: Lint api
