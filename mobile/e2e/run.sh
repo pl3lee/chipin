@@ -211,24 +211,91 @@ if [ "${#on_platform[@]}" -gt 0 ]; then
 	flows=("${on_platform[@]}")
 fi
 
-# CI spreads the flows over shards so no job carries the whole suite. Taking
-# every n-th file keeps the long flows apart instead of stacking them.
+# Wall time of each flow on the CI emulator, in seconds, measured on run
+# 48606375597 (2026-12-10) and counting the reset and setup that runs before it.
+# Round-robin over four shards spread these badly (1054s against 802s), so an
+# Android shard list is packed longest-first into the least loaded shard. iOS
+# has no measured numbers (it runs on request only) and keeps every n-th file.
+flow_seconds() {
+	case "$1" in
+	01-connect) printf '173' ;;
+	02-home) printf '102' ;;
+	03-groups) printf '165' ;;
+	04-group-balances) printf '133' ;;
+	05-group-settings) printf '320' ;;
+	06-expense-splits) printf '317' ;;
+	07-expense-detail) printf '139' ;;
+	08-expense-search) printf '211' ;;
+	09-currency-group) printf '157' ;;
+	10-currency-friend) printf '54' ;;
+	11-currency-fallback) printf '43' ;;
+	12-people) printf '165' ;;
+	13-join) printf '68' ;;
+	14-activity) printf '50' ;;
+	15-settings) printf '155' ;;
+	16-dark) printf '40' ;;
+	17-expense-receipt) printf '83' ;;
+	18-delete-account) printf '97' ;;
+	19-import) printf '122' ;;
+	20-activity-unread) printf '68' ;;
+	21-join-second-person) printf '94' ;;
+	22-expense-payers) printf '128' ;;
+	23-currency-no-rate) printf '128' ;;
+	24-group-members) printf '155' ;;
+	25-onboarding-android) printf '98' ;;
+	26-sign-in-methods) printf '50' ;;
+	27-approve-device) printf '73' ;;
+	28-group-share) printf '45' ;;
+	29-rate-hint) printf '61' ;;
+	30-item-claims) printf '133' ;;
+	*) printf '60' ;;
+	esac
+}
+
 if [ -n "${E2E_MOBILE_SHARD:-}" ]; then
 	shard="${E2E_MOBILE_SHARD%%/*}"
 	count="${E2E_MOBILE_SHARD##*/}"
 	sharded=()
-	index=0
-	for flow in "${flows[@]}"; do
-		if [ $(( index % count + 1 )) -eq "$shard" ]; then
-			sharded+=("$flow")
-		fi
-		index=$(( index + 1 ))
-	done
+	if [ "$PLATFORM" = android ]; then
+		packed=""
+		for flow in "${flows[@]}"; do
+			packed+="$(flow_seconds "$(basename "$flow" .yaml)") $flow"$'\n'
+		done
+		loads=()
+		for _ in $(seq 1 "$count"); do
+			loads+=(0)
+		done
+		while IFS=' ' read -r weight flow; do
+			[ -n "${flow:-}" ] || continue
+			best=1
+			for slot in $(seq 2 "$count"); do
+				if [ "${loads[$(( slot - 1 ))]}" -lt "${loads[$(( best - 1 ))]}" ]; then
+					best=$slot
+				fi
+			done
+			loads[$(( best - 1 ))]=$(( ${loads[$(( best - 1 ))]} + weight ))
+			if [ "$best" -eq "$shard" ]; then
+				sharded+=("$flow")
+			fi
+		done < <(printf '%s' "$packed" | sort -rn -k1,1 -k2,2)
+		seconds="${loads[$(( shard - 1 ))]}"
+	else
+		index=0
+		for flow in "${flows[@]}"; do
+			if [ $(( index % count + 1 )) -eq "$shard" ]; then
+				sharded+=("$flow")
+			fi
+			index=$(( index + 1 ))
+		done
+		seconds=0
+	fi
 	flows=()
 	if [ "${#sharded[@]}" -gt 0 ]; then
-		flows=("${sharded[@]}")
+		while IFS= read -r flow; do
+			flows+=("$flow")
+		done < <(printf '%s\n' "${sharded[@]}" | sort)
 	fi
-	log "shard ${shard} of ${count}: ${#flows[@]} flows"
+	log "shard ${shard} of ${count}: ${#flows[@]} flows, about ${seconds}s"
 fi
 
 # macOS runs bash 3.2, where an empty array trips set -u on expansion.

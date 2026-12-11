@@ -402,17 +402,17 @@ jobs:
           retention-days: 3
 
   test-android:
-    name: Android flows ${{ matrix.shard }}/4
+    name: Android flows ${{ matrix.shard }}/8
     needs: build-android
     if: ${{ !inputs.store_screenshots && !inputs.screen_tour }}
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
-      E2E_MOBILE_SHARD: ${{ matrix.shard }}/4
+      E2E_MOBILE_SHARD: ${{ matrix.shard }}/8
       E2E_MOBILE_FLOWS: ${{ inputs.flows }}
     steps:
       - uses: actions/checkout@v4
@@ -440,11 +440,21 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Start the stack
-        run: |
-          started=$(date +%s)
-          e2e/up.sh
-          echo "STACK_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
+      - name: Cache the harness binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            e2e/.run/bin
+            e2e/.run/go-bin.stamp
+          key: e2e-bin-${{ runner.os }}-${{ hashFiles('api/**') }}
+
+      - name: Cache the web build
+        uses: actions/cache@v4
+        with:
+          path: |
+            web/build
+            e2e/.run/web-build.stamp
+          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'pnpm-lock.yaml', 'patches/**') }}
 
       - name: Install Maestro
         run: |
@@ -464,36 +474,11 @@ jobs:
           name: android-apk
           path: ${{ runner.temp }}/apk
 
-      # The action runs each script line in its own shell, so the suite has to be
-      # one line whose exit code is the suite's.
-      - name: Run the flows on the emulator
-        timeout-minutes: 40
-        uses: reactivecircus/android-emulator-runner@v2.38.0
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7_pro
-          disk-size: 6G
-          ram-size: 4096
-          disable-animations: true
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: |
-            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
-            adb shell settings put secure immersive_mode_confirmations confirmed
-            adb shell input keyevent 3
-            adb install -r "$RUNNER_TEMP/apk/app-release.apk"
-            adb push mobile/e2e/fixtures/splitwise.csv /sdcard/Download/splitwise.csv
-            adb push mobile/e2e/fixtures/receipt.png /sdcard/Pictures/receipt.png
-            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/receipt.png
-            adb logcat -c
-            mobile/e2e/run.sh android
-
-      # adb blocks forever once the emulator-runner has torn the device down.
-      - name: Collect the device log
-        if: always()
-        timeout-minutes: 3
-        run: timeout 60 adb logcat -d > android-logcat.log || true
+      - name: Boot the emulator, start the stack and run the flows
+        timeout-minutes: 35
+        env:
+          E2E_ANDROID_APK: ${{ runner.temp }}/apk/app-release.apk
+        run: mobile/e2e/ci/android-flows.sh
 
       - name: Upload the failures
         if: failure() || cancelled()
@@ -504,7 +489,6 @@ jobs:
           path: |
             mobile/e2e/.run
             e2e/.run/logs
-            android-logcat.log
           if-no-files-found: ignore
 
       - name: Stop the stack

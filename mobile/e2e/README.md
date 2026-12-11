@@ -71,10 +71,20 @@ arrived, so it is a picture of the app rather than a test. Only a
 | The expense form's rate hint converts the amount into the group's currency | `29-rate-hint.yaml` | ✅ | ✅ |
 | Item claims: an unclaimed line, the checklist, claim for another member, the row pill | `30-item-claims.yaml` | ✅ | ✅ |
 
-On Android, CI builds a release APK for the emulator and runs the flows in four
-shards, so one slow flow does not hold the rest. Every flow runs under a
-hard timeout, and a run that passes its budget fails with its screenshots,
-hierarchies and logs uploaded.
+On Android, CI builds a release APK for the emulator and runs the flows in eight
+shards, so one slow flow does not hold the rest. A shard list is packed from the
+measured wall time of every flow (the table in `run.sh`), longest first into the
+emptiest shard, because taking every n-th file left one shard at 1054s and
+another at 802s. Every flow runs under a hard timeout, and a run that passes its
+budget fails with its screenshots, hierarchies and logs uploaded.
+
+`mobile/e2e/ci/android-flows.sh` is what a shard runs. It boots its emulator
+while `e2e/up.sh` starts the stack, installs the APK and the fixtures, runs the
+shard, and kills the emulator when the flows are done. It replaced
+`reactivecircus/android-emulator-runner`, which booted the device only after the
+stack was up and then waited about nine minutes for the emulator to exit; it
+also writes the device log to `mobile/e2e/.run/android-logcat.log` when a shard
+fails.
 
 The CI build bakes the harness origin in as the app's default server
 (`EXPO_PUBLIC_DEFAULT_SERVER_URL`), so a run starts on the connect screen with
@@ -185,7 +195,7 @@ The `fresh_native` input of the workflow compiles even when the key is known.
 
 ## Screen tour
 
-`screen_tour=true` replaces the four flow shards with five screenshot legs, one
+`screen_tour=true` replaces the flow shards with five screenshot legs, one
 per profile. Each leg starts its own emulator, clears the app's stored state, and
 walks every route the app has: the connect screen and all three onboarding
 steps of a fresh install, the five tabs, a group, an empty group, the expense
