@@ -216,7 +216,7 @@ func (r *PushRepositoryImpl) decidePendingRows(ctx context.Context, queries *sql
 		Preferences: preferences,
 		UnreadCount: unreadCount,
 		Rows:        pending,
-	})
+	}, now)
 	if !decision.Pushes() {
 		return domainpush.Push{}, false, markRows(ctx, queries, userID, activityIDs, "skipped")
 	}

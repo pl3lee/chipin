@@ -204,8 +204,15 @@ func TestPushRoutes_GetPreferencesNeedsASession(t *testing.T) {
 
 	handler := newPushHandler(t, agentOnly(t), pushapi.NewServiceMock(t))
 
-	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/me/notification-preferences", nil, nil, agentHeader())
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/me/notification-preferences", nil, &body, agentHeader())
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusForbidden,
+		Title:  "Forbidden",
+		Detail: "this needs a browser session, not an agent token",
+		Key:    sharedapi.ErrorKeySessionRequired,
+	}, body))
 }
 
 func TestPushRoutes_UpdatePreferences(t *testing.T) {

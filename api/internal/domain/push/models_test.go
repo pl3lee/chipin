@@ -291,6 +291,7 @@ func TestDecide(t *testing.T) {
 	secondActivityID := uuid.MustParse("019d37b7-0004-7aaa-8aaa-000000000002")
 	thirdActivityID := uuid.MustParse("019d37b7-0004-7aaa-8aaa-000000000003")
 	fourthActivityID := uuid.MustParse("019d37b7-0004-7aaa-8aaa-000000000004")
+	staleActivityID := uuid.MustParse("019d37b7-0004-7aaa-8aaa-000000000005")
 
 	tests := []struct {
 		name  string
@@ -512,6 +513,23 @@ func TestDecide(t *testing.T) {
 			},
 		},
 		{
+			name:  "a row older than an hour never pushes",
+			batch: batchOf(ago(pendingRow(domainactivity.KindExpenseCreated, involvedExpense()), domainpush.StaleAfter+time.Minute)),
+			want:  domainpush.Decision{Badge: 2},
+		},
+		{
+			name: "a stale row stays out of a combined push",
+			batch: batchOf(
+				withActivityID(ago(pendingRow(domainactivity.KindExpenseCreated, involvedExpense()), domainpush.StaleAfter+time.Minute), staleActivityID),
+				withActivityID(withChangedFields(pendingRow(domainactivity.KindExpenseUpdated, domainpush.ExpenseContext{
+					ID: expenseID, Description: "Dinner", TotalMinor: 6000, Currency: "USD", PaidMinor: minorPtr(3000), OwedMinor: minorPtr(6000),
+				}), "amount"), secondActivityID),
+			),
+			want: domainpush.Decision{
+				Title: "Flat", Body: "Sam Chen changed Dinner. Now you owe 30.00 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{secondActivityID},
+			},
+		},
+		{
 			name:  "every row skipping sends nothing",
 			batch: batchOf(pendingRow(domainactivity.KindGroupCreated, domainpush.ExpenseContext{})),
 			want:  domainpush.Decision{Badge: 2},
@@ -522,9 +540,21 @@ func TestDecide(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			require.Empty(t, cmp.Diff(test.want, domainpush.Decide(test.batch)))
+			require.Empty(t, cmp.Diff(test.want, domainpush.Decide(test.batch, now)))
 		})
 	}
+}
+
+func ago(row domainpush.PendingRow, age time.Duration) domainpush.PendingRow {
+	row.CreatedAt = now.Add(-age)
+
+	return row
+}
+
+func withActivityID(row domainpush.PendingRow, activityID uuid.UUID) domainpush.PendingRow {
+	row.ActivityID = activityID
+
+	return row
 }
 
 func batchOf(rows ...domainpush.PendingRow) domainpush.Batch {

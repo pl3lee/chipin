@@ -218,12 +218,17 @@ func Due(rows []PendingRow, now time.Time) bool {
 }
 
 // Decide turns one person's pending rows into the push they get, and names the
-// rows it pushes. Rows it does not push become skipped.
-func Decide(batch Batch) Decision {
+// rows it pushes. Rows it does not push become skipped, including rows older
+// than StaleAfter that the bounded sweep has not reached yet.
+func Decide(batch Batch, now time.Time) Decision {
 	decision := Decision{Badge: int(batch.UnreadCount)}
+	staleBefore := now.Add(-StaleAfter)
 
 	pushed := make([]PendingRow, 0, len(batch.Rows))
 	for _, row := range batch.Rows {
+		if row.CreatedAt.Before(staleBefore) {
+			continue
+		}
 		if Pushes(row, batch.UserID, batch.Preferences) {
 			pushed = append(pushed, row)
 		}
