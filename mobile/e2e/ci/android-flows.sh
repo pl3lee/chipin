@@ -39,6 +39,11 @@ EMULATOR_LOG="$LOG_DIR/android-emulator.log"
 
 export ANDROID_SERIAL="emulator-$EMULATOR_PORT"
 export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
+# The SDK tools write the AVD under ANDROID_USER_HOME when it is set, which is
+# not a directory the emulator searches; create_avd moves the search to
+# wherever the AVD landed.
+ANDROID_AVD_HOME="${E2E_ANDROID_AVD_HOME:-${ANDROID_AVD_HOME:-${HOME}/.android/avd}}"
+export ANDROID_AVD_HOME
 
 emulator_pid=""
 
@@ -65,10 +70,20 @@ install_sdk() {
 }
 
 create_avd() {
+	local dir
 	log "creating the $AVD_NAME AVD"
+	mkdir -p "$ANDROID_AVD_HOME"
 	echo no | "$AVDMANAGER" create avd --force --name "$AVD_NAME" \
 		--package "$SYSTEM_IMAGE" --device "$DEVICE_PROFILE" >>"$BOOT_LOG" 2>&1 ||
 		fail_with_log "creating the AVD failed" "$BOOT_LOG"
+	for dir in "$ANDROID_AVD_HOME" "${ANDROID_USER_HOME:-$HOME/.android}/avd" \
+		"${ANDROID_SDK_HOME:-$HOME/.android}/avd" "$HOME/.android/avd"; do
+		if [ -f "$dir/$AVD_NAME.ini" ]; then
+			export ANDROID_AVD_HOME="$dir"
+			return 0
+		fi
+	done
+	fail_with_log "the AVD is not in a directory the emulator searches" "$BOOT_LOG"
 }
 
 start_emulator() {
