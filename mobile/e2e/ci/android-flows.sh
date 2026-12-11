@@ -11,10 +11,19 @@ ROOT_DIR="$(cd "$SUITE_DIR/../.." && pwd)"
 source "$ROOT_DIR/e2e/lib.sh"
 
 SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+
+tool() {
+	if [ -x "$SDK_ROOT/$1" ]; then
+		printf '%s' "$SDK_ROOT/$1"
+	else
+		command -v "${1##*/}" || true
+	fi
+}
+
 EMULATOR="$SDK_ROOT/emulator/emulator"
-ADB="$SDK_ROOT/platform-tools/adb"
-SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-AVDMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/avdmanager"
+ADB="$(tool platform-tools/adb)"
+SDKMANAGER="$(tool cmdline-tools/latest/bin/sdkmanager)"
+AVDMANAGER="$(tool cmdline-tools/latest/bin/avdmanager)"
 
 AVD_NAME="${E2E_ANDROID_AVD:-chipin-e2e}"
 SYSTEM_IMAGE="${E2E_ANDROID_SYSTEM_IMAGE:-system-images;android-36;google_apis;x86_64}"
@@ -42,17 +51,18 @@ fail_with_log() {
 	exit 1
 }
 
-install_system_image() {
+# The ubuntu runner image ships no emulator, and its sdkmanager installs one
+# into $SDK_ROOT, so this runs before anything reads $EMULATOR or $ADB.
+install_sdk() {
 	local relative="${SYSTEM_IMAGE#system-images;}"
 	relative="${relative//;/\/}"
-	if [ -d "$SDK_ROOT/system-images/$relative" ]; then
+	if [ -d "$SDK_ROOT/system-images/$relative" ] && [ -x "$EMULATOR" ] && [ -n "$ADB" ]; then
 		return 0
 	fi
-	log "installing $SYSTEM_IMAGE"
+	log "installing the emulator and $SYSTEM_IMAGE"
 	yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-	"$SDKMANAGER" --install "$SYSTEM_IMAGE" \
-		"platform-tools" "emulator" "platforms;android-36" >"$BOOT_LOG" 2>&1 ||
-		fail_with_log "installing the system image failed" "$BOOT_LOG"
+	"$SDKMANAGER" --install "$SYSTEM_IMAGE" "platform-tools" "emulator" >"$BOOT_LOG" 2>&1 ||
+		fail_with_log "installing the emulator and the system image failed" "$BOOT_LOG"
 }
 
 create_avd() {
@@ -76,7 +86,7 @@ start_emulator() {
 }
 
 boot_emulator() {
-	install_system_image
+	install_sdk
 	create_avd
 	start_emulator
 }
@@ -136,8 +146,8 @@ stop_emulator() {
 }
 
 main() {
-	if [ ! -x "$EMULATOR" ]; then
-		log "no emulator at $EMULATOR"
+	if [ -z "$SDKMANAGER" ] || [ -z "$AVDMANAGER" ]; then
+		log "no Android command line tools under $SDK_ROOT"
 		exit 1
 	fi
 	if [ ! -f "$APK" ]; then
@@ -153,6 +163,7 @@ main() {
 	if ! wait "$booting"; then
 		fail_with_log "the emulator did not start" "$EMULATOR_LOG"
 	fi
+	ADB="${ADB:-$SDK_ROOT/platform-tools/adb}"
 	wait_for_boot
 	prepare_device
 
