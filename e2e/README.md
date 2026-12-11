@@ -223,9 +223,9 @@ change. It has five jobs:
 - `Harness (ubuntu-latest)` and `Harness (macos-15)` install Go from `api/go.mod`, pnpm and Node 22,
   run `e2e/up.sh`, curl discovery, `/v1/me`, `/v1/balances` and the FX rates through the web port,
   and always run `e2e/down.sh`.
-- `Web (Playwright 1/4)` to `4/4` split the web suite into four runner jobs by measured spec time
-  (see [`../web/e2e/README.md`](../web/e2e/README.md)), each with its own stack, and upload the
-  traces, the report and the harness logs when their shard fails.
+- `Web (Playwright 1/4)` to `4/4` split the web suite into four runner jobs, each taking the specs
+  `web/e2e/shard.sh` assigns it (see [`../web/e2e/README.md`](../web/e2e/README.md)) and its own
+  stack, and upload the traces, the report and the harness logs when their shard fails.
 
 Every one of those jobs restores `e2e/.run/bin` and `web/build` from a cache keyed on the sources
 those outputs were built from, so a job that finds them builds nothing.

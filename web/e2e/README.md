@@ -22,12 +22,12 @@ Projects:
 
 Failures keep a trace and a screenshot in `web/e2e/.output`, and CI uploads them with the harness logs.
 
-CI runs the suite as four jobs that each take a list of spec files in every project, one stack each.
-The lists in `.github/workflows/e2e.yml` come from the wall time of every spec on both desktop
-projects in run 48572350088 (`expenses.spec.ts` alone takes 202s), packed longest-first. A
-`--shard i/4` of the same suite spread them 135s, 92s, 311s and 111s instead, because a shard
-gets whole files. On the four jobs run 48725145276 measured 3.8m, 2.3m, 2.1m and 2.2m of tests;
-rebalance the lists when a spec's time changes a lot.
+CI runs the suite as four jobs with one stack each. `e2e/shard.sh <index> <total>` prints the spec
+files of one shard: it takes every `e2e/*.spec.ts`, weighs each by the measured seconds of its
+tests on both desktop projects and packs them longest first into the emptiest shard, so a spec
+added later runs in a shard without anyone editing the workflow. A file the table does not know
+weighs 20s. `playwright test --shard i/4` is not used because it hands a shard whole files:
+`expenses.spec.ts` alone is 219s, against 135s for each of the other three shards.
 
 ## How tests talk to the app
 

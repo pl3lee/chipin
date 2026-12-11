@@ -97,30 +97,14 @@ jobs:
           done
 
   web:
-    name: Web (Playwright ${{ matrix.shard }}/4)
+    name: Web (Playwright ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: 1
-            specs: e2e/expenses.spec.ts
-          - shard: 2
-            specs: >-
-              e2e/groups.spec.ts e2e/payments.spec.ts e2e/delete-account.spec.ts
-              e2e/agents.spec.ts e2e/settings.spec.ts e2e/search.spec.ts
-              e2e/rate-hint.spec.ts e2e/invited.spec.ts
-          - shard: 3
-            specs: >-
-              e2e/item-claims.spec.ts e2e/shell.spec.ts e2e/onboarding.spec.ts
-              e2e/sign-in-methods.spec.ts e2e/home.spec.ts e2e/review-sign-in.spec.ts
-              e2e/mobile.spec.ts
-          - shard: 4
-            specs: >-
-              e2e/conversions.spec.ts e2e/friends.spec.ts e2e/group-settings.spec.ts
-              e2e/item-claim-confirmation.spec.ts e2e/activity.spec.ts
-              e2e/legal.spec.ts e2e/join.spec.ts
+        shard: [1, 2, 3, 4]
+
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -174,7 +158,7 @@ jobs:
         run: e2e/up.sh
 
       - name: Run the web suite
-        run: pnpm --filter web exec playwright test ${{ matrix.specs }}
+        run: pnpm --filter web exec playwright test $(web/e2e/shard.sh ${{ matrix.shard }} ${{ strategy.job-total }})
 
       - name: Stop the stack
         if: always()
