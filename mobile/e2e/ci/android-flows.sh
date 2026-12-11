@@ -39,7 +39,6 @@ EMULATOR_LOG="$LOG_DIR/android-emulator.log"
 
 export ANDROID_SERIAL="emulator-$EMULATOR_PORT"
 export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
-AVD_HOME="${ANDROID_AVD_HOME:-${HOME}/.android/avd}"
 
 emulator_pid=""
 
@@ -70,14 +69,11 @@ create_avd() {
 	echo no | "$AVDMANAGER" create avd --force --name "$AVD_NAME" \
 		--package "$SYSTEM_IMAGE" --device "$DEVICE_PROFILE" >>"$BOOT_LOG" 2>&1 ||
 		fail_with_log "creating the AVD failed" "$BOOT_LOG"
-	printf 'hw.cpu.ncore=2\nhw.ramSize=4096\ndisk.dataPartition.size=6G\n' \
-		>>"$AVD_HOME/$AVD_NAME.avd/config.ini" ||
-		fail_with_log "writing the AVD config failed" "$AVD_HOME/$AVD_NAME.avd/config.ini"
 }
 
 start_emulator() {
 	log "booting the $AVD_NAME emulator on port $EMULATOR_PORT"
-	"$EMULATOR" -avd "$AVD_NAME" -port "$EMULATOR_PORT" \
+	"$EMULATOR" -avd "$AVD_NAME" -port "$EMULATOR_PORT" -cores 2 -memory 4096 \
 		-no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim \
 		-camera-back none -camera-front none -no-metrics \
 		>"$EMULATOR_LOG" 2>&1 &
@@ -92,7 +88,12 @@ boot_emulator() {
 }
 
 wait_for_boot() {
-	local deadline=$(( $(date +%s) + BOOT_TIMEOUT )) booted
+	local deadline=$(( $(date +%s) + BOOT_TIMEOUT )) booted pid
+	pid="$(cat "$RUN_DIR/emulator.pid" 2>/dev/null || true)"
+	sleep 5
+	if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+		fail_with_log "the emulator exited before it booted" "$EMULATOR_LOG"
+	fi
 	"$ADB" -s "$ANDROID_SERIAL" wait-for-device >>"$BOOT_LOG" 2>&1 || true
 	while :; do
 		booted="$("$ADB" -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
