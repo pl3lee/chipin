@@ -135,6 +135,7 @@ build_binaries() {
 	fi
 
 	log "building the API, the seed, the review command, goose and the fake FX server"
+	rm -f "$stamp"
 	(
 		cd "$ROOT_DIR/api"
 		go build -o "$BIN_DIR/api" ./cmd/api &&
@@ -269,7 +270,7 @@ web_sources_hash() {
 }
 
 start_web() {
-	local stamp="$RUN_DIR/web-build.stamp" hash
+	local stamp="$ROOT_DIR/web/build/.e2e-stamp" hash
 	if [ ! -d "$ROOT_DIR/node_modules/.pnpm" ]; then
 		log "installing JavaScript dependencies"
 		( cd "$ROOT_DIR" && pnpm install --frozen-lockfile ) > "$LOG_DIR/pnpm-install.log" 2>&1 ||
@@ -281,6 +282,7 @@ start_web() {
 		log "reusing the web build from these sources"
 	else
 		log "building the web app"
+		rm -f "$stamp"
 		( cd "$ROOT_DIR" && pnpm --filter web build ) > "$LOG_DIR/web-build.log" 2>&1 ||
 			fail_with_log "building the web app failed" "$LOG_DIR/web-build.log"
 		printf '%s\n' "$hash" > "$stamp"

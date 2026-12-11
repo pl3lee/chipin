@@ -76,7 +76,9 @@ shards, so one slow flow does not hold the rest. A shard is packed from the
 measured wall time of every flow (the table in `run.sh`), longest first into the
 emptiest shard, so 05-group-settings and 06-expense-splits never share one. Every
 flow runs under a hard timeout, and a run that passes its budget fails with its
-screenshots, hierarchies and logs uploaded.
+screenshots, hierarchies and logs uploaded. The shard times come from a warm APK
+cache: the cache key includes the workflow file, so the first run after an edit
+to it rebuilds the APK, about twelve minutes before a flow starts.
 
 `mobile/e2e/ci/android-flows.sh` is what a shard runs. It boots its emulator
 while `e2e/up.sh` starts the stack, installs the APK and the fixtures, runs the

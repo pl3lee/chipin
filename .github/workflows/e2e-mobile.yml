@@ -446,14 +446,14 @@ jobs:
           path: |
             e2e/.run/bin
             e2e/.run/go-bin.stamp
-          key: e2e-bin-${{ runner.os }}-${{ hashFiles('api/**') }}
+          key: e2e-bin-${{ runner.os }}-${{ hashFiles('api/**', 'e2e/fx-stub/**') }}
 
       - name: Cache the web build
         uses: actions/cache@v4
         with:
           path: |
             web/build
-            e2e/.run/web-build.stamp
+            web/build/.e2e-stamp
           key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'pnpm-lock.yaml', 'patches/**') }}
 
       - name: Install Maestro

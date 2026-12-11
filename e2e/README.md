@@ -26,9 +26,9 @@ and Redis from Homebrew instead.
 | web app | `react-router build` + `react-router-serve`, bound to `0.0.0.0` | same |
 
 `up.sh` builds the API, the seed command, the review command, the goose migrations binary and the
-FX stub into `e2e/.run/bin` and writes `e2e/.run/go-bin.stamp`, a hash of the Go sources and the
-toolchain. A later run of the same sources reuses those binaries instead of building them again;
-CI caches the directory by that hash. The API runs its migrations with that goose binary and then
+FX stub into `e2e/.run/bin` and writes `e2e/.run/go-bin.stamp`, a hash of the Go sources of the
+API and the FX stub plus the toolchain. A later run of the same sources reuses those binaries
+instead of building them again; CI caches the directory by that hash. The API runs its migrations with that goose binary and then
 seeds with the `cmd/seed` binary and `-reset`. It then starts the API with a review account, so
 the App Review sign-in is on: `up.sh`
 makes a bcrypt hash of `E2E_REVIEW_PASSWORD` with `review-account hash`, runs
@@ -46,8 +46,10 @@ e2e/.run/logs/          api.log, api-invited.log, web.log, fx.log, build.log, mi
                         web-build.log, ...
 ```
 
-The web app's production build is stamped the same way in `e2e/.run/web-build.stamp`, over `web/**`,
+The web app's production build is stamped the same way in `web/build/.e2e-stamp`, over `web/**`,
 the lockfile, the patches and the Node version, so `up.sh` builds it only when one of those changed.
+The stamp lives inside the build it describes, so a run directory that shares `web/build` cannot
+reuse a build it did not make.
 
 `e2e/down.sh` stops the processes by PID and removes its two Docker containers on Linux, with their anonymous volumes. The container names end in their port, so two stacks with different ports can run on one machine. It does
 not delete the logs or the build output. Nothing else in Docker is touched, and the script never
@@ -218,7 +220,7 @@ net. Drop the fallback and TWD stays raw while `converted` is null on the total 
 
 `.github/workflows/e2e.yml` runs after a merge to `main`, and on any branch by hand with
 `workflow_dispatch`; pull requests do not run it, so a merge is the first time the suite sees a
-change. It has five jobs:
+change. It has six jobs:
 
 - `Harness (ubuntu-latest)` and `Harness (macos-15)` install Go from `api/go.mod`, pnpm and Node 22,
   run `e2e/up.sh`, curl discovery, `/v1/me`, `/v1/balances` and the FX rates through the web port,
@@ -227,8 +229,9 @@ change. It has five jobs:
   `web/e2e/shard.sh` assigns it (see [`../web/e2e/README.md`](../web/e2e/README.md)) and its own
   stack, and upload the traces, the report and the harness logs when their shard fails.
 
-Every one of those jobs restores `e2e/.run/bin` and `web/build` from a cache keyed on the sources
-those outputs were built from, so a job that finds them builds nothing.
+Every one of those jobs restores `e2e/.run/bin`, keyed on `api/**` and `e2e/fx-stub/**`, and
+`web/build` with its stamp, keyed on `web/**`, the lockfile and `patches/**`, so a job that finds
+them builds nothing.
 
 ## Writing a suite
 
