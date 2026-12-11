@@ -37,6 +37,22 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      - name: Cache the harness binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            e2e/.run/bin
+            e2e/.run/go-bin.stamp
+          key: e2e-bin-${{ runner.os }}-${{ hashFiles('api/**') }}
+
+      - name: Cache the web build
+        uses: actions/cache@v4
+        with:
+          path: |
+            web/build
+            e2e/.run/web-build.stamp
+          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'pnpm-lock.yaml', 'patches/**') }}
+
       - name: Start the stack
         run: e2e/up.sh
 
@@ -81,9 +97,30 @@ jobs:
           done
 
   web:
-    name: Web (Playwright)
+    name: Web (Playwright ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            specs: e2e/expenses.spec.ts
+          - shard: 2
+            specs: >-
+              e2e/groups.spec.ts e2e/payments.spec.ts e2e/delete-account.spec.ts
+              e2e/agents.spec.ts e2e/settings.spec.ts e2e/search.spec.ts
+              e2e/rate-hint.spec.ts e2e/invited.spec.ts
+          - shard: 3
+            specs: >-
+              e2e/item-claims.spec.ts e2e/shell.spec.ts e2e/onboarding.spec.ts
+              e2e/sign-in-methods.spec.ts e2e/home.spec.ts e2e/review-sign-in.spec.ts
+              e2e/mobile.spec.ts
+          - shard: 4
+            specs: >-
+              e2e/conversions.spec.ts e2e/friends.spec.ts e2e/group-settings.spec.ts
+              e2e/item-claim-confirmation.spec.ts e2e/activity.spec.ts
+              e2e/legal.spec.ts e2e/join.spec.ts
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -111,6 +148,22 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
+      - name: Cache the harness binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            e2e/.run/bin
+            e2e/.run/go-bin.stamp
+          key: e2e-bin-${{ runner.os }}-${{ hashFiles('api/**') }}
+
+      - name: Cache the web build
+        uses: actions/cache@v4
+        with:
+          path: |
+            web/build
+            e2e/.run/web-build.stamp
+          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'pnpm-lock.yaml', 'patches/**') }}
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -121,7 +174,7 @@ jobs:
         run: e2e/up.sh
 
       - name: Run the web suite
-        run: pnpm --filter web exec playwright test
+        run: pnpm --filter web exec playwright test ${{ matrix.specs }}
 
       - name: Stop the stack
         if: always()
@@ -132,7 +185,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           if-no-files-found: ignore
-          name: web-e2e-failure
+          name: web-e2e-failure-${{ matrix.shard }}
           path: |
             web/e2e/.output
             web/playwright-report

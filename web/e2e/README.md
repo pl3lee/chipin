@@ -22,6 +22,13 @@ Projects:
 
 Failures keep a trace and a screenshot in `web/e2e/.output`, and CI uploads them with the harness logs.
 
+CI runs the suite as four `--project`-wide jobs that each take a list of spec files, one stack
+each. The lists in `.github/workflows/e2e.yml` come from the wall time of every spec on both
+desktop projects in run 48572350088: `expenses.spec.ts` alone takes 202s, so it has a job to
+itself and the other 22 files are packed longest-first into the other three (148s, 150s and
+149s). Running `playwright test --shard i/4` instead spread them 135s, 92s, 311s and 111s,
+because a shard gets whole files. Rebalance the lists when a spec's time changes a lot.
+
 ## How tests talk to the app
 
 - `support/app.ts`: open the app, wait for notifications, resolve seeded groups/expenses, dialog helpers.
