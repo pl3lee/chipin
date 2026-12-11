@@ -19,6 +19,7 @@ import (
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	clientdocumentgateway "github.com/pl3lee/chipin/api/internal/gateway/clientdocument"
+	expopushgateway "github.com/pl3lee/chipin/api/internal/gateway/expopush"
 	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
 	posthoggateway "github.com/pl3lee/chipin/api/internal/gateway/posthog"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
@@ -37,6 +38,7 @@ import (
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	oauthrepo "github.com/pl3lee/chipin/api/internal/repository/oauth"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
+	pushrepo "github.com/pl3lee/chipin/api/internal/repository/push"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	sessionrepo "github.com/pl3lee/chipin/api/internal/repository/session"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
@@ -51,6 +53,7 @@ import (
 	insightsservice "github.com/pl3lee/chipin/api/internal/service/insights"
 	oauthservice "github.com/pl3lee/chipin/api/internal/service/oauth"
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
+	pushservice "github.com/pl3lee/chipin/api/internal/service/push"
 	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 	"github.com/redis/go-redis/extra/redisotel/v9"
@@ -231,11 +234,21 @@ func run(ctx context.Context, cfg config.Config) error {
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, fxGateway)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
+	pushService := pushservice.NewPushService(
+		pushrepo.NewPushRepository(queries, transactor),
+		expopushgateway.NewGateway(expopushgateway.Config{
+			URL:         cfg.ExpoPushURL,
+			AccessToken: cfg.ExpoAccessToken,
+		}),
+	)
 	exchangeService := csvexchangeservice.NewExchangeService(expenseRepository, groupService)
 	workerCtx, stopWorkers := context.WithCancel(ctx)
 	defer stopWorkers()
 	go recurringService.Run(workerCtx)
 	go accountService.Run(workerCtx)
+	if cfg.PushNotifications {
+		go pushService.Run(workerCtx)
+	}
 
 	handler := api.New(cfg, api.Dependencies{
 		AuthService:         authSvc,
@@ -254,6 +267,7 @@ func run(ctx context.Context, cfg config.Config) error {
 		PaymentService:      expenseService,
 		ConversionService:   conversionService,
 		RecurringService:    recurringService,
+		PushService:         pushService,
 		CSVService:          exchangeService,
 		ReviewSignInService: reviewSignIn,
 		SignInMethodService: signInMethodService,

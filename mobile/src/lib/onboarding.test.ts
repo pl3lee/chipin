@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
+import type { OnboardingDone, OnboardingMe } from "./onboarding"
 import {
   aboutNext,
   aboutPrefill,
@@ -9,6 +10,7 @@ import {
   completionPending,
   completionSent,
   firstRunAction,
+  inFirstRun,
   introNext,
   introSkip,
   inviteReached,
@@ -140,6 +142,48 @@ describe("shouldShowFlow", () => {
         "https://chipin.example"
       )
     ).toBe(false)
+  })
+})
+
+describe("inFirstRun", () => {
+  const cases: readonly {
+    expected: boolean
+    label: string
+    me: OnboardingMe | null
+    recorded: OnboardingDone | null
+  }[] = [
+    {
+      expected: true,
+      label: "the person is not loaded",
+      me: null,
+      recorded: null,
+    },
+    {
+      expected: true,
+      label: "the server still asks",
+      me: person(),
+      recorded: null,
+    },
+    {
+      expected: true,
+      label: "the completion is not confirmed",
+      me: person({ needs_onboarding: false }),
+      recorded: done(),
+    },
+    {
+      expected: false,
+      label: "the flow is finished",
+      me: person({ needs_onboarding: false }),
+      recorded: null,
+    },
+  ]
+
+  it.each(cases)("answers $label with $expected", ({
+    expected,
+    me,
+    recorded,
+  }) => {
+    expect(inFirstRun(me, recorded)).toBe(expected)
   })
 })
 

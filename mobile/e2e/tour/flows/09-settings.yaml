@@ -76,3 +76,10 @@ name: Tour - every settings subpage
     timeout: 45000
 - waitForAnimationToEnd
 - takeScreenshot: 41-settings-delete-account
+
+- openLink: "chipin://settings/notifications"
+- extendedWaitUntil:
+    visible: "When someone comments on an expense you're in[.]"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 42-settings-notifications

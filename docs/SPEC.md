@@ -680,6 +680,91 @@ subject_person: Person | null }, my_effect_minor, created_at, read }`.
 - `GET /v1/activity/unread-count` → `{ count }`.
 - `POST /v1/activity/read` `{ activity_ids?: [] }` (omitted = all) → 204.
 
+### Push notifications
+
+A push notification is a short message about one or more activities, sent to a person's phones.
+Only the mobile app registers for pushes; web has none (see "Platform differences" in
+`mobile/README.md`). Every endpoint below needs a session: an OAuth access token gets 403
+`session_required`.
+
+- `PUT /v1/me/push-devices` `{ token, platform }` → 204. `token` is an Expo push token
+  (`ExponentPushToken[…]` or `ExpoPushToken[…]`, at most 200 characters); `platform` is `ios` or
+  `android`. Anything else gets 422. The call is an upsert keyed by token: a token registered by
+  another person moves to the caller, because one phone belongs to whoever is signed in on it.
+- `DELETE /v1/me/push-devices?token=` → 204, also when the caller has no such token. The app calls
+  it before it signs out or deletes the account.
+- `GET /v1/me/notification-preferences` → `{ expenses, payments, comments }`, three booleans,
+  each true until the person turns it off.
+- `PATCH /v1/me/notification-preferences` `{ expenses?, payments?, comments? }` → the full
+  preferences.
+
+Deleting an account deletes its devices.
+
+**Which activities push.** When an activity is recorded, each recipient except the actor gets a
+pending push (`activity_recipients.push_state = 'pending'`); rows recorded before this feature
+have `'none'` and never push. A dispatcher decides each pending row when it sends, with the
+recipient's preferences and the expense as it is at that moment. "Involved" means the recipient
+is a payer or has a share row on the expense; "my effect" is paid − owed on that expense, in the
+expense's currency.
+
+| Kind | Pushes to | Preference |
+| --- | --- | --- |
+| `expense_created` | involved recipients | `expenses` |
+| `expense_updated` | involved recipients, only when `changed_fields` has `amount`, `currency`, `payers` or `split` | `expenses` |
+| `expense_deleted` | recipients who were involved | `expenses` |
+| `member_added` | the added person only (`subject_person_id`) | `expenses` |
+| `payment_recorded` | the payment's payer and receiver | `payments` |
+| `reminder_sent` | the reminded person | `payments` |
+| `comment_added` | involved recipients | `comments` |
+
+Every other kind, and every row that fails its condition, whose preference is off, or that the
+recipient already read in the feed before it was sent, becomes `'skipped'`. A person removed from an expense by an edit is not involved afterwards, so the edit
+stays in their feed only.
+
+**Batching.** The dispatcher runs every 5 seconds. It sends a person's pending rows when the
+newest is at least 20 seconds old or the oldest at least 2 minutes old, so a burst of entries
+becomes one push. Each person is decided in a transaction of their own, under a per-person
+advisory lock, so two API processes never split or repeat one person's batch; that transaction
+marks each row `'sent'` or `'skipped'`. A row that cannot be read is skipped, and one person's
+failure does not stop the others. A push that the provider refuses is not retried, and a failed
+request does not stop the requests after it.
+
+**Text.** Amounts are `money.FormatDecimal` and the ISO code, such as `24.50 USD`. `<actor>` is
+the actor's current name, followed by ` (via agent)` when the activity has `via_agent`. Effects:
+"you owe X" when my effect is negative, "you get back X" when positive, capitalised when it
+starts a sentence. With a zero effect the effect sentence is dropped: `Alex added Dinner.`,
+`Alex changed Dinner.` A cut comment keeps its first 119 characters (runes) and adds "…", so
+it is 120 in all.
+
+| Kind | Title | Body |
+| --- | --- | --- |
+| `expense_created` | group name, or "ChipIn" without a group | `<actor> added <description>. <Effect>.` |
+| `expense_updated` | same | `<actor> changed <description>. Now <effect>.` (`Now` omitted with no effect) |
+| `expense_deleted` | same | `<actor> deleted <description> (<total>).` |
+| `member_added` | group name | `<actor> added you to <group>.` |
+| `payment_recorded` to the receiver | same | `<payer> paid you <total>.` |
+| `payment_recorded` to the payer | same | `<actor> recorded your <total> payment to <receiver>.` |
+| `reminder_sent` | "ChipIn" | `<actor> reminded you to settle up.` |
+| `comment_added` | description | `<actor>: <comment, cut to 120 characters with "…">` |
+
+When the actor is the payer, the payer gets no push, because the actor never does. When two or
+more rows push together, one push goes out instead: title "ChipIn", body "`<n>` updates from
+`<first actor>`" when one actor made them all, else "`<n>` updates from `<first actor>` and
+`<k>` others" ("and 1 other" when `k` is 1). Every push carries `badge`, the recipient's unread count after the batch, and
+`data.path`, the app route to open: `/expense/<expense_id>` for expense, payment and comment kinds,
+`/group/<group_id>` for `member_added`, `/friend/<actor_id>` for `reminder_sent`, `/activity` for
+a combined push.
+
+**Delivery.** The server posts to Expo's push service (`EXPO_PUSH_URL`, default
+`https://exp.host/--/api/v2/push/send`), at most 100 messages a request, each with
+`sound: "default"` so iOS does not deliver it silently and `channelId: "default"`, the Android
+channel the app creates, with
+`Authorization: Bearer <EXPO_ACCESS_TOKEN>` when that is set. A ticket with the error
+`DeviceNotRegistered` deletes that token. `PUSH_NOTIFICATIONS=off` stops the dispatcher; pending
+rows then stay pending and are skipped as stale (older than 1 hour) when it starts again. A
+self-hosted server sends to the same Expo project as the official one, since Expo holds the
+app's APNs key.
+
 ### Import and export
 
 - `GET /v1/export/expenses.csv?group_id` → CSV with header

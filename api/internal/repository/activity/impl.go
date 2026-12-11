@@ -69,14 +69,17 @@ func (r *ActivityRepositoryImpl) RecordTx(ctx context.Context, queries *sqlc.Que
 
 	for _, recipientID := range recipients {
 		readAt := pgtype.Timestamptz{}
+		pushState := pushStatePending
 		if recipientID == input.ActorUserID {
 			readAt = pgtypeTimestamptz(input.CreatedAt)
+			pushState = pushStateNone
 		}
 
 		if err := queries.AddActivityRecipient(ctx, sqlc.AddActivityRecipientParams{
 			ActivityID: pgtypeUUID(input.ID),
 			UserID:     pgtypeUUID(recipientID),
 			ReadAt:     readAt,
+			PushState:  pushState,
 		}); err != nil {
 			return domainactivity.Activity{}, fmt.Errorf("add activity recipient: %w", err)
 		}

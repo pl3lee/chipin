@@ -99,6 +99,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       "expo-router",
       "expo-apple-authentication",
+      "expo-notifications",
       [
         "expo-image-picker",
         {

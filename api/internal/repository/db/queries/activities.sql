@@ -26,9 +26,11 @@ RETURNING id, actor_user_id, via_agent, kind, group_id, expense_id, payload, cre
 INSERT INTO activity_recipients (
     activity_id,
     user_id,
-    read_at
+    read_at,
+    push_state
 ) VALUES (
     $1,
     $2,
-    $3
+    $3,
+    $4
 );

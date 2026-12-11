@@ -136,6 +136,48 @@ func TestActivityRepositoryRecord(t *testing.T) {
 	}, recipients))
 }
 
+func TestActivityRepositoryRecordLeavesAPendingPushForEveryOtherRecipient(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repository, _, pool, fixtures := newActivityTest(t)
+	activityID := uuid.MustParse("019d37b8-9004-7aaa-8aaa-000000000009")
+
+	_, err := repository.Record(ctx, domainactivity.NewActivity{
+		ID:          activityID,
+		ActorUserID: fixtures.actor,
+		Kind:        domainactivity.KindExpenseCreated,
+		GroupID:     fixtures.groupID,
+		ExpenseID:   fixtures.expenseID,
+		Recipients:  []uuid.UUID{fixtures.payer, fixtures.participant},
+		CreatedAt:   fixtures.now,
+	})
+	require.NoError(t, err)
+
+	type pushRow struct {
+		UserID    uuid.UUID
+		PushState string
+	}
+	rows, err := pool.Query(ctx, "SELECT user_id, push_state FROM activity_recipients WHERE activity_id = $1 ORDER BY user_id", activityID)
+	require.NoError(t, err)
+	defer rows.Close()
+
+	var pushStates []pushRow
+	for rows.Next() {
+		var userID pgtype.UUID
+		var pushState string
+		require.NoError(t, rows.Scan(&userID, &pushState))
+		pushStates = append(pushStates, pushRow{UserID: uuid.UUID(userID.Bytes), PushState: pushState})
+	}
+	require.NoError(t, rows.Err())
+
+	require.Empty(t, cmp.Diff([]pushRow{
+		{UserID: fixtures.actor, PushState: "none"},
+		{UserID: fixtures.payer, PushState: "pending"},
+		{UserID: fixtures.participant, PushState: "pending"},
+	}, pushStates))
+}
+
 func TestActivityRepositoryRecordTxRollsBackWithTheCaller(t *testing.T) {
 	t.Parallel()
 

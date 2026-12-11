@@ -37,6 +37,7 @@ import { DEFAULT_CURRENCY } from "@/lib/money"
 import { shortName } from "@/lib/person"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { askPushPermission } from "@/notifications/push-devices"
 import { useStackedRows } from "@/theme/layout"
 import { useTheme } from "@/theme/use-theme"
 
@@ -96,7 +97,8 @@ export default function FriendScreen() {
       await queryClient.invalidateQueries()
       Alert.alert(
         "Reminder sent",
-        `${body.person.name} will see it in their activity.`
+        `${body.person.name} will see it in their activity.`,
+        [{ onPress: () => void askPushPermission(), text: "OK" }]
       )
     } catch (caught) {
       Alert.alert("Could not send the reminder", describeError(caught))

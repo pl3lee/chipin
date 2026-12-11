@@ -148,6 +148,10 @@ WHERE id = ANY(sqlc.arg(group_ids)::uuid[]);
 DELETE FROM recurring_schedules
 WHERE created_by_user_id = sqlc.arg(user_id)::uuid;
 
+-- name: DeletePushDevicesForUser :exec
+DELETE FROM push_devices
+WHERE user_id = sqlc.arg(user_id)::uuid;
+
 -- name: DeleteActivityRecipientsForUser :exec
 DELETE FROM activity_recipients
 WHERE user_id = sqlc.arg(user_id)::uuid;

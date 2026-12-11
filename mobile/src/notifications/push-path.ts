@@ -1,0 +1,22 @@
+const ACTIVITY_HREF = "/(tabs)/activity"
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const ROUTE_PATTERN = /^\/(expense|friend|group)\/([^/]+)$/
+
+export const pushHref = (path: unknown): string | null => {
+  if (typeof path !== "string") {
+    return null
+  }
+  if (path === "/activity") {
+    return ACTIVITY_HREF
+  }
+
+  const match = ROUTE_PATTERN.exec(path)
+  const kind = match?.[1]
+  const id = match?.[2]
+  if (kind === undefined || id === undefined || !UUID_PATTERN.test(id)) {
+    return null
+  }
+
+  return `/${kind}/${id}`
+}

@@ -70,6 +70,7 @@ arrived, so it is a picture of the app rather than a test. Only a
 | The group menu's share invite link opens the share sheet | `28-group-share.yaml` | ✅ | ✅ |
 | The expense form's rate hint converts the amount into the group's currency | `29-rate-hint.yaml` | ✅ | ✅ |
 | Item claims: an unclaimed line, the checklist, claim for another member, the row pill | `30-item-claims.yaml` | ✅ | ✅ |
+| Notifications: the three switches and their rules, a preference saved and put back | `31-notifications.yaml` | ✅ | ✅ |
 
 On Android, CI builds a release APK for the emulator and runs the flows in eight
 shards, so one slow flow does not hold the rest. A shard is packed from the
@@ -139,7 +140,8 @@ The `fresh_native` input of the workflow compiles even when the key is known.
 ### Not covered, and why
 
 - **Push notifications** are not sent by the harness: there is no APNs/FCM
-  provider, so the notification path has nothing to assert.
+  provider, so the notification path has nothing to assert. `31-notifications.yaml`
+  covers the settings screen around them: the three switches and a saved preference.
 - **Camera receipt capture** (`Camera` beside `Photos`) has no purpose in a
   headless runner: the emulator's virtual camera has no scene. The photo
   picker path stands in for it.

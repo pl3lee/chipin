@@ -16,6 +16,11 @@ export const parseBuildKind = (value: unknown): BuildKind => {
   return "development"
 }
 
+// EAS issues one project id per Expo project; the app needs it to ask for a
+// push token, and a build made without it has none.
+export const parseProjectId = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() !== "" ? value.trim() : null
+
 // The default server is an origin the build ships with. An empty or malformed
 // value means the build has none, and the connect screen asks for an address.
 export const parseDefaultServerUrl = (value: unknown): string | null => {

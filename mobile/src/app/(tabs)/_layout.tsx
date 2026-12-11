@@ -1,5 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
+import * as Notifications from "expo-notifications"
 import { Tabs } from "expo-router/js-tabs"
+import { useEffect } from "react"
 import { Platform, useWindowDimensions } from "react-native"
 
 import { AppText } from "@/components/text"
@@ -16,7 +18,15 @@ export default function TabsLayout() {
   const unreadQuery = useGetV1ActivityUnreadCount({
     query: { refetchInterval: 60_000, refetchOnWindowFocus: true },
   })
-  const unread = successData(unreadQuery.data?.data)?.count ?? 0
+  const unreadCount = successData(unreadQuery.data?.data)?.count
+  const unread = unreadCount ?? 0
+
+  useEffect(() => {
+    if (unreadCount === undefined) {
+      return
+    }
+    Notifications.setBadgeCountAsync(unreadCount).catch(() => undefined)
+  }, [unreadCount])
 
   return (
     <Tabs

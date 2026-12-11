@@ -1,0 +1,233 @@
+import { useFocusEffect, useRouter } from "expo-router"
+import { useCallback, useEffect, useState } from "react"
+import { AppState, Linking, Switch, View } from "react-native"
+
+import { Button } from "@/components/button"
+import { ErrorNotice } from "@/components/error-notice"
+import { ScreenHeader } from "@/components/header"
+import { Notice } from "@/components/notice"
+import { Screen } from "@/components/screen"
+import { SettingsGroup, SettingsRowSkeleton } from "@/components/settings/rows"
+import { SkeletonBlock } from "@/components/skeleton"
+import { AppText } from "@/components/text"
+import {
+  useGetV1MeNotificationPreferences,
+  usePatchV1MeNotificationPreferences,
+} from "@/generated/api/client"
+import type {
+  NotificationPreferencesBody,
+  UpdatePreferencesRequestBody,
+} from "@/generated/api/model"
+import { successData } from "@/lib/api-response"
+import { describeError } from "@/lib/errors"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import {
+  askPushPermission,
+  type PushPermissionState,
+  readPushPermission,
+} from "@/notifications/push-devices"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
+
+type PreferenceKey = "comments" | "expenses" | "payments"
+
+const PREFERENCE_ROWS: readonly {
+  detail: string
+  key: PreferenceKey
+  label: string
+}[] = [
+  {
+    detail:
+      "When an expense you're in is added, changed or deleted, or you're added to a group.",
+    key: "expenses",
+    label: "Expenses",
+  },
+  {
+    detail: "When someone pays you or reminds you to settle up.",
+    key: "payments",
+    label: "Payments and reminders",
+  },
+  {
+    detail: "When someone comments on an expense you're in.",
+    key: "comments",
+    label: "Comments",
+  },
+]
+
+const SKELETON_ROWS = [0, 1, 2] as const
+
+function PreferenceRow({
+  detail,
+  disabled,
+  label,
+  onChange,
+  testID,
+  value,
+}: {
+  detail: string
+  disabled: boolean
+  label: string
+  onChange: (value: boolean) => void
+  testID: string
+  value: boolean
+}) {
+  const { colors } = useTheme()
+
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        backgroundColor: colors.card,
+        flexDirection: "row",
+        gap: 12,
+        minHeight: 56,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+      }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="body">{label}</AppText>
+        <AppText tone="muted" variant="caption">
+          {detail}
+        </AppText>
+      </View>
+      <Switch
+        accessibilityLabel={label}
+        disabled={disabled}
+        ios_backgroundColor={colors.cardAlt}
+        onValueChange={onChange}
+        testID={testID}
+        thumbColor={value ? colors.accent : colors.card}
+        trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
+        value={value}
+      />
+    </View>
+  )
+}
+
+export default function NotificationsScreen() {
+  const router = useRouter()
+  const subscribed = useScreenSubscribed()
+  const preferencesQuery = useGetV1MeNotificationPreferences({
+    query: { subscribed },
+  })
+  const savePreferences = usePatchV1MeNotificationPreferences()
+  const [draft, setDraft] = useState<NotificationPreferencesBody | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [permission, setPermission] = useState<PushPermissionState>("granted")
+
+  const preferences = draft ?? successData(preferencesQuery.data?.data)
+
+  useFocusEffect(
+    useCallback(() => {
+      void readPushPermission().then(setPermission)
+    }, [])
+  )
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "active") {
+        void readPushPermission().then(setPermission)
+      }
+    })
+
+    return () => {
+      subscription.remove()
+    }
+  }, [])
+
+  const goBack = () => {
+    if (router.canGoBack()) {
+      router.back()
+      return
+    }
+    router.replace("/(tabs)/settings")
+  }
+
+  const toggle = async (key: PreferenceKey, value: boolean) => {
+    if (preferences === null) {
+      return
+    }
+    const previous = preferences
+    setMessage(null)
+    setDraft({ ...previous, [key]: value })
+
+    const patch: UpdatePreferencesRequestBody = { [key]: value }
+    try {
+      const response = await savePreferences.mutateAsync({ data: patch })
+      setDraft(successData(response.data) ?? { ...previous, [key]: value })
+    } catch (caught) {
+      setDraft(previous)
+      setMessage(describeError(caught))
+    }
+  }
+
+  const ask = async () => {
+    setPermission(await askPushPermission())
+  }
+
+  return (
+    <Screen>
+      <ScreenHeader onBack={goBack} title="Notifications" />
+
+      {permission !== "granted" ? (
+        <View style={{ gap: 10 }}>
+          <AppText variant="small">Notifications are off for ChipIn.</AppText>
+          <Button
+            label={
+              permission === "undetermined"
+                ? "Turn on notifications"
+                : "Open Settings"
+            }
+            onPress={() => {
+              if (permission === "undetermined") {
+                void ask()
+                return
+              }
+              void Linking.openSettings()
+            }}
+            variant="secondary"
+          />
+        </View>
+      ) : null}
+
+      {message ? <Notice message={message} tone="error" /> : null}
+
+      {preferencesQuery.isLoading && !preferences ? (
+        <SettingsGroup>
+          {SKELETON_ROWS.map((row) => (
+            <SettingsRowSkeleton
+              key={`preference-skeleton-${row}`}
+              trailing={
+                <SkeletonBlock height={22} radius={radii.control} width={40} />
+              }
+            />
+          ))}
+        </SettingsGroup>
+      ) : null}
+
+      {!preferencesQuery.isLoading && preferencesQuery.error && !preferences ? (
+        <ErrorNotice
+          message={describeError(preferencesQuery.error)}
+          onRetry={() => void preferencesQuery.refetch()}
+        />
+      ) : null}
+
+      {preferences ? (
+        <SettingsGroup>
+          {PREFERENCE_ROWS.map((row) => (
+            <PreferenceRow
+              detail={row.detail}
+              disabled={savePreferences.isPending}
+              key={row.key}
+              label={row.label}
+              onChange={(value) => void toggle(row.key, value)}
+              testID={`notification-switch-${row.key}`}
+              value={preferences[row.key]}
+            />
+          ))}
+        </SettingsGroup>
+      ) : null}
+    </Screen>
+  )
+}

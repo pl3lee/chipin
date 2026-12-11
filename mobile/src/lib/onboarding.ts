@@ -48,6 +48,12 @@ export const onboardingDoneFor = (
   done.personId === me.id &&
   done.origin === origin
 
+/** Answers whether this person is still inside the first-run flow. */
+export const inFirstRun = (
+  me: OnboardingMe | null,
+  done: OnboardingDone | null
+): boolean => me === null || needsOnboarding(me) || done !== null
+
 /** Answers whether this person still has to see the first-run flow. */
 export const shouldShowFlow = (
   me: OnboardingMe | null,

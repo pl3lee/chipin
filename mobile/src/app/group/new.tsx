@@ -36,6 +36,7 @@ import { DEFAULT_GROUP_KIND, type GroupKind } from "@/lib/group-kind"
 import { DEFAULT_CURRENCY } from "@/lib/money"
 import { displayName } from "@/lib/person"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { askPushPermission } from "@/notifications/push-devices"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -200,6 +201,7 @@ export default function NewGroupScreen() {
 
       void queryClient.invalidateQueries()
       router.replace(`/group/${created.id}`)
+      void askPushPermission()
     } catch (error) {
       setFormError(groupErrorMessage(error))
     } finally {

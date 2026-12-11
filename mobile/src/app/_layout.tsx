@@ -16,6 +16,7 @@ import { startQueryEnvironment } from "@/api/query-environment"
 import "@/lib/build-commit"
 import { FirstRunGate } from "@/components/onboarding/first-run-gate"
 import { LoadingScreen } from "@/components/skeleton"
+import { PushNotifications } from "@/notifications/push-provider"
 import { SessionProvider } from "@/session/provider"
 import { useSession } from "@/session/use-session"
 import { useTheme } from "@/theme/use-theme"
@@ -76,6 +77,7 @@ function RootNavigator() {
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Analytics />
       <FirstRunGate />
+      <PushNotifications />
       {session.phase === "loading" ? (
         <LoadingScreen />
       ) : (
@@ -141,6 +143,7 @@ function RootNavigator() {
             <Stack.Screen name="settings/import-export" />
             <Stack.Screen name="settings/agents" />
             <Stack.Screen name="settings/sign-in-methods" />
+            <Stack.Screen name="settings/notifications" />
             <Stack.Screen name="settings/delete-account" />
           </Stack.Protected>
         </Stack>

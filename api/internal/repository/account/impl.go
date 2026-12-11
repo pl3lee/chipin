@@ -24,9 +24,9 @@ func NewAccountRepository(queries *sqlc.Queries, transactor repositorydb.Transac
 }
 
 // DeleteAccount removes the person's private groups, keys, agent connections,
-// recurring schedules and activity read state, then turns the person row into a
-// deleted person. It runs in one transaction: either every record the deletion
-// touches goes, or none does.
+// recurring schedules, push devices and activity read state, then turns the
+// person row into a deleted person. It runs in one transaction: either every
+// record the deletion touches goes, or none does.
 //
 // Shared records stay: expenses, splits, payments, comments, conversions,
 // friendships, group memberships, activity and receipts on those expenses keep
@@ -98,6 +98,9 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 
 		if err := queries.DeleteActivityRecipientsForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("delete activity read state: %w", err)
+		}
+		if err := queries.DeletePushDevicesForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
+			return fmt.Errorf("delete push devices: %w", err)
 		}
 		if err := queries.DeleteOAuthGrantsForUser(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("delete agent connections: %w", err)

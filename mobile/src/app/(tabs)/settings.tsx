@@ -124,6 +124,11 @@ export default function SettingsScreen() {
           onPress={() => router.push("/settings/sign-in-methods")}
         />
         <SettingsRow
+          accessibilityHint="Chooses what this phone is told about"
+          label="Notifications"
+          onPress={() => router.push("/settings/notifications")}
+        />
+        <SettingsRow
           accessibilityHint="Plays the introduction again"
           detail="The tour you saw on your first run"
           label="Show introduction"

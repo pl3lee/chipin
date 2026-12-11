@@ -127,6 +127,29 @@ func TestDeleteMeRoutes_Integration_StopsSessionsAndAgentTokens(t *testing.T) {
 	}, agentError))
 }
 
+func TestDeleteMeRoutes_Integration_DeletesThePushDevices(t *testing.T) {
+	t.Parallel()
+
+	server := apitest.NewServer(t)
+	client := server.NewAuthenticatedClient(t, "push-devices@example.com", "Pushing User")
+
+	resp := client.RequestJSON(t, http.MethodPut, "/v1/me/push-devices", map[string]string{
+		"token":    "ExpoPushToken[integration]",
+		"platform": "ios",
+	}, nil)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	var devices int
+	require.NoError(t, server.Pool().QueryRow(t.Context(), "SELECT count(*) FROM push_devices WHERE user_id = $1::uuid", client.UserID).Scan(&devices))
+	require.Equal(t, 1, devices)
+
+	resp = client.RequestJSON(t, http.MethodDelete, "/v1/me", map[string]string{"confirm": "DELETE"}, nil)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	require.NoError(t, server.Pool().QueryRow(t.Context(), "SELECT count(*) FROM push_devices WHERE user_id = $1::uuid", client.UserID).Scan(&devices))
+	require.Zero(t, devices)
+}
+
 func TestDeleteMeRoutes_Integration_DeletesAPrivateGroup(t *testing.T) {
 	t.Parallel()
 

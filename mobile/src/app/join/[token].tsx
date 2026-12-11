@@ -26,9 +26,10 @@ import type { Person } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
-import { inviteReached } from "@/lib/onboarding"
+import { inFirstRun, inviteReached } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { askPushPermission } from "@/notifications/push-devices"
 import { clearPendingInvite } from "@/session/store"
 import { useSession } from "@/session/use-session"
 import { radii } from "@/theme/tokens"
@@ -179,6 +180,7 @@ export default function JoinTokenScreen() {
   const claimable = invite?.claimable ?? []
   const myGroups = successData(groupsQuery.data?.data)?.groups ?? []
   const me = successData(meQuery.data?.data)
+  const firstRun = inFirstRun(me, session.onboardingDone)
   const alreadyMember = group
     ? myGroups.some((entry) => entry.id === group.id)
     : false
@@ -200,6 +202,9 @@ export default function JoinTokenScreen() {
 
       void queryClient.invalidateQueries()
       router.replace(`/group/${response.data.id}`)
+      if (!firstRun) {
+        void askPushPermission()
+      }
     } catch (joinError) {
       setError(groupErrorMessage(joinError))
     } finally {
