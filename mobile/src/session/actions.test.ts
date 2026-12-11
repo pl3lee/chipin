@@ -158,17 +158,20 @@ describe("connectForInvite", () => {
     expect(store.getSession().pendingInvite).toBe("abc123")
   })
 
-  it("checks and adopts the origin of the address it is given", async () => {
+  it("changes nothing when the target cannot be discovered", async () => {
     const { store } = await loadActions()
     const session = await startSession(store)
     checkServer.mockResolvedValue(passingCheck)
+    discoverServer.mockRejectedValue(new Error("Network request failed"))
 
-    await session.connectForInvite(
-      "https://other.example.com/join/abc123",
-      "abc123"
-    )
+    await expect(
+      session.connectForInvite(targetOrigin, "abc123")
+    ).rejects.toThrow("Network request failed")
 
-    expect(checkServer).toHaveBeenCalledWith(targetOrigin, { official: false })
-    expect(store.getSession().origin).toBe(targetOrigin)
+    expect(removePushDevice).not.toHaveBeenCalled()
+    expect(requestLogout).not.toHaveBeenCalled()
+    expect(store.getSession().origin).toBe(currentOrigin)
+    expect(store.getSession().token).toBe("session-token")
+    expect(store.getSession().pendingInvite).toBeNull()
   })
 })

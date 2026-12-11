@@ -92,6 +92,7 @@ export const firstRunAction = (input: {
 }): FirstRunAction => {
   if (
     isAuthScreen(input.pathname) ||
+    input.pathname.startsWith("/invite-server") ||
     input.pathname.startsWith("/onboarding")
   ) {
     return { kind: "none" }

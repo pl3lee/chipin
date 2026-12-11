@@ -36,8 +36,6 @@ case "$PLATFORM" in
 	ios) SERVER_URL="http://127.0.0.1:${E2E_WEB_PORT}" ;;
 esac
 
-# An invite link carries the origin of the server it belongs to in a query
-# parameter, so the flows get it already encoded.
 SERVER_URL_ENCODED="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$SERVER_URL")"
 
 DEVICE_ARGS=()

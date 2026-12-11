@@ -85,7 +85,6 @@ test.describe("join", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Join Lisbon trip" })
     ).toBeVisible()
-    await expect(page.getByText("Have the ChipIn app?")).toHaveCount(0)
 
     const iphone = await browser.newContext({
       ...devices["iPhone 13"],
@@ -104,6 +103,8 @@ test.describe("join", () => {
       phone.locator('meta[name="apple-itunes-app"]')
     ).toHaveAttribute("content", "app-id=6842276306")
     await iphone.close()
+
+    await expect(page.getByText("Have the ChipIn app?")).toHaveCount(0)
   })
 
   test("explains an invalid invite link", async ({ browser }) => {

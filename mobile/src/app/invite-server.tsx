@@ -7,7 +7,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { describeConnectFailure } from "@/lib/connect-form"
-import { decideInviteLink } from "@/lib/invite-server"
+import { decideInviteLink, parseInviteServerParams } from "@/lib/invite-server"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
 import { keepPendingInvite } from "@/session/store"
@@ -18,40 +18,43 @@ export default function InviteServerScreen() {
   const { connectForInvite } = useSessionActions()
   const router = useRouter()
   const params = useLocalSearchParams<{ origin?: string; token?: string }>()
+  const [decision] = useState(() => {
+    const target = parseInviteServerParams(params)
+    return target === null
+      ? null
+      : decideInviteLink(target, {
+          origin: session.origin,
+          token: session.token,
+        })
+  })
+  const [signedInHost] = useState(() =>
+    session.origin !== null && session.token !== null
+      ? serverHost(session.origin)
+      : null
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const decision = decideInviteLink(
-    {
-      origin: typeof params.origin === "string" ? params.origin : "",
-      token: typeof params.token === "string" ? params.token : "",
-    },
-    { origin: session.origin, token: session.token }
-  )
-  const kind = decision.kind
-  const passToken = decision.kind === "confirm" ? null : decision.token
-
   useEffect(() => {
-    if (passToken === null) {
+    if (decision === null) {
+      router.replace("/")
       return
     }
-    if (kind === "open") {
-      router.replace(`/join/${passToken}`)
+    if (decision.kind === "open") {
+      router.replace(`/join/${decision.token}`)
       return
     }
-    keepPendingInvite(passToken)
-    router.replace("/")
-  }, [kind, passToken, router])
+    if (decision.kind === "keep-invite") {
+      keepPendingInvite(decision.token)
+      router.replace("/")
+    }
+  }, [decision, router])
 
-  if (decision.kind !== "confirm") {
+  if (decision === null || decision.kind !== "confirm") {
     return <Screen>{null}</Screen>
   }
 
   const host = serverHost(decision.origin)
-  const signedInHost =
-    session.origin !== null && session.token !== null
-      ? serverHost(session.origin)
-      : null
   const body =
     signedInHost === null
       ? `This invite is for a group on ${host}. You will sign in there.`

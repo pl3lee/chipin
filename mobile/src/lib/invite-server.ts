@@ -1,4 +1,4 @@
-import { inviteTokenFromUrl } from "./group-invite"
+import { inviteToken, inviteTokenFromUrl } from "./group-invite"
 import { normalizeServerUrl } from "./server-url"
 
 export type InviteLinkSession = {
@@ -45,9 +45,11 @@ const joinLink = ({ base, hash, params }: LinkParts): string => {
 
 const sameOrigin = (current: string, target: string): boolean => {
   try {
-    return normalizeServerUrl(current).origin === target
+    return (
+      normalizeServerUrl(current).origin === normalizeServerUrl(target).origin
+    )
   } catch {
-    return current === target
+    return false
   }
 }
 
@@ -76,8 +78,30 @@ export const inviteLinkTarget = (path: string): InviteLinkTarget => {
   }
 }
 
-// A target this device already uses needs no confirmation: the link opens the
-// join screen when signed in, and keeps its invite for sign-in when signed out.
+export const inviteServerHref = (target: InviteServerTarget): string =>
+  `/invite-server?origin=${encodeURIComponent(target.origin)}&token=${encodeURIComponent(target.token)}`
+
+export const parseInviteServerParams = (params: {
+  origin?: string | string[]
+  token?: string | string[]
+}): InviteServerTarget | null => {
+  const { origin, token } = params
+  if (typeof origin !== "string" || typeof token !== "string") {
+    return null
+  }
+
+  const invite = inviteToken(token)
+  if (invite === null) {
+    return null
+  }
+
+  try {
+    return { origin: normalizeServerUrl(origin).origin, token: invite }
+  } catch {
+    return null
+  }
+}
+
 export const decideInviteLink = (
   target: InviteServerTarget,
   session: InviteLinkSession

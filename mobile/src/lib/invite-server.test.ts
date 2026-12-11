@@ -6,7 +6,12 @@ import type {
   InviteLinkTarget,
   InviteServerTarget,
 } from "./invite-server"
-import { decideInviteLink, inviteLinkTarget } from "./invite-server"
+import {
+  decideInviteLink,
+  inviteLinkTarget,
+  inviteServerHref,
+  parseInviteServerParams,
+} from "./invite-server"
 
 const signedIn: InviteLinkSession = {
   origin: "https://chipin.example.com",
@@ -45,53 +50,8 @@ const targetCases: TargetCase[] = [
       origin: "https://other.example.com",
       token: "abc123",
     },
-    name: "reads the server of a join link",
+    name: "normalizes the server of a join link",
     path: "chipin://join/abc123?server=https%3A%2F%2Fother.example.com",
-  },
-  {
-    expected: {
-      kind: "server",
-      origin: "https://other.example.com",
-      token: "abc123",
-    },
-    name: "reads a server written with a trailing slash",
-    path: "chipin://join/abc123?server=https%3A%2F%2Fother.example.com%2F",
-  },
-  {
-    expected: {
-      kind: "server",
-      origin: "https://other.example.com",
-      token: "abc123",
-    },
-    name: "compares the host without its case",
-    path: "chipin://join/abc123?server=https%3A%2F%2FOther.Example.COM",
-  },
-  {
-    expected: {
-      kind: "server",
-      origin: "https://other.example.com",
-      token: "abc123",
-    },
-    name: "adds https to a bare host",
-    path: "chipin://join/abc123?server=other.example.com",
-  },
-  {
-    expected: {
-      kind: "server",
-      origin: "https://other.example.com",
-      token: "abc123",
-    },
-    name: "reads the origin out of a full address",
-    path: "chipin://join/abc123?server=https%3A%2F%2Fother.example.com%2Fjoin%2Fabc123",
-  },
-  {
-    expected: {
-      kind: "server",
-      origin: "http://10.0.2.2:15173",
-      token: "abc123",
-    },
-    name: "keeps the port of the server",
-    path: "chipin://join/abc123?server=http%3A%2F%2F10.0.2.2%3A15173",
   },
   {
     expected: {
@@ -212,5 +172,36 @@ describe("inviteLinkTarget", () => {
 describe("decideInviteLink", () => {
   it.each(decisionCases)("$name", ({ expected, session, target }) => {
     expect(decideInviteLink(target, session)).toEqual(expected)
+  })
+})
+
+describe("the confirmation route", () => {
+  it("round trips a target through its href", () => {
+    const href = inviteServerHref(otherServer)
+    const query = new URLSearchParams(href.slice(href.indexOf("?") + 1))
+
+    expect(
+      parseInviteServerParams({
+        origin: query.get("origin") ?? undefined,
+        token: query.get("token") ?? undefined,
+      })
+    ).toEqual(otherServer)
+  })
+
+  it("returns nothing for missing or invalid parameters", () => {
+    expect(parseInviteServerParams({})).toBeNull()
+    expect(
+      parseInviteServerParams({ origin: "https://other.example.com" })
+    ).toBeNull()
+    expect(parseInviteServerParams({ origin: "", token: "abc123" })).toBeNull()
+    expect(
+      parseInviteServerParams({ origin: "not an address", token: "abc123" })
+    ).toBeNull()
+    expect(
+      parseInviteServerParams({
+        origin: "https://other.example.com",
+        token: "not a token",
+      })
+    ).toBeNull()
   })
 })

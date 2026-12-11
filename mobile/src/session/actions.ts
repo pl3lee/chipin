@@ -68,6 +68,12 @@ type ActionDependencies = {
   queryClient: QueryClient
 }
 
+type PreparedTarget = {
+  check: ServerCheckSuccess
+  discovery: Discovery
+  origin: string
+}
+
 const requireOrigin = (): string => {
   const origin = getSession().origin
   if (!origin) {
@@ -111,14 +117,17 @@ export const createSessionActions = ({
     return check
   }
 
-  const adoptTarget = async (
-    origin: string,
-    input: string,
-    check: ServerCheckSuccess
-  ) => {
+  const prepareTarget = async (origin: string): Promise<PreparedTarget> => {
+    const check = await checkTargetServer(origin)
     const discovery = await discoverServer(origin)
-    const invite = inviteTokenFromUrl(input)
-    if (invite) {
+    return { check, discovery, origin }
+  }
+
+  const adoptTarget = async (
+    { check, discovery, origin }: PreparedTarget,
+    invite: string | null
+  ) => {
+    if (invite !== null) {
       keepPendingInvite(invite)
     }
 
@@ -139,19 +148,18 @@ export const createSessionActions = ({
     const { origin } = parseServerAddress(input, {
       allowRemoteHttp: !isReleaseBuild,
     })
-    const check = await checkTargetServer(origin)
-    await adoptTarget(origin, input, check)
+    const target = await prepareTarget(origin)
+    await adoptTarget(target, inviteTokenFromUrl(input))
   }
 
   const connectForInvite = async (origin: string, token: string) => {
-    const target = parseServerAddress(origin, {
-      allowRemoteHttp: !isReleaseBuild,
-    }).origin
-    const check = await checkTargetServer(target)
+    const target = await prepareTarget(
+      parseServerAddress(origin, { allowRemoteHttp: !isReleaseBuild }).origin
+    )
     if (getSession().origin !== null) {
       await changeServer()
     }
-    await adoptTarget(target, `${target}/join/${token}`, check)
+    await adoptTarget(target, token)
   }
 
   const continueLocal = async () => {

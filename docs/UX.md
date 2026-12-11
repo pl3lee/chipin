@@ -438,8 +438,10 @@ placeholders: "Are you one of these people?" choice list + "No, I'm new". Then l
 An invite link opened in a phone browser offers the app, so a person with the app does not join
 on the web by mistake. It works for every server, the official one and self-hosted ones alike.
 
-- **Where:** the landing page when its URL has a valid `invite` (a signed-out visitor to
-  `/join/:token` lands there), and the join page when the invite is valid. Nowhere else.
+- **Where:** the landing page when its URL has a well-formed `invite` token (letters, digits, `-`
+  and `_`; a signed-out visitor to `/join/:token` lands there, and the page does not ask the
+  server whether the invite still works), and the join page once the invite has loaded as valid.
+  Nowhere else.
 - **Who sees it:** only phone and tablet browsers: iPhone, iPad (including iPadOS, which reports a
   Mac user agent but has touch) and Android. Desktop never sees it. The browser decides this
   after the page loads, so the server-rendered page has no card and nothing flashes on desktop.
@@ -453,7 +455,8 @@ on the web by mistake. It works for every server, the official one and self-host
 - **No app installed:** iOS Safari shows its own "cannot open the page" alert, and the person
   stays on the page with the store link and the web flow.
 
-The landing page and the join page also carry Apple's Smart App Banner,
+The join page's title is "Join a group on ChipIn". The landing page and the join page also carry
+Apple's Smart App Banner,
 `<meta name="apple-itunes-app" content="app-id=6842276306">`, with no `app-argument`. Safari
 shows it only once the app is live on the App Store, and the card above carries the invite.
 
