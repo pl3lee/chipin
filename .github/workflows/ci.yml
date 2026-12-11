@@ -29,7 +29,6 @@ jobs:
           POSTGRES_PASSWORD: chipin
         ports:
           - 55442:5432
-        # Each test clones the template database, so the cluster belongs in memory.
         options: >-
           --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -U chipin -d chipin"
@@ -56,11 +55,9 @@ jobs:
           restore-keys: |
             go-${{ runner.os }}-api-tests-${{ matrix.shard }}-
 
-      # Every package lands in exactly one shard. The heaviest go first, by the
-      # number of databases their tests build, and are dealt out alternately.
       - name: Run the unit and integration tests
         run: |
-          go list -f '{{.Dir}} {{.ImportPath}}' ./... |
+          go list -tags=integration -f '{{.Dir}} {{.ImportPath}}' ./... |
             while read -r dir path; do
               databases=$(cat "$dir"/*_test.go 2>/dev/null | grep -c -e 'NewPool(' -e 'NewServer(' || true)
               echo "$path $databases"
