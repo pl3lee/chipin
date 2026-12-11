@@ -211,11 +211,8 @@ if [ "${#on_platform[@]}" -gt 0 ]; then
 	flows=("${on_platform[@]}")
 fi
 
-# Wall time of each flow on the CI emulator, in seconds, counting the reset and
-# setup that runs before it. Runs 48606375597 and 48722515778 supply these;
-# round-robin over four shards spread them badly (1054s against 802s), so an
-# Android shard list is packed longest-first into the least loaded shard. iOS
-# has no measured numbers (it runs on request only) and keeps every n-th file.
+# Measured CI seconds per flow, including the reset and setup that runs before
+# it.
 flow_seconds() {
 	case "$1" in
 	01-connect) printf '205' ;;
@@ -269,17 +266,18 @@ if [ -n "${E2E_MOBILE_SHARD:-}" ]; then
 			[ -n "${flow:-}" ] || continue
 			best=1
 			for slot in $(seq 2 "$count"); do
-				if [ "${loads[$(( slot - 1 ))]}" -lt "${loads[$(( best - 1 ))]}" ]; then
+				if [ "${loads[slot - 1]}" -lt "${loads[best - 1]}" ]; then
 					best=$slot
 				fi
 			done
-			loads[$(( best - 1 ))]=$(( ${loads[$(( best - 1 ))]} + weight ))
+			loads[best - 1]=$(( ${loads[best - 1]} + weight ))
 			if [ "$best" -eq "$shard" ]; then
 				sharded+=("$flow")
 			fi
 		done < <(printf '%s' "$packed" | sort -rn -k1,1 -k2,2)
 		seconds="${loads[$(( shard - 1 ))]}"
 	else
+		# iOS runs on request only and has no measured flow times.
 		index=0
 		for flow in "${flows[@]}"; do
 			if [ $(( index % count + 1 )) -eq "$shard" ]; then
@@ -353,7 +351,7 @@ for flow in "${flows[@]}"; do
 	fi
 
 	if [ -f "$out/setup.env" ]; then
-		# shellcheck disable=SC1090
+		# shellcheck disable=SC1090,SC1091
 		source "$out/setup.env"
 	fi
 
@@ -379,6 +377,7 @@ for flow in "${flows[@]}"; do
 	fi
 
 	log "running $name"
+	# shellcheck disable=SC2016
 	if run_with_timeout "$FLOW_TIMEOUT" bash -c \
 		'set -o pipefail; "$@" 2>&1 | tee "$0"' \
 		"$out/maestro.log" "$MAESTRO" test "$flow" \

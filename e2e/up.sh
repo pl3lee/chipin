@@ -108,8 +108,8 @@ start_brew_datastores() {
 	done
 }
 
-# Everything the Go builds read, so binaries restored from an earlier run are
-# used only for the same source, module and toolchain.
+# The inputs of the Go builds: a binary is reused only for the same sources,
+# module and toolchain.
 go_sources_hash() {
 	local files
 	files="$(
@@ -122,8 +122,8 @@ go_sources_hash() {
 	printf '%s\n%s\n' "$(go env GOVERSION)" "$files" | shasum -a 256 | cut -d' ' -f1
 }
 
-# CI restores $BIN_DIR from a cache keyed on the API sources, and a local run
-# keeps it between runs: the stamp says which sources the binaries are from.
+# CI and local runs keep $BIN_DIR, so the stamp records which sources its
+# binaries came from.
 build_binaries() {
 	local stamp="$RUN_DIR/go-bin.stamp" hash
 	hash="$(go_sources_hash)"

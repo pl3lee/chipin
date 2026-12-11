@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Boots an Android emulator, starts the harness stack, and runs one shard of the
-# Maestro flows. CI uses it instead of reactivecircus/android-emulator-runner:
-# the action boots the device after the stack is ready, and waits minutes for
-# the emulator to exit after the flows, which cost about eleven minutes a shard.
 set -euo pipefail
 
 SUITE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -39,9 +35,8 @@ EMULATOR_LOG="$LOG_DIR/android-emulator.log"
 
 export ANDROID_SERIAL="emulator-$EMULATOR_PORT"
 export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
-# The SDK tools write the AVD under ANDROID_USER_HOME when it is set, which is
-# not a directory the emulator searches; create_avd moves the search to
-# wherever the AVD landed.
+# The SDK tools write the AVD under ANDROID_USER_HOME, which the emulator does
+# not search, so create_avd points ANDROID_AVD_HOME at wherever it landed.
 ANDROID_AVD_HOME="${E2E_ANDROID_AVD_HOME:-${ANDROID_AVD_HOME:-${HOME}/.android/avd}}"
 export ANDROID_AVD_HOME
 
@@ -55,8 +50,8 @@ fail_with_log() {
 	exit 1
 }
 
-# The ubuntu runner image ships no emulator, and its sdkmanager installs one
-# into $SDK_ROOT, so this runs before anything reads $EMULATOR or $ADB.
+# The runner image ships no emulator, so this runs before anything reads
+# $EMULATOR or $ADB.
 install_sdk() {
 	local relative="${SYSTEM_IMAGE#system-images;}"
 	relative="${relative//;/\/}"
@@ -123,8 +118,7 @@ wait_for_boot() {
 	log "the emulator finished booting"
 }
 
-# sys.boot_completed turns 1 while the framework is still starting: run 48722515778
-# lost a shard to "Can't find service: activity" right after it.
+# sys.boot_completed turns 1 before the activity service exists.
 wait_for_system() {
 	local deadline=$(( $(date +%s) + 180 ))
 	while :; do
@@ -160,6 +154,7 @@ prepare_device() {
 	"$ADB" -s "$ANDROID_SERIAL" logcat -c
 }
 
+# shellcheck disable=SC2317
 stop_emulator() {
 	local pid
 	pid="${emulator_pid:-$(cat "$RUN_DIR/emulator.pid" 2>/dev/null || true)}"
