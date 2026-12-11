@@ -36,6 +36,7 @@ Two answers are the same for every row:
 | OAuth clients the server registered, and cached client metadata documents (name, redirect URIs, website and logo URLs) | `oauth_clients` (`00009_oauth.sql`) | A dynamic registration stays until the database is reset: it records the app, not a person, and the person's connection is what goes with the account |
 | Pending consent and device requests: client id, requested scopes, redirect URI, hashed codes, the client's IP-derived polling interval | `oauth_authorization_requests`, `oauth_authorization_codes`, `oauth_device_authorizations` (`00009_oauth.sql`) | Ten minutes at most; a decided or exchanged row is marked used and its codes stop working |
 | Sessions: hashed session token and expiry | Redis key `session:<token hash>` (`api/internal/repository/session/impl.go`) | Expiry or sign-out |
+| Push notifications: the Expo push token of each phone that turned them on, its platform (iOS or Android), and which kinds the person kept on | `push_devices` and the three `push_*` columns on `users` (`api/migrations/00012_push_notifications.sql`) | Until the app removes the token at Sign out or Delete account, until the account is deleted, or until Expo refuses it as no longer registered |
 | Server logs: method, path, status, duration, request and response bodies with secrets redacted and bodies cut at 16 KB | `api/internal/api/logging.go` | Log rotation of the host |
 
 ## Apple App Privacy
@@ -69,6 +70,12 @@ Notes for the reviewer:
   the client id says which app the token belongs to.
 - The Apple refresh token is a credential, not a data type: it is what lets the server ask Apple to
   revoke the sign-in once the account is deleted, and it is never sent to either client.
+- A push token is not a Device ID and not a tracking identifier: Expo issues it for one install of
+  ChipIn on one phone, no other app or server knows it, and nothing is derived from it. No Apple
+  data type is newly collected, so this questionnaire stays as listed; the token is used for App
+  Functionality, and the notification text it addresses (names, expense descriptions, amounts,
+  comment text) reaches Apple only through Expo's push service, for a phone whose person turned
+  notifications on.
 - The API does not store an IP address: the OAuth server keeps no client IP for a registration,
   a device request or a connection, and the HTTP request log does not record it
   (`api/internal/api/logging.go`).
@@ -94,6 +101,12 @@ Notes for the reviewer:
 Everything else is **not collected**: Financial info, Health and fitness, Location, Contacts,
 Calendar, Web browsing, Advertising ID (no advertising identifier), Audio files, SMS.
 
+No Play data type is newly collected. The "Device or other IDs" row also covers the Expo push
+token of a phone that turned notifications on: Expo issues it for one install of the app, the app
+sends it to the ChipIn server, and the server posts notification text (names, expense descriptions,
+amounts, comment text) through Expo's push service, which hands it to Apple or Google for delivery.
+It is not an advertising identifier and is not used for tracking.
+
 The "App interactions" row exists because the API logs every request as part of running the
 service (`api/internal/api/logging.go`). The "Crash logs", "Diagnostics" and "Device or other
 IDs" rows are the PostHog reports ChipIn sends when the server it is connected to announces a
@@ -107,7 +120,7 @@ self-hosted server that sets no `POSTHOG_PROJECT_TOKEN` sends nothing.
 | Question | Answer |
 | --- | --- |
 | Does your app collect or share any of the required user data types? | Yes |
-| Is any collected data shared with third parties? | No. Google and Apple only authenticate the sign-in; the exchange-rate services receive currency codes and nothing else (`api/internal/config/config.go:141`, `:92`); PostHog (United States) processes the analytics and crash reports described above; DigitalOcean and Cloudflare process the data for us. None of them is allowed to use it for themselves. |
+| Is any collected data shared with third parties? | No. Google and Apple only authenticate the sign-in and deliver a push notification to the phone it was addressed to; Expo's push service relays that notification text to Apple or Google; the exchange-rate services receive currency codes and nothing else (`api/internal/config/config.go:141`, `:92`); PostHog (United States) processes the analytics and crash reports described above; DigitalOcean and Cloudflare process the data for us. None of them is allowed to use it for themselves. |
 | Is all collected data encrypted in transit? | Yes. The site is HTTPS-only: `getchipin.app` is a `.app` domain, which is on the HSTS preload list; Cloudflare terminates TLS, Caddy serves the origin (`deploy/Caddyfile`), and the session cookie is `Secure` in production (`web/app/lib/env.server.ts:35`, `deploy/.env.web.example:10`). |
 | Do you provide a way for users to request that their data be deleted? | Yes, in the app (Settings → Delete account) and on the web at https://getchipin.app/delete-account |
 | Deletion request URL for the Play listing | `https://getchipin.app/delete-account` |
@@ -123,6 +136,9 @@ self-hosted server that sets no `POSTHOG_PROJECT_TOKEN` sends nothing.
 - Receipts and their file types: `api/internal/gateway/receiptstore/impl.go`,
   `UPLOAD_DIR` in `api/internal/config/config.go:140`.
 - Sessions in Redis: `api/internal/repository/session/impl.go`.
+- Push tokens, their platform and the three preferences: `api/migrations/00012_push_notifications.sql`
+  and `api/internal/repository/push/impl.go`; the dispatcher in `api/internal/service/push` posts
+  through `api/internal/gateway/expopush` to `EXPO_PUSH_URL` (`api/internal/config/config.go:177`).
 - Request and response logging, with its redaction list: `api/internal/api/logging.go`.
 - Agent connections, tokens and pending requests: `api/internal/service/oauth/impl.go`,
   `api/internal/repository/oauth/impl.go`, `api/migrations/00009_oauth.sql`.

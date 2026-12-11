@@ -83,3 +83,7 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/mcp:
     config: { all: true }
+  github.com/pl3lee/chipin/api/internal/api/push:
+    config: { all: true }
+  github.com/pl3lee/chipin/api/internal/service/push:
+    config: { all: true }

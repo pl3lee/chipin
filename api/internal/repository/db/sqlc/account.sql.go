@@ -53,6 +53,16 @@ func (q *Queries) DeleteOAuthGrantsForUser(ctx context.Context, userID pgtype.UU
 	return err
 }
 
+const deletePushDevicesForUser = `-- name: DeletePushDevicesForUser :exec
+DELETE FROM push_devices
+WHERE user_id = $1::uuid
+`
+
+func (q *Queries) DeletePushDevicesForUser(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deletePushDevicesForUser, userID)
+	return err
+}
+
 const deleteRecurringSchedulesForUser = `-- name: DeleteRecurringSchedulesForUser :exec
 DELETE FROM recurring_schedules
 WHERE created_by_user_id = $1::uuid

@@ -1,0 +1,69 @@
+appId: app.chipin.mobile
+name: Settings - notifications, a switch saved and put back
+tags: [settings]
+---
+- runFlow: ../subflows/boot.yaml
+- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- extendedWaitUntil:
+    visible: "(Dev User|Dev User, .*)"
+    timeout: 45000
+
+# The screen holds three switches, each with the rule it follows under it.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Notifications(, .*)?"
+- tapOn: "Notifications(, .*)?"
+- extendedWaitUntil:
+    visible: "When someone comments on an expense you're in[.]"
+    timeout: 20000
+- assertVisible: "Expenses"
+- assertVisible: "When an expense you're in is added, changed or deleted, or you're added to a group[.]"
+- assertVisible: "Payments and reminders"
+- assertVisible: "When someone pays you or reminds you to settle up[.]"
+- assertVisible: "Comments"
+
+# Comments is on out of the box. Turning it off saves at once.
+- assertVisible:
+    id: "notification-switch-comments"
+    checked: true
+- tapOn:
+    id: "notification-switch-comments"
+- extendedWaitUntil:
+    visible:
+      id: "notification-switch-comments"
+      checked: false
+    timeout: 20000
+- waitForAnimationToEnd
+
+# A second visit reads the saved value back from the server.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Notifications(, .*)?"
+    timeout: 20000
+- tapOn: "Notifications(, .*)?"
+- extendedWaitUntil:
+    visible:
+      id: "notification-switch-comments"
+      checked: false
+    timeout: 45000
+
+# Put it back, and prove the server holds the restored value too.
+- tapOn:
+    id: "notification-switch-comments"
+- extendedWaitUntil:
+    visible:
+      id: "notification-switch-comments"
+      checked: true
+    timeout: 20000
+- waitForAnimationToEnd
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Notifications(, .*)?"
+    timeout: 20000
+- tapOn: "Notifications(, .*)?"
+- extendedWaitUntil:
+    visible:
+      id: "notification-switch-comments"
+      checked: true
+    timeout: 45000

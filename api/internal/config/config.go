@@ -44,8 +44,13 @@ type Config struct {
 	OtelEnabled               bool
 	// PostHogProjectToken turns product analytics and error tracking on. Empty
 	// means off: nothing is sent and /v1/server announces no analytics.
-	PostHogProjectToken       string
-	PostHogHost               string
+	PostHogProjectToken string
+	PostHogHost         string
+	// PushNotifications turns the dispatcher on; PUSH_NOTIFICATIONS=off leaves
+	// the pending rows to be skipped as stale.
+	PushNotifications         bool
+	ExpoPushURL               string
+	ExpoAccessToken           string
 	SignupMode                domainuser.SignupMode
 	SignupAllowedEmails       domainuser.SignupAllowlist
 	ReviewAccountEmail        string
@@ -118,6 +123,11 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	pushNotifications, err := parseSwitch("PUSH_NOTIFICATIONS", getEnv("PUSH_NOTIFICATIONS", "on"))
+	if err != nil {
+		return Config{}, err
+	}
+
 	postgresDSN := getEnv("DATABASE_URL", "")
 	if postgresDSN == "" {
 		postgresDSN = fmt.Sprintf(
@@ -163,6 +173,9 @@ func Load() (Config, error) {
 		OtelEnabled:               otelEnabled,
 		PostHogProjectToken:       getEnv("POSTHOG_PROJECT_TOKEN", ""),
 		PostHogHost:               getEnv("POSTHOG_HOST", defaultPostHogHost),
+		PushNotifications:         pushNotifications,
+		ExpoPushURL:               getEnv("EXPO_PUSH_URL", "https://exp.host/--/api/v2/push/send"),
+		ExpoAccessToken:           getEnv("EXPO_ACCESS_TOKEN", ""),
 		SignupMode:                signupMode,
 		SignupAllowedEmails:       signupAllowedEmails,
 		ReviewAccountEmail:        reviewAccountEmail,
@@ -239,6 +252,17 @@ func (c Config) AppleSignInConfigured() bool {
 // defaultPostHogHost is ChipIn's PostHog Cloud region. A self-hosted PostHog
 // sets POSTHOG_HOST to its own ingestion host.
 const defaultPostHogHost = "https://us.i.posthog.com"
+
+func parseSwitch(key string, raw string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "on", "true", "1":
+		return true, nil
+	case "off", "false", "0":
+		return false, nil
+	default:
+		return false, fmt.Errorf("%s must be on or off", key)
+	}
+}
 
 // AnalyticsConfigured reports whether this server sends product analytics and
 // error reports. The project token is the one switch: without it every client

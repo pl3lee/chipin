@@ -8,6 +8,7 @@ import { inviteTokenFromUrl } from "@/lib/group-invite"
 import { defaultServerUrl, isReleaseBuild } from "@/lib/runtime-config"
 import { checkServer, ServerCheckError } from "@/lib/server-check"
 import { parseServerAddress } from "@/lib/server-url"
+import { removePushDevice } from "@/notifications/push-devices"
 
 import type { Discovery } from "./api"
 import {
@@ -78,6 +79,7 @@ export const createSessionActions = ({
 }: ActionDependencies): SessionActions => {
   const signOut = async () => {
     const { origin, token } = getSession()
+    await removePushDevice()
     if (origin && token) {
       await requestLogout(origin, token)
     }

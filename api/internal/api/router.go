@@ -26,6 +26,7 @@ import (
 	oauthapi "github.com/pl3lee/chipin/api/internal/api/oauth"
 	paymentsapi "github.com/pl3lee/chipin/api/internal/api/payments"
 	peopleapi "github.com/pl3lee/chipin/api/internal/api/people"
+	pushapi "github.com/pl3lee/chipin/api/internal/api/push"
 	recurringapi "github.com/pl3lee/chipin/api/internal/api/recurring"
 	remindersapi "github.com/pl3lee/chipin/api/internal/api/reminders"
 	serverapi "github.com/pl3lee/chipin/api/internal/api/server"
@@ -53,6 +54,7 @@ type Dependencies struct {
 	PaymentService      paymentsapi.PaymentService
 	ConversionService   conversionsapi.Service
 	RecurringService    recurringapi.RecurringService
+	PushService         pushapi.Service
 	CSVService          csvexchangeapi.Service
 	ReviewSignInService sharedapi.ReviewSignInService
 	SignInMethodService authapi.SignInMethodService
@@ -79,6 +81,7 @@ func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	paymentsapi.RegisterRoutes(api, deps.AuthService, deps.PaymentService)
 	conversionsapi.RegisterRoutes(api, deps.ConversionService, deps.AuthService)
 	recurringapi.RegisterRoutes(api, deps.AuthService, deps.RecurringService)
+	pushapi.RegisterRoutes(api, deps.PushService, deps.AuthService)
 	categoriesapi.RegisterRoutes(api, deps.AuthService)
 	fxapi.RegisterRoutes(api, deps.FXService, deps.AuthService)
 	insightsapi.RegisterRoutes(api, deps.InsightsService, deps.AuthService)

@@ -350,6 +350,32 @@ Apple's own sheet on iOS. Settings ends with an **About** group above Sign out: 
 Terms of use, Support (the support row shows the address, all three open the official site's page
 in the in-app browser, never the self-hosted server in use) and the app version as a plain row.
 
+### Notifications (mobile only)
+
+The app asks iOS or Android for notification permission once, the first time the person does
+something with other people: creates a group, joins one, or sends a reminder. It asks after the
+action succeeds and never on launch or during the first-run flow. When the person allows it, and
+at every later start while permission holds, the app registers its push token
+(`PUT /v1/me/push-devices`). It removes the token before Sign out and Delete account.
+
+Settings holds a **Notifications** row that opens a pushed screen with three switches, each with
+one muted line under it:
+
+- **Expenses** — "When an expense you're in is added, changed or deleted, or you're added to a group."
+- **Payments and reminders** — "When someone pays you or reminds you to settle up."
+- **Comments** — "When someone comments on an expense you're in."
+
+A switch saves at once (`PATCH /v1/me/notification-preferences`); if the save fails it reverts
+and an error notice shows above the switches. When the system permission is off, a line above the switches says
+"Notifications are off for ChipIn." with an **Open Settings** button that opens the app's page in
+the system settings; the switches stay usable. When permission was never asked, the button reads
+**Turn on notifications** and asks.
+
+Tapping a push opens its `data.path`, also when the tap starts the app. The app icon badge is the
+unread activity count: the app sets it whenever it reads that count, so reading the feed clears
+it. A push that arrives while the app is open shows as a banner and refreshes the activity
+queries.
+
 ### Policy and support `/privacy`, `/terms`, `/support`
 
 Public pages: no sign-in, rendered on the server, and the BFF does not proxy them to the API. One

@@ -126,6 +126,11 @@ A record of something that happened (expense added, edited, deleted, restored, c
 recorded, member joined, reminder sent). Recipients see it in their feed; unread items form the
 notification badge. Activities record whether an agent acted.
 
+**Push Notification**:
+A message on a person's phone about activities that change what they owe or are owed, or that ask
+them to act. Only some activities push; the rest stay in the feed. Several close together arrive
+as one.
+
 **OAuth Client**:
 A program that acts for a person through the API or MCP, such as an MCP client or a script. It
 registers itself (dynamic registration) or is named by the URL of its metadata document. ChipIn

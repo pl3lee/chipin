@@ -24,6 +24,7 @@ import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { groupDebts } from "@/lib/group-debts"
 import { groupErrorMessage } from "@/lib/group-error"
 import { displayName } from "@/lib/person"
+import { askPushPermission } from "@/notifications/push-devices"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -133,6 +134,7 @@ export function GroupBalances({
         data: { group_id: groupId, person_id: personId },
       })
       void queryClient.invalidateQueries()
+      void askPushPermission()
       setMessage({ text: `Reminder sent to ${name}.`, tone: "success" })
     } catch (error) {
       setMessage({ text: groupErrorMessage(error), tone: "error" })

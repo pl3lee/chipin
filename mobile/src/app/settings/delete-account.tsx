@@ -18,6 +18,7 @@ import {
   initialDeleteAccountState,
 } from "@/lib/account-delete"
 import { describeError } from "@/lib/errors"
+import { removePushDevice } from "@/notifications/push-devices"
 import { markAccountDeleted } from "@/session/store"
 
 const staysLines = [
@@ -50,6 +51,7 @@ export default function DeleteAccountScreen() {
     }
     dispatch({ type: "submit" })
     try {
+      await removePushDevice()
       await deleteAccount.mutateAsync({
         data: { confirm: DELETE_ACCOUNT_CONFIRM_WORD },
       })

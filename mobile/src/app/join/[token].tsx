@@ -29,6 +29,7 @@ import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
 import { inviteReached } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { askPushPermission } from "@/notifications/push-devices"
 import { clearPendingInvite } from "@/session/store"
 import { useSession } from "@/session/use-session"
 import { radii } from "@/theme/tokens"
@@ -200,6 +201,7 @@ export default function JoinTokenScreen() {
 
       void queryClient.invalidateQueries()
       router.replace(`/group/${response.data.id}`)
+      void askPushPermission()
     } catch (joinError) {
       setError(groupErrorMessage(joinError))
     } finally {

@@ -88,6 +88,10 @@ deliberate exceptions:
 - **Server choice** — mobile only. The web app is served by its own ChipIn server, so it has no
   address to choose and always talks to the one that served it. The app's connect screen, the
   `/v1/server` check and the default server per build have no web counterpart.
+- **Push notifications** — mobile only. A phone is where a person notices money they owe; the web
+  app already shows the unread badge on its Activity link, and Web Push would add a service worker
+  and browser permission flow for a person who has the app open anyway. So the web app has no
+  notification settings either: the preferences only steer pushes.
 - **Public deletion request page** — web only. The store listing links to a URL
   (`https://getchipin.app/delete-account`), and a page that deletes an account needs the session
   the app itself holds. The app has the delete flow natively under Settings.
@@ -649,6 +653,21 @@ Nothing carries a name, an email address, an amount, a note or a receipt.
 `src/api/mutator.ts` adds the origin and bearer token from the session store,
 renews a local-bypass session from an `Authorization` response header, and
 clears the session on a 401. Do not edit the generated files.
+
+## Push notifications
+
+`src/notifications/` holds this mobile-only feature: the permission ask after the first action that
+involves other people, the Expo push token registered with `PUT /v1/me/push-devices` at every start
+while permission holds, its removal before Sign out and Delete account, the banner and the refreshed
+activity queries for a push that arrives while the app is open, the route a tap opens, and the icon
+badge from the unread count. Settings keeps the three switches. A build without `EAS_PROJECT_ID`
+(a local development build) has no project to ask for a token, so it registers nothing.
+
+Delivery belongs to the Expo project, not to this repository:
+
+- **iOS:** upload the APNs key under `eas credentials` → iOS → Push Notifications.
+- **Android:** give the same project its FCM credentials, either `google-services.json` in the
+  build or the service account key under `eas credentials` → Android.
 
 ## Data freshness and pull to refresh
 

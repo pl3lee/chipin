@@ -105,6 +105,13 @@ export function PrivacyPolicy() {
             you sign out.
           </li>
           <li>
+            <strong className="font-medium">Notifications:</strong> the push
+            token Expo issues for a phone that turns notifications on, whether
+            it is an iPhone or an Android phone, and which kinds of notification
+            you kept on. It is not an advertising identifier and is not used to
+            track you.
+          </li>
+          <li>
             <strong className="font-medium">Server logs:</strong> for each API
             request, the method, path, status, duration and the request and
             response bodies, with keys, tokens and passwords redacted and bodies
@@ -180,6 +187,13 @@ export function PrivacyPolicy() {
           <li>
             <strong className="font-medium">PostHog</strong> (United States)
             answers our error and usage reports as described above.
+          </li>
+          <li>
+            <strong className="font-medium">Expo</strong> delivers a push
+            notification to your phone. Its push service receives the text of
+            that notification — names, expense descriptions, amounts and comment
+            text — and hands it to Apple or Google, which delivers it to the
+            phone. Only a phone that turned notifications on is addressed.
           </li>
           <li>
             <strong className="font-medium">DigitalOcean</strong> hosts the

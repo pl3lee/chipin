@@ -131,6 +131,9 @@ cp .env.web.example .env.web
 | `OTEL_ENABLED` | `false` |
 | `POSTHOG_PROJECT_TOKEN` | empty, or your PostHog project's public client key (`phc_…`). Empty keeps error tracking and product analytics off and the API sends nothing; see below |
 | `POSTHOG_HOST` | `https://us.i.posthog.com` (the US Cloud ingestion host); a self-hosted PostHog sets its own |
+| `PUSH_NOTIFICATIONS` | `on`; `off` stops the push dispatcher, and the rows it would have sent are skipped as stale once it runs again |
+| `EXPO_PUSH_URL` | `https://exp.host/--/api/v2/push/send`, Expo's push endpoint. Every server sends to the same Expo project, which holds the app's APNs key |
+| `EXPO_ACCESS_TOKEN` | empty, or the Expo push access token when the project has push security enabled |
 
 `.env.web` (read by the web app):
 

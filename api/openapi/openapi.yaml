@@ -1699,6 +1699,27 @@ components:
         - my_share_minor
         - paid_minor
       type: object
+    NotificationPreferencesBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/NotificationPreferencesBody.json
+          format: uri
+          readOnly: true
+          type: string
+        comments:
+          type: boolean
+        expenses:
+          type: boolean
+        payments:
+          type: boolean
+      required:
+        - expenses
+        - payments
+        - comments
+      type: object
     OAuthClientBody:
       additionalProperties: false
       properties:
@@ -1926,6 +1947,26 @@ components:
         - base
         - date
         - rates
+      type: object
+    RegisterDeviceRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/RegisterDeviceRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        platform:
+          description: ios or android
+          type: string
+        token:
+          description: Expo push token, ExponentPushToken[...] or ExpoPushToken[...]
+          type: string
+      required:
+        - token
+        - platform
       type: object
     RemoveFriendOutputBody:
       additionalProperties: false
@@ -2376,6 +2417,23 @@ components:
           type: string
         name:
           type: string
+      type: object
+    UpdatePreferencesRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdatePreferencesRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        comments:
+          type: boolean
+        expenses:
+          type: boolean
+        payments:
+          type: boolean
       type: object
 info:
   title: ChipIn API
@@ -4720,6 +4778,76 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Patch v1 me
+  /v1/me/notification-preferences:
+    get:
+      operationId: get-v1-me-notification-preferences
+      parameters:
+        - example: Bearer chs_session_example
+          in: header
+          name: Authorization
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  summary: Example response
+                  value:
+                    comments: false
+                    expenses: true
+                    payments: true
+              schema:
+                $ref: "#/components/schemas/NotificationPreferencesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get v1 me notification preferences
+    patch:
+      operationId: patch-v1-me-notification-preferences
+      parameters:
+        - example: Bearer chs_session_example
+          in: header
+          name: Authorization
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                summary: Example request
+                value:
+                  payments: false
+            schema:
+              $ref: "#/components/schemas/UpdatePreferencesRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  summary: Example response
+                  value:
+                    comments: false
+                    expenses: true
+                    payments: true
+              schema:
+                $ref: "#/components/schemas/NotificationPreferencesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Patch v1 me notification preferences
   /v1/me/onboarding/complete:
     post:
       parameters:
@@ -4728,6 +4856,59 @@ paths:
           name: Authorization
           schema:
             type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+  /v1/me/push-devices:
+    delete:
+      parameters:
+        - example: Bearer chs_session_example
+          in: header
+          name: Authorization
+          schema:
+            type: string
+        - description: The Expo push token to remove
+          example: ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]
+          explode: false
+          in: query
+          name: token
+          schema:
+            description: The Expo push token to remove
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+    put:
+      parameters:
+        - example: Bearer chs_session_example
+          in: header
+          name: Authorization
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                summary: Example request
+                value:
+                  platform: ios
+                  token: ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]
+            schema:
+              $ref: "#/components/schemas/RegisterDeviceRequestBody"
+        required: true
       responses:
         "204":
           description: No Content

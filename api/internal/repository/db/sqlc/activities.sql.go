@@ -15,11 +15,13 @@ const addActivityRecipient = `-- name: AddActivityRecipient :exec
 INSERT INTO activity_recipients (
     activity_id,
     user_id,
-    read_at
+    read_at,
+    push_state
 ) VALUES (
     $1,
     $2,
-    $3
+    $3,
+    $4
 )
 `
 
@@ -27,12 +29,18 @@ type AddActivityRecipientParams struct {
 	ActivityID pgtype.UUID        `json:"activity_id"`
 	UserID     pgtype.UUID        `json:"user_id"`
 	ReadAt     pgtype.Timestamptz `json:"read_at"`
+	PushState  string             `json:"push_state"`
 }
 
 // read_at is NULL for unread recipients; the actor is inserted with read_at set
 // so their own action does not count towards their notification badge.
 func (q *Queries) AddActivityRecipient(ctx context.Context, arg AddActivityRecipientParams) error {
-	_, err := q.db.Exec(ctx, addActivityRecipient, arg.ActivityID, arg.UserID, arg.ReadAt)
+	_, err := q.db.Exec(ctx, addActivityRecipient,
+		arg.ActivityID,
+		arg.UserID,
+		arg.ReadAt,
+		arg.PushState,
+	)
 	return err
 }
 

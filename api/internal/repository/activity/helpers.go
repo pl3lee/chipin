@@ -11,6 +11,11 @@ import (
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
 
+const (
+	pushStateNone    = "none"
+	pushStatePending = "pending"
+)
+
 func pgtypeUUID(value uuid.UUID) pgtype.UUID {
 	if value == uuid.Nil {
 		return pgtype.UUID{}

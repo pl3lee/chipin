@@ -21,6 +21,7 @@ import (
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	clientdocumentgateway "github.com/pl3lee/chipin/api/internal/gateway/clientdocument"
+	expopushgateway "github.com/pl3lee/chipin/api/internal/gateway/expopush"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
@@ -36,6 +37,7 @@ import (
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	oauthrepo "github.com/pl3lee/chipin/api/internal/repository/oauth"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
+	pushrepo "github.com/pl3lee/chipin/api/internal/repository/push"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	sessionrepo "github.com/pl3lee/chipin/api/internal/repository/session"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
@@ -50,6 +52,7 @@ import (
 	insightsservice "github.com/pl3lee/chipin/api/internal/service/insights"
 	oauthservice "github.com/pl3lee/chipin/api/internal/service/oauth"
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
+	pushservice "github.com/pl3lee/chipin/api/internal/service/push"
 	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
@@ -295,6 +298,10 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, nil)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
+	pushService := pushservice.NewPushService(
+		pushrepo.NewPushRepository(queries, transactor),
+		expopushgateway.NewGateway(expopushgateway.Config{}),
+	)
 	exchangeService := csvexchangeservice.NewExchangeService(expenseRepository, groupService)
 	accountService := accountservice.NewAccountService(accountrepo.NewAccountRepository(queries, transactor), sessionRepository, receipts, appleClient)
 	signInMethodService := signinmethodservice.NewSignInMethodService(
@@ -319,6 +326,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		PaymentService:      expenseService,
 		ConversionService:   conversionService,
 		RecurringService:    recurringService,
+		PushService:         pushService,
 		CSVService:          exchangeService,
 		ReviewSignInService: reviewSignInService,
 		SignInMethodService: signInMethodService,

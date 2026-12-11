@@ -42,6 +42,7 @@ import type {
   DecideDeviceRequestBody,
   DeleteGroupOutputBody,
   DeleteMeRequestBody,
+  DeleteV1MePushDevicesParams,
   DeviceRequestResponseBody,
   ErrorModel,
   Expense,
@@ -85,6 +86,7 @@ import type {
   MarkReadRequestBody,
   MeResponseBody,
   MemberRequestBody,
+  NotificationPreferencesBody,
   PaymentBody,
   Person,
   PostV1GroupsByGroupIdImportBody,
@@ -94,6 +96,7 @@ import type {
   PreviewResponseBody,
   PutV1ExpensesByExpenseIdReceiptBody,
   RatesResponseBody,
+  RegisterDeviceRequestBody,
   RemoveFriendOutputBody,
   RemoveMemberOutputBody,
   ReviewSessionRequestBody,
@@ -109,7 +112,8 @@ import type {
   UnreadCountResponseBody,
   UpdateGroupRequestBody,
   UpdateMeRequestBody,
-  UpdatePersonRequestBody
+  UpdatePersonRequestBody,
+  UpdatePreferencesRequestBody
 } from './model';
 
 import { customFetch } from '../../lib/orval-fetch';
@@ -6552,6 +6556,217 @@ export const usePatchV1Me = <TError = ErrorType<ErrorModel>,
       return useMutation(mutationOptions, queryClient);
     }
     
+/**
+ * @summary Get v1 me notification preferences
+ */
+export type getV1MeNotificationPreferencesResponse200 = {
+  data: NotificationPreferencesBody
+  status: 200
+}
+
+export type getV1MeNotificationPreferencesResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type getV1MeNotificationPreferencesResponseSuccess = (getV1MeNotificationPreferencesResponse200) & {
+  headers: Headers;
+};
+export type getV1MeNotificationPreferencesResponseError = (getV1MeNotificationPreferencesResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1MeNotificationPreferencesResponse = (getV1MeNotificationPreferencesResponseSuccess | getV1MeNotificationPreferencesResponseError)
+
+export const getGetV1MeNotificationPreferencesUrl = () => {
+
+
+  
+
+  return `/v1/me/notification-preferences`
+}
+
+export const getV1MeNotificationPreferences = async ( options?: RequestInit): Promise<getV1MeNotificationPreferencesResponse> => {
+  
+  return customFetch<getV1MeNotificationPreferencesResponse>(getGetV1MeNotificationPreferencesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetV1MeNotificationPreferencesQueryKey = () => {
+    return [
+    `/v1/me/notification-preferences`
+    ] as const;
+    }
+
+    
+export const getGetV1MeNotificationPreferencesQueryOptions = <TData = Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError = ErrorType<ErrorModel>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1MeNotificationPreferencesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1MeNotificationPreferences>>> = ({ signal }) => getV1MeNotificationPreferences({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetV1MeNotificationPreferencesQueryResult = NonNullable<Awaited<ReturnType<typeof getV1MeNotificationPreferences>>>
+export type GetV1MeNotificationPreferencesQueryError = ErrorType<ErrorModel>
+
+
+export function useGetV1MeNotificationPreferences<TData = Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError = ErrorType<ErrorModel>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1MeNotificationPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getV1MeNotificationPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1MeNotificationPreferences<TData = Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1MeNotificationPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getV1MeNotificationPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetV1MeNotificationPreferences<TData = Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get v1 me notification preferences
+ */
+
+export function useGetV1MeNotificationPreferences<TData = Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1MeNotificationPreferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetV1MeNotificationPreferencesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+/**
+ * @summary Patch v1 me notification preferences
+ */
+export type patchV1MeNotificationPreferencesResponse200 = {
+  data: NotificationPreferencesBody
+  status: 200
+}
+
+export type patchV1MeNotificationPreferencesResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+    
+export type patchV1MeNotificationPreferencesResponseSuccess = (patchV1MeNotificationPreferencesResponse200) & {
+  headers: Headers;
+};
+export type patchV1MeNotificationPreferencesResponseError = (patchV1MeNotificationPreferencesResponseDefault) & {
+  headers: Headers;
+};
+
+export type patchV1MeNotificationPreferencesResponse = (patchV1MeNotificationPreferencesResponseSuccess | patchV1MeNotificationPreferencesResponseError)
+
+export const getPatchV1MeNotificationPreferencesUrl = () => {
+
+
+  
+
+  return `/v1/me/notification-preferences`
+}
+
+export const patchV1MeNotificationPreferences = async (updatePreferencesRequestBody: NonReadonly<UpdatePreferencesRequestBody>, options?: RequestInit): Promise<patchV1MeNotificationPreferencesResponse> => {
+  
+  return customFetch<patchV1MeNotificationPreferencesResponse>(getPatchV1MeNotificationPreferencesUrl(),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updatePreferencesRequestBody,)
+  }
+);}
+
+
+
+
+export const getPatchV1MeNotificationPreferencesMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchV1MeNotificationPreferences>>, TError,{data: BodyType<NonReadonly<UpdatePreferencesRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchV1MeNotificationPreferences>>, TError,{data: BodyType<NonReadonly<UpdatePreferencesRequestBody>>}, TContext> => {
+
+const mutationKey = ['patchV1MeNotificationPreferences'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchV1MeNotificationPreferences>>, {data: BodyType<NonReadonly<UpdatePreferencesRequestBody>>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  patchV1MeNotificationPreferences(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchV1MeNotificationPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof patchV1MeNotificationPreferences>>>
+    export type PatchV1MeNotificationPreferencesMutationBody = BodyType<NonReadonly<UpdatePreferencesRequestBody>>
+    export type PatchV1MeNotificationPreferencesMutationError = ErrorType<ErrorModel>
+
+    /**
+ * @summary Patch v1 me notification preferences
+ */
+export const usePatchV1MeNotificationPreferences = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchV1MeNotificationPreferences>>, TError,{data: BodyType<NonReadonly<UpdatePreferencesRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchV1MeNotificationPreferences>>,
+        TError,
+        {data: BodyType<NonReadonly<UpdatePreferencesRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPatchV1MeNotificationPreferencesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
 export type postV1MeOnboardingCompleteResponse204 = {
   data: void
   status: 204
@@ -6632,6 +6847,182 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
 
       const mutationOptions = getPostV1MeOnboardingCompleteMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+export type deleteV1MePushDevicesResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteV1MePushDevicesResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type deleteV1MePushDevicesResponseSuccess = (deleteV1MePushDevicesResponse204) & {
+  headers: Headers;
+};
+export type deleteV1MePushDevicesResponseError = (deleteV1MePushDevicesResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1MePushDevicesResponse = (deleteV1MePushDevicesResponseSuccess | deleteV1MePushDevicesResponseError)
+
+export const getDeleteV1MePushDevicesUrl = (params?: DeleteV1MePushDevicesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/me/push-devices?${stringifiedParams}` : `/v1/me/push-devices`
+}
+
+export const deleteV1MePushDevices = async (params?: DeleteV1MePushDevicesParams, options?: RequestInit): Promise<deleteV1MePushDevicesResponse> => {
+  
+  return customFetch<deleteV1MePushDevicesResponse>(getDeleteV1MePushDevicesUrl(params),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getDeleteV1MePushDevicesMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1MePushDevices>>, TError,{params?: DeleteV1MePushDevicesParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1MePushDevices>>, TError,{params?: DeleteV1MePushDevicesParams}, TContext> => {
+
+const mutationKey = ['deleteV1MePushDevices'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1MePushDevices>>, {params?: DeleteV1MePushDevicesParams}> = (props) => {
+          const {params} = props ?? {};
+
+          return  deleteV1MePushDevices(params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1MePushDevicesMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1MePushDevices>>>
+    
+    export type DeleteV1MePushDevicesMutationError = ErrorType<ErrorModel>
+
+    export const useDeleteV1MePushDevices = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1MePushDevices>>, TError,{params?: DeleteV1MePushDevicesParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1MePushDevices>>,
+        TError,
+        {params?: DeleteV1MePushDevicesParams},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteV1MePushDevicesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+export type putV1MePushDevicesResponse204 = {
+  data: void
+  status: 204
+}
+
+export type putV1MePushDevicesResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+    
+export type putV1MePushDevicesResponseSuccess = (putV1MePushDevicesResponse204) & {
+  headers: Headers;
+};
+export type putV1MePushDevicesResponseError = (putV1MePushDevicesResponseDefault) & {
+  headers: Headers;
+};
+
+export type putV1MePushDevicesResponse = (putV1MePushDevicesResponseSuccess | putV1MePushDevicesResponseError)
+
+export const getPutV1MePushDevicesUrl = () => {
+
+
+  
+
+  return `/v1/me/push-devices`
+}
+
+export const putV1MePushDevices = async (registerDeviceRequestBody: NonReadonly<RegisterDeviceRequestBody>, options?: RequestInit): Promise<putV1MePushDevicesResponse> => {
+  
+  return customFetch<putV1MePushDevicesResponse>(getPutV1MePushDevicesUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      registerDeviceRequestBody,)
+  }
+);}
+
+
+
+
+export const getPutV1MePushDevicesMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putV1MePushDevices>>, TError,{data: BodyType<NonReadonly<RegisterDeviceRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putV1MePushDevices>>, TError,{data: BodyType<NonReadonly<RegisterDeviceRequestBody>>}, TContext> => {
+
+const mutationKey = ['putV1MePushDevices'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putV1MePushDevices>>, {data: BodyType<NonReadonly<RegisterDeviceRequestBody>>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putV1MePushDevices(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutV1MePushDevicesMutationResult = NonNullable<Awaited<ReturnType<typeof putV1MePushDevices>>>
+    export type PutV1MePushDevicesMutationBody = BodyType<NonReadonly<RegisterDeviceRequestBody>>
+    export type PutV1MePushDevicesMutationError = ErrorType<ErrorModel>
+
+    export const usePutV1MePushDevices = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putV1MePushDevices>>, TError,{data: BodyType<NonReadonly<RegisterDeviceRequestBody>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putV1MePushDevices>>,
+        TError,
+        {data: BodyType<NonReadonly<RegisterDeviceRequestBody>>},
+        TContext
+      > => {
+
+      const mutationOptions = getPutV1MePushDevicesMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

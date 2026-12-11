@@ -179,8 +179,9 @@ write_index() {
 39-settings-agents|mobile/src/app/settings/agents.tsx|The MCP endpoint, device approval and connected agents
 40-settings-approve-device|mobile/src/app/settings/agents.tsx|The Approve a device sheet, empty code field
 41-settings-delete-account|mobile/src/app/settings/delete-account.tsx|What deleting keeps and removes, never confirmed
-42-sign-in|mobile/src/app/sign-in.tsx|The sign-in screen after signing out
-43-review-sign-in|mobile/src/app/review-sign-in.tsx|The App Review sign-in form
+42-settings-notifications|mobile/src/app/settings/notifications.tsx|The three notification switches and the rule under each
+43-sign-in|mobile/src/app/sign-in.tsx|The sign-in screen after signing out
+44-review-sign-in|mobile/src/app/review-sign-in.tsx|The App Review sign-in form
 ROWS
 	} >"$OUT/index.md"
 	printf '%s' "$missing"

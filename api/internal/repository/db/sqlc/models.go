@@ -25,6 +25,7 @@ type ActivityRecipient struct {
 	ActivityID pgtype.UUID        `json:"activity_id"`
 	UserID     pgtype.UUID        `json:"user_id"`
 	ReadAt     pgtype.Timestamptz `json:"read_at"`
+	PushState  string             `json:"push_state"`
 }
 
 type AppleTokenRevocation struct {
@@ -232,6 +233,14 @@ type OauthRefreshToken struct {
 	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
 }
 
+type PushDevice struct {
+	Token     string             `json:"token"`
+	UserID    pgtype.UUID        `json:"user_id"`
+	Platform  string             `json:"platform"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type RecurringSchedule struct {
 	ID                pgtype.UUID        `json:"id"`
 	TemplateExpenseID pgtype.UUID        `json:"template_expense_id"`
@@ -274,4 +283,7 @@ type User struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
 	OnboardedAt     pgtype.Timestamptz `json:"onboarded_at"`
+	PushExpenses    bool               `json:"push_expenses"`
+	PushPayments    bool               `json:"push_payments"`
+	PushComments    bool               `json:"push_comments"`
 }
