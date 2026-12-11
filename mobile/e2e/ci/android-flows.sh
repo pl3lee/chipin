@@ -41,6 +41,7 @@ ANDROID_AVD_HOME="${E2E_ANDROID_AVD_HOME:-${ANDROID_AVD_HOME:-${HOME}/.android/a
 export ANDROID_AVD_HOME
 
 emulator_pid=""
+booting=""
 
 fail_with_log() {
 	log "$1"
@@ -75,6 +76,9 @@ create_avd() {
 		"${ANDROID_SDK_HOME:-$HOME/.android}/avd" "$HOME/.android/avd"; do
 		if [ -f "$dir/$AVD_NAME.ini" ]; then
 			export ANDROID_AVD_HOME="$dir"
+			# The device profile sizes the data partition below what the app and
+			# the fixtures Maestro pushes need.
+			printf 'disk.dataPartition.size=6G\n' >>"$dir/$AVD_NAME.avd/config.ini"
 			return 0
 		fi
 	done
@@ -104,7 +108,12 @@ wait_for_boot() {
 	if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
 		fail_with_log "the emulator exited before it booted" "$EMULATOR_LOG"
 	fi
-	"$ADB" -s "$ANDROID_SERIAL" wait-for-device >>"$BOOT_LOG" 2>&1 || true
+	local remaining=$(( deadline - $(date +%s) ))
+	if [ "$remaining" -le 0 ]; then
+		fail_with_log "the emulator did not finish booting in ${BOOT_TIMEOUT}s" "$EMULATOR_LOG"
+	fi
+	timeout "$remaining" "$ADB" -s "$ANDROID_SERIAL" wait-for-device >>"$BOOT_LOG" 2>&1 ||
+		fail_with_log "the emulator did not come online within ${BOOT_TIMEOUT}s" "$EMULATOR_LOG"
 	while :; do
 		booted="$("$ADB" -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
 		if [ "$booted" = 1 ]; then
@@ -120,9 +129,11 @@ wait_for_boot() {
 
 # sys.boot_completed turns 1 before the activity service exists.
 wait_for_system() {
-	local deadline=$(( $(date +%s) + 180 ))
+	local deadline=$(( $(date +%s) + 180 )) line
 	while :; do
-		if "$ADB" -s "$ANDROID_SERIAL" shell service check activity 2>/dev/null | grep -q 'found'; then
+		line="$("$ADB" -s "$ANDROID_SERIAL" shell service check activity 2>/dev/null | tr -d '\r' || true)"
+		if [ "$line" = "Service activity: found" ]; then
+			log "the activity service is up: $line"
 			return 0
 		fi
 		if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -145,6 +156,7 @@ prepare_device() {
 		"$ADB" -s "$ANDROID_SERIAL" shell settings put $setting
 	done
 	"$ADB" -s "$ANDROID_SERIAL" shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+	"$ADB" -s "$ANDROID_SERIAL" shell input keyevent 82
 	"$ADB" -s "$ANDROID_SERIAL" shell input keyevent 3
 	"$ADB" -s "$ANDROID_SERIAL" install -r "$APK"
 	"$ADB" -s "$ANDROID_SERIAL" push "$SUITE_DIR/fixtures/splitwise.csv" /sdcard/Download/splitwise.csv
@@ -152,6 +164,22 @@ prepare_device() {
 	"$ADB" -s "$ANDROID_SERIAL" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
 		-d file:///sdcard/Pictures/receipt.png >/dev/null
 	"$ADB" -s "$ANDROID_SERIAL" logcat -c
+}
+
+# shellcheck disable=SC2317
+stop_booting() {
+	if [ -z "$booting" ] || ! kill -0 "$booting" 2>/dev/null; then
+		return 0
+	fi
+	log "stopping the emulator boot"
+	kill -TERM -- "-$booting" 2>/dev/null || kill -TERM "$booting" 2>/dev/null || true
+	wait "$booting" 2>/dev/null || true
+}
+
+# shellcheck disable=SC2317
+cleanup() {
+	stop_booting
+	stop_emulator
 }
 
 # shellcheck disable=SC2317
@@ -183,9 +211,11 @@ main() {
 
 	mkdir -p "$LOG_DIR"
 	rm -f "$RUN_DIR/emulator.pid"
-	trap stop_emulator EXIT
+	trap cleanup EXIT
+	set -m
 	boot_emulator &
-	local booting=$!
+	booting=$!
+	set +m
 	"$ROOT_DIR/e2e/up.sh"
 	if ! wait "$booting"; then
 		fail_with_log "the emulator did not start" "$EMULATOR_LOG"
