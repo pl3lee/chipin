@@ -25,7 +25,11 @@ and Redis from Homebrew instead.
 | invite-only API | a second process of the same build on `E2E_INVITED_API_PORT`, `SIGNUP_MODE=invited` | same |
 | web app | `react-router build` + `react-router-serve`, bound to `0.0.0.0` | same |
 
-The API runs migrations with `make migrate-up` and then seeds with the `cmd/seed` binary and
+`up.sh` builds the API, the seed command, the review command, the goose migrations binary and the
+FX stub into `e2e/.run/bin` and writes `e2e/.run/go-bin.stamp`, a hash of the Go sources and the
+toolchain. A later run of the same sources reuses those binaries instead of building them again;
+CI caches the directory by that hash. The API runs its migrations with that goose binary and then
+seeds with the `cmd/seed` binary and
 `-reset`. It then starts the API with a review account, so the App Review sign-in is on: `up.sh`
 makes a bcrypt hash of `E2E_REVIEW_PASSWORD` with `review-account hash`, runs
 `review-account seed` and passes both settings to the API. A suite that signs in through that form
@@ -38,8 +42,12 @@ PIDs, logs and build output live in `e2e/.run/` (git-ignored):
 ```
 e2e/.run/api.pid, api-invited.pid, web.pid, fx.pid, redis.pid
 e2e/.run/bin/           built api, seed and fx-stub binaries
-e2e/.run/logs/          api.log, api-invited.log, web.log, fx.log, migrate.log, seed.log, web-build.log, ...
+e2e/.run/logs/          api.log, api-invited.log, web.log, fx.log, build.log, migrate.log, seed.log,
+                        web-build.log, ...
 ```
+
+The web app's production build is stamped the same way in `e2e/.run/web-build.stamp`, over `web/**`,
+the lockfile, the patches and the Node version, so `up.sh` builds it only when one of those changed.
 
 `e2e/down.sh` stops the processes by PID and removes its two Docker containers on Linux, with their anonymous volumes. The container names end in their port, so two stacks with different ports can run on one machine. It does
 not delete the logs or the build output. Nothing else in Docker is touched, and the script never
@@ -210,12 +218,17 @@ net. Drop the fallback and TWD stays raw while `converted` is null on the total 
 
 `.github/workflows/e2e.yml` runs after a merge to `main`, and on any branch by hand with
 `workflow_dispatch`; pull requests do not run it, so a merge is the first time the suite sees a
-change. It has two jobs. `harness` runs on `ubuntu-latest` and `macos-15`: it installs Go from
-`api/go.mod`, pnpm and Node 22, runs `e2e/up.sh`, curls discovery, `/v1/me` and `/v1/balances`
-through the web port, and always runs `e2e/down.sh`. `web` runs on `ubuntu-latest`: it installs
-the Playwright browsers for the lockfile, starts the same stack, runs
-`pnpm --filter web exec playwright test`, and uploads the traces, the report and the harness logs
-when the suite fails. Later suites add their own jobs to that file.
+change. It has five jobs:
+
+- `Harness (ubuntu-latest)` and `Harness (macos-15)` install Go from `api/go.mod`, pnpm and Node 22,
+  run `e2e/up.sh`, curl discovery, `/v1/me`, `/v1/balances` and the FX rates through the web port,
+  and always run `e2e/down.sh`.
+- `Web (Playwright 1/4)` to `4/4` split the web suite into four runner jobs by measured spec time
+  (see [`../web/e2e/README.md`](../web/e2e/README.md)), each with its own stack, and upload the
+  traces, the report and the harness logs when their shard fails.
+
+Every one of those jobs restores `e2e/.run/bin` and `web/build` from a cache keyed on the sources
+those outputs were built from, so a job that finds them builds nothing.
 
 ## Writing a suite
 

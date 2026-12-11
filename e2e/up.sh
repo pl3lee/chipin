@@ -108,11 +108,46 @@ start_brew_datastores() {
 	done
 }
 
-start_fx_stub() {
-	log "building the fake FX server"
-	( cd "$E2E_DIR/fx-stub" && go build -o "$BIN_DIR/fx-stub" . ) > "$LOG_DIR/fx-build.log" 2>&1 ||
-		fail_with_log "building the fake FX server failed" "$LOG_DIR/fx-build.log"
+# Everything the Go builds read, so binaries restored from an earlier run are
+# used only for the same source, module and toolchain.
+go_sources_hash() {
+	local files
+	files="$(
+		{
+			find "$E2E_DIR/fx-stub" -type f \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) -print
+			find "$ROOT_DIR/api" -type f \
+				\( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' -o -path '*/migrations/*' \) -print
+		} | sort | xargs shasum -a 256
+	)" || return 1
+	printf '%s\n%s\n' "$(go env GOVERSION)" "$files" | shasum -a 256 | cut -d' ' -f1
+}
 
+# CI restores $BIN_DIR from a cache keyed on the API sources, and a local run
+# keeps it between runs: the stamp says which sources the binaries are from.
+build_binaries() {
+	local stamp="$RUN_DIR/go-bin.stamp" hash
+	hash="$(go_sources_hash)"
+	if { [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$hash" ] &&
+			[ -x "$BIN_DIR/api" ] && [ -x "$BIN_DIR/seed" ] && [ -x "$BIN_DIR/review-account" ] &&
+			[ -x "$BIN_DIR/goose" ] && [ -x "$BIN_DIR/fx-stub" ]; }; then
+		log "reusing the binaries built from these sources"
+		return 0
+	fi
+
+	log "building the API, the seed, the review command, goose and the fake FX server"
+	(
+		cd "$ROOT_DIR/api"
+		go build -o "$BIN_DIR/api" ./cmd/api &&
+			go build -o "$BIN_DIR/seed" ./cmd/seed &&
+			go build -o "$BIN_DIR/review-account" ./cmd/review-account &&
+			go build -o "$BIN_DIR/goose" github.com/pressly/goose/v3/cmd/goose
+	) > "$LOG_DIR/build.log" 2>&1 || fail_with_log "building the Go binaries failed" "$LOG_DIR/build.log"
+	( cd "$E2E_DIR/fx-stub" && go build -o "$BIN_DIR/fx-stub" . ) >> "$LOG_DIR/build.log" 2>&1 ||
+		fail_with_log "building the fake FX server failed" "$LOG_DIR/build.log"
+	printf '%s\n' "$hash" > "$stamp"
+}
+
+start_fx_stub() {
 	"$BIN_DIR/fx-stub" -addr "127.0.0.1:${E2E_FX_PORT}" >> "$LOG_DIR/fx.log" 2>&1 &
 	write_pid fx "$!"
 	wait_for_http "${E2E_FX_URL}/v1/latest?base=USD" "fake FX server" 30 ||
@@ -121,14 +156,12 @@ start_fx_stub() {
 
 run_migrations() {
 	log "running migrations"
-	( cd "$ROOT_DIR/api" && make migrate-up POSTGRES_DSN="$E2E_DATABASE_URL" ) > "$LOG_DIR/migrate.log" 2>&1 ||
-		fail_with_log "migrations failed" "$LOG_DIR/migrate.log"
+	( cd "$ROOT_DIR/api" && "$BIN_DIR/goose" -dir migrations postgres "$E2E_DATABASE_URL" up ) \
+		> "$LOG_DIR/migrate.log" 2>&1 || fail_with_log "migrations failed" "$LOG_DIR/migrate.log"
 }
 
 seed_data() {
 	log "seeding data"
-	( cd "$ROOT_DIR/api" && go build -o "$BIN_DIR/seed" ./cmd/seed ) > "$LOG_DIR/seed-build.log" 2>&1 ||
-		fail_with_log "building the seed command failed" "$LOG_DIR/seed-build.log"
 	(
 		cd "$ROOT_DIR/api"
 		env LOCAL_AUTH_BYPASS=true DATABASE_URL="$E2E_DATABASE_URL" "$BIN_DIR/seed" -reset
@@ -138,9 +171,6 @@ seed_data() {
 # Runs between migrations and start_api, and leaves the hash in RUN_DIR.
 seed_review_account() {
 	log "seeding the App Review account"
-	( cd "$ROOT_DIR/api" && go build -o "$BIN_DIR/review-account" ./cmd/review-account ) \
-		> "$LOG_DIR/review-build.log" 2>&1 ||
-		fail_with_log "building the review-account command failed" "$LOG_DIR/review-build.log"
 
 	local line hash
 	line="$(printf '%s\n' "$E2E_REVIEW_PASSWORD" | "$BIN_DIR/review-account" hash)" ||
@@ -165,9 +195,7 @@ seed_review_account() {
 }
 
 start_api() {
-	log "building and starting the API on port ${E2E_API_PORT}"
-	( cd "$ROOT_DIR/api" && go build -o "$BIN_DIR/api" ./cmd/api ) > "$LOG_DIR/api-build.log" 2>&1 ||
-		fail_with_log "building the API failed" "$LOG_DIR/api-build.log"
+	log "starting the API on port ${E2E_API_PORT}"
 
 	# APP_ENV=test enables POST /test/auth/session, the hidden route the suites
 	# use to sign a second person in; LOCAL_AUTH_BYPASS still applies because
@@ -228,16 +256,35 @@ start_invited_api() {
 		fail_with_log "the invite-only API did not answer" "$LOG_DIR/api-invited.log"
 }
 
+web_sources_hash() {
+	local files
+	files="$(
+		{
+			printf '%s\n' "$ROOT_DIR/package.json" "$ROOT_DIR/pnpm-lock.yaml" "$ROOT_DIR/pnpm-workspace.yaml"
+			find "$ROOT_DIR/web" -name node_modules -prune -o -name build -prune -o -path "$ROOT_DIR/web/e2e/.output" -prune -o -type f -print
+			find "$ROOT_DIR/patches" -type f -print
+		} | sort | xargs shasum -a 256
+	)" || return 1
+	printf '%s\n%s\n' "$(node --version)" "$files" | shasum -a 256 | cut -d' ' -f1
+}
+
 start_web() {
+	local stamp="$RUN_DIR/web-build.stamp" hash
 	if [ ! -d "$ROOT_DIR/node_modules/.pnpm" ]; then
 		log "installing JavaScript dependencies"
 		( cd "$ROOT_DIR" && pnpm install --frozen-lockfile ) > "$LOG_DIR/pnpm-install.log" 2>&1 ||
 			fail_with_log "pnpm install failed" "$LOG_DIR/pnpm-install.log"
 	fi
 
-	log "building the web app"
-	( cd "$ROOT_DIR" && pnpm --filter web build ) > "$LOG_DIR/web-build.log" 2>&1 ||
-		fail_with_log "building the web app failed" "$LOG_DIR/web-build.log"
+	hash="$(web_sources_hash)"
+	if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$hash" ] && [ -f "$ROOT_DIR/web/build/server/index.js" ]; then
+		log "reusing the web build from these sources"
+	else
+		log "building the web app"
+		( cd "$ROOT_DIR" && pnpm --filter web build ) > "$LOG_DIR/web-build.log" 2>&1 ||
+			fail_with_log "building the web app failed" "$LOG_DIR/web-build.log"
+		printf '%s\n' "$hash" > "$stamp"
+	fi
 
 	log "starting the web app on port ${E2E_WEB_PORT}"
 	(
@@ -300,6 +347,7 @@ main() {
 		start_brew_datastores
 	fi
 
+	build_binaries
 	start_fx_stub
 	run_migrations
 	seed_data
