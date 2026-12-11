@@ -35,6 +35,9 @@ SET push_expenses = COALESCE(sqlc.narg('expenses')::boolean, push_expenses),
 WHERE id = sqlc.arg('user_id')::uuid
 RETURNING push_expenses, push_payments, push_comments;
 
+-- name: TryLockPushUser :one
+SELECT pg_try_advisory_xact_lock(hashtextextended('push:' || sqlc.arg('user_id')::text, 0)) AS locked;
+
 -- name: ListDuePushUsers :many
 SELECT ar.user_id
 FROM activity_recipients ar
@@ -105,9 +108,18 @@ WHERE user_id = sqlc.arg('user_id')::uuid
   AND activity_id = ANY(sqlc.arg('activity_ids')::uuid[]);
 
 -- name: SkipStalePushRows :execrows
+WITH stale AS (
+    SELECT ar.activity_id, ar.user_id
+    FROM activity_recipients ar
+    JOIN activities a ON a.id = ar.activity_id
+    WHERE ar.push_state = 'pending'
+      AND a.created_at < sqlc.arg('older_than')::timestamptz
+    ORDER BY a.created_at, ar.activity_id
+    LIMIT sqlc.arg('batch_size')::int
+    FOR UPDATE OF ar SKIP LOCKED
+)
 UPDATE activity_recipients ar
 SET push_state = 'skipped'
-FROM activities a
-WHERE a.id = ar.activity_id
-  AND ar.push_state = 'pending'
-  AND a.created_at < sqlc.arg('older_than')::timestamptz;
+FROM stale
+WHERE ar.activity_id = stale.activity_id
+  AND ar.user_id = stale.user_id;

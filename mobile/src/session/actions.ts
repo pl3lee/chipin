@@ -90,6 +90,7 @@ export const createSessionActions = ({
 
   const changeServer = async () => {
     const { origin, token } = getSession()
+    await removePushDevice()
     if (origin && token) {
       await requestLogout(origin, token)
     }

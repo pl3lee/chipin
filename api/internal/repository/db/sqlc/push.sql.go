@@ -263,20 +263,45 @@ func (q *Queries) MarkPushRows(ctx context.Context, arg MarkPushRowsParams) erro
 }
 
 const skipStalePushRows = `-- name: SkipStalePushRows :execrows
+WITH stale AS (
+    SELECT ar.activity_id, ar.user_id
+    FROM activity_recipients ar
+    JOIN activities a ON a.id = ar.activity_id
+    WHERE ar.push_state = 'pending'
+      AND a.created_at < $1::timestamptz
+    ORDER BY a.created_at, ar.activity_id
+    LIMIT $2::int
+    FOR UPDATE OF ar SKIP LOCKED
+)
 UPDATE activity_recipients ar
 SET push_state = 'skipped'
-FROM activities a
-WHERE a.id = ar.activity_id
-  AND ar.push_state = 'pending'
-  AND a.created_at < $1::timestamptz
+FROM stale
+WHERE ar.activity_id = stale.activity_id
+  AND ar.user_id = stale.user_id
 `
 
-func (q *Queries) SkipStalePushRows(ctx context.Context, olderThan pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, skipStalePushRows, olderThan)
+type SkipStalePushRowsParams struct {
+	OlderThan pgtype.Timestamptz `json:"older_than"`
+	BatchSize int32              `json:"batch_size"`
+}
+
+func (q *Queries) SkipStalePushRows(ctx context.Context, arg SkipStalePushRowsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, skipStalePushRows, arg.OlderThan, arg.BatchSize)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const tryLockPushUser = `-- name: TryLockPushUser :one
+SELECT pg_try_advisory_xact_lock(hashtextextended('push:' || $1::text, 0)) AS locked
+`
+
+func (q *Queries) TryLockPushUser(ctx context.Context, userID string) (bool, error) {
+	row := q.db.QueryRow(ctx, tryLockPushUser, userID)
+	var locked bool
+	err := row.Scan(&locked)
+	return locked, err
 }
 
 const updatePushPreferences = `-- name: UpdatePushPreferences :one

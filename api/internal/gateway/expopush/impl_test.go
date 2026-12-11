@@ -16,12 +16,13 @@ import (
 )
 
 type sentMessage struct {
-	To    string `json:"to"`
-	Title string `json:"title"`
-	Body  string `json:"body"`
-	Badge int    `json:"badge"`
-	Sound string `json:"sound"`
-	Data  struct {
+	To        string `json:"to"`
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	Badge     int    `json:"badge"`
+	Sound     string `json:"sound"`
+	ChannelID string `json:"channelId"`
+	Data      struct {
 		Path string `json:"path"`
 	} `json:"data"`
 }
@@ -78,12 +79,14 @@ func TestSendSplitsAtOneHundredMessages(t *testing.T) {
 	first.Body = "Sam Chen added Dinner."
 	first.Badge = 1
 	first.Sound = "default"
+	first.ChannelID = "default"
 	first.Data.Path = "/expense/019d37b7-0003-7aaa-8aaa-000000000001"
 	require.Empty(t, cmp.Diff(first, requests[0][0]))
 
 	for _, request := range requests {
 		for _, message := range request {
 			require.Equal(t, "default", message.Sound)
+			require.Equal(t, "default", message.ChannelID)
 		}
 	}
 }
@@ -137,8 +140,29 @@ func TestSendFailsOnAnExpoError(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestSendUsesTheDefaultUrl(t *testing.T) {
+func TestSendKeepsGoingAfterAFailedChunk(t *testing.T) {
 	t.Parallel()
 
-	require.Equal(t, "https://exp.host/--/api/v2/push/send", expopush.DefaultURL)
+	var requests [][]sentMessage
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body []sentMessage
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		requests = append(requests, body)
+		if len(requests) == 1 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+
+		require.NoError(t, json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{
+			{"status": "error", "message": "not registered", "details": map[string]any{"error": "DeviceNotRegistered"}},
+		}}))
+	}))
+	t.Cleanup(server.Close)
+
+	gateway := expopush.NewGateway(expopush.Config{URL: server.URL, HTTPClient: server.Client()})
+	delivery, err := gateway.Send(context.Background(), messages(150))
+	require.Error(t, err)
+	require.Len(t, requests, 2)
+	require.Len(t, requests[1], 50)
+	require.Empty(t, cmp.Diff([]domainpush.Token{"ExpoPushToken[100]"}, delivery.UnregisteredTokens))
 }

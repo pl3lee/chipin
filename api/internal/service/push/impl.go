@@ -44,7 +44,7 @@ func (s *PushServiceImpl) Run(ctx context.Context) {
 }
 
 func (s *PushServiceImpl) dispatch(ctx context.Context) {
-	pushes, err := s.repository.Dispatch(ctx, s.now(), domainpush.Decide)
+	pushes, err := s.repository.Dispatch(ctx, s.now())
 	if err != nil {
 		slog.ErrorContext(ctx, "dispatch push notifications", "error", err)
 		return
@@ -75,7 +75,6 @@ func (s *PushServiceImpl) RegisterDevice(ctx context.Context, input RegisterDevi
 		UserID:    input.UserID,
 		Token:     input.Token,
 		Platform:  input.Platform,
-		CreatedAt: now,
 		UpdatedAt: now,
 	}); err != nil {
 		return fmt.Errorf("register push device: %w", err)

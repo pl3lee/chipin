@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query"
 import * as Notifications from "expo-notifications"
 import type { Href } from "expo-router"
 import { useRouter } from "expo-router"
-import { useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef } from "react"
+import { AppState } from "react-native"
 
 import {
   getGetV1ActivityQueryKey,
@@ -39,7 +40,24 @@ export function PushNotifications() {
   const queryClient = useQueryClient()
   const router = useRouter()
   const session = useSession()
-  const coldStartHandled = useRef(false)
+  const launchResponseRead = useRef(false)
+  const handled = useRef(new Set<string>())
+
+  const open = useCallback(
+    (response: Notifications.NotificationResponse) => {
+      const identifier = response.notification.request.identifier
+      if (handled.current.has(identifier)) {
+        return
+      }
+      const href = hrefFor(response.notification.request.content.data)
+      if (href === null) {
+        return
+      }
+      handled.current.add(identifier)
+      router.push(href)
+    },
+    [router]
+  )
 
   useEffect(() => {
     const received = Notifications.addNotificationReceivedListener(() => {
@@ -50,45 +68,50 @@ export function PushNotifications() {
         queryKey: getGetV1ActivityUnreadCountQueryKey(),
       })
     })
-    const responded = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        const href = hrefFor(response.notification.request.content.data)
-        if (href !== null) {
-          router.push(href)
-        }
-      }
-    )
+    const responded =
+      Notifications.addNotificationResponseReceivedListener(open)
 
     return () => {
       received.remove()
       responded.remove()
     }
-  }, [queryClient, router])
+  }, [open, queryClient])
 
   useEffect(() => {
-    if (session.token === null || coldStartHandled.current) {
+    if (session.phase === "loading" || launchResponseRead.current) {
       return
     }
-    coldStartHandled.current = true
+    launchResponseRead.current = true
 
     void Notifications.getLastNotificationResponseAsync()
       .then((response) => {
         if (response === null) {
           return
         }
-        const href = hrefFor(response.notification.request.content.data)
-        if (href !== null) {
-          router.push(href)
+        if (session.token !== null) {
+          open(response)
         }
+        void Notifications.clearLastNotificationResponseAsync().catch(
+          () => undefined
+        )
       })
       .catch(() => undefined)
-  }, [session.token, router])
+  }, [open, session.phase, session.token])
 
   useEffect(() => {
     if (session.token === null) {
       return
     }
     void registerPushDeviceIfPermitted()
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "active") {
+        void registerPushDeviceIfPermitted()
+      }
+    })
+
+    return () => {
+      subscription.remove()
+    }
   }, [session.token])
 
   return null

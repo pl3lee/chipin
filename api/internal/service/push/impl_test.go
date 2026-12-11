@@ -3,7 +3,6 @@ package push
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 
@@ -23,12 +22,11 @@ var (
 func decided() []domainpush.Push {
 	return []domainpush.Push{{
 		Decision: domainpush.Decision{
-			UserID: userID,
-			Title:  "Flat",
-			Body:   "Sam Chen added Dinner. You owe 42.10 USD.",
-			Path:   "/expense/019d37b8-9203-7aaa-8aaa-000000000001",
-			Badge:  3,
-			Sent:   []uuid.UUID{activityID},
+			Title: "Flat",
+			Body:  "Sam Chen added Dinner. You owe 42.10 USD.",
+			Path:  "/expense/019d37b8-9203-7aaa-8aaa-000000000001",
+			Badge: 3,
+			Sent:  []uuid.UUID{activityID},
 		},
 		Tokens: []domainpush.Token{"ExpoPushToken[one]"},
 	}}
@@ -44,12 +42,6 @@ func delivered() []domainpush.Message {
 	}}
 }
 
-func decidesWithDomainLogic() any {
-	return mock.MatchedBy(func(decide domainpush.Decider) bool {
-		return reflect.ValueOf(decide).Pointer() == reflect.ValueOf(domainpush.Decide).Pointer()
-	})
-}
-
 func newService(repository PushRepository, gateway PushGateway) *PushServiceImpl {
 	service := NewPushService(repository, gateway)
 	service.now = func() time.Time { return now }
@@ -62,7 +54,7 @@ func TestDispatchSendsEveryDecidedPush(t *testing.T) {
 
 	repository := NewPushRepositoryMock(t)
 	gateway := NewPushGatewayMock(t)
-	repository.EXPECT().Dispatch(mock.Anything, now, decidesWithDomainLogic()).Return(decided(), nil)
+	repository.EXPECT().Dispatch(mock.Anything, now).Return(decided(), nil)
 	gateway.EXPECT().Send(mock.Anything, delivered()).Return(domainpush.Delivery{}, nil)
 
 	newService(repository, gateway).dispatch(context.Background())
@@ -73,7 +65,7 @@ func TestDispatchDeletesTheTokensExpoNoLongerKnows(t *testing.T) {
 
 	repository := NewPushRepositoryMock(t)
 	gateway := NewPushGatewayMock(t)
-	repository.EXPECT().Dispatch(mock.Anything, now, decidesWithDomainLogic()).Return(decided(), nil)
+	repository.EXPECT().Dispatch(mock.Anything, now).Return(decided(), nil)
 	gateway.EXPECT().Send(mock.Anything, delivered()).Return(domainpush.Delivery{UnregisteredTokens: []domainpush.Token{"ExpoPushToken[one]"}}, nil)
 	repository.EXPECT().DeleteDevices(mock.Anything, []domainpush.Token{"ExpoPushToken[one]"}).Return(nil)
 
@@ -85,7 +77,7 @@ func TestDispatchDropsAFailedSendWithoutRetrying(t *testing.T) {
 
 	repository := NewPushRepositoryMock(t)
 	gateway := NewPushGatewayMock(t)
-	repository.EXPECT().Dispatch(mock.Anything, now, decidesWithDomainLogic()).Return(decided(), nil)
+	repository.EXPECT().Dispatch(mock.Anything, now).Return(decided(), nil)
 	gateway.EXPECT().Send(mock.Anything, delivered()).Return(domainpush.Delivery{UnregisteredTokens: []domainpush.Token{"ExpoPushToken[one]"}}, errors.New("expo is down")).Once()
 	repository.EXPECT().DeleteDevices(mock.Anything, []domainpush.Token{"ExpoPushToken[one]"}).Return(nil)
 
@@ -96,7 +88,7 @@ func TestDispatchSendsNothingWhenNoRowPushes(t *testing.T) {
 	t.Parallel()
 
 	repository := NewPushRepositoryMock(t)
-	repository.EXPECT().Dispatch(mock.Anything, now, decidesWithDomainLogic()).Return(nil, nil)
+	repository.EXPECT().Dispatch(mock.Anything, now).Return(nil, nil)
 
 	newService(repository, NewPushGatewayMock(t)).dispatch(context.Background())
 }
@@ -105,7 +97,7 @@ func TestDispatchSurvivesARepositoryFailure(t *testing.T) {
 	t.Parallel()
 
 	repository := NewPushRepositoryMock(t)
-	repository.EXPECT().Dispatch(mock.Anything, now, decidesWithDomainLogic()).Return(nil, errors.New("database is down"))
+	repository.EXPECT().Dispatch(mock.Anything, now).Return(nil, errors.New("database is down"))
 
 	newService(repository, NewPushGatewayMock(t)).dispatch(context.Background())
 }
@@ -118,7 +110,6 @@ func TestRegisterDeviceStampsTheServiceClock(t *testing.T) {
 		UserID:    userID,
 		Token:     "ExpoPushToken[one]",
 		Platform:  domainpush.PlatformIOS,
-		CreatedAt: now,
 		UpdatedAt: now,
 	}).Return(nil)
 

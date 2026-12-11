@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router"
-import { useCallback, useState } from "react"
-import { Linking, Switch, View } from "react-native"
+import { useCallback, useEffect, useState } from "react"
+import { AppState, Linking, Switch, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -21,9 +21,9 @@ import type {
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import type { PushPermissionState } from "@/notifications/permission"
 import {
   askPushPermission,
+  type PushPermissionState,
   readPushPermission,
 } from "@/notifications/push-devices"
 import { radii } from "@/theme/tokens"
@@ -58,12 +58,14 @@ const SKELETON_ROWS = [0, 1, 2] as const
 
 function PreferenceRow({
   detail,
+  disabled,
   label,
   onChange,
   testID,
   value,
 }: {
   detail: string
+  disabled: boolean
   label: string
   onChange: (value: boolean) => void
   testID: string
@@ -91,6 +93,7 @@ function PreferenceRow({
       </View>
       <Switch
         accessibilityLabel={label}
+        disabled={disabled}
         ios_backgroundColor={colors.cardAlt}
         onValueChange={onChange}
         testID={testID}
@@ -120,6 +123,18 @@ export default function NotificationsScreen() {
       void readPushPermission().then(setPermission)
     }, [])
   )
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "active") {
+        void readPushPermission().then(setPermission)
+      }
+    })
+
+    return () => {
+      subscription.remove()
+    }
+  }, [])
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -203,6 +218,7 @@ export default function NotificationsScreen() {
           {PREFERENCE_ROWS.map((row) => (
             <PreferenceRow
               detail={row.detail}
+              disabled={savePreferences.isPending}
               key={row.key}
               label={row.label}
               onChange={(value) => void toggle(row.key, value)}

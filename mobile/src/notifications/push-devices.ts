@@ -1,4 +1,3 @@
-import Constants from "expo-constants"
 import * as Notifications from "expo-notifications"
 import * as SecureStore from "expo-secure-store"
 import { Platform } from "react-native"
@@ -7,13 +6,14 @@ import {
   deleteV1MePushDevices,
   putV1MePushDevices,
 } from "@/generated/api/client"
-
-import { type PushPermissionState, shouldAskPermission } from "./permission"
+import { easProjectId } from "@/lib/runtime-config"
 
 const PUSH_TOKEN_KEY = "chipin.pushToken"
 const REMOVE_TIMEOUT_MS = 2000
 
 type PushPlatform = "android" | "ios"
+
+export type PushPermissionState = "denied" | "granted" | "undetermined"
 
 const pushPlatform = (platform: string): PushPlatform | null => {
   if (platform === "ios" || platform === "android") {
@@ -22,26 +22,13 @@ const pushPlatform = (platform: string): PushPlatform | null => {
   return null
 }
 
-const expoProjectId = (config: { extra?: unknown } | null): string | null => {
-  const extra = config?.extra
-  if (typeof extra !== "object" || extra === null) {
-    return null
-  }
-  const eas = (extra as { eas?: unknown }).eas
-  if (typeof eas !== "object" || eas === null) {
-    return null
-  }
-  const projectId = (eas as { projectId?: unknown }).projectId
-  return typeof projectId === "string" && projectId !== "" ? projectId : null
-}
-
 const permissionState = (
   permission: Notifications.NotificationPermissionsStatus
 ): PushPermissionState => {
   if (permission.granted) {
     return "granted"
   }
-  return shouldAskPermission(permission.status) ? "undetermined" : "denied"
+  return permission.status === "undetermined" ? "undetermined" : "denied"
 }
 
 const log = (message: string, error: unknown): void => {
@@ -72,27 +59,34 @@ const rememberToken = async (token: string): Promise<void> => {
   }
 }
 
-const forgetToken = async (): Promise<string | null> => {
+const readToken = async (): Promise<string | null> => {
   try {
-    const token = await SecureStore.getItemAsync(PUSH_TOKEN_KEY)
-    await SecureStore.deleteItemAsync(PUSH_TOKEN_KEY)
-    return token
+    return await SecureStore.getItemAsync(PUSH_TOKEN_KEY)
   } catch (error) {
     log("the stored push token could not be read", error)
     return null
   }
 }
 
+const forgetToken = async (): Promise<void> => {
+  try {
+    await SecureStore.deleteItemAsync(PUSH_TOKEN_KEY)
+  } catch (error) {
+    log("the stored push token could not be cleared", error)
+  }
+}
+
 export const registerPushDevice = async (): Promise<void> => {
   const platform = pushPlatform(Platform.OS)
-  const projectId = expoProjectId(Constants.expoConfig)
-  if (platform === null || projectId === null) {
+  if (platform === null || easProjectId === null) {
     return
   }
 
   try {
     await ensureAndroidChannel()
-    const { data } = await Notifications.getExpoPushTokenAsync({ projectId })
+    const { data } = await Notifications.getExpoPushTokenAsync({
+      projectId: easProjectId,
+    })
     await putV1MePushDevices({ platform, token: data })
     await rememberToken(data)
   } catch (error) {
@@ -125,7 +119,7 @@ export const readPushPermission = async (): Promise<PushPermissionState> => {
 export const askPushPermission = async (): Promise<PushPermissionState> => {
   try {
     const current = await Notifications.getPermissionsAsync()
-    if (!shouldAskPermission(current.status)) {
+    if (current.status !== "undetermined") {
       return permissionState(current)
     }
     await ensureAndroidChannel()
@@ -141,7 +135,7 @@ export const askPushPermission = async (): Promise<PushPermissionState> => {
 }
 
 export const removePushDevice = async (): Promise<void> => {
-  const token = await forgetToken()
+  const token = await readToken()
   if (token === null) {
     return
   }
@@ -155,5 +149,7 @@ export const removePushDevice = async (): Promise<void> => {
     ])
   } catch (error) {
     log("this phone could not be removed from pushes", error)
+  } finally {
+    await forgetToken()
   }
 }

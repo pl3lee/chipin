@@ -4795,9 +4795,9 @@ paths:
                 default:
                   summary: Example response
                   value:
-                    comments: false
                     expenses: true
                     payments: true
+                    comments: true
               schema:
                 $ref: "#/components/schemas/NotificationPreferencesBody"
           description: OK
@@ -4835,9 +4835,9 @@ paths:
                 default:
                   summary: Example response
                   value:
-                    comments: false
                     expenses: true
-                    payments: true
+                    payments: false
+                    comments: true
               schema:
                 $ref: "#/components/schemas/NotificationPreferencesBody"
           description: OK
@@ -4904,8 +4904,8 @@ paths:
               default:
                 summary: Example request
                 value:
-                  platform: ios
                   token: ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]
+                  platform: ios
             schema:
               $ref: "#/components/schemas/RegisterDeviceRequestBody"
         required: true

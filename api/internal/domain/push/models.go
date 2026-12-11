@@ -77,7 +77,6 @@ type Device struct {
 	UserID    uuid.UUID
 	Token     Token
 	Platform  Platform
-	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
@@ -93,20 +92,6 @@ type PreferencesPatch struct {
 	Expenses *bool
 	Payments *bool
 	Comments *bool
-}
-
-func (p Preferences) Apply(patch PreferencesPatch) Preferences {
-	if patch.Expenses != nil {
-		p.Expenses = *patch.Expenses
-	}
-	if patch.Payments != nil {
-		p.Payments = *patch.Payments
-	}
-	if patch.Comments != nil {
-		p.Comments = *patch.Comments
-	}
-
-	return p
 }
 
 // ExpenseContext is the expense a row is about, as it is when the dispatcher
@@ -170,12 +155,11 @@ type Batch struct {
 // Decision is what the dispatcher records and sends for one person's rows: no
 // push when Sent is empty, otherwise one message all of the sent rows share.
 type Decision struct {
-	UserID uuid.UUID
-	Title  string
-	Body   string
-	Path   string
-	Badge  int
-	Sent   []uuid.UUID
+	Title string
+	Body  string
+	Path  string
+	Badge int
+	Sent  []uuid.UUID
 }
 
 func (d Decision) Pushes() bool {
@@ -213,10 +197,6 @@ type Delivery struct {
 	UnregisteredTokens []Token
 }
 
-// Decider decides one person's pending rows. The dispatcher records the
-// decision inside the transaction it read the rows in.
-type Decider func(Batch) Decision
-
 // Push is a decided batch and the phones it goes to.
 type Push struct {
 	Decision Decision
@@ -240,7 +220,7 @@ func Due(rows []PendingRow, now time.Time) bool {
 // Decide turns one person's pending rows into the push they get, and names the
 // rows it pushes. Rows it does not push become skipped.
 func Decide(batch Batch) Decision {
-	decision := Decision{UserID: batch.UserID, Badge: int(batch.UnreadCount)}
+	decision := Decision{Badge: int(batch.UnreadCount)}
 
 	pushed := make([]PendingRow, 0, len(batch.Rows))
 	for _, row := range batch.Rows {
@@ -407,11 +387,14 @@ func combinedBody(rows []PendingRow) string {
 		others[row.ActorID] = struct{}{}
 	}
 
-	if len(others) == 0 {
+	switch len(others) {
+	case 0:
 		return fmt.Sprintf("%d updates from %s", len(rows), actorName(first))
+	case 1:
+		return fmt.Sprintf("%d updates from %s and 1 other", len(rows), actorName(first))
+	default:
+		return fmt.Sprintf("%d updates from %s and %d others", len(rows), actorName(first), len(others))
 	}
-
-	return fmt.Sprintf("%d updates from %s and %d others", len(rows), actorName(first), len(others))
 }
 
 func expensePath(expenseID uuid.UUID) string {

@@ -658,16 +658,20 @@ clears the session on a 401. Do not edit the generated files.
 
 `src/notifications/` holds this mobile-only feature: the permission ask after the first action that
 involves other people, the Expo push token registered with `PUT /v1/me/push-devices` at every start
-while permission holds, its removal before Sign out and Delete account, the banner and the refreshed
-activity queries for a push that arrives while the app is open, the route a tap opens, and the icon
-badge from the unread count. Settings keeps the three switches. A build without `EAS_PROJECT_ID`
-(a local development build) has no project to ask for a token, so it registers nothing.
+and every return to the foreground while permission holds, its removal before Sign out, Change
+server and Delete account, the banner and the refreshed activity queries for a push that arrives
+while the app is open, the route a tap opens, and the icon badge from the unread count. Settings
+keeps the three switches. A build without `EAS_PROJECT_ID` (a local development build) has no
+project to ask for a token, so it registers nothing.
 
 Delivery belongs to the Expo project, not to this repository:
 
 - **iOS:** upload the APNs key under `eas credentials` → iOS → Push Notifications.
-- **Android:** give the same project its FCM credentials, either `google-services.json` in the
-  build or the service account key under `eas credentials` → Android.
+- **Android:** needs two things, neither of them set up yet: the Firebase client config
+  (`google-services.json`, named by `android.googleServicesFile` in `app.config.ts`) in the build,
+  and the FCM V1 service-account key on the Expo project. Without both Android gets no token, and
+  the app skips registration silently. Android push is not configured yet; it is planned with the
+  Android release.
 
 ## Data freshness and pull to refresh
 

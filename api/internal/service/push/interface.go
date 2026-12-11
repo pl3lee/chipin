@@ -14,7 +14,7 @@ type PushRepository interface {
 	DeleteDevices(ctx context.Context, tokens []domainpush.Token) error
 	Preferences(ctx context.Context, userID uuid.UUID) (domainpush.Preferences, error)
 	UpdatePreferences(ctx context.Context, userID uuid.UUID, patch domainpush.PreferencesPatch, now time.Time) (domainpush.Preferences, error)
-	Dispatch(ctx context.Context, now time.Time, decide domainpush.Decider) ([]domainpush.Push, error)
+	Dispatch(ctx context.Context, now time.Time) ([]domainpush.Push, error)
 }
 
 type PushGateway interface {

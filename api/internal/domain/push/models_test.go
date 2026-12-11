@@ -16,6 +16,7 @@ var (
 	recipientID  = uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000001")
 	actorID      = uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000002")
 	otherActorID = uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000003")
+	strangerID   = uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000004")
 	groupID      = uuid.MustParse("019d37b7-0002-7aaa-8aaa-000000000001")
 	expenseID    = uuid.MustParse("019d37b7-0003-7aaa-8aaa-000000000001")
 	activityID   = uuid.MustParse("019d37b7-0004-7aaa-8aaa-000000000001")
@@ -289,6 +290,7 @@ func TestDecide(t *testing.T) {
 
 	secondActivityID := uuid.MustParse("019d37b7-0004-7aaa-8aaa-000000000002")
 	thirdActivityID := uuid.MustParse("019d37b7-0004-7aaa-8aaa-000000000003")
+	fourthActivityID := uuid.MustParse("019d37b7-0004-7aaa-8aaa-000000000004")
 
 	tests := []struct {
 		name  string
@@ -303,14 +305,14 @@ func TestDecide(t *testing.T) {
 				}),
 			),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Sam Chen added Dinner.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Sam Chen added Dinner.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
 			name:  "expense_created when the recipient owes",
 			batch: batchOf(pendingRow(domainactivity.KindExpenseCreated, involvedExpense())),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Sam Chen added Dinner. You owe 42.10 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Sam Chen added Dinner. You owe 42.10 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
@@ -319,7 +321,7 @@ func TestDecide(t *testing.T) {
 				ID: expenseID, Description: "Dinner", TotalMinor: 500, Currency: "USD", PaidMinor: minorPtr(500),
 			})),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Sam Chen added Dinner. You get back 5.00 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Sam Chen added Dinner. You get back 5.00 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
@@ -330,7 +332,7 @@ func TestDecide(t *testing.T) {
 				return batchOf(row)
 			}(),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "ChipIn", Body: "Sam Chen added Dinner. You owe 42.10 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "ChipIn", Body: "Sam Chen added Dinner. You owe 42.10 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
@@ -339,7 +341,7 @@ func TestDecide(t *testing.T) {
 				ID: expenseID, Description: "Dinner", TotalMinor: 6000, Currency: "USD", PaidMinor: minorPtr(3000), OwedMinor: minorPtr(6000),
 			}), "amount")),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Sam Chen changed Dinner. Now you owe 30.00 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Sam Chen changed Dinner. Now you owe 30.00 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
@@ -348,26 +350,26 @@ func TestDecide(t *testing.T) {
 				ID: expenseID, Description: "Dinner", TotalMinor: 8400, Currency: "USD", PaidMinor: minorPtr(4200), OwedMinor: minorPtr(4200),
 			}), "split")),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Sam Chen changed Dinner.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Sam Chen changed Dinner.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
 			name:  "expense_updated without a money field",
 			batch: batchOf(withChangedFields(pendingRow(domainactivity.KindExpenseUpdated, involvedExpense()), "description")),
-			want:  domainpush.Decision{UserID: recipientID, Badge: 2},
+			want:  domainpush.Decision{Badge: 2},
 		},
 		{
 			name:  "expense_deleted",
 			batch: batchOf(pendingRow(domainactivity.KindExpenseDeleted, involvedExpense())),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Sam Chen deleted Dinner (84.20 USD).", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Sam Chen deleted Dinner (84.20 USD).", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
 			name:  "member_added",
 			batch: batchOf(withSubject(pendingRow(domainactivity.KindMemberAdded, domainpush.ExpenseContext{}), recipientID)),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Sam Chen added you to Flat.", Path: "/group/" + groupID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Sam Chen added you to Flat.", Path: "/group/" + groupID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
@@ -376,7 +378,7 @@ func TestDecide(t *testing.T) {
 				ID: expenseID, TotalMinor: 2450, Currency: "USD", PayerID: otherActorID, PayerName: "Grandma", ReceiverID: recipientID, ReceiverName: "Alex",
 			})),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Grandma paid you 24.50 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Grandma paid you 24.50 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
@@ -385,35 +387,35 @@ func TestDecide(t *testing.T) {
 				ID: expenseID, TotalMinor: 2450, Currency: "USD", PayerID: recipientID, PayerName: "Alex", ReceiverID: otherActorID, ReceiverName: "Grandma",
 			})),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Sam Chen recorded your 24.50 USD payment to Grandma.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Sam Chen recorded your 24.50 USD payment to Grandma.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
 			name:  "reminder_sent",
 			batch: batchOf(withSubject(pendingRow(domainactivity.KindReminderSent, domainpush.ExpenseContext{}), recipientID)),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "ChipIn", Body: "Sam Chen reminded you to settle up.", Path: "/friend/" + actorID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "ChipIn", Body: "Sam Chen reminded you to settle up.", Path: "/friend/" + actorID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
 			name:  "comment_added keeps a short comment",
 			batch: batchOf(withComment(pendingRow(domainactivity.KindCommentAdded, involvedExpense()), "thanks!")),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Dinner", Body: "Sam Chen: thanks!", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Dinner", Body: "Sam Chen: thanks!", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
 			name:  "comment_added keeps exactly 120 characters",
 			batch: batchOf(withComment(pendingRow(domainactivity.KindCommentAdded, involvedExpense()), strings.Repeat("a", 120))),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Dinner", Body: "Sam Chen: " + strings.Repeat("a", 120), Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Dinner", Body: "Sam Chen: " + strings.Repeat("a", 120), Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
 			name:  "comment_added cuts a longer comment to 120 characters with an ellipsis",
 			batch: batchOf(withComment(pendingRow(domainactivity.KindCommentAdded, involvedExpense()), strings.Repeat("a", 121))),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Dinner", Body: "Sam Chen: " + strings.Repeat("a", 119) + "…", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Dinner", Body: "Sam Chen: " + strings.Repeat("a", 119) + "…", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
@@ -424,7 +426,7 @@ func TestDecide(t *testing.T) {
 				return batchOf(row)
 			}(),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Flat", Body: "Sam Chen (via agent) added Dinner. You owe 42.10 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Flat", Body: "Sam Chen (via agent) added Dinner. You owe 42.10 USD.", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
@@ -438,12 +440,12 @@ func TestDecide(t *testing.T) {
 				}(),
 			),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "ChipIn", Body: "2 updates from Sam Chen", Path: "/activity", Badge: 2,
+				Title: "ChipIn", Body: "2 updates from Sam Chen", Path: "/activity", Badge: 2,
 				Sent: []uuid.UUID{activityID, secondActivityID},
 			},
 		},
 		{
-			name: "several actors are counted once each",
+			name: "one other actor is counted once",
 			batch: batchOf(
 				pendingRow(domainactivity.KindExpenseCreated, involvedExpense()),
 				func() domainpush.PendingRow {
@@ -460,8 +462,39 @@ func TestDecide(t *testing.T) {
 				}(),
 			),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "ChipIn", Body: "3 updates from Sam Chen and 1 others", Path: "/activity", Badge: 2,
+				Title: "ChipIn", Body: "3 updates from Sam Chen and 1 other", Path: "/activity", Badge: 2,
 				Sent: []uuid.UUID{activityID, secondActivityID, thirdActivityID},
+			},
+		},
+		{
+			name: "several other actors are counted once each",
+			batch: batchOf(
+				pendingRow(domainactivity.KindExpenseCreated, involvedExpense()),
+				func() domainpush.PendingRow {
+					row := pendingRow(domainactivity.KindExpenseCreated, involvedExpense())
+					row.ActivityID = secondActivityID
+					row.ActorID = otherActorID
+					row.ActorName = "Grandma"
+					return row
+				}(),
+				func() domainpush.PendingRow {
+					row := pendingRow(domainactivity.KindExpenseCreated, involvedExpense())
+					row.ActivityID = thirdActivityID
+					row.ActorID = otherActorID
+					row.ActorName = "Grandma"
+					return row
+				}(),
+				func() domainpush.PendingRow {
+					row := pendingRow(domainactivity.KindCommentAdded, involvedExpense())
+					row.ActivityID = fourthActivityID
+					row.ActorID = strangerID
+					row.ActorName = "Dev"
+					return row
+				}(),
+			),
+			want: domainpush.Decision{
+				Title: "ChipIn", Body: "4 updates from Sam Chen and 2 others", Path: "/activity", Badge: 2,
+				Sent: []uuid.UUID{activityID, secondActivityID, thirdActivityID, fourthActivityID},
 			},
 		},
 		{
@@ -475,13 +508,13 @@ func TestDecide(t *testing.T) {
 				}(), "notes"),
 			),
 			want: domainpush.Decision{
-				UserID: recipientID, Title: "Dinner", Body: "Sam Chen: see you at 8", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
+				Title: "Dinner", Body: "Sam Chen: see you at 8", Path: "/expense/" + expenseID.String(), Badge: 2, Sent: []uuid.UUID{activityID},
 			},
 		},
 		{
 			name:  "every row skipping sends nothing",
 			batch: batchOf(pendingRow(domainactivity.KindGroupCreated, domainpush.ExpenseContext{})),
-			want:  domainpush.Decision{UserID: recipientID, Badge: 2},
+			want:  domainpush.Decision{Badge: 2},
 		},
 	}
 
@@ -609,34 +642,6 @@ func TestParsePlatform(t *testing.T) {
 
 			require.NoError(t, err)
 			require.Empty(t, cmp.Diff(test.want, platform))
-		})
-	}
-}
-
-func TestPreferencesApply(t *testing.T) {
-	t.Parallel()
-
-	off := false
-	on := true
-
-	tests := []struct {
-		name  string
-		patch domainpush.PreferencesPatch
-		want  domainpush.Preferences
-	}{
-		{name: "no change", patch: domainpush.PreferencesPatch{}, want: domainpush.Preferences{Expenses: true, Payments: true, Comments: true}},
-		{name: "expenses off", patch: domainpush.PreferencesPatch{Expenses: &off}, want: domainpush.Preferences{Payments: true, Comments: true}},
-		{name: "payments off", patch: domainpush.PreferencesPatch{Payments: &off}, want: domainpush.Preferences{Expenses: true, Comments: true}},
-		{name: "comments off", patch: domainpush.PreferencesPatch{Comments: &off}, want: domainpush.Preferences{Expenses: true, Payments: true}},
-		{name: "everything off", patch: domainpush.PreferencesPatch{Expenses: &off, Payments: &off, Comments: &off}, want: domainpush.Preferences{}},
-		{name: "back on", patch: domainpush.PreferencesPatch{Expenses: &on}, want: domainpush.Preferences{Expenses: true, Payments: true, Comments: true}},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-
-			require.Empty(t, cmp.Diff(test.want, domainpush.Preferences{Expenses: true, Payments: true, Comments: true}.Apply(test.patch)))
 		})
 	}
 }

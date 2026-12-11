@@ -174,7 +174,7 @@ func Load() (Config, error) {
 		PostHogProjectToken:       getEnv("POSTHOG_PROJECT_TOKEN", ""),
 		PostHogHost:               getEnv("POSTHOG_HOST", defaultPostHogHost),
 		PushNotifications:         pushNotifications,
-		ExpoPushURL:               getEnv("EXPO_PUSH_URL", "https://exp.host/--/api/v2/push/send"),
+		ExpoPushURL:               getEnv("EXPO_PUSH_URL", ""),
 		ExpoAccessToken:           getEnv("EXPO_ACCESS_TOKEN", ""),
 		SignupMode:                signupMode,
 		SignupAllowedEmails:       signupAllowedEmails,

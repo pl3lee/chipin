@@ -170,8 +170,8 @@ func (_c *PushRepositoryMock_DeleteDevices_Call) RunAndReturn(run func(ctx conte
 }
 
 // Dispatch provides a mock function for the type PushRepositoryMock
-func (_mock *PushRepositoryMock) Dispatch(ctx context.Context, now time.Time, decide push.Decider) ([]push.Push, error) {
-	ret := _mock.Called(ctx, now, decide)
+func (_mock *PushRepositoryMock) Dispatch(ctx context.Context, now time.Time) ([]push.Push, error) {
+	ret := _mock.Called(ctx, now)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Dispatch")
@@ -179,18 +179,18 @@ func (_mock *PushRepositoryMock) Dispatch(ctx context.Context, now time.Time, de
 
 	var r0 []push.Push
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, push.Decider) ([]push.Push, error)); ok {
-		return returnFunc(ctx, now, decide)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) ([]push.Push, error)); ok {
+		return returnFunc(ctx, now)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, push.Decider) []push.Push); ok {
-		r0 = returnFunc(ctx, now, decide)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) []push.Push); ok {
+		r0 = returnFunc(ctx, now)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]push.Push)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, push.Decider) error); ok {
-		r1 = returnFunc(ctx, now, decide)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time) error); ok {
+		r1 = returnFunc(ctx, now)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -205,12 +205,11 @@ type PushRepositoryMock_Dispatch_Call struct {
 // Dispatch is a helper method to define mock.On call
 //   - ctx context.Context
 //   - now time.Time
-//   - decide push.Decider
-func (_e *PushRepositoryMock_Expecter) Dispatch(ctx any, now any, decide any) *PushRepositoryMock_Dispatch_Call {
-	return &PushRepositoryMock_Dispatch_Call{Call: _e.mock.On("Dispatch", ctx, now, decide)}
+func (_e *PushRepositoryMock_Expecter) Dispatch(ctx any, now any) *PushRepositoryMock_Dispatch_Call {
+	return &PushRepositoryMock_Dispatch_Call{Call: _e.mock.On("Dispatch", ctx, now)}
 }
 
-func (_c *PushRepositoryMock_Dispatch_Call) Run(run func(ctx context.Context, now time.Time, decide push.Decider)) *PushRepositoryMock_Dispatch_Call {
+func (_c *PushRepositoryMock_Dispatch_Call) Run(run func(ctx context.Context, now time.Time)) *PushRepositoryMock_Dispatch_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -220,14 +219,9 @@ func (_c *PushRepositoryMock_Dispatch_Call) Run(run func(ctx context.Context, no
 		if args[1] != nil {
 			arg1 = args[1].(time.Time)
 		}
-		var arg2 push.Decider
-		if args[2] != nil {
-			arg2 = args[2].(push.Decider)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -238,7 +232,7 @@ func (_c *PushRepositoryMock_Dispatch_Call) Return(pushs []push.Push, err error)
 	return _c
 }
 
-func (_c *PushRepositoryMock_Dispatch_Call) RunAndReturn(run func(ctx context.Context, now time.Time, decide push.Decider) ([]push.Push, error)) *PushRepositoryMock_Dispatch_Call {
+func (_c *PushRepositoryMock_Dispatch_Call) RunAndReturn(run func(ctx context.Context, now time.Time) ([]push.Push, error)) *PushRepositoryMock_Dispatch_Call {
 	_c.Call.Return(run)
 	return _c
 }

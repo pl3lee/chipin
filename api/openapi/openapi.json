@@ -7169,9 +7169,9 @@
                   "default": {
                     "summary": "Example response",
                     "value": {
-                      "comments": false,
                       "expenses": true,
-                      "payments": true
+                      "payments": true,
+                      "comments": true
                     }
                   }
                 },
@@ -7233,9 +7233,9 @@
                   "default": {
                     "summary": "Example response",
                     "value": {
-                      "comments": false,
                       "expenses": true,
-                      "payments": true
+                      "payments": false,
+                      "comments": true
                     }
                   }
                 },
@@ -7346,8 +7346,8 @@
                 "default": {
                   "summary": "Example request",
                   "value": {
-                    "platform": "ios",
-                    "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]"
+                    "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]",
+                    "platform": "ios"
                   }
                 }
               },

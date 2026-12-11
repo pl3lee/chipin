@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,7 +18,10 @@ import (
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
 
-const maxUsersPerPass = 100
+const (
+	maxUsersPerPass     = 100
+	maxStaleRowsPerPass = 100
+)
 
 type PushRepositoryImpl struct {
 	queries    *sqlc.Queries
@@ -95,46 +99,70 @@ func toPreferences(row sqlc.GetPushPreferencesRow) domainpush.Preferences {
 	return domainpush.Preferences{Expenses: row.PushExpenses, Payments: row.PushPayments, Comments: row.PushComments}
 }
 
-// Dispatch reads every due person's pending rows in one transaction, asks
-// decide what to send for each of them, and records each row as sent or skipped
-// before it commits. The pushes it returns go out after the commit.
-func (r *PushRepositoryImpl) Dispatch(ctx context.Context, now time.Time, decide domainpush.Decider) ([]domainpush.Push, error) {
-	pushes := make([]domainpush.Push, 0, 8)
-
-	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
-		if _, err := queries.SkipStalePushRows(ctx, pgtypeTimestamptz(now.Add(-domainpush.StaleAfter))); err != nil {
-			return fmt.Errorf("skip stale push rows: %w", err)
-		}
-
-		userIDs, err := queries.ListDuePushUsers(ctx, sqlc.ListDuePushUsersParams{
-			NewestBefore: pgtypeTimestamptz(now.Add(-domainpush.BatchDelay)),
-			OldestBefore: pgtypeTimestamptz(now.Add(-domainpush.BatchWindow)),
-			BatchSize:    maxUsersPerPass,
-		})
-		if err != nil {
-			return fmt.Errorf("list due push users: %w", err)
-		}
-
-		for _, userID := range userIDs {
-			push, ready, claimErr := r.dispatchUser(ctx, queries, uuidFromPgtype(userID), now, decide)
-			if claimErr != nil {
-				return claimErr
-			}
-			if ready {
-				pushes = append(pushes, push)
-			}
-		}
-
-		return nil
+// Dispatch decides every due person's pending rows in a transaction of their
+// own, under a lock that keeps one person's batch whole across API processes,
+// and records each row as sent or skipped before it commits. The pushes it
+// returns go out after the commit.
+func (r *PushRepositoryImpl) Dispatch(ctx context.Context, now time.Time) ([]domainpush.Push, error) {
+	skipped, err := r.queries.SkipStalePushRows(ctx, sqlc.SkipStalePushRowsParams{
+		OlderThan: pgtypeTimestamptz(now.Add(-domainpush.StaleAfter)),
+		BatchSize: maxStaleRowsPerPass,
 	})
-	if txErr != nil {
-		return nil, fmt.Errorf("dispatch push notifications: %w", txErr)
+	if err != nil {
+		return nil, fmt.Errorf("skip stale push rows: %w", err)
+	}
+	if skipped > 0 {
+		slog.InfoContext(ctx, "skipped stale push rows", "count", skipped)
+	}
+
+	userIDs, err := r.queries.ListDuePushUsers(ctx, sqlc.ListDuePushUsersParams{
+		NewestBefore: pgtypeTimestamptz(now.Add(-domainpush.BatchDelay)),
+		OldestBefore: pgtypeTimestamptz(now.Add(-domainpush.BatchWindow)),
+		BatchSize:    maxUsersPerPass,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list due push users: %w", err)
+	}
+
+	pushes := make([]domainpush.Push, 0, len(userIDs))
+	for _, userID := range userIDs {
+		push, ready, dispatchErr := r.dispatchUser(ctx, uuidFromPgtype(userID), now)
+		if dispatchErr != nil {
+			slog.ErrorContext(ctx, "dispatch push notifications for a person", "error", dispatchErr, "user_id", uuidFromPgtype(userID))
+			continue
+		}
+		if ready {
+			pushes = append(pushes, push)
+		}
 	}
 
 	return pushes, nil
 }
 
-func (r *PushRepositoryImpl) dispatchUser(ctx context.Context, queries *sqlc.Queries, userID uuid.UUID, now time.Time, decide domainpush.Decider) (domainpush.Push, bool, error) {
+func (r *PushRepositoryImpl) dispatchUser(ctx context.Context, userID uuid.UUID, now time.Time) (domainpush.Push, bool, error) {
+	var push domainpush.Push
+	var ready bool
+
+	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		locked, err := queries.TryLockPushUser(ctx, userID.String())
+		if err != nil {
+			return fmt.Errorf("lock push user: %w", err)
+		}
+		if !locked {
+			return nil
+		}
+
+		push, ready, err = r.decidePendingRows(ctx, queries, userID, now)
+		return err
+	})
+	if txErr != nil {
+		return domainpush.Push{}, false, txErr
+	}
+
+	return push, ready, nil
+}
+
+func (r *PushRepositoryImpl) decidePendingRows(ctx context.Context, queries *sqlc.Queries, userID uuid.UUID, now time.Time) (domainpush.Push, bool, error) {
 	rows, err := queries.LockPendingPushRows(ctx, pgtypeUUID(userID))
 	if err != nil {
 		return domainpush.Push{}, false, fmt.Errorf("lock pending push rows: %w", err)
@@ -144,17 +172,34 @@ func (r *PushRepositoryImpl) dispatchUser(ctx context.Context, queries *sqlc.Que
 	}
 
 	pending := make([]domainpush.PendingRow, 0, len(rows))
-	activityIDs := make([]uuid.UUID, 0, len(rows))
+	unreadable := make([]uuid.UUID, 0)
 	for _, row := range rows {
 		pendingRow, mapErr := toPendingRow(row)
 		if mapErr != nil {
-			return domainpush.Push{}, false, mapErr
+			slog.ErrorContext(ctx, "skip a push row that cannot be read", "error", mapErr, "user_id", userID, "activity_id", uuidFromPgtype(row.ActivityID))
+			unreadable = append(unreadable, uuidFromPgtype(row.ActivityID))
+			continue
 		}
 		pending = append(pending, pendingRow)
-		activityIDs = append(activityIDs, pendingRow.ActivityID)
 	}
-	if !domainpush.Due(pending, now) {
+	if err := markRows(ctx, queries, userID, unreadable, "skipped"); err != nil {
+		return domainpush.Push{}, false, err
+	}
+	if len(pending) == 0 || !domainpush.Due(pending, now) {
 		return domainpush.Push{}, false, nil
+	}
+
+	devices, err := queries.ListPushDevicesForUser(ctx, pgtypeUUID(userID))
+	if err != nil {
+		return domainpush.Push{}, false, fmt.Errorf("list push devices: %w", err)
+	}
+
+	activityIDs := make([]uuid.UUID, 0, len(pending))
+	for _, row := range pending {
+		activityIDs = append(activityIDs, row.ActivityID)
+	}
+	if len(devices) == 0 {
+		return domainpush.Push{}, false, markRows(ctx, queries, userID, activityIDs, "skipped")
 	}
 
 	preferences, err := r.preferences(ctx, queries, userID)
@@ -165,29 +210,15 @@ func (r *PushRepositoryImpl) dispatchUser(ctx context.Context, queries *sqlc.Que
 	if err != nil {
 		return domainpush.Push{}, false, fmt.Errorf("count unread activity: %w", err)
 	}
-	devices, err := queries.ListPushDevicesForUser(ctx, pgtypeUUID(userID))
-	if err != nil {
-		return domainpush.Push{}, false, fmt.Errorf("list push devices: %w", err)
-	}
 
-	decision := decide(domainpush.Batch{
+	decision := domainpush.Decide(domainpush.Batch{
 		UserID:      userID,
 		Preferences: preferences,
 		UnreadCount: unreadCount,
 		Rows:        pending,
 	})
-
-	tokens := make([]domainpush.Token, 0, len(devices))
-	for _, device := range devices {
-		tokens = append(tokens, domainpush.Token(device.Token))
-	}
-
-	if !decision.Pushes() || len(tokens) == 0 {
-		if err := markRows(ctx, queries, userID, activityIDs, "skipped"); err != nil {
-			return domainpush.Push{}, false, err
-		}
-
-		return domainpush.Push{}, false, nil
+	if !decision.Pushes() {
+		return domainpush.Push{}, false, markRows(ctx, queries, userID, activityIDs, "skipped")
 	}
 
 	if err := markRows(ctx, queries, userID, decision.Sent, "sent"); err != nil {
@@ -195,6 +226,11 @@ func (r *PushRepositoryImpl) dispatchUser(ctx context.Context, queries *sqlc.Que
 	}
 	if err := markRows(ctx, queries, userID, remaining(activityIDs, decision.Sent), "skipped"); err != nil {
 		return domainpush.Push{}, false, err
+	}
+
+	tokens := make([]domainpush.Token, 0, len(devices))
+	for _, device := range devices {
+		tokens = append(tokens, domainpush.Token(device.Token))
 	}
 
 	return domainpush.Push{Decision: decision, Tokens: tokens}, true, nil

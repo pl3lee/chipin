@@ -81,7 +81,8 @@ type UpdatePreferencesOutput struct {
 func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthService) {
 	h := Handler{service: service, authService: authService}
 
-	preferences := map[string]any{"expenses": true, "payments": true, "comments": false}
+	paymentsOff := false
+	preferences := NotificationPreferencesBody{Expenses: true, Payments: true, Comments: true}
 
 	putOperation := huma.Operation{
 		Method:        http.MethodPut,
@@ -89,7 +90,7 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 		DefaultStatus: http.StatusNoContent,
 	}
 	sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
-		Request: map[string]any{"token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", "platform": "ios"},
+		Request: RegisterDeviceRequestBody{Token: "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", Platform: "ios"},
 	})(&putOperation)
 	huma.Register(api, putOperation, h.registerDevice)
 
@@ -107,8 +108,12 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 		Response: preferences,
 	}))
 	huma.Patch(api, "/v1/me/notification-preferences", h.updatePreferences, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
-		Request:  map[string]any{"payments": false},
-		Response: preferences,
+		Request: UpdatePreferencesRequestBody{Payments: &paymentsOff},
+		Response: NotificationPreferencesBody{
+			Expenses: true,
+			Payments: false,
+			Comments: true,
+		},
 	}))
 }
 

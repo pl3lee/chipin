@@ -51,7 +51,7 @@ func newFixture(t *testing.T) fixture {
 	}{{fixture.actor, "Sam Chen"}, {fixture.recipient, "Alex Rivera"}, {fixture.other, "Grandma"}} {
 		_, err := pool.Exec(t.Context(),
 			"INSERT INTO users (id, email, name, avatar_url, default_currency, created_at, updated_at) VALUES ($1,$2,$3,'','USD',$4,$4)",
-			person.id, "push-"+person.name+"`example.com", person.name, fixture.now)
+			person.id, "push-"+person.name+"@example.com", person.name, fixture.now)
 		require.NoError(t, err)
 	}
 
@@ -86,7 +86,7 @@ func (f fixture) registerDevice(t *testing.T, token string, userID uuid.UUID, pl
 	t.Helper()
 
 	err := f.repository.UpsertDevice(t.Context(), domainpush.Device{
-		UserID: userID, Token: domainpush.Token(token), Platform: platform, CreatedAt: f.now, UpdatedAt: f.now,
+		UserID: userID, Token: domainpush.Token(token), Platform: platform, UpdatedAt: f.now,
 	})
 	require.NoError(t, err)
 }
@@ -97,6 +97,15 @@ func (f fixture) recordExpenseActivity(t *testing.T, activityID uuid.UUID, kind 
 	_, err := f.pool.Exec(t.Context(),
 		"INSERT INTO activities (id, actor_user_id, via_agent, kind, group_id, expense_id, payload, created_at) VALUES ($1,$2,false,$3,$4,$5,$6::jsonb,$7)",
 		activityID, f.actor, kind, f.groupID, f.expenseID, `{"expense_description":"Dinner","total_minor":8420,"currency":"USD"}`, createdAt)
+	require.NoError(t, err)
+}
+
+func (f fixture) recordActivity(t *testing.T, activityID uuid.UUID, kind string, payload string, createdAt time.Time) {
+	t.Helper()
+
+	_, err := f.pool.Exec(t.Context(),
+		"INSERT INTO activities (id, actor_user_id, via_agent, kind, group_id, expense_id, payload, created_at) VALUES ($1,$2,false,$3,$4,$5,$6::jsonb,$7)",
+		activityID, f.actor, kind, f.groupID, f.expenseID, payload, createdAt)
 	require.NoError(t, err)
 }
 
@@ -134,16 +143,15 @@ func TestPushRepositoryDispatchSendsOneDuePush(t *testing.T) {
 	f.recordExpenseActivity(t, activityID, "expense_created", f.now.Add(-30*time.Second))
 	f.addRecipient(t, activityID, f.recipient, "pending")
 
-	pushes, err := f.repository.Dispatch(t.Context(), f.now, domainpush.Decide)
+	pushes, err := f.repository.Dispatch(t.Context(), f.now)
 	require.NoError(t, err)
 	require.Len(t, pushes, 1)
 	require.Empty(t, cmp.Diff(domainpush.Decision{
-		UserID: f.recipient,
-		Title:  "Flat",
-		Body:   "Sam Chen added Dinner. You owe 42.10 USD.",
-		Path:   "/expense/" + f.expenseID.String(),
-		Badge:  1,
-		Sent:   []uuid.UUID{activityID},
+		Title: "Flat",
+		Body:  "Sam Chen added Dinner. You owe 42.10 USD.",
+		Path:  "/expense/" + f.expenseID.String(),
+		Badge: 1,
+		Sent:  []uuid.UUID{activityID},
 	}, pushes[0].Decision))
 	require.Empty(t, cmp.Diff([]domainpush.Token{"ExpoPushToken[recipient]"}, pushes[0].Tokens))
 	require.Equal(t, "sent", f.pushState(t, activityID, f.recipient))
@@ -157,13 +165,13 @@ func TestPushRepositoryDispatchLeavesARowThatIsTooNew(t *testing.T) {
 	f.recordExpenseActivity(t, activityID, "expense_created", f.now.Add(-5*time.Second))
 	f.addRecipient(t, activityID, f.recipient, "pending")
 
-	pushes, err := f.repository.Dispatch(t.Context(), f.now, domainpush.Decide)
+	pushes, err := f.repository.Dispatch(t.Context(), f.now)
 	require.NoError(t, err)
 	require.Empty(t, pushes)
 	require.Equal(t, "pending", f.pushState(t, activityID, f.recipient))
 
 	// Twenty seconds after it arrived the same row goes out.
-	pushes, err = f.repository.Dispatch(t.Context(), f.now.Add(20*time.Second), domainpush.Decide)
+	pushes, err = f.repository.Dispatch(t.Context(), f.now.Add(20*time.Second))
 	require.NoError(t, err)
 	require.Len(t, pushes, 1)
 	require.Empty(t, cmp.Diff([]uuid.UUID{activityID}, pushes[0].Decision.Sent))
@@ -181,16 +189,15 @@ func TestPushRepositoryDispatchSendsAnOldRowWhenNewOnesKeepArriving(t *testing.T
 	f.recordExpenseActivity(t, fresh, "expense_created", f.now.Add(-5*time.Second))
 	f.addRecipient(t, fresh, f.recipient, "pending")
 
-	pushes, err := f.repository.Dispatch(t.Context(), f.now, domainpush.Decide)
+	pushes, err := f.repository.Dispatch(t.Context(), f.now)
 	require.NoError(t, err)
 	require.Len(t, pushes, 1)
 	require.Empty(t, cmp.Diff(domainpush.Decision{
-		UserID: f.recipient,
-		Title:  "ChipIn",
-		Body:   "2 updates from Sam Chen",
-		Path:   "/activity",
-		Badge:  2,
-		Sent:   []uuid.UUID{old, fresh},
+		Title: "ChipIn",
+		Body:  "2 updates from Sam Chen",
+		Path:  "/activity",
+		Badge: 2,
+		Sent:  []uuid.UUID{old, fresh},
 	}, pushes[0].Decision))
 	require.Equal(t, "sent", f.pushState(t, old, f.recipient))
 	require.Equal(t, "sent", f.pushState(t, fresh, f.recipient))
@@ -208,7 +215,7 @@ func TestPushRepositoryDispatchSkipsATurnedOffPreference(t *testing.T) {
 	_, err := f.repository.UpdatePreferences(t.Context(), f.recipient, domainpush.PreferencesPatch{Expenses: &off}, f.now)
 	require.NoError(t, err)
 
-	pushes, dispatchErr := f.repository.Dispatch(t.Context(), f.now, domainpush.Decide)
+	pushes, dispatchErr := f.repository.Dispatch(t.Context(), f.now)
 	require.NoError(t, dispatchErr)
 	require.Empty(t, pushes)
 	require.Equal(t, "skipped", f.pushState(t, activityID, f.recipient))
@@ -222,10 +229,42 @@ func TestPushRepositoryDispatchSkipsARowTheRecipientAlreadyRead(t *testing.T) {
 	f.recordExpenseActivity(t, activityID, "expense_created", f.now.Add(-30*time.Second))
 	f.addReadRecipient(t, activityID, f.recipient)
 
-	pushes, err := f.repository.Dispatch(t.Context(), f.now, domainpush.Decide)
+	pushes, err := f.repository.Dispatch(t.Context(), f.now)
 	require.NoError(t, err)
 	require.Empty(t, pushes)
 	require.Equal(t, "skipped", f.pushState(t, activityID, f.recipient))
+}
+
+func TestPushRepositoryDispatchSkipsAnUnreadableRowAndSendsTheOthers(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.registerDevice(t, "ExpoPushToken[other]", f.other, domainpush.PlatformIOS)
+
+	unreadable := uuid.MustParse("019d37b8-9104-7aaa-8aaa-000000000010")
+	f.recordActivity(t, unreadable, "expense_created", `{"total_minor":"oops"}`, f.now.Add(-30*time.Second))
+	f.addRecipient(t, unreadable, f.recipient, "pending")
+
+	readable := uuid.MustParse("019d37b8-9104-7aaa-8aaa-000000000011")
+	f.recordActivity(t, readable, "member_added",
+		`{"group_name":"Flat","subject_person_id":"`+f.other.String()+`"}`, f.now.Add(-30*time.Second))
+	f.addRecipient(t, readable, f.other, "pending")
+
+	pushes, err := f.repository.Dispatch(t.Context(), f.now)
+	require.NoError(t, err)
+	require.Len(t, pushes, 1)
+	require.Empty(t, cmp.Diff(domainpush.Push{
+		Decision: domainpush.Decision{
+			Title: "Flat",
+			Body:  "Sam Chen added you to Flat.",
+			Path:  "/group/" + f.groupID.String(),
+			Badge: 1,
+			Sent:  []uuid.UUID{readable},
+		},
+		Tokens: []domainpush.Token{"ExpoPushToken[other]"},
+	}, pushes[0]))
+	require.Equal(t, "sent", f.pushState(t, readable, f.other))
+	require.Equal(t, "skipped", f.pushState(t, unreadable, f.recipient))
 }
 
 func TestPushRepositoryDispatchSkipsAStaleRow(t *testing.T) {
@@ -236,7 +275,7 @@ func TestPushRepositoryDispatchSkipsAStaleRow(t *testing.T) {
 	f.recordExpenseActivity(t, activityID, "expense_created", f.now.Add(-2*time.Hour))
 	f.addRecipient(t, activityID, f.recipient, "pending")
 
-	pushes, err := f.repository.Dispatch(t.Context(), f.now, domainpush.Decide)
+	pushes, err := f.repository.Dispatch(t.Context(), f.now)
 	require.NoError(t, err)
 	require.Empty(t, pushes)
 	require.Equal(t, "skipped", f.pushState(t, activityID, f.recipient))
@@ -250,7 +289,7 @@ func TestPushRepositoryDispatchLeavesRowsThatNeverPushAlone(t *testing.T) {
 	f.recordExpenseActivity(t, activityID, "expense_created", f.now.Add(-30*time.Second))
 	f.addRecipient(t, activityID, f.actor, "none")
 
-	pushes, err := f.repository.Dispatch(t.Context(), f.now, domainpush.Decide)
+	pushes, err := f.repository.Dispatch(t.Context(), f.now)
 	require.NoError(t, err)
 	require.Empty(t, pushes)
 	require.Equal(t, "none", f.pushState(t, activityID, f.actor))
@@ -264,7 +303,7 @@ func TestPushRepositoryDispatchSendsNothingWithoutADevice(t *testing.T) {
 	f.recordExpenseActivity(t, activityID, "expense_created", f.now.Add(-30*time.Second))
 	f.addRecipient(t, activityID, f.other, "pending")
 
-	pushes, err := f.repository.Dispatch(t.Context(), f.now, domainpush.Decide)
+	pushes, err := f.repository.Dispatch(t.Context(), f.now)
 	require.NoError(t, err)
 	require.Empty(t, pushes)
 	require.Equal(t, "skipped", f.pushState(t, activityID, f.other))

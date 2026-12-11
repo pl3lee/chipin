@@ -723,9 +723,11 @@ stays in their feed only.
 
 **Batching.** The dispatcher runs every 5 seconds. It sends a person's pending rows when the
 newest is at least 20 seconds old or the oldest at least 2 minutes old, so a burst of entries
-becomes one push. It decides all of that person's pending rows together and marks each `'sent'`
-or `'skipped'` in the same transaction it reads them in (`FOR UPDATE SKIP LOCKED`), so two API
-processes never send the same row. A push that the provider refuses is not retried.
+becomes one push. Each person is decided in a transaction of their own, under a per-person
+advisory lock, so two API processes never split or repeat one person's batch; that transaction
+marks each row `'sent'` or `'skipped'`. A row that cannot be read is skipped, and one person's
+failure does not stop the others. A push that the provider refuses is not retried, and a failed
+request does not stop the requests after it.
 
 **Text.** Amounts are `money.FormatDecimal` and the ISO code, such as `24.50 USD`. `<actor>` is
 the actor's current name, followed by ` (via agent)` when the activity has `via_agent`. Effects:
@@ -748,14 +750,15 @@ it is 120 in all.
 When the actor is the payer, the payer gets no push, because the actor never does. When two or
 more rows push together, one push goes out instead: title "ChipIn", body "`<n>` updates from
 `<first actor>`" when one actor made them all, else "`<n>` updates from `<first actor>` and
-`<k>` others". Every push carries `badge`, the recipient's unread count after the batch, and
+`<k>` others" ("and 1 other" when `k` is 1). Every push carries `badge`, the recipient's unread count after the batch, and
 `data.path`, the app route to open: `/expense/<expense_id>` for expense, payment and comment kinds,
 `/group/<group_id>` for `member_added`, `/friend/<actor_id>` for `reminder_sent`, `/activity` for
 a combined push.
 
 **Delivery.** The server posts to Expo's push service (`EXPO_PUSH_URL`, default
 `https://exp.host/--/api/v2/push/send`), at most 100 messages a request, each with
-`sound: "default"` so iOS does not deliver it silently, with
+`sound: "default"` so iOS does not deliver it silently and `channelId: "default"`, the Android
+channel the app creates, with
 `Authorization: Bearer <EXPO_ACCESS_TOKEN>` when that is set. A ticket with the error
 `DeviceNotRegistered` deletes that token. `PUSH_NOTIFICATIONS=off` stops the dispatcher; pending
 rows then stay pending and are skipped as stale (older than 1 hour) when it starts again. A

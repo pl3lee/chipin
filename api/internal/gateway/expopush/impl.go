@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -26,7 +27,10 @@ const maxResponseBytes = 1 << 20
 
 const deviceNotRegistered = "DeviceNotRegistered"
 
-const defaultSound = "default"
+const (
+	defaultSound     = "default"
+	defaultChannelID = "default"
+)
 
 type Config struct {
 	URL         string
@@ -59,10 +63,11 @@ func NewGateway(config Config) *GatewayImpl {
 }
 
 // Send hands the messages to Expo in requests of at most 100 and reports the
-// tokens whose ticket says the app is gone. A request that fails stops the rest
-// and returns what the earlier requests reported.
+// tokens whose ticket says the app is gone. A failed request does not stop the
+// requests after it; their errors are joined.
 func (g *GatewayImpl) Send(ctx context.Context, messages []domainpush.Message) (domainpush.Delivery, error) {
 	delivery := domainpush.Delivery{}
+	errs := make([]error, 0)
 
 	for start := 0; start < len(messages); start += maxMessagesPerRequest {
 		end := min(start+maxMessagesPerRequest, len(messages))
@@ -70,23 +75,24 @@ func (g *GatewayImpl) Send(ctx context.Context, messages []domainpush.Message) (
 		unregistered, err := g.sendChunk(ctx, messages[start:end])
 		delivery.UnregisteredTokens = append(delivery.UnregisteredTokens, unregistered...)
 		if err != nil {
-			return delivery, err
+			errs = append(errs, err)
 		}
 	}
 
-	return delivery, nil
+	return delivery, errors.Join(errs...)
 }
 
 func (g *GatewayImpl) sendChunk(ctx context.Context, messages []domainpush.Message) ([]domainpush.Token, error) {
 	body := make([]requestMessage, 0, len(messages))
 	for _, message := range messages {
 		body = append(body, requestMessage{
-			To:    string(message.Token),
-			Title: message.Title,
-			Body:  message.Body,
-			Badge: message.Badge,
-			Sound: defaultSound,
-			Data:  requestData{Path: message.Path},
+			To:        string(message.Token),
+			Title:     message.Title,
+			Body:      message.Body,
+			Badge:     message.Badge,
+			Sound:     defaultSound,
+			ChannelID: defaultChannelID,
+			Data:      requestData{Path: message.Path},
 		})
 	}
 
@@ -138,12 +144,13 @@ func (g *GatewayImpl) sendChunk(ctx context.Context, messages []domainpush.Messa
 }
 
 type requestMessage struct {
-	To    string      `json:"to"`
-	Title string      `json:"title"`
-	Body  string      `json:"body"`
-	Badge int         `json:"badge"`
-	Sound string      `json:"sound"`
-	Data  requestData `json:"data"`
+	To        string      `json:"to"`
+	Title     string      `json:"title"`
+	Body      string      `json:"body"`
+	Badge     int         `json:"badge"`
+	Sound     string      `json:"sound"`
+	ChannelID string      `json:"channelId"`
+	Data      requestData `json:"data"`
 }
 
 type requestData struct {
