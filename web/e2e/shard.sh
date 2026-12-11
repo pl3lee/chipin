@@ -1,28 +1,41 @@
 #!/usr/bin/env bash
-# Prints the spec files of one shard of the web suite: every web/e2e/*.spec.ts
-# is weighed and packed longest first into the emptiest shard, so a spec added
-# later still runs somewhere.
+# Prints the spec files of one shard of the web suite: every file Playwright
+# would run is weighed and packed longest first into the emptiest shard, so a
+# spec added later still runs somewhere.
 set -euo pipefail
+
+SUITE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SUITE_DIR/../.." && pwd)"
+# shellcheck source=../../e2e/lib.sh
+source "$ROOT_DIR/e2e/lib.sh"
+
+UNKNOWN_WEIGHT=20
+LIST_TIMEOUT=10
 
 usage() {
 	printf 'usage: shard.sh <index> <total>\n' >&2
 	exit 2
 }
 
-if [ "$#" -ne 2 ]; then
-	usage
-fi
-index="$1"
-total="$2"
-case "$index$total" in
-	'' | *[!0-9]*) usage ;;
-esac
-if [ "$index" -lt 1 ] || [ "$total" -lt 1 ] || [ "$index" -gt "$total" ]; then
-	usage
-fi
-
-SUITE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-UNKNOWN_WEIGHT=20
+# The files Playwright would run, relative to the web package. Its own --list is
+# authoritative; a recursive find over its default testMatch stands in when the
+# listing cannot run or takes longer than LIST_TIMEOUT seconds.
+spec_files() {
+	local listed
+	if command -v pnpm >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+		listed="$(cd "$SUITE_DIR/.." &&
+			timeout "$LIST_TIMEOUT" pnpm exec playwright test --list --reporter=json 2>/dev/null)" ||
+			listed=""
+		if [ -n "$listed" ]; then
+			printf '%s\n' "$listed" | grep -o '"file": *"[^"]*"' |
+				sed -E 's/^"file": *"//; s/"$//; s|^|e2e/|' | sort -u
+			return 0
+		fi
+	fi
+	find "$SUITE_DIR" -name node_modules -prune -o -name .output -prune -o -type f -print |
+		grep -E '\.(spec|test)\.[cm]?[jt]sx?$' |
+		sed -E "s|^${SUITE_DIR}/|e2e/|" | sort
+}
 
 # Measured CI seconds per spec, chromium and webkit together.
 weight_for() {
@@ -54,39 +67,36 @@ weight_for() {
 	esac
 }
 
-packed=""
-for spec in "$SUITE_DIR"/*.spec.ts; do
-	name="$(basename "$spec")"
-	packed+="$(weight_for "$name") e2e/$name"$'\n'
-done
+if [ "$#" -ne 2 ]; then
+	usage
+fi
+index="$1"
+total="$2"
+case "$index$total" in
+	'' | *[!0-9]*) usage ;;
+esac
+if [ "$index" -lt 1 ] || [ "$total" -lt 1 ] || [ "$index" -gt "$total" ]; then
+	usage
+fi
 
-loads=()
-for _ in $(seq 1 "$total"); do
-	loads+=(0)
-done
+specs="$(spec_files)"
+if [ -z "$specs" ]; then
+	printf 'no spec files under %s\n' "$SUITE_DIR" >&2
+	exit 1
+fi
 
-files=()
-seconds=0
-while IFS=' ' read -r weight file; do
-	if [ -z "${file:-}" ]; then
-		continue
+pairs=()
+while IFS= read -r spec; do
+	if [ -n "$spec" ]; then
+		pairs+=("$(weight_for "$(basename "$spec")") $spec")
 	fi
-	best=1
-	for slot in $(seq 2 "$total"); do
-		if [ "${loads[slot - 1]}" -lt "${loads[best - 1]}" ]; then
-			best=$slot
-		fi
-	done
-	loads[best - 1]=$(( ${loads[best - 1]} + weight ))
-	if [ "$best" -eq "$index" ]; then
-		files+=("$file")
-		seconds=$(( seconds + weight ))
-	fi
-done < <(printf '%s' "$packed" | sort -rn -k1,1 -k2,2)
+done <<<"$specs"
 
-if [ "${#files[@]}" -eq 0 ]; then
+pack_shard "$index" "$total" ${pairs[@]+"${pairs[@]}"}
+if [ "${#PACK_ITEMS[@]}" -eq 0 ]; then
 	printf 'shard %s of %s took no spec files\n' "$index" "$total" >&2
 	exit 1
 fi
-printf '[shard] %s of %s: %s files, about %ss\n' "$index" "$total" "${#files[@]}" "$seconds" >&2
-printf '%s\n' "${files[@]}" | sort
+printf '[shard] %s of %s: %s files, about %ss\n' \
+	"$index" "$total" "${#PACK_ITEMS[@]}" "$PACK_SECONDS" >&2
+printf '%s\n' "${PACK_ITEMS[@]}" | sort

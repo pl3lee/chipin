@@ -253,29 +253,19 @@ if [ -n "${E2E_MOBILE_SHARD:-}" ]; then
 	shard="${E2E_MOBILE_SHARD%%/*}"
 	count="${E2E_MOBILE_SHARD##*/}"
 	sharded=()
+	seconds=0
 	if [ "$PLATFORM" = android ]; then
-		packed=""
+		packed=()
 		for flow in "${flows[@]}"; do
-			packed+="$(flow_seconds "$(basename "$flow" .yaml)") $flow"$'\n'
+			packed+=("$(flow_seconds "$(basename "$flow" .yaml)") $flow")
 		done
-		loads=()
-		for _ in $(seq 1 "$count"); do
-			loads+=(0)
-		done
-		while IFS=' ' read -r weight flow; do
-			[ -n "${flow:-}" ] || continue
-			best=1
-			for slot in $(seq 2 "$count"); do
-				if [ "${loads[slot - 1]}" -lt "${loads[best - 1]}" ]; then
-					best=$slot
-				fi
-			done
-			loads[best - 1]=$(( ${loads[best - 1]} + weight ))
-			if [ "$best" -eq "$shard" ]; then
+		pack_shard "$shard" "$count" ${packed[@]+"${packed[@]}"}
+		seconds="$PACK_SECONDS"
+		if [ "${#PACK_ITEMS[@]}" -gt 0 ]; then
+			while IFS= read -r flow; do
 				sharded+=("$flow")
-			fi
-		done < <(printf '%s' "$packed" | sort -rn -k1,1 -k2,2)
-		seconds="${loads[$(( shard - 1 ))]}"
+			done < <(printf '%s\n' "${PACK_ITEMS[@]}" | sort)
+		fi
 	else
 		# iOS runs on request only and has no measured flow times.
 		index=0
@@ -285,13 +275,10 @@ if [ -n "${E2E_MOBILE_SHARD:-}" ]; then
 			fi
 			index=$(( index + 1 ))
 		done
-		seconds=0
 	fi
 	flows=()
 	if [ "${#sharded[@]}" -gt 0 ]; then
-		while IFS= read -r flow; do
-			flows+=("$flow")
-		done < <(printf '%s\n' "${sharded[@]}" | sort)
+		flows=("${sharded[@]}")
 	fi
 	log "shard ${shard} of ${count}: ${#flows[@]} flows, about ${seconds}s"
 fi

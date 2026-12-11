@@ -157,8 +157,23 @@ jobs:
       - name: Start the stack
         run: e2e/up.sh
 
+      - name: List the specs of this shard
+        shell: bash
+        run: |
+          set -euo pipefail
+          specs="$(web/e2e/shard.sh ${{ matrix.shard }} ${{ strategy.job-total }})"
+          if [ -z "$specs" ]; then
+            echo "shard ${{ matrix.shard }} of ${{ strategy.job-total }} has no spec files" >&2
+            exit 1
+          fi
+          printf '%s\n' "$specs" | tee "$RUNNER_TEMP/shard-specs.txt"
+
       - name: Run the web suite
-        run: pnpm --filter web exec playwright test $(web/e2e/shard.sh ${{ matrix.shard }} ${{ strategy.job-total }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t specs < "$RUNNER_TEMP/shard-specs.txt"
+          pnpm --filter web exec playwright test "${specs[@]}"
 
       - name: Stop the stack
         if: always()

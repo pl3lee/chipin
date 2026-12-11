@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034
 # Shared environment for the end-to-end harness. Source this file from the
 # scripts, or from a test suite that needs the same URLs and ports.
 
@@ -94,4 +95,36 @@ postgres_bin() {
 
 redis_bin() {
 	printf '%s/bin' "$(brew --prefix redis)"
+}
+
+# Packs "<weight> <item>" arguments longest first into the emptiest of <total>
+# shards. Leaves this shard's items, longest first, in PACK_ITEMS and their
+# total weight, in seconds, in PACK_SECONDS.
+pack_shard() {
+	local index="$1" total="$2" weight item best slot
+	shift 2
+
+	local loads=()
+	for slot in $(seq 1 "$total"); do
+		loads+=(0)
+	done
+
+	PACK_ITEMS=()
+	PACK_SECONDS=0
+	while IFS=' ' read -r weight item; do
+		if [ -z "${item:-}" ]; then
+			continue
+		fi
+		best=1
+		for slot in $(seq 2 "$total"); do
+			if [ "${loads[slot - 1]}" -lt "${loads[best - 1]}" ]; then
+				best=$slot
+			fi
+		done
+		loads[best - 1]=$(( ${loads[best - 1]} + weight ))
+		if [ "$best" -eq "$index" ]; then
+			PACK_ITEMS+=("$item")
+			PACK_SECONDS=$(( PACK_SECONDS + weight ))
+		fi
+	done < <(printf '%s\n' "$@" | sort -rn -k1,1 -k2,2)
 }
