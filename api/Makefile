@@ -15,8 +15,9 @@ TEST_POSTGRES_PASSWORD ?= chipin
 TEST_POSTGRES_DATABASE ?= chipin
 TEST_POSTGRES_OPTIONS ?= sslmode=disable
 TEST_DOCKER_POSTGRES_CONTAINER ?= chipin-api-test-postgres
+TEST_PACKAGES ?= ./...
 
-.PHONY: tools up down dev run seed seed-reset build fmt lint ensure-golangci-lint generate sqlc mocks openapi migrate-up migrate-down test test-unit test-integration test-integration-db-up test-integration-db-down
+.PHONY: tools up down dev run seed seed-reset build fmt lint ensure-golangci-lint generate sqlc mocks openapi migrate-up migrate-down test test-unit test-integration test-integration-external test-integration-db-up test-integration-db-down
 
 tools:
 	$(GO) install tool
@@ -90,9 +91,9 @@ test-integration-db-up:
 		-e POSTGRES_PASSWORD=$(TEST_POSTGRES_PASSWORD) \
 		-p $(TEST_POSTGRES_PORT):5432 \
 		--tmpfs /var/lib/postgresql/data \
-		postgres:17 >/dev/null
+		postgres:17-alpine >/dev/null
 	@for i in $$(seq 1 30); do \
-		if docker exec $(TEST_DOCKER_POSTGRES_CONTAINER) pg_isready -U $(TEST_POSTGRES_USER) -d $(TEST_POSTGRES_DATABASE) >/dev/null 2>&1; then \
+		if docker exec $(TEST_DOCKER_POSTGRES_CONTAINER) pg_isready -h 127.0.0.1 -U $(TEST_POSTGRES_USER) -d $(TEST_POSTGRES_DATABASE) >/dev/null 2>&1; then \
 			exit 0; \
 		fi; \
 		sleep 1; \
@@ -107,10 +108,14 @@ test-integration:
 	set -e; \
 	trap '$(MAKE) test-integration-db-down >/dev/null 2>&1 || true' EXIT; \
 	$(MAKE) test-integration-db-up; \
+	$(MAKE) test-integration-external
+
+# The tests change a database the test cache cannot see, so they always run.
+test-integration-external:
 	TEST_POSTGRES_HOST="$(TEST_POSTGRES_HOST)" \
 	TEST_POSTGRES_PORT="$(TEST_POSTGRES_PORT)" \
 	TEST_POSTGRES_USER="$(TEST_POSTGRES_USER)" \
 	TEST_POSTGRES_PASSWORD="$(TEST_POSTGRES_PASSWORD)" \
 	TEST_POSTGRES_DATABASE="$(TEST_POSTGRES_DATABASE)" \
 	TEST_POSTGRES_OPTIONS="$(TEST_POSTGRES_OPTIONS)" \
-	$(GO) test -tags=integration ./...
+	$(GO) test -tags=integration -count=1 $(TEST_PACKAGES)

@@ -10,72 +10,82 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  detect:
-    name: Detect projects
+  api-tests:
+    name: Test api (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    outputs:
-      api: ${{ steps.detect.outputs.api }}
-      web: ${{ steps.detect.outputs.web }}
-      mobile: ${{ steps.detect.outputs.mobile }}
-      deploy: ${{ steps.detect.outputs.deploy }}
+    defaults:
+      run:
+        working-directory: ./api
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: chipin
+          POSTGRES_USER: chipin
+          POSTGRES_PASSWORD: chipin
+        ports:
+          - 55442:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready -h 127.0.0.1 -U chipin -d chipin"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - name: Check out code
         uses: actions/checkout@v4
 
-      - name: Detect projects present in this revision
-        id: detect
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ./api/go.mod
+          cache: false
+
+      - name: Restore the Go module and build caches
+        id: go-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-api-tests-${{ matrix.shard }}-${{ hashFiles('api/go.sum', 'api/go.mod') }}
+          restore-keys: |
+            go-${{ runner.os }}-api-tests-${{ matrix.shard }}-
+
+      - name: Run the unit and integration tests
+        shell: bash
         run: |
-          echo "api=$([ -f api/go.sum ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "web=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "mobile=$([ -f mobile/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "deploy=$([ -f deploy/docker-compose.yml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          go list -tags=integration -f '{{.Dir}} {{.ImportPath}}' ./... |
+            while read -r dir path; do
+              databases=$(cat "$dir"/*_test.go 2>/dev/null | grep -c -e 'NewPool(' -e 'NewServer(' || true)
+              echo "$path $databases"
+            done |
+            sort -k2,2nr |
+            awk -v shard=${{ strategy.job-index }} -v shards=${{ strategy.job-total }} 'NR % shards == shard % shards { print $1 }' |
+            paste -sd' ' - > "$RUNNER_TEMP/packages"
+          packages="$(cat "$RUNNER_TEMP/packages")"
+          if [ -z "$packages" ]; then
+            echo "::error::this shard has no packages"
+            exit 1
+          fi
+          echo "$(wc -w <<< "$packages") packages" >> "$GITHUB_STEP_SUMMARY"
+          make test-integration-external TEST_PACKAGES="$packages"
 
-  api-test:
-    name: Test api
-    needs: detect
-    if: needs.detect.outputs.api == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./api
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - name: Save the Go module and build caches
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
         with:
-          go-version-file: ./api/go.mod
-          cache-dependency-path: ./api/go.sum
-
-      - name: Run unit tests
-        run: make test-unit
-
-  api-integration:
-    name: Integration test api
-    needs: detect
-    if: needs.detect.outputs.api == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./api
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: ./api/go.mod
-          cache-dependency-path: ./api/go.sum
-
-      - name: Run integration tests
-        run: make test-integration
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   api-lint:
     name: Lint api
-    needs: detect
-    if: needs.detect.outputs.api == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -88,7 +98,18 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: ./api/go.mod
-          cache-dependency-path: ./api/go.sum
+          cache: false
+
+      - name: Restore the Go module and build caches
+        id: go-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-api-lint-${{ hashFiles('api/go.sum', 'api/go.mod') }}
+          restore-keys: |
+            go-${{ runner.os }}-api-lint-
 
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9
@@ -96,16 +117,59 @@ jobs:
           working-directory: ./api
           version-file: .golangci-lint-version
 
+      - name: Save the Go module and build caches
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  api-codegen:
+    name: Check generated API code
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./api
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ./api/go.mod
+          cache: false
+
+      - name: Restore the Go module and build caches
+        id: go-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-api-codegen-${{ hashFiles('api/go.sum', 'api/go.mod') }}
+          restore-keys: |
+            go-${{ runner.os }}-api-codegen-
+
       - name: Check generated sqlc code and OpenAPI spec are current
         run: |
           go tool sqlc generate
           make openapi
           git diff --exit-code -- internal/repository/db/sqlc openapi
 
+      - name: Save the Go module and build caches
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
   web-lint:
     name: Lint and test web
-    needs: detect
-    if: needs.detect.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -131,8 +195,6 @@ jobs:
 
   mobile-lint:
     name: Lint and test mobile
-    needs: detect
-    if: needs.detect.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -158,8 +220,6 @@ jobs:
 
   store-assets:
     name: Check store assets
-    needs: detect
-    if: needs.detect.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -188,8 +248,6 @@ jobs:
 
   web-build:
     name: Build web
-    needs: detect
-    if: needs.detect.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -212,20 +270,25 @@ jobs:
 
   web-image:
     name: Build web image
-    needs: detect
-    if: needs.detect.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
         uses: actions/checkout@v4
 
+      - name: Set up Docker buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      # The layers come from publish-images, which writes the same scope on every
+      # push to main, so a PR rebuilds only what it changed.
       - name: Build the web image
-        run: docker build -f web/Dockerfile .
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: web/Dockerfile
+          cache-from: type=gha,scope=chipin-web
 
   deploy-config:
     name: Validate deploy bundle
-    needs: detect
-    if: needs.detect.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code

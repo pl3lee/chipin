@@ -127,6 +127,7 @@ make build
 make test
 make test-unit
 make test-integration
+make test-integration-external
 make lint
 ```
 
@@ -148,6 +149,12 @@ Command notes:
 - `make test-integration` starts a temporary PostgreSQL container named
   `chipin-api-test-postgres` on port `55442` by default, with its data on tmpfs, runs integration
   tests, and removes the container.
+- `make test-integration-external` runs the integration-tagged tests against a database that is
+  already running, which is what CI does with its service container: it reads `TEST_POSTGRES_HOST`,
+  `TEST_POSTGRES_PORT`, `TEST_POSTGRES_USER`, `TEST_POSTGRES_PASSWORD`,
+  `TEST_POSTGRES_DATABASE` and `TEST_POSTGRES_OPTIONS`, and it never creates or removes a
+  container. `TEST_PACKAGES` selects the packages to test (default `./...`), and the tests always
+  run with `-count=1` because they change a database the Go test cache cannot see.
 - `make lint` runs the pinned golangci-lint (installed into `bin/` on first use).
 
 Go tools are declared with `tool` directives in `go.mod` (sqlc, goose, mockery, air), so
