@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { describeServerAddress } from "./connect-form"
+import { describeConnectFailure, describeServerAddress } from "./connect-form"
+import { ServerCheckError } from "./server-check"
 import { USE_HTTPS_MESSAGE } from "./server-url"
 
 describe("describeServerAddress", () => {
@@ -50,6 +51,27 @@ describe("describeServerAddress", () => {
     expect(describeServerAddress("htt", { release: true })).toEqual({
       httpsError: null,
       insecure: false,
+    })
+  })
+})
+
+describe("describeConnectFailure", () => {
+  it("shows the server check's own sentence on the screen", () => {
+    expect(
+      describeConnectFailure(new ServerCheckError({ status: "too-old" }))
+    ).toEqual({
+      message:
+        "This server runs an older ChipIn version. Ask its owner to update it.",
+      retryable: false,
+    })
+  })
+
+  it("shows the message of a refused address", () => {
+    expect(
+      describeConnectFailure(new Error("That address does not look right."))
+    ).toEqual({
+      message: "That address does not look right.",
+      retryable: false,
     })
   })
 })

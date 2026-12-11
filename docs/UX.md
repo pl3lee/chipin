@@ -433,6 +433,52 @@ deleted for you. Linked from the landing page footer.
 Group preview card; if signed out → sign in then return. If the group has name-only
 placeholders: "Are you one of these people?" choice list + "No, I'm new". Then lands on the group.
 
+### Open in the ChipIn app (web, phone browsers only)
+
+An invite link opened in a phone browser offers the app, so a person with the app does not join
+on the web by mistake. It works for every server, the official one and self-hosted ones alike.
+
+- **Where:** the landing page when its URL has a valid `invite` (a signed-out visitor to
+  `/join/:token` lands there), and the join page when the invite is valid. Nowhere else.
+- **Who sees it:** only phone and tablet browsers: iPhone, iPad (including iPadOS, which reports a
+  Mac user agent but has touch) and Android. Desktop never sees it. The browser decides this
+  after the page loads, so the server-rendered page has no card and nothing flashes on desktop.
+- **What:** one small card above the sign-in buttons (landing) or above the group card (join):
+  the line "Have the ChipIn app?" and a primary button **Open in the ChipIn app**. On iPhone and
+  iPad, a muted link under it, **Get ChipIn on the App Store**, opens
+  `https://apps.apple.com/app/id6842276306`. Android has no store link until the Android release.
+  The web join flow under the card stays exactly as it is.
+- **The link:** `chipin://join/<token>?server=<origin>`, where `<origin>` is the page's own
+  origin (`window.location.origin`), URL-encoded. The web app knows no other address for itself.
+- **No app installed:** iOS Safari shows its own "cannot open the page" alert, and the person
+  stays on the page with the store link and the web flow.
+
+The landing page and the join page also carry Apple's Smart App Banner,
+`<meta name="apple-itunes-app" content="app-id=6842276306">`, with no `app-argument`. Safari
+shows it only once the app is live on the App Store, and the card above carries the invite.
+
+### Invite from another server (mobile)
+
+The app reads `server` on a `chipin://join/<token>` link and compares its origin, normalized the
+same way as the connect screen's field, with the server the app uses.
+
+- **No `server`, the same server, or a `server` value that is not a valid address:** the link
+  behaves as it does without the parameter (join screen when signed in; kept invite and sign-in
+  when signed out).
+- **Another server, or no server chosen yet:** a confirmation screen, reachable whether or not the
+  app is signed in. Title "Join a group on <host>?". Body when signed in elsewhere: "This invite is
+  for a group on <host>. You will sign out of <current host> and sign in there." Body when no
+  server is chosen or signed out: "This invite is for a group on <host>. You will sign in there."
+  Primary **Continue**, secondary **Cancel**. Nothing is sent to the new server before
+  **Continue**.
+- **Continue** first runs the connect screen's `GET <origin>/v1/server` check on `<host>`. A
+  failed check shows that outcome's connect-screen sentence on the confirmation screen and changes
+  nothing. Only after the check passes does the app sign out of the current server the way
+  **Change server** does (push device removed, session ended) and connect to `<host>` with the
+  invite kept, so the sign-in screen follows and the join screen opens after sign-in.
+- **Cancel** closes the screen and leaves the app where it was.
+- Release builds refuse a plain `http://` server here exactly as the connect screen does.
+
 ### Connected agents (Settings → Agents, web and mobile)
 
 - **Connect an agent**: the MCP endpoint `https://<host>/mcp` with a copy button, and copy-paste

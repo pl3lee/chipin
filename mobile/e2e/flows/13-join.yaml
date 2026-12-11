@@ -4,6 +4,54 @@ tags: [join]
 ---
 - runFlow: ../subflows/boot.yaml
 
+# An invite link carries the server it belongs to. This one names the server
+# this device is on, so it opens the join screen as the link without it does.
+- openLink: "chipin://join/${INVITE_TOKEN}?server=${SERVER_URL_ENCODED}"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "(Open in .ChipIn.[?]|Join Sunday suppers)"
+          timeout: 30000
+      - runFlow:
+          when:
+            visible: "Open in .ChipIn.[?]"
+          commands:
+            - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Join Sunday suppers"
+    timeout: 60000
+- assertNotVisible: "Join a group on .+[?]"
+- assertVisible: "You are already a member of Sunday suppers[.]"
+- runFlow: ../subflows/back.yaml
+
+# Another server asks first. Cancel leaves the app where it was: Home, still
+# signed in, with no confirmation and nothing sent to the other server.
+- openLink: "chipin://join/${INVITE_TOKEN}?server=https%3A%2F%2Fother.example.com"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "(Open in .ChipIn.[?]|Join a group on other[.]example[.]com[?])"
+          timeout: 30000
+      - runFlow:
+          when:
+            visible: "Open in .ChipIn.[?]"
+          commands:
+            - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Join a group on other[.]example[.]com[?]"
+    timeout: 30000
+- assertVisible: "This invite is for a group on other[.]example[.]com[.] You will sign out of .+ and sign in there[.]"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 30000
+- waitForAnimationToEnd
+- assertNotVisible: "Join a group on .+[?]"
+
 # A deep link opens the invite in the app. Dev is already in this group, so the
 # screen says so and offers the group instead of a second join.
 - openLink: "chipin://join/${INVITE_TOKEN}"

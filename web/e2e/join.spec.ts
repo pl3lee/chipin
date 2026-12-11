@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test"
+import { devices, expect, test } from "@playwright/test"
 
 import { expectToast, seededGroup } from "./support/app"
+import { e2eEnv } from "./support/env"
 import { devApi, resetSeed, signInAs } from "./support/harness"
 
 test.beforeAll(async () => {
@@ -70,6 +71,39 @@ test.describe("join", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Lisbon trip" })
     ).toBeVisible()
+  })
+
+  test("offers the app to a phone and hides the offer on a desktop", async ({
+    browser,
+    page,
+  }) => {
+    const path = await invitePath("Lisbon trip")
+    const token = path.split("/").pop() ?? ""
+    const appLink = `chipin://join/${token}?server=${encodeURIComponent(e2eEnv.webUrl)}`
+
+    await page.goto(path)
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Join Lisbon trip" })
+    ).toBeVisible()
+    await expect(page.getByText("Have the ChipIn app?")).toHaveCount(0)
+
+    const iphone = await browser.newContext({
+      ...devices["iPhone 13"],
+      baseURL: e2eEnv.webUrl,
+    })
+    const phone = await iphone.newPage()
+    await phone.goto(path)
+    await expect(phone.getByText("Have the ChipIn app?")).toBeVisible()
+    await expect(
+      phone.getByRole("link", { name: "Open in the ChipIn app" })
+    ).toHaveAttribute("href", appLink)
+    await expect(
+      phone.getByRole("link", { name: "Get ChipIn on the App Store" })
+    ).toHaveAttribute("href", "https://apps.apple.com/app/id6842276306")
+    await expect(
+      phone.locator('meta[name="apple-itunes-app"]')
+    ).toHaveAttribute("content", "app-id=6842276306")
+    await iphone.close()
   })
 
   test("explains an invalid invite link", async ({ browser }) => {

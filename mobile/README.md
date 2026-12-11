@@ -80,6 +80,9 @@ deliberate exceptions:
   consent page has no mobile counterpart; the app approves the device code a
   client without a browser shows, and lists the connections it can end.
   `chipin://device?user_code=…` opens that approval with the code already in it.
+- **Open in the ChipIn app** — web only. A phone browser showing an invite hands it to the app
+  with `chipin://join/<token>?server=<origin>`; the app has no other app to hand off to. The app
+  side is the "Invite from another server" confirmation in `docs/UX.md`.
 - **Receipt camera and share sheet** — mobile only. The web app uploads files and copies links.
 - **Connecting Apple from Settings** — the app keeps Apple's own sheet on iOS, which proves the
   identity to Apple before the app hands the credential to the server; Android has no Apple sheet,
@@ -353,7 +356,9 @@ http for the emulator and phone-on-the-LAN flows above.
   When the server is invite-only (`signup_mode` `invited`), the sign-in screen
   shows one muted line, "This server is invite-only. You need an invite to create
   an account." An invite link opened while signed out
-  (`chipin://join/<token>`) is kept: the start URL carries it as
+  (`chipin://join/<token>`, with an optional `server=<origin>` that may point the app at
+  another server first, see "Invite from another server" in `docs/UX.md`) is kept: the start
+  URL carries it as
   `invite=<token>` so the server's sign-up rule accepts the new account, and
   the app opens the join screen once the session exists. A handoff that comes
   back with `error=signup_closed` shows the invite-only message on this screen.

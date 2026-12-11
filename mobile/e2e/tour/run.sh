@@ -120,7 +120,7 @@ done
 # step failed on; only the tour's own numbered files belong in the artifact.
 while IFS= read -r shot; do
 	cp "$shot" "$OUT/"
-done < <(find "$FLOW_OUT" -type f -name '[0-9][0-9]-*.png' | sort)
+done < <(find "$FLOW_OUT" -type f -name '[0-9][0-9]*-*.png' | sort)
 
 write_index() {
 	local missing=0 name route note
@@ -168,6 +168,7 @@ write_index() {
 28-friend-detail|mobile/src/app/friend/[id].tsx|Avery Brooks: balances and shared expenses
 29-join-index|mobile/src/app/join/index.tsx|The paste-an-invite screen
 30-join-token|mobile/src/app/join/[token].tsx|An invite link for Sunday suppers
+30b-invite-server|mobile/src/app/invite-server.tsx|An invite that belongs to another server, asks before anything is sent
 31-convert|mobile/src/app/convert.tsx|Converting a group's balances, the preview
 32-conversion-detail|mobile/src/app/conversion/[id].tsx|A recorded conversion and its legs
 33-conversion-expense|mobile/src/app/conversion/expense/[expenseId].tsx|The direct conversion, opened from its expense

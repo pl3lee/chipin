@@ -5,9 +5,11 @@ import { data, Link, redirect, useLoaderData } from "react-router"
 import { AppleSignInButton } from "~/components/apple-sign-in-button"
 import { BrandMark } from "~/components/brand-mark"
 import { Money } from "~/components/money"
+import { OpenInAppCard } from "~/components/open-in-app-card"
 import { buttonVariants } from "~/components/ui/button"
 import { LegalLinks } from "~/features/legal/legal-links"
 import { getOptionalUser } from "~/lib/auth.server"
+import { APP_STORE_ID, isInviteToken } from "~/lib/open-in-app"
 import { safeReturnToPath } from "~/lib/return-to"
 import { reviewSignInPath } from "~/lib/review-sign-in"
 import { offersAuthProvider, readServerInfo } from "~/lib/server-info.server"
@@ -21,6 +23,7 @@ export const meta = () => [
       "ChipIn is a self-hostable ledger for shared expenses, with a web app and an MCP server for agents.",
     name: "description",
   },
+  { content: `app-id=${APP_STORE_ID}`, name: "apple-itunes-app" },
 ]
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -111,6 +114,7 @@ const barcodeLines = [
 export default function Home() {
   const { appleEnabled, authError, invite, reviewEnabled, returnTo } =
     useLoaderData<typeof loader>()
+  const appInvite = isInviteToken(invite) ? invite : null
 
   return (
     <main className="min-h-svh bg-background text-foreground">
@@ -152,6 +156,7 @@ export default function Home() {
             )}
 
             <div className="mt-8 flex flex-col gap-3">
+              {appInvite ? <OpenInAppCard token={appInvite} /> : null}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <a
                   className={cn(

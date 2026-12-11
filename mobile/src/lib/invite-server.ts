@@ -1,0 +1,92 @@
+import { inviteTokenFromUrl } from "./group-invite"
+import { normalizeServerUrl } from "./server-url"
+
+export type InviteLinkSession = {
+  origin: string | null
+  token: string | null
+}
+
+export type InviteServerTarget = {
+  origin: string
+  token: string
+}
+
+export type InviteLinkTarget =
+  | { kind: "none"; path: string }
+  | ({ kind: "server" } & InviteServerTarget)
+
+export type InviteLinkDecision =
+  | { kind: "open"; token: string }
+  | { kind: "keep-invite"; token: string }
+  | { kind: "confirm"; origin: string; token: string }
+
+type LinkParts = {
+  base: string
+  hash: string
+  params: URLSearchParams
+}
+
+const splitLink = (link: string): LinkParts => {
+  const hashAt = link.indexOf("#")
+  const withoutHash = hashAt === -1 ? link : link.slice(0, hashAt)
+  const hash = hashAt === -1 ? "" : link.slice(hashAt)
+  const queryAt = withoutHash.indexOf("?")
+  const base = queryAt === -1 ? withoutHash : withoutHash.slice(0, queryAt)
+  const query = queryAt === -1 ? "" : withoutHash.slice(queryAt + 1)
+
+  return { base, hash, params: new URLSearchParams(query) }
+}
+
+const joinLink = ({ base, hash, params }: LinkParts): string => {
+  const query = params.toString()
+  const path = query === "" ? base : `${base}?${query}`
+  return `${path}${hash}`
+}
+
+const sameOrigin = (current: string, target: string): boolean => {
+  try {
+    return normalizeServerUrl(current).origin === target
+  } catch {
+    return current === target
+  }
+}
+
+// A join link may name the server its invite belongs to. Only an address there
+// is a target; anything else leaves the link as it is with the parameter gone.
+export const inviteLinkTarget = (path: string): InviteLinkTarget => {
+  const parts = splitLink(path)
+  const requested = parts.params.get("server")
+  if (requested === null) {
+    return { kind: "none", path }
+  }
+
+  const token = inviteTokenFromUrl(parts.base)
+  if (token === null) {
+    return { kind: "none", path }
+  }
+
+  parts.params.delete("server")
+  const withoutServer = joinLink(parts)
+
+  try {
+    const origin = normalizeServerUrl(requested).origin
+    return { kind: "server", origin, token }
+  } catch {
+    return { kind: "none", path: withoutServer }
+  }
+}
+
+// A target this device already uses needs no confirmation: the link opens the
+// join screen when signed in, and keeps its invite for sign-in when signed out.
+export const decideInviteLink = (
+  target: InviteServerTarget,
+  session: InviteLinkSession
+): InviteLinkDecision => {
+  if (session.origin !== null && sameOrigin(session.origin, target.origin)) {
+    return session.token !== null
+      ? { kind: "open", token: target.token }
+      : { kind: "keep-invite", token: target.token }
+  }
+
+  return { kind: "confirm", origin: target.origin, token: target.token }
+}

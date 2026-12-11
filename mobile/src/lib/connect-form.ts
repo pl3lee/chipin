@@ -1,8 +1,15 @@
+import { describeError } from "./errors"
+import { ServerCheckError } from "./server-check"
 import { parseServerAddress, ServerUrlError } from "./server-url"
 
 export type ServerAddressState = {
   httpsError: string | null
   insecure: boolean
+}
+
+export type ConnectFailure = {
+  message: string
+  retryable: boolean
 }
 
 // Live feedback for the address field: a release build says up front why a
@@ -24,5 +31,16 @@ export const describeServerAddress = (
     }
 
     return { httpsError: null, insecure: false }
+  }
+}
+
+export const describeConnectFailure = (error: unknown): ConnectFailure => {
+  if (error instanceof ServerCheckError) {
+    return { message: error.message, retryable: error.retryable }
+  }
+
+  return {
+    message: describeError(error, "Could not connect to that server."),
+    retryable: false,
   }
 }

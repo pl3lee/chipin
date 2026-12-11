@@ -90,6 +90,7 @@ function RootNavigator() {
           <Stack.Protected guard={session.origin === null}>
             <Stack.Screen name="connect" />
           </Stack.Protected>
+          <Stack.Screen name="invite-server" />
           <Stack.Protected
             guard={session.origin !== null && session.token === null}
           >
