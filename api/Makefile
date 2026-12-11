@@ -15,6 +15,7 @@ TEST_POSTGRES_PASSWORD ?= chipin
 TEST_POSTGRES_DATABASE ?= chipin
 TEST_POSTGRES_OPTIONS ?= sslmode=disable
 TEST_DOCKER_POSTGRES_CONTAINER ?= chipin-api-test-postgres
+TEST_PACKAGES ?= ./...
 
 .PHONY: tools up down dev run seed seed-reset build fmt lint ensure-golangci-lint generate sqlc mocks openapi migrate-up migrate-down test test-unit test-integration test-integration-external test-integration-db-up test-integration-db-down
 
@@ -117,4 +118,4 @@ test-integration-external:
 	TEST_POSTGRES_PASSWORD="$(TEST_POSTGRES_PASSWORD)" \
 	TEST_POSTGRES_DATABASE="$(TEST_POSTGRES_DATABASE)" \
 	TEST_POSTGRES_OPTIONS="$(TEST_POSTGRES_OPTIONS)" \
-	$(GO) test -tags=integration -count=1 ./...
+	$(GO) test -tags=integration -count=1 $(TEST_PACKAGES)
