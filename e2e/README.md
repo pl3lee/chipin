@@ -29,8 +29,8 @@ and Redis from Homebrew instead.
 FX stub into `e2e/.run/bin` and writes `e2e/.run/go-bin.stamp`, a hash of the Go sources and the
 toolchain. A later run of the same sources reuses those binaries instead of building them again;
 CI caches the directory by that hash. The API runs its migrations with that goose binary and then
-seeds with the `cmd/seed` binary and
-`-reset`. It then starts the API with a review account, so the App Review sign-in is on: `up.sh`
+seeds with the `cmd/seed` binary and `-reset`. It then starts the API with a review account, so
+the App Review sign-in is on: `up.sh`
 makes a bcrypt hash of `E2E_REVIEW_PASSWORD` with `review-account hash`, runs
 `review-account seed` and passes both settings to the API. A suite that signs in through that form
 uses `E2E_REVIEW_EMAIL` and `E2E_REVIEW_PASSWORD`. The web app runs its production build with
@@ -41,7 +41,7 @@ PIDs, logs and build output live in `e2e/.run/` (git-ignored):
 
 ```
 e2e/.run/api.pid, api-invited.pid, web.pid, fx.pid, redis.pid
-e2e/.run/bin/           built api, seed and fx-stub binaries
+e2e/.run/bin/           built api, seed, review-account, goose and fx-stub binaries
 e2e/.run/logs/          api.log, api-invited.log, web.log, fx.log, build.log, migrate.log, seed.log,
                         web-build.log, ...
 ```
