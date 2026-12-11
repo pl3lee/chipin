@@ -211,42 +211,42 @@ if [ "${#on_platform[@]}" -gt 0 ]; then
 	flows=("${on_platform[@]}")
 fi
 
-# Wall time of each flow on the CI emulator, in seconds, measured on run
-# 48606375597 (2026-12-10) and counting the reset and setup that runs before it.
-# Round-robin over four shards spread these badly (1054s against 802s), so an
+# Wall time of each flow on the CI emulator, in seconds, counting the reset and
+# setup that runs before it. Runs 48606375597 and 48722515778 supply these;
+# round-robin over four shards spread them badly (1054s against 802s), so an
 # Android shard list is packed longest-first into the least loaded shard. iOS
 # has no measured numbers (it runs on request only) and keeps every n-th file.
 flow_seconds() {
 	case "$1" in
-	01-connect) printf '173' ;;
+	01-connect) printf '205' ;;
 	02-home) printf '102' ;;
-	03-groups) printf '165' ;;
-	04-group-balances) printf '133' ;;
-	05-group-settings) printf '320' ;;
-	06-expense-splits) printf '317' ;;
-	07-expense-detail) printf '139' ;;
-	08-expense-search) printf '211' ;;
-	09-currency-group) printf '157' ;;
-	10-currency-friend) printf '54' ;;
-	11-currency-fallback) printf '43' ;;
+	03-groups) printf '197' ;;
+	04-group-balances) printf '103' ;;
+	05-group-settings) printf '390' ;;
+	06-expense-splits) printf '353' ;;
+	07-expense-detail) printf '183' ;;
+	08-expense-search) printf '275' ;;
+	09-currency-group) printf '169' ;;
+	10-currency-friend) printf '61' ;;
+	11-currency-fallback) printf '52' ;;
 	12-people) printf '165' ;;
-	13-join) printf '68' ;;
+	13-join) printf '77' ;;
 	14-activity) printf '50' ;;
-	15-settings) printf '155' ;;
-	16-dark) printf '40' ;;
+	15-settings) printf '249' ;;
+	16-dark) printf '42' ;;
 	17-expense-receipt) printf '83' ;;
-	18-delete-account) printf '97' ;;
-	19-import) printf '122' ;;
-	20-activity-unread) printf '68' ;;
-	21-join-second-person) printf '94' ;;
-	22-expense-payers) printf '128' ;;
-	23-currency-no-rate) printf '128' ;;
-	24-group-members) printf '155' ;;
-	25-onboarding-android) printf '98' ;;
+	18-delete-account) printf '110' ;;
+	19-import) printf '126' ;;
+	20-activity-unread) printf '73' ;;
+	21-join-second-person) printf '108' ;;
+	22-expense-payers) printf '137' ;;
+	23-currency-no-rate) printf '155' ;;
+	24-group-members) printf '171' ;;
+	25-onboarding-android) printf '111' ;;
 	26-sign-in-methods) printf '50' ;;
-	27-approve-device) printf '73' ;;
-	28-group-share) printf '45' ;;
-	29-rate-hint) printf '61' ;;
+	27-approve-device) printf '82' ;;
+	28-group-share) printf '51' ;;
+	29-rate-hint) printf '66' ;;
 	30-item-claims) printf '133' ;;
 	*) printf '60' ;;
 	esac

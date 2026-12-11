@@ -123,6 +123,21 @@ wait_for_boot() {
 	log "the emulator finished booting"
 }
 
+# sys.boot_completed turns 1 while the framework is still starting: run 48722515778
+# lost a shard to "Can't find service: activity" right after it.
+wait_for_system() {
+	local deadline=$(( $(date +%s) + 180 ))
+	while :; do
+		if "$ADB" -s "$ANDROID_SERIAL" shell service check activity 2>/dev/null | grep -q 'found'; then
+			return 0
+		fi
+		if [ "$(date +%s)" -ge "$deadline" ]; then
+			fail_with_log "the emulator never reported the activity service" "$EMULATOR_LOG"
+		fi
+		sleep 2
+	done
+}
+
 prepare_device() {
 	local settings=(
 		"global window_animation_scale 0"
@@ -146,14 +161,14 @@ prepare_device() {
 }
 
 stop_emulator() {
-	if [ -z "$emulator_pid" ]; then
-		emulator_pid="$(cat "$RUN_DIR/emulator.pid" 2>/dev/null || true)"
-	fi
+	local pid
+	pid="${emulator_pid:-$(cat "$RUN_DIR/emulator.pid" 2>/dev/null || true)}"
+	[ -n "$pid" ] || return 0
 	"$ADB" -s "$ANDROID_SERIAL" emu kill >/dev/null 2>&1 || true
 	local deadline=$(( $(date +%s) + 10 ))
-	while [ -n "$emulator_pid" ] && kill -0 "$emulator_pid" 2>/dev/null; do
+	while kill -0 "$pid" 2>/dev/null; do
 		if [ "$(date +%s)" -ge "$deadline" ]; then
-			kill -KILL "$emulator_pid" 2>/dev/null || true
+			kill -KILL "$pid" 2>/dev/null || true
 			break
 		fi
 		sleep 1
@@ -173,6 +188,7 @@ main() {
 
 	mkdir -p "$LOG_DIR"
 	rm -f "$RUN_DIR/emulator.pid"
+	trap stop_emulator EXIT
 	boot_emulator &
 	local booting=$!
 	"$ROOT_DIR/e2e/up.sh"
@@ -181,6 +197,7 @@ main() {
 	fi
 	ADB="${ADB:-$SDK_ROOT/platform-tools/adb}"
 	wait_for_boot
+	wait_for_system
 	prepare_device
 
 	local status=0
@@ -189,7 +206,6 @@ main() {
 		timeout 120 "$ADB" -s "$ANDROID_SERIAL" logcat -d >"$RUN_DIR/android-logcat.log" 2>&1 ||
 			log "no device log"
 	fi
-	stop_emulator
 	exit "$status"
 }
 
