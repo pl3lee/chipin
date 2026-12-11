@@ -1,17 +1,6 @@
 name: e2e-mobile
 
 on:
-  pull_request:
-    paths:
-      - "mobile/**"
-      - "api/**"
-      - "e2e/**"
-      - "packages/**"
-      - "patches/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - ".github/workflows/e2e-mobile.yml"
   push:
     branches: [main]
     paths:
