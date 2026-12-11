@@ -112,8 +112,9 @@ wait_for_boot() {
 	if [ "$remaining" -le 0 ]; then
 		fail_with_log "the emulator did not finish booting in ${BOOT_TIMEOUT}s" "$EMULATOR_LOG"
 	fi
-	timeout "$remaining" "$ADB" -s "$ANDROID_SERIAL" wait-for-device >>"$BOOT_LOG" 2>&1 ||
-		fail_with_log "the emulator did not come online within ${BOOT_TIMEOUT}s" "$EMULATOR_LOG"
+	# adb fails while its daemon is starting, so the loop below, which has the
+	# deadline, decides whether the device came online.
+	timeout "$remaining" "$ADB" -s "$ANDROID_SERIAL" wait-for-device >>"$BOOT_LOG" 2>&1 || true
 	while :; do
 		booted="$("$ADB" -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
 		if [ "$booted" = 1 ]; then
