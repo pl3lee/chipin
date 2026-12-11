@@ -157,7 +157,6 @@ prepare_device() {
 		"$ADB" -s "$ANDROID_SERIAL" shell settings put $setting
 	done
 	"$ADB" -s "$ANDROID_SERIAL" shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
-	"$ADB" -s "$ANDROID_SERIAL" shell input keyevent 82
 	"$ADB" -s "$ANDROID_SERIAL" shell input keyevent 3
 	"$ADB" -s "$ANDROID_SERIAL" install -r "$APK"
 	"$ADB" -s "$ANDROID_SERIAL" push "$SUITE_DIR/fixtures/splitwise.csv" /sdcard/Download/splitwise.csv
