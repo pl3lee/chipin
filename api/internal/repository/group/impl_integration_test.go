@@ -809,13 +809,7 @@ func TestAddMemberTakesTheGroupLock(t *testing.T) {
 		})
 		done <- addErr
 	}()
-	t.Cleanup(func() {
-		_ = blocker.Rollback(ctx)
-		select {
-		case <-done:
-		case <-time.After(10 * time.Second):
-		}
-	})
+	t.Cleanup(func() { _ = blocker.Rollback(ctx) })
 
 	waitForBlockedBackend(t, pool)
 
