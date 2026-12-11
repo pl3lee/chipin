@@ -16,7 +16,7 @@ TEST_POSTGRES_DATABASE ?= chipin
 TEST_POSTGRES_OPTIONS ?= sslmode=disable
 TEST_DOCKER_POSTGRES_CONTAINER ?= chipin-api-test-postgres
 
-.PHONY: tools up down dev run seed seed-reset build fmt lint ensure-golangci-lint generate sqlc mocks openapi migrate-up migrate-down test test-unit test-integration test-integration-db-up test-integration-db-down
+.PHONY: tools up down dev run seed seed-reset build fmt lint ensure-golangci-lint generate sqlc mocks openapi migrate-up migrate-down test test-unit test-integration test-integration-external test-integration-db-up test-integration-db-down
 
 tools:
 	$(GO) install tool
@@ -107,10 +107,14 @@ test-integration:
 	set -e; \
 	trap '$(MAKE) test-integration-db-down >/dev/null 2>&1 || true' EXIT; \
 	$(MAKE) test-integration-db-up; \
+	$(MAKE) test-integration-external
+
+# The tests change a database the test cache cannot see, so they always run.
+test-integration-external:
 	TEST_POSTGRES_HOST="$(TEST_POSTGRES_HOST)" \
 	TEST_POSTGRES_PORT="$(TEST_POSTGRES_PORT)" \
 	TEST_POSTGRES_USER="$(TEST_POSTGRES_USER)" \
 	TEST_POSTGRES_PASSWORD="$(TEST_POSTGRES_PASSWORD)" \
 	TEST_POSTGRES_DATABASE="$(TEST_POSTGRES_DATABASE)" \
 	TEST_POSTGRES_OPTIONS="$(TEST_POSTGRES_OPTIONS)" \
-	$(GO) test -tags=integration ./...
+	$(GO) test -tags=integration -count=1 ./...

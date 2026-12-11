@@ -10,34 +10,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  detect:
-    name: Detect projects
-    runs-on: ubuntu-latest
-    outputs:
-      api: ${{ steps.detect.outputs.api }}
-      web: ${{ steps.detect.outputs.web }}
-      mobile: ${{ steps.detect.outputs.mobile }}
-      deploy: ${{ steps.detect.outputs.deploy }}
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v4
-
-      - name: Detect projects present in this revision
-        id: detect
-        run: |
-          echo "api=$([ -f api/go.sum ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "web=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "mobile=$([ -f mobile/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "deploy=$([ -f deploy/docker-compose.yml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
-  api-test:
+  api-tests:
     name: Test api
-    needs: detect
-    if: needs.detect.outputs.api == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ./api
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: chipin
+          POSTGRES_USER: chipin
+          POSTGRES_PASSWORD: chipin
+        ports:
+          - 55442:5432
+        options: >-
+          --health-cmd "pg_isready -U chipin -d chipin"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -46,36 +38,23 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: ./api/go.mod
-          cache-dependency-path: ./api/go.sum
+          cache: false
 
-      - name: Run unit tests
-        run: make test-unit
-
-  api-integration:
-    name: Integration test api
-    needs: detect
-    if: needs.detect.outputs.api == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./api
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - name: Restore the Go module and build caches
+        uses: actions/cache@v4
         with:
-          go-version-file: ./api/go.mod
-          cache-dependency-path: ./api/go.sum
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-api-tests-${{ hashFiles('api/go.sum', 'api/go.mod') }}
+          restore-keys: |
+            go-${{ runner.os }}-api-tests-
 
-      - name: Run integration tests
-        run: make test-integration
+      - name: Run the unit and integration tests
+        run: make test-integration-external
 
   api-lint:
     name: Lint api
-    needs: detect
-    if: needs.detect.outputs.api == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -88,13 +67,50 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: ./api/go.mod
-          cache-dependency-path: ./api/go.sum
+          cache: false
+
+      - name: Restore the Go module and build caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-${{ runner.os }}-api-lint-${{ hashFiles('api/go.sum', 'api/go.mod') }}
+          restore-keys: |
+            go-${{ runner.os }}-api-lint-
 
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
           working-directory: ./api
           version-file: .golangci-lint-version
+
+  api-codegen:
+    name: Check generated API code
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./api
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ./api/go.mod
+          cache: false
+
+      - name: Restore the Go module and build caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-api-codegen-${{ hashFiles('api/go.sum', 'api/go.mod') }}
+          restore-keys: |
+            go-${{ runner.os }}-api-codegen-
 
       - name: Check generated sqlc code and OpenAPI spec are current
         run: |
@@ -104,8 +120,6 @@ jobs:
 
   web-lint:
     name: Lint and test web
-    needs: detect
-    if: needs.detect.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -131,8 +145,6 @@ jobs:
 
   mobile-lint:
     name: Lint and test mobile
-    needs: detect
-    if: needs.detect.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -158,8 +170,6 @@ jobs:
 
   store-assets:
     name: Check store assets
-    needs: detect
-    if: needs.detect.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -188,8 +198,6 @@ jobs:
 
   web-build:
     name: Build web
-    needs: detect
-    if: needs.detect.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -212,20 +220,25 @@ jobs:
 
   web-image:
     name: Build web image
-    needs: detect
-    if: needs.detect.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
         uses: actions/checkout@v4
 
+      - name: Set up Docker buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      # The layers come from publish-images, which writes the same scope on every
+      # push to main, so a PR rebuilds only what it changed.
       - name: Build the web image
-        run: docker build -f web/Dockerfile .
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: web/Dockerfile
+          cache-from: type=gha,scope=chipin-web
 
   deploy-config:
     name: Validate deploy bundle
-    needs: detect
-    if: needs.detect.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
