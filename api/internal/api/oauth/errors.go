@@ -9,6 +9,7 @@ import (
 
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 // The RFC 6749 error vocabulary of the /oauth2 endpoints. Agents parse
@@ -81,7 +82,7 @@ func writeRegisterError(w http.ResponseWriter, r *http.Request, err error) {
 	case domainoauth.IsClientError(err):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidClientMeta, "invalid client metadata")
 	default:
-		sharedapi.LogInternalError(r.Context(), err)
+		errlog.LogInternalError(r.Context(), err)
 		writeOAuthError(w, http.StatusInternalServerError, errorCodeServerError, "internal error")
 	}
 }
@@ -119,7 +120,7 @@ func writeTokenError(w http.ResponseWriter, r *http.Request, err error) {
 	case domainoauth.IsClientError(err):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidRequest, "invalid request")
 	default:
-		sharedapi.LogInternalError(r.Context(), err)
+		errlog.LogInternalError(r.Context(), err)
 		writeOAuthError(w, http.StatusInternalServerError, errorCodeServerError, "internal error")
 	}
 }

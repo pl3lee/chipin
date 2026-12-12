@@ -361,3 +361,28 @@ func TestPaymentInputValidated(t *testing.T) {
 		t.Fatalf("error %v is not ErrInvalidPerson", err)
 	}
 }
+
+func TestInputValidatedRejectsPaymentCategoryOnExpense(t *testing.T) {
+	t.Parallel()
+
+	input := domainexpense.Input{
+		Kind:        domainexpense.KindExpense,
+		Description: "Dinner",
+		Category:    domaincategory.Payment,
+		Currency:    domainmoney.Currency("USD"),
+		TotalMinor:  1000,
+		Date:        date(t, "2026-11-20"),
+		Payers: []domainexpense.Payer{{
+			Person:    domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-000000007003")},
+			PaidMinor: 1000,
+		}},
+		Split: domainexpense.SplitInput{
+			Method:       domainsplit.MethodEqual,
+			Participants: []domainexpense.Participant{{PersonID: uuid.MustParse("0195df03-b401-7000-8000-000000007003")}}},
+	}
+
+	_, err := input.Validated()
+	if !errors.Is(err, domainexpense.ErrInvalidCategory) {
+		t.Fatalf("error %v is not ErrInvalidCategory", err)
+	}
+}

@@ -186,8 +186,8 @@ func TestExplainBalance(t *testing.T) {
 	t.Parallel()
 
 	m := newMocks(t)
-	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{testSam()}}, nil)
+	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
+		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	m.balances.EXPECT().GetFriendBalance(mock.Anything, balanceservice.FriendBalanceInput{Me: testActorID, Other: testSamID, DefaultCurrency: "USD"}).
 		Return(balanceservice.FriendBalanceOutput{
 			Person:   testSam(),
@@ -230,7 +230,7 @@ func TestGetGroupBalances(t *testing.T) {
 
 	result, out, err := m.toolset().getGroupBalances(m.ctx(), m.call(t), getGroupBalancesArgs{Group: "Lisbon trip"})
 	require.NoError(t, err)
-	wantSentence := "Lisbon trip: Alex Rivera (+56.14 EUR), Sam Chen (-28.07 EUR). Sam Chen owes 28.07 EUR."
+	wantSentence := "Lisbon trip: Alex Rivera (+56.14 EUR), Sam Chen (-28.07 EUR). Sam Chen owes Alex Rivera 28.07 EUR."
 	if diff := cmp.Diff(wantSentence, textOf(t, result)); diff != "" {
 		t.Errorf("sentence mismatch (-want +got):\n%s", diff)
 	}
@@ -248,8 +248,8 @@ func TestSettleUpSuggestions(t *testing.T) {
 	m := newMocks(t)
 	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
 		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
-	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{testSam()}}, nil)
+	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
+		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	groupID := testGroupID
 	m.balances.EXPECT().GetSettleUp(mock.Anything, balanceservice.SettleUpInput{Me: testActorID, GroupID: testGroupID, PersonID: testSamID}).
 		Return(balanceservice.SettleUpOutput{Suggestions: []balanceservice.Suggestion{

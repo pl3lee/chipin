@@ -10,8 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 const internalErrorDetail = "Internal Server Error"
@@ -67,7 +66,7 @@ func init() {
 	}
 	huma.NewErrorWithContext = func(ctx huma.Context, status int, detail string, errs ...error) huma.StatusError {
 		if status >= http.StatusInternalServerError {
-			LogInternalError(ctx.Context(), joinErrors(errs...))
+			errlog.LogInternalError(ctx.Context(), joinErrors(errs...))
 		}
 		return newError(status, errorKeyForStatus(status), safeDetail(status, detail))
 	}
@@ -124,25 +123,8 @@ func UnprocessableEntity(key ErrorKey, detail string) huma.StatusError {
 }
 
 func InternalError(ctx context.Context, err error) huma.StatusError {
-	LogInternalError(ctx, err)
+	errlog.LogInternalError(ctx, err)
 	return newError(http.StatusInternalServerError, ErrorKeyInternalError, internalErrorDetail)
-}
-
-func LogInternalError(ctx context.Context, err error) {
-	if err == nil {
-		return
-	}
-
-	errString := err.Error()
-	span := trace.SpanFromContext(ctx)
-	span.RecordError(err)
-	span.SetStatus(codes.Error, errString)
-
-	slog.ErrorContext(ctx, "internal error", "error", errString)
-	ReportException(ctx, domainanalytics.ServerError{
-		Kind:    domainanalytics.ServerErrorKindInternal,
-		Message: errString,
-	})
 }
 
 // LogPanic records a panic the recovery middleware caught: the stack in the log,
@@ -150,7 +132,7 @@ func LogInternalError(ctx context.Context, err error) {
 func LogPanic(ctx context.Context, recovered any) {
 	message := fmt.Sprint(recovered)
 	slog.ErrorContext(ctx, "panic", "panic", message, "stack", string(debug.Stack()))
-	ReportException(ctx, domainanalytics.ServerError{
+	errlog.ReportException(ctx, domainanalytics.ServerError{
 		Kind:    domainanalytics.ServerErrorKindPanic,
 		Message: message,
 	})

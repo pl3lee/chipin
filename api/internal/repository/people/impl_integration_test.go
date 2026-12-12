@@ -247,6 +247,23 @@ func TestPeopleRepositorySearchPeopleLimit(t *testing.T) {
 	require.Len(t, people, 20)
 }
 
+func TestPeopleRepositoryListKnownPeopleUncapped(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := newTestRepository(t)
+	insertUser(t, pool, meID, "Me", "me@example.com", "google-me")
+	for i := range 25 {
+		id := uuid.MustParse("0195df03-b401-7000-8000-0000000610" + twoDigits(i))
+		insertUser(t, pool, id, "Friend "+twoDigits(i), "", "google-friend-"+twoDigits(i))
+		insertFriendship(t, pool, meID, id)
+	}
+
+	people, err := repository.ListKnownPeople(t.Context(), meID)
+	require.NoError(t, err)
+	require.Len(t, people, 25)
+	require.Equal(t, "Friend 24", people[len(people)-1].Name)
+}
+
 func twoDigits(value int) string {
 	return string(rune('0'+value/10)) + string(rune('0'+value%10))
 }

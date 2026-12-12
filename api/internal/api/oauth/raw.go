@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
-	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 	oauthservice "github.com/pl3lee/chipin/api/internal/service/oauth"
 )
 
@@ -149,7 +149,7 @@ func (h AgentHandler) authorize(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		if !domainoauth.IsClientError(err) {
-			sharedapi.LogInternalError(r.Context(), err)
+			errlog.LogInternalError(r.Context(), err)
 			writeOAuthError(w, http.StatusInternalServerError, errorCodeServerError, "internal error")
 			return
 		}
@@ -318,7 +318,7 @@ func (h AgentHandler) revoke(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.Revoke(r.Context(), tokenValue); err != nil {
-		sharedapi.LogInternalError(r.Context(), err)
+		errlog.LogInternalError(r.Context(), err)
 		writeOAuthError(w, http.StatusInternalServerError, errorCodeServerError, "internal error")
 		return
 	}

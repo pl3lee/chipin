@@ -13,6 +13,7 @@ import (
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 	"github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 )
@@ -632,7 +633,7 @@ func (h Handler) getReceipt(ctx context.Context, input *GetReceiptInput) (*huma.
 		humaContext.SetHeader("Content-Type", file.ContentType)
 		humaContext.SetHeader("Cache-Control", "private, max-age=60")
 		if _, copyErr := io.Copy(humaContext.BodyWriter(), file.Reader); copyErr != nil {
-			sharedapi.LogInternalError(humaContext.Context(), copyErr)
+			errlog.LogInternalError(humaContext.Context(), copyErr)
 		}
 	}}, nil
 }

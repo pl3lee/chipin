@@ -6,6 +6,7 @@ import (
 
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 // analyticsMiddleware attaches the server's recorder to every request, so the
@@ -14,7 +15,7 @@ import (
 func analyticsMiddleware(recorder domainanalytics.Recorder) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(sharedapi.WithAnalytics(r.Context(), recorder)))
+			next.ServeHTTP(w, r.WithContext(errlog.WithAnalytics(r.Context(), recorder)))
 		})
 	}
 }

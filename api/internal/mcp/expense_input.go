@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -84,7 +83,7 @@ func (t *toolset) expenseScope(ctx context.Context, c *call, groupRef, currencyR
 	if trimmed := strings.TrimSpace(currencyRef); trimmed != "" {
 		currency, err := money.ParseCurrency(trimmed)
 		if err != nil {
-			return domaingroup.Group{}, "", fmt.Errorf("currency %q is not an ISO 4217 code such as USD or EUR", trimmed)
+			return domaingroup.Group{}, "", badArgErrorf("currency %q is not an ISO 4217 code such as USD or EUR", trimmed)
 		}
 
 		return group, currency, nil
@@ -94,7 +93,7 @@ func (t *toolset) expenseScope(ctx context.Context, c *call, groupRef, currencyR
 	}
 	currency, err := money.ParseCurrency(c.actor.NormalizedDefaultCurrency())
 	if err != nil {
-		return domaingroup.Group{}, "", fmt.Errorf("your default currency %q is not an ISO 4217 code", c.actor.DefaultCurrency)
+		return domaingroup.Group{}, "", badArgErrorf("your default currency %q is not an ISO 4217 code", c.actor.DefaultCurrency)
 	}
 
 	return group, currency, nil
@@ -124,7 +123,7 @@ func (t *toolset) buildNewExpense(ctx context.Context, c *call, in addExpenseArg
 	}
 	repeat, err := domainexpense.ParseRepeat(in.Repeat)
 	if err != nil {
-		return domainexpense.Input{}, fmt.Errorf("repeat must be none, weekly, biweekly, monthly or yearly")
+		return domainexpense.Input{}, badArgErrorf("repeat must be none, weekly, biweekly, monthly or yearly")
 	}
 	extras, err := parseOptionalAmount(in.Extras, currency)
 	if err != nil {
@@ -200,7 +199,7 @@ func (c *call) resolveParticipants(ctx context.Context, args []ParticipantArg, m
 			return nil, err
 		}
 		if _, exists := seen[person.ID]; exists {
-			return nil, fmt.Errorf("participant %q is listed twice", person.NormalizedName())
+			return nil, badArgErrorf("participant %q is listed twice", person.NormalizedName())
 		}
 		seen[person.ID] = struct{}{}
 		value, err := splitValue(method, arg.Value, currency)
@@ -293,7 +292,7 @@ func (c *call) resolvePayers(ctx context.Context, args []PayerArg, currency mone
 			return nil, err
 		}
 		if _, exists := seen[person.ID]; exists {
-			return nil, fmt.Errorf("payer %q is listed twice", person.NormalizedName())
+			return nil, badArgErrorf("payer %q is listed twice", person.NormalizedName())
 		}
 		seen[person.ID] = struct{}{}
 		amount, err := parseAmount(arg.Amount, currency)
@@ -365,17 +364,17 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 		return domainexpense.Input{}, err
 	}
 	if existing.IsConversion() {
-		return domainexpense.Input{}, fmt.Errorf("expense_id %q is part of a currency conversion: undo the conversion instead of editing its ledger entry", in.ExpenseID)
+		return domainexpense.Input{}, badArgErrorf("expense_id %q is part of a currency conversion: undo the conversion instead of editing its ledger entry", in.ExpenseID)
 	}
 	if existing.IsPayment() {
-		return domainexpense.Input{}, fmt.Errorf("expense_id %q is a recorded payment: delete it with delete_expense and record the corrected payment with record_payment", in.ExpenseID)
+		return domainexpense.Input{}, badArgErrorf("expense_id %q is a recorded payment: delete it with delete_expense and record the corrected payment with record_payment", in.ExpenseID)
 	}
 
 	currency := existing.Currency
 	if in.Currency != nil {
 		parsed, parseErr := money.ParseCurrency(*in.Currency)
 		if parseErr != nil {
-			return domainexpense.Input{}, fmt.Errorf("currency %q is not an ISO 4217 code such as USD or EUR", strings.TrimSpace(*in.Currency))
+			return domainexpense.Input{}, badArgErrorf("currency %q is not an ISO 4217 code such as USD or EUR", strings.TrimSpace(*in.Currency))
 		}
 		currency = parsed
 	}
@@ -388,7 +387,7 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 	} else if currency != existing.Currency {
 		rescaled, rescaleErr := money.Rescale(existing.TotalMinor, existing.Currency, currency)
 		if rescaleErr != nil {
-			return domainexpense.Input{}, fmt.Errorf("total %s %s does not fit %s: pass amount in %s", decimalAmount(existing.TotalMinor, existing.Currency), existing.Currency, currency, currency)
+			return domainexpense.Input{}, badArgErrorf("total %s %s does not fit %s: pass amount in %s", decimalAmount(existing.TotalMinor, existing.Currency), existing.Currency, currency, currency)
 		}
 		total = rescaled
 	}
@@ -407,12 +406,13 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 	if in.Notes != nil {
 		notes = *in.Notes
 	}
-	category := existing.Category
+	newCategory := existing.Category
 	if in.Category != nil {
-		category, err = expenseCategory(*in.Category)
-		if err != nil {
-			return domainexpense.Input{}, err
+		entry, categoryErr := category(*in.Category)
+		if categoryErr != nil {
+			return domainexpense.Input{}, categoryErr
 		}
+		newCategory = entry.ID
 	}
 	method := existing.SplitMethod
 	if in.Method != nil {
@@ -425,7 +425,7 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 	if in.Repeat != nil {
 		repeat, err = domainexpense.ParseRepeat(*in.Repeat)
 		if err != nil {
-			return domainexpense.Input{}, fmt.Errorf("repeat must be none, weekly, biweekly, monthly or yearly")
+			return domainexpense.Input{}, badArgErrorf("repeat must be none, weekly, biweekly, monthly or yearly")
 		}
 	}
 	groupID := existing.GroupID
@@ -456,7 +456,7 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 	} else if currency != existing.Currency {
 		rescaled, rescaleErr := money.Rescale(existing.ExtrasMinor, existing.Currency, currency)
 		if rescaleErr != nil {
-			return domainexpense.Input{}, fmt.Errorf("extras %s %s does not fit %s: pass extras in %s", decimalAmount(existing.ExtrasMinor, existing.Currency), existing.Currency, currency, currency)
+			return domainexpense.Input{}, badArgErrorf("extras %s %s does not fit %s: pass extras in %s", decimalAmount(existing.ExtrasMinor, existing.Currency), existing.Currency, currency, currency)
 		}
 		extras = rescaled
 	}
@@ -479,7 +479,7 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 		Kind:        domainexpense.KindExpense,
 		GroupID:     groupID,
 		Description: description,
-		Category:    category,
+		Category:    newCategory,
 		Currency:    currency,
 		TotalMinor:  total,
 		Date:        date,
@@ -506,7 +506,7 @@ func (c *call) updatedPayers(ctx context.Context, existing domainexpense.Expense
 		if currency != existing.Currency && len(existing.Payers) != 1 {
 			rescaled, rescaleErr := money.Rescale(payer.PaidMinor, existing.Currency, currency)
 			if rescaleErr != nil {
-				return nil, fmt.Errorf("payer %s paid %s %s, which does not fit %s: pass payers in %s", payer.Person.NormalizedName(), decimalAmount(payer.PaidMinor, existing.Currency), existing.Currency, currency, currency)
+				return nil, badArgErrorf("payer %s paid %s %s, which does not fit %s: pass payers in %s", payer.Person.NormalizedName(), decimalAmount(payer.PaidMinor, existing.Currency), existing.Currency, currency, currency)
 			}
 			amount = rescaled
 		}
@@ -534,11 +534,11 @@ func (c *call) updatedParticipants(ctx context.Context, existing domainexpense.E
 		if currency != existing.Currency && (method == domainsplit.MethodExact || method == domainsplit.MethodAdjustment) {
 			amount, parseErr := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 			if parseErr != nil {
-				return nil, fmt.Errorf("participant %s value %q is not a whole number of %s minor units: pass participants in %s", share.Person.NormalizedName(), value, existing.Currency, currency)
+				return nil, badArgErrorf("participant %s value %q is not a whole number of %s minor units: pass participants in %s", share.Person.NormalizedName(), value, existing.Currency, currency)
 			}
 			rescaled, rescaleErr := money.Rescale(amount, existing.Currency, currency)
 			if rescaleErr != nil {
-				return nil, fmt.Errorf("participant %s amount %s %s does not fit %s: pass participants in %s", share.Person.NormalizedName(), decimalAmount(amount, existing.Currency), existing.Currency, currency, currency)
+				return nil, badArgErrorf("participant %s amount %s %s does not fit %s: pass participants in %s", share.Person.NormalizedName(), decimalAmount(amount, existing.Currency), existing.Currency, currency, currency)
 			}
 			value = strconv.FormatInt(rescaled, 10)
 		}
@@ -558,7 +558,7 @@ func (c *call) updatedItems(ctx context.Context, existing domainexpense.Expense,
 		if currency != existing.Currency {
 			rescaled, rescaleErr := money.Rescale(item.AmountMinor, existing.Currency, currency)
 			if rescaleErr != nil {
-				return nil, fmt.Errorf("item %s amount %s %s does not fit %s: pass items in %s", item.Name, decimalAmount(item.AmountMinor, existing.Currency), existing.Currency, currency, currency)
+				return nil, badArgErrorf("item %s amount %s %s does not fit %s: pass items in %s", item.Name, decimalAmount(item.AmountMinor, existing.Currency), existing.Currency, currency, currency)
 			}
 			amount = rescaled
 		}
@@ -584,7 +584,7 @@ func parseMethod(raw string) (domainsplit.Method, error) {
 	}
 	method, err := domainsplit.ParseMethod(trimmed)
 	if err != nil {
-		return "", fmt.Errorf("method must be one of equal, exact, percent, shares, adjustment, itemized")
+		return "", badArgErrorf("method must be one of equal, exact, percent, shares, adjustment, itemized")
 	}
 
 	return method, nil
@@ -599,7 +599,7 @@ func parseDate(raw string) (time.Time, error) {
 	}
 	date, err := time.Parse(time.DateOnly, trimmed)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("date %q must be a date in YYYY-MM-DD", trimmed)
+		return time.Time{}, badArgErrorf("date %q must be a date in YYYY-MM-DD", trimmed)
 	}
 
 	return date, nil
@@ -617,15 +617,19 @@ func optionalExpenseCategory(raw string) (domaincategory.ID, error) {
 	if strings.TrimSpace(raw) == "" {
 		return "", nil
 	}
+	entry, err := category(raw)
+	if err != nil {
+		return "", err
+	}
 
-	return expenseCategory(raw)
+	return entry.ID, nil
 }
 
 func parseExpenseID(raw string) (uuid.UUID, error) {
 	trimmed := strings.TrimSpace(raw)
 	id, err := uuid.Parse(trimmed)
 	if err != nil || id == uuid.Nil {
-		return uuid.Nil, fmt.Errorf("expense_id %q is not an expense id: find ids with list_expenses", trimmed)
+		return uuid.Nil, badArgErrorf("expense_id %q is not an expense id: find ids with list_expenses", trimmed)
 	}
 
 	return id, nil

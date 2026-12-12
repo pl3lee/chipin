@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -48,7 +49,11 @@ func (s *GroupServiceImpl) CreateGroup(ctx context.Context, input CreateGroupInp
 	if err != nil {
 		return CreateGroupOutput{}, err
 	}
-	currency, err := money.ParseCurrency(input.DefaultCurrency)
+	currencyCode := input.DefaultCurrency
+	if strings.TrimSpace(currencyCode) == "" {
+		currencyCode = input.User.NormalizedDefaultCurrency()
+	}
+	currency, err := money.ParseCurrency(currencyCode)
 	if err != nil {
 		return CreateGroupOutput{}, fmt.Errorf("validate default currency: %w", domaingroup.ErrInvalidCurrency)
 	}

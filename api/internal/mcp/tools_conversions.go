@@ -23,14 +23,14 @@ type convertBalancesArgs struct {
 func (t *toolset) convertBalances(ctx context.Context, c *call, in convertBalancesArgs) (*sdk.CallToolResult, ConvertBalancesResult, error) {
 	target, err := money.ParseCurrency(in.Currency)
 	if err != nil {
-		return nil, ConvertBalancesResult{}, fmt.Errorf("currency must be a three-letter ISO 4217 code such as CAD")
+		return nil, ConvertBalancesResult{}, badArgErrorf("currency must be a three-letter ISO 4217 code such as CAD")
 	}
 	input := conversionservice.Input{Actor: c.actor, ViaAgent: true, Currency: target}
 	groupRef := strings.TrimSpace(in.Group)
 	personRef := strings.TrimSpace(in.Person)
 	switch {
 	case groupRef != "" && personRef != "":
-		return nil, ConvertBalancesResult{}, fmt.Errorf("pass a group or a person, not both: a conversion covers one group or one friendship")
+		return nil, ConvertBalancesResult{}, badArgErrorf("pass a group or a person, not both: a conversion covers one group or one friendship")
 	case groupRef != "":
 		group, groupErr := c.resolver.group(ctx, groupRef)
 		if groupErr != nil {
@@ -44,7 +44,7 @@ func (t *toolset) convertBalances(ctx context.Context, c *call, in convertBalanc
 		}
 		input.PersonID = person.ID
 	default:
-		return nil, ConvertBalancesResult{}, fmt.Errorf("pass a group or a person: a conversion covers one group or one friendship")
+		return nil, ConvertBalancesResult{}, badArgErrorf("pass a group or a person: a conversion covers one group or one friendship")
 	}
 	conversion, err := t.services.Conversions.Create(ctx, input)
 	if err != nil {

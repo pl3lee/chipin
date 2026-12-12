@@ -242,6 +242,7 @@ func Build(
 		OAuthService:        oauthSvc,
 		PeopleService:       peopleService,
 		FriendsService:      peopleService,
+		MCPPeople:           peopleService,
 		GroupService:        groupService,
 		InviteService:       groupService,
 		ActivityService:     activityService,

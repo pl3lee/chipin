@@ -1,7 +1,6 @@
 package mcp
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -14,7 +13,7 @@ import (
 func parseAmount(raw string, currency money.Currency) (int64, error) {
 	amount, err := money.ParseDecimal(raw, currency)
 	if err != nil {
-		return 0, fmt.Errorf("amount %q is not a valid %s amount: use a decimal string such as %q", strings.TrimSpace(raw), currency, money.FormatDecimal(1234, currency))
+		return 0, badArgErrorf("amount %q is not a valid %s amount: use a decimal string such as %q", strings.TrimSpace(raw), currency, money.FormatDecimal(1234, currency))
 	}
 
 	return amount, nil
@@ -41,7 +40,7 @@ func splitValue(method domainsplit.Method, raw string, currency money.Currency) 
 	switch method {
 	case domainsplit.MethodExact, domainsplit.MethodAdjustment:
 		if trimmed == "" {
-			return "", fmt.Errorf("%s participants need a value: the %s amount each person owes as a decimal string", method, currency)
+			return "", badArgErrorf("%s participants need a value: the %s amount each person owes as a decimal string", method, currency)
 		}
 		amount, err := parseAmount(trimmed, currency)
 		if err != nil {
@@ -51,7 +50,7 @@ func splitValue(method domainsplit.Method, raw string, currency money.Currency) 
 		return strconv.FormatInt(amount, 10), nil
 	case domainsplit.MethodPercent, domainsplit.MethodShares:
 		if trimmed == "" {
-			return "", fmt.Errorf("%s participants need a value: a decimal such as \"33.3333\"", method)
+			return "", badArgErrorf("%s participants need a value: a decimal such as \"33.3333\"", method)
 		}
 
 		return trimmed, nil

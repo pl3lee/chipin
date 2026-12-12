@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"fmt"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
@@ -78,7 +77,7 @@ func (c *call) requireScope(tool *sdk.Tool) error {
 		return nil
 	}
 
-	return fmt.Errorf("this tool needs the %s scope, which this token was not approved for", needed)
+	return badArgErrorf("this tool needs the %s scope, which this token was not approved for", needed)
 }
 
 // registerTool adapts a tool method into the SDK's typed handler: it resolves
@@ -93,13 +92,17 @@ func registerTool[In, Out any](
 		var zero Out
 		caller, err := tools.newCall(ctx)
 		if err != nil {
-			return nil, zero, err
+			return nil, zero, tools.translateError(ctx, tool.Name, err)
 		}
 		if err := caller.requireScope(tool); err != nil {
-			return nil, zero, err
+			return nil, zero, tools.translateError(ctx, tool.Name, err)
+		}
+		result, out, err := run(ctx, caller, in)
+		if err != nil {
+			return nil, zero, tools.translateError(ctx, tool.Name, err)
 		}
 
-		return run(ctx, caller, in)
+		return result, out, nil
 	})
 }
 

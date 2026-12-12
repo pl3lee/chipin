@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 func (h AgentHandler) skill(w http.ResponseWriter, r *http.Request) {
@@ -15,7 +15,7 @@ func (h AgentHandler) skill(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write([]byte(document)); err != nil {
-		sharedapi.LogInternalError(r.Context(), err)
+		errlog.LogInternalError(r.Context(), err)
 	}
 }
 
