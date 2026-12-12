@@ -53,6 +53,192 @@ func TestBuildNewExpenseDefaults(t *testing.T) {
 	}
 }
 
+func TestBuildNewExpenseGroupDefaultsExcludeDeletedMember(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	deleted := testGrandma()
+	deleted.DeletedAt = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	group := testGroup()
+	group.Members = []domaingroup.Member{
+		{User: testActor()},
+		{User: testSam()},
+		{User: deleted},
+	}
+	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
+		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{group}}, nil)
+
+	input, err := m.toolset().buildNewExpense(m.ctx(), m.call(t), addExpenseArgs{
+		Description: "Dinner",
+		Amount:      "30.00",
+		Group:       "Lisbon trip",
+	})
+	require.NoError(t, err)
+	require.Equal(t, domainsplit.MethodEqual, input.Split.Method)
+
+	ids := make([]uuid.UUID, 0, len(input.Split.Participants))
+	for _, participant := range input.Split.Participants {
+		ids = append(ids, participant.PersonID)
+	}
+	require.Equal(t, []uuid.UUID{testActorID, testSamID}, ids)
+}
+
+func TestBuildNewExpenseGroupMethodDefaultsExcludeDeletedMember(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	deleted := testGrandma()
+	deleted.DeletedAt = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	group := testGroup()
+	group.Members = []domaingroup.Member{
+		{User: testActor()},
+		{User: testSam()},
+		{User: deleted},
+	}
+	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
+		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{group}}, nil)
+
+	input, err := m.toolset().buildNewExpense(m.ctx(), m.call(t), addExpenseArgs{
+		Description: "Dinner",
+		Amount:      "30.00",
+		Group:       "Lisbon trip",
+		Method:      "equal",
+	})
+	require.NoError(t, err)
+	require.Equal(t, domainsplit.MethodEqual, input.Split.Method)
+
+	ids := make([]uuid.UUID, 0, len(input.Split.Participants))
+	for _, participant := range input.Split.Participants {
+		ids = append(ids, participant.PersonID)
+	}
+	require.Equal(t, []uuid.UUID{testActorID, testSamID}, ids)
+}
+
+func TestBuildNewExpenseGroupDefaultsUseDefaultWeights(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	two := int32(2)
+	one := int32(1)
+	group := testGroup()
+	group.Members = []domaingroup.Member{
+		{User: testActor(), DefaultWeight: &two},
+		{User: testSam(), DefaultWeight: &one},
+	}
+	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
+		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{group}}, nil)
+
+	input, err := m.toolset().buildNewExpense(m.ctx(), m.call(t), addExpenseArgs{
+		Description: "Dinner",
+		Amount:      "90.00",
+		Group:       "Lisbon trip",
+	})
+	require.NoError(t, err)
+	require.Equal(t, domainsplit.MethodShares, input.Split.Method)
+
+	values := map[string]string{}
+	for _, participant := range input.Split.Participants {
+		values[describePersonID(participant.PersonID)] = participant.Value
+	}
+	require.Equal(t, map[string]string{"me": "2", "Sam Chen": "1"}, values)
+
+	shares, err := input.ComputedShares()
+	require.NoError(t, err)
+	owed := map[string]int64{}
+	for _, share := range shares {
+		owed[describePersonID(share.Person.ID)] = share.OwedMinor
+	}
+	require.Equal(t, map[string]int64{"me": 6000, "Sam Chen": 3000}, owed)
+}
+
+func TestBuildNewExpenseItemDefaultsExcludeDeletedMember(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	deleted := testGrandma()
+	deleted.DeletedAt = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	group := testGroup()
+	group.Members = []domaingroup.Member{
+		{User: testActor()},
+		{User: testSam()},
+		{User: deleted},
+	}
+	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
+		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{group}}, nil)
+
+	input, err := m.toolset().buildNewExpense(m.ctx(), m.call(t), addExpenseArgs{
+		Description: "Dinner",
+		Amount:      "10.00",
+		Group:       "Lisbon trip",
+		Method:      "itemized",
+		Items:       []ItemArg{{Name: "Pasta", Amount: "10.00"}},
+	})
+	require.NoError(t, err)
+	require.Len(t, input.Split.Items, 1)
+	require.Equal(t, []uuid.UUID{testActorID, testSamID}, input.Split.Items[0].PersonIDs)
+}
+
+func TestBuildNewExpenseGroupSharesWithoutParticipantsUsesGroupWeights(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	two := int32(2)
+	one := int32(1)
+	group := testGroup()
+	group.Members = []domaingroup.Member{
+		{User: testActor(), DefaultWeight: &two},
+		{User: testSam(), DefaultWeight: &one},
+	}
+	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
+		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{group}}, nil)
+
+	input, err := m.toolset().buildNewExpense(m.ctx(), m.call(t), addExpenseArgs{
+		Description: "Dinner",
+		Amount:      "90.00",
+		Group:       "Lisbon trip",
+		Method:      "shares",
+	})
+	require.NoError(t, err)
+	require.Equal(t, domainsplit.MethodShares, input.Split.Method)
+
+	values := map[string]string{}
+	for _, participant := range input.Split.Participants {
+		values[describePersonID(participant.PersonID)] = participant.Value
+	}
+	require.Equal(t, map[string]string{"me": "2", "Sam Chen": "1"}, values)
+
+	shares, err := input.ComputedShares()
+	require.NoError(t, err)
+	owed := map[string]int64{}
+	for _, share := range shares {
+		owed[describePersonID(share.Person.ID)] = share.OwedMinor
+	}
+	require.Equal(t, map[string]int64{"me": 6000, "Sam Chen": 3000}, owed)
+}
+
+func TestBuildNewExpenseGroupSharesWithoutParticipantsWeightOneEach(t *testing.T) {
+	t.Parallel()
+
+	m := newMocks(t)
+	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
+		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
+
+	input, err := m.toolset().buildNewExpense(m.ctx(), m.call(t), addExpenseArgs{
+		Description: "Dinner",
+		Amount:      "30.00",
+		Group:       "Lisbon trip",
+		Method:      "shares",
+	})
+	require.NoError(t, err)
+	require.Equal(t, domainsplit.MethodShares, input.Split.Method)
+
+	values := map[string]string{}
+	for _, participant := range input.Split.Participants {
+		values[describePersonID(participant.PersonID)] = participant.Value
+	}
+	require.Equal(t, map[string]string{"me": "1", "Sam Chen": "1", "Grandma": "1"}, values)
+}
+
 func TestBuildNewExpenseDirectDefaultsAndExplicitPayer(t *testing.T) {
 	t.Parallel()
 

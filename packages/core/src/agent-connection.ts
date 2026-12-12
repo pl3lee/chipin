@@ -1,6 +1,6 @@
-import type { OAuthClientBody } from "@chipin/core/generated/model"
+import type { OAuthClientBody } from "./generated/model"
 
-import { pluralize } from "./plural"
+export const UNVERIFIED_CLIENT = "Not verified by ChipIn"
 
 export const READ_ACCESS_LINE =
   "See your groups, friends, expenses and balances"
@@ -13,8 +13,6 @@ const ACCESS_LINES: Readonly<Record<string, string>> = {
 
 const SCOPE_ORDER = ["api.read", "api.write"] as const
 
-// The access list reads the same on the consent card, the approval sheet and a
-// connection row, in the order the consent page shows it.
 export const scopeAccessLines = (
   scopes: readonly string[] | null
 ): string[] => {
@@ -30,16 +28,12 @@ export const connectionAccessLabel = (
 ): string =>
   (scopes ?? []).includes("api.write") ? "Can read and change" : "Can read"
 
-const hostOf = (value: string | null): string => {
-  const match = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(value?.trim() ?? "")
-  return match?.[1] ?? ""
+export const clientHost = (
+  client: Pick<OAuthClientBody, "verified_host">
+): string | null => {
+  const host = client.verified_host?.trim()
+  return host ? host : null
 }
-
-// A client names a host in one of two ways: a metadata document URL, or the
-// redirect URI it registered. The server resolves both into verified_host; the
-// URI is the fallback for a client whose host it could not name.
-export const clientHost = (client: OAuthClientBody): string =>
-  client.verified_host?.trim() || hostOf(client.uri)
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
@@ -65,6 +59,9 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
+const ago = (value: number, unit: string): string =>
+  value === 1 ? `1 ${unit} ago` : `${value} ${unit}s ago`
+
 export const lastUsedLabel = (
   lastUsedAt: string | null,
   now: Date = new Date()
@@ -79,13 +76,13 @@ export const lastUsedLabel = (
     return "Last used just now"
   }
   if (elapsed < HOUR) {
-    return `Last used ${pluralize(Math.floor(elapsed / MINUTE), "minute")} ago`
+    return `Last used ${ago(Math.floor(elapsed / MINUTE), "minute")}`
   }
   if (elapsed < DAY) {
-    return `Last used ${pluralize(Math.floor(elapsed / HOUR), "hour")} ago`
+    return `Last used ${ago(Math.floor(elapsed / HOUR), "hour")}`
   }
   if (elapsed < 7 * DAY) {
-    return `Last used ${pluralize(Math.floor(elapsed / DAY), "day")} ago`
+    return `Last used ${ago(Math.floor(elapsed / DAY), "day")}`
   }
 
   return `Last used ${dateFormat.format(date)}`

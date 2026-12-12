@@ -251,10 +251,14 @@ Accept: application/json, text/event-stream
   `list_expenses`, `get_expense`, `add_expense`, `update_expense`, `delete_expense`,
   `restore_expense`, `record_payment`, `settle_up_suggestions`, `convert_balances`,
   `add_comment`, `list_activity` and `list_categories`.
-- `add_expense` and `update_expense` default to the caller paying the full amount, an equal split
-  over the group members (or the caller and the people named for a direct expense), the group
-  currency, today's date and the guessed category. `dry_run: true` returns the computed shares and
-  saves nothing.
+- `add_expense` defaults to the caller paying the full amount; for a group expense naming neither
+  method nor participants it uses the group's default split over its live members, naming `shares`
+  without participants uses the live members with the group weights (weight 1 each when the group
+  has none), an explicit participants list without a method splits equally, and `exact`, `percent`
+  and `adjustment` need a value for every participant; a direct expense splits equally over the
+  caller and the people named. It also defaults to the group currency, today's date and the
+  guessed category. `update_expense` keeps what it is not given. `dry_run: true` returns the
+  computed shares and saves nothing.
 
 Try it locally with the inspector against a running API. The device flow is the shortest way to
 a token: with `LOCAL_AUTH_BYPASS` on, the approval call needs no cookie because the API signs the

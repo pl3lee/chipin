@@ -76,7 +76,7 @@ func MapError(ctx context.Context, err error) error {
 
 	switch {
 	case errors.As(err, &balanceErr):
-		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, "balance_not_settled: "+balanceErr.Detail)
+		return sharedapi.Conflict(sharedapi.ErrorKeyBalanceNotSettled, balanceErr.Detail)
 	case errors.Is(err, domaingroup.ErrGroupNotFound),
 		errors.Is(err, domaingroup.ErrNotMember):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "group not found")
@@ -113,7 +113,7 @@ func MapError(ctx context.Context, err error) error {
 	case errors.Is(err, domaingroup.ErrClaimExpenseConflict):
 		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, "you and that placeholder both appear in the same expense; resolve that expense before claiming")
 	case errors.Is(err, domaingroup.ErrBalanceNotSettled):
-		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, "balance_not_settled: every member's balance in this group must be zero")
+		return sharedapi.Conflict(sharedapi.ErrorKeyBalanceNotSettled, "Every member's balance in this group must be zero.")
 	default:
 		return sharedapi.InternalError(ctx, err)
 	}

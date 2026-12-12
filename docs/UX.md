@@ -501,8 +501,9 @@ same way as the connect screen's field, with the server the app uses.
 - **Approve a device**: a button. Web opens `/device`; mobile opens a native sheet (below).
 - **Connected agents**: one row per connection (spec: `GET /v1/oauth/connections`): the client
   name, its host as a muted line, "Can read" or "Can read and change", "Connected <date>" and
-  "Last used <relative time>" (or "Not used yet"), and **Disconnect**, which confirms ("<name> loses
-  access at once.") and removes the row. Empty state: "No agents connected yet."
+  "Last used <relative time>" (relative under a week, then a date; or "Not used yet"), and
+  **Disconnect**, which confirms ("<name> loses access at once.") and removes the row. Empty
+  state: "No agents connected yet."
 
 On mobile the tab is a stack screen "Agents" in Settings with the same three sections, built from
 native rows; the copy buttons copy, and a share action shares the endpoint.

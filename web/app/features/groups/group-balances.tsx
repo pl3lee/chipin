@@ -14,15 +14,14 @@ import { Button } from "~/components/ui/button"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { holdsConvertibleBalance } from "~/features/conversion/conversion"
 import { ConvertDialog } from "~/features/conversion/convert-dialog"
+import { errorMessage } from "~/features/shell/error-message"
 import { usePostV1Reminders } from "~/generated/api/client"
-
 import {
   type CurrencyTotal,
   type DebtLine,
   memberNet,
   toDebtLines,
 } from "./group-balance"
-import { groupErrorMessage } from "./group-error"
 
 export type GroupBalancesProps = {
   balances: GroupBalancesResponseBody | null
@@ -180,7 +179,7 @@ export function GroupBalances({
       await queryClient.invalidateQueries()
       toast.success(`Reminder sent to ${name}.`)
     } catch (error) {
-      toast.error(groupErrorMessage(error))
+      toast.error(errorMessage(error))
     } finally {
       setRemindingId(null)
     }

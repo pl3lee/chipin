@@ -120,8 +120,8 @@ func TestFriendsRoutes_Remove(t *testing.T) {
 		require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 			Status: http.StatusConflict,
 			Title:  "Conflict",
-			Detail: "balance_not_settled: Sam Chen still has a balance with you (owes you USD 3.33). Settle up before removing them.",
-			Key:    sharedapi.ErrorKeyInvalidRequest,
+			Detail: "Sam Chen still has a balance with you (owes you USD 3.33). Settle up before removing them.",
+			Key:    sharedapi.ErrorKeyBalanceNotSettled,
 		}, body))
 	})
 
@@ -139,8 +139,8 @@ func TestFriendsRoutes_Remove(t *testing.T) {
 		require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 			Status: http.StatusConflict,
 			Title:  "Conflict",
-			Detail: "balance_not_settled: your balance with this person must be zero in every currency",
-			Key:    sharedapi.ErrorKeyInvalidRequest,
+			Detail: "Your balance with this person must be zero in every currency.",
+			Key:    sharedapi.ErrorKeyBalanceNotSettled,
 		}, body))
 	})
 }
