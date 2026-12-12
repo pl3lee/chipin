@@ -3,8 +3,10 @@ package auth
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
@@ -168,6 +170,67 @@ func TestAuthServiceImpl_LoginWithGoogle(t *testing.T) {
 
 			out, err := service.LoginWithGoogle(ctx, tt.input)
 			tt.assertion(t, out, err)
+		})
+	}
+}
+
+func TestAuthServiceImpl_LoginWithGoogleLongNameIsClamped(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC)
+	wantName := strings.Repeat("é", maxNameLength)
+
+	signInRepository := NewSignInIdentityRepositoryMock(t)
+	sessionRepository := NewSessionRepositoryMock(t)
+	signInRepository.EXPECT().ResolveSignIn(mock.Anything, mock.MatchedBy(func(input domainidentity.ResolveInput) bool {
+		return input.NewUser.Name == wantName && utf8.RuneCountInString(input.NewUser.Name) == maxNameLength
+	})).Return(domainidentity.Resolved{User: domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-000000000006"), HasIdentity: true}}, nil)
+	sessionRepository.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) {
+		return input, nil
+	})
+
+	service := &AuthServiceImpl{
+		signInRepository:  signInRepository,
+		sessionRepository: sessionRepository,
+		sessionTTL:        24 * time.Hour,
+		now:               func() time.Time { return now },
+	}
+
+	out, err := service.LoginWithGoogle(ctx, LoginWithGoogleInput{
+		GoogleSubject: "google-sub",
+		Email:         "long@example.com",
+		EmailVerified: true,
+		Name:          strings.Repeat("é", 100),
+	})
+	require.NoError(t, err)
+	require.Equal(t, uuid.MustParse("0195df03-b401-7000-8000-000000000006"), out.User.ID)
+}
+
+func TestNewPersonName(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		label string
+		name  string
+		email string
+		want  string
+	}{
+		{label: "provided name", name: "Ada Lovelace", email: "ada@example.com", want: "Ada Lovelace"},
+		{label: "provided name is trimmed", name: "  Ada Lovelace  ", email: "ada@example.com", want: "Ada Lovelace"},
+		{label: "empty name uses the email local part", name: "", email: "ada@example.com", want: "ada"},
+		{label: "blank name uses the email local part", name: "   ", email: "ada@example.com", want: "ada"},
+		{label: "no name and no email falls back", name: "", email: "", want: fallbackName},
+		{label: "empty local part falls back", name: "", email: "@example.com", want: fallbackName},
+		{label: "email without an at sign falls back", name: "", email: "ada", want: fallbackName},
+		{label: "long name is clamped", name: strings.Repeat("é", 100), email: "ada@example.com", want: strings.Repeat("é", maxNameLength)},
+		{label: "long local part is clamped", name: "", email: strings.Repeat("a", 100) + "@example.com", want: strings.Repeat("a", maxNameLength)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.label, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, newPersonName(tt.name, tt.email))
 		})
 	}
 }

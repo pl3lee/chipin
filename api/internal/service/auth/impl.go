@@ -20,9 +20,7 @@ import (
 
 const maxNameLength = 80
 
-// unknownAppleName is the name a new Apple person gets when Apple shares no
-// name and their email has no local part to fall back to.
-const unknownAppleName = "ChipIn user"
+const fallbackName = "ChipIn user"
 
 type AuthServiceImpl struct {
 	userRepository    UserRepository
@@ -87,34 +85,13 @@ func (s *AuthServiceImpl) LoginWithGoogle(ctx context.Context, input LoginWithGo
 		EmailAuthoritative: input.EmailAuthoritative && verifiedEmail != "",
 	}
 
-	if err := s.authorizeSignup(ctx, verifiedEmail, identity, input.InviteToken); err != nil {
-		return LoginWithGoogleOutput{}, fmt.Errorf("authorize signup: %w", err)
-	}
-
-	now := s.now()
-	resolved, err := s.signInRepository.ResolveSignIn(ctx, domainidentity.ResolveInput{
-		Identity: identity,
-		NewUser: domainuser.User{
-			ID:              newID(),
-			Name:            displayName(input.Name, verifiedEmail),
-			AvatarURL:       strings.TrimSpace(input.AvatarURL),
-			DefaultCurrency: domainuser.DefaultCurrency,
-			CreatedAt:       now,
-			UpdatedAt:       now,
-		},
+	return s.signIn(ctx, signInRequest{
+		identity:    identity,
+		signupEmail: verifiedEmail,
+		name:        newPersonName(input.Name, verifiedEmail),
+		avatarURL:   input.AvatarURL,
+		inviteToken: input.InviteToken,
 	})
-	if err != nil {
-		return LoginWithGoogleOutput{}, fmt.Errorf("resolve google account: %w", err)
-	}
-
-	sessionValue, sessionToken, sessionErr := s.createSession(ctx, resolved.User.ID)
-	if sessionErr != nil {
-		return LoginWithGoogleOutput{}, fmt.Errorf("create session: %w", sessionErr)
-	}
-
-	s.reportSignUp(ctx, resolved, domainidentity.ProviderGoogle)
-
-	return LoginWithGoogleOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
 }
 
 func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTestSessionInput) (CreateTestSessionOutput, error) {
@@ -333,33 +310,51 @@ func (s *AuthServiceImpl) LoginWithApple(ctx context.Context, input LoginWithApp
 		signupEmail = verifiedEmail
 	}
 
-	if err := s.authorizeSignup(ctx, signupEmail, identity, input.InviteToken); err != nil {
-		return LoginWithAppleOutput{}, fmt.Errorf("authorize signup: %w", err)
+	return s.signIn(ctx, signInRequest{
+		identity:    identity,
+		signupEmail: signupEmail,
+		name:        newPersonName(input.Name, email),
+		inviteToken: input.InviteToken,
+	})
+}
+
+type signInRequest struct {
+	identity    domainidentity.Identity
+	signupEmail string
+	name        string
+	avatarURL   string
+	inviteToken string
+}
+
+func (s *AuthServiceImpl) signIn(ctx context.Context, request signInRequest) (LoginOutput, error) {
+	if err := s.authorizeSignup(ctx, request.signupEmail, request.identity, request.inviteToken); err != nil {
+		return LoginOutput{}, fmt.Errorf("authorize signup: %w", err)
 	}
 
 	now := s.now()
 	resolved, err := s.signInRepository.ResolveSignIn(ctx, domainidentity.ResolveInput{
-		Identity: identity,
+		Identity: request.identity,
 		NewUser: domainuser.User{
 			ID:              newID(),
-			Name:            appleDisplayName(input.Name, email),
+			Name:            request.name,
+			AvatarURL:       strings.TrimSpace(request.avatarURL),
 			DefaultCurrency: domainuser.DefaultCurrency,
 			CreatedAt:       now,
 			UpdatedAt:       now,
 		},
 	})
 	if err != nil {
-		return LoginWithAppleOutput{}, fmt.Errorf("resolve apple account: %w", err)
+		return LoginOutput{}, fmt.Errorf("resolve %s account: %w", request.identity.Provider, err)
 	}
 
 	sessionValue, sessionToken, sessionErr := s.createSession(ctx, resolved.User.ID)
 	if sessionErr != nil {
-		return LoginWithAppleOutput{}, fmt.Errorf("create session: %w", sessionErr)
+		return LoginOutput{}, fmt.Errorf("create session: %w", sessionErr)
 	}
 
-	s.reportSignUp(ctx, resolved, domainidentity.ProviderApple)
+	s.reportSignUp(ctx, resolved, request.identity.Provider)
 
-	return LoginWithAppleOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
+	return LoginOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
 }
 
 // reportSignUp records the product event for a sign-in that created a person.
@@ -497,47 +492,23 @@ func hashToken(value string) string {
 	return token.Hash(value)
 }
 
-// appleDisplayName names a person Apple just signed in for the first time. Apple
-// shares the name only on that first authorization, so later sign-ins fall back
-// to the email local part and, without one, to a neutral name.
-func appleDisplayName(name string, email string) string {
-	trimmed := strings.TrimSpace(name)
-	if trimmed != "" {
-		return truncateName(trimmed)
+func newPersonName(name string, email string) string {
+	candidate := strings.TrimSpace(name)
+	if candidate == "" {
+		if local, _, found := strings.Cut(strings.TrimSpace(email), "@"); found {
+			candidate = strings.TrimSpace(local)
+		}
+	}
+	if candidate == "" {
+		candidate = fallbackName
 	}
 
-	local, _, found := strings.Cut(strings.TrimSpace(email), "@")
-	if found && local != "" {
-		return truncateName(local)
+	runes := []rune(candidate)
+	if len(runes) > maxNameLength {
+		return string(runes[:maxNameLength])
 	}
 
-	return unknownAppleName
-}
-
-// truncateName keeps a name inside the users.name CHECK constraint.
-func truncateName(name string) string {
-	runes := []rune(name)
-	if len(runes) <= maxNameLength {
-		return name
-	}
-
-	return string(runes[:maxNameLength])
-}
-
-// displayName keeps users.name valid when Google returns no name: it falls
-// back to the email local part, which is what the person would recognize.
-func displayName(name string, email string) string {
-	trimmed := strings.TrimSpace(name)
-	if trimmed != "" {
-		return trimmed
-	}
-
-	local, _, found := strings.Cut(strings.TrimSpace(email), "@")
-	if !found || local == "" {
-		return "Member"
-	}
-
-	return local
+	return candidate
 }
 
 func newID() uuid.UUID {
