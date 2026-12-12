@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"log/slog"
 	"net/http"
 
@@ -81,7 +82,7 @@ func writeRegisterError(w http.ResponseWriter, r *http.Request, err error) {
 	case domainoauth.IsClientError(err):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidClientMeta, "invalid client metadata")
 	default:
-		sharedapi.LogInternalError(r.Context(), err)
+		errlog.LogInternalError(r.Context(), err)
 		writeOAuthError(w, http.StatusInternalServerError, errorCodeServerError, "internal error")
 	}
 }
@@ -119,7 +120,7 @@ func writeTokenError(w http.ResponseWriter, r *http.Request, err error) {
 	case domainoauth.IsClientError(err):
 		writeOAuthError(w, http.StatusBadRequest, errorCodeInvalidRequest, "invalid request")
 	default:
-		sharedapi.LogInternalError(r.Context(), err)
+		errlog.LogInternalError(r.Context(), err)
 		writeOAuthError(w, http.StatusInternalServerError, errorCodeServerError, "internal error")
 	}
 }

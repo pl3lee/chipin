@@ -406,13 +406,13 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 	if in.Notes != nil {
 		notes = *in.Notes
 	}
-	existingCategory := existing.Category
+	newCategory := existing.Category
 	if in.Category != nil {
 		entry, categoryErr := category(*in.Category)
 		if categoryErr != nil {
 			return domainexpense.Input{}, categoryErr
 		}
-		existingCategory = entry.ID
+		newCategory = entry.ID
 	}
 	method := existing.SplitMethod
 	if in.Method != nil {
@@ -479,7 +479,7 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 		Kind:        domainexpense.KindExpense,
 		GroupID:     groupID,
 		Description: description,
-		Category:    existingCategory,
+		Category:    newCategory,
 		Currency:    currency,
 		TotalMinor:  total,
 		Date:        date,

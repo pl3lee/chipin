@@ -2,6 +2,7 @@ package expenses
 
 import (
 	"context"
+	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"io"
 	"net/http"
 	"strings"
@@ -632,7 +633,7 @@ func (h Handler) getReceipt(ctx context.Context, input *GetReceiptInput) (*huma.
 		humaContext.SetHeader("Content-Type", file.ContentType)
 		humaContext.SetHeader("Cache-Control", "private, max-age=60")
 		if _, copyErr := io.Copy(humaContext.BodyWriter(), file.Reader); copyErr != nil {
-			sharedapi.LogInternalError(humaContext.Context(), copyErr)
+			errlog.LogInternalError(humaContext.Context(), copyErr)
 		}
 	}}, nil
 }

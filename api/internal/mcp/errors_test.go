@@ -10,6 +10,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 	"github.com/stretchr/testify/mock"
@@ -125,4 +126,30 @@ func TestToolUnconfiguredPeopleServiceIsInternalError(t *testing.T) {
 		return true
 	})
 	require.Contains(t, logged, "people service is not configured")
+}
+
+func TestToolRatesUnavailableReturnsFixedSentenceAndLogsCause(t *testing.T) {
+	handler := &captureHandler{}
+	previous := slog.Default()
+	slog.SetDefault(slog.New(handler))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	balances := NewBalanceServiceMock(t)
+	balances.EXPECT().GetBalances(mock.Anything, mock.Anything).
+		Return(balanceservice.BalancesOutput{}, fmt.Errorf("fetch fx rates: %w: %v", domainfx.ErrRatesUnavailable, fmt.Errorf("dial tcp 10.0.0.8:443: connect: connection refused")))
+	result := callToolOverTransport(t, Services{Balances: balances}, "get_balances", map[string]any{})
+
+	require.True(t, result.IsError)
+	require.Equal(t, "Exchange rates are unavailable right now. Try again later.", textOf(t, result))
+	record, ok := handler.find("internal error")
+	require.True(t, ok, "expected an internal error log record")
+	var logged string
+	record.Attrs(func(attr slog.Attr) bool {
+		if attr.Key == "error" {
+			logged = attr.Value.String()
+		}
+		return true
+	})
+	require.Contains(t, logged, "connection refused")
+	require.Contains(t, logged, "get_balances")
 }

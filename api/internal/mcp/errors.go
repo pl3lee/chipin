@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainconversion "github.com/pl3lee/chipin/api/internal/domain/conversion"
@@ -15,6 +14,7 @@ import (
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 type agentError struct{ error }
@@ -158,23 +158,39 @@ func agentFacing(err error) bool {
 		}
 	}
 	var listLimit *domainexpense.ListLimitError
-	if errors.As(err, &listLimit) {
-		return true
-	}
-	var listDate *domainexpense.ListDateError
 
-	return errors.As(err, &listDate)
+	return errors.As(err, &listLimit)
+}
+
+var sanitizedDomainMessages = map[error]string{
+	domainconversion.ErrRatesUnavailable: "Exchange rates are unavailable right now. Try again later.",
+	domainfx.ErrRatesUnavailable:         "Exchange rates are unavailable right now. Try again later.",
+	domainfx.ErrInvalidRate:              "Exchange rates are unavailable right now. Try again later.",
+}
+
+func sanitizedMessage(err error) (string, bool) {
+	for sentinel, message := range sanitizedDomainMessages {
+		if errors.Is(err, sentinel) {
+			return message, true
+		}
+	}
+
+	return "", false
 }
 
 func (t *toolset) translateError(ctx context.Context, toolName string, err error) error {
-	if err == nil || agentFacing(err) {
+	if err == nil {
+		return nil
+	}
+	if message, ok := sanitizedMessage(err); ok {
+		errlog.LogInternalError(ctx, fmt.Errorf("tool %s: %w", toolName, err))
+
+		return errors.New(message)
+	}
+	if agentFacing(err) {
 		return err
 	}
-	logger := t.logger
-	if logger == nil {
-		logger = slog.Default()
-	}
-	logger.ErrorContext(ctx, "internal error", "error", err.Error(), "tool", toolName)
+	errlog.LogInternalError(ctx, fmt.Errorf("tool %s: %w", toolName, err))
 
 	return errInternalError
 }

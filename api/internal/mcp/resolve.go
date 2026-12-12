@@ -74,8 +74,9 @@ func (r *resolver) knownPerson(id uuid.UUID) (domainuser.User, bool) {
 
 // personPool is everyone the caller can name: the same set the REST person
 // search returns, their friends plus their current co-members, without the
-// search's row cap. A co-member stays resolvable after the friendship is
-// removed, as on REST.
+// search's row cap, plus deleted friends (still in the friend list) so a
+// payment to one keeps working. A co-member stays resolvable after the
+// friendship is removed, as on REST.
 func (r *resolver) personPool(ctx context.Context) ([]domainuser.User, error) {
 	if r.loaded {
 		return r.pool, nil
@@ -83,13 +84,27 @@ func (r *resolver) personPool(ctx context.Context) ([]domainuser.User, error) {
 	if r.people == nil {
 		return nil, fmt.Errorf("resolve person: people service is not configured")
 	}
-	result, err := r.people.ListKnownPeople(ctx, peopleservice.ListKnownPeopleInput{UserID: r.actor.ID})
+	known, err := r.people.ListKnownPeople(ctx, peopleservice.ListKnownPeopleInput{UserID: r.actor.ID})
 	if err != nil {
 		return nil, err
 	}
-	r.pool = result.People
+	friends, err := r.people.ListFriends(ctx, peopleservice.ListFriendsInput{UserID: r.actor.ID})
+	if err != nil {
+		return nil, err
+	}
+	pool := known.People
+	seen := make(map[uuid.UUID]struct{}, len(pool))
+	for _, person := range pool {
+		seen[person.ID] = struct{}{}
+	}
+	for _, friend := range friends.Friends {
+		if _, ok := seen[friend.ID]; !ok {
+			pool = append(pool, friend)
+		}
+	}
+	r.pool = pool
 	r.loaded = true
-	r.remember(result.People...)
+	r.remember(pool...)
 
 	return r.pool, nil
 }
@@ -166,7 +181,7 @@ func (r *resolver) groupList(ctx context.Context) ([]domaingroup.Group, error) {
 		return r.groupsByUser, nil
 	}
 	if r.groups == nil {
-		return nil, badArgErrorf("resolve group: group service is not configured")
+		return nil, fmt.Errorf("resolve group: group service is not configured")
 	}
 	result, err := r.groups.ListGroups(ctx, groupservice.ListGroupsInput{UserID: r.actor.ID, IncludeArchived: true})
 	if err != nil {

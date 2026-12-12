@@ -44,6 +44,8 @@ func TestCreateGroup(t *testing.T) {
 	t.Parallel()
 
 	m := newMocks(t)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	m.groups.EXPECT().CreateGroup(mock.Anything, groupservice.CreateGroupInput{
@@ -94,6 +96,8 @@ func TestAddGroupMember(t *testing.T) {
 	m := newMocks(t)
 	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
 		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	m.groups.EXPECT().AddMember(mock.Anything, groupservice.AddMemberInput{
@@ -172,6 +176,8 @@ func TestAddExpenseDirectDefaultsToCallerAndNamedFriends(t *testing.T) {
 	t.Parallel()
 
 	m := newMocks(t)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	wantInput := domainexpense.Input{
@@ -229,6 +235,8 @@ func TestAddExpenseExactMethodConvertsValuesToMinorUnits(t *testing.T) {
 	m := newMocks(t)
 	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
 		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam(), testJo()}}, nil)
 	m.expenses.EXPECT().CreateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.CreateExpenseInput) bool {
@@ -465,6 +473,8 @@ func TestUpdateExpenseChangesCurrencyWithExplicitPayers(t *testing.T) {
 	}
 
 	m := newMocks(t)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	m.expenses.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
@@ -564,6 +574,8 @@ func TestRecordPayment(t *testing.T) {
 	m := newMocks(t)
 	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
 		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	m.payments.EXPECT().CreatePayment(mock.Anything, expenseservice.CreatePaymentInput{
@@ -663,6 +675,8 @@ func TestClaimItemsResolvesNamesAndIDs(t *testing.T) {
 	m := newMocks(t)
 	expense := testItemizedExpense()
 	m.expenses.EXPECT().GetExpense(mock.Anything, expenseservice.GetExpenseInput{Actor: testActor(), ExpenseID: testExpenseID}).Return(expense, nil)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	m.expenses.EXPECT().SetItemClaim(mock.Anything, mock.MatchedBy(func(input expenseservice.ClaimItemInput) bool {
@@ -731,6 +745,8 @@ func TestAddExpenseLeaveUnclaimedKeepsNamedLinesOpen(t *testing.T) {
 	m := newMocks(t)
 	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
 		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	m.expenses.EXPECT().CreateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.CreateExpenseInput) bool {
@@ -797,4 +813,49 @@ func TestCreateGroupDefaultsCurrencyToActor(t *testing.T) {
 	require.NoError(t, err)
 	_ = result
 	require.Equal(t, "EUR", out.Group.DefaultCurrency)
+}
+
+func TestRecordPaymentToDeletedFriendByID(t *testing.T) {
+	t.Parallel()
+
+	deleted := testSam()
+	deleted.Name = "Deleted user"
+	deleted.DeletedAt = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	m := newMocks(t)
+	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
+		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{}}, nil)
+	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{deleted}}, nil)
+	m.payments.EXPECT().CreatePayment(mock.Anything, expenseservice.CreatePaymentInput{
+		Actor:    testActor(),
+		ViaAgent: true,
+		Payment: domainexpense.PaymentInput{
+			FromPersonID: testActorID,
+			ToPersonID:   testSamID,
+			Currency:     money.Currency("USD"),
+			AmountMinor:  3000,
+			Date:         time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC),
+		},
+	}).Return(domainexpense.Expense{
+		ID:          testExpenseID,
+		Kind:        domainexpense.KindPayment,
+		Description: domainexpense.PaymentDescription,
+		Category:    "payment",
+		Currency:    "USD",
+		TotalMinor:  3000,
+		SplitMethod: "exact",
+		Date:        time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC),
+		Payers:      []domainexpense.Payer{{Person: testActor(), PaidMinor: 3000}},
+		Shares:      []domainexpense.Share{{Person: deleted, OwedMinor: 3000}},
+		CreatedBy:   testActor(),
+		UpdatedBy:   testActor(),
+	}, nil)
+
+	result, _, err := m.toolset().recordPayment(m.ctx(), m.call(t), recordPaymentArgs{
+		To:     testSamID.String(),
+		Amount: "30.00",
+		Date:   "2026-11-21",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "Recorded payment: you paid Deleted user 30.00 USD.", textOf(t, result))
 }

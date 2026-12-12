@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"net/http"
 	"strings"
 
@@ -156,7 +157,7 @@ func AgentScopeMiddleware(authService AuthService) func(http.Handler) http.Handl
 			result, authErr := authService.Authenticate(r.Context(), authservice.AuthenticateInput{AccessToken: credentials.AccessToken})
 			if authErr != nil {
 				if !errors.Is(authErr, domainoauth.ErrInvalidToken) {
-					LogInternalError(r.Context(), authErr)
+					errlog.LogInternalError(r.Context(), authErr)
 				}
 				WriteProblem(w, Unauthorized(ErrorKeyInvalidCredentials, "invalid or expired access token"))
 				return

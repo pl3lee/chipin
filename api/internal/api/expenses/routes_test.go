@@ -808,14 +808,13 @@ func TestClaimItemRouteRefusesUnknownItem(t *testing.T) {
 		Key:    sharedapi.ErrorKeyNotFound,
 	}, body))
 }
-
 func TestCreateExpensePaymentCategoryOnExpense(t *testing.T) {
 	t.Parallel()
 
 	authService := sharedapi.NewAuthServiceMock(t)
 	service := expensesapi.NewExpenseServiceMock(t)
 	expectAuthenticated(authService, alex)
-	validated, validateErr := domainexpense.Input{
+	_, validateErr := domainexpense.Input{
 		Kind:        domainexpense.KindExpense,
 		Description: "Dinner",
 		Category:    domaincategory.Payment,
@@ -828,19 +827,23 @@ func TestCreateExpensePaymentCategoryOnExpense(t *testing.T) {
 			Participants: []domainexpense.Participant{{PersonID: alex.ID}},
 		},
 	}.Validated()
-	_ = validated
 	require.ErrorIs(t, validateErr, domainexpense.ErrInvalidCategory)
-	service.EXPECT().CreateExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{}, validateErr)
+	service.EXPECT().CreateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.CreateExpenseInput) bool {
+		return input.Expense.Kind == domainexpense.KindExpense && input.Expense.Category == domaincategory.Payment
+	})).Return(domainexpense.Expense{}, validateErr)
 
 	handler := newHandler(t, service, authService)
-	request := map[string]any{
-		"description": "Dinner",
-		"category":    "payment",
-		"currency":    "USD",
-		"total_minor": 1000,
-		"date":        "2026-11-20",
-		"payers":      []map[string]any{{"person_id": alex.ID.String(), "paid_minor": 1000}},
-		"split":       map[string]any{"method": "equal", "participants": []map[string]any{{"person_id": alex.ID.String()}}},
+	request := expensetransport.Input{
+		Description: "Dinner",
+		Category:    "payment",
+		Currency:    "USD",
+		TotalMinor:  1000,
+		Date:        "2026-11-20",
+		Payers:      []expensetransport.PayerInput{{PersonID: alex.ID.String(), PaidMinor: 1000}},
+		Split: expensetransport.SplitInput{
+			Method:       "equal",
+			Participants: []expensetransport.ParticipantInput{{PersonID: alex.ID.String()}},
+		},
 	}
 	var body sharedapi.ErrorModel
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/expenses", request, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
@@ -848,7 +851,7 @@ func TestCreateExpensePaymentCategoryOnExpense(t *testing.T) {
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusUnprocessableEntity,
 		Title:  "Unprocessable Entity",
-		Detail: validateErr.Error(),
+		Detail: "category: payment is only for recorded payments, not for an expense",
 		Key:    sharedapi.ErrorKeyInvalidRequest,
 	}, body))
 }

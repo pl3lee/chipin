@@ -961,7 +961,9 @@ omits `default_currency` to the caller's own default currency (REST `POST /v1/gr
 requires the field). `get_group_balances`' sentence writes each debt as "<from> owes <to>
 <amount> <currency>". An unexpected service or database failure answers the tool with the
 generic text `internal error` and is logged server-side with the underlying cause; a bad
-argument or a domain rule keeps its own message.
+argument or a domain rule keeps its own message, except exchange rates being unavailable,
+which answers "Exchange rates are unavailable right now. Try again later." (the cause is
+logged, never shown).
 
 `whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`, `list_friends`,
 `add_friend`, `get_balances`, `explain_balance` (friend), `get_group_balances`,

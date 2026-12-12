@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"log/slog"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
@@ -38,7 +37,7 @@ func NewServer(services Services) *sdk.Server {
 			SchemaCache:  sdk.NewSchemaCache(),
 		},
 	)
-	tools := &toolset{services: services, logger: slog.Default()}
+	tools := &toolset{services: services}
 	tools.registerAll(server)
 
 	return server
@@ -46,7 +45,6 @@ func NewServer(services Services) *sdk.Server {
 
 type toolset struct {
 	services Services
-	logger   *slog.Logger
 }
 
 type call struct {

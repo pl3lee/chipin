@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"io"
 	"net/http"
 
@@ -119,7 +120,7 @@ func (h Handler) exportExpenses(ctx context.Context, input *ExportInput) (*huma.
 		humaContext.SetHeader("Content-Disposition", fmt.Sprintf("attachment; filename=%q", exported.Filename))
 		humaContext.SetStatus(http.StatusOK)
 		if _, writeErr := humaContext.BodyWriter().Write(exported.Content); writeErr != nil {
-			sharedapi.LogInternalError(humaContext.Context(), writeErr)
+			errlog.LogInternalError(humaContext.Context(), writeErr)
 		}
 	}}, nil
 }
