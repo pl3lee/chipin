@@ -125,7 +125,7 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "You added Taberna do Mar dinner"
+      TARGET: "You added Taberna do Mar dinner.*"
 
 # Delete offers Undo, which puts the expense back.
 - runFlow:
@@ -164,7 +164,7 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "You restored Taberna do Mar dinner"
+      TARGET: "You restored Taberna do Mar dinner.*"
 - runFlow: ../subflows/back.yaml
 
 # Two payers are listed with what each of them paid.
@@ -234,4 +234,4 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "You changed date"
+      TARGET: "You updated Time Out Market lunch.*\\(date\\)"

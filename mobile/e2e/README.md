@@ -21,10 +21,10 @@ fails.
 
 ## What the suite covers
 
-Android runs after a merge to `main`, only when the change touches the mobile app, the API,
-the harness or the pnpm workspace (`mobile/**`, `api/**`, `e2e/**`, `packages/**`, `patches/**`,
-`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, the workflow itself). Pull requests do
-not run it; a `workflow_dispatch` runs it on any branch. iOS runs only on request and is not
+Android runs on a pull request and after a merge to `main`, only when the change touches the
+mobile app, the API, the harness or the pnpm workspace (`mobile/**`, `api/**`, `e2e/**`,
+`packages/**`, `patches/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, the
+workflow itself). A `workflow_dispatch` runs it on any branch. iOS runs only on request and is not
 verified green. The iOS column shows the flows written for both platforms.
 
 `store/` holds a second flow that is not in this list: it walks the App Review ledger

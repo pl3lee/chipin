@@ -1,6 +1,20 @@
 name: e2e-mobile
 
+permissions:
+  contents: read
+
 on:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "api/**"
+      - "e2e/**"
+      - "packages/**"
+      - "patches/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/e2e-mobile.yml"
   push:
     branches: [main]
     paths:
@@ -40,10 +54,10 @@ on:
         default: false
         type: boolean
 
-# Runs queue instead of cancelling: a cancelled run is a wasted build.
+# Pull-request runs cancel older ones; other runs wait, because a cancelled run is a wasted build.
 concurrency:
   group: e2e-mobile-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   MAESTRO_VERSION_IOS: 2.6.1
