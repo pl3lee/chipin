@@ -1,5 +1,5 @@
+import { formatMoney } from "@chipin/core/money"
 import { AppText } from "@/components/text"
-import { formatMoney } from "@/lib/money"
 
 export function PlainMoney({
   amountMinor,

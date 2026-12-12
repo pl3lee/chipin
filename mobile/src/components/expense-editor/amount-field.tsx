@@ -1,10 +1,9 @@
+import { evaluateAmountExpression } from "@chipin/core/amount-expression"
+import { formatMoney } from "@chipin/core/money"
 import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native"
-
 import { CurrencyPicker } from "@/components/currency-picker"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
-import { evaluateAmountExpression } from "@/lib/amount-expression"
-import { formatMoney } from "@/lib/money"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 import type { RateHint } from "./use-rate-hint"

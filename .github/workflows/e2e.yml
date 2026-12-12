@@ -51,7 +51,7 @@ jobs:
           path: |
             web/build
             web/build/.e2e-stamp
-          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'pnpm-lock.yaml', 'patches/**') }}
+          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'packages/**', 'pnpm-lock.yaml', 'patches/**') }}
 
       - name: Start the stack
         run: e2e/up.sh
@@ -146,7 +146,7 @@ jobs:
           path: |
             web/build
             web/build/.e2e-stamp
-          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'pnpm-lock.yaml', 'patches/**') }}
+          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'packages/**', 'pnpm-lock.yaml', 'patches/**') }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

@@ -1,9 +1,9 @@
+import { formatMoney } from "@chipin/core/money"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, HandCoins, Repeat, RotateCcw } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link, useLocation } from "react-router"
 import { toast } from "sonner"
-
 import { CategoryIcon } from "~/components/category-icon"
 import { Money } from "~/components/money"
 import { Badge } from "~/components/ui/badge"
@@ -17,7 +17,6 @@ import {
   usePostV1ExpensesByExpenseIdRestore,
 } from "~/generated/api/client"
 import type { Expense } from "~/generated/api/model"
-import { formatMoney } from "~/lib/money"
 import { displayName, midSentenceName } from "~/lib/person-name"
 import { cn } from "~/lib/utils"
 

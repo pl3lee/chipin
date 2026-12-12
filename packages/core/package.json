@@ -1,0 +1,25 @@
+{
+  "name": "@chipin/core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./money": "./src/money.ts",
+    "./amount-expression": "./src/amount-expression.ts",
+    "./rate-hint": "./src/rate-hint.ts",
+    "./currencies": "./src/currencies.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit && biome ci ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.12",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

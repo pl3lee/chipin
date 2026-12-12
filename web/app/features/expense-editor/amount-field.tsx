@@ -1,8 +1,8 @@
+import { evaluateAmountExpression } from "@chipin/core/amount-expression"
+import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
+import { formatMoney } from "@chipin/core/money"
 import { Money } from "~/components/money"
 import { Input } from "~/components/ui/input"
-import { evaluateAmountExpression } from "~/lib/amount-expression"
-import { CURRENCY_OPTIONS } from "~/lib/currencies"
-import { formatMoney } from "~/lib/money"
 import { cn } from "~/lib/utils"
 import type { RateHint } from "./use-rate-hint"
 

@@ -1,7 +1,7 @@
+import { normalizeCurrency } from "@chipin/core/money"
+import { rateHintAmount } from "@chipin/core/rate-hint"
 import { useGetV1FxRates } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
-import { normalizeCurrency } from "~/lib/money"
-import { rateHintAmount } from "~/lib/rate-hint"
 
 const RATES_STALE_TIME = 12 * 60 * 60 * 1000
 

@@ -10,6 +10,7 @@ user-facing feature ships on both in the same change: the API and `docs/SPEC.md`
 each client after it regenerates its Orval client with `pnpm --filter <web|mobile> api:generate`.
 Build the mobile version natively (stacks, sheets, share sheet, pickers), not as a copy of the web
 layout.
+Shared domain rules live in `packages/core` (`@chipin/core`, plain TypeScript with no React or platform code); both clients import them from there.
 
 A feature stays on one platform only when it cannot work or has no purpose on the other, for
 example the camera on web or an OAuth consent page on mobile. Record each such exception, with its

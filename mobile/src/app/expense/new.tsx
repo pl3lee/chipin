@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { useQueryClient } from "@tanstack/react-query"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
@@ -24,7 +25,6 @@ import {
   groupDefaultSplit,
   stateFromExpense,
 } from "@/lib/expense-editor-state"
-import { DEFAULT_CURRENCY } from "@/lib/money"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 const single = (value: string | string[] | undefined): string | null => {

@@ -1,5 +1,5 @@
+import { formatMoney } from "@chipin/core/money"
 import type { ActivityBody, ActivityPayloadBody } from "~/generated/api/model"
-import { formatMoney } from "~/lib/money"
 import { displayName, midSentenceName } from "~/lib/person-name"
 
 export type ActivitySegment = {

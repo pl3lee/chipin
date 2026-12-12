@@ -1,8 +1,8 @@
+import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, Pressable, Switch, TextInput, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
@@ -33,7 +33,6 @@ import {
   weightPreview,
 } from "@/lib/group-default-split"
 import { DEFAULT_GROUP_KIND, type GroupKind } from "@/lib/group-kind"
-import { DEFAULT_CURRENCY } from "@/lib/money"
 import { displayName } from "@/lib/person"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { askPushPermission } from "@/notifications/push-devices"

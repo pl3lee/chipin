@@ -1,3 +1,4 @@
+import { minorExponent } from "@chipin/core/money"
 import { ChartPie } from "lucide-react"
 import { useMemo, useState } from "react"
 import type { TooltipContentProps } from "recharts"
@@ -13,7 +14,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-
 import { CategoryIcon, categoryDefinition } from "~/components/category-icon"
 import { EmptyState } from "~/components/empty-state"
 import { Money } from "~/components/money"
@@ -24,7 +24,6 @@ import {
   useGetV1GroupsByGroupIdTotals,
   useGetV1Insights,
 } from "~/generated/api/client"
-import { minorExponent } from "~/lib/money"
 
 import { percentOf, spentByCurrency } from "./group-balance"
 import {

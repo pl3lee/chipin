@@ -1,16 +1,15 @@
-import { Ionicons } from "@expo/vector-icons"
-import { useMemo, useState } from "react"
-import { Pressable, View } from "react-native"
-
-import { Sheet } from "@/components/people/sheet"
-import { SkeletonBlock } from "@/components/skeleton"
-import { AppText } from "@/components/text"
-import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import {
   type CurrencyOption,
   currencyOption,
   searchCurrencies,
-} from "@/lib/currencies"
+} from "@chipin/core/currencies"
+import { Ionicons } from "@expo/vector-icons"
+import { useMemo, useState } from "react"
+import { Pressable, View } from "react-native"
+import { Sheet } from "@/components/people/sheet"
+import { SkeletonBlock } from "@/components/skeleton"
+import { AppText } from "@/components/text"
+import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 

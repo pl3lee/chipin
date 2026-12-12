@@ -1,7 +1,7 @@
+import { formatMoney } from "@chipin/core/money"
 import { Ionicons } from "@expo/vector-icons"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-
 import { Avatar } from "@/components/avatar"
 import { BottomSheetModal } from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
@@ -13,7 +13,6 @@ import {
   myShareLine,
   unclaimedLinesNotice,
 } from "@/lib/expense-detail"
-import { formatMoney } from "@/lib/money"
 import { displayName } from "@/lib/person"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
