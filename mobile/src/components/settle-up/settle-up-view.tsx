@@ -367,7 +367,6 @@ function SettleUpForm({
     [contextGroup, friends, me, payer, receiver]
   )
   const amountResult = parseAmount(amount, currency)
-  const amountMinor = amountResult.ok ? amountResult.minor : null
   const fullAmountPending =
     selected !== null &&
     !(
@@ -376,12 +375,8 @@ function SettleUpForm({
       currency === selected.currency
     )
   const formVisible = payment !== null || manual || selected !== null
-  const canSubmit =
-    formVisible &&
-    amountMinor !== null &&
-    fromId !== "" &&
-    toId !== "" &&
-    fromId !== toId
+  const draft: PaymentDraft = { amount, currency, date, fromId, notes, toId }
+  const paymentCheck = validatePaymentDraft(draft, paymentGroupId)
 
   const loadError =
     suggestionsQuery.error ??
@@ -429,10 +424,7 @@ function SettleUpForm({
   }
 
   const save = async () => {
-    const draft: PaymentDraft = { amount, currency, date, fromId, notes, toId }
-    const check = validatePaymentDraft(draft, paymentGroupId)
-    if (!check.ok) {
-      setError(check.message)
+    if (!paymentCheck.ok) {
       return
     }
 
@@ -441,10 +433,10 @@ function SettleUpForm({
     try {
       const response = payment
         ? await updatePayment.mutateAsync({
-            data: check.body,
+            data: paymentCheck.body,
             expenseId: payment.id,
           })
-        : await createPayment.mutateAsync({ data: check.body })
+        : await createPayment.mutateAsync({ data: paymentCheck.body })
       if (!successData(response.data)) {
         throw new Error("ChipIn couldn't record that payment.")
       }
@@ -762,20 +754,32 @@ function SettleUpForm({
           onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
           style={footerFrame(colors, insets.bottom, keyboardHeight)}
         >
-          <View style={[contentColumn, FOOTER_ACTIONS]}>
-            <Button
-              disabled={saving}
-              label="Cancel"
-              onPress={onClose}
-              variant="ghost"
-            />
-            <Button
-              disabled={!canSubmit}
-              label={payment ? "Save payment" : "Record payment"}
-              loading={saving}
-              onPress={() => void save()}
-              style={{ flex: 1 }}
-            />
+          <View style={[contentColumn, { gap: 6 }]}>
+            {paymentCheck.ok ? null : (
+              <AppText
+                accessibilityLiveRegion="polite"
+                style={{ paddingHorizontal: 20 }}
+                tone="muted"
+                variant="small"
+              >
+                {paymentCheck.message}
+              </AppText>
+            )}
+            <View style={FOOTER_ACTIONS}>
+              <Button
+                disabled={saving}
+                label="Cancel"
+                onPress={onClose}
+                variant="ghost"
+              />
+              <Button
+                disabled={!paymentCheck.ok}
+                label={payment ? "Save payment" : "Record payment"}
+                loading={saving}
+                onPress={() => void save()}
+                style={{ flex: 1 }}
+              />
+            </View>
           </View>
         </View>
       ) : null}
