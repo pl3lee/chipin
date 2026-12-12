@@ -21,10 +21,20 @@ import {
   useGroupPage,
 } from "./group-page"
 import { GroupPosition } from "./group-position"
+import { GroupSectionError } from "./group-section-error"
 import { useGroupArchive } from "./use-group-archive"
 
 export function GroupDetail() {
-  const { balances, group, groupId, isLoading, me } = useGroupPage()
+  const {
+    balances,
+    balancesFailed,
+    balancesRetrying,
+    group,
+    groupId,
+    isLoading,
+    me,
+    retryBalances,
+  } = useGroupPage()
   const expenseEditor = useExpenseEditor()
   const settleUp = useSettleUp()
   const { isPending: isArchiving, setArchived } = useGroupArchive(groupId)
@@ -79,11 +89,19 @@ export function GroupDetail() {
         }}
       />
 
-      <GroupPosition
-        debts={toDebtLines(balances?.debts)}
-        groupId={groupId}
-        meId={me.id}
-      />
+      {balancesFailed || !balances ? (
+        <GroupSectionError
+          onRetry={retryBalances}
+          retrying={balancesRetrying}
+          section="balances"
+        />
+      ) : (
+        <GroupPosition
+          debts={toDebtLines(balances.debts)}
+          groupId={groupId}
+          meId={me.id}
+        />
+      )}
 
       <div className="mt-6 flex justify-end">
         <InputGroup className="w-full sm:max-w-xs">

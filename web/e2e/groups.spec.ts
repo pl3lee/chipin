@@ -158,6 +158,38 @@ test.describe("groups", () => {
     await expect(page.getByText("I paid")).toBeVisible()
   })
 
+  test("retries unavailable balances and totals independently", async ({
+    page,
+  }) => {
+    const path = await groupPath("Maple Street")
+    const groupId = path.split("/").at(-1)
+    const balances = `**/v1/groups/${groupId}/balances`
+    const totals = `**/v1/groups/${groupId}/totals*`
+    await page.route(balances, (route) => route.fulfill({ status: 503 }))
+    await page.route(totals, (route) => route.fulfill({ status: 503 }))
+
+    await openApp(page, `${path}/balances`)
+    const retryBalances = page.getByRole("button", { name: "Retry balances" })
+    const retryTotals = page.getByRole("button", { name: "Retry totals" })
+    await expect(retryBalances).toBeEnabled()
+    await expect(retryTotals).toBeEnabled()
+    await expect(page.getByText("Nobody owes anybody.")).toHaveCount(0)
+    await expect(page.getByText("No spending in this range")).toHaveCount(0)
+
+    await page.unroute(balances)
+    await retryBalances.click()
+    await expect(
+      page.getByRole("button", { name: "Record payment" }).first()
+    ).toBeVisible()
+    await expect(retryTotals).toBeEnabled()
+
+    await page.unroute(totals)
+    await retryTotals.click()
+    await page.getByRole("button", { name: "All time" }).click()
+    await expect(page.getByText(/Spent \$/)).toBeVisible()
+    await expect(retryTotals).toHaveCount(0)
+  })
+
   test("archives a group and unarchives it again", async ({ page }) => {
     await openApp(page, await groupPath("Lisbon trip"))
 

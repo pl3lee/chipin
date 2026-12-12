@@ -26,6 +26,7 @@ import {
 } from "~/generated/api/client"
 
 import { percentOf, spentByCurrency } from "./group-balance"
+import { GroupSectionError } from "./group-section-error"
 import {
   rangeFilters,
   TOTALS_PRESETS,
@@ -147,6 +148,11 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
   const totals =
     totalsQuery.data?.status === 200 ? (totalsQuery.data.data.totals ?? []) : []
   const isLoading = insightsQuery.isLoading || totalsQuery.isLoading
+  const loadFailed =
+    insightsQuery.isError ||
+    totalsQuery.isError ||
+    insightsQuery.data?.status !== 200 ||
+    totalsQuery.data?.status !== 200
 
   const currency = insights?.currency ?? "USD"
   const spent = spentByCurrency(totals)
@@ -200,6 +206,15 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
 
       {isLoading ? (
         <TotalsSkeleton />
+      ) : loadFailed ? (
+        <GroupSectionError
+          onRetry={() => {
+            void insightsQuery.refetch()
+            void totalsQuery.refetch()
+          }}
+          retrying={insightsQuery.isFetching || totalsQuery.isFetching}
+          section="totals"
+        />
       ) : !hasSpend && categoryData.length === 0 ? (
         <EmptyState
           action={

@@ -43,7 +43,7 @@ export default function GroupBalancesScreen() {
   const me = successData(meQuery.data?.data)
   const group = successData(groupQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
-  const error = groupQuery.error ?? balancesQuery.error ?? meQuery.error
+  const pageError = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
     groupQuery.refetch,
@@ -54,6 +54,7 @@ export default function GroupBalancesScreen() {
   const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const canConvert =
     group !== null &&
+    balancesQuery.isSuccess &&
     shouldOfferConversion(
       (balances?.members ?? []).flatMap((member) => member.balances ?? []),
       group.default_currency
@@ -75,11 +76,14 @@ export default function GroupBalancesScreen() {
         </>
       ) : null}
 
-      {error && !isNotFoundError(error) ? (
-        <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
+      {pageError && !isNotFoundError(pageError) ? (
+        <ErrorNotice
+          message={describeError(pageError)}
+          onRetry={refresh.retry}
+        />
       ) : null}
 
-      {!isLoading && !group ? (
+      {!isLoading && !group && (!pageError || isNotFoundError(pageError)) ? (
         <EmptyState
           actionLabel="Back to groups"
           body="It may have been deleted, or you are not a member any more."
@@ -92,6 +96,12 @@ export default function GroupBalancesScreen() {
         <>
           {balancesQuery.isLoading ? (
             <GroupBalancesSkeleton />
+          ) : balancesQuery.isError || !balances ? (
+            <ErrorNotice
+              message="Couldn't load balances."
+              onRetry={() => void balancesQuery.refetch()}
+              retryLabel="Retry balances"
+            />
           ) : (
             <GroupBalances
               balances={balances}

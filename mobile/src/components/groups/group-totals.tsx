@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
+import { ErrorNotice } from "@/components/error-notice"
 import { Money } from "@/components/money"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
@@ -78,7 +79,7 @@ export function GroupTotals({
   const categoriesQuery = useGetV1Categories({ query: { subscribed } })
 
   const insights = successData(insightsQuery.data?.data)
-  const totals = successData(totalsQuery.data?.data)?.totals ?? []
+  const totals = successData(totalsQuery.data?.data)
   const labels = new Map(
     (successData(categoriesQuery.data?.data)?.categories ?? []).map(
       (category) => [category.id, category.label]
@@ -86,7 +87,7 @@ export function GroupTotals({
   )
 
   const currency = insights?.currency ?? "USD"
-  const spent = spentByCurrency(totals)
+  const spent = spentByCurrency(totals?.totals)
   const categoryData = (insights?.by_category ?? [])
     .filter((entry) => entry.amount_minor > 0)
     .sort((left, right) => right.amount_minor - left.amount_minor)
@@ -104,6 +105,12 @@ export function GroupTotals({
   }))
 
   const isLoading = insightsQuery.isLoading || totalsQuery.isLoading
+  const isReady =
+    !isLoading &&
+    !insightsQuery.isError &&
+    !totalsQuery.isError &&
+    insights !== null &&
+    totals !== null
   const isEmpty = spent.length === 0 && categoryData.length === 0
 
   return (
@@ -117,13 +124,24 @@ export function GroupTotals({
 
       {isLoading ? <GroupTotalsSkeleton compact={compact} /> : null}
 
-      {!isLoading && isEmpty ? (
+      {!isLoading && !isReady ? (
+        <ErrorNotice
+          message="Couldn't load totals."
+          onRetry={() => {
+            void insightsQuery.refetch()
+            void totalsQuery.refetch()
+          }}
+          retryLabel="Retry totals"
+        />
+      ) : null}
+
+      {isReady && isEmpty ? (
         <AppText tone="muted" variant="small">
           No spending in this range.
         </AppText>
       ) : null}
 
-      {!isLoading && !isEmpty ? (
+      {isReady && !isEmpty ? (
         <>
           <AppText tone="muted" variant="small">
             {spent.length > 0 ? "Spent " : null}

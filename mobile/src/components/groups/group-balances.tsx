@@ -108,7 +108,7 @@ export function GroupBalances({
   meId,
   onRecordPayment,
 }: {
-  balances: GroupBalancesResponseBody | null
+  balances: GroupBalancesResponseBody
   groupId: string
   meId: string
   onRecordPayment: (personId: string) => void
@@ -122,9 +122,9 @@ export function GroupBalances({
     tone: "error" | "success"
   } | null>(null)
 
-  const members = balances?.members ?? []
-  const debts = groupDebts(balances?.debts)
-  const simplified = balances?.simplified ?? true
+  const members = balances.members ?? []
+  const debts = groupDebts(balances.debts)
+  const simplified = balances.simplified
 
   const sendReminder = async (personId: string, name: string) => {
     setRemindingId(personId)

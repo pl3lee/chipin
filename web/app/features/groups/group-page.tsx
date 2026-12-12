@@ -20,10 +20,14 @@ export type GroupPageContext = AppShellContext & {
 
 export type GroupPageData = {
   balances: GroupBalancesResponseBody | null
+  balancesFailed: boolean
+  balancesLoading: boolean
+  balancesRetrying: boolean
   group: GroupBody | null
   groupId: string
   isLoading: boolean
   me: ShellMe
+  retryBalances: () => void
 }
 
 export const useGroupPage = (): GroupPageData => {
@@ -34,10 +38,14 @@ export const useGroupPage = (): GroupPageData => {
   return {
     balances:
       balancesQuery.data?.status === 200 ? balancesQuery.data.data : null,
+    balancesFailed: balancesQuery.isError,
+    balancesLoading: balancesQuery.isLoading,
+    balancesRetrying: balancesQuery.isFetching,
     group: groupQuery.data?.status === 200 ? groupQuery.data.data : null,
     groupId,
     isLoading: groupQuery.isLoading || balancesQuery.isLoading,
     me: shell.me,
+    retryBalances: () => void balancesQuery.refetch(),
   }
 }
 

@@ -112,11 +112,7 @@ export default function GroupDetailScreen() {
     tone: "error" | "success"
   } | null>(null)
 
-  const error =
-    groupQuery.error ??
-    balancesQuery.error ??
-    expensesQuery.error ??
-    meQuery.error
+  const error = groupQuery.error ?? expensesQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
     groupQuery.refetch,
@@ -339,9 +335,15 @@ export default function GroupDetailScreen() {
               <>
                 {balancesQuery.isLoading ? (
                   <GroupPositionSkeleton />
+                ) : balancesQuery.isError || !groupBalances ? (
+                  <ErrorNotice
+                    message="Couldn't load balances."
+                    onRetry={() => void balancesQuery.refetch()}
+                    retryLabel="Retry balances"
+                  />
                 ) : (
                   <GroupPosition
-                    debts={groupDebts(groupBalances?.debts)}
+                    debts={groupDebts(groupBalances.debts)}
                     meId={meId}
                     onShowAll={() => router.push(`/group/${group.id}/balances`)}
                   />
