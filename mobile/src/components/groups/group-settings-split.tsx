@@ -1,11 +1,11 @@
 import {
+  defaultWeightRows,
   formatPercent,
   isEqualSplit,
   type MemberWeight,
   parseWeight,
   weightPreview,
   weightsDiffer,
-  weightsFromMembers,
 } from "@chipin/core/default-split"
 import type { GroupBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
@@ -75,11 +75,14 @@ export function GroupSettingsSplit({
   const [simplifyMessage, setSimplifyMessage] = useState<Message | null>(null)
   const [weightsMessage, setWeightsMessage] = useState<Message | null>(null)
 
-  const weights = members.map((member) => ({
-    personId: member.id,
-    weight: parseWeight(
-      draft?.[member.id] ?? String(member.default_weight ?? 1)
-    ),
+  const rows = defaultWeightRows(members)
+  const savedWeights = rows.map((row) => ({
+    personId: row.member.id,
+    weight: row.weight,
+  }))
+  const weights = savedWeights.map((entry) => ({
+    personId: entry.personId,
+    weight: parseWeight(draft?.[entry.personId] ?? String(entry.weight)),
   }))
   const invalid = weights.some((entry) => entry.weight === null)
   const parsed: MemberWeight[] = weights.map((entry) => ({
@@ -89,7 +92,6 @@ export function GroupSettingsSplit({
   const preview = new Map(
     weightPreview(parsed).map((entry) => [entry.personId, entry.percent])
   )
-  const savedWeights = weightsFromMembers(members)
   const isDirty = weightsDiffer(parsed, savedWeights)
 
   const toggleSimplified = async (checked: boolean) => {
@@ -178,7 +180,9 @@ export function GroupSettingsSplit({
             hitSlop={8}
             onPress={() => {
               setDraft(
-                Object.fromEntries(members.map((member) => [member.id, "1"]))
+                Object.fromEntries(
+                  savedWeights.map((entry) => [entry.personId, "1"])
+                )
               )
               setWeightsMessage(null)
             }}
@@ -195,7 +199,7 @@ export function GroupSettingsSplit({
         description="New expenses in this group start with these shares. Everyone at 1 is an equal split."
         title="Default split"
       >
-        {members.map((member, index) => (
+        {rows.map(({ member, weight }, index) => (
           <View key={member.id}>
             {index > 0 ? <Divider /> : null}
             <View style={WEIGHT_ROW}>
@@ -219,9 +223,9 @@ export function GroupSettingsSplit({
                   setDraft((current) => ({
                     ...(current ??
                       Object.fromEntries(
-                        members.map((entry) => [
-                          entry.id,
-                          String(entry.default_weight ?? 1),
+                        savedWeights.map((saved) => [
+                          saved.personId,
+                          String(saved.weight),
                         ])
                       )),
                     [member.id]: value,
@@ -241,7 +245,7 @@ export function GroupSettingsSplit({
                   textAlign: "right",
                   width: WEIGHT_INPUT_WIDTH,
                 }}
-                value={draft?.[member.id] ?? String(member.default_weight ?? 1)}
+                value={draft?.[member.id] ?? String(weight)}
               />
             </View>
           </View>

@@ -1,13 +1,11 @@
-import type { Person } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
 
+import type { Person } from "./generated/model"
 import {
-  offsetDateISO,
   paymentPeople,
-  suggestionPhrase,
-  suggestionSentence,
+  suggestionLine,
   validatePaymentDraft,
-} from "./settle-up"
+} from "./payment-draft"
 
 const person = (id: string, name: string): Person => ({
   avatar_url: "",
@@ -18,60 +16,33 @@ const person = (id: string, name: string): Person => ({
   name,
 })
 
-describe("suggestionPhrase", () => {
-  it("names me first when I am paying", () => {
-    expect(suggestionPhrase("me", "me")).toEqual({
+describe("suggestionLine", () => {
+  const me = person("me", "Dev User")
+  const alex = person("alex", "Alex Chen")
+
+  it("names me first and the receiver as the other person when I am paying", () => {
+    expect(suggestionLine({ from: me, to: alex }, "me")).toEqual({
       afterName: "",
       beforeName: "You owe",
       iOwe: true,
+      other: alex,
     })
   })
 
   it("names the other person first when they are paying", () => {
-    expect(suggestionPhrase("alex", "me")).toEqual({
+    expect(suggestionLine({ from: alex, to: me }, "me")).toEqual({
       afterName: "owes you",
       beforeName: "",
       iOwe: false,
+      other: alex,
     })
   })
 })
 
-describe("suggestionSentence", () => {
-  it("reads 'You owe <name>' when I am the payer", () => {
-    expect(
-      suggestionSentence({
-        fromId: "me",
-        meId: "me",
-        otherName: "Alex Rivera",
-      })
-    ).toBe("You owe Alex Rivera")
-  })
-
-  it("reads '<name> owes you' when the other person is the payer", () => {
-    expect(
-      suggestionSentence({
-        fromId: "alex",
-        meId: "me",
-        otherName: "Alex Rivera",
-      })
-    ).toBe("Alex Rivera owes you")
-  })
-})
-
-describe("offsetDateISO", () => {
-  it("shifts back a day across a month boundary", () => {
-    expect(offsetDateISO(-1, new Date(2026, 2, 1))).toBe("2026-02-28")
-  })
-
-  it("shifts forward across a year boundary", () => {
-    expect(offsetDateISO(1, new Date(2026, 11, 31))).toBe("2027-01-01")
-  })
-})
-
 describe("paymentPeople", () => {
-  it("adds me once and sorts everyone by name", () => {
-    const me = person("me", "Dev User")
+  const me = person("me", "Dev User")
 
+  it("adds me once and sorts everyone by name", () => {
     expect(
       paymentPeople({
         me,
@@ -85,6 +56,19 @@ describe("paymentPeople", () => {
     expect(paymentPeople({ me: null, people: [person("a", "Alex")] })).toEqual([
       person("a", "Alex"),
     ])
+  })
+
+  it("keeps the edited payment's payer and receiver when they are no longer listed", () => {
+    const removed = person("gone", "Removed Friend")
+    const people = paymentPeople({
+      me,
+      payment: {
+        payers: [{ person: removed }],
+        shares: [{ person: person("sam", "Sam Rivera") }],
+      },
+      people: [person("a", "Alex Chen")],
+    })
+    expect(people.map((entry) => entry.id)).toEqual(["a", "me", "gone", "sam"])
   })
 })
 
@@ -131,6 +115,12 @@ describe("validatePaymentDraft", () => {
     })
   })
 
+  it("accepts an arithmetic amount", () => {
+    const result = validatePaymentDraft({ ...draft, amount: "40+12.5" }, null)
+
+    expect(result.ok && result.body.amount_minor).toBe(5250)
+  })
+
   it("rejects an amount that is not positive", () => {
     expect(validatePaymentDraft({ ...draft, amount: "0" }, null)).toEqual({
       ok: false,
@@ -138,7 +128,7 @@ describe("validatePaymentDraft", () => {
     })
     expect(validatePaymentDraft({ ...draft, amount: "twelve" }, null)).toEqual({
       ok: false,
-      message: "Enter an amount such as 12.40.",
+      message: '"t" is not part of an amount.',
     })
   })
 

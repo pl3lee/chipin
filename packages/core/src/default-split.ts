@@ -51,13 +51,27 @@ export const formatPercent = (percent: number): string => {
 export const equalWeights = (personIds: readonly string[]): MemberWeight[] =>
   personIds.map((personId) => ({ personId, weight: 1 }))
 
-export const weightsFromMembers = (
-  members: readonly { default_weight: number | null; id: string }[]
-): MemberWeight[] =>
-  members.map((member) => ({
-    personId: member.id,
-    weight: member.default_weight ?? 1,
-  }))
+export type DefaultWeightRow<T> = {
+  member: T
+  weight: number
+}
+
+/**
+ * Rows for live members only. A null default weight means an
+ * equal-split group, so it reads as one.
+ */
+export const defaultWeightRows = <
+  T extends {
+    default_weight: number | null
+    id: string
+    is_deleted: boolean
+  },
+>(
+  members: readonly T[]
+): DefaultWeightRow<T>[] =>
+  members
+    .filter((member) => !member.is_deleted)
+    .map((member) => ({ member, weight: member.default_weight ?? 1 }))
 
 export const weightsDiffer = (
   left: readonly MemberWeight[],

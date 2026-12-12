@@ -808,3 +808,51 @@ func TestClaimItemRouteRefusesUnknownItem(t *testing.T) {
 		Key:    sharedapi.ErrorKeyNotFound,
 	}, body))
 }
+
+func TestCreateExpensePaymentCategoryOnExpense(t *testing.T) {
+	t.Parallel()
+
+	authService := sharedapi.NewAuthServiceMock(t)
+	service := expensesapi.NewExpenseServiceMock(t)
+	expectAuthenticated(authService, alex)
+	_, validateErr := domainexpense.Input{
+		Kind:        domainexpense.KindExpense,
+		Description: "Dinner",
+		Category:    domaincategory.Payment,
+		Currency:    domainmoney.Currency("USD"),
+		TotalMinor:  1000,
+		Date:        time.Date(2026, time.November, 20, 0, 0, 0, 0, time.UTC),
+		Payers:      []domainexpense.Payer{{Person: alex, PaidMinor: 1000}},
+		Split: domainexpense.SplitInput{
+			Method:       domainsplit.MethodEqual,
+			Participants: []domainexpense.Participant{{PersonID: alex.ID}},
+		},
+	}.Validated()
+	require.ErrorIs(t, validateErr, domainexpense.ErrInvalidCategory)
+	service.EXPECT().CreateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.CreateExpenseInput) bool {
+		return input.Expense.Kind == domainexpense.KindExpense && input.Expense.Category == domaincategory.Payment
+	})).Return(domainexpense.Expense{}, validateErr)
+
+	handler := newHandler(t, service, authService)
+	request := expensetransport.Input{
+		Description: "Dinner",
+		Category:    "payment",
+		Currency:    "USD",
+		TotalMinor:  1000,
+		Date:        "2026-11-20",
+		Payers:      []expensetransport.PayerInput{{PersonID: alex.ID.String(), PaidMinor: 1000}},
+		Split: expensetransport.SplitInput{
+			Method:       "equal",
+			Participants: []expensetransport.ParticipantInput{{PersonID: alex.ID.String()}},
+		},
+	}
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/expenses", request, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "category: payment is only for recorded payments, not for an expense",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, body))
+}
