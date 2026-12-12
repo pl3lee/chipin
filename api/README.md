@@ -20,7 +20,8 @@ REST and MCP with a token a person approved.
 - `internal/domain` holds domain objects; `money`, `split`, `ledger`, `category` and
   `splitwisecsv` are pure packages with no I/O.
 - `migrations` contains goose migrations.
-- `openapi` contains generated OpenAPI JSON and YAML used by the web client.
+- `openapi` contains generated OpenAPI JSON and YAML that generate the core
+  model types and the web and mobile clients.
 
 ## Environment
 

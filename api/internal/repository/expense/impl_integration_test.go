@@ -724,7 +724,7 @@ func TestReenabledTemplateScheduleSkipsCopiedPeriodsAndMissedPeriods(t *testing.
 
 	reenabled := created
 	reenabled.Repeat = domainexpense.RepeatMonthly
-	reenabled.UpdatedAt = time.Date(2026, time.December, 10, 10, 0, 0, 0, time.UTC)
+	reenabled.UpdatedAt = time.Date(2026, time.February, 15, 10, 0, 0, 0, time.UTC)
 	updated, err := f.repository.UpdateExpense(ctx, reenabled, f.createActivity(t, domainactivity.KindExpenseUpdated, reenabled, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, domainexpense.RepeatMonthly, updated.Repeat)
@@ -732,12 +732,21 @@ func TestReenabledTemplateScheduleSkipsCopiedPeriodsAndMissedPeriods(t *testing.
 	require.NotEqual(t, oldSchedule.ID, updated.RecurringScheduleID)
 
 	nextDate := readNextDate(t, f.pool, pgtypeUUID(updated.RecurringScheduleID))
-	require.False(t, nextDate.Before(time.Date(2026, time.December, 10, 0, 0, 0, 0, time.UTC)), "next_date %s must be on or after the update day", nextDate)
-	require.Equal(t, time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC), nextDate)
+	require.False(t, nextDate.Before(time.Date(2026, time.February, 15, 0, 0, 0, 0, time.UTC)), "next_date %s must be on or after the update day", nextDate)
+	require.Equal(t, time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC), nextDate)
 
 	var linked uuid.UUID
 	require.NoError(t, f.pool.QueryRow(ctx, "SELECT recurring_schedule_id FROM expenses WHERE id = $1", created.ID).Scan(&linked))
 	require.Equal(t, oldSchedule.ID, linked)
+
+	weekly := updated
+	weekly.Repeat = domainexpense.RepeatWeekly
+	weekly.UpdatedAt = time.Date(2026, time.February, 15, 12, 0, 0, 0, time.UTC)
+	changed, err := f.repository.UpdateExpense(ctx, weekly, f.createActivity(t, domainactivity.KindExpenseUpdated, weekly, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatWeekly, changed.Repeat)
+	require.Equal(t, updated.RecurringScheduleID, changed.RecurringScheduleID)
+	require.Equal(t, time.Date(2026, time.March, 12, 0, 0, 0, 0, time.UTC), readNextDate(t, f.pool, pgtypeUUID(updated.RecurringScheduleID)))
 }
 
 func TestRestoreOnDueDayKeepsDueOccurrence(t *testing.T) {

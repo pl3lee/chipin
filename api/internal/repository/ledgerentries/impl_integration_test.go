@@ -341,6 +341,14 @@ func TestListExpenseRecordsPrefersOwnActiveSchedule(t *testing.T) {
 	require.Len(t, records, 1)
 	require.Equal(t, domainexpense.RepeatWeekly, records[0].Repeat)
 	require.Equal(t, scheduleID, records[0].RecurringScheduleID)
+
+	_, err = pool.Exec(ctx, "UPDATE expenses SET recurring_schedule_id = $1 WHERE id = $2", scheduleID, flatExpID)
+	require.NoError(t, err)
+	records, err = repo.ListExpenseRecords(ctx, []uuid.UUID{flatExpID})
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	require.Equal(t, domainexpense.RepeatNone, records[0].Repeat)
+	require.Equal(t, scheduleID, records[0].RecurringScheduleID)
 }
 
 func TestListExpenseRecords(t *testing.T) {

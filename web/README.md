@@ -133,4 +133,7 @@ pnpm --filter web api:generate # regenerate the OpenAPI client
 ```
 
 From the repository root, `pnpm dev:web` runs the dev server and `pnpm build:web` builds it.
-`api:generate` reads `../api/openapi/openapi.json` and writes `app/generated/api`.
+`api:generate` reads `../api/openapi/openapi.json`, first regenerates
+`packages/core/src/generated/model` (the only model folder), and then writes only
+`app/generated/api/client.ts`; app code imports the types from
+`@chipin/core/generated/model`.

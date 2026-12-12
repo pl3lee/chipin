@@ -745,8 +745,10 @@ Nothing carries a name, an email address, an amount, a note or a receipt.
 
 ## API client
 
-`pnpm --filter mobile api:generate` runs Orval with
-`mobile/orval.config.ts` and writes `src/generated/api/`. The custom fetch in
+`pnpm --filter mobile api:generate` first regenerates
+`packages/core/src/generated/model` (the only model folder) with Orval via
+`mobile/orval.config.ts`, and then writes only `src/generated/api/client.ts`;
+app code imports the types from `@chipin/core/generated/model`. The custom fetch in
 `src/api/mutator.ts` adds the origin and bearer token from the session store,
 and renews a local-bypass session from an `Authorization` response header. A 401
 ends the session through the handler `SessionProvider` registers: the mutator
@@ -849,7 +851,7 @@ src/app/                 Expo Router screens (connect, tabs, group, expense, set
 src/analytics/           PostHog client, session start and identify
 src/api/                 custom fetch, query client, API errors
 src/components/          shared UI: text, money, buttons, fields, avatars, lists
-src/generated/api/       Orval client and models (generated)
+src/generated/api/       Orval client (generated); types in `@chipin/core/generated/model`
 src/lib/                 money, server URL, dates, people, activity copy
 src/session/             SecureStore state, begin/end session, discovery, PKCE, sign-in actions
 src/theme/               receipt-paper palette and typography

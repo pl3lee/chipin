@@ -719,6 +719,7 @@ func (r *ExpenseRepositoryImpl) CreateInstanceTx(ctx context.Context, queries *s
 }
 
 func syncTemplateSchedule(ctx context.Context, queries *sqlc.Queries, input domainexpense.Expense, previousDate time.Time) error {
+	actionDay := time.Date(input.UpdatedAt.Year(), input.UpdatedAt.Month(), input.UpdatedAt.Day(), 0, 0, 0, 0, time.UTC)
 	schedule, err := queries.GetActiveRecurringScheduleByTemplate(ctx, pgtypeUUID(input.ID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		if !input.Repeat.Active() {
@@ -728,8 +729,7 @@ func syncTemplateSchedule(ctx context.Context, queries *sqlc.Queries, input doma
 		if inputErr != nil {
 			return inputErr
 		}
-		floor := time.Date(input.UpdatedAt.Year(), input.UpdatedAt.Month(), input.UpdatedAt.Day(), 0, 0, 0, 0, time.UTC)
-		nextDate, nextErr := nextUnplayedDateByTemplate(ctx, queries, input, floor)
+		nextDate, nextErr := nextUnplayedDate(ctx, queries, input.ID, input.Repeat, input.Repeat.Next(input.Date), actionDay)
 		if nextErr != nil {
 			return nextErr
 		}
@@ -758,7 +758,7 @@ func syncTemplateSchedule(ctx context.Context, queries *sqlc.Queries, input doma
 	if schedule.Frequency == string(input.Repeat) && previousDate.Equal(input.Date) {
 		return nil
 	}
-	nextDate, nextErr := nextUnplayedDate(ctx, queries, input, locked.ID)
+	nextDate, nextErr := nextUnplayedDate(ctx, queries, input.ID, input.Repeat, input.Repeat.Next(input.Date), actionDay)
 	if nextErr != nil {
 		return nextErr
 	}
@@ -814,7 +814,7 @@ func reopenScheduleStoppedAt(ctx context.Context, queries *sqlc.Queries, expense
 		return nil
 	}
 	restoreDate := time.Date(restoredAt.Year(), restoredAt.Month(), restoredAt.Day(), 0, 0, 0, 0, time.UTC)
-	nextDate, nextErr := nextUnplayedDateFrom(ctx, queries, expenseID, repeat, schedule.ID, schedule.NextDate, restoreDate)
+	nextDate, nextErr := nextUnplayedDate(ctx, queries, expenseID, repeat, schedule.NextDate, restoreDate)
 	if nextErr != nil {
 		return nextErr
 	}
@@ -828,34 +828,12 @@ func reopenScheduleStoppedAt(ctx context.Context, queries *sqlc.Queries, expense
 	return nil
 }
 
-// nextUnplayedDate is the first occurrence after the template's new date that
-// the runner has not created yet. The latest copy, deleted or not, covers its
-// own period, so the next date has to land after the period that copy ends. It
-// reads after the caller locked the schedule, so a run that just committed is
-// seen.
-func nextUnplayedDate(ctx context.Context, queries *sqlc.Queries, input domainexpense.Expense, scheduleID pgtype.UUID) (time.Time, error) {
-	return nextUnplayedDateFrom(ctx, queries, input.ID, input.Repeat, scheduleID, input.Repeat.Next(input.Date), time.Time{})
-}
-
-func nextUnplayedDateByTemplate(ctx context.Context, queries *sqlc.Queries, input domainexpense.Expense, floor time.Time) (time.Time, error) {
-	last, err := queries.LatestRecurringInstanceDateByTemplate(ctx, pgtypeUUID(input.ID))
-	var lastPlayed time.Time
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-	case err != nil:
-		return time.Time{}, fmt.Errorf("get latest recurring instance: %w", err)
-	default:
-		lastPlayed = last
-	}
-
-	return domainexpense.NextUnplayedOccurrence(input.Repeat, input.Repeat.Next(input.Date), lastPlayed, floor), nil
-}
-
-func nextUnplayedDateFrom(ctx context.Context, queries *sqlc.Queries, templateExpenseID uuid.UUID, repeat domainexpense.Repeat, scheduleID pgtype.UUID, start time.Time, floor time.Time) (time.Time, error) {
-	last, err := queries.LatestRecurringInstanceDate(ctx, sqlc.LatestRecurringInstanceDateParams{
-		RecurringScheduleID: scheduleID,
-		TemplateExpenseID:   pgtypeUUID(templateExpenseID),
-	})
+// nextUnplayedDate is the first occurrence at or after start that the runner
+// has not created yet for any of the template's schedules and that is not
+// before floor. The latest copy, deleted or not, covers its own period, so
+// the next date has to land after the period that copy ends.
+func nextUnplayedDate(ctx context.Context, queries *sqlc.Queries, templateExpenseID uuid.UUID, repeat domainexpense.Repeat, start time.Time, floor time.Time) (time.Time, error) {
+	last, err := queries.LatestRecurringInstanceDateByTemplate(ctx, pgtypeUUID(templateExpenseID))
 	var lastPlayed time.Time
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):

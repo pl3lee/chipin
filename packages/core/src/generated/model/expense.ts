@@ -42,6 +42,7 @@ export interface Expense {
   payers: ExpensePayers;
   rates_date: ExpenseRatesDate;
   receipt_url: ExpenseReceiptUrl;
+  /** The expense's own schedule while repeat is not none; otherwise the schedule that generated it, if any. Stop a schedule only when repeat is not none. */
   recurring_schedule_id: ExpenseRecurringScheduleId;
   repeat: string;
   shares: ExpenseShares;

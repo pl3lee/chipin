@@ -35,18 +35,11 @@ SELECT * FROM recurring_schedules
 WHERE id = $1 AND stopped_at IS NULL
 FOR UPDATE;
 
--- name: LatestRecurringInstanceDate :one
--- A rescheduled template must not replay a period that already has a copy, so
--- the latest copy date is the floor for the new next_date. Deleted copies still
--- count: deleting one must not bring it back.
-SELECT expense_date
-FROM expenses
-WHERE recurring_schedule_id = sqlc.arg(recurring_schedule_id)
-  AND id <> sqlc.arg(template_expense_id)
-ORDER BY expense_date DESC
-LIMIT 1;
-
 -- name: LatestRecurringInstanceDateByTemplate :one
+-- A rescheduled template must not replay a period that already has a copy, so
+-- the latest copy date across all of the template's schedules is the bound
+-- for the new next_date. Deleted copies still count: deleting one must not
+-- bring it back.
 SELECT expense_date
 FROM expenses e
 JOIN recurring_schedules rs ON rs.id = e.recurring_schedule_id
