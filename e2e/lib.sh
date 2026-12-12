@@ -38,14 +38,32 @@ E2E_WEB_URL="http://127.0.0.1:${E2E_WEB_PORT}"
 E2E_FX_URL="http://127.0.0.1:${E2E_FX_PORT}"
 E2E_ANDROID_WEB_URL="http://10.0.2.2:${E2E_WEB_PORT}"
 
-# The harness offers Sign in with Apple so a client can list it, connect it and
-# disconnect it. The key is a placeholder: no suite starts an Apple flow, because
-# Apple's consent screen cannot run here, and the gateway only parses the key
-# when one does.
+# The harness offers Sign in with Apple so a client can list, connect and disconnect it:
+# the provider list uses the sign-in gateway, which stays off when its key will not parse.
+# With no key set, a throwaway P-256 key is generated once per run under $RUN_DIR.
 E2E_APPLE_KEY_ID="${E2E_APPLE_KEY_ID:-e2e-apple-key}"
 E2E_APPLE_TEAM_ID="${E2E_APPLE_TEAM_ID:-e2e-apple-team}"
 E2E_APPLE_SERVICES_ID="${E2E_APPLE_SERVICES_ID:-app.chipin.e2e}"
-E2E_APPLE_PRIVATE_KEY="${E2E_APPLE_PRIVATE_KEY:-placeholder-apple-p8-key}"
+E2E_APPLE_PRIVATE_KEY_FILE="$RUN_DIR/apple-private-key"
+if [ -z "${E2E_APPLE_PRIVATE_KEY:-}" ]; then
+	if [ ! -s "$E2E_APPLE_PRIVATE_KEY_FILE" ]; then
+		if ! command -v openssl >/dev/null 2>&1; then
+			printf '[e2e] missing required command: openssl (install OpenSSL to generate the throwaway Apple key)\n' >&2
+			exit 1
+		fi
+		mkdir -p "$RUN_DIR"
+		_e2e_apple_tmp="$E2E_APPLE_PRIVATE_KEY_FILE.tmp.$$"
+		if ! openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$_e2e_apple_tmp" >/dev/null 2>&1; then
+			printf '[e2e] failed to generate the throwaway Apple key with openssl\n' >&2
+			rm -f "$_e2e_apple_tmp"
+			exit 1
+		fi
+		chmod 600 "$_e2e_apple_tmp"
+		ln "$_e2e_apple_tmp" "$E2E_APPLE_PRIVATE_KEY_FILE" 2>/dev/null || true
+		rm -f "$_e2e_apple_tmp"
+	fi
+	E2E_APPLE_PRIVATE_KEY="$(cat "$E2E_APPLE_PRIVATE_KEY_FILE")"
+fi
 E2E_APPLE_REDIRECT_URL="${E2E_APPLE_REDIRECT_URL:-${E2E_WEB_URL}/v1/auth/apple/callback}"
 
 log() {

@@ -218,9 +218,8 @@ net. Drop the fallback and TWD stays raw while `converted` is null on the total 
 
 ## Continuous integration
 
-`.github/workflows/e2e.yml` runs after a merge to `main`, and on any branch by hand with
-`workflow_dispatch`; pull requests do not run it, so a merge is the first time the suite sees a
-change. It has six jobs:
+`.github/workflows/e2e.yml` runs on every pull request and after a merge to `main`, and on
+any branch by hand with `workflow_dispatch`. It has six jobs:
 
 - `Harness (ubuntu-latest)` and `Harness (macos-15)` install Go from `api/go.mod`, pnpm and Node 22,
   run `e2e/up.sh`, curl discovery, `/v1/me`, `/v1/balances` and the FX rates through the web port,
