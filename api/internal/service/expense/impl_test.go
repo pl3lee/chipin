@@ -322,18 +322,42 @@ func TestDeleteExpenseStopsSchedule(t *testing.T) {
 func TestPreviewExpense(t *testing.T) {
 	t.Parallel()
 
-	service := expenseservice.NewExpenseService(expenseservice.NewExpenseRepositoryMock(t), expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+	repository := expenseservice.NewExpenseRepositoryMock(t)
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam}, nil)
+	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
 
-	preview, err := service.PreviewExpense(context.Background(), expenseservice.PreviewExpenseInput{Expense: equalSplitInput()})
+	preview, err := service.PreviewExpense(context.Background(), expenseservice.PreviewExpenseInput{Actor: alex, Expense: equalSplitInput()})
 	require.NoError(t, err)
 	require.Equal(t, []uuid.UUID{alex.ID, sam.ID}, sharePeople(preview.Shares))
 	require.Equal(t, []int64{4210, 4210}, owedShares(preview.Shares))
+	require.Equal(t, "Dinner at Lupa", preview.Expense.Description)
+	require.Equal(t, int64(8420), preview.Expense.TotalMinor)
 
 	broken := equalSplitInput()
 	broken.TotalMinor = 9999
-	_, err = service.PreviewExpense(context.Background(), expenseservice.PreviewExpenseInput{Expense: broken})
+	_, err = service.PreviewExpense(context.Background(), expenseservice.PreviewExpenseInput{Actor: alex, Expense: broken})
 	require.ErrorIs(t, err, domainexpense.ErrInvalidSplit)
 	require.ErrorIs(t, err, domainsplit.ErrPayerTotal)
+}
+
+func TestPreviewExpenseRejectsPersonNotInGroup(t *testing.T) {
+	t.Parallel()
+
+	repository := expenseservice.NewExpenseRepositoryMock(t)
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+
+	input := equalSplitInput()
+	input.Split.Participants = append(input.Split.Participants, domainexpense.Participant{PersonID: grandma.ID})
+	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, sam, grandma}, nil).Twice()
+	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil).Twice()
+
+	_, previewErr := service.PreviewExpense(context.Background(), expenseservice.PreviewExpenseInput{Actor: alex, Expense: input})
+	require.ErrorIs(t, previewErr, domainexpense.ErrPersonNotInGroup)
+
+	_, createErr := service.CreateExpense(context.Background(), expenseservice.CreateExpenseInput{Actor: alex, Expense: input})
+	require.ErrorIs(t, createErr, domainexpense.ErrPersonNotInGroup)
+	require.EqualError(t, previewErr, createErr.Error())
 }
 
 func TestCreatePayment(t *testing.T) {

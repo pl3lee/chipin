@@ -390,7 +390,9 @@ func TestPreviewExpense(t *testing.T) {
 	authService := sharedapi.NewAuthServiceMock(t)
 	service := expensesapi.NewExpenseServiceMock(t)
 	expectAuthenticated(authService, alex)
-	service.EXPECT().PreviewExpense(mock.Anything, mock.Anything).Return(expenseservice.PreviewExpenseOutput{Shares: []domainexpense.Share{
+	service.EXPECT().PreviewExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.PreviewExpenseInput) bool {
+		return input.Actor.ID == alex.ID && input.ExpenseID == uuid.Nil
+	})).Return(expenseservice.PreviewExpenseOutput{Shares: []domainexpense.Share{
 		{Person: alex, OwedMinor: 4210},
 		{Person: sam, OwedMinor: 4210},
 	}}, nil)
@@ -564,7 +566,7 @@ func TestPreviewExpenseAcceptsNullGroup(t *testing.T) {
 	service := expensesapi.NewExpenseServiceMock(t)
 	expectAuthenticated(authService, alex)
 	service.EXPECT().PreviewExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.PreviewExpenseInput) bool {
-		return input.Expense.GroupID == uuid.Nil
+		return input.Actor.ID == alex.ID && input.Expense.GroupID == uuid.Nil
 	})).Return(expenseservice.PreviewExpenseOutput{Shares: []domainexpense.Share{{Person: alex, OwedMinor: 4210}}}, nil)
 
 	handler := newHandler(t, service, authService)

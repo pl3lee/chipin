@@ -373,14 +373,15 @@ func (h Handler) restoreExpense(ctx context.Context, input *RestoreExpenseInput)
 }
 
 func (h Handler) previewExpense(ctx context.Context, input *PreviewExpenseInput) (*PreviewExpenseOutput, error) {
-	if _, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization); err != nil {
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
+	if err != nil {
 		return nil, err
 	}
 	domainInput, parseErr := input.Body.ToDomain()
 	if parseErr != nil {
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, parseErr.Error())
 	}
-	preview, previewErr := h.expenseService.PreviewExpense(ctx, expenseservice.PreviewExpenseInput{Expense: domainInput})
+	preview, previewErr := h.expenseService.PreviewExpense(ctx, expenseservice.PreviewExpenseInput{Actor: authenticated.User, Expense: domainInput})
 	if previewErr != nil {
 		return nil, expenseError(ctx, previewErr)
 	}

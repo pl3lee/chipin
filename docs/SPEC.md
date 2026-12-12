@@ -530,7 +530,10 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
 - `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (changing `repeat` updates or
   stops the schedule), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore`.
 - `POST /v1/expenses/preview` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the
-  validation error. No write. The web editor and MCP dry-run use it.
+  validation error. A preview runs the same checks as saving (including that every person exists,
+  is not a deleted person being newly added, and is a current member for a group expense), and
+  writes nothing. The web editor and MCP dry-run use it; an MCP update dry-run previews the
+  update, so it also applies the edit rules for the expense being updated.
 - `GET /v1/expenses/{id}/history` → `{ activities: [Activity] }`.
 - `GET|POST /v1/expenses/{id}/comments` `{ body }`, `DELETE /v1/expenses/{id}/comments/{comment_id}`
   (author only).

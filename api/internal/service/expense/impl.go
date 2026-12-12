@@ -73,11 +73,14 @@ type RestoreExpenseInput struct {
 }
 
 type PreviewExpenseInput struct {
-	Expense domainexpense.Input
+	Actor     domainuser.User
+	ExpenseID uuid.UUID
+	Expense   domainexpense.Input
 }
 
 type PreviewExpenseOutput struct {
-	Shares []domainexpense.Share
+	Expense domainexpense.Expense
+	Shares  []domainexpense.Share
 }
 
 type CreatePaymentInput struct {
@@ -180,15 +183,9 @@ func (s *ExpenseServiceImpl) CreateExpense(ctx context.Context, input CreateExpe
 
 func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpenseInput) (domainexpense.Expense, error) {
 	now := time.Now().UTC()
-	existing, err := s.loadMutable(ctx, input.Actor.ID, input.ExpenseID)
+	existing, err := s.loadEditableExpense(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
-	}
-	if existing.IsConversion() {
-		return domainexpense.Expense{}, domainexpense.ErrConversionLeg
-	}
-	if existing.IsPayment() {
-		return domainexpense.Expense{}, domainexpense.ErrNotExpense
 	}
 	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, &existing)
 	if err != nil {
@@ -318,16 +315,20 @@ func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreEx
 }
 
 func (s *ExpenseServiceImpl) PreviewExpense(ctx context.Context, input PreviewExpenseInput) (PreviewExpenseOutput, error) {
-	validated, err := input.Expense.Validated()
-	if err != nil {
-		return PreviewExpenseOutput{}, err
+	var existing *domainexpense.Expense
+	if input.ExpenseID != uuid.Nil {
+		loaded, err := s.loadEditableExpense(ctx, input.Actor.ID, input.ExpenseID)
+		if err != nil {
+			return PreviewExpenseOutput{}, err
+		}
+		existing = &loaded
 	}
-	shares, err := validated.ComputedShares()
+	prepared, err := s.prepare(ctx, input.Actor, input.Expense, time.Now().UTC(), existing)
 	if err != nil {
 		return PreviewExpenseOutput{}, err
 	}
 
-	return PreviewExpenseOutput{Shares: shares}, nil
+	return PreviewExpenseOutput{Expense: prepared.expense, Shares: prepared.expense.Shares}, nil
 }
 
 func (s *ExpenseServiceImpl) CreatePayment(ctx context.Context, input CreatePaymentInput) (domainexpense.Expense, error) {
@@ -791,6 +792,23 @@ func (s *ExpenseServiceImpl) peopleByID(ctx context.Context, ids []uuid.UUID) (m
 	return byID, nil
 }
 
+// loadEditableExpense reads one expense to edit it as an expense: a mutable
+// expense that is neither a payment nor a conversion leg.
+func (s *ExpenseServiceImpl) loadEditableExpense(ctx context.Context, actorID uuid.UUID, expenseID uuid.UUID) (domainexpense.Expense, error) {
+	existing, err := s.loadMutable(ctx, actorID, expenseID)
+	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+	if existing.IsConversion() {
+		return domainexpense.Expense{}, domainexpense.ErrConversionLeg
+	}
+	if existing.IsPayment() {
+		return domainexpense.Expense{}, domainexpense.ErrNotExpense
+	}
+
+	return existing, nil
+}
+
 // loadMutable reads one expense for a write and refuses a soft-deleted one;
 // restore is the only mutation allowed on a deleted expense.
 func (s *ExpenseServiceImpl) loadMutable(ctx context.Context, actorID uuid.UUID, expenseID uuid.UUID) (domainexpense.Expense, error) {
@@ -1048,8 +1066,8 @@ func involvedPersonIDs(input domainexpense.Input) []uuid.UUID {
 	return ids
 }
 
-// existingItemIDs are the line ids an update may keep, or nil for a create or
-// preview, which ignore the ids a client sends.
+// existingItemIDs are the line ids an update may keep, or nil for a create,
+// which ignores the ids a client sends.
 func existingItemIDs(existing *domainexpense.Expense) map[uuid.UUID]struct{} {
 	if existing == nil {
 		return nil
