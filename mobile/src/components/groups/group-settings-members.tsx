@@ -18,7 +18,7 @@ import {
   usePostV1GroupsByGroupIdMembers,
 } from "@/generated/api/client"
 import type { GroupBody, GroupMemberBody } from "@/generated/api/model"
-import { groupErrorMessage } from "@/lib/group-error"
+import { describeError } from "@/lib/errors"
 import { displayName } from "@/lib/person"
 import { pluralize } from "@/lib/plural"
 import { radii } from "@/theme/tokens"
@@ -82,7 +82,7 @@ export function GroupSettingsMembers({
       setNewPerson(null)
       setSearchKey((value) => value + 1)
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setMessage({ text: describeError(error), tone: "owe" })
     }
   }
 
@@ -99,7 +99,7 @@ export function GroupSettingsMembers({
         onLeft()
       }
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setMessage({ text: describeError(error), tone: "owe" })
     } finally {
       setPendingId(null)
     }

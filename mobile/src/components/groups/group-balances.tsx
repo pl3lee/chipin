@@ -21,8 +21,8 @@ import type {
   GroupBalancesResponseBody,
 } from "@/generated/api/model"
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
+import { describeError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
-import { groupErrorMessage } from "@/lib/group-error"
 import { displayName } from "@/lib/person"
 import { askPushPermission } from "@/notifications/push-devices"
 import { radii } from "@/theme/tokens"
@@ -137,7 +137,7 @@ export function GroupBalances({
       void askPushPermission()
       setMessage({ text: `Reminder sent to ${name}.`, tone: "success" })
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "error" })
+      setMessage({ text: describeError(error), tone: "error" })
     } finally {
       setRemindingId(null)
     }

@@ -11,7 +11,7 @@ import {
   usePostV1GroupsByGroupIdUnarchive,
 } from "@/generated/api/client"
 import type { GroupBody } from "@/generated/api/model"
-import { groupErrorMessage } from "@/lib/group-error"
+import { describeError } from "@/lib/errors"
 
 import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 
@@ -43,7 +43,7 @@ export function GroupSettingsDanger({
       }
       void queryClient.invalidateQueries()
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setMessage({ text: describeError(error), tone: "owe" })
     }
   }
 
@@ -54,7 +54,7 @@ export function GroupSettingsDanger({
       void queryClient.invalidateQueries()
       onDeleted()
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setMessage({ text: describeError(error), tone: "owe" })
     }
   }
 

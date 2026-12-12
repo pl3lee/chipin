@@ -21,6 +21,7 @@ import {
 } from "@/generated/api/client"
 import type { UpdateGroupRequestBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
+import { describeError } from "@/lib/errors"
 import {
   createWeightPayload,
   type DraftMember,
@@ -31,7 +32,6 @@ import {
   parseWeight,
   weightPreview,
 } from "@/lib/group-default-split"
-import { groupErrorMessage } from "@/lib/group-error"
 import { DEFAULT_GROUP_KIND, type GroupKind } from "@/lib/group-kind"
 import { DEFAULT_CURRENCY } from "@/lib/money"
 import { displayName } from "@/lib/person"
@@ -194,7 +194,7 @@ export default function NewGroupScreen() {
         } catch (error) {
           Alert.alert(
             `${created.name} created`,
-            `Its split could not be saved. ${groupErrorMessage(error)}`
+            `Its split could not be saved. ${describeError(error)}`
           )
         }
       }
@@ -203,7 +203,7 @@ export default function NewGroupScreen() {
       router.replace(`/group/${created.id}`)
       void askPushPermission()
     } catch (error) {
-      setFormError(groupErrorMessage(error))
+      setFormError(describeError(error))
     } finally {
       setSubmitting(false)
     }

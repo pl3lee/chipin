@@ -13,7 +13,7 @@ import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import type { GroupBody } from "@/generated/api/model"
-import { groupErrorMessage } from "@/lib/group-error"
+import { describeError } from "@/lib/errors"
 import { type GroupKind, isGroupKind } from "@/lib/group-kind"
 import { useStackedRows } from "@/theme/layout"
 
@@ -66,7 +66,7 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
       void queryClient.invalidateQueries()
       setMessage({ text: "Group updated.", tone: "success" })
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "error" })
+      setMessage({ text: describeError(error), tone: "error" })
     }
   }
 
