@@ -309,6 +309,60 @@ func TestDeleteExpense(t *testing.T) {
 	require.Equal(t, []uuid.UUID{alex.ID, sam.ID}, gotActivity.Recipients)
 }
 
+func TestRestoreExpenseRejectsFormerMember(t *testing.T) {
+	t.Parallel()
+
+	repository := expenseservice.NewExpenseRepositoryMock(t)
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+
+	existing := domainexpense.Expense{
+		ID:        uuid.MustParse("0195df03-b401-7000-8000-000000008031"),
+		Kind:      domainexpense.KindExpense,
+		GroupID:   groupID,
+		Currency:  "USD",
+		DeletedAt: date,
+		Payers:    []domainexpense.Payer{{Person: alex, PaidMinor: 100}},
+		Shares:    []domainexpense.Share{{Person: sam, OwedMinor: 100}},
+	}
+	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
+	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID}, nil)
+
+	_, err := service.RestoreExpense(context.Background(), expenseservice.RestoreExpenseInput{Actor: alex, ExpenseID: existing.ID})
+	require.ErrorIs(t, err, domainexpense.ErrPersonNotInGroup)
+	var notInGroup *domainexpense.PersonNotInGroupError
+	require.ErrorAs(t, err, &notInGroup)
+	require.Equal(t, "Sam Chen", notInGroup.PersonName)
+}
+
+func TestRestoreExpenseRestoresGroupExpenseForCurrentMembers(t *testing.T) {
+	t.Parallel()
+
+	repository := expenseservice.NewExpenseRepositoryMock(t)
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+
+	existing := domainexpense.Expense{
+		ID:        uuid.MustParse("0195df03-b401-7000-8000-000000008032"),
+		Kind:      domainexpense.KindExpense,
+		GroupID:   groupID,
+		Currency:  "USD",
+		DeletedAt: date,
+		Payers:    []domainexpense.Payer{{Person: alex, PaidMinor: 100}},
+		Shares:    []domainexpense.Share{{Person: sam, OwedMinor: 100}},
+	}
+	restored := existing
+	restored.DeletedAt = time.Time{}
+	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
+	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
+	repository.EXPECT().SetExpenseDeleted(mock.Anything, mock.MatchedBy(func(input domainexpense.Deletion) bool {
+		return input.ExpenseID == existing.ID && !input.Deleted
+	}), mock.Anything).Return(restored, nil)
+
+	got, err := service.RestoreExpense(context.Background(), expenseservice.RestoreExpenseInput{Actor: alex, ExpenseID: existing.ID})
+	require.NoError(t, err)
+	require.Equal(t, existing.ID, got.ID)
+	require.False(t, got.Deleted())
+}
+
 func TestPreviewExpense(t *testing.T) {
 	t.Parallel()
 

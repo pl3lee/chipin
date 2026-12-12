@@ -281,6 +281,23 @@ func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreEx
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
+	if existing.GroupID != uuid.Nil {
+		people := make(map[uuid.UUID]domainuser.User, len(existing.Payers)+len(existing.Shares))
+		for _, payer := range existing.Payers {
+			people[payer.Person.ID] = payer.Person
+		}
+		for _, share := range existing.Shares {
+			people[share.Person.ID] = share.Person
+		}
+		for _, item := range existing.Items {
+			for _, person := range item.People {
+				people[person.ID] = person
+			}
+		}
+		if err := checkGroupMembers(members, existing.InvolvedPersonIDs(), people); err != nil {
+			return domainexpense.Expense{}, err
+		}
+	}
 	record, err := newActivity(input.Actor, input.ViaAgent, domainactivity.KindExpenseRestored, existing, activityRecipients(existing.InvolvedPersonIDs(), members), nil, "", now)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -638,6 +655,16 @@ func (s *ExpenseServiceImpl) ConfirmItemClaims(ctx context.Context, input GetExp
 	return s.repository.ConfirmItemClaims(ctx, domainexpense.GetInput{ActorUserID: input.Actor.ID, ExpenseID: input.ExpenseID})
 }
 
+func checkGroupMembers(members []uuid.UUID, involved []uuid.UUID, people map[uuid.UUID]domainuser.User) error {
+	for _, personID := range involved {
+		if !slices.Contains(members, personID) {
+			return &domainexpense.PersonNotInGroupError{PersonName: people[personID].Name}
+		}
+	}
+
+	return nil
+}
+
 func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User, input domainexpense.Input, now time.Time, existing *domainexpense.Expense) (preparedExpense, error) {
 	validated, err := input.Validated()
 	if err != nil {
@@ -678,10 +705,8 @@ func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User,
 		if !slices.Contains(members, actor.ID) {
 			return preparedExpense{}, domainexpense.ErrGroupNotFound
 		}
-		for _, personID := range involved {
-			if !slices.Contains(members, personID) {
-				return preparedExpense{}, &domainexpense.PersonNotInGroupError{PersonName: people[personID].Name}
-			}
+		if err := checkGroupMembers(members, involved, people); err != nil {
+			return preparedExpense{}, err
 		}
 	} else if !slices.Contains(involved, actor.ID) {
 		return preparedExpense{}, domainexpense.ErrNotInvolved

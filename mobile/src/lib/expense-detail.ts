@@ -1,3 +1,4 @@
+import { localDateISO } from "@chipin/core/date"
 import {
   isSplitMethod,
   SPLIT_METHOD_SENTENCE,
@@ -25,8 +26,10 @@ const REPEAT_LABELS: Readonly<Record<string, string>> = {
 export const repeatLabel = (repeat: string): string =>
   REPEAT_LABELS[repeat] ?? repeat
 
-export const formatDetailDate = (value: string): string =>
-  formatLongISODate(value.slice(0, 10)) ?? value
+export const formatDetailDate = (value: string): string => {
+  const day = value.includes("T") ? localDateISO(value) : value
+  return (day ? formatLongISODate(day) : null) ?? value
+}
 
 export const formatDetailTime = (value: string): string =>
   formatShortDateTime(value) ?? value

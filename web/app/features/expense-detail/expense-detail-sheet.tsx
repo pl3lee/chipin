@@ -1,4 +1,5 @@
 import { describeActivity } from "@chipin/core/activity"
+import { localDateISO } from "@chipin/core/date"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
 import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
 import { displayName, midSentenceName } from "@chipin/core/person"
@@ -380,7 +381,7 @@ function ExpenseDetail({
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
         <p className="truncate text-muted-foreground text-xs">
           Added by {midSentenceName(expense.created_by, meId)} on{" "}
-          {formatDate(expense.created_at.slice(0, 10))}
+          {formatDate(localDateISO(expense.created_at) ?? expense.created_at)}
           {deleted
             ? ""
             : expense.updated_by.id !== expense.created_by.id
