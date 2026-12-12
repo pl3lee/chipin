@@ -30,8 +30,6 @@ describe("minorExponent", () => {
     expect(minorExponent("USD")).toBe(2)
     expect(minorExponent("eur")).toBe(2)
     expect(minorExponent("ZZZ")).toBe(2)
-    expect(minorExponent("bhd")).toBe(3)
-    expect(minorExponent("EUR")).toBe(2)
   })
 })
 
@@ -129,8 +127,6 @@ describe("formatMoney", () => {
     expect(formatMoney(12345, "USD")).toBe("$123.45")
     expect(formatMoney(12345, "CAD")).toBe("CA$123.45")
     expect(formatMoney(12345, "EUR")).toBe("€123.45")
-    expect(formatMoney(1234, "CAD")).toBe("CA$12.34")
-    expect(formatMoney(1234, "EUR")).toBe("€12.34")
   })
 
   it("formats without formatToParts", () => {

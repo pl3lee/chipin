@@ -30,7 +30,6 @@ COPY patches patches
 COPY web/package.json web/package.json
 COPY packages/core/package.json packages/core/package.json
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --store-dir /pnpm/store --frozen-lockfile --prod --filter web...
-COPY --from=build /app/packages/core/src packages/core/src
 COPY --from=build /app/web/build web/build
 COPY --from=build /app/web/public web/public
 EXPOSE 3000
