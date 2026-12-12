@@ -276,11 +276,11 @@ log "starting PostgreSQL and Redis"
 	fail "docker compose could not start PostgreSQL and Redis" "$LOG_DIR/datastores.log"
 
 log "using the database $DATABASE_NAME"
-if [ -z "$(docker compose -f "$ROOT_DIR/api/docker-compose.yml" exec -T postgres psql -U chipin -d chipin -tAc \
+if [ -z "$(cd "$ROOT_DIR/api" && docker compose exec -T postgres psql -U chipin -d chipin -tAc \
 	"SELECT 1 FROM pg_database WHERE datname = '$DATABASE_NAME'" 2>>"$LOG_DIR/database.log")" ]; then
 	log "creating the database $DATABASE_NAME"
-	docker compose -f "$ROOT_DIR/api/docker-compose.yml" exec -T postgres psql -U chipin -d chipin \
-		-c "CREATE DATABASE \"$DATABASE_NAME\"" \
+	(cd "$ROOT_DIR/api" && docker compose exec -T postgres psql -U chipin -d chipin \
+		-c "CREATE DATABASE \"$DATABASE_NAME\"") \
 		>>"$LOG_DIR/database.log" 2>&1 ||
 		fail "could not create the database $DATABASE_NAME" "$LOG_DIR/database.log"
 fi

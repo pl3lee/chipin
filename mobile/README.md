@@ -13,8 +13,10 @@ app remembers the address. It covers the same product as the web app in `web/`.
 ## Quick start
 
 Install [mise](https://mise.jdx.dev) and run `mise install`, which installs the versions `mise.toml`
-pins: Go 1.26, Node 22 and pnpm 10.32.1. Install Docker with Compose too, or install all four by
-hand.
+pins: Go 1.26, Node 22.13 or newer and pnpm 10.32.1. Install Docker with Compose too, or install
+all four by hand. `mise install` does not put the tools on your PATH: activate mise in your shell
+with `mise activate` (see the [mise docs](https://mise.jdx.dev/getting-started.html)) or prefix
+commands with `mise exec --`, as in `mise exec -- pnpm dev:phone`.
 
 1. `pnpm dev:phone` starts PostgreSQL, Redis, the API, the web dev server and Metro, and fills in
    the address on the app's connect screen.
@@ -139,8 +141,9 @@ nobody has checked the layouts on an iPad, and Apple lets an app add iPad later 
 
 ## Requirements
 
-- Go 1.26, Node 22 and pnpm 10.32.1, the versions `mise.toml` pins and `mise install` installs.
-  `pnpm dev:phone` checks them and stops with the fix when one is missing or too old.
+- Go 1.26, Node 22.13 or newer and pnpm 10.32.1, the versions `mise.toml` pins and `mise install`
+  installs. `pnpm dev:phone` checks them and stops with the fix when one is missing or does not
+  match: Go older than `api/go.mod`, Node older than 22.13, pnpm not major 10.
 - Docker with Compose
 - The Android emulator from Android Studio, or a phone with Expo Go. A development build
   (`--android`) needs Android Studio and its SDK, in `ANDROID_HOME`.
@@ -179,8 +182,8 @@ the app takes the session from an anonymous `/v1/me` response. No Google credent
 
 `pnpm dev:phone` starts the whole stack for a phone in one command. It:
 
-1. checks Go against `api/go.mod`, Node against 22.13 and the pnpm major version
-   against `package.json`, and stops with the fix when one is too old;
+1. checks Go against `api/go.mod`, Node against 22.13 and the pnpm major version against
+   `package.json`, and stops with the fix when one is missing or does not match;
 2. installs the JavaScript dependencies with `pnpm install --frozen-lockfile`;
 3. starts PostgreSQL and Redis from `api/docker-compose.yml` on ports 54329 and 63799;
 4. creates its database if this is the first run, then runs `make migrate-up` and `make seed` in
@@ -210,10 +213,9 @@ from this computer. If the app does not load:
   Settings > Expo Go > Local Network.
 - A firewall on the computer, for example ufw, must allow the web port (5173) and the Metro port
   (8081).
-- Guest or isolated Wi-Fi blocks traffic between the phone and the computer; join the same network,
-  or set `DEV_HOST` with Tailscale.
 
-The phone and the computer must be on one network. The script uses the computer's LAN address for
+The phone and the computer must be on one network. Guest or isolated Wi-Fi blocks traffic between
+the phone and the computer. The script uses the computer's LAN address for
 the server and for the bundle. The stack serves the local auth bypass on that network (the web dev
 server listens on `0.0.0.0:5173`), so anyone on the same network or tailnet can act as Dev User:
 that is what the ready block's warning says, so use a trusted network. `DEV_HOST` names another
@@ -230,8 +232,9 @@ The database is per checkout, inside the same `chipin-api-postgres` container. T
 uses `chipin`; a linked git worktree uses `chipin_<worktree directory name>`, lowercased with every
 character outside `[a-z0-9]` as `_`. The script creates and seeds that database on the first run
 there, and Redis stays shared. `DEV_DATABASE` overrides the name, for example `DEV_DATABASE=chipin`
-to work on the main checkout's data from a worktree. The ready block prints the name. To reseed one
-worktree's database:
+to work on the main checkout's data from a worktree. Worktree names that differ only in punctuation,
+or past 63 bytes, map to the same database; set `DEV_DATABASE` to keep them apart. The ready block
+prints the name. To reseed one worktree's database:
 
 ```bash
 DATABASE_URL='postgres://chipin:chipin@localhost:54329/<db>?sslmode=disable' make -C api seed-reset

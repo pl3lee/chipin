@@ -38,12 +38,17 @@ Each checkout gets its own database in the one `chipin-api-postgres` container o
 main checkout uses `chipin`; a linked git worktree, an Orca worktree included, uses
 `chipin_<worktree directory>` lowercased with every other character as `_`, created and seeded on
 the first run. So two worktrees keep their data apart with nothing to set. `DEV_DATABASE` overrides
-the name, and `DEV_DATABASE=chipin` reads the main checkout's data from a worktree. Redis is shared.
-`e2e/up.sh` is still the fully isolated stack, with its own containers.
+the name, and `DEV_DATABASE=chipin` reads the main checkout's data from a worktree. Worktree names
+that differ only in punctuation, or past 63 bytes, map to the same database, so set `DEV_DATABASE`
+to keep them apart. Redis is shared. `e2e/up.sh` is still the fully isolated stack, with its own
+containers.
 
 The script needs `docker`, `go`, `pnpm`, `node` and `curl`, and it checks the versions: Go at
 least the one in `api/go.mod`, Node 22.13 or newer, and the pnpm major version `package.json`
-pins. It stops with the fix. `mise install` installs the versions in `mise.toml`.
+pins. It stops with the fix when one is missing or does not match. `mise install` installs the
+versions in `mise.toml`, but not on your PATH: activate mise with `mise activate` or prefix
+commands with `mise exec --`, as in `mise exec -- pnpm dev:phone` (see the
+[mise docs](https://mise.jdx.dev/getting-started.html)).
 
 ## Wait until it is ready
 
