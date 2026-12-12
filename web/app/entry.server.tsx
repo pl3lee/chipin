@@ -104,6 +104,7 @@ export default function handleRequest(
           // reject and get logged in handleDocumentRequest.
           if (shellRendered) {
             console.error(error)
+            void captureServerError(error, request)
           }
         },
       }

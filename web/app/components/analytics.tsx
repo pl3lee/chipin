@@ -1,90 +1,234 @@
-import { useEffect } from "react"
-import { useRouteLoaderData } from "react-router"
-import type { AnalyticsTarget } from "~/lib/analytics"
+import type { Telemetry } from "@chipin/core/telemetry"
+import { useEffect, useLayoutEffect, useRef } from "react"
+import { useLocation, useRouteLoaderData } from "react-router"
+
+import {
+  canIdentify,
+  hasOpenModal,
+  REPLAY_CONSENT_EVENT,
+  readReplayConsent,
+  replayConsentKey,
+  replayEligibleForSurface,
+  sessionSample,
+} from "~/lib/replay-consent"
+import {
+  createStartOnce,
+  installClientErrorHandlers,
+  setCurrentTelemetry,
+} from "~/lib/telemetry-relay"
 import type { Route } from "../+types/root"
 
-// loadedAnalytics records that this tab imported the browser SDK, so a target
-// that later turns null can stop it without loading it for servers that never
-// had analytics on.
-let loadedAnalytics = false
+const useIsomorphicLayoutEffect =
+  typeof window === "undefined" ? useEffect : useLayoutEffect
 
-// AnalyticsBoot starts the browser SDK once a page has been rendered, and only
-// when the connected server announced a target. Both the SDK and its import are
-// browser-only, so the server render never loads it.
-export function AnalyticsBoot({
-  analytics,
-}: {
-  analytics: AnalyticsTarget | null
-}) {
-  useEffect(() => {
-    if (analytics === null) {
-      if (loadedAnalytics) {
-        void import("~/lib/analytics-browser").then((client) => {
-          client.startAnalytics(null)
-        })
-      }
-      return
-    }
-
-    let active = true
-
-    void import("~/lib/analytics-browser").then((client) => {
-      loadedAnalytics = true
-      if (active) {
-        client.startAnalytics(analytics)
-      }
-    })
-
-    return () => {
-      active = false
-    }
-  }, [analytics])
-
-  return null
-}
-
-// AnalyticsIdentify names the signed-in person to analytics and forgets them
-// when the shell goes away.
-export function AnalyticsIdentify({ personId }: { personId: string }) {
-  const analytics = useServerAnalytics()
-
-  useEffect(() => {
-    if (analytics === null) {
-      return
-    }
-
-    let active = true
-    let identified = false
-
-    void import("~/lib/analytics-browser").then((client) => {
-      if (active) {
-        client.identifyAnalytics(personId)
-        identified = true
-      }
-    })
-
-    return () => {
-      active = false
-      if (identified) {
-        void import("~/lib/analytics-browser").then((client) => {
-          client.resetAnalytics()
-        })
-      }
-    }
-  }, [analytics, personId])
-
-  return null
-}
-
-// useServerAnalytics is the target the root loader read from GET /v1/server.
-const useServerAnalytics = (): AnalyticsTarget | null =>
-  useRouteLoaderData<Route.ComponentProps["loaderData"]>("root")?.analytics ??
+let loadedClient = false
+let clientPromise: Promise<typeof import("~/lib/analytics-browser")> | null =
   null
 
-// forgetPersonAnalytics resets analytics before a full-page sign-out, which
-// unmounts nothing in time to run the identify effect's cleanup.
+const loadClient = () => {
+  clientPromise ??= import("~/lib/analytics-browser").then((client) => {
+    loadedClient = true
+    return client
+  })
+  return clientPromise
+}
+
+const needsPosthog = (telemetry: Telemetry | null): boolean =>
+  telemetry !== null &&
+  telemetry.provider === "posthog" &&
+  (telemetry.events || telemetry.errors)
+
+const needsReplay = (telemetry: Telemetry | null): boolean =>
+  telemetry !== null &&
+  telemetry.provider === "posthog" &&
+  telemetry.replay_rate > 0
+
+const localStorageOrNull = (): Storage | null => {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
+const sessionStorageOrNull = (): Storage | null => {
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
+export function AnalyticsBoot({ telemetry }: { telemetry: Telemetry | null }) {
+  const latest = useRef(JSON.stringify(telemetry))
+  useEffect(() => {
+    const wanted = JSON.stringify(telemetry)
+    latest.current = wanted
+    setCurrentTelemetry(telemetry)
+    if (telemetry !== null) {
+      installClientErrorHandlers()
+    }
+    if (needsPosthog(telemetry)) {
+      void loadClient().then((client) => {
+        if (latest.current === wanted) {
+          client.startBrowserTelemetry(telemetry)
+        }
+      })
+      return
+    }
+    if (
+      loadedClient &&
+      (telemetry === null || telemetry.provider !== "posthog")
+    ) {
+      void loadClient().then((client) => {
+        if (latest.current === wanted) {
+          client.startBrowserTelemetry(telemetry)
+        }
+      })
+    }
+    // A replay-only config is owned by AnalyticsIdentify: boot must never
+    // stop an eligible replay-only client it may have just started.
+  }, [telemetry])
+  return null
+}
+
+// AnalyticsIdentify names the signed-in person, and runs masked session
+// replay only on safe surfaces while consent, sampling and this person allow.
+export function AnalyticsIdentify({ personId }: { personId: string }) {
+  const telemetry = useServerTelemetry()
+  const location = useLocation()
+  const pathname = location.pathname
+  const search = location.search
+  const hash = location.hash
+  const identifyOnceRef = useRef(createStartOnce())
+  const lastEligibleRef = useRef<boolean | null>(null)
+
+  useEffect(() => {
+    if (!needsPosthog(telemetry) || telemetry === null) {
+      return
+    }
+    let active = true
+    let identified = false
+    const maybeIdentify = () => {
+      if (!active) {
+        return
+      }
+      const key = replayConsentKey(
+        window.location.origin,
+        telemetry.posthog_host,
+        telemetry.posthog_token,
+        personId
+      )
+      const consented = readReplayConsent(localStorageOrNull(), key)
+      if (!canIdentify(telemetry, consented)) {
+        return
+      }
+      void loadClient().then((client) => {
+        if (active) {
+          client.identifyBrowserTelemetry(personId)
+          identified = true
+        }
+      })
+    }
+    maybeIdentify()
+    window.addEventListener(REPLAY_CONSENT_EVENT, maybeIdentify)
+    return () => {
+      active = false
+      window.removeEventListener(REPLAY_CONSENT_EVENT, maybeIdentify)
+      if (identified) {
+        void loadClient().then((client) => {
+          client.resetBrowserTelemetry()
+        })
+      }
+    }
+  }, [personId, telemetry])
+
+  useIsomorphicLayoutEffect(() => {
+    if (!needsReplay(telemetry) || telemetry === null) {
+      return
+    }
+    let active = true
+    const evaluate = () => {
+      if (!active) {
+        return
+      }
+      const key = replayConsentKey(
+        window.location.origin,
+        telemetry.posthog_host,
+        telemetry.posthog_token,
+        personId
+      )
+      const eligible = replayEligibleForSurface(telemetry, {
+        consented: readReplayConsent(localStorageOrNull(), key),
+        hasModal: hasOpenModal(document),
+        hash,
+        pathname,
+        sample: sessionSample(sessionStorageOrNull()),
+        search,
+        signedIn: personId !== "",
+      })
+      if (lastEligibleRef.current === eligible) {
+        return
+      }
+      lastEligibleRef.current = eligible
+      if (!eligible) {
+        identifyOnceRef.current.reset()
+        if (!loadedClient) {
+          return
+        }
+      }
+      void loadClient().then((client) => {
+        if (active) {
+          if (eligible && identifyOnceRef.current()) {
+            client.setSessionReplayForConfig(telemetry, true)
+            client.identifyBrowserTelemetry(personId)
+          } else {
+            client.setSessionReplayForConfig(telemetry, eligible)
+          }
+        }
+      })
+    }
+    evaluate()
+    const onConsent = () => evaluate()
+    window.addEventListener(REPLAY_CONSENT_EVENT, onConsent)
+    window.addEventListener("storage", onConsent)
+    let lastModal = hasOpenModal(document)
+    const observer = new MutationObserver(() => {
+      const modal = hasOpenModal(document)
+      if (modal !== lastModal) {
+        lastModal = modal
+        lastEligibleRef.current = null
+        evaluate()
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => {
+      active = false
+      lastEligibleRef.current = null
+      identifyOnceRef.current.reset()
+      window.removeEventListener(REPLAY_CONSENT_EVENT, onConsent)
+      window.removeEventListener("storage", onConsent)
+      observer.disconnect()
+      if (loadedClient) {
+        void loadClient().then((client) => {
+          client.setSessionReplayForConfig(telemetry, false)
+        })
+      }
+    }
+  }, [hash, pathname, personId, search, telemetry])
+
+  return null
+}
+
+const useServerTelemetry = (): Telemetry | null =>
+  useRouteLoaderData<Route.ComponentProps["loaderData"]>("root")?.telemetry ??
+  null
+
 export const forgetPersonAnalytics = (): void => {
-  void import("~/lib/analytics-browser").then((client) => {
-    client.resetAnalytics()
+  if (!loadedClient) {
+    return
+  }
+  void loadClient().then((client) => {
+    client.resetBrowserTelemetry()
   })
 }

@@ -11,14 +11,17 @@ import { ProfileTab } from "~/features/settings/profile-tab"
 import { RecurringTab } from "~/features/settings/recurring-tab"
 import { SignInMethodsSection } from "~/features/settings/sign-in-methods-section"
 import { requireUser } from "~/lib/auth.server"
+import { readServerInfo } from "~/lib/server-info.server"
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { headers, user } = await requireUser(request)
+  const { telemetry } = await readServerInfo()
 
   return data(
     {
       me: user,
       origin: new URL(request.url).origin,
+      telemetry,
     },
     { headers }
   )
@@ -39,7 +42,7 @@ const parseTab = (value: string | null): SettingsTab => {
 }
 
 export default function SettingsRoute() {
-  const { me, origin } = useLoaderData<typeof loader>()
+  const { me, origin, telemetry } = useLoaderData<typeof loader>()
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = parseTab(searchParams.get("tab"))
 
@@ -81,7 +84,7 @@ export default function SettingsRoute() {
           </TabsTrigger>
         </TabsList>
         <TabsContent className="mt-6 min-w-0" value="profile">
-          <ProfileTab me={me} />
+          <ProfileTab me={me} telemetry={telemetry} />
           <SignInMethodsSection />
         </TabsContent>
         <TabsContent className="mt-6" value="agents">

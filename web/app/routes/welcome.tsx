@@ -22,6 +22,7 @@ import {
   welcomeStep,
 } from "~/features/onboarding/welcome"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
+import { reportServerProductEvent } from "~/lib/analytics.server"
 import { completeOnboarding } from "~/lib/api.server"
 import { isErrorModel } from "~/lib/api-response"
 import { getOptionalUser, welcomeSkippedFor } from "~/lib/auth.server"
@@ -88,6 +89,7 @@ const finishFlow = async (request: Request) => {
 
   if (result.ok) {
     headers.append("Set-Cookie", await clearWelcomeSkipped())
+    await reportServerProductEvent(request, "onboarding_completed")
     return headers
   }
 

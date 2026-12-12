@@ -1,23 +1,53 @@
+import type { Telemetry } from "@chipin/core/telemetry"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const instance = vi.hoisted(() => ({
+  captureException: vi.fn(),
   identify: vi.fn(),
   reset: vi.fn(),
+  sessionRecordingStarted: vi.fn(() => false),
   shutdown: vi.fn(),
+  startSessionRecording: vi.fn(),
+  stopSessionRecording: vi.fn(),
 }))
 const sdk = vi.hoisted(() => ({ init: vi.fn() }))
 
-vi.mock("posthog-js", () => ({ default: sdk }))
+vi.mock("posthog-js/full/no-external", () => ({ default: sdk }))
+vi.mock("./telemetry-relay", () => ({
+  sendTelemetryReport: vi.fn(async () => true),
+  setExceptionSink: vi.fn(),
+}))
 
 const loadClient = async () => {
   vi.resetModules()
   return import("./analytics-browser")
 }
 
-const target = {
-  posthogHost: "https://us.i.posthog.com",
-  posthogToken: "phc_example",
-}
+const config = (overrides: Partial<Telemetry> = {}): Telemetry => ({
+  environment: "production",
+  errors: true,
+  events: true,
+  logs: false,
+  posthog_host: "https://eu.posthog.example",
+  posthog_token: "phc_example",
+  provider: "posthog",
+  release: "abc123",
+  replay_rate: 0,
+  ...overrides,
+})
+
+const otlp = (overrides: Partial<Telemetry> = {}): Telemetry => ({
+  environment: "production",
+  errors: true,
+  events: true,
+  logs: false,
+  posthog_host: "",
+  posthog_token: "",
+  provider: "otlp",
+  release: "abc123",
+  replay_rate: 0,
+  ...overrides,
+})
 
 beforeEach(() => {
   sdk.init.mockReset()
@@ -25,33 +55,44 @@ beforeEach(() => {
   instance.identify.mockClear()
   instance.reset.mockClear()
   instance.shutdown.mockClear()
+  instance.captureException.mockClear()
+  instance.startSessionRecording.mockClear()
+  instance.stopSessionRecording.mockClear()
+  instance.sessionRecordingStarted.mockReturnValue(false)
 })
 
-describe("startAnalytics", () => {
-  it("starts nothing when the server announces no analytics", async () => {
+describe("startBrowserTelemetry", () => {
+  it("starts nothing when disabled, OTLP, or both gates are off", async () => {
     const client = await loadClient()
-
-    client.startAnalytics(null)
-
+    client.startBrowserTelemetry(null)
+    client.startBrowserTelemetry(otlp())
+    client.startBrowserTelemetry(config({ errors: false, events: false }))
+    client.startBrowserTelemetry(
+      config({ errors: false, events: false, replay_rate: 0.5 })
+    )
     expect(sdk.init).not.toHaveBeenCalled()
-    client.identifyAnalytics("019d37b7-0001-7aaa-8aaa-000000000001")
-    client.resetAnalytics()
-    expect(instance.identify).not.toHaveBeenCalled()
-    expect(instance.reset).not.toHaveBeenCalled()
   })
 
-  it("starts PostHog with events, identify and exceptions only", async () => {
+  it("honours the events and errors gates independently", async () => {
     const client = await loadClient()
+    client.startBrowserTelemetry(config({ errors: false }))
+    let options = sdk.init.mock.calls[0]?.[1] as Record<string, unknown>
+    expect(options.capture_exceptions).toBe(false)
+    client.startBrowserTelemetry(config({ events: false, errors: true }))
+    options = sdk.init.mock.calls.at(-1)?.[1] as Record<string, unknown>
+    expect(options.capture_exceptions).toBe(false)
+  })
 
-    client.startAnalytics(target)
-
+  it("starts PostHog locked down, recorder bundled, recording off", async () => {
+    const client = await loadClient()
+    client.startBrowserTelemetry(config())
     expect(sdk.init).toHaveBeenCalledWith(
       "phc_example",
       expect.objectContaining({
-        api_host: "https://us.i.posthog.com",
+        api_host: "https://eu.posthog.example",
         autocapture: false,
         capture_dead_clicks: false,
-        capture_exceptions: true,
+        capture_exceptions: false,
         capture_pageleave: false,
         capture_pageview: false,
         capture_performance: false,
@@ -61,64 +102,200 @@ describe("startAnalytics", () => {
         disable_session_recording: true,
         disable_surveys: true,
         enable_heatmaps: false,
+        enable_recording_console_log: false,
         mask_all_element_attributes: true,
         mask_all_text: true,
         person_profiles: "identified_only",
+        save_campaign_params: false,
+        save_referrer: false,
+        session_recording: expect.objectContaining({
+          maskAllInputs: true,
+          recordBody: false,
+          recordHeaders: false,
+        }),
       }),
-      "chipin_1"
+      expect.any(String)
     )
-    client.identifyAnalytics("019d37b7-0001-7aaa-8aaa-000000000001")
+    const options = sdk.init.mock.calls[0]?.[1] as {
+      session_recording?: Record<string, unknown>
+    }
+    expect(options.session_recording?.captureCanvas).toEqual({
+      recordCanvas: false,
+    })
+    client.identifyBrowserTelemetry("019d37b7-0001-7aaa-8aaa-000000000001")
     expect(instance.identify).toHaveBeenCalledWith(
       "019d37b7-0001-7aaa-8aaa-000000000001"
     )
   })
 
-  it("removes the page address and search terms from every report", async () => {
+  it("deep-scrubs nested exception fields in before_send", async () => {
     const client = await loadClient()
-    client.startAnalytics(target)
-    const config = sdk.init.mock.calls[0]?.[1] as {
-      before_send: (event: {
-        event: string
-        properties?: Record<string, unknown>
-      }) => { properties?: Record<string, unknown> }
+    client.startBrowserTelemetry(config())
+    const options = sdk.init.mock.calls[0]?.[1] as {
+      before_send: (event: never) => { properties?: Record<string, unknown> }
     }
     const event = {
       event: "$exception",
       properties: {
-        $current_url: "https://app.example/claim?claim_attempt_token=secret",
-        $exception_level: "error",
-        $referrer: "https://app.example/search?q=alice",
+        $current_url: "https://app.example/join/x?token=sekret",
+        $exception_message: "boom https://app.example/?token=sekret",
+        $exception_stacktrace: {
+          frames: [
+            {
+              filename: "https://x.example/app.js?token=sekret",
+              function: "go",
+            },
+          ],
+        },
+        $exception_type: "TypeError",
+        $pathname: "/join/0d1f2e3c",
+        nested_secret: "sekret",
+        token: "phc_wrong",
       },
     }
-
-    const redacted = config.before_send(event)
-
-    expect(redacted.properties).toEqual({ $exception_level: "error" })
+    const out = options.before_send(event as never)
+    const text = JSON.stringify(out)
+    expect(text).not.toContain("sekret")
+    expect(text).not.toContain("https://")
+    expect(out.properties?.$exception_type).toBe("TypeError")
+    expect(out.properties?.application).toBe("chipin")
+    expect(out.properties?.token).toBe("phc_example")
   })
 
-  it("stops the client when the server turns analytics off", async () => {
+  it("keeps array snapshot data only on $snapshot and redacts its metadata", async () => {
     const client = await loadClient()
-    client.startAnalytics(target)
-
-    client.startAnalytics(null)
-
-    expect(instance.reset).toHaveBeenCalled()
-    expect(instance.shutdown).toHaveBeenCalled()
-    client.identifyAnalytics("019d37b7-0001-7aaa-8aaa-000000000001")
-    expect(instance.identify).not.toHaveBeenCalled()
-  })
-
-  it("replaces the client when the server names another project", async () => {
-    const client = await loadClient()
-    client.startAnalytics(target)
-
-    client.startAnalytics({
-      posthogHost: "https://us.i.posthog.com",
-      posthogToken: "phc_other",
+    client.startBrowserTelemetry(config())
+    const options = sdk.init.mock.calls[0]?.[1] as {
+      before_send: (
+        event: never
+      ) => { event: string; properties?: Record<string, unknown> } | null
+      get_current_url: () => string
+    }
+    expect(options.get_current_url()).toBe("https://chipin.invalid/redacted")
+    const snapshot = options.before_send({
+      event: "$snapshot",
+      properties: {
+        $snapshot_data: [
+          {
+            data: { href: "https://x/?token=sekret", title: "canary-title" },
+            type: 4,
+          },
+          { type: 2 },
+        ],
+      },
+    } as never)
+    const data = snapshot?.properties?.$snapshot_data as Array<
+      Record<string, unknown>
+    >
+    expect(Array.isArray(data)).toBe(true)
+    expect(data?.[0]?.data).toEqual({
+      href: "https://chipin.invalid/redacted",
+      title: "redacted",
     })
+    expect(snapshot?.properties?.token).toBe("phc_example")
+    const other = options.before_send({
+      event: "$exception",
+      properties: { $snapshot_data: [1, 2] },
+    } as never)
+    expect(other?.properties?.$snapshot_data).toBeUndefined()
+    expect(
+      options.before_send({
+        event: "$snapshot",
+        properties: { $snapshot_data: { nope: true } },
+      } as never)
+    ).toBeNull()
+    const recording = options as unknown as {
+      session_recording?: {
+        maskCapturedNetworkRequestFn?: (
+          data: Record<string, unknown>
+        ) => unknown
+      }
+    }
+    const initOptions = sdk.init.mock.calls[0]?.[1] as {
+      session_recording?: {
+        maskCapturedNetworkRequestFn?: (
+          data: Record<string, unknown>
+        ) => unknown
+      }
+    }
+    void recording
+    const maskFn = initOptions.session_recording?.maskCapturedNetworkRequestFn
+    expect(maskFn?.({ name: "https://x.example/join/secret" })).toEqual({
+      name: "https://chipin.invalid/redacted",
+    })
+    expect(
+      maskFn?.({ method: "GET", name: "https://x.example/v1/me", status: 200 })
+    ).toBeNull()
+  })
 
+  it("stops and discards the client on a server change", async () => {
+    const client = await loadClient()
+    client.startBrowserTelemetry(config())
+    client.startBrowserTelemetry(config({ posthog_token: "phc_other" }))
     expect(instance.shutdown).toHaveBeenCalled()
     expect(sdk.init).toHaveBeenCalledTimes(2)
-    expect(sdk.init.mock.calls[1]?.[0]).toBe("phc_other")
+    client.startBrowserTelemetry(null)
+    client.identifyBrowserTelemetry("019d37b7-0001-7aaa-8aaa-000000000001")
+    expect(instance.identify).not.toHaveBeenCalled()
+  })
+})
+
+describe("captureBrowserError", () => {
+  it("sends a sanitized exception to PostHog without message or urls", async () => {
+    const client = await loadClient()
+    client.startBrowserTelemetry(config())
+    const error = new TypeError("boom https://app.example/?token=sekret")
+    error.stack =
+      "TypeError: boom\n at go (https://x.example/app.js?token=sekret:1:1)"
+    client.captureBrowserError(error)
+    expect(instance.captureException).toHaveBeenCalledTimes(1)
+    const [sent, props] = instance.captureException.mock.calls[0] as [
+      Error,
+      Record<string, unknown>,
+    ]
+    expect(sent.name).toBe("TypeError")
+    expect(sent.message).toBe("TypeError")
+    expect(JSON.stringify(sent.stack)).not.toContain("sekret")
+    expect(props).toMatchObject({
+      application: "chipin",
+      environment: "production",
+      platform: "web",
+      release: "abc123",
+    })
+  })
+
+  it("does nothing when errors are off", async () => {
+    const client = await loadClient()
+    client.startBrowserTelemetry(config({ errors: false }))
+    client.captureBrowserError(new Error("boom"))
+    expect(instance.captureException).not.toHaveBeenCalled()
+  })
+})
+
+describe("setSessionReplay", () => {
+  it("starts and stops recording only on a started client", async () => {
+    const client = await loadClient()
+    client.setSessionReplay(true)
+    expect(instance.startSessionRecording).not.toHaveBeenCalled()
+    client.startBrowserTelemetry(config({ replay_rate: 0.5 }))
+    client.setSessionReplay(true)
+    expect(instance.startSessionRecording).toHaveBeenCalled()
+    client.setSessionReplay(false)
+    expect(instance.stopSessionRecording).toHaveBeenCalled()
+  })
+
+  it("starts a replay-only client only when asked, and stops it on revoke", async () => {
+    const client = await loadClient()
+    const replayOnly = config({
+      errors: false,
+      events: false,
+      replay_rate: 0.5,
+    })
+    client.setSessionReplayForConfig(replayOnly, true)
+    expect(sdk.init).toHaveBeenCalledTimes(1)
+    expect(instance.startSessionRecording).toHaveBeenCalled()
+    client.setSessionReplayForConfig(replayOnly, false)
+    expect(instance.stopSessionRecording).toHaveBeenCalled()
+    expect(instance.shutdown).toHaveBeenCalled()
   })
 })

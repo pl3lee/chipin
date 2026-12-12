@@ -8,6 +8,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { AboutSection } from "@/components/settings/about-section"
+import { ReplaySection } from "@/components/settings/replay-section"
 import {
   SettingsGroup,
   SettingsRow,
@@ -149,6 +150,8 @@ export default function SettingsScreen() {
           onPress={confirmChangeServer}
         />
       </SettingsGroup>
+
+      <ReplaySection personId={me?.id ?? null} />
 
       <AboutSection />
 

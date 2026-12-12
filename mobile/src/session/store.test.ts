@@ -26,12 +26,23 @@ const loadStore = async () => {
 }
 
 const origin = "http://10.0.2.2:8080"
-const discovery = {
-  analytics: { host: "https://us.i.posthog.com", token: "phc_example" },
+const telemetry = {
+  environment: "production",
+  errors: true,
+  events: true,
+  logs: true,
+  posthog_host: "https://us.i.posthog.com",
+  posthog_token: "phc_example",
+  provider: "posthog" as const,
+  release: "abc123",
+  replay_rate: 0,
+}
+const discovery: Discovery = {
   authProviders: ["google"],
-  service: "chipin" as const,
-  signIn: "google" as const,
-  signup: "open" as const,
+  service: "chipin",
+  signIn: "google",
+  signup: "open",
+  telemetry,
 }
 
 beforeEach(() => {
@@ -39,8 +50,8 @@ beforeEach(() => {
   discoverServer.mockReset()
 })
 
-describe("hydrateSession", () => {
-  it("starts reporting on an upgrade when the launch already had a session", async () => {
+describe("hydrateSession telemetry", () => {
+  it("starts from fresh discovery and stores no telemetry destination", async () => {
     secure.set("chipin.origin", origin)
     secure.set("chipin.sessionToken", "session-token")
     discoverServer.mockResolvedValue(discovery)
@@ -48,30 +59,46 @@ describe("hydrateSession", () => {
 
     await store.hydrateSession()
 
-    expect(store.getSession().analytics).toEqual(discovery.analytics)
-    expect(secure.get("chipin.analytics")).toBe(
-      JSON.stringify(discovery.analytics)
-    )
+    expect(store.getSession().telemetry).toEqual(telemetry)
+    expect(secure.has("chipin.analytics")).toBe(false)
+    expect(secure.has("chipin.telemetry")).toBe(false)
   })
 
-  it("stops reporting when the server turned PostHog off", async () => {
+  it("clears a legacy persisted target and stays off when the server turns telemetry off", async () => {
     secure.set("chipin.origin", origin)
     secure.set("chipin.sessionToken", "session-token")
     secure.set(
       "chipin.analytics",
       JSON.stringify({ host: "https://us.i.posthog.com", token: "phc_old" })
     )
-    discoverServer.mockResolvedValue({ ...discovery, analytics: null })
+    discoverServer.mockResolvedValue({ ...discovery, telemetry: null })
     const store = await loadStore()
 
     await store.hydrateSession()
 
     expect(store.getSession().phase).toBe("ready")
-    expect(store.getSession().analytics).toBeNull()
+    expect(store.getSession().telemetry).toBeNull()
     expect(secure.has("chipin.analytics")).toBe(false)
   })
 
-  it("keeps the new server's target when the old server answers late", async () => {
+  it("fails closed when fresh discovery cannot be reached", async () => {
+    secure.set("chipin.origin", origin)
+    secure.set("chipin.sessionToken", "session-token")
+    secure.set(
+      "chipin.analytics",
+      JSON.stringify({ host: "https://us.i.posthog.com", token: "phc_old" })
+    )
+    discoverServer.mockRejectedValue(new Error("offline"))
+    const store = await loadStore()
+
+    await store.hydrateSession()
+
+    expect(store.getSession().phase).toBe("ready")
+    expect(store.getSession().telemetry).toBeNull()
+    expect(secure.has("chipin.analytics")).toBe(false)
+  })
+
+  it("keeps the new server's telemetry when the old server answers late", async () => {
     secure.set("chipin.origin", origin)
     secure.set("chipin.sessionToken", "session-token")
     let answer = (_value: Discovery) => {}
@@ -80,10 +107,7 @@ describe("hydrateSession", () => {
       answering = resolve
     })
     const store = await loadStore()
-    const next = {
-      host: "https://eu.i.posthog.com",
-      token: "phc_next",
-    }
+    const next = { ...telemetry, posthog_host: "https://eu.i.posthog.com" }
     discoverServer.mockImplementation(() => {
       answering()
       return new Promise<Discovery>((resolve) => {
@@ -95,13 +119,35 @@ describe("hydrateSession", () => {
     await reading
     await store.adoptServer(
       "http://10.0.2.2:9090",
-      { ...discovery, analytics: next },
+      { ...discovery, telemetry: next },
       "next-token"
     )
     answer(discovery)
     await hydrating
 
-    expect(store.getSession().analytics).toEqual(next)
-    expect(JSON.parse(secure.get("chipin.analytics") ?? "null")).toEqual(next)
+    expect(store.getSession().telemetry).toEqual(next)
+    expect(secure.has("chipin.analytics")).toBe(false)
+    expect(secure.has("chipin.telemetry")).toBe(false)
+  })
+})
+
+describe("server adoption hook", () => {
+  it("runs the registered hook before the adoption lands", async () => {
+    const store = await loadStore()
+    await store.adoptServer(origin, discovery, "session-token")
+    const seen: Array<string | null> = []
+    store.setBeforeServerAdopt(() => {
+      seen.push(store.getSession().origin)
+    })
+
+    await store.adoptServer(
+      "https://other.example.com",
+      discovery,
+      "next-token"
+    )
+
+    expect(seen).toEqual([origin])
+    expect(store.getSession().origin).toBe("https://other.example.com")
+    store.setBeforeServerAdopt(null)
   })
 })

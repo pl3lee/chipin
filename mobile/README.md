@@ -117,6 +117,11 @@ deliberate exceptions:
 - **Public deletion request page** — web only. The store listing links to a URL
   (`https://getchipin.app/delete-account`), and a page that deletes an account needs the session
   the app itself holds. The app has the delete flow natively under Settings.
+- **Session replay recorder** — mobile only, and only in built apps. Replay uses the native
+  `@posthog/react-native-plugin` module through the SDK's manual start/stop APIs;
+  Expo Go has no such module and records nothing, and the web app replays through its own
+  browser recorder instead. Source map uploads are likewise mobile-build-only and opt-in
+  (see "Source map uploads" below); no build embeds a telemetry destination.
 - **iOS end-to-end runs** — a native Release build on macOS 26 with Xcode 26.4.1, the
   toolchain Expo builds SDK 58 with. Xcode 26 rejects `expo-modules-jsi`'s Swift 6
   code ("sending 'slot' risks causing data races"), so `patches/` carries Expo's own
@@ -731,17 +736,77 @@ Nothing below belongs in this repository: no credential is committed, in
 With all of that in place, a release is a tag: bump `version` in
 `mobile/package.json` on `main`, then `git tag mobile-v<version>` and push it.
 
-## Analytics and crash reports
+## Telemetry, diagnostics and crash reports
 
-PostHog error tracking and the four product events (`signed_up`, `group_created`,
-`expense_added`, `settle_up_recorded`) are on only when the server the app is connected to
-announces a PostHog project in `/auth/mobile/discovery` (`analytics`); a self-hosted server
-that announces nothing starts nothing. `src/analytics/client.ts` builds the SDK with
-`posthog-react-native`, unhandled JS errors and promise rejections on, session replay off and the
-provider's touch autocapture left off; `src/analytics/analytics.tsx` starts it from the stored
-session, identifies by the internal user id only and resets on sign-out. The target is stored with
-the session in SecureStore, so a launch without the network still starts from the last answer.
-Nothing carries a name, an email address, an amount, a note or a receipt.
+The connected server controls telemetry through the `telemetry` object in
+`/auth/mobile/discovery`; see [`../docs/TELEMETRY.md`](../docs/TELEMETRY.md). A server that
+announces nothing (or reports `off`) starts nothing, and a self-hosted server's answer is the
+only destination this app ever reports to: there is no project key, fallback host or stored
+target in the app. Older builds stored a PostHog target in SecureStore; current builds delete
+that legacy record on launch and never store a destination, so telemetry starts only from
+fresh discovery and fails closed when discovery cannot be reached.
+
+`src/telemetry/` holds the integration:
+
+- `report.ts` posts operational diagnostics and product events to the active server's own
+  `POST /v1/telemetry` with the captured session token (direct fetch, never through the API
+  mutator, never retried). Slow requests (at least 1000 ms), failures, auth failures and
+  receipt-upload failures are classified by `diagnosticEvents` in `@chipin/core/telemetry`;
+  a report whose server changed while its request was in flight is dropped. Transport failure
+  is swallowed so it can never break the app. First Run completion
+  (`onboarding_completed`) and settle-up starts (`settle_up_started`) are reported exactly
+  once per scope.
+- `client.ts` creates a `posthog-react-native` client only for a PostHog provider, in memory
+  (`persistence: "memory"`) so no queue or identity survives a server switch, with every SDK
+  automatic capture off (lifecycle, touch, console, native crashes, geoip). One app-level
+  handler pair reports unhandled JS errors and promise rejections through
+  `sanitize.ts`: only a stable error class and stack frames reduced to function name, file
+  basename and position, plus the server's release and environment. Messages, URLs, tokens and
+  custom fields never cross. For an OTLP provider, exceptions go through the relay as
+  `unexpected_error` instead. Teardown is synchronous in `session/lifecycle.ts`, before any
+  server change, sign-out or account deletion proceeds.
+- Masked session replay (`replay.ts`, `consent.ts`) uses
+  `@posthog/react-native-plugin` (3.x, the SDK's preferred plugin; the deprecated
+  `posthog-react-native-session-replay` package is gone) through the SDK's manual
+  `startSessionRecording()` / `stopSessionRecording()` APIs, never `enableSessionReplay`.
+  It records only while signed in, only on the home and main Settings tabs, never while a
+  modal sheet is mounted, and only with explicit consent scoped to (server, person, device,
+  destination host and project token) — consent resets whenever the destination changes.
+  Slow stored reads can never undo a newer choice, and consent writes persist in order.
+  Plus the server's sample drawn once per session. The SDK config masks all text inputs,
+  images and sandboxed views, and captures no touches, console output or network telemetry.
+  The installed plugin's Android and iOS code both read `captureTouches` from that config, so
+  no touch coordinates are recorded. Builds without the native replay module (Expo Go)
+  record nothing and start cleanly: the plugin's TurboModule lookup is lazy and the SDK
+  catches its absence. Verified against posthog-react-native 4.90.1: its native recorder
+  is a process singleton whose owner the SDK clears only on shutdown (which drains queues
+  this app discards instead). The app therefore fails closed: the first project to record in a launch owns the
+  recorder for that launch, a second server never starts recording until the app restarts,
+  and a replay-only server creates no SDK and identifies nobody until consent and sampling
+  allow recording. Settings shows the
+  **Share masked session replays** switch only when the server advertises a replay rate; it
+  names the destination host, the masked surfaces, the sample and how to revoke.
+
+Nothing carries a name, an email address, an amount, a note, a receipt or a path. Native
+crash collection is off: the native SDKs persist their own queues, which cannot be discarded
+synchronously on a server switch from JS, so isolation cannot be proved there.
+
+### Source map uploads (opt-in, operator-run)
+
+Default builds upload nothing. A release build uploads Hermes source maps only when the
+build environment sets `CHIPIN_UPLOAD_SOURCEMAPS=true`, which adds the installed
+`posthog-react-native/expo` plugin in `app.config.ts` with `uploadNativeSymbols: false`.
+The plugin carries no host, project or credential values. The operator supplies them on the
+builder, for example as EAS environment variables or a dotenv file named by
+`CHIPIN_POSTHOG_DOTENV_FILE` (a path only, relative to the project root):
+
+- `HOG_PERSONAL_API_KEY`, `HOG_PROJECT_ID` and `HOG_HOST` (or the `POSTHOG_CLI_*`
+  equivalents the CLI reads), pointing at the operator's own PostHog-compatible host.
+- `posthog-cli` (0.16 or newer; `hog` is used when installed) on the builder's `PATH`,
+  authenticated for that project. The release maps bind through the SDK's app version and
+  namespace, so keep the build's version ahead of any earlier upload.
+
+Without the opt-in the plugin is absent and EAS builds neither upload maps nor need the CLI.
 
 ## API client
 
@@ -848,7 +913,7 @@ from the screen's view controller while it already presents the sheet.
 
 ```
 src/app/                 Expo Router screens (connect, tabs, group, expense, settings)
-src/analytics/           PostHog client, session start and identify
+src/telemetry/           discovery-driven telemetry: relay, SDK client, replay consent
 src/api/                 custom fetch, query client, API errors
 src/components/          shared UI: text, money, buttons, fields, avatars, lists
 src/generated/api/       Orval client (generated); types in `@chipin/core/generated/model`

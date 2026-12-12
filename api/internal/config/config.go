@@ -2,6 +2,8 @@ package config
 
 import (
 	"fmt"
+	"math"
+	"net"
 	"net/mail"
 	"net/url"
 	"os"
@@ -42,10 +44,19 @@ type Config struct {
 	E2EAuthSecret             string
 	LocalAuthBypass           bool
 	OtelEnabled               bool
-	// PostHogProjectToken turns product analytics and error tracking on. Empty
-	// means off: nothing is sent and /v1/server announces no analytics.
+	// PostHogProjectToken is the public PostHog ingest key. It is announced
+	// only when TelemetryProvider is posthog and a gate that needs it is on.
 	PostHogProjectToken string
 	PostHogHost         string
+	// Telemetry fields are resolved by Load: provider is off, posthog or otlp,
+	// and the gates already fold in the provider, so readers check them as-is.
+	TelemetryProvider    string
+	TelemetryEvents      bool
+	TelemetryErrors      bool
+	TelemetryLogs        bool
+	TelemetryReplayRate  float64
+	TelemetryEnvironment string
+	TelemetryRelease     string
 	// PushNotifications turns the dispatcher on; PUSH_NOTIFICATIONS=off leaves
 	// the pending rows to be skipped as stale.
 	PushNotifications         bool
@@ -128,6 +139,11 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	telemetry, err := parseTelemetry(getEnv("POSTHOG_PROJECT_TOKEN", ""), getEnv("POSTHOG_HOST", defaultPostHogHost))
+	if err != nil {
+		return Config{}, err
+	}
+
 	postgresDSN := getEnv("DATABASE_URL", "")
 	if postgresDSN == "" {
 		postgresDSN = fmt.Sprintf(
@@ -171,8 +187,15 @@ func Load() (Config, error) {
 		E2EAuthSecret:             getEnv("E2E_AUTH_SECRET", ""),
 		LocalAuthBypass:           localAuthBypass,
 		OtelEnabled:               otelEnabled,
-		PostHogProjectToken:       getEnv("POSTHOG_PROJECT_TOKEN", ""),
+		PostHogProjectToken:       strings.TrimSpace(getEnv("POSTHOG_PROJECT_TOKEN", "")),
 		PostHogHost:               getEnv("POSTHOG_HOST", defaultPostHogHost),
+		TelemetryProvider:         telemetry.provider,
+		TelemetryEvents:           telemetry.events,
+		TelemetryErrors:           telemetry.errors,
+		TelemetryLogs:             telemetry.logs,
+		TelemetryReplayRate:       telemetry.replayRate,
+		TelemetryEnvironment:      telemetry.environment,
+		TelemetryRelease:          telemetry.release,
 		PushNotifications:         pushNotifications,
 		ExpoPushURL:               getEnv("EXPO_PUSH_URL", ""),
 		ExpoAccessToken:           getEnv("EXPO_ACCESS_TOKEN", ""),
@@ -252,11 +275,183 @@ func parseSwitch(key string, raw string) (bool, error) {
 	}
 }
 
-// AnalyticsConfigured reports whether this server sends product analytics and
-// error reports. The project token is the one switch: without it every client
-// is told analytics is off and the API records nothing.
+// AnalyticsConfigured reports whether events or errors are active. Load
+// resolves both gates against the provider, so this reads them as-is.
 func (c Config) AnalyticsConfigured() bool {
-	return strings.TrimSpace(c.PostHogProjectToken) != ""
+	return c.TelemetryEvents || c.TelemetryErrors
+}
+
+type telemetrySettings struct {
+	provider    string
+	events      bool
+	errors      bool
+	logs        bool
+	replayRate  float64
+	environment string
+	release     string
+}
+
+// parseTelemetry resolves the telemetry settings. The provider defaults to
+// PostHog when a project token is set and to off otherwise; both gates fold
+// the provider in, and the replay rate is PostHog only.
+func parseTelemetry(postHogToken string, postHogHost string) (telemetrySettings, error) {
+	provider := strings.ToLower(strings.TrimSpace(getEnv("TELEMETRY_PROVIDER", "")))
+	switch provider {
+	case "":
+		if strings.TrimSpace(postHogToken) != "" {
+			provider = "posthog"
+		} else {
+			provider = "off"
+		}
+	case "off", "posthog", "otlp":
+	default:
+		return telemetrySettings{}, fmt.Errorf("TELEMETRY_PROVIDER must be off, posthog or otlp")
+	}
+
+	events, err := parseSwitch("TELEMETRY_EVENTS", getEnv("TELEMETRY_EVENTS", "true"))
+	if err != nil {
+		return telemetrySettings{}, err
+	}
+	errorsEnabled, err := parseSwitch("TELEMETRY_ERRORS", getEnv("TELEMETRY_ERRORS", "true"))
+	if err != nil {
+		return telemetrySettings{}, err
+	}
+	logs, err := parseSwitch("TELEMETRY_LOGS", getEnv("TELEMETRY_LOGS", "false"))
+	if err != nil {
+		return telemetrySettings{}, err
+	}
+
+	replayRate, err := strconv.ParseFloat(getEnv("TELEMETRY_REPLAY_RATE", "0"), 64)
+	if err != nil {
+		return telemetrySettings{}, fmt.Errorf("parse TELEMETRY_REPLAY_RATE: %w", err)
+	}
+	if math.IsNaN(replayRate) || math.IsInf(replayRate, 0) || replayRate < 0 || replayRate > 1 {
+		return telemetrySettings{}, fmt.Errorf("TELEMETRY_REPLAY_RATE must be a fraction between 0 and 1")
+	}
+	if provider != "posthog" {
+		replayRate = 0
+	}
+
+	// An active PostHog provider needs its public ingest key and a safe public
+	// host; the errors name the setting only, never its value.
+	if provider == "posthog" && (events || errorsEnabled || replayRate > 0) {
+		if strings.TrimSpace(postHogToken) == "" {
+			return telemetrySettings{}, fmt.Errorf("POSTHOG_PROJECT_TOKEN is required when the PostHog telemetry provider is active")
+		}
+		if !ValidPostHogHost(postHogHost) {
+			return telemetrySettings{}, fmt.Errorf("POSTHOG_HOST must be an absolute HTTPS URL (HTTP only on loopback) with no credentials, query, fragment or whitespace")
+		}
+	}
+
+	if provider == "otlp" || logs {
+		endpoint := strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"))
+		if endpoint == "" {
+			return telemetrySettings{}, fmt.Errorf("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT is required when TELEMETRY_PROVIDER=otlp or TELEMETRY_LOGS is on")
+		}
+		if !validOTLPEndpoint(endpoint) {
+			return telemetrySettings{}, fmt.Errorf("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT must be an absolute HTTP(S) URL with no credentials, fragment or whitespace")
+		}
+	}
+
+	active := provider != "off"
+	return telemetrySettings{
+		provider:    provider,
+		events:      active && events,
+		errors:      active && errorsEnabled,
+		logs:        logs,
+		replayRate:  replayRate,
+		environment: strings.TrimSpace(getEnv("TELEMETRY_ENVIRONMENT", "local")),
+		release:     strings.TrimSpace(getEnv("TELEMETRY_RELEASE", "unknown")),
+	}, nil
+}
+
+// ValidPostHogHost reports whether raw is an absolute public PostHog base URL
+// safe to announce in discovery: HTTPS, or HTTP on loopback only, with a valid
+// host and no credentials, query, fragment or whitespace. Discovery checks it
+// again so a hand-built Config never exposes a raw unsafe host.
+func ValidPostHogHost(raw string) bool {
+	parsed, ok := parseAbsoluteURL(raw)
+	if !ok || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+		return false
+	}
+	hostname := parsed.Hostname()
+	if !validPublicHostname(hostname) {
+		return false
+	}
+	switch parsed.Scheme {
+	case "https":
+		return true
+	case "http":
+		return isLoopbackHostname(hostname)
+	default:
+		return false
+	}
+}
+
+func validOTLPEndpoint(raw string) bool {
+	parsed, ok := parseAbsoluteURL(raw)
+	if !ok || parsed.User != nil || parsed.Fragment != "" {
+		return false
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return false
+	}
+	return validHostname(parsed.Hostname())
+}
+
+func parseAbsoluteURL(raw string) (*url.URL, bool) {
+	if raw == "" || strings.ContainsAny(raw, " \t\r\n") {
+		return nil, false
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return nil, false
+	}
+	if port := parsed.Port(); port != "" {
+		number, err := strconv.Atoi(port)
+		if err != nil || number < 1 || number > 65535 {
+			return nil, false
+		}
+	}
+	return parsed, true
+}
+
+func validPublicHostname(hostname string) bool {
+	if !validHostname(hostname) {
+		return false
+	}
+	if net.ParseIP(hostname) != nil || hostname == "localhost" {
+		return true
+	}
+	return strings.Contains(hostname, ".")
+}
+
+func validHostname(hostname string) bool {
+	if hostname == "" || len(hostname) > 253 {
+		return false
+	}
+	if net.ParseIP(hostname) != nil {
+		return true
+	}
+	for _, label := range strings.Split(hostname, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, r := range label {
+			if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func isLoopbackHostname(hostname string) bool {
+	if hostname == "localhost" || strings.HasSuffix(hostname, ".localhost") {
+		return true
+	}
+	ip := net.ParseIP(hostname)
+	return ip != nil && ip.IsLoopback()
 }
 
 // FX fallback sources: the jsDelivr CDN first, then its documented mirror. The

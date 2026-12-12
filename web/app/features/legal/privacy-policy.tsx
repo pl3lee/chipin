@@ -93,11 +93,7 @@ export function PrivacyPolicy() {
             <strong className="font-medium">Connected agents:</strong> the name
             and address of each agent you approved, the access you gave it, when
             you approved it and when it last used that access. ChipIn stores
-            only hashes of an agent's tokens, never the tokens themselves. A
-            client that registered itself keeps the IP address and browser or
-            client string of the request that started it, until the account that
-            approved it is deleted; a registration nobody approved is kept, with
-            its IP address and browser or client string.
+            only hashes of an agent's tokens, never the tokens themselves.
           </li>
           <li>
             <strong className="font-medium">Sessions:</strong> a hash of your
@@ -112,34 +108,62 @@ export function PrivacyPolicy() {
             track you.
           </li>
           <li>
-            <strong className="font-medium">Server logs:</strong> for each API
-            request, the method, path, status, duration and the request and
-            response bodies, with keys, tokens and passwords redacted and bodies
-            cut off at 16 KB. Agent sign-in events also record the client IP
-            address.
+            <strong className="font-medium">Server logs</strong> record the
+            request method, the kind of route, the status, how long it took and
+            a request ID for API requests apart from health checks and telemetry
+            relay calls. They do not record the address opened or request and
+            response bodies.
           </li>
         </LegalList>
       </LegalSection>
 
       <LegalSection title="Analytics and crash reports">
         <p>
-          We use PostHog (hosted in the United States) to fix errors and to
-          understand which parts of ChipIn people use. When it is on, the API,
-          the web app and the mobile app send:
+          We use PostHog, hosted in the United States, for getchipin.app to fix
+          errors and to understand which parts of ChipIn people use. A
+          self-hosted server operator chooses one provider for events and
+          errors, either a PostHog-compatible destination or an OTLP collector,
+          or turns them off. Structured logs follow a separate switch. A fresh
+          install sends nothing until its operator configures one, there is no
+          fallback to the official PostHog project and no project key shipped in
+          the app, and the app sends nothing when discovery fails or the
+          settings are missing.
+        </p>
+        <p>
+          When events, errors or structured logs are on for the server you use,
+          they send the following.
         </p>
         <LegalList>
           <li>
-            <strong className="font-medium">Error and crash reports,</strong>{" "}
-            with the message and stack trace, for a server error, a failed page
-            load and an unhandled error or promise rejection in the app.
+            <strong className="font-medium">
+              Error and crash reports, cleaned up before sending,
+            </strong>{" "}
+            for a server error, a failed page load or an unhandled error in the
+            app.
           </li>
           <li>
-            <strong className="font-medium">Four usage events:</strong> signing
-            up, creating a group, adding an expense and recording a payment.
+            <strong className="font-medium">Usage events.</strong> Each is sent
+            only when it happens and only when events are on for that server.
+            They cover signing up and signing in, creating or joining a group,
+            creating or accepting an invite, adding, editing or deleting an
+            expense, recording a payment, starting to settle up, uploading a
+            receipt, finishing the introduction, and an expense submission
+            failing or a receipt upload failing. A few add a fixed detail like
+            the sign-in provider or the split method.
           </li>
           <li>
-            <strong className="font-medium">Device and app details:</strong> the
-            app version, the operating system, and the type of browser or phone.
+            <strong className="font-medium">
+              Structured logs and operational diagnostics,
+            </strong>{" "}
+            fixed-name reports of failures and slow requests with the platform,
+            a status code, how long they took and a request ID. Ordinary
+            successful traffic is sampled, while failures and slow requests are
+            kept.
+          </li>
+          <li>
+            <strong className="font-medium">Device and app details</strong>{" "}
+            cover the platform (web, iOS or Android, and the web server), the
+            app version, the operating system and the device type.
           </li>
           <li>
             <strong className="font-medium">A pseudonymous user ID:</strong> the
@@ -147,26 +171,42 @@ export function PrivacyPolicy() {
             events apart. It is not your name, your email address or a device
             advertising ID.
           </li>
+          <li>
+            <strong className="font-medium">Masked session replays,</strong>{" "}
+            only if you turn them on as described below.
+          </li>
         </LegalList>
         <p>
-          These reports never include names, email addresses, expense amounts,
-          currencies, notes, receipts or anything else you type. Page addresses,
-          including claim and invite links and search terms, are removed before
-          anything is sent. ChipIn does not record your session, does not
-          autocapture the screens you touch or read, and never uses this data
-          for advertising, profiling or tracking you across other apps or sites.
-          Analytics is on only when the server you use provides a PostHog
-          project key, and self-hosted servers send nothing: the app asks the
-          server it is connected to, and does nothing when the answer is no
-          analytics.
+          Reports are named by the internal ID of your ChipIn account. They do
+          not include names, email addresses, expense amounts, currencies,
+          notes, receipts or anything else you type, and link addresses, query
+          strings and search terms are not sent with them. ChipIn does not
+          autocapture the screens you touch or read, and this data is not used
+          for advertising or tracking you across other apps or sites.
+        </p>
+        <p>
+          Session replay is off by default. Settings shows a switch titled Share
+          masked session replays only when the connected server advertises a
+          non-zero replay rate through PostHog. Turning it on is a choice for
+          that server, that account and that device, and Settings explains the
+          destination, the sampling and how to turn it off in Settings. If the
+          server changes its PostHog destination, replay stays off until you
+          turn it on again for the new destination. The server sets how often
+          sessions are sampled and a session is sampled at most once. Recording
+          stops when you turn it off, sign out, change server or open a
+          sensitive screen. Sign-in, invite and claim, receipt and expense
+          editor screens are not recorded. Text, inputs and images are masked on
+          screens that can be recorded, and replay does not start where masking
+          cannot be verified.
         </p>
       </LegalSection>
 
       <LegalSection title="What we do not do">
         <p>
           No advertising. No selling or renting data. No tracking pixels, no
-          session recording, no device advertising ID and no profiling. Nothing
-          we collect is shared with a data broker.
+          session recording by default and none at all unless you turn it on in
+          Settings, no device advertising ID and no profiling. Nothing we
+          collect is shared with a data broker.
         </p>
       </LegalSection>
 
@@ -186,7 +226,12 @@ export function PrivacyPolicy() {
           </li>
           <li>
             <strong className="font-medium">PostHog</strong> (United States)
-            answers our error and usage reports as described above.
+            receives the hosted service error and usage reports described above,
+            and masked replays only if you turn them on. Structured logs go to a
+            log collector chosen by the server operator when they are turned on.
+            A self-hosted server sends events and errors to the one provider its
+            operator chose, either a PostHog-compatible destination or an OTLP
+            collector, and this policy does not cover that operator's choices.
           </li>
           <li>
             <strong className="font-medium">Expo</strong> delivers a push
@@ -229,6 +274,13 @@ export function PrivacyPolicy() {
           group is deleted. When you delete your account, the groups that no
           other signed-in person shares go with it, and so do the receipt files
           of the expenses in them, including expenses you had deleted.
+        </p>
+        <p>
+          Analytics, error and structured log reports are kept by the
+          destination the connected server's operator chose, for as long as that
+          destination's settings keep them. Turning off masked session replays
+          stops new recording and does not by itself delete recordings already
+          sent.
         </p>
         <p>
           Backups are kept for up to 30 days before they age out on their own.

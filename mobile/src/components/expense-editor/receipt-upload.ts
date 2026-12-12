@@ -1,8 +1,14 @@
+import { diagnosticEvents } from "@chipin/core/telemetry"
 import { File, UploadType } from "expo-file-system"
 
 import { ApiError } from "@/api/api-error"
 import { getPutV1ExpensesByExpenseIdReceiptUrl } from "@/generated/api/client"
 import { getSessionOrigin, getSessionToken } from "@/session/store"
+import {
+  captureTelemetrySnapshot,
+  parseRequestId,
+  reportDiagnosticEvents,
+} from "@/telemetry/report"
 import type { EditorReceipt } from "./receipt-field"
 
 const parseBody = (body: string): unknown => {
@@ -13,8 +19,8 @@ const parseBody = (body: string): unknown => {
   }
 }
 
-// expo-file-system uploads the picked file natively; the generated multipart
-// helper only types web Blobs.
+// expo-file-system uploads the picked file natively, bypassing the mutator;
+// diagnostics for it are reported here on the same terms as any API call.
 export const uploadReceiptFile = async (
   expenseId: string,
   receipt: EditorReceipt
@@ -29,28 +35,56 @@ export const uploadReceiptFile = async (
     })
   }
 
+  const snapshot = captureTelemetrySnapshot()
+  const path = getPutV1ExpensesByExpenseIdReceiptUrl(expenseId)
+  const startedAt = Date.now()
+  const report = async (
+    status: number | null,
+    headers?: Headers
+  ): Promise<void> => {
+    const requestId =
+      headers !== undefined
+        ? parseRequestId(headers.get("x-request-id"))
+        : undefined
+    await reportDiagnosticEvents(
+      snapshot,
+      diagnosticEvents("PUT", path, status, Date.now() - startedAt),
+      {
+        duration_ms: Math.min(600000, Math.max(0, Date.now() - startedAt)),
+        ...(requestId !== undefined ? { request_id: requestId } : {}),
+        ...(status !== null ? { status } : {}),
+      }
+    )
+  }
+
   const token = getSessionToken()
-  const result = await new File(receipt.uri).upload(
-    new URL(
-      getPutV1ExpensesByExpenseIdReceiptUrl(expenseId),
-      origin
-    ).toString(),
-    {
-      fieldName: "file",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      httpMethod: "PUT",
-      mimeType: receipt.mimeType,
-      // On iOS, expo-file-system 58 creates its default background session off the
-      // main thread, which stops the app.
-      sessionType: "foreground",
-      uploadType: UploadType.MULTIPART,
-    }
-  )
+  let result: Awaited<ReturnType<File["upload"]>>
+  try {
+    result = await new File(receipt.uri).upload(
+      new URL(path, origin).toString(),
+      {
+        fieldName: "file",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        httpMethod: "PUT",
+        mimeType: receipt.mimeType,
+        // On iOS, expo-file-system 58 creates its default background session off the
+        // main thread, which stops the app.
+        sessionType: "foreground",
+        uploadType: UploadType.MULTIPART,
+      }
+    )
+  } catch (error) {
+    await report(null)
+    throw error
+  }
+
+  const headers = new Headers(result.headers)
+  await report(result.status, headers)
 
   if (result.status < 200 || result.status >= 300) {
     throw new ApiError({
       data: parseBody(result.body),
-      headers: new Headers(result.headers),
+      headers,
       status: result.status,
       statusText: "",
     })

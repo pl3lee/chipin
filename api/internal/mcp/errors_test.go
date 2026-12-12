@@ -83,6 +83,22 @@ func requireToolErrorResult(t *testing.T, result *sdk.CallToolResult, text strin
 	require.Empty(t, cmp.Diff(want, result, cmpopts.IgnoreUnexported(sdk.CallToolResult{})))
 }
 
+func requireInternalErrorLog(t *testing.T, handler *captureHandler, rawCauses ...string) {
+	t.Helper()
+	record, ok := handler.find("internal error")
+	require.True(t, ok, "expected an internal error log record")
+	attrs := make(map[string]any, record.NumAttrs())
+	record.Attrs(func(attr slog.Attr) bool {
+		attrs[attr.Key] = attr.Value.Any()
+		return true
+	})
+	require.Empty(t, cmp.Diff(map[string]any{"error_class": "internal_error"}, attrs))
+	text := fmt.Sprintf("%v", attrs)
+	for _, cause := range rawCauses {
+		require.NotContains(t, text, cause)
+	}
+}
+
 func TestToolInternalErrorIsGenericAndLogged(t *testing.T) {
 	handler := &captureHandler{}
 	previous := slog.Default()
@@ -95,16 +111,7 @@ func TestToolInternalErrorIsGenericAndLogged(t *testing.T) {
 	result := callToolOverTransport(t, Services{Balances: balances}, "get_balances", map[string]any{})
 
 	requireToolErrorResult(t, result, "internal error")
-	record, ok := handler.find("internal error")
-	require.True(t, ok, "expected an internal error log record")
-	var logged string
-	record.Attrs(func(attr slog.Attr) bool {
-		if attr.Key == "error" {
-			logged = attr.Value.String()
-		}
-		return true
-	})
-	require.Contains(t, logged, "password authentication failed")
+	requireInternalErrorLog(t, handler, "password authentication failed")
 }
 
 func TestToolDomainErrorKeepsMessage(t *testing.T) {
@@ -131,19 +138,10 @@ func TestToolUnconfiguredPeopleServiceIsInternalError(t *testing.T) {
 	result := callToolOverTransport(t, Services{}, "explain_balance", map[string]any{"person": "Sam Chen"})
 
 	requireToolErrorResult(t, result, "internal error")
-	record, ok := handler.find("internal error")
-	require.True(t, ok, "expected an internal error log record")
-	var logged string
-	record.Attrs(func(attr slog.Attr) bool {
-		if attr.Key == "error" {
-			logged = attr.Value.String()
-		}
-		return true
-	})
-	require.Contains(t, logged, "people service is not configured")
+	requireInternalErrorLog(t, handler, "people service is not configured")
 }
 
-func TestToolRatesUnavailableReturnsFixedSentenceAndLogsCause(t *testing.T) {
+func TestToolRatesUnavailableReturnsFixedSentenceAndLogsErrorClass(t *testing.T) {
 	handler := &captureHandler{}
 	previous := slog.Default()
 	slog.SetDefault(slog.New(handler))
@@ -155,15 +153,5 @@ func TestToolRatesUnavailableReturnsFixedSentenceAndLogsCause(t *testing.T) {
 	result := callToolOverTransport(t, Services{Balances: balances}, "get_balances", map[string]any{})
 
 	requireToolErrorResult(t, result, "Exchange rates are unavailable right now. Try again later.")
-	record, ok := handler.find("internal error")
-	require.True(t, ok, "expected an internal error log record")
-	var logged string
-	record.Attrs(func(attr slog.Attr) bool {
-		if attr.Key == "error" {
-			logged = attr.Value.String()
-		}
-		return true
-	})
-	require.Contains(t, logged, "connection refused")
-	require.Contains(t, logged, "get_balances")
+	requireInternalErrorLog(t, handler, "connection refused", "get_balances")
 }

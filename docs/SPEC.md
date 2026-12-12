@@ -225,41 +225,130 @@ member's badge. The actor is a recipient with
 `via_agent` is true when the request authenticated with an OAuth access token (see "Agent
 authorization (OAuth 2.1)").
 
-## Product analytics and error tracking
+## Product analytics, errors, logs and replay
 
-A server reports to PostHog only when it sets `POSTHOG_PROJECT_TOKEN` (and optionally
-`POSTHOG_HOST`, default `https://us.i.posthog.com`). Unset means fully off: the API records
-nothing, `/v1/server` announces `analytics: null`, and both clients start nothing, so a
-self-hosted server and a local development run send nothing anywhere. The project token is a
-public client key: it can only ingest events, and it is what `/v1/server` hands to the web app
-and the mobile app so all three report to the same project.
+Telemetry is controlled by the connected server, never by a key shipped in code, a build,
+a workflow or an example, and never with a fallback to the official instance. A fresh
+install has no external destinations: it sends nothing until its operator configures one.
+Each installation supplies its own destination through the settings below. A client uses
+only the active origin, stops reporting before switching servers, discards the previous
+server's queues and identities, and requires fresh discovery from the new origin before
+it starts again. If discovery fails or the settings are missing, the client fails closed
+and sends nothing. An operator can choose a PostHog-compatible endpoint, any OTLP/HTTP
+log collector, both or neither, and the two gates below are independent: events and errors
+follow `TELEMETRY_PROVIDER`, while operational logs follow `TELEMETRY_LOGS` on their own.
+Alternative providers consume the same safe events and failures as OTLP log records through
+`observability.Signal`. Native session replay needs a compatible (PostHog) recorder; an
+arbitrary SDK payload is never forwarded to an unknown protocol.
 
-A report names a person only by their internal user id (`distinct_id`) and carries no email
-address, name, expense amount, currency, note, receipt or other free text. The whole product
-event list:
+Configuration (`config.Config`, resolved in `Load`):
+
+- `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` stay the public PostHog ingest key and base
+  URL (host default `https://us.i.posthog.com`). The token can only ingest, never read.
+  An active PostHog provider (events, errors or replay on) requires a project token.
+  `POSTHOG_HOST` must then be an absolute HTTPS public URL, with HTTP allowed only on
+  loopback, and no embedded credentials, query, fragment or whitespace; a URL with
+  credentials or a query is rejected at startup, and validation errors name the setting
+  only, never its value. When PostHog is inactive its host is never exposed in discovery.
+- `TELEMETRY_PROVIDER` is `off`, `posthog` or `otlp`, for events and errors. It defaults to
+  `posthog` only when a project token is set (backwards compatibility), otherwise `off`.
+- `TELEMETRY_EVENTS` and `TELEMETRY_ERRORS` independently default true with a provider. With
+  the provider off both are off. `Config.AnalyticsConfigured()` means events or errors active.
+- `TELEMETRY_LOGS` defaults false and enables operational OTLP logs independently of the
+  provider. An explicit `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is required for these logs and
+  for the `otlp` provider, and must be an absolute HTTP(S) URL with no embedded
+  credentials, fragment or whitespace (again, errors never echo the value);
+  `OTEL_EXPORTER_OTLP_LOGS_HEADERS` is standard, server-only, and never appears in
+  discovery. The existing `OTEL_ENABLED` switch for traces and metrics is
+  independent and unchanged.
+- `TELEMETRY_REPLAY_RATE` defaults 0, is a fraction 0..1, and is PostHog only.
+  `TELEMETRY_ENVIRONMENT` defaults `local`; `TELEMETRY_RELEASE` defaults `unknown`
+  (deployments set it to the image SHA).
+
+A report names a person only by their internal person id and carries no email address,
+name, amount, currency, note, receipt, free text or other business data. The whole server
+product event list, each recorded only at its successful transition and only when the
+events gate is on:
 
 | Event | Recorded when | Properties |
 | --- | --- | --- |
 | `signed_up` | a sign-in creates a person (not a returning person, a claimed placeholder or a local bypass sign-in) | `provider` (`google`, `apple`) |
+| `sign_in_completed` | a sign-in completes (a local bypass sign-in and the App Review sign-in do not count) | `provider` as applicable |
 | `group_created` | a group is created over REST or MCP | `kind` |
+| `group_joined` | a person freshly joins a group through an invite or claims a placeholder into it (a returning member does not count) | none beyond the tracked person |
+| `invite_created` | a group invite is created or rotated, including the invite created with a new group | none beyond the tracked person |
+| `invite_accepted` | a group invite is accepted | none beyond the tracked person |
 | `expense_added` | an expense is added over REST or MCP | `in_group`, `split_method` |
+| `expense_edited` | an expense is edited | `in_group`, `split_method` as applicable |
+| `expense_deleted` | an expense is deleted | `in_group`, `split_method` as applicable |
 | `settle_up_recorded` | a payment is recorded over REST or MCP | none |
+| `receipt_uploaded` | a receipt upload succeeds | none beyond the tracked person |
 
-Unexpected server errors are reported as PostHog exceptions against the server's own id
-`chipin-server`: every internal error (the generic 500 path) and every panic the recovery
-middleware catches, with the message and a stack trace. The recorder is a port in
-`internal/domain/analytics`; the API uses `internal/gateway/posthog` and flushes its queue on
-shutdown. The web app reports browser errors with `posthog-js` (no autocapture, no
-pageviews, no session recording, no dead clicks, no web vitals, no heatmaps, no surveys,
-product tours or chat integrations, no PostHog extension scripts, all text masked, page
-addresses and search terms removed before sending) and real server faults with `posthog-node`
-— a route error the app answered with a 4xx, a route miss included, is not a fault and is
-neither logged nor reported; the mobile app reports unhandled JS errors
-and promise rejections with `posthog-react-native` (no session replay, no touch autocapture, no
-app lifecycle events).
-Both clients identify with the internal user id after sign-in and reset on sign-out. Analytics is
-never used for advertising, never shared with a data broker and never linked to an advertising
-id; the privacy policy at `/privacy` and `docs/store-privacy.md` say the same.
+Clients additionally report four product events through the relay below, only when the
+events gate is on: `onboarding_completed`, `settle_up_started`,
+`expense_submission_failed` and `receipt_upload_failed`.
+
+Unexpected server errors are reported as exceptions carrying a stable error class
+(`internal_error` for the generic 500 path, `panic` for a panic the recovery middleware
+caught) against the server's own id `chipin-server` on PostHog, or as an OTLP error signal
+named `internal_error`/`panic` on the `otlp` provider, only when the errors gate is on.
+Client-side `unexpected_error` reports reach only the OTLP error path (below); on PostHog
+the clients and the web server-side rendering instead send sanitized SDK exceptions
+directly, never a raw forwarded exception or console output. Only the internal person id,
+fixed event names, platform, service, environment, release, request id, method, route
+template, status, duration, severity, stable error class and sanitized stack frames may
+accompany a diagnostic: never free text, dynamic paths, URLs, query strings, bodies,
+credentials, names, financial data or images. JSON stdout and bounded asynchronous export
+stay. Ordinary successful traffic is sampled to control volume; slow requests
+(>= 1000ms), failures and worker warnings are retained. Feature flags stay dormant until
+there is a feature to gate.
+
+Both clients identify with the internal person id after sign-in and reset on sign-out.
+Analytics is never used for advertising, never shared with a data broker and never linked
+to an advertising id; the privacy policy at `/privacy` and `docs/store-privacy.md` say the
+same. Dashboards and alerts for health, growth, errors, failures and latency are operator
+setup over these signals, with no automatic spend; source-map uploads and provisioning use
+explicit operator credentials only and never publish maps with public assets.
+
+### Session replay
+
+Both clients offer a Settings switch for masked session replay only when `/v1/server`
+advertises a non-zero `replay_rate` for the PostHog provider. It defaults off and needs
+explicit consent scoped to the server, the account and the device, after an explanation of
+the destination, the sampling and how to revoke it. Recording stops on opt-out, sign-out,
+a server change or entering a sensitive screen; it samples once per session and never
+exceeds the operator's rate. It is restricted to demonstrably safe signed-in screens with
+text, inputs and images masked, network payloads, console capture, third-party plugins
+and automatic interaction analytics disabled, and it excludes authentication, invite and
+claim, receipt and editor flows. Where masking or isolation cannot be verified it fails
+closed. The privacy and store disclosures are updated before any rollout enables it.
+
+### Telemetry relay (`POST /v1/telemetry`)
+
+Clients never talk to a collector directly for these reports (except the PostHog SDK paths
+above); they relay small diagnostics through their own server:
+
+- `POST /v1/telemetry` (a signed-in **session**; agent tokens are refused) accepts a small
+  bounded JSON body and answers `204`. Required: `platform` (`web`, `web_server`, `ios`,
+  `android`) and `event` (operational: `api_failed`, `network_failed`, `upload_failed`,
+  `auth_failed`, `slow_request`; `unexpected_error`; product: `onboarding_completed`,
+  `settle_up_started`, `expense_submission_failed`, `receipt_upload_failed`). Optional:
+  `status` (100..599), `duration_ms` (0..600000) and `request_id` (a UUID). Anything else
+  (an unknown platform or event, an out-of-range value, a non-UUID `request_id`, a body
+  over the bound, or a client-supplied identity) is refused or ignored: the server uses
+  the session principal's person id, never a client-supplied one, and records only the
+  fixed names and validated numbers above. Gates are enforced server-side, volume per
+  person is limited, excess reports are dropped, and the relay never reports itself (no
+  recursive retries).
+- Routing: when logs are enabled, the operational events are logged as a `slog` warning
+  `client diagnostic` with `platform`, `event`, `status`, `duration_ms`, `request_id` and
+  `user_id` attributes. When events are enabled, the four product events go to the
+  configured provider: PostHog via `analytics.Record`, or an OTLP `event` signal. When the
+  provider is `otlp` and errors are enabled, `unexpected_error` goes out as an OTLP
+  `error` signal named `unexpected_error`; on PostHog it is dropped here because the
+  clients send sanitized SDK exceptions themselves.
+- Correlation: the server issues an `X-Request-ID` UUID on all API responses, and the web
+  app preserves it, so a client diagnostic's `request_id` joins the server's own logs.
 
 ## REST API
 
@@ -271,16 +360,26 @@ Auth and agent authorization:
 
 ### Server information
 
-- `GET /v1/server` (public, no auth, cacheable: `Cache-Control: public, max-age=300`) →
+- `GET /v1/server` (public, no auth, `Cache-Control: no-store` so discovery settings are
+  never served stale) →
   `{ "service": "chipin", "api_version": 1, "signup_mode": "open" | "invited",
-  "auth_providers": ["google"], "analytics": { "posthog_token", "posthog_host" } | null }`.
+  "auth_providers": ["google"], "analytics": { "posthog_token", "posthog_host" } | null,
+  "telemetry": { "provider", "events", "errors", "logs", "replay_rate", "environment",
+  "release", "posthog_token", "posthog_host" } }`.
+  `telemetry` is always present with every field: the resolved provider and gates, the
+  replay sampling rate, the environment and release, and the public PostHog destination in
+  `posthog_token`/`posthog_host` only when the active PostHog provider actually needs it
+  and the host passes the validation above (empty strings otherwise, so a raw unsafe host
+  is never exposed). No collector address, header or private key ever appears here.
+  Updated clients use `telemetry` exclusively and fail closed (send nothing) when discovery
+  fails or the settings are missing; the web and mobile discovery mirrors it unchanged.
   A client calls it before it trusts an address: a 200 whose
   body parses with `service` `chipin` is a ChipIn server (a captive portal or a proxy also
   answers 200, so the body decides), an `api_version` below the client's minimum means the
   server is too old for it, and `signup_mode` says before sign-in whether a new account can be
-  created there. `analytics` is where the client sends product analytics and error reports, and
-  it is `null` when the server has none: a client then starts nothing (see "Product analytics and
-  error tracking"). `api_version` is an integer that moves only when a client written for the
+  created there. `analytics` is the legacy PostHog destination, advertised only when both
+events and errors use PostHog, and `null` otherwise; a legacy client then starts nothing
+(see "Product analytics, errors, logs and replay"). `api_version` is an integer that moves only when a client written for the
   previous version can no longer work; a client accepts a server that reports a newer one.
   `auth_providers` lists the sign-in methods the server offers, in display order. Every server
   offers `google`; a server that can run Sign in with Apple — its credentials present and its

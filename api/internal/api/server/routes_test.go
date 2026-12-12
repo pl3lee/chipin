@@ -43,7 +43,7 @@ func TestServerRoutes_Info(t *testing.T) {
 			var body serverapi.ServerInfoBody
 			resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/server", nil, &body)
 			require.Equal(t, http.StatusOK, resp.StatusCode)
-			require.Equal(t, "public, max-age=300", resp.Header.Get("Cache-Control"))
+			require.Equal(t, "no-store", resp.Header.Get("Cache-Control"))
 
 			expected := serverapi.ServerInfoBody{
 				Service:       "chipin",

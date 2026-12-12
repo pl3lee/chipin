@@ -3,9 +3,11 @@ package errlog
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	"github.com/pl3lee/chipin/api/internal/observability"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -32,14 +34,18 @@ func LogInternalError(ctx context.Context, err error) {
 		return
 	}
 
-	errString := err.Error()
+	class := string(domainanalytics.ServerErrorKindInternal)
 	span := trace.SpanFromContext(ctx)
-	span.RecordError(err)
-	span.SetStatus(codes.Error, errString)
+	span.RecordError(errors.New(class))
+	span.SetStatus(codes.Error, class)
 
-	slog.ErrorContext(ctx, "internal error", "error", errString)
+	attrs := []any{"error_class", class}
+	if id := observability.RequestID(ctx); id != "" {
+		attrs = append(attrs, "request_id", id)
+	}
+	slog.ErrorContext(ctx, "internal error", attrs...)
 	ReportException(ctx, domainanalytics.ServerError{
 		Kind:    domainanalytics.ServerErrorKindInternal,
-		Message: errString,
+		Message: class,
 	})
 }

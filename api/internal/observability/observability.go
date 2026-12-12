@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/pl3lee/chipin/api/internal/config"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
@@ -27,71 +28,142 @@ const defaultServiceName = "chipin-api"
 type Shutdown func(context.Context) error
 
 func Setup(ctx context.Context, cfg config.Config) (Shutdown, error) {
-	if !cfg.OtelEnabled {
-		slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	stdoutHandler := newHTTPMethodGuardHandler(slog.NewJSONHandler(os.Stdout, nil))
+	logsEndpoint := strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"))
+	logsEnabled := cfg.TelemetryLogs && logsEndpoint != ""
+	provider := strings.ToLower(strings.TrimSpace(cfg.TelemetryProvider))
+	signalEvents := provider == "otlp" && cfg.TelemetryEvents
+	signalErrors := provider == "otlp" && cfg.TelemetryErrors
+	signalsEnabled := (signalEvents || signalErrors) && logsEndpoint != ""
+
+	var traceProvider *sdktrace.TracerProvider
+	var meterProvider *sdkmetric.MeterProvider
+	var loggerProvider *sdklog.LoggerProvider
+	var signalLogger *slog.Logger
+
+	cleanup := func() {
+		if loggerProvider != nil {
+			_ = loggerProvider.Shutdown(ctx)
+		}
+		if meterProvider != nil {
+			_ = meterProvider.Shutdown(ctx)
+		}
+		if traceProvider != nil {
+			_ = traceProvider.Shutdown(ctx)
+		}
+	}
+
+	if !cfg.OtelEnabled && !logsEnabled && !signalsEnabled {
+		slog.SetDefault(slog.New(stdoutHandler))
+		setSignalLogger(nil, false, false)
 		return func(context.Context) error { return nil }, nil
 	}
 
 	serviceName := getEnv("OTEL_SERVICE_NAME", defaultServiceName)
+	environment := strings.TrimSpace(cfg.TelemetryEnvironment)
+	if environment == "" {
+		environment = "local"
+	}
+	release := strings.TrimSpace(cfg.TelemetryRelease)
+	if release == "" {
+		release = "unknown"
+	}
 	res, err := resource.New(
 		ctx,
 		resource.WithFromEnv(),
 		resource.WithTelemetrySDK(),
-		resource.WithAttributes(attribute.String("service.name", serviceName)),
+		resource.WithAttributes(
+			attribute.String("service.name", serviceName),
+			attribute.String("deployment.environment.name", environment),
+			attribute.String("service.version", release),
+		),
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	traceExporter, err := otlptracehttp.New(ctx)
-	if err != nil {
-		return nil, err
-	}
-	traceProvider := sdktrace.NewTracerProvider(
-		sdktrace.WithBatcher(traceExporter),
-		sdktrace.WithResource(res),
-		sdktrace.WithSampler(traceSamplerFromEnv()),
-	)
-	otel.SetTracerProvider(traceProvider)
-
-	metricExporter, err := otlpmetrichttp.New(ctx)
-	if err != nil {
-		_ = traceProvider.Shutdown(ctx)
-		return nil, err
-	}
-	meterProvider := sdkmetric.NewMeterProvider(
-		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter)),
-		sdkmetric.WithResource(res),
-	)
-	otel.SetMeterProvider(meterProvider)
-
-	if err := runtime.Start(runtime.WithMeterProvider(meterProvider)); err != nil {
-		_ = meterProvider.Shutdown(ctx)
-		_ = traceProvider.Shutdown(ctx)
-		return nil, err
-	}
-
-	logExporter, err := otlploghttp.New(ctx)
-	if err != nil {
-		_ = meterProvider.Shutdown(ctx)
-		_ = traceProvider.Shutdown(ctx)
-		return nil, err
-	}
-	loggerProvider := sdklog.NewLoggerProvider(
-		sdklog.WithProcessor(sdklog.NewBatchProcessor(logExporter)),
-		sdklog.WithResource(res),
-	)
-	otel.SetLoggerProvider(loggerProvider)
-	slog.SetDefault(otelslog.NewLogger(serviceName, otelslog.WithLoggerProvider(loggerProvider)))
-
-	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
-
-	return func(ctx context.Context) error {
-		return errors.Join(
-			loggerProvider.Shutdown(ctx),
-			meterProvider.Shutdown(ctx),
-			traceProvider.Shutdown(ctx),
+	if cfg.OtelEnabled {
+		traceExporter, err := otlptracehttp.New(ctx)
+		if err != nil {
+			return nil, err
+		}
+		traceProvider = sdktrace.NewTracerProvider(
+			sdktrace.WithBatcher(traceExporter),
+			sdktrace.WithResource(res),
+			sdktrace.WithSampler(traceSamplerFromEnv()),
 		)
+		otel.SetTracerProvider(traceProvider)
+
+		metricExporter, err := otlpmetrichttp.New(ctx)
+		if err != nil {
+			cleanup()
+			return nil, err
+		}
+		meterProvider = sdkmetric.NewMeterProvider(
+			sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter)),
+			sdkmetric.WithResource(res),
+		)
+		otel.SetMeterProvider(meterProvider)
+
+		if err := runtime.Start(runtime.WithMeterProvider(meterProvider)); err != nil {
+			cleanup()
+			return nil, err
+		}
+	}
+
+	handlers := []slog.Handler{stdoutHandler}
+
+	if logsEnabled || signalsEnabled {
+		logExporter, err := otlploghttp.New(ctx)
+		if err != nil {
+			cleanup()
+			return nil, err
+		}
+		loggerProvider = sdklog.NewLoggerProvider(
+			sdklog.WithProcessor(sdklog.NewBatchProcessor(logExporter)),
+			sdklog.WithResource(res),
+		)
+		otel.SetLoggerProvider(loggerProvider)
+
+		if signalsEnabled {
+			signalLogger = otelslog.NewLogger("chipin-signal", otelslog.WithLoggerProvider(loggerProvider))
+			setSignalLogger(signalLogger, signalEvents, signalErrors)
+		} else {
+			setSignalLogger(nil, false, false)
+		}
+		if logsEnabled {
+			operationalLogger := otelslog.NewLogger(serviceName, otelslog.WithLoggerProvider(loggerProvider))
+			handlers = append(handlers, newSafeOperationalHandler(operationalLogger.Handler()))
+		}
+	} else {
+		setSignalLogger(nil, false, false)
+	}
+
+	if cfg.OtelEnabled || logsEnabled || signalsEnabled {
+		otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
+	}
+
+	if len(handlers) == 1 {
+		slog.SetDefault(slog.New(handlers[0]))
+	} else {
+		slog.SetDefault(slog.New(slog.NewMultiHandler(handlers...)))
+	}
+
+	return func(shutdownCtx context.Context) error {
+		if signalLogger != nil {
+			clearSignalLogger(signalLogger)
+		}
+		var errs []error
+		if loggerProvider != nil {
+			errs = append(errs, loggerProvider.Shutdown(shutdownCtx))
+		}
+		if meterProvider != nil {
+			errs = append(errs, meterProvider.Shutdown(shutdownCtx))
+		}
+		if traceProvider != nil {
+			errs = append(errs, traceProvider.Shutdown(shutdownCtx))
+		}
+		return errors.Join(errs...)
 	}, nil
 }
 

@@ -1,5 +1,6 @@
 import { redirect } from "react-router"
 
+import { reportServerProductEvent } from "~/lib/analytics.server"
 import { completeOnboarding } from "~/lib/api.server"
 import type { CurrentPerson } from "~/lib/current-person"
 import { readCurrentPerson } from "~/lib/current-person.server"
@@ -68,6 +69,7 @@ export const requireUser = async (
   }
   if (retried.ok) {
     result.headers.append("Set-Cookie", await clearWelcomeSkipped())
+    await reportServerProductEvent(request, "onboarding_completed")
   }
 
   return { headers: result.headers, user: result.user }

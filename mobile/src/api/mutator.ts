@@ -1,3 +1,4 @@
+import { diagnosticEvents } from "@chipin/core/telemetry"
 import { endExpiredSession } from "@/session/expiry"
 import {
   getSession,
@@ -5,6 +6,12 @@ import {
   getSessionToken,
   persistToken,
 } from "@/session/store"
+import {
+  captureTelemetrySnapshot,
+  parseRequestId,
+  reportDiagnosticEvents,
+  type TelemetrySnapshot,
+} from "@/telemetry/report"
 
 import { ApiError } from "./api-error"
 
@@ -65,14 +72,49 @@ const captureSessionToken = async (response: Response): Promise<void> => {
   }
 }
 
+const reportFor = async (
+  snapshot: TelemetrySnapshot | null,
+  path: string,
+  init: RequestInit | undefined,
+  status: number | null,
+  durationMs: number,
+  headers?: Headers
+): Promise<void> => {
+  if (snapshot === null || init?.signal?.aborted) {
+    return
+  }
+  const method = init?.method ?? "GET"
+  const events = diagnosticEvents(method, path, status, durationMs)
+  if (events.length === 0) {
+    return
+  }
+  const requestId =
+    headers !== undefined
+      ? parseRequestId(headers.get("x-request-id"))
+      : undefined
+  await reportDiagnosticEvents(snapshot, events, {
+    duration_ms: Math.min(600000, Math.max(0, Math.round(durationMs))),
+    ...(requestId !== undefined ? { request_id: requestId } : {}),
+    ...(status !== null ? { status } : {}),
+  })
+}
+
 export const customFetch = async <T>(
   path: string,
   init?: RequestInit
 ): Promise<T> => {
   const session = getSession()
   const tokenUsed = session.token
+  const snapshot = captureTelemetrySnapshot()
+  const startedAt = Date.now()
 
-  let response = await send(path, init, tokenUsed)
+  let response: Response
+  try {
+    response = await send(path, init, tokenUsed)
+  } catch (error) {
+    await reportFor(snapshot, path, init, null, Date.now() - startedAt)
+    throw error
+  }
 
   if (
     response.status === 401 &&
@@ -80,10 +122,25 @@ export const customFetch = async <T>(
     tokenUsed !== null &&
     (init?.body === undefined || typeof init.body === "string")
   ) {
-    response = await send(path, init, null)
+    try {
+      response = await send(path, init, null)
+    } catch (error) {
+      await reportFor(snapshot, path, init, null, Date.now() - startedAt)
+      throw error
+    }
   }
 
   if (response.status === 401) {
+    // Report before the teardown: the session is about to end, and the
+    // snapshot carries the token this request used.
+    await reportFor(
+      snapshot,
+      path,
+      init,
+      response.status,
+      Date.now() - startedAt,
+      response.headers
+    )
     // Only a request that used the current token ends the session, so the
     // teardown's own calls and a late answer cannot end the next one.
     if (getSessionToken() === tokenUsed) {
@@ -102,6 +159,14 @@ export const customFetch = async <T>(
   const data = await parseResponseData(response)
 
   if (!response.ok) {
+    await reportFor(
+      snapshot,
+      path,
+      init,
+      response.status,
+      Date.now() - startedAt,
+      response.headers
+    )
     throw new ApiError({
       data,
       headers: response.headers,
@@ -109,6 +174,15 @@ export const customFetch = async <T>(
       statusText: response.statusText,
     })
   }
+
+  await reportFor(
+    snapshot,
+    path,
+    init,
+    response.status,
+    Date.now() - startedAt,
+    response.headers
+  )
 
   return {
     data,

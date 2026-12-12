@@ -203,7 +203,11 @@ func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpe
 		return domainexpense.Expense{}, fmt.Errorf("update expense: %w", err)
 	}
 
-	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated), nil
+	converted := s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated)
+	inGroup := updated.GroupID != uuid.Nil
+	domainanalytics.RecordWithProperties(ctx, s.analytics, input.Actor.ID.String(), domainanalytics.EventExpenseEdited, "", domainanalytics.EventProperties{InGroup: &inGroup, SplitMethod: string(updated.SplitMethod)})
+
+	return converted, nil
 }
 
 // GetExpense reads one expense, including a soft-deleted one so the detail
@@ -262,7 +266,11 @@ func (s *ExpenseServiceImpl) DeleteExpense(ctx context.Context, input DeleteExpe
 		return domainexpense.Expense{}, fmt.Errorf("delete expense: %w", err)
 	}
 
-	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, deleted), nil
+	converted := s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, deleted)
+	inGroup := deleted.GroupID != uuid.Nil
+	domainanalytics.RecordWithProperties(ctx, s.analytics, input.Actor.ID.String(), domainanalytics.EventExpenseDeleted, "", domainanalytics.EventProperties{InGroup: &inGroup})
+
+	return converted, nil
 }
 
 func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreExpenseInput) (domainexpense.Expense, error) {
@@ -481,7 +489,10 @@ func (s *ExpenseServiceImpl) SetReceipt(ctx context.Context, input SetReceiptInp
 		_ = s.receipts.Delete(ctx, existing.ReceiptPath)
 	}
 
-	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated), nil
+	converted := s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated)
+	domainanalytics.Record(ctx, s.analytics, input.Actor.ID.String(), domainanalytics.EventReceiptUploaded, "")
+
+	return converted, nil
 }
 
 func (s *ExpenseServiceImpl) OpenReceipt(ctx context.Context, input OpenReceiptInput) (ReceiptFile, error) {

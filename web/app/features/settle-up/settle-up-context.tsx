@@ -5,8 +5,11 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from "react"
+
+import { reportProductEvent } from "~/lib/telemetry-relay"
 
 import { SettleUpDialog } from "./settle-up-dialog"
 
@@ -43,8 +46,13 @@ export function useOptionalSettleUp() {
 
 export function SettleUpProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<SettleUpRequest | null>(null)
+  const startedRef = useRef(false)
 
   const open = useCallback((options?: SettleUpOpenOptions) => {
+    if (!startedRef.current) {
+      startedRef.current = true
+      void reportProductEvent("settle_up_started")
+    }
     setRequest((current) => ({
       key: (current?.key ?? 0) + 1,
       options: options ?? {},
@@ -58,7 +66,10 @@ export function SettleUpProvider({ children }: { children: ReactNode }) {
       {children}
       <SettleUpDialog
         key={request?.key ?? "closed"}
-        onClose={() => setRequest(null)}
+        onClose={() => {
+          startedRef.current = false
+          setRequest(null)
+        }}
         open={request !== null}
         options={request?.options ?? {}}
       />

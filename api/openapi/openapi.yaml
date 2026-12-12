@@ -1998,6 +1998,32 @@ components:
           readOnly: true
           type: string
       type: object
+    ReportBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ReportBody.json
+          format: uri
+          readOnly: true
+          type: string
+        duration_ms:
+          format: int64
+          type: integer
+        event:
+          type: string
+        platform:
+          type: string
+        request_id:
+          type: string
+        status:
+          format: int64
+          type: integer
+      required:
+        - platform
+        - event
+      type: object
     ReviewSessionRequestBody:
       additionalProperties: false
       properties:
@@ -2121,12 +2147,15 @@ components:
             - open
             - invited
           type: string
+        telemetry:
+          $ref: "#/components/schemas/TelemetryBody"
       required:
         - service
         - api_version
         - signup_mode
         - auth_providers
         - analytics
+        - telemetry
       type: object
     SettleUpResponseBody:
       additionalProperties: false
@@ -2298,6 +2327,39 @@ components:
         - currency
         - amount_minor
         - group_id
+      type: object
+    TelemetryBody:
+      additionalProperties: false
+      properties:
+        environment:
+          type: string
+        errors:
+          type: boolean
+        events:
+          type: boolean
+        logs:
+          type: boolean
+        posthog_host:
+          type: string
+        posthog_token:
+          type: string
+        provider:
+          type: string
+        release:
+          type: string
+        replay_rate:
+          format: double
+          type: number
+      required:
+        - provider
+        - events
+        - errors
+        - logs
+        - replay_rate
+        - environment
+        - release
+        - posthog_token
+        - posthog_host
       type: object
     TestConnectGrantResponseBody:
       additionalProperties: false
@@ -5556,6 +5618,16 @@ paths:
                       - google
                     service: chipin
                     signup_mode: open
+                    telemetry:
+                      environment: local
+                      errors: false
+                      events: false
+                      logs: false
+                      posthog_host: ""
+                      posthog_token: ""
+                      provider: "off"
+                      release: unknown
+                      replay_rate: 0
               schema:
                 $ref: "#/components/schemas/ServerInfoBody"
           description: OK
@@ -5623,3 +5695,35 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Get v1 settle up
+  /v1/telemetry:
+    post:
+      operationId: postV1Telemetry
+      parameters:
+        - example: Bearer chs_session_example
+          in: header
+          name: Authorization
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                summary: Example request
+                value:
+                  duration_ms: 120
+                  event: api_failed
+                  platform: web
+                  status: 500
+            schema:
+              $ref: "#/components/schemas/ReportBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error

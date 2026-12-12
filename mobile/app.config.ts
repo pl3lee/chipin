@@ -17,6 +17,18 @@ const readOptionalEnv = (value: string | undefined): string | null => {
   return trimmed === "" ? null : trimmed
 }
 
+// Source map upload is opt-in per build: only an EAS environment that sets
+// CHIPIN_UPLOAD_SOURCEMAPS=true adds the PostHog Expo plugin, and the plugin
+// carries no host, project or credential values. The operator supplies those
+// to the CLI on the builder (see mobile/README.md); nothing is embedded here.
+const readSourceMapUpload = (): { dotenvFile?: string } | null => {
+  if (process.env.CHIPIN_UPLOAD_SOURCEMAPS !== "true") {
+    return null
+  }
+  const dotenvFile = readOptionalEnv(process.env.CHIPIN_POSTHOG_DOTENV_FILE)
+  return dotenvFile === null ? {} : { dotenvFile }
+}
+
 const readBuildKind = (value: string | undefined): BuildKind => {
   if (value === "preview" || value === "production") {
     return value
@@ -46,6 +58,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const release = buildKind !== "development"
   const owner = readOptionalEnv(process.env.EXPO_OWNER)
   const projectId = readOptionalEnv(process.env.EAS_PROJECT_ID)
+  const sourceMapUpload = readSourceMapUpload()
 
   return {
     ...config,
@@ -130,6 +143,23 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
       ...(release ? ["./plugins/with-network-security-config"] : []),
+      ...(sourceMapUpload !== null
+        ? [
+            [
+              "posthog-react-native/expo",
+              {
+                ...sourceMapUpload,
+                // Native crash symbols stay off: native queues cannot be
+                // discarded synchronously on a server switch from JS, so
+                // native crash collection is disabled at runtime as well.
+                uploadNativeSymbols: false,
+              },
+            ] as [
+              string,
+              { dotenvFile?: string; uploadNativeSymbols: boolean },
+            ],
+          ]
+        : []),
       [
         "expo-splash-screen",
         {
