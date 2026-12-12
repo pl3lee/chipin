@@ -26,6 +26,7 @@ import (
 	oauthrepo "github.com/pl3lee/chipin/api/internal/repository/oauth"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/redis/go-redis/v9"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -155,16 +156,6 @@ type TestSessionResponseBody struct {
 	SessionToken string `json:"session_token"`
 }
 
-// unavailableRates is the FX gateway of a server with no reachable rate
-// source: a balance is read without a converted figure and a conversion is
-// refused, which is what every read falls back to when rates are missing. The
-// harness has no network, so it swaps the production gateway for this one.
-type unavailableRates struct{}
-
-func (unavailableRates) GetRates(_ context.Context, base money.Currency) (domainfx.Rates, error) {
-	return domainfx.Rates{}, domainfx.NoRateError{Currency: base}
-}
-
 func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	t.Helper()
 
@@ -204,9 +195,20 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	// which no service exposes, so it keeps its own handle on the repository.
 	oauthRepository := oauthrepo.NewOAuthRepository(sqlc.New(pool), repositorydb.NewPgxTransactor(pool))
 
+	// The harness has no reachable rate source, so every read falls back the way
+	// it does when rates are missing: balances without a converted figure and
+	// conversions refused.
+	fxGateway := app.NewFXGatewayMock(t)
+	fxGateway.EXPECT().
+		GetRates(mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, base money.Currency) (domainfx.Rates, error) {
+			return domainfx.Rates{}, domainfx.NoRateError{Currency: base}
+		}).
+		Maybe()
+
 	application, err := app.Build(t.Context(), cfg, pool, redisClient, app.Options{
 		Analytics: domainanalytics.Noop{},
-		FX:        unavailableRates{},
+		FX:        fxGateway,
 	})
 	require.NoError(t, err)
 	server := httptest.NewServer(application.Handler)

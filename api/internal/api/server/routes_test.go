@@ -19,12 +19,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// appleSignInOn stands for a gateway that can run the flow; the ordering tests
-// care about the list, not how Configured() is decided.
-type appleSignInOn struct{}
-
-func (appleSignInOn) Configured() bool { return true }
-
 func TestServerRoutes_Info(t *testing.T) {
 	t.Parallel()
 
@@ -73,20 +67,27 @@ func TestServerRoutes_InfoAdvertisesReviewLast(t *testing.T) {
 	tests := []struct {
 		name     string
 		cfg      config.Config
-		apple    serverapi.AppleSignIn
+		appleOn  bool
 		expected []string
 	}{
 		{name: "no review account", cfg: config.Config{}, expected: []string{"google"}},
 		{name: "review alone", cfg: review, expected: []string{"google", "review"}},
-		{name: "review after apple", cfg: review, apple: appleSignInOn{}, expected: []string{"google", "apple", "review"}},
+		{name: "review after apple", cfg: review, appleOn: true, expected: []string{"google", "apple", "review"}},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
+			var apple serverapi.AppleSignIn
+			if test.appleOn {
+				gateway := serverapi.NewAppleSignInMock(t)
+				gateway.EXPECT().Configured().Return(true)
+				apple = gateway
+			}
+
 			handler := apitest.NewHumaHandler(func(api huma.API) {
-				serverapi.RegisterRoutes(api, test.cfg, test.apple)
+				serverapi.RegisterRoutes(api, test.cfg, apple)
 			})
 
 			var body serverapi.ServerInfoBody
