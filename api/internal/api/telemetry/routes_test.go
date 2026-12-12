@@ -19,6 +19,7 @@ import (
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	telemetrygateway "github.com/pl3lee/chipin/api/internal/gateway/telemetry"
 	"github.com/pl3lee/chipin/api/internal/observability"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	"github.com/stretchr/testify/mock"
@@ -36,11 +37,34 @@ type recordedEvent struct {
 
 type fakeRecorder struct {
 	domainanalytics.Noop
-	events []recordedEvent
+	events       []recordedEvent
+	clientErrors []domainanalytics.ClientError
 }
 
 func (r *fakeRecorder) RecordEvent(ctx context.Context, distinctID string, event domainanalytics.Event, platform string, _ domainanalytics.EventProperties) {
 	r.events = append(r.events, recordedEvent{DistinctID: distinctID, Event: event, Platform: platform, RequestID: observability.RequestID(ctx)})
+}
+
+func (r *fakeRecorder) ReportClientError(_ context.Context, report domainanalytics.ClientError) {
+	r.clientErrors = append(r.clientErrors, report)
+}
+
+type capturedSignal struct {
+	kind  string
+	name  string
+	attrs map[string]string
+}
+
+type signalSink struct {
+	signals []capturedSignal
+}
+
+func (s *signalSink) signal(_ context.Context, kind string, name string, attrs ...slog.Attr) {
+	captured := capturedSignal{kind: kind, name: name, attrs: map[string]string{}}
+	for _, attr := range attrs {
+		captured.attrs[attr.Key] = attr.Value.String()
+	}
+	s.signals = append(s.signals, captured)
 }
 
 type logCapture struct {
@@ -223,13 +247,17 @@ func TestTelemetryRelayRejectsOversizedBodies(t *testing.T) {
 
 func TestTelemetryRelayDropsUnexpectedErrorForPostHog(t *testing.T) {
 	capture := captureLogs(t)
-	recorder := &fakeRecorder{}
+	downstream := &fakeRecorder{}
+	recorder := telemetrygateway.New(telemetrygateway.Config{
+		Provider: "posthog", Events: true, Errors: true, PostHog: downstream,
+	})
 	handler := newHandler(t, config.Config{
 		TelemetryProvider: "posthog", TelemetryEvents: true, TelemetryErrors: true, TelemetryLogs: true,
 	}, recorder)
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "unexpected_error", "status": 500}, nil, sessionHeader())
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Empty(t, recorder.events)
+	require.Empty(t, downstream.events)
+	require.Empty(t, downstream.clientErrors)
 	for _, message := range capture.messages {
 		require.NotContains(t, message, "unexpected_error")
 	}
@@ -251,18 +279,60 @@ func TestTelemetryRelayOperationIDForClients(t *testing.T) {
 	operation := api.OpenAPI().Paths["/v1/telemetry"].Post
 	require.NotNil(t, operation)
 	require.Equal(t, "postV1Telemetry", operation.OperationID)
+	schema := api.OpenAPI().Components.Schemas.Map()["ReportBody"]
+	require.NotNil(t, schema)
+	require.Equal(t, []any{"web", "web_server", "ios", "android"}, schema.Properties["platform"].Enum)
+	require.Equal(t, []any{"api_failed", "network_failed", "upload_failed", "auth_failed", "slow_request", "unexpected_error", "onboarding_completed", "settle_up_started", "expense_submission_failed", "receipt_upload_failed"}, schema.Properties["event"].Enum)
 }
 
-func TestTelemetryRelayOTLPDropsRecorderEvents(t *testing.T) {
-	recorder := &fakeRecorder{}
+func TestTelemetryRelayOTLPProductEventSignalsThroughGateway(t *testing.T) {
+	sink := &signalSink{}
+	recorder := telemetrygateway.New(telemetrygateway.Config{
+		Provider: "otlp", Events: true, Errors: true, Signal: sink.signal,
+	})
 	handler := newHandler(t, config.Config{
 		TelemetryProvider: "otlp", TelemetryEvents: true, TelemetryErrors: true,
 	}, recorder)
-	for _, event := range []string{"onboarding_completed", "unexpected_error"} {
-		resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": event, "status": 500}, nil, sessionHeader())
-		require.Equal(t, http.StatusNoContent, resp.StatusCode, event)
-	}
-	require.Empty(t, recorder.events)
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "ios", "event": "onboarding_completed"}, nil, sessionHeader())
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	require.Len(t, sink.signals, 1)
+	require.Equal(t, "event", sink.signals[0].kind)
+	require.Equal(t, "onboarding_completed", sink.signals[0].name)
+	require.Equal(t, testUserID.String(), sink.signals[0].attrs["user_id"])
+	require.Equal(t, "ios", sink.signals[0].attrs["platform"])
+}
+
+func TestTelemetryRelayOTLPUnexpectedErrorSignalsThroughGateway(t *testing.T) {
+	sink := &signalSink{}
+	recorder := telemetrygateway.New(telemetrygateway.Config{
+		Provider: "otlp", Events: true, Errors: true, Signal: sink.signal,
+	})
+	handler := newHandler(t, config.Config{
+		TelemetryProvider: "otlp", TelemetryEvents: true, TelemetryErrors: true,
+	}, recorder)
+	body := map[string]any{"platform": "android", "event": "unexpected_error", "status": 500, "duration_ms": 42}
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", body, nil, sessionHeader())
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	require.Len(t, sink.signals, 1)
+	require.Equal(t, "error", sink.signals[0].kind)
+	require.Equal(t, "unexpected_error", sink.signals[0].name)
+	require.Equal(t, testUserID.String(), sink.signals[0].attrs["user_id"])
+	require.Equal(t, "android", sink.signals[0].attrs["platform"])
+	require.Equal(t, "500", sink.signals[0].attrs["status"])
+	require.Equal(t, "42", sink.signals[0].attrs["duration_ms"])
+}
+
+func TestTelemetryRelayUnexpectedErrorDroppedWhenErrorsGateOff(t *testing.T) {
+	sink := &signalSink{}
+	recorder := telemetrygateway.New(telemetrygateway.Config{
+		Provider: "otlp", Events: true, Errors: true, Signal: sink.signal,
+	})
+	handler := newHandler(t, config.Config{
+		TelemetryProvider: "otlp", TelemetryEvents: true, TelemetryErrors: false,
+	}, recorder)
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "unexpected_error"}, nil, sessionHeader())
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	require.Empty(t, sink.signals)
 }
 
 func TestTelemetryRelayOTLPUnexpectedErrorIsNotAnOperationalLog(t *testing.T) {

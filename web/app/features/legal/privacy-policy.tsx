@@ -185,19 +185,23 @@ export function PrivacyPolicy() {
           for advertising or tracking you across other apps or sites.
         </p>
         <p>
-          Session replay is off by default. Settings shows a switch titled Share
-          masked session replays only when the connected server advertises a
-          non-zero replay rate through PostHog. Turning it on is a choice for
-          that server, that account and that device, and Settings explains the
-          destination, the sampling and how to turn it off in Settings. If the
-          server changes its PostHog destination, replay stays off until you
-          turn it on again for the new destination. The server sets how often
-          sessions are sampled and a session is sampled at most once. Recording
-          stops when you turn it off, sign out, change server or open a
-          sensitive screen. Sign-in, invite and claim, receipt and expense
-          editor screens are not recorded. Text, inputs and images are masked on
-          screens that can be recorded, and replay does not start where masking
-          cannot be verified.
+          Session replay is off by default. In the web app, Settings shows a
+          switch titled Share masked session replays only when the connected
+          server advertises a non-zero replay rate through PostHog. The standard
+          mobile app build never records replays and does not show that switch.
+          A verified mobile build may show it only when the server advertises a
+          non-zero replay rate and masking has been verified for that build. The
+          server rate controls web replay independently and does not turn mobile
+          replay on. Turning it on is a choice for that server, that account and
+          that device, and Settings explains the destination, the sampling and
+          how to turn it off in Settings. If the server changes its PostHog
+          destination, replay stays off until you turn it on again for the new
+          destination. The server sets how often sessions are sampled and a
+          session is sampled at most once. Recording stops when you turn it off,
+          sign out, change server or open a sensitive screen. Sign-in, invite
+          and claim, receipt and expense editor screens are not recorded. Text,
+          inputs and images are masked on screens that can be recorded, and
+          replay does not start where masking cannot be verified.
         </p>
       </LegalSection>
 

@@ -1,4 +1,9 @@
-import type { ReportBody, TelemetryBody } from "./generated/model"
+import {
+  type ReportBody,
+  ReportBodyEvent,
+  ReportBodyPlatform,
+  type TelemetryBody,
+} from "./generated/model"
 
 export type TelemetryProvider = "posthog" | "otlp" | "off"
 
@@ -6,19 +11,9 @@ export type Telemetry = Omit<TelemetryBody, "provider"> & {
   provider: TelemetryProvider
 }
 
-export type TelemetryPlatform = "web" | "web_server" | "ios" | "android"
+export type TelemetryPlatform = ReportBody["platform"]
 
-export type TelemetryEvent =
-  | "api_failed"
-  | "auth_failed"
-  | "expense_submission_failed"
-  | "network_failed"
-  | "onboarding_completed"
-  | "receipt_upload_failed"
-  | "settle_up_started"
-  | "slow_request"
-  | "unexpected_error"
-  | "upload_failed"
+export type TelemetryEvent = ReportBody["event"]
 
 type ReportDetails = {
   duration_ms?: number
@@ -32,33 +27,28 @@ const TELEMETRY_PROVIDERS: ReadonlySet<string> = new Set([
   "posthog",
 ])
 
-const TELEMETRY_PLATFORMS: ReadonlySet<string> = new Set([
-  "android",
-  "ios",
-  "web",
-  "web_server",
-])
+const TELEMETRY_PLATFORMS: ReadonlySet<string> = new Set(
+  Object.values(ReportBodyPlatform)
+)
 
-const OPERATIONAL_EVENTS: ReadonlySet<TelemetryEvent> = new Set([
-  "api_failed",
-  "auth_failed",
-  "network_failed",
-  "slow_request",
-  "upload_failed",
-])
+const TELEMETRY_EVENTS: ReadonlySet<string> = new Set(
+  Object.values(ReportBodyEvent)
+)
 
-const PRODUCT_EVENTS: ReadonlySet<TelemetryEvent> = new Set([
-  "expense_submission_failed",
-  "onboarding_completed",
-  "receipt_upload_failed",
-  "settle_up_started",
-])
+type TelemetryEventKind = "operational" | "product" | "unexpected_error"
 
-const RELAY_EVENTS: ReadonlySet<string> = new Set([
-  ...OPERATIONAL_EVENTS,
-  ...PRODUCT_EVENTS,
-  "unexpected_error",
-])
+const EVENT_KINDS: Record<TelemetryEvent, TelemetryEventKind> = {
+  [ReportBodyEvent.api_failed]: "operational",
+  [ReportBodyEvent.auth_failed]: "operational",
+  [ReportBodyEvent.network_failed]: "operational",
+  [ReportBodyEvent.slow_request]: "operational",
+  [ReportBodyEvent.upload_failed]: "operational",
+  [ReportBodyEvent.expense_submission_failed]: "product",
+  [ReportBodyEvent.onboarding_completed]: "product",
+  [ReportBodyEvent.receipt_upload_failed]: "product",
+  [ReportBodyEvent.settle_up_started]: "product",
+  [ReportBodyEvent.unexpected_error]: "unexpected_error",
+}
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
@@ -200,7 +190,7 @@ export const buildReport = (
     typeof platform !== "string" ||
     !TELEMETRY_PLATFORMS.has(platform) ||
     typeof event !== "string" ||
-    !RELAY_EVENTS.has(event)
+    !TELEMETRY_EVENTS.has(event)
   ) {
     return null
   }
@@ -213,11 +203,12 @@ export const buildReport = (
     return null
   }
 
-  if (OPERATIONAL_EVENTS.has(event)) {
+  const kind = EVENT_KINDS[event]
+  if (kind === "operational") {
     if (!config.logs) {
       return null
     }
-  } else if (PRODUCT_EVENTS.has(event)) {
+  } else if (kind === "product") {
     if (config.provider === "off" || !config.events) {
       return null
     }
@@ -318,12 +309,12 @@ export const diagnosticEvents = (
     return []
   }
   if (status === 401) {
-    return ["auth_failed"]
+    return [ReportBodyEvent.auth_failed]
   }
 
   const slow = Number.isFinite(durationMs) && durationMs >= 1000
   if (status !== null && status < 400) {
-    return slow ? ["slow_request"] : []
+    return slow ? [ReportBodyEvent.slow_request] : []
   }
   if (status !== null && status < 500) {
     return []
@@ -335,7 +326,10 @@ export const diagnosticEvents = (
     segments[segments.length - 1] === "receipt" &&
     segments.includes("expenses")
   if (isReceiptUpload) {
-    return ["upload_failed", "receipt_upload_failed"]
+    return [
+      ReportBodyEvent.upload_failed,
+      ReportBodyEvent.receipt_upload_failed,
+    ]
   }
 
   const isExpenseCreate =
@@ -350,11 +344,18 @@ export const diagnosticEvents = (
     segments.length === 3
   if (isExpenseCreate || isExpenseEdit) {
     return status === null
-      ? ["network_failed", "expense_submission_failed"]
-      : ["api_failed", "expense_submission_failed"]
+      ? [
+          ReportBodyEvent.network_failed,
+          ReportBodyEvent.expense_submission_failed,
+        ]
+      : [ReportBodyEvent.api_failed, ReportBodyEvent.expense_submission_failed]
   }
 
-  return [status === null ? "network_failed" : "api_failed"]
+  return [
+    status === null
+      ? ReportBodyEvent.network_failed
+      : ReportBodyEvent.api_failed,
+  ]
 }
 
 export const replayEligible = (

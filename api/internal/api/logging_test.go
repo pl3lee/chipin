@@ -45,7 +45,7 @@ func TestRequestLoggingMiddlewareLogsOnlySafeFields(t *testing.T) {
 	require.Len(t, records, 1)
 	require.Empty(t, cmp.Diff(capturedRecord{
 		Level:   slog.LevelInfo,
-		Message: "HTTP request completed",
+		Message: observability.HTTPRequestMessage,
 		Attrs: map[string]any{
 			"method":      http.MethodGet,
 			"route":       "/v1/expenses/{id}",

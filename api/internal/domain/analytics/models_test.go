@@ -119,10 +119,3 @@ func TestRecordWithNilRecorderDoesNotPanic(t *testing.T) {
 		domainanalytics.RecordWithProperties(context.Background(), nil, "person-4", domainanalytics.EventExpenseDeleted, "", domainanalytics.EventProperties{})
 	})
 }
-
-func TestNoopRecordsAdditionalEvents(t *testing.T) {
-	t.Parallel()
-
-	var recorder domainanalytics.Recorder = domainanalytics.Noop{}
-	domainanalytics.Record(context.Background(), recorder, "person-5", domainanalytics.EventInviteAccepted, "ios")
-}

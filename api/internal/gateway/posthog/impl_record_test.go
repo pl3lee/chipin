@@ -133,3 +133,29 @@ func TestEveryReportCarriesTheChipinApplicationTag(t *testing.T) {
 	require.Equal(t, "chipin", fake.exceptions[0].Properties["application"])
 	require.NotContains(t, fake.exceptions[0].ExceptionList[0].Value, "raw secret")
 }
+
+func TestCaptureExceptionStripsBuildPathsFromFrames(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakePosthogClient{}
+	client := &Client{client: fake}
+
+	client.CaptureException(context.Background(), domainanalytics.ServerError{Kind: domainanalytics.ServerErrorKindInternal, Message: "raw"})
+
+	require.Len(t, fake.exceptions, 1)
+	require.NotNil(t, fake.exceptions[0].ExceptionList[0].Stacktrace)
+	frames := fake.exceptions[0].ExceptionList[0].Stacktrace.Frames
+	require.NotEmpty(t, frames)
+	sawCapture := false
+	for _, frame := range frames {
+		require.NotContains(t, frame.Filename, "/")
+		require.NotContains(t, frame.Filename, "chipin")
+		if frame.Function != "" {
+			require.Positive(t, frame.LineNo)
+		}
+		if frame.Function != "" && frame.Filename != "" {
+			sawCapture = true
+		}
+	}
+	require.True(t, sawCapture)
+}

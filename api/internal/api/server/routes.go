@@ -153,7 +153,7 @@ func Telemetry(cfg config.Config) TelemetryBody {
 func postHogDestination(cfg config.Config) (string, string) {
 	token := strings.TrimSpace(cfg.PostHogProjectToken)
 	host := strings.TrimRight(strings.TrimSpace(cfg.PostHogHost), "/")
-	if token == "" || !config.ValidPostHogHost(host) {
+	if token == "" || config.IsPersonalPostHogKey(token) || !config.ValidPostHogHost(host) {
 		return "", ""
 	}
 	return token, host

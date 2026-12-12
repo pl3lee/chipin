@@ -22,21 +22,26 @@ const (
 	maxReportDurationMillis = 600000
 )
 
-var platforms = map[string]struct{}{
-	"web": {}, "web_server": {}, "ios": {}, "android": {},
-}
+var telemetryPlatforms = []string{"web", "web_server", "ios", "android"}
 
-var operationalEvents = map[string]struct{}{
-	"api_failed": {}, "network_failed": {}, "upload_failed": {}, "auth_failed": {}, "slow_request": {},
-}
+var platformSet = stringSet(telemetryPlatforms)
 
-var productEvents = map[string]struct{}{
-	"onboarding_completed": {}, "settle_up_started": {}, "expense_submission_failed": {}, "receipt_upload_failed": {},
+var operationalEvents = []string{"api_failed", "network_failed", "upload_failed", "auth_failed", "slow_request"}
+
+var operationalEventSet = stringSet(operationalEvents)
+
+// clientProductEvents are the only product events a client may report through
+// the relay. Server-only events are never accepted here.
+var clientProductEvents = []domainanalytics.Event{
+	domainanalytics.EventOnboardingCompleted,
+	domainanalytics.EventSettleUpStarted,
+	domainanalytics.EventExpenseSubmissionFailed,
+	domainanalytics.EventReceiptUploadFailed,
 }
 
 type ReportBody struct {
-	Platform   string  `json:"platform"`
-	Event      string  `json:"event"`
+	Platform   string  `json:"platform" enum:"web,web_server,ios,android"`
+	Event      string  `json:"event" enum:"api_failed,network_failed,upload_failed,auth_failed,slow_request,unexpected_error,onboarding_completed,settle_up_started,expense_submission_failed,receipt_upload_failed"`
 	Status     *int    `json:"status,omitempty"`
 	DurationMs *int64  `json:"duration_ms,omitempty"`
 	RequestID  *string `json:"request_id,omitempty"`
@@ -109,32 +114,28 @@ func (h Handler) reportProductEvent(ctx context.Context, userID string, body *Re
 	if !h.config.TelemetryEvents {
 		return
 	}
-	switch h.config.TelemetryProvider {
-	case "posthog":
-		domainanalytics.Record(withRequestID(ctx, body), h.recorder, userID, domainanalytics.Event(body.Event), body.Platform)
-	case "otlp":
-		observability.Signal(withRequestID(ctx, body), "event", body.Event,
-			slog.String("user_id", userID),
-			slog.String("platform", body.Platform),
-		)
+	event, ok := clientProductEvent(body.Event)
+	if !ok {
+		return
 	}
+	// The recorder's gateway routes to PostHog or OTLP, the same as server events.
+	domainanalytics.Record(withRequestID(ctx, body), h.recorder, userID, event, body.Platform)
 }
 
 func (h Handler) reportUnexpectedError(ctx context.Context, userID string, body *ReportBody) {
-	if h.config.TelemetryProvider != "otlp" || !h.config.TelemetryErrors {
+	if !h.config.TelemetryErrors {
 		return
 	}
-	attrs := []slog.Attr{
-		slog.String("user_id", userID),
-		slog.String("platform", body.Platform),
+	reporter, ok := h.recorder.(domainanalytics.ClientErrorRecorder)
+	if !ok {
+		return
 	}
-	if body.Status != nil {
-		attrs = append(attrs, slog.Int("status", *body.Status))
-	}
-	if body.DurationMs != nil {
-		attrs = append(attrs, slog.Int64("duration_ms", *body.DurationMs))
-	}
-	observability.Signal(withRequestID(ctx, body), "error", "unexpected_error", attrs...)
+	reporter.ReportClientError(withRequestID(ctx, body), domainanalytics.ClientError{
+		DistinctID: userID,
+		Platform:   body.Platform,
+		Status:     body.Status,
+		DurationMs: body.DurationMs,
+	})
 }
 
 func (h Handler) reportOperational(ctx context.Context, userID string, body *ReportBody) {
@@ -152,11 +153,11 @@ func (h Handler) reportOperational(ctx context.Context, userID string, body *Rep
 		attrs = append(attrs, "request_id", *body.RequestID)
 	}
 	attrs = append(attrs, "user_id", userID)
-	slog.WarnContext(ctx, "client diagnostic", attrs...)
+	slog.WarnContext(ctx, observability.ClientDiagnosticMessage, attrs...)
 }
 
 func validateReport(body *ReportBody) error {
-	if _, ok := platforms[body.Platform]; !ok {
+	if _, ok := platformSet[body.Platform]; !ok {
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "platform is invalid")
 	}
 	if !isOperationalEvent(body.Event) && !isProductEvent(body.Event) && body.Event != "unexpected_error" {
@@ -188,13 +189,30 @@ func withRequestID(ctx context.Context, body *ReportBody) context.Context {
 }
 
 func isOperationalEvent(event string) bool {
-	_, ok := operationalEvents[event]
+	_, ok := operationalEventSet[event]
 	return ok
 }
 
 func isProductEvent(event string) bool {
-	_, ok := productEvents[event]
+	_, ok := clientProductEvent(event)
 	return ok
+}
+
+func clientProductEvent(event string) (domainanalytics.Event, bool) {
+	for _, candidate := range clientProductEvents {
+		if string(candidate) == event {
+			return candidate, true
+		}
+	}
+	return "", false
+}
+
+func stringSet(values []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		set[value] = struct{}{}
+	}
+	return set
 }
 
 type reportWindowState struct {

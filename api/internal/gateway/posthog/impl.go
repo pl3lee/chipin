@@ -6,6 +6,7 @@ package posthog
 import (
 	"context"
 	"log/slog"
+	"path"
 	"strings"
 	"time"
 
@@ -114,18 +115,34 @@ func (c *Client) RecordEvent(ctx context.Context, distinctID string, event domai
 func (c *Client) CaptureException(ctx context.Context, exception domainanalytics.ServerError) {
 	handled := true
 	extractor := posthog.DefaultStackTraceExtractor{InAppDecider: posthog.SimpleInAppDecider}
+	stacktrace := extractor.GetStackTrace(3)
+	sanitizeStacktrace(stacktrace)
 	err := c.client.Enqueue(posthog.Exception{
 		DistinctId: serverDistinctID,
 		ExceptionList: []posthog.ExceptionItem{{
 			Type:       exceptionType(exception.Kind),
 			Value:      exceptionType(exception.Kind),
 			Mechanism:  &posthog.ExceptionMechanism{Handled: &handled},
-			Stacktrace: extractor.GetStackTrace(3),
+			Stacktrace: stacktrace,
 		}},
 		Properties: c.exceptionProperties(ctx, exception.Kind),
 	})
 	if err != nil {
 		slog.Warn("posthog exception not queued", "kind", string(exception.Kind))
+	}
+}
+
+// sanitizeStacktrace strips build-machine paths from frame filenames,
+// keeping the function, the file basename and the line position.
+func sanitizeStacktrace(stacktrace *posthog.ExceptionStacktrace) {
+	if stacktrace == nil {
+		return
+	}
+
+	for index := range stacktrace.Frames {
+		if filename := stacktrace.Frames[index].Filename; filename != "" {
+			stacktrace.Frames[index].Filename = path.Base(filename)
+		}
 	}
 }
 

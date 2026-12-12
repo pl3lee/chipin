@@ -97,6 +97,27 @@ func (r *recorder) CaptureException(ctx context.Context, exception domainanalyti
 	r.signal(ctx, "error", name, attrs...)
 }
 
+// ReportClientError routes one client unexpected error. It is OTLP only:
+// PostHog providers receive sanitized SDK exceptions from the clients and
+// SSR directly, so here they (and the off provider, or errors off) drop it.
+func (r *recorder) ReportClientError(ctx context.Context, report domainanalytics.ClientError) {
+	if !r.errors || r.provider != "otlp" || r.signal == nil {
+		return
+	}
+	attrs := []slog.Attr{slog.String("user_id", report.DistinctID)}
+	if report.Platform != "" {
+		attrs = append(attrs, slog.String("platform", report.Platform))
+	}
+	if report.Status != nil {
+		attrs = append(attrs, slog.Int("status", *report.Status))
+	}
+	if report.DurationMs != nil {
+		attrs = append(attrs, slog.Int64("duration_ms", *report.DurationMs))
+	}
+	attrs = r.withEnvironment(attrs)
+	r.signal(ctx, "error", "unexpected_error", attrs...)
+}
+
 func (r *recorder) Close(ctx context.Context) error {
 	if r.provider == "posthog" && r.posthog != nil {
 		return r.posthog.Close(ctx)

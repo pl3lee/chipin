@@ -250,6 +250,10 @@ Configuration (`config.Config`, resolved in `Load`):
   loopback, and no embedded credentials, query, fragment or whitespace; a URL with
   credentials or a query is rejected at startup, and validation errors name the setting
   only, never its value. When PostHog is inactive its host is never exposed in discovery.
+  A known personal PostHog key format (`phx_...`, in any case or with whitespace
+  variants) in the project-token setting is rejected before startup and is omitted from
+  discovery even for a directly constructed config, with errors that never echo the token;
+  public project keys from PostHog-compatible providers are unaffected.
 - `TELEMETRY_PROVIDER` is `off`, `posthog` or `otlp`, for events and errors. It defaults to
   `posthog` only when a project token is set (backwards compatibility), otherwise `off`.
 - `TELEMETRY_EVENTS` and `TELEMETRY_ERRORS` independently default true with a provider. With
@@ -290,7 +294,9 @@ events gate is on: `onboarding_completed`, `settle_up_started`,
 
 Unexpected server errors are reported as exceptions carrying a stable error class
 (`internal_error` for the generic 500 path, `panic` for a panic the recovery middleware
-caught) against the server's own id `chipin-server` on PostHog, or as an OTLP error signal
+caught) against the API server's own id `chipin-server` on PostHog (the web app's
+server-side rendering reports its exceptions under the distinct id `chipin-web`, so the
+two are never conflated), or as an OTLP error signal
 named `internal_error`/`panic` on the `otlp` provider, only when the errors gate is on.
 Client-side `unexpected_error` reports reach only the OTLP error path (below); on PostHog
 the clients and the web server-side rendering instead send sanitized SDK exceptions
@@ -321,7 +327,11 @@ exceeds the operator's rate. It is restricted to demonstrably safe signed-in scr
 text, inputs and images masked, network payloads, console capture, third-party plugins
 and automatic interaction analytics disabled, and it excludes authentication, invite and
 claim, receipt and editor flows. Where masking or isolation cannot be verified it fails
-closed. The privacy and store disclosures are updated before any rollout enables it.
+closed. On mobile, native replay additionally requires a build with
+`EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true`, set only after native masking and
+screen transitions have been verified against a test collector; until then the native
+recorder and its consent control stay off in standard builds. The privacy and store
+disclosures are updated before any rollout enables it.
 
 ### Telemetry relay (`POST /v1/telemetry`)
 
@@ -342,11 +352,17 @@ above); they relay small diagnostics through their own server:
   recursive retries).
 - Routing: when logs are enabled, the operational events are logged as a `slog` warning
   `client diagnostic` with `platform`, `event`, `status`, `duration_ms`, `request_id` and
-  `user_id` attributes. When events are enabled, the four product events go to the
-  configured provider: PostHog via `analytics.Record`, or an OTLP `event` signal. When the
-  provider is `otlp` and errors are enabled, `unexpected_error` goes out as an OTLP
-  `error` signal named `unexpected_error`; on PostHog it is dropped here because the
-  clients send sanitized SDK exceptions themselves.
+  `user_id` attributes. When events are enabled, the four product events go through the
+  same telemetry gateway as server events (`domainanalytics.Record` into the gateway,
+  which routes to PostHog or an OTLP `event` signal); the handler itself does no provider
+  switching. `unexpected_error` is reported only through the gateway's separate client
+  error capability, and only on the `otlp` provider with errors enabled, as an OTLP
+  `error` signal named `unexpected_error` carrying the person id, platform and any
+  validated status/duration; on PostHog it is dropped here because the clients send
+  sanitized SDK exceptions themselves. `auth_failed` is best effort and session-only: a
+  401 can invalidate the very session a client would report through, so the server's own
+  retained 401 status is authoritative for auth-failure counts, and a client
+  `auth_failed` report is never required for an auth failure to be counted.
 - Correlation: the server issues an `X-Request-ID` UUID on all API responses, and the web
   app preserves it, so a client diagnostic's `request_id` joins the server's own logs.
 

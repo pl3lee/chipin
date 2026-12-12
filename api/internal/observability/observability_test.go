@@ -15,12 +15,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/pl3lee/chipin/api/internal/config"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel"
 )
 
 type otlpSink struct {
-	mu     sync.Mutex
-	bodies []string
-	paths  []string
+	mu      sync.Mutex
+	bodies  []string
+	paths   []string
+	headers []http.Header
 }
 
 func (s *otlpSink) handler() http.Handler {
@@ -29,6 +31,7 @@ func (s *otlpSink) handler() http.Handler {
 		s.mu.Lock()
 		s.bodies = append(s.bodies, string(body))
 		s.paths = append(s.paths, r.URL.Path)
+		s.headers = append(s.headers, r.Header.Clone())
 		s.mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 	})
@@ -40,12 +43,33 @@ func (s *otlpSink) joined() string {
 	return strings.Join(s.bodies, "")
 }
 
+func (s *otlpSink) authorizationForPath(suffix string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, path := range s.paths {
+		if strings.HasSuffix(path, suffix) {
+			return s.headers[i].Get("Authorization"), true
+		}
+	}
+	return "", false
+}
+
+func (s *otlpSink) allHeaders() []http.Header {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]http.Header, len(s.headers))
+	copy(out, s.headers)
+	return out
+}
+
 func setupWithSink(t *testing.T, cfg config.Config) (*otlpSink, func()) {
 	t.Helper()
 	sink := &otlpSink{}
 	server := httptest.NewServer(sink.handler())
 	t.Cleanup(server.Close)
 	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", server.URL+"/v1/logs")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", server.URL+"/v1/traces")
+	t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", server.URL+"/v1/metrics")
 
 	previous := slog.Default()
 	shutdown, err := Setup(context.Background(), cfg)
@@ -152,7 +176,7 @@ func TestOperationalLogsAreIndependentFromSignals(t *testing.T) {
 	ctx := WithRequestID(context.Background(), uuid.NewString())
 
 	// Allowlisted operational records are forwarded, sanitized.
-	slog.WarnContext(ctx, "client diagnostic",
+	slog.WarnContext(ctx, ClientDiagnosticMessage,
 		"platform", "ios",
 		"event", "network_failed",
 		"status", 503,
@@ -172,7 +196,7 @@ func TestOperationalLogsAreIndependentFromSignals(t *testing.T) {
 	flush()
 
 	body := sink.joined()
-	require.Contains(t, body, "client diagnostic")
+	require.Contains(t, body, ClientDiagnosticMessage)
 	require.Contains(t, body, "network_failed")
 	require.Contains(t, body, userID)
 	require.Contains(t, body, "run recurring schedules")
@@ -194,13 +218,13 @@ func TestOperationalLogsDisabledDoesNotForwardSlogButSignalStillWorks(t *testing
 		TelemetryRelease:     "unknown",
 	})
 	ctx := context.Background()
-	slog.WarnContext(ctx, "client diagnostic", "platform", "web", "event", "api_failed", "status", 500)
+	slog.WarnContext(ctx, ClientDiagnosticMessage, "platform", "web", "event", "api_failed", "status", 500)
 	Signal(ctx, "event", "group_created", slog.String("kind", "trip"))
 	Signal(ctx, "error", "internal_error", slog.String("error_class", "internal_error"))
 	flush()
 
 	body := sink.joined()
-	require.NotContains(t, body, "client diagnostic")
+	require.NotContains(t, body, ClientDiagnosticMessage)
 	require.NotContains(t, body, "api_failed")
 	require.Contains(t, body, "group_created")
 	require.NotContains(t, body, "internal_error")
@@ -224,7 +248,7 @@ func TestSetupWithoutLogsEndpointFailsClosed(t *testing.T) {
 	})
 	require.NotPanics(t, func() {
 		Signal(context.Background(), "event", "signed_up", slog.String("user_id", uuid.NewString()))
-		slog.WarnContext(context.Background(), "client diagnostic", "platform", "web", "event", "api_failed")
+		slog.WarnContext(context.Background(), ClientDiagnosticMessage, "platform", "web", "event", "api_failed")
 	})
 }
 
@@ -246,7 +270,7 @@ func TestSafeOperationalRecordSamplingAndFiltering(t *testing.T) {
 	require.NotEmpty(t, unsampledID)
 
 	httpRecord := func(level slog.Level, status int, duration int64, route string, extra ...any) slog.Record {
-		record := slog.NewRecord(time.Now(), level, "HTTP request completed", 0)
+		record := slog.NewRecord(time.Now(), level, HTTPRequestMessage, 0)
 		record.AddAttrs(
 			slog.String("method", "GET"),
 			slog.String("route", route),
@@ -295,7 +319,7 @@ func TestSafeOperationalRecordSamplingAndFiltering(t *testing.T) {
 	})
 
 	t.Run("client diagnostic with unknown event is dropped", func(t *testing.T) {
-		record := slog.NewRecord(time.Now(), slog.LevelWarn, "client diagnostic", 0)
+		record := slog.NewRecord(time.Now(), slog.LevelWarn, ClientDiagnosticMessage, 0)
 		record.AddAttrs(slog.String("platform", "web"), slog.String("event", "made_up_event"))
 		_, ok := safeOperationalRecord(context.Background(), record)
 		require.False(t, ok)
@@ -359,12 +383,12 @@ func TestSignalIsNotDoubleSentWhenOperationalLogsEnabled(t *testing.T) {
 	})
 	ctx := context.Background()
 	Signal(ctx, "event", "signed_up", slog.String("user_id", uuid.NewString()))
-	slog.WarnContext(ctx, "client diagnostic", "platform", "web", "event", "api_failed", "status", 500)
+	slog.WarnContext(ctx, ClientDiagnosticMessage, "platform", "web", "event", "api_failed", "status", 500)
 	flush()
 
 	body := sink.joined()
 	require.Equal(t, 2, strings.Count(body, "signed_up"), "one signal record carries its name as body and signal.name only")
-	require.Contains(t, body, "client diagnostic")
+	require.Contains(t, body, ClientDiagnosticMessage)
 }
 
 func TestSafeHTTPMethodAndGuardHandler(t *testing.T) {
@@ -374,7 +398,7 @@ func TestSafeHTTPMethodAndGuardHandler(t *testing.T) {
 
 	captured := &guardCaptureHandler{}
 	guard := newHTTPMethodGuardHandler(captured)
-	record := slog.NewRecord(time.Now(), slog.LevelInfo, "HTTP request completed", 0)
+	record := slog.NewRecord(time.Now(), slog.LevelInfo, HTTPRequestMessage, 0)
 	record.AddAttrs(slog.String("method", "BREW"), slog.String("route", "/v1/expenses"), slog.Int("status", 200))
 	require.NoError(t, guard.Handle(context.Background(), record))
 	require.Equal(t, "UNKNOWN", captured.method)
@@ -419,4 +443,100 @@ func TestStackFramesAreFunctionBasenameLineOnly(t *testing.T) {
 		require.NotContains(t, fields[1], "/")
 		require.Contains(t, fields[1], ".go:")
 	}
+}
+
+func TestMessageConstants(t *testing.T) {
+	require.Equal(t, HTTPRequestMessage, HTTPRequestMessage)
+	require.Equal(t, ClientDiagnosticMessage, ClientDiagnosticMessage)
+}
+
+func TestLogExporterUsesOnlyLogsHeaders(t *testing.T) {
+	cases := []struct {
+		name        string
+		logsHeaders string
+		wantAuth    string
+	}{
+		{name: "generic headers are not inherited when logs headers missing", logsHeaders: "", wantAuth: ""},
+		{name: "valid logs headers are percent decoded and win over generic", logsHeaders: "Authorization=Bearer%20logs-secret,X-Team=blue", wantAuth: "Bearer logs-secret"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Bearer%20generic-secret")
+			t.Setenv("OTEL_EXPORTER_OTLP_LOGS_HEADERS", tc.logsHeaders)
+			sink, flush := setupWithSink(t, config.Config{
+				TelemetryProvider:    "off",
+				TelemetryLogs:        true,
+				TelemetryEnvironment: "test",
+				TelemetryRelease:     "unknown",
+			})
+			slog.WarnContext(context.Background(), ClientDiagnosticMessage, "platform", "web", "event", "api_failed", "status", 500)
+			flush()
+
+			auth, found := sink.authorizationForPath("/v1/logs")
+			require.True(t, found)
+			require.Equal(t, tc.wantAuth, auth)
+			for _, header := range sink.allHeaders() {
+				require.NotContains(t, header.Get("Authorization"), "generic-secret")
+			}
+			require.NotContains(t, sink.joined(), "generic-secret")
+			if tc.wantAuth != "" {
+				foundTeam := false
+				for _, header := range sink.allHeaders() {
+					if header.Get("X-Team") == "blue" {
+						foundTeam = true
+					}
+				}
+				require.True(t, foundTeam)
+			}
+		})
+	}
+}
+
+func TestParseOTLPLogHeaders(t *testing.T) {
+	require.Equal(t, map[string]string{}, parseOTLPLogHeaders(""))
+	require.Equal(t, map[string]string{}, parseOTLPLogHeaders("  "))
+	require.Equal(t, map[string]string{"Authorization": "Bearer logs-secret", "X-Team": "blue"}, parseOTLPLogHeaders("Authorization=Bearer%20logs-secret, X-Team=blue"))
+	require.Equal(t, map[string]string{"X-Team": "blue"}, parseOTLPLogHeaders("noequals,X-Team=blue"))
+	require.Equal(t, map[string]string{"X-Team": "blue"}, parseOTLPLogHeaders("Bad Key=x,X-Team=blue"))
+}
+
+func TestTracesStillUseGenericHeaders(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Bearer%20generic-secret")
+	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_HEADERS", "Authorization=Bearer%20logs-secret")
+	sink, flush := setupWithSink(t, config.Config{
+		OtelEnabled:          true,
+		TelemetryProvider:    "off",
+		TelemetryLogs:        false,
+		TelemetryEnvironment: "test",
+		TelemetryRelease:     "unknown",
+	})
+	_, span := otel.Tracer("test").Start(context.Background(), "probe")
+	span.End()
+	flush()
+
+	auth, found := sink.authorizationForPath("/v1/traces")
+	require.True(t, found)
+	require.Equal(t, "Bearer generic-secret", auth)
+}
+
+func TestClientDiagnosticEventsAreOperationalOnly(t *testing.T) {
+	for _, event := range []string{"onboarding_completed", "settle_up_started", "expense_submission_failed", "receipt_upload_failed", "unexpected_error", "signed_up"} {
+		record := slog.NewRecord(time.Now(), slog.LevelWarn, ClientDiagnosticMessage, 0)
+		record.AddAttrs(slog.String("platform", "web"), slog.String("event", event), slog.String("user_id", uuid.NewString()))
+		_, ok := safeOperationalRecord(context.Background(), record)
+		require.False(t, ok, event)
+	}
+	for _, event := range []string{"api_failed", "network_failed", "upload_failed", "auth_failed", "slow_request"} {
+		record := slog.NewRecord(time.Now(), slog.LevelWarn, ClientDiagnosticMessage, 0)
+		record.AddAttrs(slog.String("platform", "web"), slog.String("event", event), slog.String("user_id", uuid.NewString()))
+		_, ok := safeOperationalRecord(context.Background(), record)
+		require.True(t, ok, event)
+	}
+}
+
+func TestHTTPRequestFailedMessageIsNotForwarded(t *testing.T) {
+	record := slog.NewRecord(time.Now(), slog.LevelError, "HTTP request failed", 0)
+	record.AddAttrs(slog.String("method", "GET"), slog.String("route", "/v1/expenses"), slog.Int("status", 500), slog.Int64("duration_ms", 1))
+	_, ok := safeOperationalRecord(context.Background(), record)
+	require.False(t, ok)
 }

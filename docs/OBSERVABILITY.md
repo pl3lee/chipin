@@ -42,7 +42,7 @@ Two different streams, do not confuse them:
 | TELEMETRY_EVENTS, TELEMETRY_ERRORS | true with a provider | independent gates |
 | TELEMETRY_LOGS | false | operational OTLP logs; needs the endpoint below |
 | OTEL_EXPORTER_OTLP_LOGS_ENDPOINT | empty | required (API refuses to start) for otlp provider or TELEMETRY_LOGS=true |
-| OTEL_EXPORTER_OTLP_LOGS_HEADERS | empty | standard key=value list; server only |
+| OTEL_EXPORTER_OTLP_LOGS_HEADERS | empty | standard key=value list; server only. Logs never inherit the generic OTEL_EXPORTER_OTLP_HEADERS; set this explicitly |
 | OTEL_ENABLED | false | independent traces/metrics switch |
 | TELEMETRY_REPLAY_RATE | 0 | replay sample 0..1, PostHog only, plus client consent |
 | TELEMETRY_ENVIRONMENT / TELEMETRY_RELEASE | local / unknown | production compose sets release from CHIPIN_SHA |
@@ -56,6 +56,8 @@ PostHog as the logs destination (US; swap eu for EU):
     OTEL_EXPORTER_OTLP_LOGS_HEADERS=Authorization=Bearer phc_...
 
 That header uses the public project token, not a personal API key.
+Credentials in the generic OTEL_EXPORTER_OTLP_HEADERS are
+not inherited for logs; always set OTEL_EXPORTER_OTLP_LOGS_HEADERS.
 For another collector, use its /v1/logs URL and its auth header the
 same way. Verify against a throwaway collector first, including the
 disabled case (nothing arriving when provider and logs are off).
@@ -70,6 +72,8 @@ defaults back to posthog when a token remains. To stop everything:
     TELEMETRY_REPLAY_RATE=0
     POSTHOG_PROJECT_TOKEN=
     OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=
+    OTEL_EXPORTER_OTLP_LOGS_HEADERS=
+    OTEL_ENABLED=false
 
 Restart api. Server-side reporting stops at once; clients stop on the
 next discovery. Provisioned PostHog objects remain until you disable
@@ -154,9 +158,14 @@ Tracking issue list (sorted by first seen) is the signal.
   production, and numeric status / duration_ms log attributes.
   Confirm one matching entry in Logs before trusting an alert.
 - Funnel and retention insights use default windows; adjust in the UI.
-- Replay stays at rate 0 unless you set it and test the masking and
-  consent rules in docs/TELEMETRY.md. Source-map uploads remain
-  separate operator work with explicit credentials.
+- Replay: TELEMETRY_REPLAY_RATE is the server/web setting. Native
+  mobile replay is separate and exists only in builds made with
+  EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true, after verifying
+  native masking and screen transitions against a test collector.
+  Standard mobile builds keep the recorder and its consent control
+  off regardless of the rate; raising the rate alone never enables
+  native replay. Source-map uploads remain separate operator work
+  with explicit credentials.
 
 ## Troubleshooting
 

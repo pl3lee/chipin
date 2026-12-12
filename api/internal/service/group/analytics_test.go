@@ -52,7 +52,7 @@ func TestAcceptInviteRecordsInviteAcceptedAndGroupJoinedOnce(t *testing.T) {
 	recorder := &fakeAnalyticsRecorder{}
 	service, groupRepo := newAnalyticsTestService(t, recorder)
 	groupRepo.EXPECT().GetGroupByInviteToken(mock.Anything, "token").Return(groupWithMembers(friend()), nil)
-	groupRepo.EXPECT().Join(mock.Anything, mock.Anything).Return(groupWithMembers(friend(), me()), nil)
+	groupRepo.EXPECT().Join(mock.Anything, mock.Anything).Return(groupWithMembers(friend(), me()), true, nil)
 
 	_, err := service.AcceptInvite(ctx, AcceptInviteInput{User: me(), Token: "token"})
 	require.NoError(t, err)
@@ -120,8 +120,8 @@ func TestAcceptInviteForExistingMemberRecordsNothing(t *testing.T) {
 
 	recorder := &fakeAnalyticsRecorder{}
 	service, groupRepo := newAnalyticsTestService(t, recorder)
-	groupRepo.EXPECT().GetGroupByInviteToken(mock.Anything, "token").Return(groupWithMembers(friend(), me()), nil)
-	groupRepo.EXPECT().Join(mock.Anything, mock.Anything).Return(groupWithMembers(friend(), me()), nil)
+	groupRepo.EXPECT().GetGroupByInviteToken(mock.Anything, "token").Return(groupWithMembers(friend()), nil)
+	groupRepo.EXPECT().Join(mock.Anything, mock.Anything).Return(groupWithMembers(friend(), me()), false, nil)
 
 	_, err := service.AcceptInvite(ctx, AcceptInviteInput{User: me(), Token: "token"})
 	require.NoError(t, err)

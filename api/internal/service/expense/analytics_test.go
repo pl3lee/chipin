@@ -82,7 +82,7 @@ func TestDeleteExpenseRecordsExpenseDeletedOnlyOnSuccess(t *testing.T) {
 	t.Parallel()
 
 	existing := domainexpense.Expense{
-		ID: uuid.MustParse("0195df03-b401-7000-8000-000000008030"), Kind: domainexpense.KindExpense, GroupID: groupID,
+		ID: uuid.MustParse("0195df03-b401-7000-8000-000000008030"), Kind: domainexpense.KindExpense, GroupID: groupID, SplitMethod: domainsplit.MethodEqual,
 		Payers: []domainexpense.Payer{{Person: alex, PaidMinor: 100}},
 		Shares: []domainexpense.Share{{Person: sam, OwedMinor: 100}},
 	}
@@ -102,6 +102,7 @@ func TestDeleteExpenseRecordsExpenseDeletedOnlyOnSuccess(t *testing.T) {
 		require.Len(t, recorder.events, 1)
 		require.Equal(t, domainanalytics.EventExpenseDeleted, recorder.events[0].event)
 		require.Equal(t, alex.ID.String(), recorder.events[0].distinctID)
+		require.Equal(t, "equal", recorder.events[0].properties.SplitMethod)
 	})
 
 	t.Run("failure records nothing", func(t *testing.T) {

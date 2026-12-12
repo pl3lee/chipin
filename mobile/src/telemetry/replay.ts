@@ -13,6 +13,13 @@ export const isReplayRouteAllowed = (
   return pathname === "/" || pathname === "/settings"
 }
 
+// isVerifiedNativeReplayBuild is the build-time gate for native replay: a
+// standard build never records and never shows the consent switch, whatever
+// the server advertises. Only a build whose native masking and screen
+// transitions were verified against a test collector sets this to true.
+export const isVerifiedNativeReplayBuild = (): boolean =>
+  process.env.EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY === "true"
+
 export const formatSampleRate = (rate: number): string => {
   if (!Number.isFinite(rate) || rate <= 0) {
     return "0%"

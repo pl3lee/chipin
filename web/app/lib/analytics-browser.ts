@@ -10,11 +10,16 @@ import {
 import { setExceptionSink } from "~/lib/telemetry-relay"
 
 type BrowserClient = {
+  _requestQueue?: unknown
+  _retryQueue?: unknown
   captureException: (error: Error, properties?: Record<string, unknown>) => void
   identify: (personId: string) => void
-  reset: () => void
+  opt_out_capturing?: () => void
+  register?: (properties: Record<string, unknown>) => void
+  sessionRecording?: {
+    dispose?: (options?: { discardBufferedEvents?: boolean }) => void
+  }
   sessionRecordingStarted: () => boolean
-  shutdown: () => Promise<unknown> | undefined
   startSessionRecording: (override?: boolean | object) => void
   stopSessionRecording: () => void
 }
@@ -28,25 +33,65 @@ let lastFingerprint = ""
 const configKey = (config: Telemetry): string =>
   `${config.provider}|${config.posthog_host}|${config.posthog_token}|${config.events}|${config.errors}|${config.replay_rate}|${config.environment}|${config.release}`
 
+type QueueInternals = {
+  _clearFlushTimeout?: () => void
+  _isPaused?: boolean
+  _isPolling?: boolean
+  _poller?: unknown
+  _queue?: unknown[]
+}
+
+const clearQueue = (queue: unknown): void => {
+  if (typeof queue !== "object" || queue === null) {
+    return
+  }
+  const internals = queue as QueueInternals
+  try {
+    internals._clearFlushTimeout?.()
+  } catch {
+    // Clearing continues below.
+  }
+  if (internals._poller !== undefined) {
+    clearTimeout(internals._poller as ReturnType<typeof setTimeout>)
+    internals._poller = undefined
+  }
+  if (Array.isArray(internals._queue)) {
+    internals._queue.length = 0
+  }
+  internals._isPaused = true
+  internals._isPolling = false
+}
+
+// Discard a client without letting it send anything else: opt out first so
+// capture becomes a no-op synchronously, drop buffered recorder events,
+// then empty both queues. shutdown() must never be used for this: it
+// unloads pending request and retry queues as beacons to the old host.
+// reset() is equally unsafe: it flushes the recorder before clearing.
+const discardClient = (stale: BrowserClient): void => {
+  try {
+    stale.opt_out_capturing?.()
+  } catch {
+    // Discarding continues below.
+  }
+  try {
+    stale.sessionRecording?.dispose?.({ discardBufferedEvents: true })
+  } catch {
+    // Discarding continues below.
+  }
+  try {
+    stale.stopSessionRecording()
+  } catch {
+    // Discarding continues below.
+  }
+  clearQueue(stale._requestQueue)
+  clearQueue(stale._retryQueue)
+}
+
 const stopClient = (): void => {
   if (client === null) {
     return
   }
-  try {
-    client.stopSessionRecording()
-  } catch {
-    // Stopping must never break sign-out or a server switch.
-  }
-  try {
-    client.reset()
-  } catch {
-    // Discard below regardless.
-  }
-  try {
-    void client.shutdown()
-  } catch {
-    // Discard below regardless.
-  }
+  discardClient(client)
   client = null
   clientKey = ""
 }
@@ -92,6 +137,7 @@ const startClient = (config: Telemetry): void => {
   const started = posthog.init(
     config.posthog_token,
     {
+      advanced_disable_flags: true,
       api_host: config.posthog_host,
       autocapture: false,
       before_send: (event) => {
@@ -142,6 +188,7 @@ const startClient = (config: Telemetry): void => {
       mask_all_element_attributes: true,
       mask_all_text: true,
       person_profiles: "identified_only",
+      persistence: "memory",
       save_campaign_params: false,
       save_referrer: false,
       session_recording: {
@@ -216,16 +263,9 @@ export const identifyBrowserTelemetry = (personId: string): void => {
 }
 
 export const resetBrowserTelemetry = (): void => {
-  try {
-    client?.stopSessionRecording()
-  } catch {
-    // Reset below still runs.
-  }
-  try {
-    client?.reset()
-  } catch {
-    // Nothing else to do.
-  }
+  // Sign-out and shell teardown discard queued reports rather than flushing
+  // them under a stale identity or destination.
+  stopBrowserTelemetry()
   lastFingerprint = ""
 }
 
@@ -258,6 +298,22 @@ export const setSessionReplay = (active: boolean): void => {
     }
     if (active) {
       if (!client.sessionRecordingStarted()) {
+        // With flags disabled no remote replay config is ever fetched, and
+        // the recorder refuses to start without one in persistence. Seed a
+        // minimal local one: enabled, our operator sample rate, and no
+        // server masking or network fields, so the explicit client masking
+        // in init is the only masking that applies.
+        try {
+          client.register?.({
+            $session_recording_remote_config: {
+              cache_timestamp: Date.now(),
+              enabled: true,
+              sampleRate: activeConfig?.replay_rate,
+            },
+          })
+        } catch {
+          // Recording start below still attempts; the SDK fails closed.
+        }
         client.startSessionRecording(true)
       }
     } else {

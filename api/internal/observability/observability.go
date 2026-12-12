@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -114,7 +115,7 @@ func Setup(ctx context.Context, cfg config.Config) (Shutdown, error) {
 	handlers := []slog.Handler{stdoutHandler}
 
 	if logsEnabled || signalsEnabled {
-		logExporter, err := otlploghttp.New(ctx)
+		logExporter, err := otlploghttp.New(ctx, otlploghttp.WithHeaders(parseOTLPLogHeaders(os.Getenv("OTEL_EXPORTER_OTLP_LOGS_HEADERS"))))
 		if err != nil {
 			cleanup()
 			return nil, err
@@ -201,4 +202,39 @@ func getEnv(key string, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func parseOTLPLogHeaders(raw string) map[string]string {
+	out := make(map[string]string)
+	for _, header := range strings.Split(raw, ",") {
+		rawKey, rawValue, found := strings.Cut(header, "=")
+		if !found {
+			continue
+		}
+		key := strings.TrimSpace(rawKey)
+		if !isValidHeaderKey(key) {
+			continue
+		}
+		value, err := url.PathUnescape(rawValue)
+		if err != nil {
+			continue
+		}
+		out[key] = strings.TrimSpace(value)
+	}
+	return out
+}
+
+func isValidHeaderKey(key string) bool {
+	if key == "" {
+		return false
+	}
+	for _, r := range key {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case strings.ContainsRune("!#$%&'*+-.^_`|~", r):
+		default:
+			return false
+		}
+	}
+	return true
 }

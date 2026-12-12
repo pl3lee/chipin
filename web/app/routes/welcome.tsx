@@ -89,7 +89,7 @@ const finishFlow = async (request: Request) => {
 
   if (result.ok) {
     headers.append("Set-Cookie", await clearWelcomeSkipped())
-    await reportServerProductEvent(request, "onboarding_completed")
+    void reportServerProductEvent(request, "onboarding_completed")
     return headers
   }
 

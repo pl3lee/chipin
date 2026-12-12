@@ -1,15 +1,32 @@
 import type { Telemetry } from "@chipin/core/telemetry"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const instance = vi.hoisted(() => ({
-  captureException: vi.fn(),
-  identify: vi.fn(),
-  reset: vi.fn(),
-  sessionRecordingStarted: vi.fn(() => false),
-  shutdown: vi.fn(),
-  startSessionRecording: vi.fn(),
-  stopSessionRecording: vi.fn(),
-}))
+const instance = vi.hoisted(() => {
+  const requestQueue = {
+    _clearFlushTimeout: vi.fn(),
+    _isPaused: false,
+    _queue: [{ data: "pending-a" }],
+  }
+  const retryQueue = {
+    _isPolling: true,
+    _poller: 1,
+    _queue: [{ requestOptions: {} }],
+  }
+  return {
+    _requestQueue: requestQueue,
+    _retryQueue: retryQueue,
+    captureException: vi.fn(),
+    identify: vi.fn(),
+    opt_out_capturing: vi.fn(),
+    register: vi.fn(),
+    reset: vi.fn(),
+    sessionRecording: { dispose: vi.fn() },
+    sessionRecordingStarted: vi.fn(() => false),
+    shutdown: vi.fn(),
+    startSessionRecording: vi.fn(),
+    stopSessionRecording: vi.fn(),
+  }
+})
 const sdk = vi.hoisted(() => ({ init: vi.fn() }))
 
 vi.mock("posthog-js/full/no-external", () => ({ default: sdk }))
@@ -59,6 +76,12 @@ beforeEach(() => {
   instance.startSessionRecording.mockClear()
   instance.stopSessionRecording.mockClear()
   instance.sessionRecordingStarted.mockReturnValue(false)
+  instance.opt_out_capturing.mockClear()
+  instance.register.mockClear()
+  instance.sessionRecording.dispose.mockClear()
+  instance._requestQueue._queue = [{ data: "pending-a" }]
+  instance._requestQueue._isPaused = false
+  instance._retryQueue._queue = [{ requestOptions: {} }]
 })
 
 describe("startBrowserTelemetry", () => {
@@ -89,6 +112,7 @@ describe("startBrowserTelemetry", () => {
     expect(sdk.init).toHaveBeenCalledWith(
       "phc_example",
       expect.objectContaining({
+        advanced_disable_flags: true,
         api_host: "https://eu.posthog.example",
         autocapture: false,
         capture_dead_clicks: false,
@@ -106,6 +130,7 @@ describe("startBrowserTelemetry", () => {
         mask_all_element_attributes: true,
         mask_all_text: true,
         person_profiles: "identified_only",
+        persistence: "memory",
         save_campaign_params: false,
         save_referrer: false,
         session_recording: expect.objectContaining({
@@ -232,7 +257,14 @@ describe("startBrowserTelemetry", () => {
     const client = await loadClient()
     client.startBrowserTelemetry(config())
     client.startBrowserTelemetry(config({ posthog_token: "phc_other" }))
-    expect(instance.shutdown).toHaveBeenCalled()
+    expect(instance.opt_out_capturing).toHaveBeenCalled()
+    expect(instance.sessionRecording.dispose).toHaveBeenCalledWith({
+      discardBufferedEvents: true,
+    })
+    expect(instance._requestQueue._queue).toEqual([])
+    expect(instance._retryQueue._queue).toEqual([])
+    expect(instance.shutdown).not.toHaveBeenCalled()
+    expect(instance.reset).not.toHaveBeenCalled()
     expect(sdk.init).toHaveBeenCalledTimes(2)
     client.startBrowserTelemetry(null)
     client.identifyBrowserTelemetry("019d37b7-0001-7aaa-8aaa-000000000001")
@@ -279,6 +311,11 @@ describe("setSessionReplay", () => {
     expect(instance.startSessionRecording).not.toHaveBeenCalled()
     client.startBrowserTelemetry(config({ replay_rate: 0.5 }))
     client.setSessionReplay(true)
+    expect(instance.register).toHaveBeenCalledWith({
+      $session_recording_remote_config: expect.objectContaining({
+        enabled: true,
+      }),
+    })
     expect(instance.startSessionRecording).toHaveBeenCalled()
     client.setSessionReplay(false)
     expect(instance.stopSessionRecording).toHaveBeenCalled()
@@ -295,7 +332,8 @@ describe("setSessionReplay", () => {
     expect(sdk.init).toHaveBeenCalledTimes(1)
     expect(instance.startSessionRecording).toHaveBeenCalled()
     client.setSessionReplayForConfig(replayOnly, false)
-    expect(instance.stopSessionRecording).toHaveBeenCalled()
-    expect(instance.shutdown).toHaveBeenCalled()
+    expect(instance.opt_out_capturing).toHaveBeenCalled()
+    expect(instance.shutdown).not.toHaveBeenCalled()
+    expect(instance.reset).not.toHaveBeenCalled()
   })
 })

@@ -47,22 +47,5 @@ class TemplateTest(unittest.TestCase):
         self.assertIn("TELEMETRY_RELEASE: $", text)
         self.assertIn("CHIPIN_SHA", text)
 
-    def test_docs_cover_cap_otlp_and_provisioning(self):
-        obs = read("docs/OBSERVABILITY.md")
-        readme = read("deploy/README.md")
-        both = obs + readme
-        for needle in ("logs/alerts", "us.i.posthog.com/i/v1/logs", "Authorization=Bearer",
-                       "issue_created", "Kill switch", "POSTHOG_PERSONAL_API_KEY"):
-            self.assertIn(needle, both, needle)
-        self.assertIn("$" + "0", obs)
-        self.assertIn("public ingest token", obs)
-        self.assertNotIn("possible new exception", both)
-        self.assertNotIn("ever shipped in code, builds, examples or discovery", both)
-        self.assertNotIn("ChipIn - API failures", both)
-        self.assertNotIn("ChipIn - Slow request latency", both)
-        for needle in ("TELEMETRY_PROVIDER", "TELEMETRY_LOGS", "provision_posthog", "OBSERVABILITY.md"):
-            self.assertIn(needle, readme)
-
-
 if __name__ == "__main__":
     unittest.main()

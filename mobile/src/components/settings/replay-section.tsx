@@ -3,7 +3,10 @@ import { Switch, View } from "react-native"
 import { AppText } from "@/components/text"
 import { useSession } from "@/session/use-session"
 import { setReplayConsent, useReplayConsent } from "@/telemetry/consent"
-import { formatSampleRate } from "@/telemetry/replay"
+import {
+  formatSampleRate,
+  isVerifiedNativeReplayBuild,
+} from "@/telemetry/replay"
 import { useTheme } from "@/theme/use-theme"
 
 import { SettingsGroup } from "./rows"
@@ -26,6 +29,7 @@ export function ReplaySection({ personId }: { personId: string | null }) {
   const config = session.telemetry
 
   if (
+    !isVerifiedNativeReplayBuild() ||
     config === null ||
     config.provider !== "posthog" ||
     config.replay_rate <= 0 ||

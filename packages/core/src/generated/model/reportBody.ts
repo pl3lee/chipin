@@ -4,13 +4,15 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
+import type { ReportBodyEvent } from './reportBodyEvent';
+import type { ReportBodyPlatform } from './reportBodyPlatform';
 
 export interface ReportBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   duration_ms?: number;
-  event: string;
-  platform: string;
+  event: ReportBodyEvent;
+  platform: ReportBodyPlatform;
   request_id?: string;
   status?: number;
 }

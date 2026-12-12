@@ -106,6 +106,23 @@ type ExtendedRecorder interface {
 	RecordEvent(ctx context.Context, distinctID string, event Event, platform string, properties EventProperties)
 }
 
+// ClientError is one client-reported unexpected error: the reporting
+// person's internal id, their platform, and the optional validated status
+// and duration of the client failure. It carries no client-supplied text.
+type ClientError struct {
+	DistinctID string
+	Platform   string
+	Status     *int
+	DurationMs *int64
+}
+
+// ClientErrorRecorder is implemented by recorders that can route a client
+// unexpected error to their configured provider. It is separate from
+// Recorder so recorders without that routing keep satisfying Recorder.
+type ClientErrorRecorder interface {
+	ReportClientError(ctx context.Context, report ClientError)
+}
+
 // Record reports one additional product event. A nil recorder, or an event
 // outside the allowlist, reports nothing.
 func Record(ctx context.Context, recorder Recorder, distinctID string, event Event, platform string) {

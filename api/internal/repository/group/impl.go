@@ -404,8 +404,12 @@ func (r *GroupRepositoryImpl) RemoveMember(ctx context.Context, input domaingrou
 
 // Join adds the caller through an invite link. Joining a group they already
 // belong to returns the group without writing anything.
-func (r *GroupRepositoryImpl) Join(ctx context.Context, input domaingroup.Join) (domaingroup.Group, error) {
+// Join adds the person under the group lock and reports whether this call
+// committed the addition: a repeat join by an existing member is a no-op and
+// reports false.
+func (r *GroupRepositoryImpl) Join(ctx context.Context, input domaingroup.Join) (domaingroup.Group, bool, error) {
 	var joined domaingroup.Group
+	didJoin := false
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
 		if err := lockGroupTx(ctx, queries, input.GroupID); err != nil {
@@ -448,14 +452,15 @@ func (r *GroupRepositoryImpl) Join(ctx context.Context, input domaingroup.Join) 
 			return err
 		}
 		joined = loaded
+		didJoin = true
 
 		return nil
 	})
 	if txErr != nil {
-		return domaingroup.Group{}, fmt.Errorf("join group: %w", txErr)
+		return domaingroup.Group{}, false, fmt.Errorf("join group: %w", txErr)
 	}
 
-	return joined, nil
+	return joined, didJoin, nil
 }
 
 // ClaimPlaceholder re-points every row that references a name-only placeholder

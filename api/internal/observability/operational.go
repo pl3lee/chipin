@@ -10,9 +10,7 @@ import (
 )
 
 var clientDiagnosticEvents = map[string]struct{}{
-	"api_failed": {}, "network_failed": {}, "upload_failed": {}, "auth_failed": {},
-	"slow_request": {}, "unexpected_error": {}, "onboarding_completed": {},
-	"settle_up_started": {}, "expense_submission_failed": {}, "receipt_upload_failed": {},
+	"api_failed": {}, "network_failed": {}, "upload_failed": {}, "auth_failed": {}, "slow_request": {},
 }
 
 var workerWarningMessages = map[string]struct{}{
@@ -87,7 +85,7 @@ func safeOperationalRecord(ctx context.Context, record slog.Record) (slog.Record
 	}
 
 	switch record.Message {
-	case "HTTP request completed", "HTTP request failed":
+	case HTTPRequestMessage:
 		status, ok := intAttr(attrs["status"])
 		if !ok || status < 100 || status > 599 {
 			return slog.Record{}, false
@@ -118,7 +116,7 @@ func safeOperationalRecord(ctx context.Context, record slog.Record) (slog.Record
 		addRequestID()
 		return out, true
 
-	case "client diagnostic":
+	case ClientDiagnosticMessage:
 		if record.Level != slog.LevelWarn {
 			return slog.Record{}, false
 		}
@@ -219,7 +217,7 @@ func (h *httpMethodGuardHandler) Enabled(ctx context.Context, level slog.Level) 
 }
 
 func (h *httpMethodGuardHandler) Handle(ctx context.Context, record slog.Record) error {
-	if record.Message != "HTTP request completed" && record.Message != "HTTP request failed" {
+	if record.Message != HTTPRequestMessage {
 		return h.next.Handle(ctx, record)
 	}
 	out := slog.NewRecord(record.Time, record.Level, record.Message, record.PC)

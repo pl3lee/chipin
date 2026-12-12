@@ -69,7 +69,7 @@ export const requireUser = async (
   }
   if (retried.ok) {
     result.headers.append("Set-Cookie", await clearWelcomeSkipped())
-    await reportServerProductEvent(request, "onboarding_completed")
+    void reportServerProductEvent(request, "onboarding_completed")
   }
 
   return { headers: result.headers, user: result.user }

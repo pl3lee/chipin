@@ -86,9 +86,16 @@ export const bindReplayConsentScope = async (
   personId: string | null | undefined,
   destination?: ReplayDestination | null
 ): Promise<void> => {
-  const host = destination?.host ?? ""
-  const token = destination?.token ?? ""
-  if (origin === null || origin === "" || !personId) {
+  // An unknown destination (discovery has not answered yet) unbinds without
+  // touching the stored record: the saved choice survives the gap and is
+  // restored only when a matching destination is bound again.
+  if (
+    origin === null ||
+    origin === "" ||
+    !personId ||
+    destination === null ||
+    destination === undefined
+  ) {
     generation += 1
     if (current !== null) {
       setCurrent(null)
@@ -97,6 +104,7 @@ export const bindReplayConsentScope = async (
     loadPromise = null
     return
   }
+  const { host, token } = destination
   const scope = [origin, personId, host, token].join("\u0000")
   if (scope === boundScope && loadPromise !== null) {
     return loadPromise

@@ -112,7 +112,9 @@ export const customFetch = async <T>(
   try {
     response = await send(path, init, tokenUsed)
   } catch (error) {
-    await reportFor(snapshot, path, init, null, Date.now() - startedAt)
+    void reportFor(snapshot, path, init, null, Date.now() - startedAt).catch(
+      () => undefined
+    )
     throw error
   }
 
@@ -125,22 +127,25 @@ export const customFetch = async <T>(
     try {
       response = await send(path, init, null)
     } catch (error) {
-      await reportFor(snapshot, path, init, null, Date.now() - startedAt)
+      void reportFor(snapshot, path, init, null, Date.now() - startedAt).catch(
+        () => undefined
+      )
       throw error
     }
   }
 
   if (response.status === 401) {
-    // Report before the teardown: the session is about to end, and the
-    // snapshot carries the token this request used.
-    await reportFor(
+    // Initiated before the teardown, never awaited: the send starts now with
+    // the snapshot's token while the session is still current, and the
+    // teardown proceeds without waiting for the network.
+    void reportFor(
       snapshot,
       path,
       init,
       response.status,
       Date.now() - startedAt,
       response.headers
-    )
+    ).catch(() => undefined)
     // Only a request that used the current token ends the session, so the
     // teardown's own calls and a late answer cannot end the next one.
     if (getSessionToken() === tokenUsed) {
@@ -159,14 +164,14 @@ export const customFetch = async <T>(
   const data = await parseResponseData(response)
 
   if (!response.ok) {
-    await reportFor(
+    void reportFor(
       snapshot,
       path,
       init,
       response.status,
       Date.now() - startedAt,
       response.headers
-    )
+    ).catch(() => undefined)
     throw new ApiError({
       data,
       headers: response.headers,
@@ -175,14 +180,14 @@ export const customFetch = async <T>(
     })
   }
 
-  await reportFor(
+  void reportFor(
     snapshot,
     path,
     init,
     response.status,
     Date.now() - startedAt,
     response.headers
-  )
+  ).catch(() => undefined)
 
   return {
     data,

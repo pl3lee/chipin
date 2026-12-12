@@ -125,12 +125,3 @@ export const installClientErrorHandlers = (): void => {
   window.addEventListener("unhandledrejection", onUnhandledRejection)
   handlersInstalled = true
 }
-
-export const removeClientErrorHandlers = (): void => {
-  if (!handlersInstalled || typeof window === "undefined") {
-    return
-  }
-  window.removeEventListener("error", onWindowError)
-  window.removeEventListener("unhandledrejection", onUnhandledRejection)
-  handlersInstalled = false
-}

@@ -1,5 +1,5 @@
 import type { Telemetry } from "@chipin/core/telemetry"
-import { useEffect, useLayoutEffect, useRef } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useLocation, useRouteLoaderData } from "react-router"
 
 import {
@@ -60,48 +60,72 @@ const sessionStorageOrNull = (): Storage | null => {
 }
 
 export function AnalyticsBoot({ telemetry }: { telemetry: Telemetry | null }) {
-  const latest = useRef(JSON.stringify(telemetry))
+  // Equivalent loader data arrives as a fresh object on revalidation;
+  // effects key on the serialized config so only a real change restarts.
+  const serialized = JSON.stringify(telemetry)
+  const stableTelemetry = useMemo<Telemetry | null>(
+    () =>
+      serialized === "null" ? null : (JSON.parse(serialized) as Telemetry),
+    [serialized]
+  )
+  const latest = useRef(JSON.stringify(stableTelemetry))
   useEffect(() => {
-    const wanted = JSON.stringify(telemetry)
+    const wanted = JSON.stringify(stableTelemetry)
     latest.current = wanted
-    setCurrentTelemetry(telemetry)
-    if (telemetry !== null) {
+    setCurrentTelemetry(stableTelemetry)
+    if (stableTelemetry !== null) {
       installClientErrorHandlers()
     }
-    if (needsPosthog(telemetry)) {
+    if (needsPosthog(stableTelemetry)) {
       void loadClient().then((client) => {
         if (latest.current === wanted) {
-          client.startBrowserTelemetry(telemetry)
+          client.startBrowserTelemetry(stableTelemetry)
         }
       })
       return
     }
     if (
       loadedClient &&
-      (telemetry === null || telemetry.provider !== "posthog")
+      (stableTelemetry === null || stableTelemetry.provider !== "posthog")
     ) {
       void loadClient().then((client) => {
         if (latest.current === wanted) {
-          client.startBrowserTelemetry(telemetry)
+          client.startBrowserTelemetry(stableTelemetry)
         }
       })
     }
     // A replay-only config is owned by AnalyticsIdentify: boot must never
     // stop an eligible replay-only client it may have just started.
-  }, [telemetry])
+  }, [stableTelemetry])
   return null
 }
 
 // AnalyticsIdentify names the signed-in person, and runs masked session
 // replay only on safe surfaces while consent, sampling and this person allow.
 export function AnalyticsIdentify({ personId }: { personId: string }) {
-  const telemetry = useServerTelemetry()
+  const rawTelemetry = useServerTelemetry()
+  const serializedTelemetry = JSON.stringify(rawTelemetry)
+  const telemetry = useMemo<Telemetry | null>(
+    () =>
+      serializedTelemetry === "null"
+        ? null
+        : (JSON.parse(serializedTelemetry) as Telemetry),
+    [serializedTelemetry]
+  )
   const location = useLocation()
-  const pathname = location.pathname
-  const search = location.search
-  const hash = location.hash
   const identifyOnceRef = useRef(createStartOnce())
   const lastEligibleRef = useRef<boolean | null>(null)
+  const evaluateRef = useRef<(() => void) | null>(null)
+  const locationRef = useRef({
+    hash: location.hash,
+    pathname: location.pathname,
+    search: location.search,
+  })
+  locationRef.current = {
+    hash: location.hash,
+    pathname: location.pathname,
+    search: location.search,
+  }
 
   useEffect(() => {
     if (!needsPosthog(telemetry) || telemetry === null) {
@@ -144,6 +168,10 @@ export function AnalyticsIdentify({ personId }: { personId: string }) {
   }, [personId, telemetry])
 
   useIsomorphicLayoutEffect(() => {
+    evaluateRef.current?.()
+  }, [location.hash, location.pathname, location.search])
+
+  useIsomorphicLayoutEffect(() => {
     if (!needsReplay(telemetry) || telemetry === null) {
       return
     }
@@ -152,6 +180,7 @@ export function AnalyticsIdentify({ personId }: { personId: string }) {
       if (!active) {
         return
       }
+      const { hash, pathname, search } = locationRef.current
       const key = replayConsentKey(
         window.location.origin,
         telemetry.posthog_host,
@@ -188,6 +217,7 @@ export function AnalyticsIdentify({ personId }: { personId: string }) {
         }
       })
     }
+    evaluateRef.current = evaluate
     evaluate()
     const onConsent = () => evaluate()
     window.addEventListener(REPLAY_CONSENT_EVENT, onConsent)
@@ -204,6 +234,9 @@ export function AnalyticsIdentify({ personId }: { personId: string }) {
     observer.observe(document.body, { childList: true, subtree: true })
     return () => {
       active = false
+      if (evaluateRef.current === evaluate) {
+        evaluateRef.current = null
+      }
       lastEligibleRef.current = null
       identifyOnceRef.current.reset()
       window.removeEventListener(REPLAY_CONSENT_EVENT, onConsent)
@@ -215,7 +248,7 @@ export function AnalyticsIdentify({ personId }: { personId: string }) {
         })
       }
     }
-  }, [hash, pathname, personId, search, telemetry])
+  }, [personId, telemetry])
 
   return null
 }

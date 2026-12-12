@@ -176,3 +176,55 @@ func TestPosthogProviderCloseDelegatesDownstream(t *testing.T) {
 	require.NoError(t, recorder.Close(context.Background()))
 	require.True(t, downstream.closed)
 }
+
+func TestReportClientErrorSignalsOnlyForOTLPWithErrorsOn(t *testing.T) {
+	t.Parallel()
+
+	sink := &signalSink{}
+	recorder := telemetrygateway.New(telemetrygateway.Config{
+		Provider: "otlp", Errors: true, Environment: "testenv", Release: "release-1", Signal: sink.signal,
+	})
+	clientErrors, ok := recorder.(domainanalytics.ClientErrorRecorder)
+	require.True(t, ok)
+	status := 500
+	var duration int64 = 42
+	clientErrors.ReportClientError(context.Background(), domainanalytics.ClientError{
+		DistinctID: "person-7", Platform: "ios", Status: &status, DurationMs: &duration,
+	})
+
+	require.Len(t, sink.signals, 1)
+	require.Equal(t, "error", sink.signals[0].kind)
+	require.Equal(t, "unexpected_error", sink.signals[0].name)
+	require.Equal(t, "person-7", sink.signals[0].attrs["user_id"])
+	require.Equal(t, "ios", sink.signals[0].attrs["platform"])
+	require.Equal(t, "500", sink.signals[0].attrs["status"])
+	require.Equal(t, "42", sink.signals[0].attrs["duration_ms"])
+}
+
+func TestReportClientErrorDropsForPostHogOffAndErrorsOff(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name string
+		cfg  telemetrygateway.Config
+	}{
+		{name: "posthog", cfg: telemetrygateway.Config{Provider: "posthog", Errors: true, PostHog: &fakeRecorder{}}},
+		{name: "off", cfg: telemetrygateway.Config{Provider: "off", Errors: true}},
+		{name: "otlp errors off", cfg: telemetrygateway.Config{Provider: "otlp", Errors: false}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			sink := &signalSink{}
+			tt.cfg.Signal = sink.signal
+			recorder := telemetrygateway.New(tt.cfg)
+			clientErrors, ok := recorder.(domainanalytics.ClientErrorRecorder)
+			require.True(t, ok)
+			clientErrors.ReportClientError(context.Background(), domainanalytics.ClientError{DistinctID: "person-8", Platform: "web"})
+			require.Empty(t, sink.signals)
+			if downstream, isFake := tt.cfg.PostHog.(*fakeRecorder); isFake {
+				require.Empty(t, downstream.events)
+				require.Empty(t, downstream.exceptions)
+			}
+		})
+	}
+}

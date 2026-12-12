@@ -85,16 +85,28 @@ describe("replay consent scope", () => {
     )
     const consent = await loadConsent()
 
-    await consent.bindReplayConsentScope("https://new.example.com", "person-1")
+    await consent.bindReplayConsentScope(
+      "https://new.example.com",
+      "person-1",
+      DESTINATION
+    )
     expect(consent.getReplayConsent()?.consented).toBe(false)
 
-    await consent.bindReplayConsentScope("https://new.example.com", "person-2")
+    await consent.bindReplayConsentScope(
+      "https://new.example.com",
+      "person-2",
+      DESTINATION
+    )
     expect(consent.getReplayConsent()?.consented).toBe(false)
   })
 
   it("revocation removes the stored consent at once", async () => {
     const consent = await loadConsent()
-    await consent.bindReplayConsentScope("https://a.example.com", "person-1")
+    await consent.bindReplayConsentScope(
+      "https://a.example.com",
+      "person-1",
+      DESTINATION
+    )
     await consent.setReplayConsent(true)
     await consent.setReplayConsent(false)
 
@@ -310,5 +322,51 @@ describe("replay consent races", () => {
     await Promise.all([optingIn, optingOut])
     expect(consent.getReplayConsent()?.consented).toBe(false)
     expect(secure.has("chipin.replayConsent")).toBe(false)
+  })
+})
+
+describe("unknown destination binding", () => {
+  it("unbinds without touching the stored choice, then restores it", async () => {
+    secure.set(
+      "chipin.replayConsent",
+      JSON.stringify({
+        host: DESTINATION.host,
+        origin: "https://a.example.com",
+        personId: "person-1",
+        token: DESTINATION.token,
+      })
+    )
+    const consent = await loadConsent()
+
+    await consent.bindReplayConsentScope(
+      "https://a.example.com",
+      "person-1",
+      null
+    )
+    expect(consent.getReplayConsent()).toBeNull()
+    expect(secure.has("chipin.replayConsent")).toBe(true)
+
+    await consent.bindReplayConsentScope(
+      "https://a.example.com",
+      "person-1",
+      DESTINATION
+    )
+    expect(consent.getReplayConsent()?.consented).toBe(true)
+  })
+
+  it("treats a missing destination as unbound even with a person", async () => {
+    secure.set(
+      "chipin.replayConsent",
+      JSON.stringify({
+        host: DESTINATION.host,
+        origin: "https://a.example.com",
+        personId: "person-1",
+        token: DESTINATION.token,
+      })
+    )
+    const consent = await loadConsent()
+    await consent.bindReplayConsentScope("https://a.example.com", "person-1")
+    expect(consent.getReplayConsent()).toBeNull()
+    expect(secure.has("chipin.replayConsent")).toBe(true)
   })
 })

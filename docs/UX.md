@@ -407,7 +407,8 @@ fallback to the
 official project. It lists the expanded fixed-name product events, structured logs and cleaned
 error reports with their platform data and the limits on what they carry, and describes masked
 session replay as off by default behind the Settings switch **Share masked session replays**,
-shown only when the connected server advertises a non-zero replay rate through PostHog, with
+shown on the web and in a verified mobile build only when the connected server advertises a
+non-zero replay rate through PostHog, and standard mobile builds keep replay and its switch off, with
 consent scoped to that server, that account and that device and fresh consent for the new
 destination after a destination change, server-set sampling, stopping
 on sign-out, a server change or a sensitive screen, and no recording of sign-in, invite and

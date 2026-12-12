@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"testing"
 
@@ -170,7 +171,56 @@ func TestServerRoutes_InfoTelemetryNeverExposesAnUnsafePostHogHost(t *testing.T)
 	var body serverapi.ServerInfoBody
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/server", nil, &body)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Empty(t, body.Telemetry.PostHogToken)
-	require.Empty(t, body.Telemetry.PostHogHost)
-	require.Nil(t, body.Analytics)
+	require.Empty(t, cmp.Diff(serverapi.ServerInfoBody{
+		Service:       "chipin",
+		APIVersion:    1,
+		SignupMode:    "open",
+		AuthProviders: []string{"google"},
+		Telemetry: serverapi.TelemetryBody{
+			Provider:    "posthog",
+			Events:      true,
+			Errors:      true,
+			ReplayRate:  0.1,
+			Environment: "production",
+			Release:     "sha123",
+		},
+	}, body))
+}
+
+func TestServerRoutes_InfoTelemetryNeverEchoesAPersonalPostHogKey(t *testing.T) {
+	t.Parallel()
+
+	for _, token := range []string{"phx_canarysecret123", "PHX_CANARYSECRET123", "  phx_canarysecret123  "} {
+		cfg := postHogConfig()
+		cfg.PostHogProjectToken = token
+
+		handler := apitest.NewHumaHandler(func(api huma.API) {
+			serverapi.RegisterRoutes(api, cfg, nil)
+		})
+
+		resp := apitest.DoRaw(t, handler, http.MethodGet, "/v1/server", nil)
+		raw, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.NotContains(t, string(raw), "canarysecret123")
+		require.NotContains(t, string(raw), "CANARYSECRET123")
+
+		var body serverapi.ServerInfoBody
+		require.NoError(t, json.Unmarshal(raw, &body))
+		require.Empty(t, cmp.Diff(serverapi.ServerInfoBody{
+			Service:       "chipin",
+			APIVersion:    1,
+			SignupMode:    "open",
+			AuthProviders: []string{"google"},
+			Telemetry: serverapi.TelemetryBody{
+				Provider:    "posthog",
+				Events:      true,
+				Errors:      true,
+				ReplayRate:  0.1,
+				Environment: "production",
+				Release:     "sha123",
+			},
+		}, body))
+	}
 }

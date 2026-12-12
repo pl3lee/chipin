@@ -75,6 +75,13 @@ const reviewAccountMinBcryptCost = 12
 func Load() (Config, error) {
 	_ = godotenv.Load()
 
+	// A personal PostHog key in the public project-token setting would leak a
+	// private credential to every client, so startup refuses it outright. The
+	// error names the setting only, never the token.
+	if IsPersonalPostHogKey(os.Getenv("POSTHOG_PROJECT_TOKEN")) {
+		return Config{}, fmt.Errorf("POSTHOG_PROJECT_TOKEN must be a public project key, not a personal key")
+	}
+
 	appEnv := getEnv("APP_ENV", "development")
 
 	localAuthBypass, err := strconv.ParseBool(getEnv("LOCAL_AUTH_BYPASS", "false"))
@@ -363,6 +370,14 @@ func parseTelemetry(postHogToken string, postHogHost string) (telemetrySettings,
 		environment: strings.TrimSpace(getEnv("TELEMETRY_ENVIRONMENT", "local")),
 		release:     strings.TrimSpace(getEnv("TELEMETRY_RELEASE", "unknown")),
 	}, nil
+}
+
+// IsPersonalPostHogKey reports whether token uses a known personal PostHog
+// key format, ignoring whitespace and case. Public project keys from
+// PostHog-compatible providers are not personal keys and pass.
+func IsPersonalPostHogKey(token string) bool {
+	normalized := strings.ToLower(strings.Join(strings.Fields(token), ""))
+	return strings.HasPrefix(normalized, "phx_")
 }
 
 // ValidPostHogHost reports whether raw is an absolute public PostHog base URL

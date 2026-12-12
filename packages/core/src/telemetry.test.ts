@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest"
 import {
+  type ReportBody,
+  ReportBodyEvent,
+  ReportBodyPlatform,
+} from "./generated/model"
+import {
   buildReport,
   diagnosticEvents,
   parseTelemetry,
   replayEligible,
   type Telemetry,
+  type TelemetryEvent,
+  type TelemetryPlatform,
 } from "./telemetry"
 
 const posthogTelemetry = (overrides: Partial<Telemetry> = {}): Telemetry => ({
@@ -491,6 +498,77 @@ describe("diagnosticEvents", () => {
     }
     expect(diagnosticEvents("GET", "/v1/groups", 200, Number.NaN)).toEqual([])
     expect(diagnosticEvents("GET", "/v1/groups", 200, -1)).toEqual([])
+  })
+})
+
+describe("generated ReportBody enums", () => {
+  it("derives TelemetryEvent and TelemetryPlatform from ReportBody", () => {
+    type AssertExact<Left, Right> = [Left] extends [Right]
+      ? [Right] extends [Left]
+        ? true
+        : false
+      : false
+    const eventsMatch: AssertExact<TelemetryEvent, ReportBody["event"]> = true
+    const platformsMatch: AssertExact<
+      TelemetryPlatform,
+      ReportBody["platform"]
+    > = true
+    expect(eventsMatch).toBe(true)
+    expect(platformsMatch).toBe(true)
+  })
+
+  it("accepts every generated platform", () => {
+    for (const platform of Object.values(ReportBodyPlatform)) {
+      expect(
+        buildReport(logsOnlyTelemetry(), platform, ReportBodyEvent.api_failed)
+      ).not.toBeNull()
+    }
+  })
+
+  it("classifies every generated event as operational, product or unexpected_error", () => {
+    const kindByEvent: Record<
+      ReportBodyEvent,
+      "operational" | "product" | "unexpected_error"
+    > = {
+      [ReportBodyEvent.api_failed]: "operational",
+      [ReportBodyEvent.auth_failed]: "operational",
+      [ReportBodyEvent.network_failed]: "operational",
+      [ReportBodyEvent.slow_request]: "operational",
+      [ReportBodyEvent.upload_failed]: "operational",
+      [ReportBodyEvent.expense_submission_failed]: "product",
+      [ReportBodyEvent.onboarding_completed]: "product",
+      [ReportBodyEvent.receipt_upload_failed]: "product",
+      [ReportBodyEvent.settle_up_started]: "product",
+      [ReportBodyEvent.unexpected_error]: "unexpected_error",
+    }
+
+    for (const event of Object.values(ReportBodyEvent)) {
+      const kind = kindByEvent[event]
+      if (kind === "operational") {
+        expect(buildReport(logsOnlyTelemetry(), "web", event)).not.toBeNull()
+        expect(
+          buildReport(posthogTelemetry({ logs: false }), "web", event)
+        ).toBeNull()
+      } else if (kind === "product") {
+        expect(buildReport(otlpTelemetry(), "web", event)).not.toBeNull()
+        expect(
+          buildReport(posthogTelemetry({ events: false }), "web", event)
+        ).toBeNull()
+        expect(buildReport(logsOnlyTelemetry(), "web", event)).toBeNull()
+      } else {
+        expect(buildReport(otlpTelemetry(), "web", event)).not.toBeNull()
+        expect(buildReport(posthogTelemetry(), "web", event)).toBeNull()
+        expect(
+          buildReport(otlpTelemetry({ errors: false }), "web", event)
+        ).toBeNull()
+      }
+    }
+  })
+
+  it("keeps auth_failed as the only event for a 401", () => {
+    expect(diagnosticEvents("GET", "/v1/me", 401, 10)).toEqual([
+      ReportBodyEvent.auth_failed,
+    ])
   })
 })
 

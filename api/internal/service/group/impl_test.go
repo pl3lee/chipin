@@ -492,7 +492,7 @@ func TestGroupServiceAcceptInvite(t *testing.T) {
 		groupRepo.EXPECT().GetGroupByInviteToken(mock.Anything, "token").Return(groupWithMembers(friend()), nil)
 		groupRepo.EXPECT().Join(mock.Anything, mock.MatchedBy(func(input domaingroup.Join) bool {
 			return input.GroupID == groupID && input.Person.ID == meID && input.JoinedAt.Equal(now)
-		})).Return(groupWithMembers(friend(), me()), nil)
+		})).Return(groupWithMembers(friend(), me()), true, nil)
 
 		out, err := service.AcceptInvite(ctx, AcceptInviteInput{User: me(), Token: "token"})
 		require.NoError(t, err)

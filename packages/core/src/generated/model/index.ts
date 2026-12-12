@@ -112,6 +112,8 @@ export * from './registerDeviceRequestBody';
 export * from './removeFriendOutputBody';
 export * from './removeMemberOutputBody';
 export * from './reportBody';
+export * from './reportBodyEvent';
+export * from './reportBodyPlatform';
 export * from './reviewSessionRequestBody';
 export * from './reviewSessionResponseBody';
 export * from './rotateInviteResponseBody';

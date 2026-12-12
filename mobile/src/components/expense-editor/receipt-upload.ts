@@ -74,12 +74,14 @@ export const uploadReceiptFile = async (
       }
     )
   } catch (error) {
-    await report(null)
+    void report(null).catch(() => undefined)
     throw error
   }
 
   const headers = new Headers(result.headers)
-  await report(result.status, headers)
+  // Fire-and-forget like the mutator: diagnostics never delay the upload's
+  // own result, and their failure is swallowed inside the relay.
+  void report(result.status, headers).catch(() => undefined)
 
   if (result.status < 200 || result.status >= 300) {
     throw new ApiError({

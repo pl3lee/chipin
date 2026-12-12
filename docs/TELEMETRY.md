@@ -17,7 +17,10 @@ when a key is set for backwards compatibility, otherwise off. TELEMETRY_EVENTS a
 TELEMETRY_ERRORS independently default true with a provider. TELEMETRY_LOGS defaults false
 and enables operational OTLP logs independent of the provider. Require an explicit
 OTEL_EXPORTER_OTLP_LOGS_ENDPOINT for these logs or the otlp provider. Use standard
-OTEL_EXPORTER_OTLP_LOGS_HEADERS only on the server. Keep existing OTEL_ENABLED independent
+OTEL_EXPORTER_OTLP_LOGS_HEADERS only on the server. Never inherit the generic OTLP headers
+for logs. Reject known personal key formats in the public project-token setting before
+startup and omit them from discovery even if a config was constructed directly.
+Keep existing OTEL_ENABLED independent
 for traces and metrics. TELEMETRY_REPLAY_RATE defaults 0, fraction 0..1, PostHog only.
 TELEMETRY_ENVIRONMENT defaults local, TELEMETRY_RELEASE defaults unknown.
 Use config.Config fields TelemetryProvider string, TelemetryEvents, TelemetryErrors, TelemetryLogs bool,
@@ -39,6 +42,10 @@ expense_submission_failed, receipt_upload_failed). Optional status (100..599), d
 logging the relay itself. Clients send operational diagnostics through this endpoint when logs
 enabled, unexpected_error for OTLP errors only, and the last four events for product analytics
 when enabled. Use session principal ID, never client supplied identity. No recursive retries.
+Route product events through the same gateway as server events. Keep diagnostics and
+SSR reports off the user request path with bounded, best-effort delivery. A 401 can
+invalidate the reporting session itself. Use the original server request status for
+auth failure counts and keep client auth_failed reports best effort and session-only.
 For PostHog errors use sanitized SDK exceptions on clients and SSR. Server issues X-Request-ID
 UUID on all API responses and web preserves it.
 
@@ -101,7 +108,12 @@ destinations with no embedded credentials or fragments. The per-person relay lim
 
 Both clients offer a Settings switch for masked session replay only if advertised. Default off,
 explicit consent scoped to server, account and device. Explain destination, sampling and revocation.
-Reconfirm consent on destination change. Never record touch coordinates on mobile.
+Reconfirm consent on destination change. Pending discovery does not erase a saved choice.
+Obtain fresh discovery for each mobile sign-in, including on the same server, and discard
+any previous session's reporting state synchronously. Never record touch coordinates on mobile.
+Native replay also requires a build with EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true
+after verifying native masking and screen transitions against a test collector. Keep
+the recorder and its consent control off in standard mobile builds until then.
 Disable native crash collection because its queue cannot reliably be isolated across projects.
 In one launch never reassign a native recorder to a second project. A restart is needed.
 Stop on opt out, sign out, server change or entering sensitive screens. Sample once per session,

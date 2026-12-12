@@ -10,6 +10,11 @@ import (
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 )
 
+const (
+	HTTPRequestMessage      = "HTTP request completed"
+	ClientDiagnosticMessage = "client diagnostic"
+)
+
 type requestIDContextKey struct{}
 
 func WithRequestID(ctx context.Context, id string) context.Context {

@@ -83,15 +83,33 @@ export const describeSessionError = (error: unknown): string => {
   return "Something went wrong. Try again."
 }
 
+// sessionGeneration changes only when a session starts or ends, never on a
+// token rotation inside one session. Telemetry discovery answers are applied
+// only while the generation they were fetched for is still current, so a new
+// session (even on the same origin) can never reactivate the previous one's
+// telemetry config.
+let sessionGeneration = 0
+
 export const persistToken = async (token: string): Promise<void> => {
   await SecureStore.setItemAsync(TOKEN_KEY, token)
   update({ token })
 }
 
+// persistSessionToken establishes a new signed-in session: previous telemetry
+// is discarded with the old generation, and fresh discovery is fetched in
+// the background without blocking sign-in.
+export const persistSessionToken = async (token: string): Promise<void> => {
+  sessionGeneration += 1
+  await SecureStore.setItemAsync(TOKEN_KEY, token)
+  update({ telemetry: null, token })
+  void refreshTelemetryForCurrentSession()
+}
+
 export const clearToken = async (): Promise<void> => {
+  sessionGeneration += 1
   clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
-  update({ token: null })
+  update({ telemetry: null, token: null })
 }
 
 /** Records that this phone finished the flow for this person on this server. */
@@ -161,6 +179,7 @@ export const adoptServer = async (
 ): Promise<void> => {
   beforeServerAdopt?.()
   serverEpoch += 1
+  sessionGeneration += 1
   await Promise.all([
     ...writeTarget(origin, discovery),
     token === null
@@ -183,6 +202,7 @@ export const adoptServer = async (
 
 export const clearServer = async (): Promise<void> => {
   serverEpoch += 1
+  sessionGeneration += 1
   await Promise.all([
     SecureStore.deleteItemAsync(ORIGIN_KEY),
     SecureStore.deleteItemAsync(TOKEN_KEY),
@@ -223,19 +243,21 @@ export const markReady = (patch: Partial<SessionState> = {}) => {
 }
 
 export const markAccountDeleted = async (notice: string): Promise<void> => {
+  sessionGeneration += 1
   clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
   update({
     message: null,
     notice,
     phase: "needs-sign-in",
+    telemetry: null,
     token: null,
   })
 }
 
 const bootstrapLocalSession = async (origin: string): Promise<void> => {
   try {
-    await persistToken(await fetchLocalBypassToken(origin))
+    await persistSessionToken(await fetchLocalBypassToken(origin))
     markReady()
   } catch (error) {
     markNeedsSignIn({ message: describeSessionError(error) })
@@ -341,7 +363,11 @@ const refreshTelemetry = async (stored: StoredSession): Promise<void> => {
   }
 
   const epoch = serverEpoch
-  const current = () => epoch === serverEpoch && state.origin === stored.origin
+  const generation = sessionGeneration
+  const current = () =>
+    epoch === serverEpoch &&
+    generation === sessionGeneration &&
+    state.origin === stored.origin
   try {
     const discovery = await discoverServer(stored.origin)
     if (current()) {
@@ -349,6 +375,31 @@ const refreshTelemetry = async (stored: StoredSession): Promise<void> => {
     }
   } catch {
     // Offline or an older server: telemetry stays off until discovery answers.
+  }
+}
+
+// refreshTelemetryForCurrentSession fetches fresh discovery for the session
+// that just started and applies it only if that same session on the same
+// origin is still current when the answer arrives.
+const refreshTelemetryForCurrentSession = async (): Promise<void> => {
+  const origin = state.origin
+  if (origin === null) {
+    return
+  }
+  const epoch = serverEpoch
+  const generation = sessionGeneration
+  const current = () =>
+    epoch === serverEpoch &&
+    generation === sessionGeneration &&
+    state.origin === origin &&
+    state.token !== null
+  try {
+    const discovery = await discoverServer(origin)
+    if (current()) {
+      update({ telemetry: discovery.telemetry })
+    }
+  } catch {
+    // Offline or an older server: telemetry stays off for this session.
   }
 }
 

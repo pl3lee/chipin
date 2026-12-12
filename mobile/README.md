@@ -117,10 +117,13 @@ deliberate exceptions:
 - **Public deletion request page** — web only. The store listing links to a URL
   (`https://getchipin.app/delete-account`), and a page that deletes an account needs the session
   the app itself holds. The app has the delete flow natively under Settings.
-- **Session replay recorder** — mobile only, and only in built apps. Replay uses the native
-  `@posthog/react-native-plugin` module through the SDK's manual start/stop APIs;
-  Expo Go has no such module and records nothing, and the web app replays through its own
-  browser recorder instead. Source map uploads are likewise mobile-build-only and opt-in
+- **Session replay recorder** — mobile only, and only in verified built apps. Replay uses
+  the native `@posthog/react-native-plugin` module through the SDK's manual start/stop
+  APIs, and a build records only when `EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true` was
+  set for that build after verifying the native masking and screen transitions against a
+  test collector; standard builds never record and hide the consent switch. Expo Go has no
+  such module and records nothing, and the web app replays through its own browser recorder
+  instead. Source map uploads are likewise mobile-build-only and opt-in
   (see "Source map uploads" below); no build embeds a telemetry destination.
 - **iOS end-to-end runs** — a native Release build on macOS 26 with Xcode 26.4.1, the
   toolchain Expo builds SDK 58 with. Xcode 26 rejects `expo-modules-jsi`'s Swift 6
@@ -773,7 +776,13 @@ fresh discovery and fails closed when discovery cannot be reached.
   modal sheet is mounted, and only with explicit consent scoped to (server, person, device,
   destination host and project token) — consent resets whenever the destination changes.
   Slow stored reads can never undo a newer choice, and consent writes persist in order.
-  Plus the server's sample drawn once per session. The SDK config masks all text inputs,
+  While discovery is still pending the destination is unknown: consent stays
+  unbound and the stored choice is left untouched until matching discovery
+  restores it. Native replay additionally requires a verified build, with
+  `EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true` set at build time after the
+  native collector masking and screen transitions were checked against a test
+  collector; standard builds fail closed (no recording, no consent switch, no
+  replay-only SDK). Plus the server's sample drawn once per session. The SDK config masks all text inputs,
   images and sandboxed views, and captures no touches, console output or network telemetry.
   The installed plugin's Android and iOS code both read `captureTouches` from that config, so
   no touch coordinates are recorded. Builds without the native replay module (Expo Go)
@@ -784,7 +793,8 @@ fresh discovery and fails closed when discovery cannot be reached.
   recorder for that launch, a second server never starts recording until the app restarts,
   and a replay-only server creates no SDK and identifies nobody until consent and sampling
   allow recording. Settings shows the
-  **Share masked session replays** switch only when the server advertises a replay rate; it
+  **Share masked session replays** switch only when the server advertises a replay rate
+  in a verified build; it
   names the destination host, the masked surfaces, the sample and how to revoke.
 
 Nothing carries a name, an email address, an amount, a note, a receipt or a path. Native

@@ -268,7 +268,7 @@ func (s *ExpenseServiceImpl) DeleteExpense(ctx context.Context, input DeleteExpe
 
 	converted := s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, deleted)
 	inGroup := deleted.GroupID != uuid.Nil
-	domainanalytics.RecordWithProperties(ctx, s.analytics, input.Actor.ID.String(), domainanalytics.EventExpenseDeleted, "", domainanalytics.EventProperties{InGroup: &inGroup})
+	domainanalytics.RecordWithProperties(ctx, s.analytics, input.Actor.ID.String(), domainanalytics.EventExpenseDeleted, "", domainanalytics.EventProperties{InGroup: &inGroup, SplitMethod: string(deleted.SplitMethod)})
 
 	return converted, nil
 }

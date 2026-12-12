@@ -11,8 +11,8 @@ Two answers are the same for every row:
 - **Used for tracking: no.** The web app uses `posthog-js` and `posthog-node`, and the mobile app
   uses `posthog-react-native` (`web/package.json`, `mobile/package.json`), but only for error
   tracking, the expanded product events in `docs/SPEC.md`, operational diagnostics sent as
-  structured logs, and masked session replay only when a person turns it on under
-  **Share masked session replays** in Settings. There is no advertising identifier, no cross-app
+  structured logs, and masked session replay only in the web app or a verified mobile build
+  when a person turns it on under **Share masked session replays** in Settings. There is no advertising identifier, no cross-app
   or cross-site tracking and no autocapture. Nothing is shared with a data broker. The
   destination is chosen by the connected server's operator. The hosted service at
   `getchipin.app` uses PostHog hosted in the United States. A self-hosted server operator
@@ -59,7 +59,7 @@ Answer "yes, we collect" only for these; everything else in the questionnaire is
 | User Content → Photos or Videos (receipt images) | Yes | Yes | No | App Functionality |
 | User Content → Other User Content (expenses, payments, notes, comments, PDF receipts, imported CSV) | Yes | Yes | No | App Functionality |
 | Identifiers → User ID (account ID, the Google or Apple subject in `sign_in_identities`, the client and connection ids of an approved agent) | Yes | Yes | No | App Functionality |
-| Usage Data → Product Interaction (the API request log, the expanded product events for signing in, groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the introduction and those failures, operational diagnostics sent as structured logs, and a masked recording of an eligible screen only when the person turns on Share masked session replays in Settings) | Yes | Yes | No | App Functionality, Analytics, Security |
+| Usage Data → Product Interaction (the API request log, the expanded product events for signing in, groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the introduction and those failures, operational diagnostics sent as structured logs, and a masked recording of an eligible screen only when the person turns on Share masked session replays in Settings in the web app or a verified mobile build) | Yes | Yes | No | App Functionality, Analytics, Security |
 | Diagnostics → Crash Data (a server error, a failed page load, an unhandled error or promise rejection in the app, as a cleaned up exception sent to PostHog for the hosted service or to the operator chosen destination for a self-hosted server) | Yes | Yes | No | App Functionality, Analytics |
 | Diagnostics → Other Diagnostic Data (IP address, client and user-agent strings, timings, status codes; the platform, app version, operating system and device type, service, environment and release in a telemetry report) | Yes | Yes | No | App Functionality, Analytics, Security (rate limits and abuse) |
 
@@ -96,8 +96,13 @@ Notes for the reviewer:
   request ID, request method, route template, status, duration, severity, a stable error kind
   and cleaned stack frames, and do not carry names, email addresses, amounts, currencies, notes,
   receipts, free text, link addresses, query strings, dynamic path parts, bodies, credentials or
-  images. Masked session replay is off by default and appears in Settings as
-  **Share masked session replays** only when the connected PostHog server advertises a non-zero replay rate. Turning it on is scoped to that server, that account and that device, a session
+  images. Masked session replay is off by default. It appears in Settings as
+  **Share masked session replays** in the web app only when the connected PostHog server
+  advertises a non-zero replay rate, which controls web replay independently. Standard mobile
+  builds keep the recorder and its switch off. Only a verified mobile build may show the
+  switch, and only with EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true after native collector
+  verification, when the server advertises a non-zero replay rate and the person opts in.
+  Turning it on is scoped to that server, that account and that device, a session
   is sampled at most once and never above the server rate, and recording stops on turning it
   off, sign-out, a server change or a sensitive screen. Sign-in, invite and claim, receipt and
   expense editor screens are not recorded, text, inputs and images are masked on eligible
@@ -121,7 +126,7 @@ Notes for the reviewer:
 | Messages → Other in-app messages (comments on expenses) | Yes | No | No | Optional | App functionality |
 | Photos and videos → Photos (receipt images) | Yes | No | No | Optional | App functionality |
 | Files and docs (PDF receipts, imported CSV) | Yes | No | No | Optional | App functionality |
-| App activity → App interactions (the API request log, the expanded product events for signing in, groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the introduction and those failures, operational diagnostics sent as structured logs, and a masked recording of an eligible screen only when the person turns on Share masked session replays in Settings) | Yes | No | No | Required | App functionality, Analytics, Fraud prevention and security |
+| App activity → App interactions (the API request log, the expanded product events for signing in, groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the introduction and those failures, operational diagnostics sent as structured logs, and a masked recording of an eligible screen only when the person turns on Share masked session replays in Settings in the web app or a verified mobile build) | Yes | No | No | Required | App functionality, Analytics, Fraud prevention and security |
 | App activity → Other user-generated content (expenses, payments, notes, group names) | Yes | No | No | Required | App functionality |
 | App info and performance → Crash logs (a server error, a failed page load, an unhandled error or promise rejection in the app, as a cleaned up exception sent to PostHog for the hosted service or to the operator chosen destination for a self-hosted server) | Yes | No | No | Required | App functionality, Analytics |
 | App info and performance → Diagnostics (the platform, app version, operating system and device type, service, environment and release in a telemetry report) | Yes | No | No | Required | App functionality, Analytics |
@@ -149,8 +154,9 @@ them for us and is not used for advertising or profiling here. An independent se
 server operator chooses one provider for events and errors, either a PostHog-compatible
 destination or an OTLP collector, or turns them off, structured logs follow a separate switch,
 and a fresh install sends nothing until its operator configures one. Masked session replay
-is off by default behind **Share masked session replays** in Settings and is described in
-the reviewer note above.
+is off by default behind **Share masked session replays** in Settings in the web app and in a
+verified mobile build only, with standard mobile builds keeping replay and its switch off, and
+is described in the reviewer note above.
 
 ### Form answers
 
@@ -195,7 +201,11 @@ the reviewer note above.
 - No advertising SDK and no autocapture, and session replay off by default: masked replay is
   offered only when the connected PostHog server advertises a non-zero replay rate, under
   **Share masked session replays** in Settings, with consent scoped to that server, that
-  account and that device. A changed PostHog destination needs fresh consent for the new
+  account and that device. Standard mobile builds keep the recorder and its switch off, and
+  only a verified mobile build with EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true after native
+  collector verification may offer it when the server advertises a non-zero replay rate and the
+  person opts in. The server rate controls web replay independently. A changed PostHog
+  destination needs fresh consent for the new
 destination before recording resumes. Eligible signed-in screens have text, inputs and images masked,
   network payloads, console capture, third-party plugins and automatic interaction analytics
   are off for replay, and sign-in, invite and claim, receipt and editor flows are excluded.
@@ -215,7 +225,8 @@ Re-read this file when a migration adds a table or column, when a dependency is 
 client (an advertising SDK or cross-app tracking would change the "no tracking" answer), when
 the deletion flow from issue #25 lands, when the database moves away from DigitalOcean Toronto
 or the proxy away from Cloudflare, or when a connected server changes its telemetry provider,
-turns structured log export on, or advertises a non-zero replay rate.
+turns structured log export on, advertises a non-zero replay rate, or a mobile build becomes
+verified for replay.
 
 The store listing text lives beside this file, in [`mobile/store/listing.md`](../mobile/store/listing.md),
 and the age rating, content rights and export compliance facts in

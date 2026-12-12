@@ -401,7 +401,7 @@ func (s *GroupServiceImpl) AcceptInvite(ctx context.Context, input AcceptInviteI
 		return AcceptInviteOutput{Group: claimed}, nil
 	}
 
-	joined, joinErr := s.groupRepository.Join(ctx, domaingroup.Join{
+	joined, didJoin, joinErr := s.groupRepository.Join(ctx, domaingroup.Join{
 		GroupID:     group.ID,
 		Person:      input.User,
 		ActorUserID: input.User.ID,
@@ -412,7 +412,7 @@ func (s *GroupServiceImpl) AcceptInvite(ctx context.Context, input AcceptInviteI
 		return AcceptInviteOutput{}, fmt.Errorf("accept invite: %w", joinErr)
 	}
 
-	if !group.IsMember(input.User.ID) {
+	if didJoin {
 		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventInviteAccepted, "")
 		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventGroupJoined, "")
 	}

@@ -151,3 +151,67 @@ describe("server adoption hook", () => {
     store.setBeforeServerAdopt(null)
   })
 })
+
+describe("session-scoped telemetry", () => {
+  it("clears telemetry on token loss and ignores the stale discovery answer", async () => {
+    secure.set("chipin.origin", origin)
+    secure.set("chipin.sessionToken", "session-token")
+    let answer = (_value: Discovery) => {}
+    let answering = () => {}
+    const reading = new Promise<void>((resolve) => {
+      answering = resolve
+    })
+    discoverServer.mockImplementation(() => {
+      answering()
+      return new Promise<Discovery>((resolve) => {
+        answer = resolve
+      })
+    })
+    const store = await loadStore()
+    const hydrating = store.hydrateSession()
+    await reading
+    await store.clearToken()
+    answer(discovery)
+    await hydrating
+    expect(store.getSession().telemetry).toBeNull()
+    expect(store.getSession().token).toBeNull()
+  })
+
+  it("still applies discovery after a token rotation within the session", async () => {
+    secure.set("chipin.origin", origin)
+    secure.set("chipin.sessionToken", "session-token")
+    let answer = (_value: Discovery) => {}
+    let answering = () => {}
+    const reading = new Promise<void>((resolve) => {
+      answering = resolve
+    })
+    discoverServer.mockImplementation(() => {
+      answering()
+      return new Promise<Discovery>((resolve) => {
+        answer = resolve
+      })
+    })
+    const store = await loadStore()
+    const hydrating = store.hydrateSession()
+    await reading
+    await store.persistToken("rotated-token")
+    answer(discovery)
+    await hydrating
+    expect(store.getSession().telemetry).toEqual(telemetry)
+    expect(store.getSession().token).toBe("rotated-token")
+  })
+
+  it("fetches fresh discovery for a new session on the same origin", async () => {
+    const store = await loadStore()
+    await store.adoptServer(origin, { ...discovery, telemetry: null }, null)
+    discoverServer.mockResolvedValue(discovery)
+
+    await store.persistSessionToken("fresh-token")
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(store.getSession().telemetry).toEqual(telemetry)
+    expect(discoverServer).toHaveBeenCalledWith(origin)
+  })
+})

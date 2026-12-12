@@ -143,3 +143,30 @@ describe("sendTelemetryReport", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })
+
+describe("invalidateReports", () => {
+  it("drops snapshots taken before invalidation and accepts fresh ones", async () => {
+    state.epoch = 0
+    state.origin = "https://chipin.example.com"
+    state.telemetry = posthog
+    state.token = "session-token"
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal("fetch", fetchMock)
+    const report = await load()
+    const stale = report.captureTelemetrySnapshot()
+    if (stale === null) {
+      throw new Error("expected a snapshot")
+    }
+    report.invalidateReports()
+    await report.sendTelemetryReport(stale, "api_failed")
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    const fresh = report.captureTelemetrySnapshot()
+    if (fresh === null) {
+      throw new Error("expected a snapshot")
+    }
+    await report.sendTelemetryReport(fresh, "api_failed")
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+})

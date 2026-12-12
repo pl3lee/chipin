@@ -380,19 +380,21 @@ func TestGroupRepositoryJoin(t *testing.T) {
 	}, false)
 	require.NoError(t, err)
 
-	joined, err := repository.Join(t.Context(), domaingroup.Join{
+	joined, didJoin, err := repository.Join(t.Context(), domaingroup.Join{
 		GroupID: groupID, Person: person(claimerID, "Claimer"), ActorUserID: claimerID, JoinedAt: now,
 	})
 	require.NoError(t, err)
+	require.True(t, didJoin)
 	require.Empty(t, cmp.Diff([]string{"Claimer", "Owner"}, memberNames(joined.Members)))
 
 	kind, _ := latestActivity(t, pool, ownerID)
 	require.Equal(t, domainactivity.KindMemberJoined, kind)
 
-	again, err := repository.Join(t.Context(), domaingroup.Join{
+	again, didJoinAgain, err := repository.Join(t.Context(), domaingroup.Join{
 		GroupID: groupID, Person: person(claimerID, "Claimer"), ActorUserID: claimerID, JoinedAt: now,
 	})
 	require.NoError(t, err)
+	require.False(t, didJoinAgain)
 	require.Len(t, again.Members, 2)
 
 	var activityCount int

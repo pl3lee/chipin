@@ -133,7 +133,7 @@ cp .env.web.example .env.web
 | `TELEMETRY_EVENTS`, `TELEMETRY_ERRORS` | `true` (default on with a provider; the two gates are independent) |
 | `TELEMETRY_LOGS` | `false` (operational OTLP logs, independent of the provider; needs `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`) |
 | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | empty, or your collector URL such as `https://otlp.example.com/v1/logs` (required for the `otlp` provider or `TELEMETRY_LOGS=true`) |
-| `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | empty, or comma-separated key=value headers; server only, never sent to clients |
+| `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | empty, or comma-separated key=value headers; server only, never sent to clients. Logs never inherit `OTEL_EXPORTER_OTLP_HEADERS`; set this explicitly |
 | `TELEMETRY_REPLAY_RATE` | `0` (session replay sample fraction 0..1, PostHog only; clients also need explicit consent) |
 | `TELEMETRY_ENVIRONMENT` | `production` here; use `staging` on a staging server |
 | `TELEMETRY_RELEASE` | `unknown` here; production compose overrides it with `CHIPIN_SHA`, the deployed image SHA |
@@ -183,12 +183,17 @@ docs/OBSERVABILITY.md.
   are PostHog events. $exception comes from error tracking.
 - PostHog logs destination (US): endpoint
   https://us.i.posthog.com/i/v1/logs, header
-  Authorization=Bearer phc_... (public project token).
-- TELEMETRY_REPLAY_RATE (0): sampled masked replay, PostHog only,
-  client consent still required. Production compose sets
-  TELEMETRY_RELEASE from CHIPIN_SHA automatically.
+  Authorization=Bearer phc_... (public project token). Set
+  `OTEL_EXPORTER_OTLP_LOGS_HEADERS` explicitly; the generic
+  `OTEL_EXPORTER_OTLP_HEADERS` is never inherited for logs.
+- TELEMETRY_REPLAY_RATE (0): sampled masked replay for web, PostHog
+  only, client consent still required. Native mobile replay is
+  separate: only verified builds (`EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true`,
+  after masking verification) have it; standard builds keep it off.
+  Production compose sets TELEMETRY_RELEASE from CHIPIN_SHA automatically.
 - Full kill switch: provider off, TELEMETRY_LOGS=false, replay 0,
-  clear the token and OTLP endpoint, restart api. See
+  OTEL_ENABLED=false, clear the token, logs headers and OTLP
+  endpoint, restart api. See
   docs/OBSERVABILITY.md.
 
 Opt-in PostHog provisioning (personal key in your shell only, scopes

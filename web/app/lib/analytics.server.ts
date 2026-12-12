@@ -40,6 +40,7 @@ const relay = async (
       "Content-Type": "application/json",
     },
     method: "POST",
+    signal: AbortSignal.timeout(1500),
   })
 }
 

@@ -60,11 +60,11 @@ func requestLoggingMiddleware(next http.Handler) http.Handler {
 		}
 		switch {
 		case status >= http.StatusInternalServerError:
-			slog.ErrorContext(r.Context(), "HTTP request completed", attrs...)
+			slog.ErrorContext(r.Context(), observability.HTTPRequestMessage, attrs...)
 		case status >= http.StatusBadRequest:
-			slog.WarnContext(r.Context(), "HTTP request completed", attrs...)
+			slog.WarnContext(r.Context(), observability.HTTPRequestMessage, attrs...)
 		default:
-			slog.InfoContext(r.Context(), "HTTP request completed", attrs...)
+			slog.InfoContext(r.Context(), observability.HTTPRequestMessage, attrs...)
 		}
 	}))
 }

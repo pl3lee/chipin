@@ -98,6 +98,7 @@ const load = async () => {
 }
 
 beforeEach(() => {
+  vi.stubEnv("EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY", "true")
   instances.length = 0
   constructed.length = 0
   for (const fn of Object.values(calls)) fn.mockClear()
@@ -464,5 +465,55 @@ describe("queue disposal", () => {
     expect(() => client.stopTelemetry()).not.toThrow()
     expect(calls.optOut).toHaveBeenCalledTimes(1)
     expect(calls.reset).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("verified native replay gate", () => {
+  const replayOnly = () =>
+    posthog({ errors: false, events: false, logs: false, replay_rate: 0.5 })
+
+  it("creates no replay-only SDK when the build is not verified", async () => {
+    vi.stubEnv("EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY", "false")
+    const client = await load()
+    client.configureTelemetry(replayOnly(), { replayReady: true })
+    expect(instances).toHaveLength(0)
+  })
+
+  it("never starts recording when the build is not verified", async () => {
+    vi.stubEnv("EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY", "false")
+    const client = await load()
+    client.configureTelemetry(posthog())
+    client.setReplayRecording(true)
+    expect(calls.startSessionRecording).not.toHaveBeenCalled()
+  })
+})
+
+describe("development rejection tracker", () => {
+  it("does not replace the Hermes tracker in development", async () => {
+    const enable = vi.fn()
+    vi.stubGlobal("__DEV__", true)
+    vi.stubGlobal("HermesInternal", {
+      enablePromiseRejectionTracker: enable,
+      hasPromise: () => true,
+    })
+    const client = await load()
+    const uninstall = client.installExceptionHandlers()
+    expect(enable).not.toHaveBeenCalled()
+    uninstall()
+    vi.unstubAllGlobals()
+  })
+
+  it("installs the Hermes tracker in production", async () => {
+    const enable = vi.fn()
+    vi.stubGlobal("__DEV__", false)
+    vi.stubGlobal("HermesInternal", {
+      enablePromiseRejectionTracker: enable,
+      hasPromise: () => true,
+    })
+    const client = await load()
+    const uninstall = client.installExceptionHandlers()
+    expect(enable).toHaveBeenCalledTimes(1)
+    uninstall()
+    vi.unstubAllGlobals()
   })
 })

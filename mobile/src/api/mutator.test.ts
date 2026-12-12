@@ -282,3 +282,72 @@ describe("diagnostics", () => {
     ])
   })
 })
+
+describe("fire-and-forget diagnostics", () => {
+  const hangingRelay = () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    return { gate, release }
+  }
+
+  it("an unresolved relay cannot delay a successful response", async () => {
+    const { customFetch, store } = await load()
+    await store.adoptServer(origin, telemetryDiscovery, "session-token")
+    const relay = hangingRelay()
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/v1/telemetry")) {
+        await relay.gate
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify({ detail: "boom" }), {
+        headers: { "Content-Type": "application/json" },
+        status: 500,
+      })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const outcome = await Promise.race([
+      customFetch("/v1/me").then(
+        () => "resolved",
+        () => "rejected"
+      ),
+      new Promise<string>((resolve) =>
+        setTimeout(() => resolve("timed-out"), 300)
+      ),
+    ])
+    relay.release()
+    expect(outcome).toBe("rejected")
+  })
+
+  it("an unresolved relay cannot delay session teardown on a 401", async () => {
+    const { customFetch, store } = await load()
+    await store.adoptServer(origin, telemetryDiscovery, "session-token")
+    const relay = hangingRelay()
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/v1/telemetry")) {
+        await relay.gate
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify({ detail: "expired" }), {
+        headers: { "Content-Type": "application/json" },
+        status: 401,
+      })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const outcome = await Promise.race([
+      customFetch("/v1/me").then(
+        () => "resolved",
+        () => "rejected"
+      ),
+      new Promise<string>((resolve) =>
+        setTimeout(() => resolve("timed-out"), 300)
+      ),
+    ])
+    relay.release()
+    expect(outcome).toBe("rejected")
+    expect(store.getSession().token).toBeNull()
+  })
+})

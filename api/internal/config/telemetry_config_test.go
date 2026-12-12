@@ -258,3 +258,44 @@ func TestLoadTelemetryOTLPEndpointValidation(t *testing.T) {
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "secretpass")
 }
+
+func TestLoadRejectsPersonalPostHogKeysWithoutEchoingThem(t *testing.T) {
+	canary := "phx_canarysecret123"
+	variants := []string{
+		canary,
+		"PHX_CANARYSECRET123",
+		"  " + canary + "  ",
+		"phx_ canarysecret123",
+	}
+	for _, token := range variants {
+		t.Run(token, func(t *testing.T) {
+			setTelemetryEnv(t, map[string]string{"POSTHOG_PROJECT_TOKEN": token})
+			_, err := Load()
+			require.Error(t, err)
+			require.NotContains(t, err.Error(), "canarysecret123")
+			require.NotContains(t, err.Error(), "CANARYSECRET123")
+		})
+	}
+}
+
+func TestLoadRejectsPersonalPostHogKeyEvenWhenProviderOff(t *testing.T) {
+	setTelemetryEnv(t, map[string]string{
+		"TELEMETRY_PROVIDER":    "off",
+		"POSTHOG_PROJECT_TOKEN": "phx_canarysecret123",
+	})
+
+	_, err := Load()
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "canarysecret123")
+}
+
+func TestLoadPreservesAlternativeProviderPublicProjectKeys(t *testing.T) {
+	for _, token := range []string{"phc_example", "proj-public-key-123", "selfhosted-ingest-key"} {
+		t.Run(token, func(t *testing.T) {
+			setTelemetryEnv(t, map[string]string{"POSTHOG_PROJECT_TOKEN": token})
+			cfg, err := Load()
+			require.NoError(t, err)
+			require.Equal(t, "posthog", cfg.TelemetryProvider)
+		})
+	}
+}

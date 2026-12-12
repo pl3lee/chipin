@@ -12,7 +12,17 @@ export type TelemetrySnapshot = {
   config: Telemetry
   epoch: number
   origin: string
+  reportEpoch: number
   token: string | null
+}
+
+// reportEpoch changes whenever telemetry is torn down, so every snapshot
+// taken before a session end is stale even on the same origin, while a fresh
+// session captures the new epoch and reports normally.
+let reportEpoch = 0
+
+export const invalidateReports = (): void => {
+  reportEpoch += 1
 }
 
 export type ReportDetails = {
@@ -48,12 +58,15 @@ export const captureTelemetrySnapshot = (): TelemetrySnapshot | null => {
     config: session.telemetry,
     epoch: getServerEpoch(),
     origin: session.origin,
+    reportEpoch,
     token: session.token,
   }
 }
 
 const isCurrent = (snapshot: TelemetrySnapshot): boolean =>
-  snapshot.epoch === getServerEpoch() && getSession().origin === snapshot.origin
+  snapshot.reportEpoch === reportEpoch &&
+  snapshot.epoch === getServerEpoch() &&
+  getSession().origin === snapshot.origin
 
 // sendTelemetryReport posts one validated report to the snapshot's own origin
 // with the captured session. It never throws and never retries: a transport

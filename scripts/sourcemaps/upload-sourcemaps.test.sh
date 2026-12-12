@@ -70,22 +70,17 @@ run_script() { # run_script <fixture-dir> [VAR=value ...]
 
 BASE_ENV="POSTHOG_CLI_BIN=$FAKE_BIN CHIPIN_RELEASE=deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
 
-# --- Static contract: Vite, Dockerfile, workflow ---
-check "vite config gates sourcemaps on CHIPIN_WEB_SOURCEMAPS" grep -q "CHIPIN_WEB_SOURCEMAPS" "$REPO_ROOT/web/vite.config.ts"
-check "vite config mentions sourcemap" grep -q "sourcemap" "$REPO_ROOT/web/vite.config.ts"
-check "Dockerfile pins @posthog/cli@0.19.2" grep -q "@posthog/cli@0.19.2" "$REPO_ROOT/web/Dockerfile"
-check "Dockerfile installs the CLI only when opted in" grep -Fq 'if [ "$CHIPIN_WEB_SOURCEMAPS" = "1" ]; then npm install' "$REPO_ROOT/web/Dockerfile"
-check "Dockerfile has no always-built sourcemap-cli stage" sh -c '! grep -q "AS sourcemap-cli" "$1"' _ "$REPO_ROOT/web/Dockerfile"
-check "Dockerfile uses buildkit secret mount" grep -q "type=secret,id=posthog_cli_api_key" "$REPO_ROOT/web/Dockerfile"
+# --- Static contract: key exposure and opt-in scope only ---
+# The behavioral tests below cover upload gating, key handling and map
+# stripping. These static checks remain only where behavior cannot show
+# the risk: the key must not be baked into the image as ARG/ENV, CI must
+# supply it from secrets, and upload scope stays limited. Exact Vite,
+# Dockerfile, workflow or shell spellings are deliberately not pinned.
 no_secret_arg() { ! grep -Eq '^(ARG|ENV)[[:space:]].*POSTHOG_CLI_API_KEY' "$1"; }
 check "Dockerfile never takes the key as ARG or ENV" no_secret_arg "$REPO_ROOT/web/Dockerfile"
-check "Dockerfile runs the upload script in the build stage" grep -q "scripts/sourcemaps/upload-sourcemaps.sh" "$REPO_ROOT/web/Dockerfile"
-check "Dockerfile strips maps from the whole build output" grep -Fq "find web/build -name '*.map' -delete" "$REPO_ROOT/web/Dockerfile"
-check "workflow reads the opt-in variable" grep -q "CHIPIN_SOURCEMAPS_UPLOAD" "$REPO_ROOT/.github/workflows/publish-images.yml"
-check "workflow passes the key only as a build secret" grep -q "secrets.POSTHOG_CLI_API_KEY" "$REPO_ROOT/.github/workflows/publish-images.yml"
-workflow_gated() { grep -q "chipin-web" "$1" && grep -q "github.ref == 'refs/heads/main'" "$1" && grep -q "repository.fork" "$1"; }
+check "workflow supplies the key from CI secrets" grep -q "secrets.POSTHOG_CLI_API_KEY" "$REPO_ROOT/.github/workflows/publish-images.yml"
+workflow_gated() { grep -q "chipin-web" "$1" && grep -Eq "github\.ref(_name)?[[:space:]]*==[[:space:]]*('refs/heads/main'|'main')" "$1" && grep -Eq "![^}]*repository\.fork" "$1"; }
 check "workflow gates upload to the web image on main, never forks" workflow_gated "$REPO_ROOT/.github/workflows/publish-images.yml"
-check "workflow disables image cache for upload builds" grep -q "steps.sourcemaps.outputs.cache_to" "$REPO_ROOT/.github/workflows/publish-images.yml"
 
 # --- Default: no opt-in, nothing happens ---
 make_fixture

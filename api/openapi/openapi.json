@@ -2809,9 +2809,27 @@
             "type": "integer"
           },
           "event": {
+            "enum": [
+              "api_failed",
+              "network_failed",
+              "upload_failed",
+              "auth_failed",
+              "slow_request",
+              "unexpected_error",
+              "onboarding_completed",
+              "settle_up_started",
+              "expense_submission_failed",
+              "receipt_upload_failed"
+            ],
             "type": "string"
           },
           "platform": {
+            "enum": [
+              "web",
+              "web_server",
+              "ios",
+              "android"
+            ],
             "type": "string"
           },
           "request_id": {

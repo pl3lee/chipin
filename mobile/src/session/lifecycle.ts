@@ -16,7 +16,7 @@ import {
   markAccountDeleted,
   markNeedsSignIn,
   markReady,
-  persistToken,
+  persistSessionToken,
 } from "./store"
 
 export type SessionEndReason =
@@ -44,7 +44,7 @@ export const beginSession = async (
     await adoptServer(onServer.origin, onServer.discovery, token)
     return
   }
-  await persistToken(token)
+  await persistSessionToken(token)
   markReady()
 }
 

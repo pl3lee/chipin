@@ -2,7 +2,8 @@ import type { Telemetry } from "@chipin/core/telemetry"
 import PostHog, { PostHogPersistedProperty } from "posthog-react-native"
 
 import packageJson from "../../package.json"
-import { reportTelemetry } from "./report"
+import { isVerifiedNativeReplayBuild } from "./replay"
+import { invalidateReports, reportTelemetry } from "./report"
 import { sanitizeError } from "./sanitize"
 
 const APP_VERSION: string = packageJson.version
@@ -101,6 +102,9 @@ export const reportException = (error: unknown): void => {
 }
 
 const stopCurrentClient = (): void => {
+  // Synchronous invalidation first: no snapshot from the ending session can
+  // send after this point, even before the SDK teardown below runs.
+  invalidateReports()
   const client = instance
   instance = null
   instanceKey = ""
@@ -163,8 +167,11 @@ const needsSdk = (config: Telemetry, replayReady: boolean): boolean =>
   config.posthog_host !== "" &&
   config.posthog_token !== "" &&
   // A replay-only server creates no SDK until consent and sampling say this
-  // session may record: nothing is initialized or identified before consent.
-  (config.events || config.errors || (config.replay_rate > 0 && replayReady))
+  // session may record, and only in a build whose native replay was verified:
+  // nothing is initialized or identified before consent.
+  (config.events ||
+    config.errors ||
+    (config.replay_rate > 0 && replayReady && isVerifiedNativeReplayBuild()))
 
 // configureTelemetry replaces the running SDK whenever the active server's
 // telemetry changes. The new client is built in memory with every automatic
@@ -284,6 +291,10 @@ export const setReplayRecording = (active: boolean): void => {
     }
     return
   }
+  if (!isVerifiedNativeReplayBuild()) {
+    // Standard builds never record, whatever the server advertises.
+    return
+  }
   if (
     nativeReplayProjectKey !== "" &&
     nativeReplayProjectKey !== instanceProjectKey
@@ -367,7 +378,10 @@ export const installExceptionHandlers = (): (() => void) => {
 
   try {
     const hermes = globalRecord.HermesInternal as HermesInternalLike | undefined
+    // Development builds keep the platform's own rejection tracker (with its
+    // redbox reporting); production installs ours.
     if (
+      globalRecord.__DEV__ !== true &&
       hermes !== undefined &&
       typeof hermes.enablePromiseRejectionTracker === "function" &&
       (typeof hermes.hasPromise !== "function" || hermes.hasPromise())

@@ -106,6 +106,7 @@ describe("captureServerError", () => {
       "Bearer session-token"
     )
     expect(String(init.body)).not.toContain("sekret")
+    expect(init.signal).toBeInstanceOf(AbortSignal)
     expect(JSON.parse(String(init.body))).toEqual({
       event: "unexpected_error",
       platform: "web_server",
