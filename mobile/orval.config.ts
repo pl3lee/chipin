@@ -1,6 +1,6 @@
 import { defineConfig } from "orval"
 
-import { transformer } from "../packages/core/orval-binary-transformer"
+import { transformer } from "../packages/core/orval-spec-transformer"
 
 const config = {
   api: {

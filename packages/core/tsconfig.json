@@ -3,7 +3,7 @@
     "src",
     "vitest.config.ts",
     "orval.config.ts",
-    "orval-binary-transformer.ts"
+    "orval-spec-transformer.ts"
   ],
   "compilerOptions": {
     "lib": ["ES2022"],
