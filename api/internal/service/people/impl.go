@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 )
 
 type PeopleServiceImpl struct {
@@ -226,7 +229,7 @@ func (s *PeopleServiceImpl) UpdatePerson(ctx context.Context, input UpdatePerson
 
 // SendReminder records reminder_sent for the reminded person. A group reminder
 // requires both people to be current members; a friend reminder requires the
-// friendship.
+// friendship. The recipient must owe the sender in the selected scope.
 func (s *PeopleServiceImpl) SendReminder(ctx context.Context, input SendReminderInput) error {
 	if input.PersonID == input.UserID {
 		return fmt.Errorf("send reminder: %w", domainperson.ErrCannotRemindSelf)
@@ -263,6 +266,14 @@ func (s *PeopleServiceImpl) SendReminder(ctx context.Context, input SendReminder
 		}
 	}
 
+	owes, err := s.recipientOwesSender(ctx, input)
+	if err != nil {
+		return fmt.Errorf("check reminder balance: %w", err)
+	}
+	if !owes {
+		return fmt.Errorf("send reminder: %w", domainperson.ErrNoDebtToRemind)
+	}
+
 	activityID, err := s.newID()
 	if err != nil {
 		return fmt.Errorf("new activity id: %w", err)
@@ -283,4 +294,28 @@ func (s *PeopleServiceImpl) SendReminder(ctx context.Context, input SendReminder
 	}
 
 	return nil
+}
+
+func (s *PeopleServiceImpl) recipientOwesSender(ctx context.Context, input SendReminderInput) (bool, error) {
+	if input.GroupID != uuid.Nil {
+		balances, err := s.balanceChecker.GetGroupBalances(ctx, balanceservice.GroupBalancesInput{
+			GroupID: input.GroupID, ViewerID: input.UserID,
+		})
+		if err != nil {
+			return false, err
+		}
+		return slices.ContainsFunc(balances.Debts, func(debt balanceservice.Debt) bool {
+			return debt.From.ID == input.PersonID && debt.To.ID == input.UserID && debt.AmountMinor > 0
+		}), nil
+	}
+
+	balance, err := s.balanceChecker.GetFriendBalance(ctx, balanceservice.FriendBalanceInput{
+		Me: input.UserID, Other: input.PersonID,
+	})
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(balance.Balances, func(amount money.Money) bool {
+		return amount.AmountMinor > 0
+	}), nil
 }

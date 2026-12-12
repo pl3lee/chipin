@@ -304,7 +304,8 @@ export function FriendView() {
                   Convert direct balance to one currency
                 </DropdownMenuItem>
               ) : null}
-              {person.is_deleted ? null : (
+              {!person.is_deleted &&
+              claims.some(({ direction }) => direction === "owed") ? (
                 <DropdownMenuItem
                   disabled={remindMutation.isPending}
                   onClick={() => void remind()}
@@ -312,7 +313,7 @@ export function FriendView() {
                   <BellRing />
                   {remindMutation.isPending ? "Sending..." : "Remind"}
                 </DropdownMenuItem>
-              )}
+              ) : null}
               {person.is_placeholder ? (
                 <DropdownMenuItem onClick={() => setEditOpen(true)}>
                   <Pencil />

@@ -240,8 +240,8 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 ### Friend `/app/friends/:id`
 
 - Header: avatar, name, the balance as a sentence ("Alex owes you €127.73 and you owe Alex
-  $780.31"), actions **Settle up** (primary), `⋯` (Add expense with Alex, Remind, Edit details
-  for placeholders, Remove friend).
+  $780.31"), actions **Settle up** (primary), `⋯` (Add expense with Alex, Remind when they
+  owe you, Edit details for placeholders, Remove friend).
 - "Why" breakdown: up to one muted line per group/direct under the header ("Maple Street: you
   owe $780.31 · Lisbon trip: owes you €127.73"), not a card.
 - The shared expense list.

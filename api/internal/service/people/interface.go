@@ -39,6 +39,7 @@ type BalanceChecker interface {
 	IsGroupSettled(ctx context.Context, groupID uuid.UUID) (bool, error)
 	IsFriendSettled(ctx context.Context, me, other uuid.UUID) (bool, error)
 	GetFriendBalance(ctx context.Context, input balanceservice.FriendBalanceInput) (balanceservice.FriendBalanceOutput, error)
+	GetGroupBalances(ctx context.Context, input balanceservice.GroupBalancesInput) (balanceservice.GroupBalancesOutput, error)
 }
 
 type SearchPeopleInput struct {

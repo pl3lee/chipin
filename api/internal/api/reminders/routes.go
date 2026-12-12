@@ -90,6 +90,8 @@ func mapError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, domainperson.ErrCannotRemindSelf):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "you cannot remind yourself")
+	case errors.Is(err, domainperson.ErrNoDebtToRemind):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "This person does not owe you here.")
 	case errors.Is(err, domainperson.ErrFriendNotFound):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "person not found")
 	case errors.Is(err, domainuser.ErrUserNotFound):

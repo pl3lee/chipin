@@ -356,14 +356,15 @@ export default function FriendScreen() {
                 }
               />
             ) : null}
-            {person.is_deleted ? null : (
+            {!person.is_deleted &&
+            claims.some(({ direction }) => direction === "owed") ? (
               <FriendSheetRow
                 disabled={remindMutation.isPending}
                 icon="notifications-outline"
                 label={remindMutation.isPending ? "Sending…" : "Remind"}
                 onPress={() => void remind()}
               />
-            )}
+            ) : null}
             {person.is_placeholder ? (
               <FriendSheetRow
                 icon="create-outline"

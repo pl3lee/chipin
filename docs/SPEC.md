@@ -636,6 +636,9 @@ lines is read from its items. Rules:
   amount_minor, group_id }] }`, only debts where I am `from` or `to`. Without `group_id` it
   covers direct debts and every group, one row per (counterparty, group, currency).
 - `POST /v1/reminders` `{ person_id, group_id? }` → 204, records `reminder_sent`.
+  The recipient must owe the sender in at least one currency. A group reminder uses the
+  group's displayed debts, and a friend reminder uses the friend balance. No matching
+  debt returns 422 without recording an activity.
 - `GET /v1/insights?group_id&date_from&date_to` → my share in my default currency (other
   currencies converted, `approximate: true` when any were): `{ currency, approximate,
   my_share_minor, paid_minor, by_category: [{ category, amount_minor }],

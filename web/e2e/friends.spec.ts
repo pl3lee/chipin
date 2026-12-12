@@ -86,6 +86,7 @@ test.describe("friends", () => {
       .getByRole("link", { name: /Grandma/ })
       .click()
     await page.getByRole("button", { name: "More actions" }).click()
+    await expect(page.getByRole("menuitem", { name: "Remind" })).toHaveCount(0)
     await page.getByRole("menuitem", { name: "Remove friend" }).click()
 
     const confirm = page.getByRole("alertdialog", {

@@ -80,3 +80,23 @@ func TestRemindersRoutes_SelfReminderRejected(t *testing.T) {
 		Key:    sharedapi.ErrorKeyInvalidRequest,
 	}, body))
 }
+
+func TestRemindersRoutes_NoDebtRejected(t *testing.T) {
+	t.Parallel()
+
+	service := remindersapi.NewServiceMock(t)
+	service.EXPECT().SendReminder(mock.Anything, mock.Anything).Return(domainperson.ErrNoDebtToRemind)
+	handler := newHandler(t, service, newAuth(t))
+
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/reminders", map[string]any{
+		"person_id": personID.String(),
+	}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "This person does not owe you here.",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, body))
+}
