@@ -379,13 +379,18 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 		}
 		currency = parsed
 	}
-	amountText := decimalAmount(existing.TotalMinor, currency)
+	total := existing.TotalMinor
 	if in.Amount != nil {
-		amountText = *in.Amount
-	}
-	total, err := parseAmount(amountText, currency)
-	if err != nil {
-		return domainexpense.Input{}, err
+		total, err = parseAmount(*in.Amount, currency)
+		if err != nil {
+			return domainexpense.Input{}, err
+		}
+	} else if currency != existing.Currency {
+		rescaled, rescaleErr := money.Rescale(existing.TotalMinor, existing.Currency, currency)
+		if rescaleErr != nil {
+			return domainexpense.Input{}, fmt.Errorf("total %s %s does not fit %s: pass amount in %s", decimalAmount(existing.TotalMinor, existing.Currency), existing.Currency, currency, currency)
+		}
+		total = rescaled
 	}
 	date := existing.Date
 	if in.Date != nil {
@@ -443,17 +448,17 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 		return domainexpense.Input{}, err
 	}
 	extras := existing.ExtrasMinor
-	if currency != existing.Currency {
-		extras, err = parseAmount(decimalAmount(existing.ExtrasMinor, existing.Currency), currency)
-		if err != nil {
-			return domainexpense.Input{}, err
-		}
-	}
 	if in.Extras != nil {
 		extras, err = parseAmount(*in.Extras, currency)
 		if err != nil {
 			return domainexpense.Input{}, err
 		}
+	} else if currency != existing.Currency {
+		rescaled, rescaleErr := money.Rescale(existing.ExtrasMinor, existing.Currency, currency)
+		if rescaleErr != nil {
+			return domainexpense.Input{}, fmt.Errorf("extras %s %s does not fit %s: pass extras in %s", decimalAmount(existing.ExtrasMinor, existing.Currency), existing.Currency, currency, currency)
+		}
+		extras = rescaled
 	}
 	itemPeople := participantIDs(participants)
 	if len(itemPeople) == 0 {
@@ -498,12 +503,12 @@ func (c *call) updatedPayers(ctx context.Context, existing domainexpense.Expense
 	changed := in.Amount != nil || currency != existing.Currency
 	for _, payer := range existing.Payers {
 		amount := payer.PaidMinor
-		if currency != existing.Currency {
-			converted, err := parseAmount(decimalAmount(payer.PaidMinor, existing.Currency), currency)
-			if err != nil {
-				return nil, err
+		if currency != existing.Currency && len(existing.Payers) != 1 {
+			rescaled, rescaleErr := money.Rescale(payer.PaidMinor, existing.Currency, currency)
+			if rescaleErr != nil {
+				return nil, fmt.Errorf("payer %s paid %s %s, which does not fit %s: pass payers in %s", payer.Person.NormalizedName(), decimalAmount(payer.PaidMinor, existing.Currency), existing.Currency, currency, currency)
 			}
-			amount = converted
+			amount = rescaled
 		}
 		payers = append(payers, domainexpense.Payer{Person: payer.Person, PaidMinor: amount})
 	}
@@ -525,7 +530,19 @@ func (c *call) updatedParticipants(ctx context.Context, existing domainexpense.E
 	participants := make([]domainexpense.Participant, 0, len(existing.Shares))
 	for _, share := range existing.Shares {
 		c.resolver.remember(share.Person)
-		participants = append(participants, domainexpense.Participant{PersonID: share.Person.ID, Value: share.Value})
+		value := share.Value
+		if currency != existing.Currency && (method == domainsplit.MethodExact || method == domainsplit.MethodAdjustment) {
+			amount, parseErr := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+			if parseErr != nil {
+				return nil, fmt.Errorf("participant %s value %q is not a whole number of %s minor units: pass participants in %s", share.Person.NormalizedName(), value, existing.Currency, currency)
+			}
+			rescaled, rescaleErr := money.Rescale(amount, existing.Currency, currency)
+			if rescaleErr != nil {
+				return nil, fmt.Errorf("participant %s amount %s %s does not fit %s: pass participants in %s", share.Person.NormalizedName(), decimalAmount(amount, existing.Currency), existing.Currency, currency, currency)
+			}
+			value = strconv.FormatInt(rescaled, 10)
+		}
+		participants = append(participants, domainexpense.Participant{PersonID: share.Person.ID, Value: value})
 	}
 
 	return participants, nil
@@ -539,11 +556,11 @@ func (c *call) updatedItems(ctx context.Context, existing domainexpense.Expense,
 	for _, item := range existing.Items {
 		amount := item.AmountMinor
 		if currency != existing.Currency {
-			converted, err := parseAmount(decimalAmount(item.AmountMinor, existing.Currency), currency)
-			if err != nil {
-				return nil, err
+			rescaled, rescaleErr := money.Rescale(item.AmountMinor, existing.Currency, currency)
+			if rescaleErr != nil {
+				return nil, fmt.Errorf("item %s amount %s %s does not fit %s: pass items in %s", item.Name, decimalAmount(item.AmountMinor, existing.Currency), existing.Currency, currency, currency)
 			}
-			amount = converted
+			amount = rescaled
 		}
 		personIDs := make([]uuid.UUID, 0, len(item.People))
 		for _, person := range item.People {

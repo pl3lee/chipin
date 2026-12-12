@@ -4,6 +4,7 @@ package money
 
 import (
 	"fmt"
+	"math/big"
 	"strconv"
 	"strings"
 )
@@ -119,6 +120,40 @@ func FormatDecimal(minor int64, currency Currency) string {
 		return "-" + formatted
 	}
 	return formatted
+}
+
+// Rescale returns amountMinor written in the target currency, keeping the
+// written amount exactly. It fails when the amount has more decimal places
+// than the target currency allows or the result overflows.
+func Rescale(amountMinor int64, from, to Currency) (int64, error) {
+	diff := Exponent(to) - Exponent(from)
+	if diff == 0 {
+		return amountMinor, nil
+	}
+	scale := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(absExponentDiff(diff))), nil)
+	value := new(big.Int).SetInt64(amountMinor)
+	if diff > 0 {
+		value.Mul(value, scale)
+	} else {
+		remainder := new(big.Int)
+		value.QuoRem(value, scale, remainder)
+		if remainder.Sign() != 0 {
+			return 0, fmt.Errorf("%w: amount %s %s does not fit %s", ErrAmountDoesNotFitCurrency, FormatDecimal(amountMinor, from), from, to)
+		}
+	}
+	if !value.IsInt64() {
+		return 0, fmt.Errorf("%w: amount %s %s is too large for %s", ErrInvalidAmount, FormatDecimal(amountMinor, from), from, to)
+	}
+
+	return value.Int64(), nil
+}
+
+func absExponentDiff(diff int) int {
+	if diff < 0 {
+		return -diff
+	}
+
+	return diff
 }
 
 type Money struct {
