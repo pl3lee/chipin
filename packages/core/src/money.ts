@@ -186,28 +186,3 @@ export const formatMoney = (
     signDisplay: options.signDisplay ?? "auto",
   }).format(amountMinor / 10 ** exponent)
 }
-
-export type ParsedAmount =
-  | { ok: true; minor: number }
-  | { ok: false; message: string }
-
-export const parseAmount = (value: string, currency: string): ParsedAmount => {
-  try {
-    const minor = toMinor(value, currency)
-    if (minor <= 0) {
-      return { ok: false, message: "Enter an amount greater than zero." }
-    }
-    return { ok: true, minor }
-  } catch (error) {
-    if (error instanceof MoneyError) {
-      return {
-        ok: false,
-        message:
-          error.code === "out_of_range"
-            ? "That amount is too large."
-            : "Enter an amount such as 12.40.",
-      }
-    }
-    return { ok: false, message: "Enter an amount such as 12.40." }
-  }
-}

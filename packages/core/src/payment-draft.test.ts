@@ -3,27 +3,9 @@ import { describe, expect, it } from "vitest"
 import type { Person } from "./generated/model"
 import {
   paymentPeople,
-  suggestionPhrase,
+  suggestionLine,
   validatePaymentDraft,
 } from "./payment-draft"
-
-describe("suggestionPhrase", () => {
-  it("names me first when I am paying", () => {
-    expect(suggestionPhrase("me", "me")).toEqual({
-      afterName: "",
-      beforeName: "You owe",
-      iOwe: true,
-    })
-  })
-
-  it("names the other person first when they are paying", () => {
-    expect(suggestionPhrase("alex", "me")).toEqual({
-      afterName: "owes you",
-      beforeName: "",
-      iOwe: false,
-    })
-  })
-})
 
 const person = (id: string, name: string): Person => ({
   avatar_url: "",
@@ -32,6 +14,29 @@ const person = (id: string, name: string): Person => ({
   is_deleted: false,
   is_placeholder: false,
   name,
+})
+
+describe("suggestionLine", () => {
+  const me = person("me", "Dev User")
+  const alex = person("alex", "Alex Chen")
+
+  it("names me first and the receiver as the other person when I am paying", () => {
+    expect(suggestionLine({ from: me, to: alex }, "me")).toEqual({
+      afterName: "",
+      beforeName: "You owe",
+      iOwe: true,
+      other: alex,
+    })
+  })
+
+  it("names the other person first when they are paying", () => {
+    expect(suggestionLine({ from: alex, to: me }, "me")).toEqual({
+      afterName: "owes you",
+      beforeName: "",
+      iOwe: false,
+      other: alex,
+    })
+  })
 })
 
 describe("paymentPeople", () => {

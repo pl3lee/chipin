@@ -6,7 +6,7 @@ import type { Person, SuggestionBody } from "@chipin/core/generated/model"
 import { formatMoney, fromMinor } from "@chipin/core/money"
 import {
   paymentPeople,
-  suggestionPhrase,
+  suggestionLine,
   validatePaymentDraft,
 } from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
@@ -157,7 +157,6 @@ export function SettleUpDialog({
 
   const effectiveCurrency = currency
   const amountResult = evaluateAmountExpression(amount, effectiveCurrency)
-  const amountMinor = amountResult.ok ? amountResult.amountMinor : null
   const showEvaluated = EXPRESSION_PATTERN.test(amount)
   const fullAmountPending =
     selected !== null &&
@@ -188,27 +187,14 @@ export function SettleUpDialog({
     setError(null)
   }
 
+  const check = validatePaymentDraft(
+    { amount, currency: effectiveCurrency, date, fromId, notes, toId },
+    paymentGroupId
+  )
   const formVisible = Boolean(editing) || manual || selected !== null
-  const canSubmit =
-    formVisible &&
-    amountMinor !== null &&
-    amountMinor > 0 &&
-    fromId !== "" &&
-    toId !== "" &&
-    fromId !== toId
+  const canSubmit = formVisible && check.ok
 
   const save = async () => {
-    const check = validatePaymentDraft(
-      {
-        amount,
-        currency: effectiveCurrency,
-        date,
-        fromId,
-        notes,
-        toId,
-      },
-      paymentGroupId
-    )
     if (!check.ok) {
       setError(check.message)
       return
@@ -236,15 +222,6 @@ export function SettleUpDialog({
       setError(errorMessage(caught))
     } finally {
       setSaving(false)
-    }
-  }
-
-  const suggestionLine = (suggestion: SuggestionBody) => {
-    const phrase = suggestionPhrase(suggestion.from.id, me?.id ?? "")
-    const other = phrase.iOwe ? suggestion.to : suggestion.from
-    return {
-      ...phrase,
-      other,
     }
   }
 
@@ -277,7 +254,7 @@ export function SettleUpDialog({
                 </p>
               ) : (
                 suggestions.map((suggestion) => {
-                  const line = suggestionLine(suggestion)
+                  const line = suggestionLine(suggestion, me?.id ?? "")
                   const active =
                     selected?.from.id === suggestion.from.id &&
                     selected?.to.id === suggestion.to.id &&

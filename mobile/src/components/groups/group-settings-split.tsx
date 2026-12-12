@@ -1,11 +1,11 @@
 import {
+  defaultWeightRows,
   formatPercent,
   isEqualSplit,
   type MemberWeight,
   parseWeight,
   weightPreview,
   weightsDiffer,
-  weightsFromMembers,
 } from "@chipin/core/default-split"
 import type { GroupBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
@@ -75,12 +75,11 @@ export function GroupSettingsSplit({
   const [simplifyMessage, setSimplifyMessage] = useState<Message | null>(null)
   const [weightsMessage, setWeightsMessage] = useState<Message | null>(null)
 
-  const savedWeights = weightsFromMembers(members)
-  const memberById = new Map(
-    members
-      .filter((member) => !member.is_deleted)
-      .map((member) => [member.id, member])
-  )
+  const rows = defaultWeightRows(members)
+  const savedWeights = rows.map((row) => ({
+    personId: row.member.id,
+    weight: row.weight,
+  }))
   const weights = savedWeights.map((entry) => ({
     personId: entry.personId,
     weight: parseWeight(draft?.[entry.personId] ?? String(entry.weight)),
@@ -200,63 +199,57 @@ export function GroupSettingsSplit({
         description="New expenses in this group start with these shares. Everyone at 1 is an equal split."
         title="Default split"
       >
-        {savedWeights.map((entry, index) => {
-          const member = memberById.get(entry.personId)
-          if (!member) {
-            return null
-          }
-          return (
-            <View key={member.id}>
-              {index > 0 ? <Divider /> : null}
-              <View style={WEIGHT_ROW}>
-                <Avatar
-                  id={member.id}
-                  isPlaceholder={member.is_placeholder}
-                  name={member.name}
-                  size={WEIGHT_AVATAR_SIZE}
-                />
-                <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
-                  {displayName(member, meId)}
-                </AppText>
-                <AppText tone="muted" variant="caption">
-                  {formatPercent(preview.get(member.id) ?? 0)}
-                </AppText>
-                <TextInput
-                  accessibilityLabel={`Default weight for ${displayName(member, meId)}`}
-                  keyboardType="number-pad"
-                  maxLength={3}
-                  onChangeText={(value) =>
-                    setDraft((current) => ({
-                      ...(current ??
-                        Object.fromEntries(
-                          savedWeights.map((saved) => [
-                            saved.personId,
-                            String(saved.weight),
-                          ])
-                        )),
-                      [member.id]: value,
-                    }))
-                  }
-                  selectionColor={colors.accent}
-                  style={{
-                    backgroundColor: colors.cardAlt,
-                    borderColor: colors.border,
-                    borderRadius: radii.control,
-                    borderWidth: 1,
-                    color: colors.ink,
-                    fontFamily: "GeistMono_400Regular",
-                    fontSize: 14,
-                    height: WEIGHT_INPUT_HEIGHT,
-                    paddingHorizontal: 8,
-                    textAlign: "right",
-                    width: WEIGHT_INPUT_WIDTH,
-                  }}
-                  value={draft?.[member.id] ?? String(entry.weight)}
-                />
-              </View>
+        {rows.map(({ member, weight }, index) => (
+          <View key={member.id}>
+            {index > 0 ? <Divider /> : null}
+            <View style={WEIGHT_ROW}>
+              <Avatar
+                id={member.id}
+                isPlaceholder={member.is_placeholder}
+                name={member.name}
+                size={WEIGHT_AVATAR_SIZE}
+              />
+              <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
+                {displayName(member, meId)}
+              </AppText>
+              <AppText tone="muted" variant="caption">
+                {formatPercent(preview.get(member.id) ?? 0)}
+              </AppText>
+              <TextInput
+                accessibilityLabel={`Default weight for ${displayName(member, meId)}`}
+                keyboardType="number-pad"
+                maxLength={3}
+                onChangeText={(value) =>
+                  setDraft((current) => ({
+                    ...(current ??
+                      Object.fromEntries(
+                        savedWeights.map((saved) => [
+                          saved.personId,
+                          String(saved.weight),
+                        ])
+                      )),
+                    [member.id]: value,
+                  }))
+                }
+                selectionColor={colors.accent}
+                style={{
+                  backgroundColor: colors.cardAlt,
+                  borderColor: colors.border,
+                  borderRadius: radii.control,
+                  borderWidth: 1,
+                  color: colors.ink,
+                  fontFamily: "GeistMono_400Regular",
+                  fontSize: 14,
+                  height: WEIGHT_INPUT_HEIGHT,
+                  paddingHorizontal: 8,
+                  textAlign: "right",
+                  width: WEIGHT_INPUT_WIDTH,
+                }}
+                value={draft?.[member.id] ?? String(weight)}
+              />
             </View>
-          )
-        })}
+          </View>
+        ))}
 
         {invalid ? (
           <AppText tone="owe" variant="small">

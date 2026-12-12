@@ -449,9 +449,11 @@ identity on the same person is a success that changes nothing.
 ### Groups
 
 `Group`: `{ id, name, kind, default_currency, simplify_debts, archived_at, created_at,
-members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight` (nullable, the member's effective weight: null in
-an equal-split group and for a deleted member, otherwise the stored weight or, when none is
-stored, the smallest live weight).
+members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight`
+(nullable, the member's effective weight: null in an equal-split group and for a deleted
+member, otherwise the stored weight or, when none is stored, the smallest live weight). A
+person added to a group or joining by invite starts with the smallest live weight in a
+weighted group, and no weight in an equal-split group.
 
 - `GET /v1/groups?include_archived=false` → `{ groups: [Group] }`, most recently active first
   (latest expense date, else created_at).

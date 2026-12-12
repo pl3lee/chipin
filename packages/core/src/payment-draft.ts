@@ -7,15 +7,22 @@ export type SuggestionPhrase = {
   iOwe: boolean
 }
 
-export const suggestionPhrase = (
-  fromId: string,
-  meId: string
-): SuggestionPhrase => {
-  if (fromId === meId) {
-    return { afterName: "", beforeName: "You owe", iOwe: true }
-  }
+export type SuggestionLine = SuggestionPhrase & {
+  other: Person
+}
 
-  return { afterName: "owes you", beforeName: "", iOwe: false }
+export const suggestionLine = (
+  suggestion: { from: Person; to: Person },
+  meId: string
+): SuggestionLine => {
+  const phrase: SuggestionPhrase =
+    suggestion.from.id === meId
+      ? { afterName: "", beforeName: "You owe", iOwe: true }
+      : { afterName: "owes you", beforeName: "", iOwe: false }
+  return {
+    ...phrase,
+    other: phrase.iOwe ? suggestion.to : suggestion.from,
+  }
 }
 
 export type PaymentPeopleInput = {

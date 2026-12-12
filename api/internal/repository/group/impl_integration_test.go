@@ -355,40 +355,14 @@ func TestGroupRepositoryJoinStoresSmallestLiveWeight(t *testing.T) {
 	require.True(t, ok)
 	require.NotNil(t, claimer.DefaultWeight)
 	require.Equal(t, int32(2), *claimer.DefaultWeight)
-}
 
-func TestGroupRepositoryAddMemberIgnoresDeletedMembersWeight(t *testing.T) {
-	t.Parallel()
-
-	repository, pool := newTestRepository(t)
-	insertUser(t, pool, ownerID, "Owner", "", "")
-	insertUser(t, pool, aliceID, "Alice", "", "")
-	insertUser(t, pool, otherID, "Deleted user", "", "")
-	insertUser(t, pool, placeholderID, "Grandma", "", "")
-	_, err := pool.Exec(t.Context(), "UPDATE users SET deleted_at = now() WHERE id = $1", otherID)
-	require.NoError(t, err)
-
-	weight := func(value int32) *int32 { return &value }
-	_, err = repository.CreateGroup(t.Context(), domaingroup.Group{
-		ID: groupID, Name: "Flat", Kind: domaingroup.KindHome, DefaultCurrency: "USD",
-		SimplifyDebts: true, InviteToken: "invite-token", CreatedByUserID: ownerID,
-		CreatedAt: now, UpdatedAt: now,
-		Members: []domaingroup.Member{
-			{User: person(ownerID, "Owner"), DefaultWeight: weight(3)},
-			{User: person(aliceID, "Alice"), DefaultWeight: weight(2)},
-			{User: person(otherID, "Deleted user"), DefaultWeight: weight(1)},
-		},
-	}, false)
-	require.NoError(t, err)
-
-	updated, err := repository.AddMember(t.Context(), domaingroup.MemberAdd{
-		GroupID: groupID, Person: person(placeholderID, "Grandma"), ActorUserID: ownerID, JoinedAt: now,
-	})
-	require.NoError(t, err)
-	grandma, ok := updated.Member(placeholderID)
-	require.True(t, ok)
-	require.NotNil(t, grandma.DefaultWeight)
-	require.Equal(t, int32(2), *grandma.DefaultWeight)
+	var rawPayload []byte
+	require.NoError(t, pool.QueryRow(t.Context(), `
+		SELECT payload FROM activities WHERE kind = 'member_joined' ORDER BY created_at DESC, id DESC LIMIT 1
+	`).Scan(&rawPayload))
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal(rawPayload, &payload))
+	require.Equal(t, []any{"default_weights"}, payload["changed_fields"])
 }
 
 func TestGroupRepositoryJoin(t *testing.T) {

@@ -1,10 +1,10 @@
 import {
+  defaultWeightRows,
   formatPercent,
   isEqualSplit,
   parseWeight,
   weightPreview,
   weightsDiffer,
-  weightsFromMembers,
 } from "@chipin/core/default-split"
 import type { GroupBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
@@ -301,12 +301,11 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const savedWeights = weightsFromMembers(members)
-  const memberById = new Map(
-    members
-      .filter((member) => !member.is_deleted)
-      .map((member) => [member.id, member])
-  )
+  const rows = defaultWeightRows(members)
+  const savedWeights = rows.map((row) => ({
+    personId: row.member.id,
+    weight: row.weight,
+  }))
   const weights = savedWeights.map((entry) => ({
     personId: entry.personId,
     weight: parseWeight(draft?.[entry.personId] ?? String(entry.weight)),
@@ -373,50 +372,44 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
       title="Default split"
     >
       <ul className="divide-y divide-dashed divide-border">
-        {savedWeights.map((entry) => {
-          const member = memberById.get(entry.personId)
-          if (!member) {
-            return null
-          }
-          return (
-            <li
-              className="flex flex-wrap items-center gap-3 py-2.5"
-              key={member.id}
-            >
-              <PersonAvatar
-                id={member.id}
-                isPlaceholder={member.is_placeholder}
-                name={member.name}
-                size="sm"
-              />
-              <span className="min-w-0 flex-1 truncate text-sm">
-                {displayName(member, meId)}
-              </span>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatPercent(preview.get(member.id) ?? 0)}
-              </span>
-              <Input
-                aria-label={`Default weight for ${displayName(member, meId)}`}
-                className="h-8 w-16 text-right"
-                inputMode="numeric"
-                onChange={(event) => {
-                  const value = event.target.value
-                  setDraft((current) => ({
-                    ...(current ??
-                      Object.fromEntries(
-                        savedWeights.map((saved) => [
-                          saved.personId,
-                          String(saved.weight),
-                        ])
-                      )),
-                    [member.id]: value,
-                  }))
-                }}
-                value={draft?.[member.id] ?? String(entry.weight)}
-              />
-            </li>
-          )
-        })}
+        {rows.map(({ member, weight }) => (
+          <li
+            className="flex flex-wrap items-center gap-3 py-2.5"
+            key={member.id}
+          >
+            <PersonAvatar
+              id={member.id}
+              isPlaceholder={member.is_placeholder}
+              name={member.name}
+              size="sm"
+            />
+            <span className="min-w-0 flex-1 truncate text-sm">
+              {displayName(member, meId)}
+            </span>
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {formatPercent(preview.get(member.id) ?? 0)}
+            </span>
+            <Input
+              aria-label={`Default weight for ${displayName(member, meId)}`}
+              className="h-8 w-16 text-right"
+              inputMode="numeric"
+              onChange={(event) => {
+                const value = event.target.value
+                setDraft((current) => ({
+                  ...(current ??
+                    Object.fromEntries(
+                      savedWeights.map((saved) => [
+                        saved.personId,
+                        String(saved.weight),
+                      ])
+                    )),
+                  [member.id]: value,
+                }))
+              }}
+              value={draft?.[member.id] ?? String(weight)}
+            />
+          </li>
+        ))}
       </ul>
 
       {invalid ? (

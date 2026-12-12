@@ -83,6 +83,15 @@ func int32PtrFromPgtype(value pgtype.Int4) *int32 {
 	return &converted
 }
 
+func newMemberWeight(group domaingroup.Group) (*int32, []string) {
+	weight := group.NewMemberWeight()
+	if weight == nil {
+		return nil, nil
+	}
+
+	return weight, []string{"default_weights"}
+}
+
 func toDomainGroup(row sqlc.Group) domaingroup.Group {
 	return domaingroup.Group{
 		ID:              uuidFromPgtype(row.ID),

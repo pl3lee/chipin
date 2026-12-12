@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  defaultWeightRows,
   equalWeights,
   formatPercent,
   isEqualSplit,
   parseWeight,
   weightPreview,
   weightsDiffer,
-  weightsFromMembers,
 } from "./default-split"
 
 describe("parseWeight", () => {
@@ -75,29 +75,28 @@ describe("equalWeights", () => {
   })
 })
 
-describe("weightsFromMembers", () => {
+describe("defaultWeightRows", () => {
   it("falls back to one when a member has no default weight", () => {
-    expect(
-      weightsFromMembers([
-        { default_weight: 4, id: "a", is_deleted: false },
-        { default_weight: null, id: "b", is_deleted: false },
-      ])
-    ).toEqual([
-      { personId: "a", weight: 4 },
-      { personId: "b", weight: 1 },
+    const a = { default_weight: 4, id: "a", is_deleted: false }
+    const b = { default_weight: null, id: "b", is_deleted: false }
+    expect(defaultWeightRows([a, b])).toEqual([
+      { member: a, weight: 4 },
+      { member: b, weight: 1 },
     ])
   })
 
   it("leaves a deleted member out", () => {
+    const a = { default_weight: 4, id: "a", is_deleted: false }
+    const b = { default_weight: 2, id: "b", is_deleted: false }
     expect(
-      weightsFromMembers([
-        { default_weight: 4, id: "a", is_deleted: false },
+      defaultWeightRows([
+        a,
         { default_weight: null, id: "gone", is_deleted: true },
-        { default_weight: 2, id: "b", is_deleted: false },
+        b,
       ])
     ).toEqual([
-      { personId: "a", weight: 4 },
-      { personId: "b", weight: 2 },
+      { member: a, weight: 4 },
+      { member: b, weight: 2 },
     ])
   })
 })
