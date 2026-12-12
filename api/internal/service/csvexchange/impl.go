@@ -701,7 +701,7 @@ func netColumns(nets map[ledger.PersonID]int64, people []domainuser.User, curren
 }
 
 func exportCategory(entry domainexpense.Expense) string {
-	if entry.IsPayment() || entry.IsConversion() || entry.Category == domaincategory.Payment {
+	if entry.IsPayment() || entry.IsConversion() {
 		return paymentLabel
 	}
 	if found, ok := domaincategory.ByID(entry.Category); ok {

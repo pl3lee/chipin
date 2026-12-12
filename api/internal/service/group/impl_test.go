@@ -511,3 +511,21 @@ func stringPtr(value string) *string {
 func boolPtr(value bool) *bool {
 	return &value
 }
+
+func TestGroupServiceCreateGroupDefaultsCurrencyToUsers(t *testing.T) {
+	t.Parallel()
+
+	service, groupRepo, _, _, recorder := newTestServiceWithRecorder(t)
+	recorder.EXPECT().GroupCreated(mock.Anything, meID.String(), domainanalytics.GroupCreatedProperties{Kind: "other"}).Once()
+	user := me()
+	user.DefaultCurrency = "eur"
+	groupRepo.EXPECT().CreateGroup(mock.Anything, mock.MatchedBy(func(group domaingroup.Group) bool {
+		return group.DefaultCurrency == "EUR" && cmp.Equal([]uuid.UUID{meID}, group.MemberIDs())
+	}), false).RunAndReturn(func(_ context.Context, group domaingroup.Group, _ bool) (domaingroup.Group, error) {
+		return group, nil
+	})
+
+	result, err := service.CreateGroup(ctx, CreateGroupInput{User: user, Name: "Flat"})
+	require.NoError(t, err)
+	require.Equal(t, "EUR", string(result.Group.DefaultCurrency))
+}

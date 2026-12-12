@@ -185,6 +185,72 @@ func (_c *PeopleServiceMock_ListFriends_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// ListKnownPeople provides a mock function for the type PeopleServiceMock
+func (_mock *PeopleServiceMock) ListKnownPeople(ctx context.Context, input people.ListKnownPeopleInput) (people.ListKnownPeopleOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListKnownPeople")
+	}
+
+	var r0 people.ListKnownPeopleOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, people.ListKnownPeopleInput) (people.ListKnownPeopleOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, people.ListKnownPeopleInput) people.ListKnownPeopleOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(people.ListKnownPeopleOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, people.ListKnownPeopleInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// PeopleServiceMock_ListKnownPeople_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListKnownPeople'
+type PeopleServiceMock_ListKnownPeople_Call struct {
+	*mock.Call
+}
+
+// ListKnownPeople is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input people.ListKnownPeopleInput
+func (_e *PeopleServiceMock_Expecter) ListKnownPeople(ctx any, input any) *PeopleServiceMock_ListKnownPeople_Call {
+	return &PeopleServiceMock_ListKnownPeople_Call{Call: _e.mock.On("ListKnownPeople", ctx, input)}
+}
+
+func (_c *PeopleServiceMock_ListKnownPeople_Call) Run(run func(ctx context.Context, input people.ListKnownPeopleInput)) *PeopleServiceMock_ListKnownPeople_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 people.ListKnownPeopleInput
+		if args[1] != nil {
+			arg1 = args[1].(people.ListKnownPeopleInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *PeopleServiceMock_ListKnownPeople_Call) Return(listKnownPeopleOutput people.ListKnownPeopleOutput, err error) *PeopleServiceMock_ListKnownPeople_Call {
+	_c.Call.Return(listKnownPeopleOutput, err)
+	return _c
+}
+
+func (_c *PeopleServiceMock_ListKnownPeople_Call) RunAndReturn(run func(ctx context.Context, input people.ListKnownPeopleInput) (people.ListKnownPeopleOutput, error)) *PeopleServiceMock_ListKnownPeople_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // NewGroupServiceMock creates a new instance of GroupServiceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func NewGroupServiceMock(t interface {

@@ -165,7 +165,7 @@ func (c *call) memberSpec(ctx context.Context, member MemberArg) (groupservice.M
 	name := strings.TrimSpace(member.Name)
 	switch {
 	case person != "" && name != "":
-		return groupservice.MemberSpec{}, fmt.Errorf("a member takes either person or name, not both: use person for someone you already know and name for a new placeholder")
+		return groupservice.MemberSpec{}, badArgErrorf("a member takes either person or name, not both: use person for someone you already know and name for a new placeholder")
 	case person != "":
 		resolved, err := c.resolver.person(ctx, person)
 		if err != nil {
@@ -176,8 +176,8 @@ func (c *call) memberSpec(ctx context.Context, member MemberArg) (groupservice.M
 	case name != "":
 		return groupservice.MemberSpec{Name: name, Email: strings.TrimSpace(member.Email)}, nil
 	case strings.TrimSpace(member.Email) != "":
-		return groupservice.MemberSpec{}, fmt.Errorf("a member with an email also needs a name")
+		return groupservice.MemberSpec{}, badArgErrorf("a member with an email also needs a name")
 	default:
-		return groupservice.MemberSpec{}, fmt.Errorf("each member needs a person reference or a name")
+		return groupservice.MemberSpec{}, badArgErrorf("each member needs a person reference or a name")
 	}
 }

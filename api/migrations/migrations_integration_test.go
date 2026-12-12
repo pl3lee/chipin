@@ -247,3 +247,65 @@ func applyMigrationDown(t *testing.T, conn *pgx.Conn, name string) {
 func ptr(value string) *string {
 	return &value
 }
+
+func TestExpensePaymentCategoryMigrationRewritesLegacyExpenses(t *testing.T) {
+	ctx := context.Background()
+
+	admin, err := pgx.Connect(ctx, serverDSN(""))
+	require.NoError(t, err)
+	defer func() { require.NoError(t, admin.Close(ctx)) }()
+
+	database := "migration_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	_, err = admin.Exec(ctx, "CREATE DATABASE "+database)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+database+" WITH (FORCE)")
+	})
+
+	conn, err := pgx.Connect(ctx, serverDSN(database))
+	require.NoError(t, err)
+	defer func() { require.NoError(t, conn.Close(ctx)) }()
+
+	applyMigration(t, conn, "00001_init.sql")
+
+	userID := uuid.New()
+	legacyExpense := uuid.New()
+	payment := uuid.New()
+	diningExpense := uuid.New()
+	_, err = conn.Exec(ctx, "INSERT INTO users (id, email, google_subject, name) VALUES ($1, 'sam@example.com', 'subject-sam', 'Sam Rivera')", userID)
+	require.NoError(t, err)
+	for _, row := range []struct {
+		id       uuid.UUID
+		kind     string
+		category string
+	}{
+		{legacyExpense, "expense", "payment"},
+		{payment, "payment", "payment"},
+		{diningExpense, "expense", "dining"},
+	} {
+		_, err = conn.Exec(ctx, `
+			INSERT INTO expenses (id, kind, description, category, currency, total_minor, split_method, expense_date, created_by_user_id, updated_by_user_id, created_at, updated_at)
+			VALUES ($1, $2, 'Dinner', $3, 'USD', 1000, 'equal', '2026-11-20', $4, $4, now(), now())
+		`, row.id, row.kind, row.category, userID)
+		require.NoError(t, err)
+	}
+
+	applyMigration(t, conn, "00013_expense_payment_category.sql")
+
+	categories := make(map[uuid.UUID]string)
+	rows, err := conn.Query(ctx, "SELECT id, category FROM expenses")
+	require.NoError(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		var category string
+		require.NoError(t, rows.Scan(&id, &category))
+		categories[id] = category
+	}
+	require.NoError(t, rows.Err())
+	require.Equal(t, map[uuid.UUID]string{
+		legacyExpense: "general",
+		payment:       "payment",
+		diningExpense: "dining",
+	}, categories)
+}
