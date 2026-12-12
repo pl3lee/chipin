@@ -526,8 +526,8 @@ func (r *ExpenseRepositoryImpl) ListExpensesForActorByIDs(ctx context.Context, a
 	return expenses, nil
 }
 
-func (r *ExpenseRepositoryImpl) ListGroupMemberIDs(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := r.queries.ListExpenseGroupMemberIDs(ctx, pgtypeUUID(groupID))
+func groupMemberIDs(ctx context.Context, queries *sqlc.Queries, groupID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := queries.ListExpenseGroupMemberIDs(ctx, pgtypeUUID(groupID))
 	if err != nil {
 		return nil, fmt.Errorf("list group members: %w", err)
 	}
@@ -537,6 +537,10 @@ func (r *ExpenseRepositoryImpl) ListGroupMemberIDs(ctx context.Context, groupID 
 	}
 
 	return members, nil
+}
+
+func (r *ExpenseRepositoryImpl) ListGroupMemberIDs(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error) {
+	return groupMemberIDs(ctx, r.queries, groupID)
 }
 
 func (r *ExpenseRepositoryImpl) ListPeopleByIDs(ctx context.Context, ids []uuid.UUID) ([]domainuser.User, error) {
@@ -672,22 +676,17 @@ func (r *ExpenseRepositoryImpl) CreateInstanceTx(ctx context.Context, queries *s
 		return domainexpense.Expense{}, hydrateErr
 	}
 	template := hydrated[0]
-	// A person who left the group or deleted their account must not be charged again.
-	if slices.ContainsFunc(template.InvolvedPeople(), func(person domainuser.User) bool { return person.IsDeleted() }) {
-		return domainexpense.Expense{}, domainexpense.ErrTemplateHasDepartedPerson
-	}
 	var members []uuid.UUID
 	if template.GroupID != uuid.Nil {
-		memberRows, memberErr := queries.ListExpenseGroupMemberIDs(ctx, pgtypeUUID(template.GroupID))
+		loaded, memberErr := groupMemberIDs(ctx, queries, template.GroupID)
 		if memberErr != nil {
-			return domainexpense.Expense{}, fmt.Errorf("list group members: %w", memberErr)
+			return domainexpense.Expense{}, memberErr
 		}
-		for _, row := range memberRows {
-			members = append(members, uuidFromPgtype(row))
-		}
-		if _, found := domainexpense.FirstNonMember(members, template.InvolvedPeople()); found {
-			return domainexpense.Expense{}, domainexpense.ErrTemplateHasDepartedPerson
-		}
+		members = loaded
+	}
+	// A person who left the group or deleted their account must not be charged again.
+	if _, found := template.DepartedPerson(members); found {
+		return domainexpense.Expense{}, domainexpense.ErrTemplateHasDepartedPerson
 	}
 	instance, buildErr := instanceFromTemplate(template, input)
 	if buildErr != nil {

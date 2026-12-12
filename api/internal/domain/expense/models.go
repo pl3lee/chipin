@@ -240,6 +240,22 @@ func FirstNonMember(members []uuid.UUID, people []domainuser.User) (domainuser.U
 	return domainuser.User{}, false
 }
 
+// DepartedPerson returns an involved person who deleted their account, or,
+// for a group expense, the first involved person who is not a current member.
+func (e Expense) DepartedPerson(members []uuid.UUID) (domainuser.User, bool) {
+	people := e.InvolvedPeople()
+	for _, person := range people {
+		if person.IsDeleted() {
+			return person, true
+		}
+	}
+	if e.GroupID != uuid.Nil {
+		return FirstNonMember(members, people)
+	}
+
+	return domainuser.User{}, false
+}
+
 // InvolvedPersonIDs returns the ids of InvolvedPeople, in the same order.
 func (e Expense) InvolvedPersonIDs() []uuid.UUID {
 	people := e.InvolvedPeople()

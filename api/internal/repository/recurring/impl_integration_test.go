@@ -252,17 +252,11 @@ func TestProcessNextDueStopsScheduleWhenAnItemAssigneeLeft(t *testing.T) {
 
 	f := newFixture(t)
 	ctx := context.Background()
-	// A 1-cent item split between two people rounds to zero for the higher id,
-	// so that assignee has no share row; use that person as the one who leaves.
-	leaver, stayer := f.sam, f.alex
-	if f.alex.ID.String() > f.sam.ID.String() {
-		leaver, stayer = f.alex, f.sam
-	}
 	template := f.template(t)
 	template.SplitMethod = domainsplit.MethodItemized
 	template.TotalMinor = 1
-	template.Payers = []domainexpense.Payer{{Person: stayer, PaidMinor: 1}}
-	template.Shares = []domainexpense.Share{{Person: stayer, OwedMinor: 1}}
+	template.Payers = []domainexpense.Payer{{Person: f.alex, PaidMinor: 1}}
+	template.Shares = []domainexpense.Share{{Person: f.alex, OwedMinor: 1}}
 	template.Items = []domainexpense.Item{
 		{ID: mustV7(t), Name: "Shared cent", AmountMinor: 1, People: []domainuser.User{f.alex, f.sam}},
 	}
@@ -272,7 +266,7 @@ func TestProcessNextDueStopsScheduleWhenAnItemAssigneeLeft(t *testing.T) {
 	removed, err := f.queries.RemoveGroupMember(ctx, sqlc.RemoveGroupMemberParams{
 		RemovedAt: timestamp(f.now),
 		GroupID:   uuidValue(f.groupID),
-		UserID:    uuidValue(leaver.ID),
+		UserID:    uuidValue(f.sam.ID),
 	})
 	require.NoError(t, err)
 	require.Equal(t, int64(1), removed)
