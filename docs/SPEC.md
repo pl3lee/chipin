@@ -514,7 +514,8 @@ of this expense keeps that line's id, so links and claims to it stay valid; an i
 line of this expense is 422 `"item <id> is not on this expense"`; a line without an id gets a new
 one; one id on two lines is 422 `"item <id> appears twice"`. `POST` and `preview` ignore item ids. `category` omitted → `Guess(description)`. For a group expense
 every payer and participant must be a current member. For a direct expense the creator must be a
-payer or participant, and all people become friends of each other.
+payer or participant. All people on an expense or payment, including people who claim one of
+its lines, become friends of each other.
 
 `Expense`: `{ id, kind, group_id, group_name, description, category, currency, total_minor,
 date, notes, split_method, extras_minor, payers: [{ person: Person, paid_minor }],

@@ -474,6 +474,37 @@ func TestDeleteAndRestoreExpense(t *testing.T) {
 	require.Len(t, page.Expenses, 1)
 }
 
+func TestItemClaimRecreatesFriendship(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	itemID := mustV7(t)
+	input := domainexpense.Expense{
+		ID: mustV7(t), Kind: domainexpense.KindExpense, GroupID: f.groupID, Description: "Dinner",
+		Category: domaincategory.Dining, Currency: domainmoney.Currency("USD"), TotalMinor: 100,
+		SplitMethod: domainsplit.MethodItemized, Date: f.now,
+		Payers:    []domainexpense.Payer{{Person: f.alex, PaidMinor: 100}},
+		Shares:    []domainexpense.Share{{Person: f.alex, OwedMinor: 100}},
+		Items:     []domainexpense.Item{{ID: itemID, Name: "Wine", AmountMinor: 100}},
+		CreatedBy: f.alex, UpdatedBy: f.alex, CreatedAt: f.now, UpdatedAt: f.now,
+	}
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	_, err = f.queries.DeleteFriend(ctx, sqlc.DeleteFriendParams{UserAID: pgtypeUUID(f.alex.ID), UserBID: pgtypeUUID(f.sam.ID)})
+	require.NoError(t, err)
+
+	_, err = f.repository.SetItemClaim(ctx, domainexpense.ItemClaim{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, ItemID: itemID, PersonID: f.sam.ID, Claim: true, UpdatedAt: f.now.Add(time.Hour),
+	}, f.createActivity(t, domainactivity.KindItemClaimed, created, f.sam, f.groupID, []uuid.UUID{f.alex.ID}))
+	require.NoError(t, err)
+
+	friends, err := f.queries.IsFriend(ctx, sqlc.IsFriendParams{UserAID: pgtypeUUID(f.alex.ID), UserBID: pgtypeUUID(f.sam.ID)})
+	require.NoError(t, err)
+	require.True(t, friends)
+}
+
 func TestGroupExpenseRecreatesFriendship(t *testing.T) {
 	t.Parallel()
 

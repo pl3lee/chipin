@@ -32,8 +32,8 @@ func NewExpenseRepository(queries *sqlc.Queries, transactor repositorydb.Transac
 }
 
 // CreateExpense stores the expense, its payers, shares and items, the
-// friendships a direct expense creates, its recurring schedule when it repeats,
-// and its activity in one transaction.
+// friendships it creates between the people it involves, its recurring schedule
+// when it repeats, and its activity in one transaction.
 func (r *ExpenseRepositoryImpl) CreateExpense(ctx context.Context, input domainexpense.Expense, schedule *domainexpense.ScheduleInput, record domainactivity.NewActivity) (domainexpense.Expense, error) {
 	var created domainexpense.Expense
 
@@ -327,6 +327,11 @@ func (r *ExpenseRepositoryImpl) SetItemClaims(ctx context.Context, input domaine
 			return rereadErr
 		}
 		updated = reread
+		if changedAny {
+			if err := ensureFriendPairs(ctx, queries, reread.InvolvedPersonIDs()); err != nil {
+				return err
+			}
+		}
 
 		return nil
 	})
@@ -1157,18 +1162,12 @@ func replaceExpenseRows(ctx context.Context, queries *sqlc.Queries, input domain
 }
 
 func ensureFriendPairs(ctx context.Context, queries *sqlc.Queries, people []uuid.UUID) error {
-	for i := 0; i < len(people); i++ {
-		for j := i + 1; j < len(people); j++ {
-			if err := queries.CreateExpenseFriendship(ctx, sqlc.CreateExpenseFriendshipParams{
-				Column1: pgtypeUUID(people[i]),
-				Column2: pgtypeUUID(people[j]),
-			}); err != nil {
-				return err
-			}
-		}
+	ids := make([]pgtype.UUID, 0, len(people))
+	for _, personID := range people {
+		ids = append(ids, pgtypeUUID(personID))
 	}
 
-	return nil
+	return queries.CreateExpenseFriendships(ctx, ids)
 }
 
 func instanceFromTemplate(template domainexpense.Expense, input domainexpense.Instance) (domainexpense.Expense, error) {

@@ -150,7 +150,7 @@ func NewExpense(expense domainexpense.Expense) Expense {
 		DeletedAt:                  optionalTime(expense.DeletedAt),
 	}
 	if expense.HasReceipt() {
-		url := "/v1/expenses/" + expense.ID.String() + "/receipt?v=" + strconv.FormatInt(expense.UpdatedAt.Unix(), 10)
+		url := "/v1/expenses/" + expense.ID.String() + "/receipt?v=" + strconv.FormatInt(expense.UpdatedAt.UnixMicro(), 10)
 		out.ReceiptURL = &url
 	}
 	for _, payer := range expense.Payers {

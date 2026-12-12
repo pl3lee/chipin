@@ -77,7 +77,7 @@ func sampleExpense() domainexpense.Expense {
 func expectedExpenseBody() expensetransport.Expense {
 	groupID := uid(2).String()
 	scheduleID := uid(4).String()
-	receiptURL := "/v1/expenses/" + uid(1).String() + "/receipt?v=" + strconv.FormatInt(time.Date(2026, time.November, 20, 10, 0, 0, 0, time.UTC).Unix(), 10)
+	receiptURL := "/v1/expenses/" + uid(1).String() + "/receipt?v=" + strconv.FormatInt(time.Date(2026, time.November, 20, 10, 0, 0, 0, time.UTC).UnixMicro(), 10)
 
 	return expensetransport.Expense{
 		ID:                  uid(1).String(),
@@ -602,7 +602,7 @@ func sampleDeletedExpense() domainexpense.Expense {
 func expectedDeletedExpenseBody() expensetransport.Expense {
 	body := expectedExpenseBody()
 	deletedAt := "2026-11-21T09:00:00Z"
-	receiptURL := "/v1/expenses/" + uid(1).String() + "/receipt?v=" + strconv.FormatInt(time.Date(2026, time.November, 21, 9, 0, 0, 0, time.UTC).Unix(), 10)
+	receiptURL := "/v1/expenses/" + uid(1).String() + "/receipt?v=" + strconv.FormatInt(time.Date(2026, time.November, 21, 9, 0, 0, 0, time.UTC).UnixMicro(), 10)
 	body.ReceiptURL = &receiptURL
 	body.UpdatedAt = deletedAt
 	body.DeletedAt = &deletedAt
