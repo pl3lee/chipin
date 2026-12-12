@@ -898,19 +898,12 @@ func newScheduleInput(actorID uuid.UUID, expense domainexpense.Expense, repeat d
 	if !repeat.Active() {
 		return nil, nil
 	}
-	scheduleID, err := uuid.NewV7()
+	schedule, err := domainexpense.NewTemplateSchedule(expense.ID, actorID, repeat, expense.Date, now)
 	if err != nil {
 		return nil, fmt.Errorf("new schedule id: %w", err)
 	}
 
-	return &domainexpense.ScheduleInput{
-		ID:                scheduleID,
-		TemplateExpenseID: expense.ID,
-		Frequency:         repeat,
-		NextDate:          repeat.Next(expense.Date),
-		CreatedByUserID:   actorID,
-		CreatedAt:         now,
-	}, nil
+	return &schedule, nil
 }
 
 func newActivity(actor domainuser.User, viaAgent bool, kind domainactivity.Kind, expense domainexpense.Expense, recipients []uuid.UUID, changedFields []string, commentBody string, now time.Time) (domainactivity.NewActivity, error) {

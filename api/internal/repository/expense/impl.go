@@ -92,10 +92,17 @@ func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domaine
 	var updated domainexpense.Expense
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
-		previousDate, dateErr := previousExpenseDate(ctx, queries, input.ID)
-		if dateErr != nil {
-			return dateErr
+		locked, lockErr := queries.LockExpenseRow(ctx, pgtypeUUID(input.ID))
+		if errors.Is(lockErr, pgx.ErrNoRows) {
+			return domainexpense.ErrExpenseNotFound
 		}
+		if lockErr != nil {
+			return lockErr
+		}
+		if locked.DeletedAt.Valid {
+			return domainexpense.ErrExpenseDeleted
+		}
+		previousDate := locked.ExpenseDate
 		_, err := queries.UpdateExpense(ctx, sqlc.UpdateExpenseParams{
 			GroupID:             pgtypeUUID(input.GroupID),
 			Description:         input.Description,
@@ -150,53 +157,53 @@ func (r *ExpenseRepositoryImpl) SetExpenseDeleted(ctx context.Context, input dom
 	var updated domainexpense.Expense
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
-		previous, prevErr := queries.GetExpenseRow(ctx, pgtypeUUID(input.ExpenseID))
-		if errors.Is(prevErr, pgx.ErrNoRows) {
+		locked, lockErr := queries.LockExpenseRow(ctx, pgtypeUUID(input.ExpenseID))
+		if errors.Is(lockErr, pgx.ErrNoRows) {
 			return domainexpense.ErrExpenseNotFound
 		}
-		if prevErr != nil {
-			return prevErr
+		if lockErr != nil {
+			return lockErr
+		}
+		if input.Deleted && locked.DeletedAt.Valid {
+			return domainexpense.ErrExpenseDeleted
+		}
+		if !input.Deleted && !locked.DeletedAt.Valid {
+			var readErr error
+			updated, readErr = r.getExpense(ctx, queries, domainexpense.GetInput{
+				ActorUserID: input.ActorUserID, ExpenseID: input.ExpenseID, IncludeDeleted: true,
+			})
+			return readErr
 		}
 		deletedAt := pgtypeTimestamptz(input.DeletedAt)
 		if !input.Deleted {
 			deletedAt = pgtype.Timestamptz{}
 		}
-		row, err := queries.SetExpenseDeleted(ctx, sqlc.SetExpenseDeletedParams{
+		if _, err := queries.SetExpenseDeleted(ctx, sqlc.SetExpenseDeletedParams{
 			DeletedAt:       deletedAt,
 			UpdatedByUserID: pgtypeUUID(input.ActorUserID),
 			UpdatedAt:       pgtypeTimestamptz(input.UpdatedAt),
 			ID:              pgtypeUUID(input.ExpenseID),
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domainexpense.ErrExpenseNotFound
-		}
-		if err != nil {
+		}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domainexpense.ErrExpenseNotFound
+			}
 			return err
 		}
 		if input.Deleted {
 			if err := stopActiveSchedule(ctx, queries, input.ExpenseID, input.DeletedAt); err != nil {
 				return err
 			}
-		} else if previous.DeletedAt.Valid {
-			if err := reopenScheduleStoppedAt(ctx, queries, input.ExpenseID, previous.DeletedAt.Time, input.UpdatedAt); err != nil {
-				return err
-			}
+		} else if err := reopenScheduleStoppedAt(ctx, queries, input.ExpenseID, locked.DeletedAt.Time, input.UpdatedAt); err != nil {
+			return err
 		}
 		if err := r.record(ctx, queries, record); err != nil {
 			return err
 		}
-		records := []expenseRecord{recordFromExpenseRow(row)}
-		hydrated, hydrateErr := r.hydrate(ctx, queries, records)
-		if hydrateErr != nil {
-			return hydrateErr
-		}
-		updated = hydrated[0]
-		repeat, repeatErr := queries.ExpenseRepeat(ctx, pgtypeUUID(input.ExpenseID))
-		if repeatErr != nil {
-			return repeatErr
-		}
-		updated.Repeat = domainexpense.Repeat(repeat)
-		return nil
+		var readErr error
+		updated, readErr = r.getExpense(ctx, queries, domainexpense.GetInput{
+			ActorUserID: input.ActorUserID, ExpenseID: input.ExpenseID, IncludeDeleted: true,
+		})
+		return readErr
 	})
 	if txErr != nil {
 		return domainexpense.Expense{}, fmt.Errorf("set expense deleted: %w", txErr)
@@ -711,39 +718,17 @@ func (r *ExpenseRepositoryImpl) CreateInstanceTx(ctx context.Context, queries *s
 	return created[0], nil
 }
 
-// previousExpenseDate reads the stored date before an edit so the schedule only
-// moves when the template's date really changed. A missing row leaves it zero
-// and the update reports the not-found error.
-func previousExpenseDate(ctx context.Context, queries *sqlc.Queries, expenseID uuid.UUID) (time.Time, error) {
-	row, err := queries.GetExpenseRow(ctx, pgtypeUUID(expenseID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return time.Time{}, nil
-	}
-	if err != nil {
-		return time.Time{}, fmt.Errorf("get expense date: %w", err)
-	}
-
-	return row.ExpenseDate, nil
-}
-
 func syncTemplateSchedule(ctx context.Context, queries *sqlc.Queries, input domainexpense.Expense, previousDate time.Time) error {
 	schedule, err := queries.GetActiveRecurringScheduleByTemplate(ctx, pgtypeUUID(input.ID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		if !input.Repeat.Active() {
 			return nil
 		}
-		scheduleID, idErr := uuid.NewV7()
-		if idErr != nil {
-			return idErr
+		scheduleInput, inputErr := domainexpense.NewTemplateSchedule(input.ID, input.UpdatedBy.ID, input.Repeat, input.Date, input.UpdatedAt)
+		if inputErr != nil {
+			return inputErr
 		}
-		return attachSchedule(ctx, queries, input.ID, domainexpense.ScheduleInput{
-			ID:                scheduleID,
-			TemplateExpenseID: input.ID,
-			Frequency:         input.Repeat,
-			NextDate:          input.Repeat.Next(input.Date),
-			CreatedByUserID:   input.UpdatedBy.ID,
-			CreatedAt:         input.UpdatedAt,
-		})
+		return insertSchedule(ctx, queries, scheduleInput)
 	}
 	if err != nil {
 		return fmt.Errorf("get recurring schedule: %w", err)
@@ -846,29 +831,21 @@ func nextUnplayedDate(ctx context.Context, queries *sqlc.Queries, input domainex
 	return nextUnplayedDateFrom(ctx, queries, input.ID, input.Repeat, scheduleID, input.Repeat.Next(input.Date), time.Time{})
 }
 
-func nextUnplayedDateFrom(ctx context.Context, queries *sqlc.Queries, templateExpenseID uuid.UUID, repeat domainexpense.Repeat, scheduleID pgtype.UUID, start time.Time, after time.Time) (time.Time, error) {
-	next := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC)
+func nextUnplayedDateFrom(ctx context.Context, queries *sqlc.Queries, templateExpenseID uuid.UUID, repeat domainexpense.Repeat, scheduleID pgtype.UUID, start time.Time, floor time.Time) (time.Time, error) {
 	last, err := queries.LatestRecurringInstanceDate(ctx, sqlc.LatestRecurringInstanceDateParams{
 		RecurringScheduleID: scheduleID,
 		TemplateExpenseID:   pgtypeUUID(templateExpenseID),
 	})
-	var periodEnd time.Time
+	var lastPlayed time.Time
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return time.Time{}, fmt.Errorf("get latest recurring instance: %w", err)
 	default:
-		periodEnd = repeat.Next(last)
-	}
-	for next.Before(periodEnd) || !next.After(after) {
-		advanced := repeat.Next(next)
-		if !advanced.After(next) {
-			return next, nil
-		}
-		next = advanced
+		lastPlayed = last
 	}
 
-	return next, nil
+	return domainexpense.NextUnplayedOccurrence(repeat, start, lastPlayed, floor), nil
 }
 
 func (r *ExpenseRepositoryImpl) record(ctx context.Context, queries *sqlc.Queries, record domainactivity.NewActivity) error {
@@ -1068,15 +1045,20 @@ func insertExpense(ctx context.Context, queries *sqlc.Queries, input domainexpen
 	return nil
 }
 
-func attachSchedule(ctx context.Context, queries *sqlc.Queries, expenseID uuid.UUID, schedule domainexpense.ScheduleInput) error {
-	if _, err := queries.CreateRecurringSchedule(ctx, sqlc.CreateRecurringScheduleParams{
+func insertSchedule(ctx context.Context, queries *sqlc.Queries, schedule domainexpense.ScheduleInput) error {
+	_, err := queries.CreateRecurringSchedule(ctx, sqlc.CreateRecurringScheduleParams{
 		ID:                pgtypeUUID(schedule.ID),
 		TemplateExpenseID: pgtypeUUID(schedule.TemplateExpenseID),
 		Frequency:         string(schedule.Frequency),
 		NextDate:          schedule.NextDate,
 		CreatedByUserID:   pgtypeUUID(schedule.CreatedByUserID),
 		CreatedAt:         pgtypeTimestamptz(schedule.CreatedAt),
-	}); err != nil {
+	})
+	return err
+}
+
+func attachSchedule(ctx context.Context, queries *sqlc.Queries, expenseID uuid.UUID, schedule domainexpense.ScheduleInput) error {
+	if err := insertSchedule(ctx, queries, schedule); err != nil {
 		return err
 	}
 

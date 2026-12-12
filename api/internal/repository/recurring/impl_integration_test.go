@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
@@ -129,17 +130,24 @@ func (f *fixture) storeTemplate(t *testing.T, template domainexpense.Expense) do
 func (f *fixture) schedule(t *testing.T, templateID uuid.UUID, frequency string, nextDate time.Time) domainexpense.Schedule {
 	t.Helper()
 
-	schedule, err := f.repository.CreateSchedule(context.Background(), domainexpense.ScheduleInput{
-		ID:                mustV7(t),
-		TemplateExpenseID: templateID,
-		Frequency:         domainexpense.Repeat(frequency),
+	row, err := f.queries.CreateRecurringSchedule(context.Background(), sqlc.CreateRecurringScheduleParams{
+		ID:                uuidValue(mustV7(t)),
+		TemplateExpenseID: uuidValue(templateID),
+		Frequency:         frequency,
 		NextDate:          nextDate,
-		CreatedByUserID:   f.alex.ID,
-		CreatedAt:         f.now,
+		CreatedByUserID:   uuidValue(f.alex.ID),
+		CreatedAt:         timestamp(f.now),
 	})
 	require.NoError(t, err)
 
-	return schedule
+	return domainexpense.Schedule{
+		ID:              uuid.UUID(row.ID.Bytes),
+		Template:        domainexpense.Expense{ID: templateID},
+		Frequency:       domainexpense.Repeat(row.Frequency),
+		NextDate:        row.NextDate,
+		CreatedByUserID: f.alex.ID,
+		CreatedAt:       f.now,
+	}
 }
 
 func TestProcessNextDueCreatesInstanceAndAdvances(t *testing.T) {
@@ -231,8 +239,8 @@ func TestProcessNextDueStopsScheduleWhenATemplatePersonLeft(t *testing.T) {
 		"SELECT stopped_at FROM recurring_schedules WHERE id = $1", uuidValue(schedule.ID)).Scan(&stoppedAt))
 	require.True(t, stoppedAt.Valid)
 
-	_, err = f.repository.GetActiveScheduleByTemplate(ctx, template.ID)
-	require.ErrorIs(t, err, domainexpense.ErrScheduleNotFound)
+	_, err = f.queries.GetActiveRecurringScheduleByTemplate(ctx, uuidValue(template.ID))
+	require.ErrorIs(t, err, pgx.ErrNoRows)
 
 	claimed, err = f.repository.ProcessNextDue(ctx, time.Date(2026, time.January, 2, 9, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
@@ -501,8 +509,8 @@ func TestStopSchedule(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, stopped.StoppedAt.IsZero())
 
-	_, err = f.repository.GetActiveScheduleByTemplate(ctx, template.ID)
-	require.ErrorIs(t, err, domainexpense.ErrScheduleNotFound)
+	_, err = f.queries.GetActiveRecurringScheduleByTemplate(ctx, uuidValue(template.ID))
+	require.ErrorIs(t, err, pgx.ErrNoRows)
 
 	claimed, err := f.repository.ProcessNextDue(ctx, time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)

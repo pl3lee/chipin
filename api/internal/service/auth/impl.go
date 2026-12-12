@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
@@ -174,7 +175,7 @@ func (s *AuthServiceImpl) UpdateMe(ctx context.Context, input UpdateMeInput) (Up
 
 	if input.Name != nil {
 		name := strings.TrimSpace(*input.Name)
-		if name == "" || len(name) > maxNameLength {
+		if name == "" || utf8.RuneCountInString(name) > maxNameLength {
 			return UpdateMeOutput{}, fmt.Errorf("validate name: %w", domainuser.ErrInvalidName)
 		}
 		update.Name = name

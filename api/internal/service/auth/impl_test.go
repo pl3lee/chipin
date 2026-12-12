@@ -685,6 +685,19 @@ func TestAuthServiceImpl_UpdateMe(t *testing.T) {
 			},
 		},
 		{
+			name:  "accepts an 80-rune multibyte name",
+			input: UpdateMeInput{UserID: userID, Name: stringPtr(strings.Repeat("漢", maxNameLength))},
+			setup: func(userRepository *UserRepositoryMock) {
+				userRepository.EXPECT().UpdateUser(mock.Anything, domainuser.User{ID: userID, Name: strings.Repeat("漢", maxNameLength), UpdatedAt: now}).Return(domainuser.User{
+					ID: userID, Name: strings.Repeat("漢", maxNameLength), DefaultCurrency: "USD", UpdatedAt: now,
+				}, nil)
+			},
+			assertion: func(t *testing.T, out UpdateMeOutput, err error) {
+				require.NoError(t, err)
+				require.Equal(t, strings.Repeat("漢", maxNameLength), out.User.Name)
+			},
+		},
+		{
 			name:  "leaves omitted fields untouched",
 			input: UpdateMeInput{UserID: userID, Name: stringPtr("Sam")},
 			setup: func(userRepository *UserRepositoryMock) {
