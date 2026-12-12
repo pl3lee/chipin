@@ -387,6 +387,14 @@ test.describe("expenses", () => {
       "The To date must be on or after the From date."
     )
     await expect(page.getByText("No matching expenses")).toHaveCount(0)
+    await expect(
+      page.getByText("To find expenses by person, choose Person in Filters.")
+    ).toBeVisible()
+    await page.getByRole("button", { name: "More actions" }).click()
+    await expect(
+      page.getByRole("menuitem", { name: "Export CSV" })
+    ).toBeDisabled()
+    await page.keyboard.press("Escape")
 
     const search = page.getByRole("textbox", { name: "Search expenses" })
     await page

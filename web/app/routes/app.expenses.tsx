@@ -116,6 +116,7 @@ export default function AllExpensesRoute() {
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-describedby="expense-search-hint"
             aria-label="Search expenses"
             className="h-11 pl-9"
             data-search-input
@@ -278,17 +279,27 @@ export default function AllExpensesRoute() {
             <MoreHorizontal />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              render={
-                <a download href={csvExportHref(filters)} rel="noreferrer">
-                  <Download />
-                  Export CSV
-                </a>
-              }
-            />
+            {dateError ? (
+              <DropdownMenuItem disabled>
+                <Download />
+                Export CSV
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                render={
+                  <a download href={csvExportHref(filters)} rel="noreferrer">
+                    <Download />
+                    Export CSV
+                  </a>
+                }
+              />
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <p className="text-muted-foreground text-xs" id="expense-search-hint">
+        To find expenses by person, choose Person in Filters.
+      </p>
 
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">

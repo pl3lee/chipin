@@ -22,6 +22,7 @@ import { ExpenseSearchField } from "@/components/expense-search/search-field"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { ContentColumn } from "@/components/screen"
+import { AppText } from "@/components/text"
 import {
   getGetV1ExpensesQueryKey,
   getGetV1ExportExpensesCsvUrl,
@@ -159,7 +160,7 @@ export default function ExpensesSearchScreen() {
   const refresh = usePullToRefresh([expensesQuery.refetch])
 
   const exportCsv = async () => {
-    if (!session.origin) {
+    if (!session.origin || dateError) {
       return
     }
 
@@ -201,11 +202,13 @@ export default function ExpensesSearchScreen() {
           <ScreenHeader
             onBack={goBack}
             right={
-              <HeaderAction
-                accessibilityLabel="Export CSV"
-                name="share-outline"
-                onPress={() => void exportCsv()}
-              />
+              dateError ? undefined : (
+                <HeaderAction
+                  accessibilityLabel="Export CSV"
+                  name="share-outline"
+                  onPress={() => void exportCsv()}
+                />
+              )
             }
             title="All expenses"
           />
@@ -220,6 +223,9 @@ export default function ExpensesSearchScreen() {
               onPress={() => setFiltersOpen(true)}
             />
           </View>
+          <AppText tone="muted" variant="caption">
+            To find expenses by person, choose Person in Filters.
+          </AppText>
 
           <ExpenseFilterChips
             chips={chips}
