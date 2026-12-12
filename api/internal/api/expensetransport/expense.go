@@ -205,6 +205,10 @@ func (i Input) ToDomain() (domainexpense.Input, error) {
 	if err != nil {
 		return domainexpense.Input{}, err
 	}
+	currency, err := domainmoney.ParseCurrency(i.Currency)
+	if err != nil {
+		return domainexpense.Input{}, err
+	}
 	payers := make([]domainexpense.Payer, 0, len(i.Payers))
 	for _, payer := range i.Payers {
 		personID, parseErr := uuid.Parse(payer.PersonID)
@@ -262,7 +266,7 @@ func (i Input) ToDomain() (domainexpense.Input, error) {
 		GroupID:     groupID,
 		Description: i.Description,
 		Category:    domaincategory.ID(i.Category),
-		Currency:    domainmoney.Currency(i.Currency),
+		Currency:    currency,
 		TotalMinor:  i.TotalMinor,
 		Date:        date,
 		Notes:       i.Notes,

@@ -10,7 +10,6 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	meapi "github.com/pl3lee/chipin/api/internal/api/me"
-	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/stretchr/testify/require"
 )
@@ -56,10 +55,9 @@ func TestMeRoutes_Integration_UpdateMe(t *testing.T) {
 	require.Equal(t, "After Name", fetched.Name)
 	require.Equal(t, "EUR", fetched.DefaultCurrency)
 
-	var errorBody sharedapi.ErrorModel
-	resp = client.RequestJSON(t, http.MethodPatch, "/v1/me", map[string]string{"default_currency": "usd"}, &errorBody)
-	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
-	require.Equal(t, sharedapi.ErrorKeyInvalidCurrency, errorBody.Key)
+	resp = client.RequestJSON(t, http.MethodPatch, "/v1/me", map[string]string{"default_currency": "usd"}, &body)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, "USD", body.DefaultCurrency)
 }
 
 func TestMeRoutes_Integration_RequiresAuth(t *testing.T) {

@@ -10,6 +10,7 @@ import { formatLongISODate } from "./date"
 export type ConvertedAmount = {
   amountMinor: number
   currency: string
+  ratesDate: string
 }
 
 export const formatRatesDate = (ratesDate: string): string =>
@@ -73,6 +74,7 @@ export const expenseConvertedAmount = (
         ? converted.total_minor
         : Math.abs(converted.my_effect_minor),
     currency: converted.currency,
+    ratesDate: converted.rates_date,
   }
 }
 

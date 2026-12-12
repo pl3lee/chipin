@@ -161,7 +161,11 @@ describe("expenseConvertedAmount", () => {
           total_minor: 9000,
         })
       )
-    ).toEqual({ amountMinor: 9000, currency: "CAD" })
+    ).toEqual({
+      amountMinor: 9000,
+      currency: "CAD",
+      ratesDate: "2026-11-27",
+    })
   })
 
   it("converts the whole bill when I paid it all for someone else", () => {
@@ -177,7 +181,11 @@ describe("expenseConvertedAmount", () => {
           total_minor: 9000,
         })
       )
-    ).toEqual({ amountMinor: 13500, currency: "CAD" })
+    ).toEqual({
+      amountMinor: 13500,
+      currency: "CAD",
+      ratesDate: "2026-11-27",
+    })
   })
 
   it("keeps the row's label in charge of the sign", () => {
@@ -193,7 +201,11 @@ describe("expenseConvertedAmount", () => {
           total_minor: 9000,
         })
       )
-    ).toEqual({ amountMinor: 4500, currency: "CAD" })
+    ).toEqual({
+      amountMinor: 4500,
+      currency: "CAD",
+      ratesDate: "2026-11-27",
+    })
   })
 
   it("uses the total when the row reports the total", () => {
@@ -204,7 +216,28 @@ describe("expenseConvertedAmount", () => {
           my_effect_minor: 0,
         })
       )
-    ).toEqual({ amountMinor: 13500, currency: "CAD" })
+    ).toEqual({
+      amountMinor: 13500,
+      currency: "CAD",
+      ratesDate: "2026-11-27",
+    })
+  })
+
+  it("carries the rates date for a foreign payment", () => {
+    expect(
+      expenseConvertedAmount(
+        expense({
+          converted: paidNinetyOwesThirty,
+          kind: "payment",
+          my_effect_minor: 0,
+          total_minor: 9000,
+        })
+      )
+    ).toEqual({
+      amountMinor: 13500,
+      currency: "CAD",
+      ratesDate: "2026-11-27",
+    })
   })
 
   it("shows nothing without conversion or for a conversion row", () => {

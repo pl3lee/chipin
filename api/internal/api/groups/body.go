@@ -95,7 +95,7 @@ func MapError(ctx context.Context, err error) error {
 	case errors.Is(err, domaingroup.ErrInvalidKind):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "kind must be one of home, trip, couple, other")
 	case errors.Is(err, domaingroup.ErrInvalidCurrency):
-		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "default_currency must be three uppercase letters")
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "default_currency must be a three-letter ISO 4217 currency code")
 	case errors.As(err, &missingWeightsErr):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, missingWeightsErr.Error())
 	case errors.Is(err, domaingroup.ErrInvalidWeight):

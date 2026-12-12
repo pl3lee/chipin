@@ -311,6 +311,33 @@ func TestCreateExpense(t *testing.T) {
 	require.Empty(t, cmp.Diff(expectedExpenseBody(), body))
 }
 
+func TestCreateExpenseNormalizesLowercaseCurrency(t *testing.T) {
+	t.Parallel()
+
+	authService := sharedapi.NewAuthServiceMock(t)
+	service := expensesapi.NewExpenseServiceMock(t)
+	expectAuthenticated(authService, alex)
+	eurExpense := sampleExpense()
+	eurExpense.Currency = domainmoney.Currency("EUR")
+	service.EXPECT().CreateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.CreateExpenseInput) bool {
+		return input.Expense.Currency == domainmoney.Currency("EUR")
+	})).Return(eurExpense, nil)
+
+	handler := newHandler(t, service, authService)
+
+	var body expensetransport.Expense
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/expenses", map[string]any{
+		"description": "Dinner",
+		"currency":    "eur",
+		"total_minor": 8420,
+		"date":        "2026-11-20",
+		"payers":      []map[string]any{{"person_id": alex.ID.String(), "paid_minor": 8420}},
+		"split":       map[string]any{"method": "equal", "participants": []map[string]any{{"person_id": alex.ID.String()}}},
+	}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	require.Equal(t, "EUR", body.Currency)
+}
+
 func TestCreateExpenseSplitError(t *testing.T) {
 	t.Parallel()
 
