@@ -127,11 +127,11 @@ type SignupOutput struct {
 }
 
 func RegisterRoutes(api huma.API, authService sharedapi.AuthService, signInMethods SignInMethodService) {
-	RegisterRoutesWithConfig(api, config.Config{}, authService, nil, signInMethods)
+	RegisterRoutesWithConfig(api, config.Config{}, nil, authService, nil, signInMethods)
 }
 
-func RegisterRoutesWithConfig(api huma.API, cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) {
-	h := newHandler(cfg, authService, reviewSignIn, signInMethods)
+func RegisterRoutesWithConfig(api huma.API, cfg config.Config, apple AppleIdentityProvider, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) {
+	h := newHandler(cfg, apple, authService, reviewSignIn, signInMethods)
 	registerRoutes(api, h)
 }
 
@@ -159,9 +159,9 @@ func registerRoutes(api huma.API, h Handler) {
 	}))
 }
 
-func newHandler(cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) Handler {
+func newHandler(cfg config.Config, apple AppleIdentityProvider, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) Handler {
 	return Handler{
-		appleSignIn:   newAppleSignIn(cfg, authService, signInMethods),
+		appleSignIn:   newAppleSignIn(apple, cfg, authService, signInMethods),
 		authService:   authService,
 		config:        cfg,
 		googleSignIn:  newGoogleSignIn(cfg, authService, signInMethods),

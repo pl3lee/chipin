@@ -5,8 +5,6 @@ package apitest
 
 import (
 	"context"
-	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
-	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,47 +14,19 @@ import (
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/pl3lee/chipin/api/internal/api"
+	"github.com/pl3lee/chipin/api/internal/app"
 	"github.com/pl3lee/chipin/api/internal/config"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
+	"github.com/pl3lee/chipin/api/internal/domain/money"
+	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
-	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
-	clientdocumentgateway "github.com/pl3lee/chipin/api/internal/gateway/clientdocument"
-	expopushgateway "github.com/pl3lee/chipin/api/internal/gateway/expopush"
-	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
-	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
-	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
-	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
-	connectgrantrepo "github.com/pl3lee/chipin/api/internal/repository/connectgrant"
-	connectintentrepo "github.com/pl3lee/chipin/api/internal/repository/connectintent"
-	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
-	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
-	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
-	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
-	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	oauthrepo "github.com/pl3lee/chipin/api/internal/repository/oauth"
-	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
-	pushrepo "github.com/pl3lee/chipin/api/internal/repository/push"
-	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
-	sessionrepo "github.com/pl3lee/chipin/api/internal/repository/session"
-	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
-	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
-	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
-	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
-	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
-	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
-	csvexchangeservice "github.com/pl3lee/chipin/api/internal/service/csvexchange"
-	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
-	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
-	insightsservice "github.com/pl3lee/chipin/api/internal/service/insights"
-	oauthservice "github.com/pl3lee/chipin/api/internal/service/oauth"
-	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
-	pushservice "github.com/pl3lee/chipin/api/internal/service/push"
-	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
-	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/redis/go-redis/v9"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -195,7 +165,6 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 	}
 
 	pool := testpostgres.NewPool(t)
-	queries := sqlc.New(pool)
 
 	miniRedis := miniredis.RunT(t)
 	redisClient := redis.NewClient(&redis.Options{Addr: miniRedis.Addr()})
@@ -222,116 +191,27 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		OAuthAccessTokenTTL:       time.Hour,
 		OAuthRefreshTokenTTL:      90 * 24 * time.Hour,
 	}
-	transactor := repositorydb.NewPgxTransactor(pool)
-	userRepository := userrepo.NewUserRepository(queries)
-	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
-	oauthRepository := oauthrepo.NewOAuthRepository(queries, transactor)
-	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
-	appleClient := applegateway.NewClient(applegateway.Config{
-		BaseURL:       cfg.AppleBaseURL,
-		BundleID:      cfg.AppleBundleID,
-		KeyID:         cfg.AppleKeyID,
-		PrivateKeyPEM: cfg.ApplePrivateKey,
-		RedirectURL:   cfg.AppleRedirectURL,
-		ServicesID:    cfg.AppleServicesID,
-		TeamID:        cfg.AppleTeamID,
+	// The harness mints OAuth grants and access tokens straight in the store,
+	// which no service exposes, so it keeps its own handle on the repository.
+	oauthRepository := oauthrepo.NewOAuthRepository(sqlc.New(pool), repositorydb.NewPgxTransactor(pool))
+
+	// The harness has no reachable rate source, so every read falls back the way
+	// it does when rates are missing: balances without a converted figure and
+	// conversions refused.
+	fxGateway := app.NewFXGatewayMock(t)
+	fxGateway.EXPECT().
+		GetRates(mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, base money.Currency) (domainfx.Rates, error) {
+			return domainfx.Rates{}, domainfx.NoRateError{Currency: base}
+		}).
+		Maybe()
+
+	application, err := app.Build(t.Context(), cfg, pool, redisClient, app.Options{
+		Analytics: domainanalytics.Noop{},
+		FX:        fxGateway,
 	})
-	authSvc := authservice.NewAuthService(
-		userRepository,
-		oauthRepository,
-		sessionRepository,
-		nil,
-		signInRepository,
-		appleClient,
-		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
-		cfg.SessionTTL,
-		domainanalytics.Noop{},
-	)
-	reviewSignInService := authservice.NewReviewSignInService(
-		authservice.ReviewAccount{
-			Email:        cfg.ReviewAccountEmail,
-			PasswordHash: cfg.ReviewAccountPasswordHash,
-		},
-		ratelimitgateway.NewFailureCounter(redisClient),
-		userRepository,
-		signInRepository,
-		sessionRepository,
-		cfg.SessionTTL,
-	)
-
-	var localSession api.LocalSessionCreator
-	if cfg.LocalAuthBypass {
-		localBypassSvc := authservice.NewLocalBypassService(signInRepository, sessionRepository, cfg.SessionTTL)
-		_, err := localBypassSvc.EnsureUser(context.Background())
-		require.NoError(t, err)
-		localSession = localBypassSvc
-	}
-
-	oauthSvc := oauthservice.NewOAuthService(
-		oauthRepository,
-		oauthRepository,
-		oauthRepository,
-		oauthRepository,
-		oauthRepository,
-		oauthRepository,
-		clientdocumentgateway.NewGateway(cfg.AppEnv),
-		cfg.PublicAppOrigin,
-		cfg.OAuthAccessTokenTTL,
-		cfg.OAuthRefreshTokenTTL,
-	)
-
-	activityRepository := activityrepo.NewActivityRepository(queries, transactor)
-	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
-	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
-	ledgerEntryRepository := ledgerentriesrepo.NewLedgerEntryRepository(queries)
-	// Balances are read without FX: the tests compare the balances themselves,
-	// and a converted figure would need rates the tests do not control.
-	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, nil)
-	insightsService := insightsservice.NewInsightsService(ledgerEntryRepository, nil)
-	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
-	activityService := activityservice.NewActivityService(activityRepository)
-	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
-	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	receipts := receiptstore.NewReceiptStore(cfg.UploadDir)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receipts, nil, domainanalytics.Noop{})
-	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
-	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, nil)
-	recurringService := recurringservice.NewRecurringService(recurringRepository)
-	pushService := pushservice.NewPushService(
-		pushrepo.NewPushRepository(queries, transactor),
-		expopushgateway.NewGateway(expopushgateway.Config{}),
-	)
-	exchangeService := csvexchangeservice.NewExchangeService(expenseRepository, groupService)
-	accountService := accountservice.NewAccountService(accountrepo.NewAccountRepository(queries, transactor), sessionRepository, receipts, appleClient)
-	signInMethodService := signinmethodservice.NewSignInMethodService(
-		signInRepository,
-		connectintentrepo.NewConnectIntentRepository(redisClient),
-		connectgrantrepo.NewConnectGrantRepository(redisClient),
-	)
-
-	server := httptest.NewServer(api.New(cfg, api.Dependencies{
-		AuthService:         authSvc,
-		AccountService:      accountService,
-		OAuthService:        oauthSvc,
-		PeopleService:       peopleService,
-		FriendsService:      peopleService,
-		GroupService:        groupService,
-		InviteService:       groupService,
-		ActivityService:     activityService,
-		ReminderService:     peopleService,
-		BalanceService:      balanceService,
-		InsightsService:     insightsService,
-		ExpenseService:      expenseService,
-		PaymentService:      expenseService,
-		ConversionService:   conversionService,
-		RecurringService:    recurringService,
-		PushService:         pushService,
-		CSVService:          exchangeService,
-		ReviewSignInService: reviewSignInService,
-		SignInMethodService: signInMethodService,
-		LocalSession:        localSession,
-	}))
+	require.NoError(t, err)
+	server := httptest.NewServer(application.Handler)
 	t.Cleanup(server.Close)
 
 	return &Server{

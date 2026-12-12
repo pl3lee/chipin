@@ -279,10 +279,9 @@ func TestListExpenses(t *testing.T) {
 	m.expenses.EXPECT().ListExpenses(mock.Anything, expenseservice.ListExpensesInput{
 		Actor: testActor(),
 		Query: domainexpense.ListQuery{
-			ActorUserID: testActorID,
-			GroupID:     testGroupID,
-			Search:      "dinner",
-			Limit:       10,
+			GroupID: testGroupID,
+			Search:  "dinner",
+			Limit:   10,
 		},
 	}).Return(domainexpense.Page{Expenses: []domainexpense.Expense{testExpense()}, NextCursor: &next}, nil)
 

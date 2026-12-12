@@ -748,8 +748,11 @@ Nothing carries a name, an email address, an amount, a note or a receipt.
 `pnpm --filter mobile api:generate` runs Orval with
 `mobile/orval.config.ts` and writes `src/generated/api/`. The custom fetch in
 `src/api/mutator.ts` adds the origin and bearer token from the session store,
-renews a local-bypass session from an `Authorization` response header, and
-clears the session on a 401. Do not edit the generated files.
+and renews a local-bypass session from an `Authorization` response header. A 401
+ends the session through the handler `SessionProvider` registers: the mutator
+cannot import `src/session/lifecycle.ts` because the lifecycle removes this
+phone's push device through the generated client, which imports the mutator. Do
+not edit the generated files.
 
 CI regenerates this client in the `mobile-lint` job and fails when
 `mobile/src/generated` differs. Run `pnpm --filter mobile api:generate` after an
@@ -760,7 +763,8 @@ API change and commit its output in the same pull request.
 `src/notifications/` holds this mobile-only feature: the permission ask on the first-run
 Notifications step and again after the first action that involves other people, the Expo push token
 registered with `PUT /v1/me/push-devices` at every start and every return to the foreground while
-permission holds, its removal before Sign out, Change server and Delete account, the banner and the
+permission holds, its removal when the session ends (Sign out, Change server, Delete account, or a
+token the server no longer accepts, where only the local record can go), the banner and the
 refreshed activity queries for a push that arrives while the app is open, the route a tap opens,
 and the icon badge from the unread count. Settings keeps the three switches. A build without
 `EAS_PROJECT_ID` (a local development build) has no project to ask for a token, so it registers
@@ -847,7 +851,7 @@ src/api/                 custom fetch, query client, API errors
 src/components/          shared UI: text, money, buttons, fields, avatars, lists
 src/generated/api/       Orval client and models (generated)
 src/lib/                 money, server URL, dates, people, activity copy
-src/session/             SecureStore state, discovery, PKCE, sign-in actions
+src/session/             SecureStore state, begin/end session, discovery, PKCE, sign-in actions
 src/theme/               receipt-paper palette and typography
 ```
 

@@ -89,6 +89,19 @@ expense keeps the plain line list. The editor sends every line's `id` and `perso
 saving never drops a claim, and refuses an unclaimed line in a direct or repeating expense with the
 API's sentence.
 
+## The signed-in person
+
+`app/lib/current-person.ts` is the one model of the person using the app: the generated
+`MeResponseBody`, re-exported as `CurrentPerson`. The shell reads them on the server through
+`app/lib/current-person.server.ts` (`readCurrentPerson`, which forwards the session cookie and
+turns a 401 into "signed out") and projects them into its camelCase `ShellMe` view with
+`toShellMe`. There is one path to write the person's name or default currency: `PATCH /v1/me`,
+sent by the browser through `useUpdateCurrentPerson` in `app/lib/current-person.ts` and by a
+server action through `writeCurrentPerson` in `app/lib/current-person.server.ts`. The browser one
+cancels any `me` GET already in flight, stores the saved person under the React Query `me` query
+the expense editor takes its default currency from, then revalidates the router loaders that feed
+the shell and Settings.
+
 ## Analytics and crash reports
 
 The web app reports to PostHog only when the API it proxies announces a project in
@@ -121,5 +134,3 @@ pnpm --filter web api:generate # regenerate the OpenAPI client
 
 From the repository root, `pnpm dev:web` runs the dev server and `pnpm build:web` builds it.
 `api:generate` reads `../api/openapi/openapi.json` and writes `app/generated/api`.
-The settings screens currently use hand-written fetch functions in
-`app/features/settings/api.ts` until the generated client replaces them.

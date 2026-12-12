@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { useReducer } from "react"
 import { View } from "react-native"
@@ -13,13 +12,11 @@ import { useDeleteV1Me } from "@/generated/api/client"
 import {
   canSubmitDeleteAccount,
   DELETE_ACCOUNT_CONFIRM_WORD,
-  DELETED_ACCOUNT_NOTICE,
   deleteAccountReducer,
   initialDeleteAccountState,
 } from "@/lib/account-delete"
 import { describeError } from "@/lib/errors"
-import { removePushDevice } from "@/notifications/push-devices"
-import { markAccountDeleted } from "@/session/store"
+import { endSession } from "@/session/lifecycle"
 
 const staysLines = [
   "Your name, email and photo are removed. Everything you shared stays: groups, expenses, payments and comments keep their history, and the people you shared them with keep the same balances.",
@@ -30,7 +27,6 @@ const staysLines = [
 
 export default function DeleteAccountScreen() {
   const router = useRouter()
-  const queryClient = useQueryClient()
   const deleteAccount = useDeleteV1Me()
   const [state, dispatch] = useReducer(
     deleteAccountReducer,
@@ -51,13 +47,11 @@ export default function DeleteAccountScreen() {
     }
     dispatch({ type: "submit" })
     try {
-      await removePushDevice()
       await deleteAccount.mutateAsync({
         data: { confirm: DELETE_ACCOUNT_CONFIRM_WORD },
       })
       dispatch({ type: "deleted" })
-      queryClient.clear()
-      await markAccountDeleted(DELETED_ACCOUNT_NOTICE)
+      await endSession("account-deleted")
     } catch (caught) {
       dispatch({ message: describeError(caught), type: "failed" })
     }

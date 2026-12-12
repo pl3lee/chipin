@@ -24,7 +24,7 @@ func TestAppleSignInCompletesTheWebProtocol(t *testing.T) {
 	var webInputs []applegateway.WebSignInInput
 	var loginInputs []authservice.LoginWithAppleInput
 
-	provider := newAppleIdentityProviderMock(t)
+	provider := NewAppleIdentityProviderMock(t)
 	provider.EXPECT().Configured().Return(true).Once()
 	provider.EXPECT().
 		AuthorizationURL(mock.Anything).
@@ -103,7 +103,7 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 	tests := []struct {
 		name      string
 		callback  appleSignInCallback
-		configure func(*appleIdentityProviderMock, *appleLoginMock)
+		configure func(*AppleIdentityProviderMock, *appleLoginMock)
 	}{
 		{name: "unknown state", callback: appleSignInCallback{Code: "code", State: "other-state"}},
 		{name: "provider denial", callback: appleSignInCallback{State: "apple-state", Error: "user_cancelled_authorize"}},
@@ -111,7 +111,7 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 		{
 			name:     "code exchange or identity token failure",
 			callback: appleSignInCallback{Code: "code", State: "apple-state"},
-			configure: func(provider *appleIdentityProviderMock, _ *appleLoginMock) {
+			configure: func(provider *AppleIdentityProviderMock, _ *appleLoginMock) {
 				provider.EXPECT().
 					CompleteWebSignIn(mock.Anything, mock.Anything).
 					Return(applegateway.Identity{}, errors.New("invalid signature")).
@@ -121,7 +121,7 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 		{
 			name:     "application login failure",
 			callback: appleSignInCallback{Code: "code", State: "apple-state"},
-			configure: func(provider *appleIdentityProviderMock, login *appleLoginMock) {
+			configure: func(provider *AppleIdentityProviderMock, login *appleLoginMock) {
 				provider.EXPECT().
 					CompleteWebSignIn(mock.Anything, mock.Anything).
 					Return(applegateway.Identity{Subject: "apple-subject"}, nil).
@@ -135,7 +135,7 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 		{
 			name:     "empty session token",
 			callback: appleSignInCallback{Code: "code", State: "apple-state"},
-			configure: func(provider *appleIdentityProviderMock, login *appleLoginMock) {
+			configure: func(provider *AppleIdentityProviderMock, login *appleLoginMock) {
 				provider.EXPECT().
 					CompleteWebSignIn(mock.Anything, mock.Anything).
 					Return(applegateway.Identity{Subject: "apple-subject"}, nil).
@@ -152,7 +152,7 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			provider := newAppleIdentityProviderMock(t)
+			provider := NewAppleIdentityProviderMock(t)
 			provider.EXPECT().Configured().Return(true).Once()
 			provider.EXPECT().
 				AuthorizationURL(mock.Anything).
@@ -173,7 +173,7 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 func TestAppleSignInSendsAnInviteOnlyRefusalBackToSignIn(t *testing.T) {
 	t.Parallel()
 
-	provider := newAppleIdentityProviderMock(t)
+	provider := NewAppleIdentityProviderMock(t)
 	provider.EXPECT().Configured().Return(true).Once()
 	provider.EXPECT().
 		AuthorizationURL(mock.Anything).
@@ -219,7 +219,7 @@ func TestAppleSignInBeginsOnlyWithANonceAndConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			provider := newAppleIdentityProviderMock(t)
+			provider := NewAppleIdentityProviderMock(t)
 			provider.EXPECT().Configured().Return(tt.configured).Once()
 
 			signIn := testAppleSignIn(provider, newAppleLoginMock(t))
@@ -237,7 +237,7 @@ func TestAppleSignInCompletesTheAppProtocol(t *testing.T) {
 	var nativeInputs []applegateway.NativeSignInInput
 	var loginInputs []authservice.LoginWithAppleInput
 
-	provider := newAppleIdentityProviderMock(t)
+	provider := NewAppleIdentityProviderMock(t)
 	provider.EXPECT().
 		CompleteNativeSignIn(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, input applegateway.NativeSignInInput) {
@@ -293,12 +293,12 @@ func TestAppleSignInRefusesAnAppSignInItCannotVerify(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		configure func(*appleIdentityProviderMock, *appleLoginMock)
+		configure func(*AppleIdentityProviderMock, *appleLoginMock)
 		wantErr   error
 	}{
 		{
 			name: "unverifiable identity token",
-			configure: func(provider *appleIdentityProviderMock, _ *appleLoginMock) {
+			configure: func(provider *AppleIdentityProviderMock, _ *appleLoginMock) {
 				provider.EXPECT().
 					CompleteNativeSignIn(mock.Anything, mock.Anything).
 					Return(applegateway.Identity{}, applegateway.ErrInvalidSignature).
@@ -308,7 +308,7 @@ func TestAppleSignInRefusesAnAppSignInItCannotVerify(t *testing.T) {
 		},
 		{
 			name: "signup closed",
-			configure: func(provider *appleIdentityProviderMock, login *appleLoginMock) {
+			configure: func(provider *AppleIdentityProviderMock, login *appleLoginMock) {
 				provider.EXPECT().
 					CompleteNativeSignIn(mock.Anything, mock.Anything).
 					Return(applegateway.Identity{Subject: "apple-subject"}, nil).
@@ -322,7 +322,7 @@ func TestAppleSignInRefusesAnAppSignInItCannotVerify(t *testing.T) {
 		},
 		{
 			name: "empty session token",
-			configure: func(provider *appleIdentityProviderMock, login *appleLoginMock) {
+			configure: func(provider *AppleIdentityProviderMock, login *appleLoginMock) {
 				provider.EXPECT().
 					CompleteNativeSignIn(mock.Anything, mock.Anything).
 					Return(applegateway.Identity{Subject: "apple-subject"}, nil).
@@ -339,7 +339,7 @@ func TestAppleSignInRefusesAnAppSignInItCannotVerify(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			provider := newAppleIdentityProviderMock(t)
+			provider := NewAppleIdentityProviderMock(t)
 			login := newAppleLoginMock(t)
 			tt.configure(provider, login)
 			signIn := testAppleSignIn(provider, login)
@@ -391,7 +391,7 @@ func TestAppleDisplayNameOf(t *testing.T) {
 	}
 }
 
-func testAppleSignIn(provider appleIdentityProvider, login appleLogin) *appleSignIn {
+func testAppleSignIn(provider AppleIdentityProvider, login appleLogin) *appleSignIn {
 	return &appleSignIn{
 		failureRedirect: "https://app.example.test/auth/callback",
 		generateNonce:   okAppleNonce(),

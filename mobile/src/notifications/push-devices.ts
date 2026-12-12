@@ -127,6 +127,11 @@ export const askPushPermission = async (): Promise<PushPermissionState> => {
   }
 }
 
+/** Drops the stored registration without calling the server. */
+export const forgetPushDevice = async (): Promise<void> => {
+  await forgetToken()
+}
+
 export const removePushDevice = async (): Promise<void> => {
   const token = await readToken()
   if (token === null) {

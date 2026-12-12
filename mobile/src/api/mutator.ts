@@ -1,9 +1,8 @@
+import { endExpiredSession } from "@/session/expiry"
 import {
-  clearToken,
   getSession,
   getSessionOrigin,
   getSessionToken,
-  markNeedsSignIn,
   persistToken,
 } from "@/session/store"
 
@@ -85,9 +84,10 @@ export const customFetch = async <T>(
   }
 
   if (response.status === 401) {
+    // Only a request that used the current token ends the session, so the
+    // teardown's own calls and a late answer cannot end the next one.
     if (getSessionToken() === tokenUsed) {
-      await clearToken()
-      markNeedsSignIn()
+      await endExpiredSession()
     }
     throw new ApiError({
       data: await parseResponseData(response),

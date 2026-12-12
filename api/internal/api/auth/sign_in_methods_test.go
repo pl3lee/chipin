@@ -54,6 +54,9 @@ func newSignInMethodHandler(t *testing.T, cfg config.Config) (http.Handler, sign
 		googleSignIn:  newGoogleSignInProtocolMock(t),
 		signInMethods: NewSignInMethodServiceMock(t),
 	}
+	// These tests say "this server offers Apple" by setting AppleKeyID; what
+	// decides the list in a real server is covered where it builds its gateway.
+	parts.appleSignIn.EXPECT().Configured().Return(cfg.AppleKeyID != "").Maybe()
 	parts.authService.EXPECT().
 		Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "session-token"}).
 		Return(authservice.AuthenticateOutput{Session: signInMethodSession, User: signInMethodUser}, nil).

@@ -127,52 +127,31 @@ const persistAnalytics = (target: AnalyticsTarget | null) =>
     ? SecureStore.deleteItemAsync(ANALYTICS_KEY)
     : SecureStore.setItemAsync(ANALYTICS_KEY, JSON.stringify(target))
 
+const writeTarget = (origin: string, discovery: Discovery): Promise<void>[] => [
+  SecureStore.setItemAsync(ORIGIN_KEY, origin),
+  SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
+  SecureStore.setItemAsync(SIGNUP_KEY, discovery.signup),
+  SecureStore.setItemAsync(
+    PROVIDERS_KEY,
+    JSON.stringify(discovery.authProviders)
+  ),
+  persistAnalytics(discovery.analytics),
+]
+
+// adoptServer points the app at a server. A token means the session is already
+// signed in there; null leaves it at the sign-in screen.
 export const adoptServer = async (
   origin: string,
   discovery: Discovery,
-  token: string
+  token: string | null
 ): Promise<void> => {
   serverEpoch += 1
   await Promise.all([
-    SecureStore.setItemAsync(ORIGIN_KEY, origin),
-    SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
-    SecureStore.setItemAsync(SIGNUP_KEY, discovery.signup),
-    SecureStore.setItemAsync(
-      PROVIDERS_KEY,
-      JSON.stringify(discovery.authProviders)
-    ),
-    SecureStore.setItemAsync(TOKEN_KEY, token),
-    persistAnalytics(discovery.analytics),
-  ])
-  clearOnboardingDone()
-  update({
-    analytics: discovery.analytics,
-    authProviders: discovery.authProviders,
-    message: null,
-    origin,
-    phase: "ready",
-    signIn: discovery.signIn,
-    signup: discovery.signup,
-    token,
-  })
-}
-
-export const adoptServerForSignIn = async (
-  origin: string,
-  discovery: Discovery
-): Promise<void> => {
-  serverEpoch += 1
-  await Promise.all([
-    SecureStore.setItemAsync(ORIGIN_KEY, origin),
-    SecureStore.setItemAsync(MODE_KEY, discovery.signIn),
-    SecureStore.setItemAsync(SIGNUP_KEY, discovery.signup),
-    SecureStore.setItemAsync(
-      PROVIDERS_KEY,
-      JSON.stringify(discovery.authProviders)
-    ),
-    SecureStore.deleteItemAsync(TOKEN_KEY),
+    ...writeTarget(origin, discovery),
+    token === null
+      ? SecureStore.deleteItemAsync(TOKEN_KEY)
+      : SecureStore.setItemAsync(TOKEN_KEY, token),
     SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY),
-    persistAnalytics(discovery.analytics),
   ])
   update({
     analytics: discovery.analytics,
@@ -180,10 +159,10 @@ export const adoptServerForSignIn = async (
     message: null,
     onboardingDone: null,
     origin,
-    phase: "needs-sign-in",
+    phase: token === null ? "needs-sign-in" : "ready",
     signIn: discovery.signIn,
     signup: discovery.signup,
-    token: null,
+    token,
   })
 }
 
@@ -239,11 +218,10 @@ export const markAccountDeleted = async (notice: string): Promise<void> => {
   })
 }
 
-export const bootstrapLocalSession = async (origin: string): Promise<void> => {
+const bootstrapLocalSession = async (origin: string): Promise<void> => {
   try {
-    const token = await fetchLocalBypassToken(origin)
-    await SecureStore.setItemAsync(TOKEN_KEY, token)
-    markReady({ message: null, token })
+    await persistToken(await fetchLocalBypassToken(origin))
+    markReady()
   } catch (error) {
     markNeedsSignIn({ message: describeSessionError(error) })
   }

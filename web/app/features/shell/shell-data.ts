@@ -1,4 +1,5 @@
 import type { GroupBody } from "~/generated/api/model"
+import type { CurrentPerson } from "~/lib/current-person"
 
 export type ShellMe = {
   defaultCurrency: string
@@ -17,6 +18,13 @@ export type ShellData = {
   me: ShellMe
   unreadCount: number
 }
+
+export const toShellMe = (person: CurrentPerson): ShellMe => ({
+  defaultCurrency: person.default_currency,
+  email: person.email,
+  id: person.id,
+  name: person.name,
+})
 
 export const toShellGroups = (groups: readonly GroupBody[]): ShellGroup[] =>
   groups.map((group) => ({ id: group.id, name: group.name }))

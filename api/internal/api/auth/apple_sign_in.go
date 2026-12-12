@@ -91,8 +91,8 @@ type appleSignInResult struct {
 	SessionToken string
 }
 
-// appleIdentityProvider is Apple's identity service as this flow needs it.
-type appleIdentityProvider interface {
+// AppleIdentityProvider is Apple's identity service as this flow needs it.
+type AppleIdentityProvider interface {
 	Configured() bool
 	AuthorizationURL(input applegateway.AuthorizationInput) string
 	CompleteNativeSignIn(ctx context.Context, input applegateway.NativeSignInInput) (applegateway.Identity, error)
@@ -105,6 +105,7 @@ type appleSignInProtocol interface {
 	Complete(ctx context.Context, callback appleSignInCallback) string
 	CompleteMobile(ctx context.Context, request appleMobileSignInRequest) (appleSignInResult, error)
 	CompleteMobileConnect(ctx context.Context, request appleMobileSignInRequest) (domainidentity.Identity, error)
+	Configured() bool
 }
 
 type appleLogin interface {
@@ -117,24 +118,17 @@ type appleSignIn struct {
 	generateNonce   func() (string, error)
 	generateState   func() (string, error)
 	login           appleLogin
-	provider        appleIdentityProvider
+	provider        AppleIdentityProvider
 	settingsBase    string
 	stateStore      *oauthStateStore
 	successRedirect string
 }
 
-func newAppleSignIn(cfg config.Config, login appleLogin, connect connectSession) *appleSignIn {
-	provider := applegateway.NewClient(applegateway.Config{
-		BaseURL:       cfg.AppleBaseURL,
-		BundleID:      cfg.AppleBundleID,
-		KeyID:         cfg.AppleKeyID,
-		PrivateKeyPEM: cfg.ApplePrivateKey,
-		RedirectURL:   cfg.AppleRedirectURL,
-		ServicesID:    cfg.AppleServicesID,
-		TeamID:        cfg.AppleTeamID,
-	})
-	if !provider.Configured() && provider.ConfigError() != nil {
-		slog.Warn("apple sign-in disabled by an unusable private key", "error", provider.ConfigError().Error())
+func newAppleSignIn(provider AppleIdentityProvider, cfg config.Config, login appleLogin, connect connectSession) *appleSignIn {
+	// A server without the gateway runs Apple sign-in off: the empty client
+	// reports Configured() false and refuses every completion.
+	if provider == nil {
+		provider = applegateway.NewClient(applegateway.Config{})
 	}
 
 	return &appleSignIn{
@@ -148,6 +142,11 @@ func newAppleSignIn(cfg config.Config, login appleLogin, connect connectSession)
 		stateStore:      newOAuthStateStore(appleOAuthStateTTL),
 		successRedirect: cfg.GoogleAuthSuccessRedirect,
 	}
+}
+
+// Configured reports whether the provider this flow uses can sign in.
+func (s *appleSignIn) Configured() bool {
+	return s.provider.Configured()
 }
 
 func (s *appleSignIn) Begin(start appleSignInStart) string {

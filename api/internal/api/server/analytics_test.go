@@ -27,7 +27,7 @@ func TestServerRoutes_InfoAnnouncesNoAnalyticsWithoutAProjectToken(t *testing.T)
 	t.Parallel()
 
 	handler := apitest.NewHumaHandler(func(api huma.API) {
-		serverapi.RegisterRoutes(api, config.Config{})
+		serverapi.RegisterRoutes(api, config.Config{}, nil)
 	})
 
 	var body serverInfoBodyFields
@@ -49,7 +49,7 @@ func TestServerRoutes_InfoAnnouncesAnalyticsWithAProjectToken(t *testing.T) {
 		serverapi.RegisterRoutes(api, config.Config{
 			PostHogProjectToken: "phc_example",
 			PostHogHost:         "https://us.i.posthog.com/",
-		})
+		}, nil)
 	})
 
 	var body serverapi.ServerInfoBody

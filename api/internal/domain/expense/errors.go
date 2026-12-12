@@ -1,6 +1,9 @@
 package expense
 
-import "errors"
+import (
+	"errors"
+	"strconv"
+)
 
 var (
 	ErrClaimRosterChanged           = errors.New("group members changed; try splitting among everyone again")
@@ -40,6 +43,10 @@ var (
 	ErrReceiptUnsupported           = errors.New("receipt file type is not supported")
 	ErrReceiptTooLarge              = errors.New("receipt file is too large")
 	ErrReceiptEmpty                 = errors.New("receipt file is empty")
+	ErrListCategory                 = errors.New("category is not a known category")
+	ErrListKind                     = errors.New("kind must be expense, payment or conversion")
+	ErrListDateRange                = errors.New("date_from must be on or before date_to")
+	ErrListCursor                   = errors.New("cursor is invalid")
 )
 
 // PersonNotInGroupError names the payer or participant who is not a current
@@ -54,4 +61,24 @@ func (e *PersonNotInGroupError) Error() string {
 
 func (e *PersonNotInGroupError) Is(target error) bool {
 	return target == ErrPersonNotInGroup
+}
+
+// ListLimitError is a page size outside an edge's ListLimits.
+type ListLimitError struct {
+	Max int
+}
+
+func (e *ListLimitError) Error() string {
+	return "limit must be between 1 and " + strconv.Itoa(e.Max)
+}
+
+// ListDateError is a date filter that is not a YYYY-MM-DD date. It carries the
+// field and the value so an edge can quote the value it rejected.
+type ListDateError struct {
+	Field string
+	Value string
+}
+
+func (e *ListDateError) Error() string {
+	return e.Field + " must be a date in YYYY-MM-DD"
 }

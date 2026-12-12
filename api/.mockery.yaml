@@ -13,6 +13,10 @@ structname: '{{.InterfaceName}}Mock'
 template: testify
 template-schema: '{{.Template}}.schema.json'
 packages:
+  github.com/pl3lee/chipin/api/internal/app:
+    config: { all: true }
+  github.com/pl3lee/chipin/api/internal/api/server:
+    config: { all: true }
   github.com/pl3lee/chipin/api/internal/api:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/api/shared:

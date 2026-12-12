@@ -1,20 +1,19 @@
-import { useQueryClient } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { createContext, useContext, useEffect, useMemo } from "react"
 import type { SessionActions } from "./actions"
 import { createSessionActions } from "./actions"
+import { registerExpiredSessionHandler } from "./expiry"
+import { endSession } from "./lifecycle"
 import { hydrateSession } from "./store"
 
 const SessionActionsContext = createContext<SessionActions | null>(null)
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const queryClient = useQueryClient()
-  const actions = useMemo(
-    () => createSessionActions({ queryClient }),
-    [queryClient]
-  )
+  const actions = useMemo(() => createSessionActions(), [])
 
   useEffect(() => {
+    // Before the first request: the API's 401 path ends the session here.
+    registerExpiredSessionHandler(() => endSession("expired"))
     void hydrateSession()
   }, [])
 

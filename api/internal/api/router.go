@@ -38,7 +38,11 @@ import (
 )
 
 type Dependencies struct {
-	AuthService         sharedapi.AuthService
+	AuthService sharedapi.AuthService
+	// AppleSignIn is the server's one Sign in with Apple gateway: the web and
+	// app sign-in flows, the token revocation on account deletion, and the
+	// provider list all read it. Nil leaves Apple sign-in off.
+	AppleSignIn         authapi.AppleIdentityProvider
 	AccountService      meapi.AccountService
 	OAuthService        oauthapi.Service
 	PeopleService       peopleapi.Service
@@ -66,8 +70,8 @@ type Dependencies struct {
 
 func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	healthapi.RegisterRoutes(api)
-	serverapi.RegisterRoutes(api, cfg)
-	authapi.RegisterRoutesWithConfig(api, cfg, deps.AuthService, deps.ReviewSignInService, deps.SignInMethodService)
+	serverapi.RegisterRoutes(api, cfg, deps.AppleSignIn)
+	authapi.RegisterRoutesWithConfig(api, cfg, deps.AppleSignIn, deps.AuthService, deps.ReviewSignInService, deps.SignInMethodService)
 	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService)
 	oauthapi.RegisterRoutes(api, deps.AuthService, deps.OAuthService)
 	peopleapi.RegisterRoutes(api, deps.PeopleService, deps.AuthService)

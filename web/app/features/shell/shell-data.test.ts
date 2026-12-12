@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { GroupBody } from "~/generated/api/model"
 
-import { buildShellData, toShellGroups } from "./shell-data"
+import { buildShellData, toShellGroups, toShellMe } from "./shell-data"
 
 const group = (id: string, name: string): GroupBody => ({
   archived_at: null,
@@ -28,12 +28,16 @@ describe("buildShellData", () => {
   it("assembles the shell from the groups, me and unread count", () => {
     const shell = buildShellData({
       groups: [group("g1", "Lisbon trip"), group("g2", "Maple Street")],
-      me: {
-        defaultCurrency: "USD",
+      me: toShellMe({
+        avatar_url: "/people/me/avatar",
+        default_currency: "USD",
         email: "dev@chipin.local",
         id: "me",
+        is_deleted: false,
+        is_placeholder: false,
         name: "Dev User",
-      },
+        needs_onboarding: false,
+      }),
       unreadCount: 3,
     })
 

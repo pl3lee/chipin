@@ -247,7 +247,7 @@ func (h Handler) signInMethodSession(ctx context.Context, authorization string) 
 }
 
 func (h Handler) offeredProviders() []string {
-	return serverapi.AuthProviders(h.config)
+	return serverapi.AuthProviders(h.config, h.appleSignIn)
 }
 
 func (h Handler) connectableProvider(raw string) (domainidentity.Provider, error) {

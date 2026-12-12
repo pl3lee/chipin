@@ -7,7 +7,11 @@ REST and MCP with a token a person approved.
 
 ## Architecture
 
-- `cmd/api` wires configuration, observability, PostgreSQL, Redis, repositories, services, and HTTP routes.
+- `internal/app` is the one composition root: it builds the repositories, gateways, services, HTTP
+  handler and background workers over a PostgreSQL pool and Redis client, and the integration
+  harness builds the same handler with fakes through its `Options`.
+- `cmd/api` loads configuration, sets up observability and the PostgreSQL and Redis clients, then
+  serves what `internal/app` builds and runs its workers.
 - `cmd/openapi` writes `openapi/openapi.json` and `openapi/openapi.yaml`.
 - `internal/api` contains Huma/Chi route handlers and request/response mapping.
 - `internal/service` owns application behavior for auth and the OAuth authorization server.

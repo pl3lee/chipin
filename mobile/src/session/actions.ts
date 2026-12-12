@@ -1,4 +1,3 @@
-import type { QueryClient } from "@tanstack/react-query"
 import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
 import * as WebBrowser from "expo-web-browser"
@@ -9,7 +8,6 @@ import { defaultServerUrl, isReleaseBuild } from "@/lib/runtime-config"
 import type { ServerCheckSuccess } from "@/lib/server-check"
 import { checkServer, ServerCheckError } from "@/lib/server-check"
 import { parseServerAddress } from "@/lib/server-url"
-import { removePushDevice } from "@/notifications/push-devices"
 
 import type { Discovery } from "./api"
 import {
@@ -17,7 +15,6 @@ import {
   exchangeCodeForToken,
   fetchLocalBypassToken,
   requestAppleSession,
-  requestLogout,
   requestReviewSession,
   SIGNUP_CLOSED_MESSAGE,
 } from "./api"
@@ -27,19 +24,14 @@ import {
   browserSignInRedirectPath,
   browserSignInStartUrl,
 } from "./handoff"
+import { beginSession, endSession } from "./lifecycle"
 import { createNonce, createPkcePair, createState } from "./pkce"
 import {
   adoptServer,
-  adoptServerForSignIn,
-  bootstrapLocalSession,
-  clearServer,
-  clearToken,
   describeSessionError,
   getSession,
   keepPendingInvite,
   markNeedsSignIn,
-  markReady,
-  persistToken,
 } from "./store"
 
 const singleParam = (value: string | string[] | undefined): string | null => {
@@ -64,10 +56,6 @@ export type SessionActions = {
   signOut: () => Promise<void>
 }
 
-type ActionDependencies = {
-  queryClient: QueryClient
-}
-
 type PreparedTarget = {
   check: ServerCheckSuccess
   discovery: Discovery
@@ -82,28 +70,13 @@ const requireOrigin = (): string => {
   return origin
 }
 
-export const createSessionActions = ({
-  queryClient,
-}: ActionDependencies): SessionActions => {
+export const createSessionActions = (): SessionActions => {
   const signOut = async () => {
-    const { origin, token } = getSession()
-    await removePushDevice()
-    if (origin && token) {
-      await requestLogout(origin, token)
-    }
-    await clearToken()
-    markNeedsSignIn()
-    queryClient.clear()
+    await endSession("sign-out")
   }
 
   const changeServer = async () => {
-    const { origin, token } = getSession()
-    await removePushDevice()
-    if (origin && token) {
-      await requestLogout(origin, token)
-    }
-    await clearServer()
-    queryClient.clear()
+    await endSession("server-change")
   }
 
   const checkTargetServer = async (
@@ -136,12 +109,11 @@ export const createSessionActions = ({
 
     if (discovery.signIn === "local-bypass") {
       const token = await fetchLocalBypassToken(origin)
-      queryClient.clear()
-      await adoptServer(origin, server, token)
+      await beginSession(token, { discovery: server, origin })
       return
     }
 
-    await adoptServerForSignIn(origin, server)
+    await adoptServer(origin, server, null)
   }
 
   const connect = async (input: string) => {
@@ -163,8 +135,12 @@ export const createSessionActions = ({
   }
 
   const continueLocal = async () => {
-    queryClient.clear()
-    await bootstrapLocalSession(requireOrigin())
+    const origin = requireOrigin()
+    try {
+      await beginSession(await fetchLocalBypassToken(origin))
+    } catch (error) {
+      markNeedsSignIn({ message: describeSessionError(error) })
+    }
   }
 
   const retry = async () => {
@@ -174,11 +150,10 @@ export const createSessionActions = ({
       const discovery = await discoverServer(origin)
       if (discovery.signIn === "local-bypass") {
         const token = await fetchLocalBypassToken(origin)
-        queryClient.clear()
-        await adoptServer(origin, discovery, token)
+        await beginSession(token, { discovery, origin })
         return
       }
-      await adoptServerForSignIn(origin, discovery)
+      await adoptServer(origin, discovery, null)
     } catch (error) {
       markNeedsSignIn({ message: describeSessionError(error) })
     }
@@ -234,9 +209,7 @@ export const createSessionActions = ({
     }
 
     const token = await exchangeCodeForToken(origin, code, verifier)
-    queryClient.clear()
-    await persistToken(token)
-    markReady()
+    await beginSession(token)
   }
 
   const signInWithGoogle = async () => signInWithBrowser("google")
@@ -278,9 +251,7 @@ export const createSessionActions = ({
     }
 
     const token = await requestAppleSession(origin, request)
-    queryClient.clear()
-    await persistToken(token)
-    markReady()
+    await beginSession(token)
   }
 
   const signInWithApple = async () => {
@@ -295,9 +266,7 @@ export const createSessionActions = ({
   const signInWithReview = async (email: string, password: string) => {
     const origin = requireOrigin()
     const token = await requestReviewSession(origin, email, password)
-    queryClient.clear()
-    await persistToken(token)
-    markReady()
+    await beginSession(token)
   }
 
   return {

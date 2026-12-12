@@ -168,11 +168,7 @@ func TestListExpenses(t *testing.T) {
 	expectAuthenticated(authService, alex)
 	sample := sampleExpense()
 	cursor := domainexpense.Cursor{Date: sample.Date, CreatedAt: sample.CreatedAt, ID: sample.ID}
-	nextCursor, encodeErr := sharedapi.EncodeCursor(struct {
-		Date      string `json:"date"`
-		CreatedAt string `json:"created_at"`
-		ID        string `json:"id"`
-	}{Date: "2026-11-20", CreatedAt: "2026-11-20T10:00:00Z", ID: uid(1).String()})
+	nextCursor, encodeErr := domainexpense.EncodeListCursor(cursor)
 	require.NoError(t, encodeErr)
 	service.EXPECT().ListExpenses(mock.Anything, mock.MatchedBy(func(input expenseservice.ListExpensesInput) bool {
 		return input.Actor.ID == alex.ID &&
@@ -213,11 +209,11 @@ func TestListExpensesDefaultsLimitAndCursorRoundTrip(t *testing.T) {
 	})).Return(domainexpense.Page{Expenses: []domainexpense.Expense{}}, nil)
 
 	handler := newHandler(t, service, authService)
-	first, err := sharedapi.EncodeCursor(struct {
-		Date      string `json:"date"`
-		CreatedAt string `json:"created_at"`
-		ID        string `json:"id"`
-	}{Date: "2026-11-20", CreatedAt: "2026-11-20T10:00:00Z", ID: uid(1).String()})
+	first, err := domainexpense.EncodeListCursor(domainexpense.Cursor{
+		Date:      time.Date(2026, time.November, 20, 0, 0, 0, 0, time.UTC),
+		CreatedAt: time.Date(2026, time.November, 20, 10, 0, 0, 0, time.UTC),
+		ID:        uid(1),
+	})
 	require.NoError(t, err)
 
 	var body expensesapi.ListExpensesResponseBody
@@ -244,6 +240,7 @@ func TestListExpensesRejectsInvalidQuery(t *testing.T) {
 		{name: "category", path: "/v1/expenses?category=pizza", detail: "category is not a known category"},
 		{name: "kind", path: "/v1/expenses?kind=refund", detail: "kind must be expense, payment or conversion"},
 		{name: "date from", path: "/v1/expenses?date_from=20-11-2026", detail: "date_from must be a date in YYYY-MM-DD"},
+		{name: "date from after date to", path: "/v1/expenses?date_from=2026-12-01&date_to=2026-11-01", detail: "date_from must be on or before date_to"},
 		{name: "cursor", path: "/v1/expenses?cursor=not-a-cursor", detail: "cursor is invalid"},
 	}
 
