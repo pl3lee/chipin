@@ -1,5 +1,10 @@
 {
-  "include": ["src", "vitest.config.ts", "orval.config.ts"],
+  "include": [
+    "src",
+    "vitest.config.ts",
+    "orval.config.ts",
+    "orval-binary-transformer.ts"
+  ],
   "compilerOptions": {
     "lib": ["ES2022"],
     "target": "ES2022",

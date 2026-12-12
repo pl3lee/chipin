@@ -1,4 +1,4 @@
-import type { CreateGroupRequestBodyMembers } from "@chipin/core/generated/model"
+import type { CreateGroupRequestBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useNavigate } from "react-router"
@@ -117,7 +117,7 @@ export function CreateGroupDialog({
       return
     }
 
-    const memberInputs: NonNullable<CreateGroupRequestBodyMembers> = [
+    const memberInputs: NonNullable<CreateGroupRequestBody["members"]> = [
       ...members.map((member) => ({ person_id: member.personId })),
       ...newPeople.map((person) => ({
         name: person.name,

@@ -141,8 +141,8 @@ check_versions() {
 		fail "Go ${found#go} is older than $required_go from api/go.mod; run mise install to get the versions in mise.toml"
 	fi
 	found="$(node --version)"
-	if ! version_at_least "${found#v}" "22.13.0"; then
-		fail "Node ${found#v} is older than 22.13; run mise install to get the versions in mise.toml"
+	if ! version_at_least "${found#v}" "22.18.0"; then
+		fail "Node ${found#v} is older than 22.18; run mise install to get the versions in mise.toml"
 	fi
 	required_pnpm="$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' "$ROOT_DIR/package.json")"
 	[ -n "$required_pnpm" ] || fail "could not read the pnpm version from package.json"

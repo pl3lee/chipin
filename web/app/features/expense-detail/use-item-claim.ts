@@ -82,7 +82,11 @@ export function useItemClaim(expenseId: string): ItemClaim {
             })
       const saved = successData(response.data)
       if (saved) {
-        queryClient.setQueryData(queryKey, { ...response, data: saved })
+        queryClient.setQueryData<getV1ExpensesByExpenseIdResponse>(queryKey, {
+          data: saved,
+          headers: response.headers,
+          status: 200,
+        })
       }
       await queryClient.invalidateQueries()
     } catch (error) {

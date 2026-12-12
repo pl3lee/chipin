@@ -1,9 +1,12 @@
 import { defineConfig } from "orval"
 
+import { transformer } from "../packages/core/orval-binary-transformer"
+
 const config = {
   api: {
     input: {
       target: "../api/openapi/openapi.json",
+      override: { transformer },
     },
     output: {
       clean: false,
@@ -17,10 +20,6 @@ const config = {
         mutator: {
           path: "./src/api/mutator.ts",
           name: "customFetch",
-        },
-        query: {
-          useMutation: true,
-          useQuery: true,
         },
       },
     },
