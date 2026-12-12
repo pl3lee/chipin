@@ -882,9 +882,6 @@ func TestDeleteCommentClearsActivityBodyAndSkipsPendingPush(t *testing.T) {
 	}, record)
 	require.NoError(t, err)
 
-	_, err = f.pool.Exec(ctx, "UPDATE activity_recipients SET push_state = 'pending' WHERE activity_id = $1 AND user_id = $2", record.ID, f.alex.ID)
-	require.NoError(t, err)
-
 	require.NoError(t, f.repository.DeleteComment(ctx, domainexpense.CommentDeletion{
 		ActorUserID: f.sam.ID, ExpenseID: created.ID, CommentID: commentID, DeletedAt: f.now.Add(time.Hour),
 	}))

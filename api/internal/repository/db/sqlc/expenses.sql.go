@@ -12,22 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const clearCommentBodyFromActivity = `-- name: ClearCommentBodyFromActivity :exec
-UPDATE activities
-SET payload = payload - 'comment_body'
-WHERE kind = 'comment_added' AND expense_id = $1::uuid AND payload ->> 'comment_id' = $2::text
-`
-
-type ClearCommentBodyFromActivityParams struct {
-	ExpenseID pgtype.UUID `json:"expense_id"`
-	CommentID string      `json:"comment_id"`
-}
-
-func (q *Queries) ClearCommentBodyFromActivity(ctx context.Context, arg ClearCommentBodyFromActivityParams) error {
-	_, err := q.db.Exec(ctx, clearCommentBodyFromActivity, arg.ExpenseID, arg.CommentID)
-	return err
-}
-
 const confirmExpenseItemClaims = `-- name: ConfirmExpenseItemClaims :exec
 INSERT INTO expense_item_claim_confirmations (expense_id, user_id) VALUES ($1, $2)
 ON CONFLICT DO NOTHING
@@ -1602,26 +1586,6 @@ type SetExpenseRecurringScheduleParams struct {
 
 func (q *Queries) SetExpenseRecurringSchedule(ctx context.Context, arg SetExpenseRecurringScheduleParams) error {
 	_, err := q.db.Exec(ctx, setExpenseRecurringSchedule, arg.RecurringScheduleID, arg.ID)
-	return err
-}
-
-const skipPendingPushesForCommentActivity = `-- name: SkipPendingPushesForCommentActivity :exec
-UPDATE activity_recipients
-SET push_state = 'skipped'
-WHERE push_state = 'pending'
-  AND activity_id IN (
-    SELECT a.id FROM activities a
-    WHERE a.kind = 'comment_added' AND a.expense_id = $1::uuid AND a.payload ->> 'comment_id' = $2::text
-  )
-`
-
-type SkipPendingPushesForCommentActivityParams struct {
-	ExpenseID pgtype.UUID `json:"expense_id"`
-	CommentID string      `json:"comment_id"`
-}
-
-func (q *Queries) SkipPendingPushesForCommentActivity(ctx context.Context, arg SkipPendingPushesForCommentActivityParams) error {
-	_, err := q.db.Exec(ctx, skipPendingPushesForCommentActivity, arg.ExpenseID, arg.CommentID)
 	return err
 }
 

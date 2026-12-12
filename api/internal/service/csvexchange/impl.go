@@ -627,18 +627,26 @@ func sortedPeople(people []domainuser.User) []domainuser.User {
 }
 
 func peopleNames(people []domainuser.User) []string {
+	reserved := make(map[string]struct{}, len(people))
+	for _, person := range people {
+		reserved[splitwisecsv.PersonColumnKey(person.Name)] = struct{}{}
+	}
 	names := make([]string, 0, len(people))
 	used := make(map[string]struct{}, len(people))
 	for _, person := range people {
-		name := person.Name
-		candidate := name
-		for suffix := 2; ; suffix++ {
-			if _, taken := used[strings.TrimSpace(candidate)]; !taken {
-				break
+		candidate := person.Name
+		if _, taken := used[splitwisecsv.PersonColumnKey(candidate)]; taken {
+			for suffix := 2; ; suffix++ {
+				candidate = fmt.Sprintf("%s (%d)", person.Name, suffix)
+				key := splitwisecsv.PersonColumnKey(candidate)
+				if _, inReserved := reserved[key]; !inReserved {
+					if _, inUsed := used[key]; !inUsed {
+						break
+					}
+				}
 			}
-			candidate = fmt.Sprintf("%s (%d)", name, suffix)
 		}
-		used[strings.TrimSpace(candidate)] = struct{}{}
+		used[splitwisecsv.PersonColumnKey(candidate)] = struct{}{}
 		names = append(names, candidate)
 	}
 

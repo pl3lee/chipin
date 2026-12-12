@@ -302,7 +302,7 @@ common case and nothing else until asked.
    inside the field's right edge only when the text is an expression. Under it is the **rate hint**:
    "≈ CA$108.40 at today's rate", muted, the amount in mono. Its target currency is the group's
    default currency for a group expense and my default currency otherwise; for a group whose
-   currency the editor does not have (an archived group), no hint shows. It shows only when the
+   currency the editor does not have, no hint shows. It shows only when the
    expense currency differs from the target, the amount evaluates to more than zero, the expense is
    not itemized, and today's rate is known; while the rates load or when they fail, nothing shows
    and nothing blocks saving. The rate is the target's quote in `GET /v1/fx/rates?base=<expense

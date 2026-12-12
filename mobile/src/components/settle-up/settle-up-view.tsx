@@ -316,7 +316,7 @@ function SettleUpForm({
   const meQuery = useGetV1Me({ query: { subscribed } })
   const friendsQuery = useGetV1Friends({ query: { subscribed } })
   const groupsQuery = useGetV1Groups(
-    { include_archived: false },
+    { include_archived: true },
     { query: { subscribed } }
   )
   const suggestionsQuery = useGetV1SettleUp(

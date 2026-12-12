@@ -315,13 +315,15 @@ func TestCommentActivityMigrationBackfillsIDAndClearsDeletedBodies(t *testing.T)
 
 	admin, err := pgx.Connect(ctx, serverDSN(""))
 	require.NoError(t, err)
-	defer func() { require.NoError(t, admin.Close(ctx)) }()
 
 	database := "migration_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	_, err = admin.Exec(ctx, "CREATE DATABASE "+database)
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+database+" WITH (FORCE)")
+		if _, dropErr := admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+database+" WITH (FORCE)"); dropErr != nil {
+			t.Errorf("drop migration database: %v", dropErr)
+		}
+		require.NoError(t, admin.Close(context.Background()))
 	})
 
 	conn, err := pgx.Connect(ctx, serverDSN(database))
@@ -329,6 +331,7 @@ func TestCommentActivityMigrationBackfillsIDAndClearsDeletedBodies(t *testing.T)
 	defer func() { require.NoError(t, conn.Close(ctx)) }()
 
 	applyMigration(t, conn, "00001_init.sql")
+	applyMigration(t, conn, "00012_push_notifications.sql")
 
 	userID := uuid.New()
 	expenseID := uuid.New()
@@ -347,6 +350,11 @@ func TestCommentActivityMigrationBackfillsIDAndClearsDeletedBodies(t *testing.T)
 	_, err = conn.Exec(ctx, `INSERT INTO activities (id, actor_user_id, kind, expense_id, payload, created_at) VALUES ($1, $2, 'comment_added', $3, jsonb_build_object('comment_body', 'kept'), '2026-11-20T10:00:00Z'), ($4, $2, 'comment_added', $3, jsonb_build_object('comment_body', 'secret'), '2026-11-20T11:00:00Z')`, liveActivity, userID, expenseID, deletedActivity)
 	require.NoError(t, err)
 
+	for _, activityID := range []uuid.UUID{liveActivity, deletedActivity} {
+		_, err = conn.Exec(ctx, "INSERT INTO activity_recipients (activity_id, user_id, push_state) VALUES ($1, $2, 'pending')", activityID, userID)
+		require.NoError(t, err)
+	}
+
 	applyMigration(t, conn, "00014_comment_activity_ids.sql")
 
 	require.Equal(t, map[string]string{
@@ -356,4 +364,17 @@ func TestCommentActivityMigrationBackfillsIDAndClearsDeletedBodies(t *testing.T)
 	require.Equal(t, map[string]string{
 		"comment_id": deletedComment.String(),
 	}, payloadOf(t, conn, deletedActivity))
+
+	pushStates := make(map[uuid.UUID]string)
+	rows, err := conn.Query(ctx, "SELECT activity_id, push_state FROM activity_recipients")
+	require.NoError(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var activityID uuid.UUID
+		var state string
+		require.NoError(t, rows.Scan(&activityID, &state))
+		pushStates[activityID] = state
+	}
+	require.NoError(t, rows.Err())
+	require.Equal(t, map[uuid.UUID]string{liveActivity: "pending", deletedActivity: "skipped"}, pushStates)
 }

@@ -84,7 +84,9 @@ balance with them as described above, and an expense they are already on can sti
 survivors as long as they are not added to a different one. A recurring schedule whose template names
 a deleted person is stopped on its next run instead of charging them again (the same rule that
 stops it when someone left the group). Every surface shows them as "Deleted user" (web, mobile, MCP,
-CSV export), and `Person.is_deleted` is true so a client can hide actions that need a live person.
+CSV export, which writes deleted people as "Deleted user" and adds a numbered suffix when two
+people would share a column name), and `Person.is_deleted` is true so a client can hide actions
+that need a live person.
 
 ## Split math (`internal/domain/split`)
 

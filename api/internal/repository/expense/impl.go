@@ -654,16 +654,7 @@ func (r *ExpenseRepositoryImpl) DeleteComment(ctx context.Context, input domaine
 		if deleted == 0 {
 			return domainexpense.ErrCommentNotFound
 		}
-		if err := queries.ClearCommentBodyFromActivity(ctx, sqlc.ClearCommentBodyFromActivityParams{
-			ExpenseID: pgtypeUUID(input.ExpenseID),
-			CommentID: input.CommentID.String(),
-		}); err != nil {
-			return err
-		}
-		if err := queries.SkipPendingPushesForCommentActivity(ctx, sqlc.SkipPendingPushesForCommentActivityParams{
-			ExpenseID: pgtypeUUID(input.ExpenseID),
-			CommentID: input.CommentID.String(),
-		}); err != nil {
+		if err := r.activities.RedactCommentTx(ctx, queries, input.ExpenseID, input.CommentID); err != nil {
 			return err
 		}
 

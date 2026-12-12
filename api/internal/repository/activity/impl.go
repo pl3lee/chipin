@@ -3,6 +3,7 @@ package activity
 import (
 	"context"
 	"fmt"
+	"github.com/google/uuid"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
@@ -86,4 +87,13 @@ func (r *ActivityRepositoryImpl) RecordTx(ctx context.Context, queries *sqlc.Que
 	}
 
 	return toDomainActivity(row)
+}
+
+// RedactCommentTx removes a deleted comment's text from its activity and
+// skips that activity's pending push rows, inside the caller's transaction.
+func (r *ActivityRepositoryImpl) RedactCommentTx(ctx context.Context, queries *sqlc.Queries, expenseID, commentID uuid.UUID) error {
+	return queries.RedactCommentActivity(ctx, sqlc.RedactCommentActivityParams{
+		ExpenseID: pgtypeUUID(expenseID),
+		CommentID: commentID.String(),
+	})
 }

@@ -40,22 +40,6 @@ func Write(w io.Writer, people []string, rows []Row) error {
 	return writer.Error()
 }
 
-func validatePersonColumns(people []string) error {
-	seen := make(map[string]struct{}, len(people))
-	for i, field := range people {
-		name := strings.TrimSpace(field)
-		if name == "" {
-			return fmt.Errorf("person column %d is empty: %w", i+1, ErrInvalidHeader)
-		}
-		if _, ok := seen[name]; ok {
-			return fmt.Errorf("person column %q appears twice: %w", name, ErrInvalidHeader)
-		}
-		seen[name] = struct{}{}
-	}
-
-	return nil
-}
-
 func (r Row) valid(peopleCount int) error {
 	if len(r.Nets) != peopleCount {
 		return fmt.Errorf("%d nets for %d person columns: %w", len(r.Nets), peopleCount, ErrInvalidRow)

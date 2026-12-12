@@ -107,7 +107,7 @@ export function SettleUpDialog({
   const meQuery = useGetV1Me({ query: { enabled: open } })
   const friendsQuery = useGetV1Friends({ query: { enabled: open } })
   const groupsQuery = useGetV1Groups(
-    { include_archived: false },
+    { include_archived: true },
     { query: { enabled: open } }
   )
   const editing = options.payment ?? null

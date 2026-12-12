@@ -7,6 +7,7 @@ import {
   editorTotalMinor,
   expenseEditorReducer,
   groupDefaultSplit,
+  groupSuggestions,
   hasUnclaimedLines,
   initialState,
   itemTotalMinor,
@@ -15,7 +16,6 @@ import {
   offsetDateISO,
   payerNames,
   payerRemainingMinor,
-  pickerGroups,
   remainingToAssign,
   splitValuePlaceholder,
   stateFromExpense,
@@ -1198,20 +1198,24 @@ describe("payerNames", () => {
   })
 })
 
-describe("pickerGroups", () => {
+describe("groupSuggestions", () => {
   const groups = [
-    { archivedAt: null, id: "active" },
+    { archivedAt: null, id: "active-a" },
     { archivedAt: "2026-12-01T00:00:00Z", id: "archived" },
     { archivedAt: "2026-12-02T00:00:00Z", id: "other-archived" },
+    { archivedAt: null, id: "active-b" },
   ]
 
-  it("keeps active groups and the selected archived group, dropping other archived groups", () => {
-    expect(pickerGroups(groups, "archived").map((group) => group.id)).toEqual([
-      "active",
-      "archived",
-    ])
-    expect(pickerGroups(groups, null).map((group) => group.id)).toEqual([
-      "active",
+  it("suggests active groups other than the selected one", () => {
+    expect(
+      groupSuggestions(groups, "archived").map((group) => group.id)
+    ).toEqual(["active-a", "active-b"])
+    expect(
+      groupSuggestions(groups, "active-a").map((group) => group.id)
+    ).toEqual(["active-b"])
+    expect(groupSuggestions(groups, null).map((group) => group.id)).toEqual([
+      "active-a",
+      "active-b",
     ])
   })
 })

@@ -1,5 +1,4 @@
 import {
-  type ActivityTarget,
   activityEffect,
   activityTarget,
   describeActivity,
@@ -31,18 +30,9 @@ import type { AppShellContext } from "~/routes/app-layout"
 import {
   activityTimeLabel,
   groupActivitiesByDay,
+  targetPath,
   unreadActivityIds,
 } from "./activity"
-
-const targetPath = (target: ActivityTarget): string => {
-  if (target.kind === "group") {
-    return `/app/groups/${target.id}`
-  }
-  if (target.kind === "friend") {
-    return `/app/friends/${target.id}`
-  }
-  return `?expense=${target.id}`
-}
 
 function ActorAvatar({ activity }: { activity: ActivityBody }) {
   if (!activity.actor) {
