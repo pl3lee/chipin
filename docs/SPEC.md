@@ -504,6 +504,8 @@ date, notes, split_method, extras_minor, payers: [{ person: Person, paid_minor }
 shares: [{ person: Person, owed_minor, value }], items: [{ id, name, amount_minor, person_ids }],
 repeat, recurring_schedule_id, receipt_url, comment_count, my_effect_minor, conversion_id,
 rates_date, converted, created_by: Person, updated_by: Person, created_at, updated_at, deleted_at }`.
+`recurring_schedule_id` is the expense's own schedule while `repeat` is not `none`; otherwise the
+schedule that generated it, if any. Stop a schedule only when `repeat` is not `none`.
 `my_effect_minor` = my paid − my owed (positive: I lent; negative: I borrowed; 0: not involved).
 
 `converted` = `{ currency, total_minor, my_share_minor, my_effect_minor, rates_date }`: the total,
@@ -528,7 +530,10 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   collapses to. `q` matches description and notes (ILIKE).
 - `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
 - `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (changing `repeat` updates or
-  stops the schedule), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore`.
+  stops the schedule; turning repeat on, or changing the date or frequency of a repeating
+  expense, continues at the first occurrence after the latest copy that is on or after today;
+  missed periods are not backfilled. Creating an expense with a past date and repeat on does
+  backfill), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore`.
   Restoring a recurring expense resumes its schedule from the first occurrence on or after
   the restore day, without the missed ones.
 - `POST /v1/expenses/preview?expense_id=<uuid>` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the

@@ -1,5 +1,5 @@
+import type { Expense, Item } from "@chipin/core/generated/model"
 import { midSentenceName } from "@chipin/core/person"
-import type { Expense, Item } from "~/generated/api/model"
 import { pluralize } from "~/lib/plural"
 
 const itemsOf = (expense: Expense): Item[] => expense.items ?? []

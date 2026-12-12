@@ -657,15 +657,20 @@ func TestUpdateGeneratedInstanceKeepsParentScheduleProvenance(t *testing.T) {
 	updated, err := f.repository.UpdateExpense(ctx, madeRecurring, f.createActivity(t, domainactivity.KindExpenseUpdated, madeRecurring, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, domainexpense.RepeatWeekly, updated.Repeat)
-	require.Equal(t, scheduleID, updated.RecurringScheduleID)
-
-	var linked uuid.UUID
-	require.NoError(t, f.pool.QueryRow(ctx, "SELECT recurring_schedule_id FROM expenses WHERE id = $1", instance.ID).Scan(&linked))
-	require.Equal(t, scheduleID, linked)
 
 	ownSchedule, err := f.queries.GetActiveRecurringScheduleByTemplate(ctx, pgtypeUUID(instance.ID))
 	require.NoError(t, err)
 	require.Equal(t, string(domainexpense.RepeatWeekly), ownSchedule.Frequency)
+	require.Equal(t, ownSchedule.ID, pgtypeUUID(updated.RecurringScheduleID))
+	require.NotEqual(t, scheduleID, updated.RecurringScheduleID)
+
+	read, err := f.repository.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: instance.ID})
+	require.NoError(t, err)
+	require.Equal(t, ownSchedule.ID, pgtypeUUID(read.RecurringScheduleID))
+
+	var linked uuid.UUID
+	require.NoError(t, f.pool.QueryRow(ctx, "SELECT recurring_schedule_id FROM expenses WHERE id = $1", instance.ID).Scan(&linked))
+	require.Equal(t, scheduleID, linked)
 
 	movedParent := parent
 	movedParent.Date = time.Date(2026, time.December, 5, 0, 0, 0, 0, time.UTC)
@@ -674,6 +679,74 @@ func TestUpdateGeneratedInstanceKeepsParentScheduleProvenance(t *testing.T) {
 	_, err = f.repository.UpdateExpense(ctx, movedParent, f.createActivity(t, domainactivity.KindExpenseUpdated, movedParent, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, time.Date(2027, time.February, 5, 0, 0, 0, 0, time.UTC), readNextDate(t, f.pool, pgtypeUUID(scheduleID)))
+}
+
+func TestReenabledTemplateScheduleSkipsCopiedPeriodsAndMissedPeriods(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	templateDate := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	input := f.groupExpense(t, templateDate, 8420, f.alex)
+	input.Repeat = domainexpense.RepeatMonthly
+	oldSchedule := &domainexpense.ScheduleInput{
+		ID:                mustV7(t),
+		TemplateExpenseID: input.ID,
+		Frequency:         domainexpense.RepeatMonthly,
+		NextDate:          time.Date(2026, time.February, 1, 0, 0, 0, 0, time.UTC),
+		CreatedByUserID:   f.alex.ID,
+		CreatedAt:         templateDate,
+	}
+	created, err := f.repository.CreateExpense(ctx, input, oldSchedule, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	for _, copyDate := range []time.Time{
+		time.Date(2026, time.February, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC),
+	} {
+		_, err := f.repository.CreateInstanceTx(ctx, f.queries, domainexpense.Instance{
+			ID:                  mustV7(t),
+			TemplateExpenseID:   created.ID,
+			RecurringScheduleID: oldSchedule.ID,
+			ActorUserID:         f.alex.ID,
+			Date:                copyDate,
+			CreatedAt:           copyDate,
+		})
+		require.NoError(t, err)
+	}
+
+	stopped := created
+	stopped.Repeat = domainexpense.RepeatNone
+	stopped.UpdatedAt = time.Date(2026, time.March, 5, 10, 0, 0, 0, time.UTC)
+	_, err = f.repository.UpdateExpense(ctx, stopped, f.createActivity(t, domainactivity.KindExpenseUpdated, stopped, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.True(t, readStoppedAt(t, f.pool, pgtypeUUID(oldSchedule.ID)).Valid)
+
+	reenabled := created
+	reenabled.Repeat = domainexpense.RepeatMonthly
+	reenabled.UpdatedAt = time.Date(2026, time.February, 15, 10, 0, 0, 0, time.UTC)
+	updated, err := f.repository.UpdateExpense(ctx, reenabled, f.createActivity(t, domainactivity.KindExpenseUpdated, reenabled, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatMonthly, updated.Repeat)
+	require.NotEqual(t, uuid.Nil, updated.RecurringScheduleID)
+	require.NotEqual(t, oldSchedule.ID, updated.RecurringScheduleID)
+
+	nextDate := readNextDate(t, f.pool, pgtypeUUID(updated.RecurringScheduleID))
+	require.False(t, nextDate.Before(time.Date(2026, time.February, 15, 0, 0, 0, 0, time.UTC)), "next_date %s must be on or after the update day", nextDate)
+	require.Equal(t, time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC), nextDate)
+
+	var linked uuid.UUID
+	require.NoError(t, f.pool.QueryRow(ctx, "SELECT recurring_schedule_id FROM expenses WHERE id = $1", created.ID).Scan(&linked))
+	require.Equal(t, oldSchedule.ID, linked)
+
+	weekly := updated
+	weekly.Repeat = domainexpense.RepeatWeekly
+	weekly.UpdatedAt = time.Date(2026, time.February, 15, 12, 0, 0, 0, time.UTC)
+	changed, err := f.repository.UpdateExpense(ctx, weekly, f.createActivity(t, domainactivity.KindExpenseUpdated, weekly, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatWeekly, changed.Repeat)
+	require.Equal(t, updated.RecurringScheduleID, changed.RecurringScheduleID)
+	require.Equal(t, time.Date(2026, time.March, 12, 0, 0, 0, 0, time.UTC), readNextDate(t, f.pool, pgtypeUUID(updated.RecurringScheduleID)))
 }
 
 func TestRestoreOnDueDayKeepsDueOccurrence(t *testing.T) {

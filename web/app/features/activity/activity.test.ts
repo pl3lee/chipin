@@ -1,6 +1,5 @@
+import type { ActivityBody, Person } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
-
-import type { ActivityBody, Person } from "~/generated/api/model"
 
 import {
   activityDayKey,

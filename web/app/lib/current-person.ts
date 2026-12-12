@@ -1,10 +1,12 @@
+import type {
+  MeResponseBody,
+  UpdateMeRequestBody,
+} from "@chipin/core/generated/model"
 import type { QueryClient } from "@tanstack/react-query"
 import { useQueryClient } from "@tanstack/react-query"
 import { useCallback } from "react"
 import { useRevalidator } from "react-router"
-
 import { getGetV1MeQueryKey, patchV1Me } from "~/generated/api/client"
-import type { MeResponseBody, UpdateMeRequestBody } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 
 export type CurrentPerson = MeResponseBody

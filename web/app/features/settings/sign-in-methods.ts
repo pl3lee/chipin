@@ -1,5 +1,5 @@
+import type { SignInMethodBody } from "@chipin/core/generated/model"
 import { errorMessage } from "~/features/shell/error-message"
-import type { SignInMethodBody } from "~/generated/api/model"
 import { isErrorModel } from "~/lib/api-response"
 import { ApiError } from "~/lib/orval-fetch"
 

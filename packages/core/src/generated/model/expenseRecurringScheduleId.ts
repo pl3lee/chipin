@@ -5,4 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * The expense's own schedule while repeat is not none; otherwise the schedule that generated it, if any. Stop a schedule only when repeat is not none.
+ */
 export type ExpenseRecurringScheduleId = string | null;

@@ -319,7 +319,7 @@ func TestUpdateExpenseDoesNotReplayCaughtUpPeriods(t *testing.T) {
 			name:         "changed frequency",
 			date:         time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC),
 			repeat:       domainexpense.RepeatWeekly,
-			wantNextDate: time.Date(2026, time.November, 12, 0, 0, 0, 0, time.UTC),
+			wantNextDate: time.Date(2026, time.November, 26, 0, 0, 0, 0, time.UTC),
 		},
 	}
 

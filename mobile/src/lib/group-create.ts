@@ -1,7 +1,7 @@
 import type {
   DefaultWeightBody,
   MemberRequestBody,
-} from "../generated/api/model"
+} from "@chipin/core/generated/model"
 
 export type DraftMember =
   | { key: string; type: "me" }

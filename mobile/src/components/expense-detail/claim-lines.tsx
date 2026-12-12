@@ -1,3 +1,4 @@
+import type { Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -8,7 +9,6 @@ import { BottomSheetModal } from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
-import type { Expense, Item } from "@/generated/api/model"
 import {
   type ClaimablePerson,
   myShareLine,

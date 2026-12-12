@@ -1,8 +1,8 @@
+import type { Expense } from "@chipin/core/generated/model"
 import { midSentenceName } from "@chipin/core/person"
 import { View } from "react-native"
 import { Divider } from "@/components/divider"
 import { AppText } from "@/components/text"
-import type { Expense } from "@/generated/api/model"
 
 import { PlainMoney } from "./plain-money"
 import { DetailSection } from "./section"

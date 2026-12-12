@@ -1,6 +1,5 @@
+import type { Expense, Payer, Share } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
-
-import type { Expense, Payer, Share } from "~/generated/api/model"
 
 import { expenseEffect } from "./expense-effect"
 

@@ -1,5 +1,5 @@
+import type { SignInMethodBody } from "@chipin/core/generated/model"
 import { ApiError } from "@/api/api-error"
-import type { SignInMethodBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 
 export const CONNECT_CODE_PARAM = "connect_code"

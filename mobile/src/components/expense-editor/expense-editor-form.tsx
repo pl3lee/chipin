@@ -1,4 +1,5 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
+import { guessCategory } from "@chipin/core/category-guess"
 import { todayISO } from "@chipin/core/date"
 import {
   buildExpenseInput,
@@ -14,6 +15,7 @@ import {
   REPEAT_OPTIONS,
   validateExpenseEditor,
 } from "@chipin/core/expense-editor"
+import type { PreviewShareBody } from "@chipin/core/generated/model"
 import { fromMinor } from "@chipin/core/money"
 import {
   displayName,
@@ -51,9 +53,7 @@ import {
   usePostV1Friends,
   usePutV1ExpensesByExpenseId,
 } from "@/generated/api/client"
-import type { PreviewShareBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
-import { guessCategory } from "@/lib/category-guess"
 import { describeError } from "@/lib/errors"
 import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"

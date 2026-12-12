@@ -1,6 +1,5 @@
+import type { ImportPreviewBody } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
-
-import type { ImportPreviewBody } from "@/generated/api/model"
 
 import {
   CREATE_PLACEHOLDER,

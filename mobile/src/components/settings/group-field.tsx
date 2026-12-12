@@ -1,9 +1,8 @@
+import type { GroupBody } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
-
 import { AppText } from "@/components/text"
-import type { GroupBody } from "@/generated/api/model"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 

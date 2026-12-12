@@ -1,4 +1,4 @@
-import type { SignupResponseBody } from "~/generated/api/model"
+import type { SignupResponseBody } from "@chipin/core/generated/model"
 import { env } from "~/lib/env.server"
 import { type AuthProvider, readServerInfo } from "~/lib/server-info.server"
 

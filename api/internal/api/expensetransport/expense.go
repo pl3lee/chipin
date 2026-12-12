@@ -62,7 +62,7 @@ type Expense struct {
 	Shares                     []Share                `json:"shares"`
 	Items                      []Item                 `json:"items"`
 	Repeat                     string                 `json:"repeat"`
-	RecurringScheduleID        *string                `json:"recurring_schedule_id"`
+	RecurringScheduleID        *string                `json:"recurring_schedule_id" doc:"The expense's own schedule while repeat is not none; otherwise the schedule that generated it, if any. Stop a schedule only when repeat is not none."`
 	ConversionID               *string                `json:"conversion_id"`
 	RatesDate                  *string                `json:"rates_date"`
 	Converted                  *ConvertedExpense      `json:"converted,omitempty"`

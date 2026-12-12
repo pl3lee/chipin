@@ -115,7 +115,7 @@ import type {
   UpdateMeRequestBody,
   UpdatePersonRequestBody,
   UpdatePreferencesRequestBody
-} from './model';
+} from '../../../../packages/core/src/generated/model';
 
 import { customFetch } from '../../api/mutator';
 import type { ErrorType , BodyType } from '../../api/mutator';

@@ -323,6 +323,34 @@ func TestGetPersonAndListPersons(t *testing.T) {
 	require.Empty(t, empty)
 }
 
+func TestListExpenseRecordsPrefersOwnActiveSchedule(t *testing.T) {
+	t.Parallel()
+
+	repo, pool := newTestRepository(t)
+	ctx := context.Background()
+	oldStoppedID := uuid.MustParse("0195df03-b401-7000-8000-000000040002")
+	_, err := pool.Exec(ctx,
+		"INSERT INTO recurring_schedules (id, template_expense_id, frequency, next_date, created_by_user_id, created_at, stopped_at) VALUES ($1, $2, 'monthly', $3, $4, $5, $5)",
+		oldStoppedID, lisbonExpID, time.Date(2026, 11, 11, 0, 0, 0, 0, time.UTC), meID, createdAt)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, "UPDATE expenses SET recurring_schedule_id = $1 WHERE id = $2", oldStoppedID, lisbonExpID)
+	require.NoError(t, err)
+
+	records, err := repo.ListExpenseRecords(ctx, []uuid.UUID{lisbonExpID})
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	require.Equal(t, domainexpense.RepeatWeekly, records[0].Repeat)
+	require.Equal(t, scheduleID, records[0].RecurringScheduleID)
+
+	_, err = pool.Exec(ctx, "UPDATE expenses SET recurring_schedule_id = $1 WHERE id = $2", scheduleID, flatExpID)
+	require.NoError(t, err)
+	records, err = repo.ListExpenseRecords(ctx, []uuid.UUID{flatExpID})
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	require.Equal(t, domainexpense.RepeatNone, records[0].Repeat)
+	require.Equal(t, scheduleID, records[0].RecurringScheduleID)
+}
+
 func TestListExpenseRecords(t *testing.T) {
 	t.Parallel()
 

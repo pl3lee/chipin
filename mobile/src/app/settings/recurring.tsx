@@ -1,8 +1,8 @@
+import type { ScheduleBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert } from "react-native"
-
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
@@ -15,7 +15,6 @@ import {
   useDeleteV1RecurringByScheduleId,
   useGetV1Recurring,
 } from "@/generated/api/client"
-import type { ScheduleBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { scheduleTitle } from "@/lib/settings-recurring"

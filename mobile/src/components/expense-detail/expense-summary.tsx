@@ -1,10 +1,9 @@
+import type { Expense } from "@chipin/core/generated/model"
 import { View } from "react-native"
-
 import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import type { Expense } from "@/generated/api/model"
 import { convertedExpenseLine } from "@/lib/conversion"
 import { addedByLine, expenseSubtitle } from "@/lib/expense-detail"
 import { expenseEffect } from "@/lib/expense-effect"

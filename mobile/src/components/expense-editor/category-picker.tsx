@@ -1,10 +1,9 @@
+import type { CategoryBody } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
 import { useMemo, useState } from "react"
 import { Pressable, ScrollView, View } from "react-native"
-
 import { CategoryIcon } from "@/components/category-icon"
 import { AppText } from "@/components/text"
-import type { CategoryBody } from "@/generated/api/model"
 import { useTheme } from "@/theme/use-theme"
 
 import { EditorSheet, SheetRow, SheetSearch } from "./sheet"

@@ -1,3 +1,4 @@
+import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -8,7 +9,6 @@ import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { ActivityIndicator, FlatList, Share, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-
 import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
@@ -43,7 +43,6 @@ import {
   usePostV1GroupsByGroupIdArchive,
   usePostV1GroupsByGroupIdUnarchive,
 } from "@/generated/api/client"
-import type { ListExpensesResponseBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError, isNotFoundError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"

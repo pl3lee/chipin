@@ -1,4 +1,8 @@
 import { todayISO } from "@chipin/core/date"
+import type {
+  ImportPreviewBody,
+  ImportResponseBody,
+} from "@chipin/core/generated/model"
 import * as DocumentPicker from "expo-document-picker"
 import { File, Paths, UploadType } from "expo-file-system"
 import * as Sharing from "expo-sharing"
@@ -8,10 +12,6 @@ import {
   getPostV1GroupsByGroupIdImportPreviewUrl,
   getPostV1GroupsByGroupIdImportUrl,
 } from "@/generated/api/client"
-import type {
-  ImportPreviewBody,
-  ImportResponseBody,
-} from "@/generated/api/model"
 import { csvFileName, type ImportColumnMapping } from "@/lib/settings-import"
 import { getSessionOrigin, getSessionToken } from "@/session/store"
 

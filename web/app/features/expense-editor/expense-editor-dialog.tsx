@@ -1,4 +1,5 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
+import { guessCategory } from "@chipin/core/category-guess"
 import { todayISO } from "@chipin/core/date"
 import {
   buildExpenseInput,
@@ -15,6 +16,10 @@ import {
   REPEAT_OPTIONS,
   type RepeatOption,
 } from "@chipin/core/expense-editor"
+import type {
+  Input as ExpenseInput,
+  PreviewShareBody,
+} from "@chipin/core/generated/model"
 import { fromMinor } from "@chipin/core/money"
 import {
   displayName,
@@ -45,16 +50,11 @@ import {
   usePostV1ExpensesPreview,
   usePostV1Friends,
 } from "~/generated/api/client"
-import type {
-  Input as ExpenseInput,
-  PreviewShareBody,
-} from "~/generated/api/model"
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { cn } from "~/lib/utils"
 import { AmountField } from "./amount-field"
-import { guessCategory } from "./category-guess"
 import {
   CategoryPicker,
   type EditorCategory,

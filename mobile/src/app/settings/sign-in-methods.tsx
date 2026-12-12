@@ -1,3 +1,4 @@
+import type { SignInMethodBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
@@ -5,7 +6,6 @@ import { useRouter } from "expo-router"
 import * as WebBrowser from "expo-web-browser"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Alert, Platform } from "react-native"
-
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -24,7 +24,6 @@ import {
   usePostV1MeSignInMethodsByProviderConnect,
   usePostV1MeSignInMethodsConnectFinish,
 } from "@/generated/api/client"
-import type { SignInMethodBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import {

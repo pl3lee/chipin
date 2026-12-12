@@ -1,12 +1,11 @@
+import type { GroupBody } from "@chipin/core/generated/model"
 import { useState } from "react"
 import { View } from "react-native"
-
 import { Button, ButtonSkeleton } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextFieldSkeleton } from "@/components/text-field"
-import type { GroupBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 
 import { ALL_GROUPS, GroupField } from "./group-field"

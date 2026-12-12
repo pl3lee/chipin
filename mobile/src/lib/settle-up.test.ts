@@ -1,6 +1,5 @@
+import type { Person } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
-
-import type { Person } from "@/generated/api/model"
 
 import {
   offsetDateISO,

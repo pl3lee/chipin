@@ -1,7 +1,7 @@
 import type {
   AuthorizationRequestResponseBody,
   OAuthClientBody,
-} from "~/generated/api/model"
+} from "@chipin/core/generated/model"
 import { fetchApi } from "~/lib/api.server"
 
 export type AgentRequest = {

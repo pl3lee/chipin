@@ -1,8 +1,7 @@
+import type { Expense } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
 import { Pressable, View } from "react-native"
-
 import { AppText } from "@/components/text"
-import type { Expense } from "@/generated/api/model"
 import { formatDetailDate, repeatLabel } from "@/lib/expense-detail"
 import { useTheme } from "@/theme/use-theme"
 

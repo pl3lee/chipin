@@ -1,4 +1,5 @@
 import { todayISO } from "@chipin/core/date"
+import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
 import {
   type InfiniteData,
   keepPreviousData,
@@ -27,7 +28,6 @@ import {
   useGetV1Groups,
   useGetV1Me,
 } from "@/generated/api/client"
-import type { ListExpensesResponseBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import {

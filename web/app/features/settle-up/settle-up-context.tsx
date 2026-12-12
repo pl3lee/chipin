@@ -1,3 +1,4 @@
+import type { Expense } from "@chipin/core/generated/model"
 import {
   createContext,
   type ReactNode,
@@ -6,8 +7,6 @@ import {
   useMemo,
   useState,
 } from "react"
-
-import type { Expense } from "~/generated/api/model"
 
 import { SettleUpDialog } from "./settle-up-dialog"
 

@@ -1,6 +1,5 @@
+import type { Expense } from "@chipin/core/generated/model"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-
-import type { Expense } from "@/generated/api/model"
 
 import {
   EMPTY_EXPENSE_SEARCH_FILTERS,

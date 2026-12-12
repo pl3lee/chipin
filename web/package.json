@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "api:generate": "orval --config ./orval.config.ts",
+    "api:generate": "pnpm --filter @chipin/core api:generate && orval --config ./orval.config.ts",
     "build": "react-router build",
     "dev": "react-router dev",
     "start": "react-router-serve ./build/server/index.js",

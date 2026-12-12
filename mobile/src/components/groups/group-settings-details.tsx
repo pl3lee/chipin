@@ -1,7 +1,7 @@
+import type { GroupBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { View } from "react-native"
-
 import { Button, ButtonSkeleton } from "@/components/button"
 import {
   CurrencyPicker,
@@ -12,7 +12,6 @@ import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
-import type { GroupBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 import { type GroupKind, isGroupKind } from "@/lib/group-kind"
 import { useStackedRows } from "@/theme/layout"

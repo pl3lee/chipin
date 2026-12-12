@@ -1,11 +1,10 @@
+import type { Person } from "@chipin/core/generated/model"
 import type { ReactNode } from "react"
 import type { ViewStyle } from "react-native"
 import { View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import type { Person } from "@/generated/api/model"
 
 const LINE: ViewStyle = { alignItems: "center", flexDirection: "row", gap: 10 }
 const AVATAR_SIZE = 28

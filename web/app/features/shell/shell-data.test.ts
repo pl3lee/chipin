@@ -1,6 +1,5 @@
+import type { GroupBody } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
-
-import type { GroupBody } from "~/generated/api/model"
 
 import { buildShellData, toShellGroups, toShellMe } from "./shell-data"
 

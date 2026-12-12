@@ -1,4 +1,8 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
+import type {
+  ConvertedBalancesBody,
+  GroupBalancesResponseBody,
+} from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
@@ -17,10 +21,6 @@ import {
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { usePostV1Reminders } from "@/generated/api/client"
-import type {
-  ConvertedBalancesBody,
-  GroupBalancesResponseBody,
-} from "@/generated/api/model"
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"

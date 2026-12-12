@@ -1,4 +1,4 @@
-import type { GetV1ExpensesParams } from "~/generated/api/model"
+import type { GetV1ExpensesParams } from "@chipin/core/generated/model"
 
 export type ExpensesFilters = {
   q: string

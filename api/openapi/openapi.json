@@ -1103,6 +1103,7 @@
             ]
           },
           "recurring_schedule_id": {
+            "description": "The expense's own schedule while repeat is not none; otherwise the schedule that generated it, if any. Stop a schedule only when repeat is not none.",
             "type": [
               "string",
               "null"

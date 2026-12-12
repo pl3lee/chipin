@@ -1,12 +1,11 @@
-import { describe, expect, it } from "vitest"
-
 import type {
   ConvertedExpense,
   Expense,
   LegBody,
   MoneyBody,
   Person,
-} from "@/generated/api/model"
+} from "@chipin/core/generated/model"
+import { describe, expect, it } from "vitest"
 
 import {
   approximateMoney,

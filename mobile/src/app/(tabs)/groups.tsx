@@ -1,9 +1,12 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
+import type {
+  ConvertedBalancesBody,
+  GroupBody,
+} from "@chipin/core/generated/model"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
-
 import { Button } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { EmptyState } from "@/components/empty-state"
@@ -23,7 +26,6 @@ import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
 import { useGetV1Balances, useGetV1Groups } from "@/generated/api/client"
-import type { ConvertedBalancesBody, GroupBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"

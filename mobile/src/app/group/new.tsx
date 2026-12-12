@@ -3,6 +3,7 @@ import {
   parseWeight,
   weightPreview,
 } from "@chipin/core/default-split"
+import type { UpdateGroupRequestBody } from "@chipin/core/generated/model"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
@@ -25,7 +26,6 @@ import {
   usePatchV1GroupsByGroupId,
   usePostV1Groups,
 } from "@/generated/api/client"
-import type { UpdateGroupRequestBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import {

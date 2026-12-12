@@ -1,3 +1,4 @@
+import type { CommentBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useState } from "react"
@@ -10,7 +11,6 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import type { CommentBody } from "@/generated/api/model"
 import { formatDetailTime } from "@/lib/expense-detail"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"

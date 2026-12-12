@@ -1,5 +1,6 @@
 import { describeActivity } from "@chipin/core/activity"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
+import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -50,7 +51,6 @@ import {
   usePostV1ExpensesByExpenseIdComments,
   usePostV1ExpensesByExpenseIdRestore,
 } from "~/generated/api/client"
-import type { CommentBody, Expense, Person } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { pluralize } from "~/lib/plural"

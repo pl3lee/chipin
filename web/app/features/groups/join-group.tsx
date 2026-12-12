@@ -1,9 +1,9 @@
+import type { Person } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { HandCoins, TriangleAlert, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
-
 import { EmptyState } from "~/components/empty-state"
 import { OpenInAppCard } from "~/components/open-in-app-card"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -17,7 +17,6 @@ import {
   useGetV1InvitesByToken,
   usePostV1InvitesByTokenAccept,
 } from "~/generated/api/client"
-import type { Person } from "~/generated/api/model"
 import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
 
