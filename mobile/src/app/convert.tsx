@@ -1,3 +1,4 @@
+import { conversionPreviewNote } from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
 import type { ConvertBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
@@ -163,6 +164,9 @@ export default function ConvertScreen() {
       {preview ? (
         <View style={{ gap: 8 }}>
           <AppText variant="heading">After converting</AppText>
+          <AppText tone="muted" variant="small">
+            {conversionPreviewNote}
+          </AppText>
           <ConversionLegs legs={legs} meId={me?.id ?? ""} />
           <AppText tone="muted" variant="small">
             {ratesNote(preview.currency, preview.rates_date)}
