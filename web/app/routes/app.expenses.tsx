@@ -1,3 +1,4 @@
+import { expenseCategories } from "@chipin/core/category"
 import { expenseSearchDateError } from "@chipin/core/expense-search"
 import {
   Download,
@@ -194,13 +195,11 @@ export default function AllExpensesRoute() {
                     value={filters.category}
                   >
                     <option value="">Every category</option>
-                    {categories
-                      .filter((category) => category.id !== "payment")
-                      .map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.label}
-                        </option>
-                      ))}
+                    {expenseCategories(categories).map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
 

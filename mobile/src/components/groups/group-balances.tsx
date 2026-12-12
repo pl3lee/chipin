@@ -3,7 +3,7 @@ import type {
   ConvertedBalancesBody,
   GroupBalancesResponseBody,
 } from "@chipin/core/generated/model"
-import { displayName } from "@chipin/core/person"
+import { canRemind, displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
@@ -260,7 +260,7 @@ export function GroupBalances({
 
                   {iOwe || owesMe ? (
                     <View style={DEBT_ACTIONS}>
-                      {owesMe ? (
+                      {owesMe && canRemind(debt.from) ? (
                         <Pressable
                           accessibilityRole="button"
                           disabled={remindingId === debt.from.id}
