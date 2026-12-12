@@ -1,3 +1,4 @@
+import { expenseSearchDateError } from "@chipin/core/expense-search"
 import {
   Download,
   MoreHorizontal,
@@ -93,6 +94,7 @@ export default function AllExpensesRoute() {
     }
   }, [categories, friends, groups, me])
   const chips = activeExpenseFilterChips(filters, names)
+  const dateError = expenseSearchDateError(filters)
 
   const update = (patch: Partial<ExpensesFilters>) => {
     setSearchParams(expensesSearchParams({ ...filters, ...patch }), {
@@ -101,10 +103,7 @@ export default function AllExpensesRoute() {
     })
   }
 
-  const clearAll = () =>
-    setSearchParams(expensesSearchParams(EMPTY_EXPENSES_FILTERS), {
-      replace: true,
-    })
+  const clearFilters = () => update({ ...EMPTY_EXPENSES_FILTERS, q: filters.q })
 
   return (
     <div className="space-y-4 pt-6 pb-16 lg:pb-0">
@@ -125,7 +124,7 @@ export default function AllExpensesRoute() {
                 event.currentTarget.blur()
               }
             }}
-            placeholder="Search expenses"
+            placeholder="Search descriptions and notes"
             value={filters.q}
           />
         </div>
@@ -245,6 +244,11 @@ export default function AllExpensesRoute() {
                   />
                 </label>
               </div>
+              {dateError ? (
+                <p className="text-destructive text-sm" role="alert">
+                  {dateError}
+                </p>
+              ) : null}
 
               <span className="flex items-center gap-2 pt-1 text-sm">
                 <Checkbox
@@ -305,17 +309,44 @@ export default function AllExpensesRoute() {
               </button>
             </span>
           ))}
-          <Button onClick={clearAll} size="xs" type="button" variant="ghost">
-            Clear all
+          <Button
+            onClick={clearFilters}
+            size="xs"
+            type="button"
+            variant="ghost"
+          >
+            Clear filters
           </Button>
         </div>
       ) : null}
 
-      <ExpenseList
-        filters={listFilters}
-        filtered={chips.length > 0 || filters.q.trim() !== ""}
-        showGroup
-      />
+      {dateError ? (
+        !filtersOpen && (
+          <p className="text-destructive text-sm" role="alert">
+            {dateError}
+          </p>
+        )
+      ) : (
+        <ExpenseList
+          filtered={chips.length > 0 || filters.q.trim() !== ""}
+          filteredEmptyAction={
+            <div className="flex flex-wrap justify-center gap-2">
+              {filters.q.trim() !== "" ? (
+                <Button onClick={() => update({ q: "" })} variant="outline">
+                  Clear search
+                </Button>
+              ) : null}
+              {chips.length > 0 ? (
+                <Button onClick={clearFilters} variant="outline">
+                  Clear filters
+                </Button>
+              ) : null}
+            </div>
+          }
+          filters={listFilters}
+          showGroup
+        />
+      )}
     </div>
   )
 }

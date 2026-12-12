@@ -72,10 +72,13 @@ export default function FriendScreen() {
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
   const body = successData(balanceQuery.data?.data)
-  const expenses = successData(expensesQuery.data?.data)?.expenses ?? []
+  const history = successData(expensesQuery.data?.data)
+  const expenses = history?.expenses ?? []
   const error = balanceQuery.error ?? expensesQuery.error
 
   const closeMore = () => setMoreOpen(false)
+  const addExpense = () =>
+    router.push({ params: { friendId: personId }, pathname: "/expense/new" })
 
   const close = () => {
     if (router.canGoBack()) {
@@ -307,11 +310,17 @@ export default function FriendScreen() {
               </View>
             ))
           : null}
-        {!expensesQuery.isLoading && expenses.length === 0 ? (
+        {expensesQuery.isSuccess && expenses.length === 0 ? (
           <EmptyState
-            body={
-              firstName ? `Add one and it shows up for both of you.` : undefined
+            actionLabel={
+              person && !person.is_deleted ? "Add expense" : undefined
             }
+            body={
+              person && !person.is_deleted
+                ? "Add one and it shows up for both of you."
+                : undefined
+            }
+            onAction={addExpense}
             title={
               firstName
                 ? `No expenses with ${firstName} yet.`
@@ -325,6 +334,15 @@ export default function FriendScreen() {
             <ExpenseRow expense={expense} meId={meId} showGroup />
           </View>
         ))}
+        {history?.next_cursor ? (
+          <Button
+            label="See all expenses"
+            onPress={() =>
+              router.push({ params: { personId }, pathname: "/expenses" })
+            }
+            variant="secondary"
+          />
+        ) : null}
       </View>
 
       {person ? (
@@ -336,12 +354,7 @@ export default function FriendScreen() {
                 label={
                   firstName ? `Add expense with ${firstName}` : "Add expense"
                 }
-                onPress={() =>
-                  router.push({
-                    pathname: "/expense/new",
-                    params: { friendId: person.id },
-                  })
-                }
+                onPress={addExpense}
               />
             )}
             {canConvertDirect ? (

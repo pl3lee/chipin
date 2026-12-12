@@ -65,7 +65,7 @@ export function ExpenseFilterChips({
       ))}
       <Pressable
         accessible
-        accessibilityLabel="Clear all filters"
+        accessibilityLabel="Clear filters"
         accessibilityRole="button"
         hitSlop={8}
         onPress={onClear}
@@ -76,7 +76,7 @@ export function ExpenseFilterChips({
         })}
       >
         <AppText tone="accent" variant="small">
-          Clear all
+          Clear filters
         </AppText>
       </Pressable>
     </View>

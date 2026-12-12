@@ -158,7 +158,7 @@ export function ExpenseRow({
     )
   }
 
-  const converted = expenseConvertedAmount(expense.converted)
+  const converted = deleted ? null : expenseConvertedAmount(expense.converted)
 
   if (expense.kind === "payment") {
     const [from, to] = expense.payers ?? []
@@ -179,7 +179,7 @@ export function ExpenseRow({
           <span className="font-medium">
             {midSentenceName(receiver?.person ?? to?.person, meId)}
           </span>{" "}
-          <span className="font-mono">
+          <span className={cn("font-mono", deleted && "line-through")}>
             {formatMoney(expense.total_minor, expense.currency)}
           </span>
           {converted ? (
@@ -223,7 +223,9 @@ export function ExpenseRow({
         </span>
         <span className="block truncate text-muted-foreground text-xs">
           {payerNames(expense, meId)} paid{" "}
-          {formatMoney(expense.total_minor, expense.currency)}
+          <span className={deleted ? "line-through" : undefined}>
+            {formatMoney(expense.total_minor, expense.currency)}
+          </span>
           {converted ? (
             <ApproxAmount className="ml-1" converted={converted} />
           ) : null}
@@ -276,7 +278,9 @@ function RowFrame({
       <Link className={cn(rowClassName, "opacity-70")} to={href}>
         {children}
       </Link>
-      <span className="shrink-0 text-muted-foreground text-xs">deleted</span>
+      <Badge className="shrink-0" variant="secondary">
+        In the bin
+      </Badge>
       {restore}
     </div>
   )

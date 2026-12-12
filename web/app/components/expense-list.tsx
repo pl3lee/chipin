@@ -20,6 +20,7 @@ export type ListExpensesParams = GetV1ExpensesParams
 export type ExpenseListProps = {
   filters: ListExpensesParams
   emptyAction?: ReactNode
+  filteredEmptyAction?: ReactNode
   filtered?: boolean
   showGroup?: boolean
 }
@@ -69,6 +70,7 @@ export function ExpenseList({
   filters,
   emptyAction,
   filtered = false,
+  filteredEmptyAction,
   showGroup = false,
 }: ExpenseListProps) {
   const editor = useOptionalExpenseEditor()
@@ -165,6 +167,7 @@ export function ExpenseList({
   if (expenses.length === 0 && filtered) {
     return (
       <EmptyState
+        action={filteredEmptyAction}
         description="Try another search or clear the filters."
         icon={SearchX}
         title="No matching expenses"

@@ -254,9 +254,11 @@ Unread items have a dot before the sentence. No card around the feed.
 
 ### Search `/app/expenses`
 
-A large search field and a single **Filters** button. Filters (group, person, category, date
-range, kind, include deleted) open in a popover; each active filter shows as a removable chip
-under the search field. Export CSV lives in a `⋯` menu next to Filters.
+A field searches expense descriptions and notes. The **Filters** button opens group, person,
+category, date range, kind and include-deleted filters. Each active filter shows as a removable
+chip. **Clear search** clears the text, and **Clear filters** preserves it. A reversed date range
+shows an error before the query runs. Deleted entries are labeled **In the bin**. Export CSV lives
+in a `⋯` menu next to Filters.
 
 ### Expense detail (sheet, URL `?expense=<id>` on any app page)
 

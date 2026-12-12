@@ -1,5 +1,6 @@
 import type { Expense } from "@chipin/core/generated/model"
 import { ActivityIndicator, SectionList, View } from "react-native"
+import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
@@ -37,6 +38,8 @@ export function ExpenseSearchList({
   isLoading,
   meId,
   onAddExpense,
+  onClearFilters,
+  onClearSearch,
   onEndReached,
   refresh,
   showFilteredEmpty,
@@ -48,6 +51,8 @@ export function ExpenseSearchList({
   isLoading: boolean
   meId: string
   onAddExpense: () => void
+  onClearFilters?: () => void
+  onClearSearch?: () => void
   onEndReached: () => void
   refresh: PullToRefresh
   showFilteredEmpty: boolean
@@ -84,7 +89,31 @@ export function ExpenseSearchList({
     if (showFilteredEmpty) {
       return (
         <EmptyState
-          body="Try another search or clear the filters."
+          actions={
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                justifyContent: "center",
+                gap: 8,
+              }}
+            >
+              {onClearSearch ? (
+                <Button
+                  label="Clear search"
+                  onPress={onClearSearch}
+                  variant="secondary"
+                />
+              ) : null}
+              {onClearFilters ? (
+                <Button
+                  label="Clear filters"
+                  onPress={onClearFilters}
+                  variant="secondary"
+                />
+              ) : null}
+            </View>
+          }
           title="No matching expenses."
         />
       )

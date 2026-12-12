@@ -385,3 +385,4 @@ tags: [expenses]
     file: ../subflows/down.yaml
     env:
       TARGET: "Renters insurance(, .*)?"
+- assertVisible: ".*In the bin.*"

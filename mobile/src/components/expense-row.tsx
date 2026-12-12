@@ -31,12 +31,14 @@ const amountIn = (
   amountMinor: number,
   currency: string,
   tone: MoneyTone,
-  variant: TextVariant
+  variant: TextVariant,
+  deleted: boolean
 ): ReactNode => (
   <Money
     amountMinor={amountMinor}
     currency={currency}
-    tone={tone}
+    style={deleted ? { textDecorationLine: "line-through" } : undefined}
+    tone={deleted ? "muted" : tone}
     variant={variant}
   />
 )
@@ -48,12 +50,15 @@ const payerLine = (
   variant: TextVariant
 ): ReactNode => {
   const payers = expense.payers ?? []
+  const deleted = expense.deleted_at !== null
   const myPaid = payers
     .filter((payer) => payer.person.id === meId)
     .reduce((sum, payer) => sum + payer.paid_minor, 0)
 
   if (myPaid > 0) {
-    return <>You paid {amountIn(myPaid, expense.currency, tone, variant)}</>
+    return (
+      <>You paid {amountIn(myPaid, expense.currency, tone, variant, deleted)}</>
+    )
   }
 
   if (payers.length === 0) {
@@ -66,7 +71,7 @@ const payerLine = (
   return (
     <>
       {names} paid{" "}
-      {amountIn(expense.total_minor, expense.currency, tone, variant)}
+      {amountIn(expense.total_minor, expense.currency, tone, variant, deleted)}
     </>
   )
 }
@@ -79,7 +84,13 @@ const paymentLine = (
 ): ReactNode => {
   const sender = expense.payers?.[0]?.person
   const receiver = expense.shares?.[0]?.person
-  const amount = amountIn(expense.total_minor, expense.currency, tone, variant)
+  const amount = amountIn(
+    expense.total_minor,
+    expense.currency,
+    tone,
+    variant,
+    expense.deleted_at !== null
+  )
 
   if (sender?.id === meId && receiver) {
     return (
@@ -117,20 +128,22 @@ export function ExpenseRow({
 }) {
   const router = useRouter()
   const { colors } = useTheme()
+  const deleted = expense.deleted_at !== null
   const conversion = expense.kind === "conversion"
   const ledger = conversion || expense.kind === "payment"
-  const effect = ledger ? null : expenseEffect(expense, meId)
-  const convertedAmount = expenseConvertedAmount(expense)
+  const effect = ledger || deleted ? null : expenseEffect(expense, meId)
+  const convertedAmount = deleted ? null : expenseConvertedAmount(expense)
   const title = conversion
     ? expense.description
     : ledger
       ? paymentLine(expense, meId, "ink", "heading")
       : expense.description.trim() || "Expense"
   const payer = ledger ? null : payerLine(expense, meId, "muted", "caption")
-  const claimPill = ledger
-    ? null
-    : (claimPillLabel(expense) ??
-      (expense.needs_item_claim_confirmation ? "Confirm items" : null))
+  const claimPill =
+    ledger || deleted
+      ? null
+      : (claimPillLabel(expense) ??
+        (expense.needs_item_claim_confirmation ? "Confirm items" : null))
   const group = showGroup && expense.group_name !== "" ? expense.group_name : ""
   const icon = conversion ? "conversion" : ledger ? "payment" : expense.category
   const open = () => {
@@ -169,18 +182,18 @@ export function ExpenseRow({
           >
             {title}
           </AppText>
-          {claimPill ? (
+          {claimPill || deleted ? (
             <View
               style={{
-                backgroundColor: colors.accentSoft,
+                backgroundColor: deleted ? colors.cardAlt : colors.accentSoft,
                 borderRadius: radii.pill,
                 paddingHorizontal: 8,
                 paddingVertical: 2,
               }}
-              testID="claim-pill"
+              testID={deleted ? undefined : "claim-pill"}
             >
-              <AppText tone="accent" variant="caption">
-                {claimPill}
+              <AppText tone={deleted ? "muted" : "accent"} variant="caption">
+                {deleted ? "In the bin" : claimPill}
               </AppText>
             </View>
           ) : null}

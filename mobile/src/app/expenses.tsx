@@ -1,4 +1,5 @@
 import { todayISO } from "@chipin/core/date"
+import { expenseSearchDateError } from "@chipin/core/expense-search"
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
 import {
   type InfiniteData,
@@ -11,6 +12,7 @@ import * as Sharing from "expo-sharing"
 import { useEffect, useState } from "react"
 import { Alert, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
+import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseSearchList } from "@/components/expense-search/expense-search-list"
 import { ExpenseFilterChips } from "@/components/expense-search/filter-chips"
 import { ExpenseFilterSheet } from "@/components/expense-search/filter-sheet"
@@ -57,6 +59,7 @@ export default function ExpensesSearchScreen() {
   )
   const [draftQuery, setDraftQuery] = useState(() => filters.q)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const dateError = expenseSearchDateError(filters)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -94,6 +97,7 @@ export default function ExpensesSearchScreen() {
     readonly unknown[],
     string
   >({
+    enabled: dateError === null,
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
     initialPageParam: "",
     placeholderData: keepPreviousData,
@@ -139,6 +143,9 @@ export default function ExpensesSearchScreen() {
       setDraftQuery(next.q)
     }
   }
+  const clearSearch = () => applyFilters({ ...filters, q: "" })
+  const clearFilters = () =>
+    applyFilters({ ...EMPTY_EXPENSE_SEARCH_FILTERS, q: draftQuery })
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -215,30 +222,46 @@ export default function ExpensesSearchScreen() {
 
           <ExpenseFilterChips
             chips={chips}
-            onClear={() => applyFilters(EMPTY_EXPENSE_SEARCH_FILTERS)}
-            onRemove={(key) => applyFilters(removeExpenseFilter(filters, key))}
+            onClear={clearFilters}
+            onRemove={(key) =>
+              applyFilters(
+                removeExpenseFilter({ ...filters, q: draftQuery }, key)
+              )
+            }
           />
         </View>
 
-        <ExpenseSearchList
-          error={expensesQuery.error}
-          expenses={expenses}
-          fetchingNext={expensesQuery.isFetchingNextPage}
-          hasNextPage={expensesQuery.hasNextPage}
-          isLoading={expensesQuery.isLoading}
-          meId={meId}
-          onAddExpense={() => router.push("/expense/new")}
-          onEndReached={() => {
-            if (
-              expensesQuery.hasNextPage &&
-              !expensesQuery.isFetchingNextPage
-            ) {
-              void expensesQuery.fetchNextPage()
-            }
-          }}
-          refresh={refresh}
-          showFilteredEmpty={hasExpenseFilters(filters)}
-        />
+        {dateError ? (
+          <View style={{ margin: 20 }}>
+            <ErrorNotice
+              message={dateError}
+              onRetry={() => setFiltersOpen(true)}
+              retryLabel="Edit filters"
+            />
+          </View>
+        ) : (
+          <ExpenseSearchList
+            error={expensesQuery.error}
+            expenses={expenses}
+            fetchingNext={expensesQuery.isFetchingNextPage}
+            hasNextPage={expensesQuery.hasNextPage}
+            isLoading={expensesQuery.isLoading}
+            meId={meId}
+            onAddExpense={() => router.push("/expense/new")}
+            onClearFilters={chips.length > 0 ? clearFilters : undefined}
+            onClearSearch={filters.q.trim() !== "" ? clearSearch : undefined}
+            onEndReached={() => {
+              if (
+                expensesQuery.hasNextPage &&
+                !expensesQuery.isFetchingNextPage
+              ) {
+                void expensesQuery.fetchNextPage()
+              }
+            }}
+            refresh={refresh}
+            showFilteredEmpty={hasExpenseFilters(filters)}
+          />
+        )}
 
         <ExpenseFilterSheet
           choices={{
@@ -257,7 +280,7 @@ export default function ExpensesSearchScreen() {
               })),
             ],
           }}
-          filters={filters}
+          filters={{ ...filters, q: draftQuery }}
           onChange={applyFilters}
           onClose={() => setFiltersOpen(false)}
           visible={filtersOpen}

@@ -35,7 +35,7 @@ export function ExpenseSearchField({
         autoCapitalize="none"
         autoCorrect={false}
         onChangeText={onChangeText}
-        placeholder="Search expenses"
+        placeholder="Search descriptions and notes"
         placeholderTextColor={colors.muted}
         returnKeyType="search"
         selectionColor={colors.accent}

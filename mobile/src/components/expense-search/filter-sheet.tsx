@@ -1,3 +1,4 @@
+import { expenseSearchDateError } from "@chipin/core/expense-search"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
 import DateTimePicker from "@react-native-community/datetimepicker"
@@ -153,6 +154,7 @@ export function ExpenseFilterSheet({
   const [picker, setPicker] = useState<PickerKind | null>(null)
   const [dateField, setDateField] = useState<DateField | null>(null)
   const [pendingDate, setPendingDate] = useState<Date | null>(null)
+  const [dateError, setDateError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!visible) {
@@ -161,22 +163,34 @@ export function ExpenseFilterSheet({
     setPicker(null)
     setDateField(null)
     setPendingDate(null)
+    setDateError(null)
   }, [visible])
 
   const update = (patch: Partial<ExpenseSearchFilters>) =>
     onChange({ ...filters, ...patch })
 
-  const commitDate = (field: DateField, value: string) =>
-    update(field === "dateFrom" ? { dateFrom: value } : { dateTo: value })
+  const commitDate = (field: DateField, value: string): boolean => {
+    const next = { ...filters, [field]: value }
+    const error = expenseSearchDateError(next)
+    setDateError(error)
+    if (error) {
+      return false
+    }
+    onChange(next)
+    return true
+  }
 
   const close = () => {
     if (dateField !== null && pendingDate !== null) {
-      commitDate(dateField, dateToISO(pendingDate))
+      if (!commitDate(dateField, dateToISO(pendingDate))) {
+        return
+      }
     }
     onClose()
   }
 
   const openDate = (field: DateField) => {
+    setDateError(null)
     const current = field === "dateFrom" ? filters.dateFrom : filters.dateTo
     setPendingDate(parseISODate(current) ?? new Date())
     setDateField(field)
@@ -296,6 +310,15 @@ export function ExpenseFilterSheet({
           keyboardShouldPersistTaps="handled"
           style={{ flexShrink: 1 }}
         >
+          {dateError ? (
+            <AppText
+              accessibilityLiveRegion="polite"
+              tone="owe"
+              variant="small"
+            >
+              {dateError}
+            </AppText>
+          ) : null}
           {picker !== null ? (
             optionsFor(picker, choices).map((option) => {
               const selected = selectedId(picker, filters) === option.id
@@ -342,8 +365,11 @@ export function ExpenseFilterSheet({
                 <Button
                   label="Done"
                   onPress={() => {
-                    if (pendingDate !== null) {
-                      commitDate(dateField, dateToISO(pendingDate))
+                    if (
+                      pendingDate !== null &&
+                      !commitDate(dateField, dateToISO(pendingDate))
+                    ) {
+                      return
                     }
                     setDateField(null)
                     setPendingDate(null)
@@ -432,12 +458,13 @@ export function ExpenseFilterSheet({
               <Button
                 disabled={!hasExpenseFilters({ ...filters, q: "" })}
                 label="Clear filters"
-                onPress={() =>
+                onPress={() => {
+                  setDateError(null)
                   onChange({
                     ...EMPTY_EXPENSE_SEARCH_FILTERS,
                     q: filters.q,
                   })
-                }
+                }}
                 style={{ marginTop: 10 }}
                 variant="ghost"
               />

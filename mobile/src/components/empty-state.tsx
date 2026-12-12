@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { View } from "react-native"
 
 import { Button } from "./button"
@@ -5,11 +6,13 @@ import { AppText } from "./text"
 
 export function EmptyState({
   actionLabel,
+  actions,
   body,
   onAction,
   title,
 }: {
   actionLabel?: string
+  actions?: ReactNode
   body?: string
   onAction?: () => void
   title: string
@@ -31,7 +34,9 @@ export function EmptyState({
           style={{ marginTop: 4 }}
           variant="secondary"
         />
-      ) : null}
+      ) : (
+        actions
+      )}
     </View>
   )
 }
