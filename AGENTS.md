@@ -18,3 +18,8 @@ description.
 
 The repository's agent skills live in [`.agents/skills/`](.agents/skills/), and `.claude` is a link
 to `.agents`; `chipin-dev-stack` starts and drives a local stack.
+
+## Pin every action
+
+Pin each action in `.github/workflows` to a full commit SHA with a `# vX.Y.Z` version comment,
+because the repository rejects unpinned actions. Dependabot keeps the pins current.
