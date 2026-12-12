@@ -14,6 +14,7 @@ describe("localDateISO", () => {
     process.env.TZ = "America/New_York"
     try {
       expect(localDateISO("2026-12-14T02:30:00Z")).toBe("2026-12-13")
+      expect(localDateISO("2026-12-14")).toBe("2026-12-14")
     } finally {
       if (previousTZ === undefined) {
         delete process.env.TZ

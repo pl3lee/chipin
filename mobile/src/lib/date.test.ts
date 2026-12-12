@@ -8,25 +8,7 @@ import {
   formatShortDate,
   formatTime,
 } from "./date"
-
-const originalZone = process.env.TZ
-
-const restoreZone = (): void => {
-  if (originalZone === undefined) {
-    delete process.env.TZ
-    return
-  }
-  process.env.TZ = originalZone
-}
-
-const inZone = (zone: string, assertions: () => void): void => {
-  process.env.TZ = zone
-  try {
-    assertions()
-  } finally {
-    restoreZone()
-  }
-}
+import { inZone, restoreZone } from "./test-zone"
 
 const instant = new Date("2026-03-16T04:30:00Z")
 const sameMonth = new Date(2026, 2, 20)

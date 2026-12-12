@@ -26,10 +26,8 @@ const REPEAT_LABELS: Readonly<Record<string, string>> = {
 export const repeatLabel = (repeat: string): string =>
   REPEAT_LABELS[repeat] ?? repeat
 
-export const formatDetailDate = (value: string): string => {
-  const day = value.includes("T") ? localDateISO(value) : value
-  return (day ? formatLongISODate(day) : null) ?? value
-}
+export const formatDetailDate = (value: string): string =>
+  formatLongISODate(localDateISO(value) ?? value) ?? value
 
 export const formatDetailTime = (value: string): string =>
   formatShortDateTime(value) ?? value
