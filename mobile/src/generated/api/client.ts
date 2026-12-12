@@ -5367,7 +5367,7 @@ if(postV1GroupsByGroupIdImportBody?.file !== undefined) {
  formData.append(`file`, postV1GroupsByGroupIdImportBody.file);
  }
 if(postV1GroupsByGroupIdImportBody?.mapping !== undefined) {
- formData.append(`mapping`, postV1GroupsByGroupIdImportBody.mapping instanceof Blob ? postV1GroupsByGroupIdImportBody.mapping : new Blob([postV1GroupsByGroupIdImportBody.mapping], { type: 'text/plain' }));
+ formData.append(`mapping`, postV1GroupsByGroupIdImportBody.mapping);
  }
 return formData;
 })();
@@ -5475,7 +5475,7 @@ if(postV1GroupsByGroupIdImportPreviewBody?.file !== undefined) {
  formData.append(`file`, postV1GroupsByGroupIdImportPreviewBody.file);
  }
 if(postV1GroupsByGroupIdImportPreviewBody?.mapping !== undefined) {
- formData.append(`mapping`, postV1GroupsByGroupIdImportPreviewBody.mapping instanceof Blob ? postV1GroupsByGroupIdImportPreviewBody.mapping : new Blob([postV1GroupsByGroupIdImportPreviewBody.mapping], { type: 'text/plain' }));
+ formData.append(`mapping`, postV1GroupsByGroupIdImportPreviewBody.mapping);
  }
 return formData;
 })();

@@ -7,5 +7,5 @@
 
 export type PostV1GroupsByGroupIdImportPreviewBody = {
   file?: Blob | File
-  mapping?: Blob | File | string
+  mapping?: string
 }
