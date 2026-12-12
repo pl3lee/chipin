@@ -13,7 +13,7 @@ tags: [currency]
 - runFlow:
     file: ../subflows/start-expense.yaml
     env:
-      TITLE: "Lisbon print shop"
+      TITLE: "Corner print shop"
 - tapOn: "Currency: USD US Dollar"
 - extendedWaitUntil:
     visible: "Search currencies"
@@ -30,7 +30,7 @@ tags: [currency]
 - runFlow:
     file: ../subflows/expense.yaml
     env:
-      NAME: "Lisbon print shop"
+      NAME: "Corner print shop"
       EFFECT: "You lent"
       AMOUNT: "€16[.]00"
 

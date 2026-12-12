@@ -1,6 +1,10 @@
 name: e2e
 
+permissions:
+  contents: read
+
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -62,6 +66,7 @@ jobs:
           echo "$body"
           grep -q '"service":"chipin"' <<<"$body"
           grep -q '"signIn":"local-bypass"' <<<"$body"
+          grep -q '"authProviders":\[[^]]*"apple"' <<<"$body" || { echo "::error::discovery does not list apple in authProviders: $body"; exit 1; }
 
       - name: Check the API through the web port
         run: |
