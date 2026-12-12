@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	domaincategory "github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 )
@@ -21,6 +21,8 @@ type ExpenseWriteResult struct {
 	Total    string       `json:"total"`
 	Currency string       `json:"currency"`
 }
+
+var expenseListLimits = domainexpense.ListLimits{Default: DefaultListLimit, Max: MaxListLimit}
 
 type ListExpensesResult struct {
 	Expenses   []ExpenseView `json:"expenses"`
@@ -324,7 +326,7 @@ func (t *toolset) listExpenses(ctx context.Context, c *call, in listExpensesArgs
 	}
 	result := ListExpensesResult{Expenses: newExpensesView(page.Expenses)}
 	if page.NextCursor != nil {
-		encoded, encodeErr := encodeExpenseCursor(*page.NextCursor)
+		encoded, encodeErr := domainexpense.EncodeListCursor(*page.NextCursor)
 		if encodeErr != nil {
 			return nil, ListExpensesResult{}, encodeErr
 		}
@@ -347,66 +349,59 @@ func (t *toolset) listExpenses(ctx context.Context, c *call, in listExpensesArgs
 }
 
 func (t *toolset) listQuery(ctx context.Context, c *call, in listExpensesArgs) (domainexpense.ListQuery, error) {
-	limit, err := listLimit(in.Limit)
-	if err != nil {
-		return domainexpense.ListQuery{}, err
+	filter := domainexpense.ListFilter{
+		Search:         in.Query,
+		Kind:           in.Kind,
+		FromDate:       in.DateFrom,
+		ToDate:         in.DateTo,
+		Cursor:         in.Cursor,
+		IncludeDeleted: in.IncludeDeleted,
 	}
-	query := domainexpense.ListQuery{ActorUserID: c.actor.ID, IncludeDeleted: in.IncludeDeleted, Limit: limit}
+	if in.Limit != 0 {
+		filter.Limit = strconv.Itoa(in.Limit)
+	}
 	if trimmed := strings.TrimSpace(in.Group); trimmed != "" {
 		group, groupErr := c.resolver.group(ctx, trimmed)
 		if groupErr != nil {
 			return domainexpense.ListQuery{}, groupErr
 		}
-		query.GroupID = group.ID
+		filter.GroupID = group.ID
 	}
 	if trimmed := strings.TrimSpace(in.Person); trimmed != "" {
 		person, personErr := c.resolver.person(ctx, trimmed)
 		if personErr != nil {
 			return domainexpense.ListQuery{}, personErr
 		}
-		query.PersonID = person.ID
+		filter.PersonID = person.ID
 	}
 	if trimmed := strings.TrimSpace(in.Category); trimmed != "" {
 		entry, categoryErr := category(trimmed)
 		if categoryErr != nil {
 			return domainexpense.ListQuery{}, categoryErr
 		}
-		query.Category = domaincategory.ID(entry.ID)
+		filter.Category = string(entry.ID)
 	}
-	if trimmed := strings.TrimSpace(in.Kind); trimmed != "" {
-		kind, kindErr := domainexpense.ParseKind(trimmed)
-		if kindErr != nil {
-			return domainexpense.ListQuery{}, fmt.Errorf("kind must be expense or payment")
-		}
-		query.Kind = kind
+	query, err := domainexpense.ParseListQuery(filter, expenseListLimits)
+	if err != nil {
+		return domainexpense.ListQuery{}, listQueryError(err)
 	}
-	if trimmed := strings.TrimSpace(in.DateFrom); trimmed != "" {
-		date, dateErr := time.Parse(time.DateOnly, trimmed)
-		if dateErr != nil {
-			return domainexpense.ListQuery{}, fmt.Errorf("date_from %q must be a date in YYYY-MM-DD", trimmed)
-		}
-		query.FromDate = date
-	}
-	if trimmed := strings.TrimSpace(in.DateTo); trimmed != "" {
-		date, dateErr := time.Parse(time.DateOnly, trimmed)
-		if dateErr != nil {
-			return domainexpense.ListQuery{}, fmt.Errorf("date_to %q must be a date in YYYY-MM-DD", trimmed)
-		}
-		query.ToDate = date
-	}
-	if !query.FromDate.IsZero() && !query.ToDate.IsZero() && query.FromDate.After(query.ToDate) {
-		return domainexpense.ListQuery{}, fmt.Errorf("date_from must be on or before date_to")
-	}
-	if trimmed := strings.TrimSpace(in.Cursor); trimmed != "" {
-		cursor, cursorErr := decodeExpenseCursor(trimmed)
-		if cursorErr != nil {
-			return domainexpense.ListQuery{}, cursorErr
-		}
-		query.Cursor = cursor
-	}
-	query.Search = strings.TrimSpace(in.Query)
+	query.ActorUserID = c.actor.ID
 
 	return query, nil
+}
+
+// listQueryError words a rejected list filter for an agent: it quotes the date
+// filter it could not read, and repeats where a cursor comes from.
+func listQueryError(err error) error {
+	var dateErr *domainexpense.ListDateError
+	if errors.As(err, &dateErr) {
+		return fmt.Errorf("%s %q must be a date in YYYY-MM-DD", dateErr.Field, dateErr.Value)
+	}
+	if errors.Is(err, domainexpense.ErrListCursor) {
+		return fmt.Errorf("cursor is invalid: it is the next_cursor of a previous list_expenses result")
+	}
+
+	return err
 }
 
 func (t *toolset) deleteExpense(ctx context.Context, c *call, in deleteExpenseArgs) (*sdk.CallToolResult, ExpenseResult, error) {

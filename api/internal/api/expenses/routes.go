@@ -245,7 +245,7 @@ func (h Handler) listExpenses(ctx context.Context, input *ListExpensesInput) (*L
 	}
 	body := ListExpensesResponseBody{Expenses: expensetransport.NewExpenses(page.Expenses)}
 	if page.NextCursor != nil {
-		encoded, encodeErr := encodeCursor(*page.NextCursor)
+		encoded, encodeErr := domainexpense.EncodeListCursor(*page.NextCursor)
 		if encodeErr != nil {
 			return nil, sharedapi.InternalError(ctx, encodeErr)
 		}
