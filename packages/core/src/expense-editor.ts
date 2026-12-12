@@ -975,16 +975,11 @@ export const nextExpenseState = <R>(
     meId: options.meId,
     personIds: state.peopleIds,
   })
-  const payers = state.multiplePayers
-    ? state.peopleIds.map((personId) => ({ amount: "", personId }))
-    : [
-        {
-          amount: "",
-          personId: state.payers[0]?.personId ?? base.payers[0]?.personId ?? "",
-        },
-      ]
+  const previousPayer = state.multiplePayers ? undefined : state.payers[0]
   const carried = expenseEditorReducer(
-    { ...base, multiplePayers: state.multiplePayers, payers },
+    previousPayer
+      ? { ...base, payers: [{ amount: "", personId: previousPayer.personId }] }
+      : base,
     {
       type: "setSplitMethod",
       method: state.splitMethod,

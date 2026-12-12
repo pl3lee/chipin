@@ -775,6 +775,28 @@ describe("nextExpenseState", () => {
     expect(next.notes).toBe("")
   })
 
+  it("defaults to the signed-in payer after a multi-payer expense", () => {
+    const next = nextExpenseState(
+      {
+        ...stateFor(),
+        amount: "90",
+        description: "Dinner",
+        multiplePayers: true,
+        payers: [
+          { amount: "60", personId: sam.id },
+          { amount: "30", personId: me.id },
+        ],
+      },
+      { date: "2026-11-20", meId: me.id }
+    )
+
+    expect(next.multiplePayers).toBe(false)
+    expect(next.payers).toEqual([{ amount: "", personId: me.id }])
+    expect(
+      buildExpenseInput({ ...next, amount: "5", description: "Coffee" }).payers
+    ).toEqual([{ paid_minor: 500, person_id: me.id }])
+  })
+
   it("prefills split values for the carried method", () => {
     const next = nextExpenseState(
       {
