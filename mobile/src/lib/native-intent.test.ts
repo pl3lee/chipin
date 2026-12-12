@@ -90,7 +90,7 @@ type Intent = {
 
 const loadIntent = async () => {
   vi.resetModules()
-  const intent = (await import("./+native-intent")) as Intent
+  const intent = (await import("@/app/+native-intent")) as Intent
   const store = await import("@/session/store")
   return { intent, store }
 }
