@@ -47,7 +47,6 @@ var (
 	ErrListKind                     = errors.New("kind must be expense, payment or conversion")
 	ErrListDateRange                = errors.New("date_from must be on or before date_to")
 	ErrListCursor                   = errors.New("cursor is invalid")
-	ErrAmountDoesNotFitCurrency     = errors.New("amount does not fit currency")
 )
 
 // PersonNotInGroupError names the payer or participant who is not a current

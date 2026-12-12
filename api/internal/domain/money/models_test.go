@@ -186,6 +186,52 @@ func TestFormatDecimal(t *testing.T) {
 	}
 }
 
+func TestRescale(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		amount  int64
+		from    Currency
+		to      Currency
+		want    int64
+		wantErr error
+	}{
+		{name: "same currency", amount: 1055, from: "USD", to: "USD", want: 1055},
+		{name: "JPY to USD", amount: 1000, from: "JPY", to: "USD", want: 100000},
+		{name: "USD to JPY fitting", amount: 1000, from: "USD", to: "JPY", want: 10},
+		{name: "USD to JPY not fitting", amount: 1055, from: "USD", to: "JPY", wantErr: ErrAmountDoesNotFitCurrency},
+		{name: "USD to JPY half unit not fitting", amount: 1050, from: "USD", to: "JPY", wantErr: ErrAmountDoesNotFitCurrency},
+		{name: "USD to KWD three decimals", amount: 1055, from: "USD", to: "KWD", want: 10550},
+		{name: "KWD to USD fitting", amount: 10550, from: "KWD", to: "USD", want: 1055},
+		{name: "KWD to USD not fitting", amount: 10555, from: "KWD", to: "USD", wantErr: ErrAmountDoesNotFitCurrency},
+		{name: "JPY to KWD", amount: 10, from: "JPY", to: "KWD", want: 10000},
+		{name: "negative fitting", amount: -1000, from: "USD", to: "JPY", want: -10},
+		{name: "negative not fitting", amount: -1055, from: "USD", to: "JPY", wantErr: ErrAmountDoesNotFitCurrency},
+		{name: "zero", amount: 0, from: "JPY", to: "USD", want: 0},
+		{name: "overflow", amount: math.MaxInt64, from: "USD", to: "KWD", wantErr: ErrInvalidAmount},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := Rescale(test.amount, test.from, test.to)
+			if test.wantErr != nil {
+				if !errors.Is(err, test.wantErr) {
+					t.Fatalf("Rescale(%d, %q, %q) error = %v, want %v", test.amount, test.from, test.to, err, test.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Rescale(%d, %q, %q) unexpected error: %v", test.amount, test.from, test.to, err)
+			}
+			if got != test.want {
+				t.Errorf("Rescale(%d, %q, %q) = %d, want %d", test.amount, test.from, test.to, got, test.want)
+			}
+		})
+	}
+}
+
 func TestDecimalRoundTrip(t *testing.T) {
 	t.Parallel()
 

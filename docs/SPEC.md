@@ -978,7 +978,7 @@ uses it when it does not know who ordered what).
 take an expense id, `items` (line ids or exact line names; a name must match one line of that
 expense) and `person` (default `me`), and apply the claim rules above. Every reference is resolved
 first, so one bad reference changes nothing; then each line is its own claim change with its own
-activity. `update_expense` takes `leave_unclaimed` too, for the replacement lines it sends. Changing its currency keeps every written amount (total, extras, payers, items and exact/adjustment participant values) in the new currency, and refuses an amount that does not fit the new currency's decimals unless that amount is passed explicitly. `dry_run: true` returns the computed shares without saving. Every tool result is a short human-readable sentence plus structured JSON content.
+activity. `update_expense` takes `leave_unclaimed` too, for the replacement lines it sends. Changing its currency keeps every written amount (total, extras, payers, items and exact/adjustment participant values) in the new currency, and refuses an amount that does not fit the new currency's decimals unless that amount is passed explicitly. With one payer, that payer follows a new amount or currency. `dry_run: true` returns the computed shares without saving. Every tool result is a short human-readable sentence plus structured JSON content.
 
 Read tools (need `api.read`): `whoami`, `list_*`, `get_*`, `explain_balance`,
 `settle_up_suggestions`. Every other tool writes and needs `api.write`, including `add_expense` with
