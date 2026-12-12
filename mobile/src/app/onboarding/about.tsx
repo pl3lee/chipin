@@ -139,11 +139,12 @@ function AboutForm({
       })
       queryClient.setQueryData<getV1MeResponse>(getGetV1MeQueryKey(), updated)
       void queryClient.invalidateQueries()
-      const permission = await readPushPermission()
       if (invite !== null) {
         finish(me)
+        target(aboutNext(invite, null))
+      } else {
+        target(aboutNext(null, await readPushPermission()))
       }
-      target(aboutNext(invite, permission))
     } catch (caught) {
       setNotice(
         describeError(caught, "Your details were not saved. Try again.")

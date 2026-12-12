@@ -1,6 +1,5 @@
-import type { PushPermissionState } from "@/notifications/push-devices"
-
 import type { OnboardingTarget } from "./onboarding-target"
+import type { PushPermissionState } from "./push-permission"
 
 export type { OnboardingTarget } from "./onboarding-target"
 
@@ -197,7 +196,7 @@ export const introSkip = (replay: boolean): OnboardingTarget =>
 
 export const aboutNext = (
   invite: string | null,
-  permission: PushPermissionState
+  permission: PushPermissionState | null
 ): OnboardingTarget => {
   if (invite !== null) {
     return { kind: "replace", path: `/join/${invite}` }

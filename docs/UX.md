@@ -144,7 +144,8 @@ in front of the person, and the dots announce "1 of 3". Settings keeps a **Show 
 that plays those pages again and returns to Settings; a finished person is never sent back through
 the rest of the flow.
 
-Both clients then ask the same two questions, web at `/welcome` and mobile as a pushed stack:
+Both clients then ask the same two questions, web at `/welcome` and mobile as a pushed stack, and
+the app adds a notification offer between them:
 
 - **About you** — name and default currency, filled in already, with "You can change both later in
   Settings." The currency starts on the phone's locale in the app and on the stored one on web.

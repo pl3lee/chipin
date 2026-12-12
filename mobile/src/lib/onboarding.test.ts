@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
 
-import type { PushPermissionState } from "@/notifications/push-devices"
-
 import type {
   OnboardingDone,
   OnboardingMe,
@@ -28,6 +26,7 @@ import {
   sendCompletion,
   shouldShowFlow,
 } from "./onboarding"
+import type { PushPermissionState } from "./push-permission"
 
 const person = (overrides: Record<string, unknown> = {}) => ({
   default_currency: "USD",
@@ -434,7 +433,7 @@ describe("aboutNext", () => {
     expected: OnboardingTarget
     invite: string | null
     label: string
-    permission: PushPermissionState
+    permission: PushPermissionState | null
   }[] = [
     {
       expected: { kind: "push", path: "/onboarding/notifications" },
@@ -458,7 +457,7 @@ describe("aboutNext", () => {
       expected: { kind: "replace", path: "/join/tok_123" },
       invite: "tok_123",
       label: "hands an invited person to the join screen without asking",
-      permission: "undetermined",
+      permission: null,
     },
   ]
 

@@ -755,6 +755,9 @@ src/session/             SecureStore state, discovery, PKCE, sign-in actions
 src/theme/               receipt-paper palette and typography
 ```
 
+Expo Router bundles every file under `src/app/` into the app, so tests live outside it. A Biome
+rule refuses `vitest` imports there.
+
 ## Shared chrome
 
 One component per piece of chrome, so a screen never draws its own:

@@ -6,6 +6,10 @@ import {
   deleteV1MePushDevices,
   putV1MePushDevices,
 } from "@/generated/api/client"
+import {
+  type PushPermissionState,
+  permissionState,
+} from "@/lib/push-permission"
 import { easProjectId } from "@/lib/runtime-config"
 
 const PUSH_TOKEN_KEY = "chipin.pushToken"
@@ -13,22 +17,11 @@ const REMOVE_TIMEOUT_MS = 2000
 
 type PushPlatform = "android" | "ios"
 
-export type PushPermissionState = "denied" | "granted" | "undetermined"
-
 const pushPlatform = (platform: string): PushPlatform | null => {
   if (platform === "ios" || platform === "android") {
     return platform
   }
   return null
-}
-
-const permissionState = (
-  permission: Notifications.NotificationPermissionsStatus
-): PushPermissionState => {
-  if (permission.granted) {
-    return "granted"
-  }
-  return permission.status === "undetermined" ? "undetermined" : "denied"
 }
 
 const log = (message: string, error: unknown): void => {
@@ -118,16 +111,16 @@ export const readPushPermission = async (): Promise<PushPermissionState> => {
 
 export const askPushPermission = async (): Promise<PushPermissionState> => {
   try {
-    const current = await Notifications.getPermissionsAsync()
-    if (current.status !== "undetermined") {
-      return permissionState(current)
+    const current = permissionState(await Notifications.getPermissionsAsync())
+    if (current !== "undetermined") {
+      return current
     }
     await ensureAndroidChannel()
-    const asked = await Notifications.requestPermissionsAsync()
-    if (asked.granted) {
-      await registerPushDevice()
+    const asked = permissionState(await Notifications.requestPermissionsAsync())
+    if (asked === "granted") {
+      void registerPushDevice()
     }
-    return permissionState(asked)
+    return asked
   } catch (error) {
     log("the notification permission could not be asked", error)
     return "undetermined"

@@ -20,10 +20,10 @@ import type {
 } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
+import type { PushPermissionState } from "@/lib/push-permission"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import {
   askPushPermission,
-  type PushPermissionState,
   readPushPermission,
 } from "@/notifications/push-devices"
 import { radii } from "@/theme/tokens"
