@@ -147,13 +147,8 @@ export const createSessionActions = (): SessionActions => {
     const origin = requireOrigin()
     markNeedsSignIn({ message: null })
     try {
-      const discovery = await discoverServer(origin)
-      if (discovery.signIn === "local-bypass") {
-        const token = await fetchLocalBypassToken(origin)
-        await beginSession(token, { discovery, origin })
-        return
-      }
-      await adoptServer(origin, discovery, null)
+      const target = await prepareTarget(origin)
+      await adoptTarget(target, null)
     } catch (error) {
       markNeedsSignIn({ message: describeSessionError(error) })
     }

@@ -278,6 +278,9 @@ export default function ExpenseDetailScreen() {
     void Haptics.selectionAsync()
     setPendingClaimItemId(item.id)
     if ("personId" in change) {
+      await queryClient.cancelQueries({
+        queryKey: getGetV1ExpensesByExpenseIdQueryKey(expenseId),
+      })
       patchClaim(item, change.personId, change.claimed)
     }
 

@@ -122,6 +122,10 @@ describe("retry", () => {
     const { createSessionActions } = await import("./actions")
     const session = createSessionActions()
     discoverServer.mockResolvedValue(retried)
+    checkServer.mockResolvedValue({
+      ...passingCheck,
+      signupMode: "invited" as const,
+    })
     fetchLocalBypassToken.mockResolvedValue("local-token")
 
     await session.retry()
@@ -138,6 +142,22 @@ describe("retry", () => {
     ])
     expect(secure.get("chipin.signInMode")).toBe("local-bypass")
     expect(secure.get("chipin.signupMode")).toBe("invited")
+  })
+
+  it("adopts the server's invite-only mode when discovery said open", async () => {
+    const { store } = await loadActions()
+    await store.adoptServer(currentOrigin, discovery, null)
+    const { createSessionActions } = await import("./actions")
+    const session = createSessionActions()
+    discoverServer.mockResolvedValue(discovery)
+    checkServer.mockResolvedValue({
+      ...passingCheck,
+      signupMode: "invited" as const,
+    })
+
+    await session.retry()
+
+    expect(store.getSession().signup).toBe("invited")
   })
 })
 
