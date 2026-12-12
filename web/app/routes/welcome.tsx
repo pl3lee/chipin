@@ -21,14 +21,14 @@ import {
   welcomeStep,
 } from "~/features/onboarding/welcome"
 import { updateProfile } from "~/features/onboarding/welcome.server"
-import type { Me } from "~/features/settings/api"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { completeOnboarding } from "~/lib/api.server"
 import { getOptionalUser, welcomeSkippedFor } from "~/lib/auth.server"
+import type { CurrentPerson } from "~/lib/current-person"
 import { clearWelcomeSkipped, skipWelcomeFor } from "~/lib/session.server"
 
 type WelcomeData = {
-  me: Me
+  me: CurrentPerson
   returnTo: string
   step: "about" | "start"
 }
@@ -180,7 +180,7 @@ function SkipButton({ label }: { label: string }) {
   )
 }
 
-function AboutStep({ me, returnTo }: { me: Me; returnTo: string }) {
+function AboutStep({ me, returnTo }: { me: CurrentPerson; returnTo: string }) {
   const fetcher = useFetcher<WelcomeActionData>()
   const [name, setName] = useState(me.name)
   const [currency, setCurrency] = useState(me.default_currency)

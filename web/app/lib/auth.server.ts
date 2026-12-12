@@ -1,71 +1,32 @@
 import { redirect } from "react-router"
 
-import type { Me } from "~/features/settings/api"
-import { completeOnboarding, fetchApi } from "~/lib/api.server"
-import { env } from "~/lib/env.server"
-import {
-  clearSession,
-  clearWelcomeSkipped,
-  getSessionToken,
-  getWelcomeSkipped,
-} from "~/lib/session.server"
+import { completeOnboarding } from "~/lib/api.server"
+import type { CurrentPerson } from "~/lib/current-person"
+import { readCurrentPerson } from "~/lib/current-person.server"
+import { clearWelcomeSkipped, getWelcomeSkipped } from "~/lib/session.server"
 
 type UserLookupResult = {
   headers: Headers
-  user: Me | null
+  user: CurrentPerson | null
 }
 
 type RequiredUserLookupResult = {
   headers: Headers
-  user: Me
+  user: CurrentPerson
 }
 
 export const getOptionalUser = async (
   request: Request
 ): Promise<UserLookupResult> => {
-  const sessionToken = await getSessionToken(request)
-  const headers = new Headers()
+  const { headers, person } = await readCurrentPerson(request)
 
-  // Without LOCAL_AUTH_BYPASS an absent session token means signed out. With it
-  // the API authenticates the credential-less request as the local dev person
-  // and hands back a session the web app stores as its cookie.
-  if (!sessionToken && !env.localAuthBypass) {
-    return { headers, user: null }
-  }
-
-  const { response, sessionCookie } = await fetchApi(request, {
-    headers: { Accept: "application/json" },
-    method: "GET",
-    pathname: "/v1/me",
-  })
-
-  if (sessionCookie) {
-    headers.append("Set-Cookie", sessionCookie)
-  }
-
-  if (response.status === 401) {
-    headers.append("Set-Cookie", await clearSession(request))
-    return { headers, user: null }
-  }
-
-  if (!response.ok) {
-    throw new Response(await response.text(), {
-      headers,
-      status: response.status,
-      statusText: response.statusText,
-    })
-  }
-
-  return {
-    headers,
-    user: (await response.json()) as Me,
-  }
+  return { headers, user: person }
 }
 
 // welcomeSkippedFor answers whether this browser's cookie belongs to this person.
 export const welcomeSkippedFor = async (
   request: Request,
-  user: Me
+  user: CurrentPerson
 ): Promise<boolean> => (await getWelcomeSkipped(request)) === user.id
 
 // requireUser is what every /app screen asks for: a signed-in person who has

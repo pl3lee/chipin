@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react"
-import { useRevalidator } from "react-router"
 import { toast } from "sonner"
 
 import { Button } from "~/components/ui/button"
@@ -11,15 +10,15 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import {
-  type Me,
-  settingsErrorMessage,
-  updateMe,
-} from "~/features/settings/api"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
+import { errorMessage } from "~/features/shell/error-message"
+import {
+  type CurrentPerson,
+  useUpdateCurrentPerson,
+} from "~/lib/current-person"
 
 export type ProfileTabProps = {
-  me: Me
+  me: CurrentPerson
 }
 
 const validateName = (name: string) => {
@@ -34,7 +33,7 @@ const validateName = (name: string) => {
 }
 
 export function ProfileTab({ me }: ProfileTabProps) {
-  const revalidator = useRevalidator()
+  const updateCurrentPerson = useUpdateCurrentPerson()
   const [name, setName] = useState(me.name)
   const [currency, setCurrency] = useState(me.default_currency)
   const [nameError, setNameError] = useState<string | null>(null)
@@ -59,14 +58,13 @@ export function ProfileTab({ me }: ProfileTabProps) {
     setFormError(null)
 
     try {
-      await updateMe({
+      await updateCurrentPerson({
         default_currency: currency,
         name: name.trim(),
       })
       toast.success("Profile updated.")
-      await revalidator.revalidate()
     } catch (saveError) {
-      setFormError(settingsErrorMessage(saveError))
+      setFormError(errorMessage(saveError))
     } finally {
       setIsSaving(false)
     }

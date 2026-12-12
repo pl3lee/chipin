@@ -60,10 +60,11 @@ import {
   useSettleUp,
 } from "~/features/settle-up/settle-up-context"
 import { loadShellSnapshot } from "~/features/shell/loader.server"
-import type {
-  ShellData,
-  ShellGroup,
-  ShellMe,
+import {
+  type ShellData,
+  type ShellGroup,
+  type ShellMe,
+  toShellMe,
 } from "~/features/shell/shell-data"
 import { useGotoHotkeys } from "~/features/shell/shell-hotkeys"
 import { useShellData } from "~/features/shell/use-shell"
@@ -481,15 +482,7 @@ export type AppShellContext = {
 
 export default function AppLayout() {
   const { me, snapshot } = useLoaderData<typeof loader>()
-  const shell = useShellData(
-    {
-      defaultCurrency: me.default_currency,
-      email: me.email,
-      id: me.id,
-      name: me.name,
-    },
-    snapshot
-  )
+  const shell = useShellData(toShellMe(me), snapshot)
 
   return (
     <AppShell shell={shell}>
