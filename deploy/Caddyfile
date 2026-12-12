@@ -1,9 +1,17 @@
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 :80 {
 	encode zstd gzip
 
 	# Caddy's reverse_proxy already sets X-Forwarded-For, X-Forwarded-Host and
-	# X-Forwarded-Proto; only the public Host has to be restored, so anything
-	# that builds a URL from the request agrees with PUBLIC_APP_ORIGIN.
+	# X-Forwarded-Proto; trusted_proxies keeps the tunnel's proto, since
+	# cloudflared reaches Caddy from the Compose network. Only the public Host
+	# has to be restored, so anything that builds a URL from the request agrees
+	# with PUBLIC_APP_ORIGIN.
 	@mcp path /mcp /mcp/*
 	handle @mcp {
 		reverse_proxy api:8080 {

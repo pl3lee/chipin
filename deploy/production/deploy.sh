@@ -118,7 +118,30 @@ check_url() {
   return 1
 }
 
-if ! check_url api "$api_health_url" || ! check_url web "$web_url"; then
+check_origin_action() {
+  local label="$1" url="$2" origin="$3"
+  local host="${origin#*://}"
+  local body
+  body="$(curl --silent --show-error --max-time 10 \
+    --retry 5 --retry-delay 2 --retry-connrefused \
+    -X POST "${url%/}/welcome.data" \
+    -H "Host: $host" \
+    -H "Origin: $origin" \
+    -H "X-Forwarded-Proto: https" \
+    -H "X-Forwarded-Host: $host" \
+    -H 'Content-Type: application/x-www-form-urlencoded' \
+    --data 'intent=deploy-check' || true)"
+  if [[ "$body" == *"Unknown form"* ]]; then
+    echo "ok: $label $origin ${url%/}/welcome.data"
+    return 0
+  fi
+  echo "failed: $label $origin ${url%/}/welcome.data" >&2
+  return 1
+}
+
+public_app_origin="$(sed -n 's/^PUBLIC_APP_ORIGIN=//p' .env.api 2>/dev/null | tail -n 1)"
+
+if ! check_url api "$api_health_url" || ! check_url web "$web_url" || ! check_origin_action web "$web_url" "$public_app_origin"; then
   failure_reason="failed the health check"
   docker compose ps >&2 || true
   docker compose logs --tail 200 >&2 || true
