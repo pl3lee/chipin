@@ -1,9 +1,12 @@
 import { defineConfig } from "orval"
 
+import { transformer } from "./orval-spec-transformer"
+
 const config = {
   api: {
     input: {
       target: "../../api/openapi/openapi.json",
+      override: { transformer },
     },
     output: {
       clean: true,

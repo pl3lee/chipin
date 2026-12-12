@@ -1,9 +1,12 @@
 import { defineConfig } from "orval"
 
+import { transformer } from "../packages/core/orval-spec-transformer"
+
 const config = {
   api: {
     input: {
       target: "../api/openapi/openapi.json",
+      override: { transformer },
     },
     output: {
       clean: false,
@@ -12,15 +15,10 @@ const config = {
       mode: "single",
       target: "./src/generated/api/client.ts",
       schemas: "../packages/core/src/generated/model",
-      formatter: "biome",
       override: {
         mutator: {
           path: "./src/api/mutator.ts",
           name: "customFetch",
-        },
-        query: {
-          useMutation: true,
-          useQuery: true,
         },
       },
     },

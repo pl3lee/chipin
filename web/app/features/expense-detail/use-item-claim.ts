@@ -6,10 +6,10 @@ import { errorMessage } from "~/features/shell/error-message"
 import {
   getGetV1ExpensesByExpenseIdQueryKey,
   type getV1ExpensesByExpenseIdResponse,
+  type getV1ExpensesByExpenseIdResponseSuccess,
   useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId,
   usePostV1ExpensesByExpenseIdItemsByItemIdClaims,
 } from "~/generated/api/client"
-import { successData } from "~/lib/api-response"
 
 export type ItemClaimChange = {
   itemId: string
@@ -80,9 +80,16 @@ export function useItemClaim(expenseId: string): ItemClaim {
               expenseId,
               itemId: next.itemId,
             })
-      const saved = successData(response.data)
-      if (saved) {
-        queryClient.setQueryData(queryKey, { ...response, data: saved })
+      if (response.status === 200) {
+        const saved: getV1ExpensesByExpenseIdResponseSuccess = {
+          data: response.data,
+          headers: response.headers,
+          status: response.status,
+        }
+        queryClient.setQueryData<getV1ExpensesByExpenseIdResponse>(
+          queryKey,
+          saved
+        )
       }
       await queryClient.invalidateQueries()
     } catch (error) {
