@@ -23,7 +23,7 @@ and Redis from Homebrew instead.
 | fake FX server | `e2e/fx-stub`, built with Go | same |
 | API | `go build ./cmd/api`, run with `APP_ENV=test` and `LOCAL_AUTH_BYPASS=true` | same |
 | invite-only API | a second process of the same build on `E2E_INVITED_API_PORT`, `SIGNUP_MODE=invited` | same |
-| web app | `react-router build` + `react-router-serve`, bound to `0.0.0.0` | same |
+| web app | `react-router build` + `node server.js`, bound to `0.0.0.0` | same |
 
 `up.sh` builds the API, the seed command, the review command, the goose migrations binary and the
 FX stub into `e2e/.run/bin` and writes `e2e/.run/go-bin.stamp`, a hash of the Go sources of the

@@ -32,5 +32,6 @@ COPY packages/core/package.json packages/core/package.json
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --store-dir /pnpm/store --frozen-lockfile --prod --filter web...
 COPY --from=build /app/web/build web/build
 COPY --from=build /app/web/public web/public
+COPY web/server.js web/server.js
 EXPOSE 3000
 CMD ["pnpm", "--filter", "web", "start"]

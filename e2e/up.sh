@@ -299,7 +299,7 @@ start_web() {
 			LOCAL_AUTH_BYPASS=true \
 			SESSION_COOKIE_SECRET="$E2E_SESSION_SECRET" \
 			SESSION_COOKIE_SECURE=false \
-			node_modules/.bin/react-router-serve build/server/index.js
+			node server.js
 	) >> "$LOG_DIR/web.log" 2>&1 &
 	write_pid web "$!"
 }

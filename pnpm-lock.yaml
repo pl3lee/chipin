@@ -190,10 +190,10 @@ importers:
       '@fontsource-variable/geist-mono':
         specifier: ^5.2.10
         version: 5.3.0
-      '@react-router/node':
+      '@react-router/express':
         specifier: 7.18.5
-        version: 7.18.5(react-router@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
-      '@react-router/serve':
+        version: 7.18.5(express@4.22.3)(react-router@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
+      '@react-router/node':
         specifier: 7.18.5
         version: 7.18.5(react-router@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       '@tanstack/react-query':
@@ -205,12 +205,21 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      compression:
+        specifier: ^1.8.1
+        version: 1.8.2
+      express:
+        specifier: ^4.19.2
+        version: 4.22.3
       isbot:
         specifier: ^5
         version: 5.2.4
       lucide-react:
         specifier: ^1.8.0
         version: 1.81.0(@types/react@19.3.3)(react@19.3.1)
+      morgan:
+        specifier: ^1.10.1
+        version: 1.12.1
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -7755,6 +7764,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - typescript
+    optional: true
 
   '@reduxjs/toolkit@2.15.0(@types/react@19.3.3)(react-redux@9.3.1(@types/react@19.3.3)(react@19.3.1)(redux@5.0.1))(react@19.3.1)':
     dependencies:
@@ -9671,7 +9681,8 @@ snapshots:
       hasown: 2.0.4
       math-intrinsics: 1.1.0
 
-  get-port@5.1.1: {}
+  get-port@5.1.1:
+    optional: true
 
   get-proto@1.0.1:
     dependencies:
