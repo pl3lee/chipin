@@ -8,8 +8,8 @@
 	encode zstd gzip
 
 	# Caddy trusts X-Forwarded-Proto from private addresses so cloudflared's
-	# https reaches the web app; it pins Host and X-Forwarded-Host
-	# to the request host.
+	# https reaches the web app; it pins Host to the request host and
+	# X-Forwarded-Host to the request host and port.
 	@mcp path /mcp /mcp/*
 	handle @mcp {
 		reverse_proxy api:8080 {

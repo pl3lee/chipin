@@ -547,7 +547,9 @@ cd ~/chipin
 ```
 
 The SHA is the commit on `main`; it is also the image tag in the GHCR package.
-`deploy.sh` runs with `set -euo pipefail` from its own folder and:
+`deploy.sh` runs with `set -euo pipefail` from its own folder. It first stops,
+with no change and no log entry, when `PUBLIC_APP_ORIGIN` in `.env.api` is
+missing or not an origin, and otherwise:
 
 1. reads the running SHA from `rollback/current-sha` and, when the target
    differs from it, saves it to `rollback/previous-sha` (the SHA
@@ -556,13 +558,12 @@ The SHA is the commit on `main`; it is also the image tag in the GHCR package.
    `logs/deploys.log`,
 3. runs `docker compose pull`, then `docker compose up -d --wait`; `migrate`
    applies the goose migrations and must exit 0 before `api` starts,
-4. first stops when `PUBLIC_APP_ORIGIN` in `.env.api` is missing or not an
-   origin, checks `http://127.0.0.1:8082/healthz` and `http://127.0.0.1:3020/`,
-   then posts a form directly to the web container's `/welcome.data` on
-   `127.0.0.1:3020` (not through Caddy) with that Origin and the forwarded
-   headers and needs the welcome action's `Unknown form` reply (the action
-   fails before sign-in, so it changes nothing), and only then records the
-   SHA in `rollback/current-sha`.
+4. checks `http://127.0.0.1:8082/healthz` and `http://127.0.0.1:3020/`, then
+   posts a form directly to the web container's `/welcome.data` on
+   `127.0.0.1:3020` (not through Caddy) with `PUBLIC_APP_ORIGIN` as the Origin
+   and the forwarded headers and needs the welcome action's `Unknown form`
+   reply (the action fails before sign-in, so it changes nothing), and only
+   then records the SHA in `rollback/current-sha`.
 
 If any step fails, it puts the saved `.env` back, leaves `current-sha` on the
 SHA that is still running, and exits non-zero; a start or health failure also
