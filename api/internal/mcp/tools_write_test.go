@@ -1,7 +1,6 @@
 package mcp
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -10,11 +9,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
-	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
@@ -791,27 +788,18 @@ func TestGetExpenseSaysWhichLinesAreUnclaimed(t *testing.T) {
 func TestCreateGroupDefaultsCurrencyToActor(t *testing.T) {
 	t.Parallel()
 
-	groupRepo := groupservice.NewGroupRepositoryMock(t)
-	personRepo := groupservice.NewPersonRepositoryMock(t)
-	balanceChecker := groupservice.NewBalanceCheckerMock(t)
-	recorder := domainanalytics.NewRecorderMock(t)
-	recorder.EXPECT().GroupCreated(mock.Anything, testActorID.String(), domainanalytics.GroupCreatedProperties{Kind: "other"}).Once()
-	groupRepo.EXPECT().CreateGroup(mock.Anything, mock.MatchedBy(func(group domaingroup.Group) bool {
-		return group.DefaultCurrency == "EUR"
-	}), true).RunAndReturn(func(_ context.Context, group domaingroup.Group, _ bool) (domaingroup.Group, error) {
-		return group, nil
-	})
-	realGroups := groupservice.NewGroupService(groupRepo, personRepo, balanceChecker, recorder)
-	actor := testActor()
-	actor.DefaultCurrency = "EUR"
-	ts := &toolset{services: Services{Groups: realGroups}}
-	ctx := WithPrincipal(context.Background(), Principal{User: actor, Scopes: domainoauth.AllScopes()})
-	caller, err := ts.newCall(ctx)
-	require.NoError(t, err)
+	m := newMocks(t)
+	m.groups.EXPECT().CreateGroup(mock.Anything, groupservice.CreateGroupInput{
+		User:            testActor(),
+		Name:            "Flat",
+		DefaultCurrency: "",
+		Members:         []groupservice.MemberSpec{},
+		ViaAgent:        true,
+	}).Return(groupservice.CreateGroupOutput{Group: testGroup()}, nil)
 
-	result, out, err := ts.createGroup(ctx, caller, createGroupArgs{Name: "Flat"})
+	result, out, err := m.toolset().createGroup(m.ctx(), m.call(t), createGroupArgs{Name: "Flat"})
 	require.NoError(t, err)
-	_ = result
+	require.Equal(t, "Created Lisbon trip (trip, EUR, 3 members).", textOf(t, result))
 	require.Equal(t, "EUR", out.Group.DefaultCurrency)
 }
 
