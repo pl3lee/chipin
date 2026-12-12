@@ -1,6 +1,6 @@
 ---
 name: chipin-dev-stack
-description: Start or stop a local ChipIn stack. Use when a task needs a running ChipIn API, web app or Expo app; to test the app on a phone or as a second signed-in person; to make test data through the REST API; to reset test data; or when a local stack will not start. Covers pnpm dev:phone and e2e/up.sh.
+description: Start or stop a local ChipIn stack. Use when a task needs a running ChipIn API, web app or Expo app; to test the app on a phone or as a second signed-in person; to make test data through the REST API; to reset test data, including a worktree's own database; or when a local stack will not start. Covers pnpm dev:phone and e2e/up.sh.
 ---
 
 # ChipIn dev stack
@@ -9,8 +9,8 @@ Two stacks exist. Choose one before you start anything.
 
 | Stack | Command | Use it for |
 | --- | --- | --- |
-| dev | `pnpm dev:phone` | Daily work. Live reload on the API and the web app, Metro for a phone, the normal dev data. API 8080, web 5173, Metro 8081. |
-| e2e | `e2e/up.sh` | An isolated or parallel run, or a branch to try without changing the dev stack. Production web build, fresh tmpfs database reseeded each run. API 18080, web 15173. No hot reload. |
+| dev | `pnpm dev:phone` | Daily work. Live reload on the API and the web app, Metro for a phone, a database per worktree. API 8080, web 5173, Metro 8081. |
+| e2e | `e2e/up.sh` | A fully isolated run: own containers and a fresh tmpfs database reseeded each run. Production web build. API 18080, web 15173. No hot reload. |
 
 Ports, variables and the full behaviour are in [`README.md`](../../../README.md), the "Test on your
 phone" section of [`mobile/README.md`](../../../mobile/README.md) and [`e2e/README.md`](../../../e2e/README.md).
@@ -31,9 +31,19 @@ stop takes Metro with it. Leave `CI` unset: `CI=1` turns off Metro reloads.
 
 `pnpm dev:phone` stops an earlier run first, so a second start is safe. It refuses a port that
 something else holds, and names `pnpm dev:phone:down` and the variable that moves it:
-`DEV_API_PORT`, `DEV_WEB_PORT`, `DEV_METRO_PORT`. Those variables move the ports only: every run
-uses the one Compose database, so a parallel run or a second worktree belongs on `e2e/up.sh`. The
-script needs `docker`, `go`, `pnpm`, `node` and `curl`.
+`DEV_API_PORT`, `DEV_WEB_PORT`, `DEV_METRO_PORT`. Two runs at once still collide on ports, so move
+them for the second run.
+
+Each checkout gets its own database in the one `chipin-api-postgres` container on port 54329. The
+main checkout uses `chipin`; a linked git worktree, an Orca worktree included, uses
+`chipin_<worktree directory>` lowercased with every other character as `_`, created and seeded on
+the first run. So two worktrees keep their data apart with nothing to set. `DEV_DATABASE` overrides
+the name, and `DEV_DATABASE=chipin` reads the main checkout's data from a worktree. Redis is shared.
+`e2e/up.sh` is still the fully isolated stack, with its own containers.
+
+The script needs `docker`, `go`, `pnpm`, `node` and `curl`, and it checks the versions: Go at
+least the one in `api/go.mod`, Node 22 or newer, and the pnpm major version `package.json` pins. It
+stops with the fix. `mise install` installs the versions in `mise.toml`.
 
 ## Wait until it is ready
 
@@ -44,7 +54,8 @@ curl -s http://127.0.0.1:8081/status                  # packager-status:running
 ```
 
 The `[dev-phone] ready` block in the log names the server for the app (`http://<host>:5173`), the
-second user and the log directory. Without a TTY Metro prints no QR code, so give a human the
+second user, the database (`Database <name>`) and the log directory, and it warns that the local
+auth bypass is open to this network. Without a TTY Metro prints no QR code, so give a human the
 `exp://<host>:8081` address from that block.
 
 ## Users and sign-in
@@ -90,7 +101,8 @@ ledger first with `GET /v1/groups` and `GET /v1/friends` to copy ids.
 
 - `make seed-reset` in `api/` deletes Dev User's groups, direct expenses and placeholders, then
   seeds them again. It destroys local test data: ask the human before you run it. `make seed` seeds
-  an empty ledger only.
+  an empty ledger only. For a worktree database, name it:
+  `POSTGRES_DSN=postgres://chipin:chipin@localhost:54329/<db>?sslmode=disable make -C api seed-reset`.
 - `e2e/reset.sh` reseeds the e2e stack.
 - `pnpm dev:phone:down` stops the API, the web dev server and Metro of a detached run. Ctrl-C
   stops a foreground one. PostgreSQL and Redis keep running; `cd api && make down` stops them.
@@ -104,10 +116,16 @@ ledger first with `GET /v1/groups` and `GET /v1/friends` to copy ids.
 - A phone on another network needs one address on both sides.
   `DEV_HOST=$(tailscale ip -4) pnpm dev:phone` puts the tailnet address in the bundle and on the
   connect screen. For the e2e stack, start Metro with
-  `REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan --port 8082`
+  `REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan --go --port 8082`
   (8081 belongs to `pnpm dev:phone`) and enter `http://<host>:15173` on the connect screen.
 - The Android emulator reaches the host as `10.0.2.2`: enter `http://10.0.2.2:5173` and press
   `a` in Metro to open the app there.
+- `pnpm dev:phone` opens the app in Expo Go, and that is the path for agents. `--android` and
+  `--ios` run `expo run:android` or `expo run:ios` instead, a Gradle or Xcode build of the
+  development app that needs the SDK and RAM for Gradle: leave those two to a human with a big
+  machine.
+- A version check failure names the fix. Run `mise install` to get the Go, Node and pnpm versions
+  in `mise.toml`.
 - `LOCAL_AUTH_BYPASS=true` is what makes a request with no credential Dev User. Both stacks set
   it, and the API refuses the flag when `APP_ENV=production`.
 - A feature ships on web and mobile ([`AGENTS.md`](../../../AGENTS.md)), so check both clients

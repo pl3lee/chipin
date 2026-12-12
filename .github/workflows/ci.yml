@@ -187,6 +187,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check the generated API client is current
+        run: |
+          pnpm --filter web api:generate
+          if ! git diff --exit-code -- web/app/generated || [ -n "$(git status --porcelain -- web/app/generated)" ]; then
+            echo "::error::web/app/generated is stale; run pnpm --filter web api:generate and commit the result"
+            exit 1
+          fi
+
       - name: Lint web
         run: pnpm --filter web lint
 
@@ -211,6 +219,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Check the generated API client is current
+        run: |
+          pnpm --filter mobile api:generate
+          if ! git diff --exit-code -- mobile/src/generated || [ -n "$(git status --porcelain -- mobile/src/generated)" ]; then
+            echo "::error::mobile/src/generated is stale; run pnpm --filter mobile api:generate and commit the result"
+            exit 1
+          fi
 
       - name: Lint mobile
         run: pnpm --filter mobile lint
