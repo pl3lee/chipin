@@ -50,7 +50,7 @@ test.describe("search", () => {
       page.getByRole("link", { name: /You paid Alex Chen \$120\.00/ })
     ).toBeVisible()
 
-    await page.getByRole("button", { name: "Clear all" }).click()
+    await page.getByRole("button", { name: "Clear filters" }).click()
     await expect(page.getByRole("link", { name: /Rent/ })).toBeVisible()
   })
 
