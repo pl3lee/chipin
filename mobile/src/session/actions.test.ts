@@ -1,4 +1,3 @@
-import type { QueryClient } from "@tanstack/react-query"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ServerCheckError } from "@/lib/server-check"
@@ -66,7 +65,8 @@ const loadActions = async () => {
   const actions = await import("./actions")
   const store = await import("./store")
   const api = await import("./api")
-  return { actions, api, store }
+  const { queryClient } = await import("@/api/query-client")
+  return { actions, api, queryClient, store }
 }
 
 const currentOrigin = "https://chipin.example.com"
@@ -96,22 +96,19 @@ beforeEach(() => {
   requestLogout.mockResolvedValue(undefined)
 })
 
-const fakeQueryClient = () => ({ clear: vi.fn() }) as unknown as QueryClient
-
 const startSession = async (
-  store: Awaited<ReturnType<typeof loadActions>>["store"],
-  queryClient: QueryClient = fakeQueryClient()
+  store: Awaited<ReturnType<typeof loadActions>>["store"]
 ) => {
   await store.adoptServer(currentOrigin, discovery, "session-token")
   const { createSessionActions } = await import("./actions")
-  return createSessionActions({ queryClient })
+  return createSessionActions()
 }
 
 describe("connectForInvite", () => {
   it("changes nothing when the target server fails its check", async () => {
-    const { store } = await loadActions()
-    const queryClient = fakeQueryClient()
-    const session = await startSession(store, queryClient)
+    const { queryClient, store } = await loadActions()
+    const clearCache = vi.spyOn(queryClient, "clear")
+    const session = await startSession(store)
     checkServer.mockResolvedValue({ status: "unreachable" })
 
     await expect(
@@ -120,7 +117,7 @@ describe("connectForInvite", () => {
 
     expect(removePushDevice).not.toHaveBeenCalled()
     expect(requestLogout).not.toHaveBeenCalled()
-    expect(vi.mocked(queryClient.clear)).not.toHaveBeenCalled()
+    expect(clearCache).not.toHaveBeenCalled()
     expect(store.getSession().origin).toBe(currentOrigin)
     expect(store.getSession().token).toBe("session-token")
     expect(store.getSession().pendingInvite).toBeNull()
@@ -140,9 +137,9 @@ describe("connectForInvite", () => {
   })
 
   it("signs out of the current server and keeps the invite once the check passes", async () => {
-    const { api, store } = await loadActions()
-    const queryClient = fakeQueryClient()
-    const session = await startSession(store, queryClient)
+    const { api, queryClient, store } = await loadActions()
+    const clearCache = vi.spyOn(queryClient, "clear")
+    const session = await startSession(store)
     checkServer.mockResolvedValue(passingCheck)
 
     await session.connectForInvite(targetOrigin, "abc123")
@@ -152,6 +149,7 @@ describe("connectForInvite", () => {
       "session-token"
     )
     expect(removePushDevice).toHaveBeenCalled()
+    expect(clearCache).toHaveBeenCalled()
     expect(store.getSession().origin).toBe(targetOrigin)
     expect(store.getSession().token).toBeNull()
     expect(store.getSession().phase).toBe("needs-sign-in")
