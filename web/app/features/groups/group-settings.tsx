@@ -7,6 +7,7 @@ import {
   weightsDiffer,
 } from "@chipin/core/default-split"
 import type { GroupBody } from "@chipin/core/generated/model"
+import { absoluteGroupInviteUrl } from "@chipin/core/group-invite"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -17,7 +18,7 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -462,10 +463,21 @@ function InviteCard({ group }: { group: GroupBody }) {
   const rotate = usePostV1GroupsByGroupIdInviteRotate()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [origin, setOrigin] = useState<string | null>(null)
+
+  useEffect(() => {
+    setOrigin(window.location.origin)
+  }, [])
+
+  const inviteUrl = origin
+    ? absoluteGroupInviteUrl(group.invite_url, origin)
+    : group.invite_url
 
   const copy = async () => {
     try {
-      await copyToClipboard(group.invite_url)
+      await copyToClipboard(
+        absoluteGroupInviteUrl(group.invite_url, window.location.origin)
+      )
       toast.success("Invite link copied.")
     } catch {
       toast.error("Could not copy the link. Select it and copy manually.")
@@ -494,7 +506,7 @@ function InviteCard({ group }: { group: GroupBody }) {
           aria-label="Invite link"
           className="font-mono text-xs"
           readOnly
-          value={group.invite_url}
+          value={inviteUrl}
         />
         <div className="flex gap-2">
           <Button

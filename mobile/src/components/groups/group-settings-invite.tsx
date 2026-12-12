@@ -1,4 +1,5 @@
 import type { GroupBody } from "@chipin/core/generated/model"
+import { absoluteGroupInviteUrl } from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useState } from "react"
@@ -8,6 +9,7 @@ import { SkeletonBlock } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import { usePostV1GroupsByGroupIdInviteRotate } from "@/generated/api/client"
 import { describeError } from "@/lib/errors"
+import { useSession } from "@/session/use-session"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -17,15 +19,22 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
   const { colors } = useTheme()
   const queryClient = useQueryClient()
   const rotate = usePostV1GroupsByGroupIdInviteRotate()
+  const { origin } = useSession()
+  const inviteUrl = origin
+    ? absoluteGroupInviteUrl(group.invite_url, origin)
+    : null
   const [message, setMessage] = useState<{
     text: string
     tone: TextTone
   } | null>(null)
 
   const copy = async () => {
+    if (!inviteUrl) {
+      return
+    }
     setMessage(null)
     try {
-      await Clipboard.setStringAsync(group.invite_url)
+      await Clipboard.setStringAsync(inviteUrl)
       setMessage({ text: "Invite link copied.", tone: "muted" })
     } catch {
       setMessage({
@@ -36,9 +45,12 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
   }
 
   const share = async () => {
+    if (!inviteUrl) {
+      return
+    }
     setMessage(null)
     try {
-      await Share.share({ message: group.invite_url })
+      await Share.share({ message: inviteUrl })
     } catch (error) {
       setMessage({ text: describeError(error), tone: "owe" })
     }
@@ -86,18 +98,20 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
         }}
       >
         <AppText selectable variant="mono">
-          {group.invite_url}
+          {inviteUrl}
         </AppText>
       </View>
 
       <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
         <Button
+          disabled={!inviteUrl}
           label="Copy"
           onPress={() => void copy()}
           style={{ flex: 1 }}
           variant="secondary"
         />
         <Button
+          disabled={!inviteUrl}
           label="Share"
           onPress={() => void share()}
           style={{ flex: 1 }}

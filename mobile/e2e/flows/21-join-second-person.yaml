@@ -24,9 +24,7 @@ tags: [join]
 - assertVisible: "2 people"
 - assertVisible: "Are you one of these people[?]"
 - tapOn: "(.*, )?I am Casey(, .*)?"
-- tapOn:
-    text: "Join Ski cabin"
-    below: "Join Ski cabin"
+- tapOn: "Join as Casey"
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
@@ -95,8 +93,6 @@ tags: [join]
 - runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "${PASTE_TOKEN}"
 - pressKey: Enter
-- waitForAnimationToEnd
-- tapOn: "Continue"
 - extendedWaitUntil:
     visible: "Join Book club"
     timeout: 20000

@@ -1,4 +1,9 @@
 import type { Person } from "@chipin/core/generated/model"
+import {
+  absoluteGroupInviteUrl,
+  invitePersonId,
+  NEW_INVITE_MEMBER,
+} from "@chipin/core/group-invite"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -27,6 +32,7 @@ import { successData } from "@/lib/api-response"
 import { describeError, isNotFoundError } from "@/lib/errors"
 import { inFirstRun, inviteReached } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
+import { serverHost } from "@/lib/server-url"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { askPushPermission } from "@/notifications/push-devices"
 import { clearPendingInvite } from "@/session/store"
@@ -34,7 +40,6 @@ import { useSession } from "@/session/use-session"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-const NEW_PERSON = "new"
 const CLAIM_OPTION_FRAME: ViewStyle = {
   alignItems: "center",
   borderRadius: radii.control,
@@ -142,7 +147,10 @@ const ClaimOptionSkeleton = () => {
 export default function JoinTokenScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const params = useLocalSearchParams<{ token: string | string[] }>()
+  const params = useLocalSearchParams<{
+    pasted?: string
+    token: string | string[]
+  }>()
   const token = Array.isArray(params.token)
     ? (params.token[0] ?? "")
     : (params.token ?? "")
@@ -156,6 +164,20 @@ export default function JoinTokenScreen() {
   const accept = usePostV1InvitesByTokenAccept()
   const session = useSession()
 
+  const editInvite = () => {
+    const path = `/join/${token}`
+    router.replace({
+      params: {
+        pasted:
+          params.pasted ??
+          (session.origin
+            ? absoluteGroupInviteUrl(path, session.origin)
+            : path),
+      },
+      pathname: "/join",
+    })
+  }
+
   useEffect(() => {
     if (inviteReached(session.pendingInvite, token)) {
       void clearPendingInvite()
@@ -163,6 +185,10 @@ export default function JoinTokenScreen() {
   }, [session.pendingInvite, token])
 
   const leave = () => {
+    if (params.pasted) {
+      editInvite()
+      return
+    }
     if (router.canGoBack()) {
       router.back()
       return
@@ -170,7 +196,10 @@ export default function JoinTokenScreen() {
     router.replace("/(tabs)/groups")
   }
 
-  const [claimPersonId, setClaimPersonId] = useState(NEW_PERSON)
+  const [selection, setSelection] = useState<{
+    token: string
+    id: string
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [joining, setJoining] = useState(false)
 
@@ -179,18 +208,28 @@ export default function JoinTokenScreen() {
   const claimable = invite?.claimable ?? []
   const myGroups = successData(groupsQuery.data?.data)?.groups ?? []
   const me = successData(meQuery.data?.data)
+  const claimPersonId = invitePersonId(
+    claimable,
+    selection?.token === token ? selection.id : null,
+    me?.name ?? null
+  )
+  const selectedPerson = claimable.find((person) => person.id === claimPersonId)
+  const select = (id: string) => setSelection({ id, token })
   const firstRun = inFirstRun(me, session.onboardingDone)
   const alreadyMember = group
     ? myGroups.some((entry) => entry.id === group.id)
     : false
 
   const join = async () => {
+    if (claimPersonId === null || joining) {
+      return
+    }
     setError(null)
     setJoining(true)
     try {
       const response = await accept.mutateAsync({
         data:
-          claimPersonId === NEW_PERSON
+          claimPersonId === NEW_INVITE_MEMBER
             ? {}
             : { claim_person_id: claimPersonId },
         token,
@@ -200,7 +239,10 @@ export default function JoinTokenScreen() {
       }
 
       void queryClient.invalidateQueries()
-      router.replace(`/group/${response.data.id}`)
+      router.replace({
+        params: { id: response.data.id, joined: "1" },
+        pathname: "/group/[id]",
+      })
       if (!firstRun) {
         void askPushPermission()
       }
@@ -246,21 +288,28 @@ export default function JoinTokenScreen() {
 
       {notFound ? (
         <EmptyState
-          actionLabel="Go to your groups"
+          actionLabel="Edit invite link"
           body="The link may have been rotated, or the group was deleted. Ask for a fresh invite link."
-          onAction={() => router.replace("/(tabs)/groups")}
+          onAction={editInvite}
           title="This invite link is not valid."
         />
       ) : null}
 
       {loadError ? (
-        <ErrorNotice
-          message={describeError(
-            loadError,
-            "That invite link could not be opened."
-          )}
-          onRetry={() => void inviteQuery.refetch()}
-        />
+        <>
+          <ErrorNotice
+            message={describeError(
+              loadError,
+              "That invite link could not be opened."
+            )}
+            onRetry={() => void inviteQuery.refetch()}
+          />
+          <Button
+            label="Edit invite link"
+            onPress={editInvite}
+            variant="secondary"
+          />
+        </>
       ) : null}
 
       {!isLoading && group ? (
@@ -273,6 +322,7 @@ export default function JoinTokenScreen() {
               </AppText>
               <AppText tone="muted" variant="small">
                 {pluralize(group.member_count, "person", "people")}
+                {session.origin ? ` · ${serverHost(session.origin)}` : ""}
               </AppText>
             </View>
           </View>
@@ -304,16 +354,16 @@ export default function JoinTokenScreen() {
                       description={person.email ?? "Placeholder in this group"}
                       key={person.id}
                       label={`I am ${person.name}`}
-                      onPress={() => setClaimPersonId(person.id)}
+                      onPress={() => select(person.id)}
                       person={person}
                     />
                   ))}
                   <ClaimOption
-                    active={claimPersonId === NEW_PERSON}
+                    active={claimPersonId === NEW_INVITE_MEMBER}
                     description={`Join as ${signedInAs}`}
                     icon
                     label="No, I'm new"
-                    onPress={() => setClaimPersonId(NEW_PERSON)}
+                    onPress={() => select(NEW_INVITE_MEMBER)}
                   />
                 </View>
               ) : (
@@ -329,8 +379,14 @@ export default function JoinTokenScreen() {
               ) : null}
 
               <Button
-                disabled={joining}
-                label={joining ? "Joining…" : `Join ${group.name}`}
+                disabled={joining || claimPersonId === null}
+                label={
+                  joining
+                    ? "Joining…"
+                    : selectedPerson
+                      ? `Join as ${selectedPerson.name}`
+                      : `Join ${group.name}`
+                }
                 onPress={() => void join()}
               />
             </View>

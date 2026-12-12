@@ -635,7 +635,10 @@ deleted for you. Linked from the landing page footer.
 ### Join `/join/:token`
 
 Group preview card; if signed out → sign in then return. If the group has name-only
-placeholders: "Are you one of these people?" choice list + "No, I'm new". Then lands on the group.
+placeholders: "Are you one of these people?" choice list + "No, I'm new". Only a single exact
+name match is preselected. The action names a selected placeholder ("Join as Casey"), then opens
+the group. On mobile, paste and deep links both keep the invite's server. A failed preview offers
+to edit the link.
 
 ### Open in the ChipIn app (web, phone browsers only)
 

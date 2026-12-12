@@ -98,10 +98,17 @@ tags: [join]
 - tapOn:
     id: "Invite link or token"
 - runFlow: ../subflows/warm-keyboard.yaml
+- inputText: "https://other.example.com/join/${INVITE_TOKEN}"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Join a group on other[.]example[.]com[?]"
+    timeout: 20000
+- tapOn: "Cancel"
+- tapOn:
+    id: "Invite link or token"
+- eraseText: 100
 - inputText: "${INVITE_TOKEN}"
 - pressKey: Enter
-- waitForAnimationToEnd
-- tapOn: "Continue"
 - extendedWaitUntil:
     visible: "You are already a member of Sunday suppers[.]"
     timeout: 20000

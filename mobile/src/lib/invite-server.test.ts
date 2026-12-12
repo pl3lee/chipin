@@ -12,6 +12,7 @@ import {
   inviteLinkTarget,
   inviteServerHref,
   parseInviteServerParams,
+  pastedInvite,
 } from "./invite-server"
 
 const signedIn: InviteLinkSession = {
@@ -167,6 +168,33 @@ const decisionCases: DecisionCase[] = [
 describe("inviteLinkTarget", () => {
   it.each(targetCases)("$name", ({ expected, path }) => {
     expect(inviteLinkTarget(path)).toEqual(expected)
+  })
+})
+
+describe("pastedInvite", () => {
+  it.each([
+    "https://other.example.com/join/abc123",
+    "other.example.com/join/abc123/?detail=1",
+    "chipin://join/abc123?server=https%3A%2F%2Fother.example.com",
+  ])("keeps the server in %s", (value) => {
+    expect(pastedInvite(value)).toEqual(otherServer)
+  })
+
+  it.each([
+    "abc123",
+    "/join/abc123",
+    "chipin://join/abc123",
+  ])("keeps the current server for %s", (value) => {
+    expect(pastedInvite(value)).toEqual({ origin: null, token: "abc123" })
+  })
+
+  it.each([
+    "https://other.example.com/settings?next=/join/abc123",
+    "https://other.example.com/join/abc123/extra",
+    "chipin://join/abc123?server=not%20a%20server",
+    "ftp://other.example.com/join/abc123",
+  ])("rejects %s", (value) => {
+    expect(pastedInvite(value)).toBeNull()
   })
 })
 

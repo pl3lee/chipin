@@ -24,6 +24,7 @@ test.describe("join", () => {
       kai.page.getByRole("heading", { level: 1, name: "Join Maple Street" })
     ).toBeVisible()
     await expect(kai.page.getByText("2 members")).toBeVisible()
+    await kai.page.getByRole("radio", { name: /No, I'm new/ }).check()
     await kai.page.getByRole("button", { name: "Join Maple Street" }).click()
 
     await expectToast(kai.page, "You joined Maple Street.")
@@ -51,8 +52,11 @@ test.describe("join", () => {
     }
     await kai.page.goto(await invitePath("Sunday suppers"))
 
+    await expect(
+      kai.page.getByRole("button", { name: "Join Sunday suppers" })
+    ).toBeDisabled()
     await kai.page.getByRole("radio", { name: /Sam Rivera/ }).check()
-    await kai.page.getByRole("button", { name: "Join Sunday suppers" }).click()
+    await kai.page.getByRole("button", { name: "Join as Sam Rivera" }).click()
     await expectToast(kai.page, "You joined Sunday suppers.")
 
     const groups = await devApi.groups()

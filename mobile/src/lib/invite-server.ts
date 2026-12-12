@@ -1,6 +1,8 @@
 import { inviteToken, inviteTokenFromUrl } from "./group-invite"
 import { normalizeServerUrl } from "./server-url"
 
+const PASTED_JOIN_PATH = /^\/join\/([A-Za-z0-9_-]+)\/?$/
+
 export type InviteLinkSession = {
   origin: string | null
   token: string | null
@@ -80,6 +82,36 @@ export const inviteLinkTarget = (path: string): InviteLinkTarget => {
 
 export const inviteServerHref = (target: InviteServerTarget): string =>
   `/invite-server?origin=${encodeURIComponent(target.origin)}&token=${encodeURIComponent(target.token)}`
+
+export const pastedInvite = (
+  value: string
+): { origin: string | null; token: string } | null => {
+  const input = value.trim()
+  const { base, params } = splitLink(input)
+  if (params.has("server")) {
+    const target = inviteLinkTarget(input)
+    return target.kind === "server"
+      ? { origin: target.origin, token: target.token }
+      : null
+  }
+  if (base.startsWith("/") || base.startsWith("chipin://")) {
+    const localPath = base.replace(/^chipin:\/\//, "/")
+    const token = PASTED_JOIN_PATH.exec(localPath)?.[1]
+    return token ? { origin: null, token } : null
+  }
+  const token = inviteToken(base)
+  if (base === token) {
+    return { origin: null, token }
+  }
+  try {
+    const { origin } = normalizeServerUrl(base)
+    const url = new URL(base.includes("://") ? base : `https://${base}`)
+    const token = PASTED_JOIN_PATH.exec(url.pathname)?.[1]
+    return token ? { origin, token } : null
+  } catch {
+    return null
+  }
+}
 
 export const parseInviteServerParams = (params: {
   origin?: string | string[]

@@ -1,4 +1,5 @@
 import type { Person } from "@chipin/core/generated/model"
+import { invitePersonId, NEW_INVITE_MEMBER } from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
 import { HandCoins, TriangleAlert, UserPlus } from "lucide-react"
 import { useState } from "react"
@@ -24,9 +25,10 @@ import { GroupKindIcon } from "./group-kind-icon"
 
 export type JoinGroupProps = {
   signedInAs: string | null
+  signedInName: string | null
 }
 
-export function JoinGroup({ signedInAs }: JoinGroupProps) {
+export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
   const { token = "" } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -35,12 +37,22 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
   })
   const groupsQuery = useGetV1Groups({})
   const accept = usePostV1InvitesByTokenAccept()
-  const [claimPersonId, setClaimPersonId] = useState("new")
+  const [selection, setSelection] = useState<{
+    token: string
+    id: string
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const invite = inviteQuery.data?.status === 200 ? inviteQuery.data.data : null
   const group = invite?.group ?? null
   const claimable = invite?.claimable ?? []
+  const claimPersonId = invitePersonId(
+    claimable,
+    selection?.token === token ? selection.id : null,
+    signedInName
+  )
+  const selectedPerson = claimable.find((person) => person.id === claimPersonId)
+  const select = (id: string) => setSelection({ id, token })
   const myGroups =
     groupsQuery.data?.status === 200 ? (groupsQuery.data.data.groups ?? []) : []
   const alreadyMember = group
@@ -48,10 +60,16 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
     : false
 
   const join = async () => {
+    if (claimPersonId === null || accept.isPending) {
+      return
+    }
     setError(null)
     try {
       const response = await accept.mutateAsync({
-        data: claimPersonId === "new" ? {} : { claim_person_id: claimPersonId },
+        data:
+          claimPersonId === NEW_INVITE_MEMBER
+            ? {}
+            : { claim_person_id: claimPersonId },
         token,
       })
       if (response.status !== 200) {
@@ -129,7 +147,7 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
         checked={claimPersonId === person.id}
         className="size-4 accent-[var(--primary)]"
         name="claim-person"
-        onChange={() => setClaimPersonId(person.id)}
+        onChange={() => select(person.id)}
         type="radio"
         value={person.id}
       />
@@ -194,18 +212,18 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
                   <label
                     className={cn(
                       "flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors",
-                      claimPersonId === "new"
+                      claimPersonId === NEW_INVITE_MEMBER
                         ? "border-primary bg-primary/5"
                         : "border-border hover:bg-muted/50"
                     )}
                   >
                     <input
-                      checked={claimPersonId === "new"}
+                      checked={claimPersonId === NEW_INVITE_MEMBER}
                       className="size-4 accent-[var(--primary)]"
                       name="claim-person"
-                      onChange={() => setClaimPersonId("new")}
+                      onChange={() => select(NEW_INVITE_MEMBER)}
                       type="radio"
-                      value="new"
+                      value={NEW_INVITE_MEMBER}
                     />
                     <span className="flex size-6 items-center justify-center rounded-full border border-border border-dashed text-muted-foreground">
                       <UserPlus className="size-3.5" />
@@ -244,12 +262,16 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
             ) : (
               <Button
                 className="w-full"
-                disabled={accept.isPending}
+                disabled={accept.isPending || claimPersonId === null}
                 onClick={() => {
                   void join()
                 }}
               >
-                {accept.isPending ? "Joining..." : `Join ${group.name}`}
+                {accept.isPending
+                  ? "Joining..."
+                  : selectedPerson
+                    ? `Join as ${selectedPerson.name}`
+                    : `Join ${group.name}`}
               </Button>
             )}
           </CardFooter>

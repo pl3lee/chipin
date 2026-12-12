@@ -1,3 +1,4 @@
+import { absoluteGroupInviteUrl } from "@chipin/core/group-invite"
 import { Search, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -46,7 +47,9 @@ export function GroupDetail() {
     }
 
     try {
-      await copyToClipboard(group.invite_url)
+      await copyToClipboard(
+        absoluteGroupInviteUrl(group.invite_url, window.location.origin)
+      )
       toast.success("Invite link copied.")
     } catch {
       toast.error("Could not copy the link. Open Settings to copy it.")
