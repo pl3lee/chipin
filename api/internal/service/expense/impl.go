@@ -80,7 +80,6 @@ type PreviewExpenseInput struct {
 
 type PreviewExpenseOutput struct {
 	Expense domainexpense.Expense
-	Shares  []domainexpense.Share
 }
 
 type CreatePaymentInput struct {
@@ -323,12 +322,16 @@ func (s *ExpenseServiceImpl) PreviewExpense(ctx context.Context, input PreviewEx
 		}
 		existing = &loaded
 	}
-	prepared, err := s.prepare(ctx, input.Actor, input.Expense, time.Now().UTC(), existing)
+	now := time.Now().UTC()
+	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, existing)
 	if err != nil {
 		return PreviewExpenseOutput{}, err
 	}
+	if existing != nil {
+		prepareReplaceFields(&prepared.expense, *existing, now)
+	}
 
-	return PreviewExpenseOutput{Expense: prepared.expense, Shares: prepared.expense.Shares}, nil
+	return PreviewExpenseOutput{Expense: prepared.expense}, nil
 }
 
 func (s *ExpenseServiceImpl) CreatePayment(ctx context.Context, input CreatePaymentInput) (domainexpense.Expense, error) {

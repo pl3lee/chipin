@@ -391,11 +391,11 @@ func TestPreviewExpense(t *testing.T) {
 	service := expensesapi.NewExpenseServiceMock(t)
 	expectAuthenticated(authService, alex)
 	service.EXPECT().PreviewExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.PreviewExpenseInput) bool {
-		return input.Actor.ID == alex.ID && input.ExpenseID == uuid.Nil
-	})).Return(expenseservice.PreviewExpenseOutput{Shares: []domainexpense.Share{
+		return input.Actor.ID == alex.ID && input.ExpenseID == uid(9)
+	})).Return(expenseservice.PreviewExpenseOutput{Expense: domainexpense.Expense{Shares: []domainexpense.Share{
 		{Person: alex, OwedMinor: 4210},
 		{Person: sam, OwedMinor: 4210},
-	}}, nil)
+	}}}, nil)
 
 	handler := newHandler(t, service, authService)
 
@@ -408,7 +408,7 @@ func TestPreviewExpense(t *testing.T) {
 		"split":       map[string]any{"method": "equal", "participants": []map[string]any{{"person_id": alex.ID.String()}, {"person_id": sam.ID.String()}}},
 	}
 	var body expensesapi.PreviewExpenseResponseBody
-	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/expenses/preview", request, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/expenses/preview?expense_id="+uid(9).String(), request, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Empty(t, cmp.Diff(expensesapi.PreviewExpenseResponseBody{Shares: []expensesapi.PreviewShareBody{
 		{PersonID: alex.ID.String(), OwedMinor: 4210},
@@ -567,7 +567,7 @@ func TestPreviewExpenseAcceptsNullGroup(t *testing.T) {
 	expectAuthenticated(authService, alex)
 	service.EXPECT().PreviewExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.PreviewExpenseInput) bool {
 		return input.Actor.ID == alex.ID && input.Expense.GroupID == uuid.Nil
-	})).Return(expenseservice.PreviewExpenseOutput{Shares: []domainexpense.Share{{Person: alex, OwedMinor: 4210}}}, nil)
+	})).Return(expenseservice.PreviewExpenseOutput{Expense: domainexpense.Expense{Shares: []domainexpense.Share{{Person: alex, OwedMinor: 4210}}}}, nil)
 
 	handler := newHandler(t, service, authService)
 

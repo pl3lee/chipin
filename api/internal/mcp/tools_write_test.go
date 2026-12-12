@@ -265,11 +265,11 @@ func TestAddExpenseDryRunComputesSharesWithoutSaving(t *testing.T) {
 			Currency:    money.Currency("EUR"),
 			TotalMinor:  8420,
 			Payers:      []domainexpense.Payer{{Person: testActor(), PaidMinor: 8420}},
-		},
-		Shares: []domainexpense.Share{
-			{Person: domainuser.User{ID: testActorID}, OwedMinor: 2806},
-			{Person: domainuser.User{ID: testSamID}, OwedMinor: 2807},
-			{Person: domainuser.User{ID: testGrandmaID}, OwedMinor: 2807},
+			Shares: []domainexpense.Share{
+				{Person: domainuser.User{ID: testActorID}, OwedMinor: 2806},
+				{Person: domainuser.User{ID: testSamID}, OwedMinor: 2807},
+				{Person: domainuser.User{ID: testGrandmaID}, OwedMinor: 2807},
+			},
 		},
 	}, nil)
 

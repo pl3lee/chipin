@@ -329,8 +329,8 @@ func TestPreviewExpense(t *testing.T) {
 
 	preview, err := service.PreviewExpense(context.Background(), expenseservice.PreviewExpenseInput{Actor: alex, Expense: equalSplitInput()})
 	require.NoError(t, err)
-	require.Equal(t, []uuid.UUID{alex.ID, sam.ID}, sharePeople(preview.Shares))
-	require.Equal(t, []int64{4210, 4210}, owedShares(preview.Shares))
+	require.Equal(t, []uuid.UUID{alex.ID, sam.ID}, sharePeople(preview.Expense.Shares))
+	require.Equal(t, []int64{4210, 4210}, owedShares(preview.Expense.Shares))
 	require.Equal(t, "Dinner at Lupa", preview.Expense.Description)
 	require.Equal(t, int64(8420), preview.Expense.TotalMinor)
 
@@ -358,6 +358,79 @@ func TestPreviewExpenseRejectsPersonNotInGroup(t *testing.T) {
 	_, createErr := service.CreateExpense(context.Background(), expenseservice.CreateExpenseInput{Actor: alex, Expense: input})
 	require.ErrorIs(t, createErr, domainexpense.ErrPersonNotInGroup)
 	require.EqualError(t, previewErr, createErr.Error())
+}
+
+func TestPreviewExpenseForUpdate(t *testing.T) {
+	t.Parallel()
+
+	existingID := uuid.MustParse("0195df03-b401-7000-8000-000000008120")
+	deletedSam := sam
+	deletedSam.DeletedAt = date
+
+	tests := []struct {
+		name     string
+		existing domainexpense.Expense
+		wantErr  error
+	}{
+		{
+			name: "keeps a deleted person already on the expense",
+			existing: domainexpense.Expense{
+				ID:          existingID,
+				Kind:        domainexpense.KindExpense,
+				GroupID:     groupID,
+				Description: "Dinner at Lupa",
+				Category:    domaincategory.Dining,
+				Currency:    "USD",
+				TotalMinor:  8420,
+				SplitMethod: domainsplit.MethodEqual,
+				Date:        date,
+				Payers:      []domainexpense.Payer{{Person: alex, PaidMinor: 8420}},
+				Shares:      []domainexpense.Share{{Person: alex, OwedMinor: 4210}, {Person: sam, OwedMinor: 4210}},
+				CreatedBy:   alex,
+				CreatedAt:   date,
+			},
+		},
+		{
+			name: "refuses a payment",
+			existing: domainexpense.Expense{
+				ID:          existingID,
+				Kind:        domainexpense.KindPayment,
+				GroupID:     groupID,
+				Description: "Settle up",
+				Category:    domaincategory.Payment,
+				Currency:    "USD",
+				TotalMinor:  8420,
+				SplitMethod: domainsplit.MethodExact,
+				Date:        date,
+				Payers:      []domainexpense.Payer{{Person: alex, PaidMinor: 8420}},
+				Shares:      []domainexpense.Share{{Person: sam, OwedMinor: 8420}},
+			},
+			wantErr: domainexpense.ErrNotExpense,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			repository := expenseservice.NewExpenseRepositoryMock(t)
+			service := expenseservice.NewExpenseService(repository, expenseservice.NewScheduleRepositoryMock(t), expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+			repository.EXPECT().GetExpense(mock.Anything, domainexpense.GetInput{ActorUserID: alex.ID, ExpenseID: existingID, IncludeDeleted: true}).Return(tt.existing, nil)
+			if tt.wantErr == nil {
+				repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex, deletedSam}, nil)
+				repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
+			}
+
+			preview, err := service.PreviewExpense(context.Background(), expenseservice.PreviewExpenseInput{Actor: alex, ExpenseID: existingID, Expense: equalSplitInput()})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, existingID, preview.Expense.ID)
+			require.Equal(t, []int64{4210, 4210}, owedShares(preview.Expense.Shares))
+		})
+	}
 }
 
 func TestCreatePayment(t *testing.T) {

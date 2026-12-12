@@ -126,8 +126,8 @@ func (t *toolset) previewExpense(ctx context.Context, c *call, input domainexpen
 		return nil, ExpenseWriteResult{}, err
 	}
 	expense := preview.Expense
-	shares := make([]ShareView, 0, len(preview.Shares))
-	for _, share := range preview.Shares {
+	shares := make([]ShareView, 0, len(expense.Shares))
+	for _, share := range expense.Shares {
 		person, ok := c.resolver.knownPerson(share.Person.ID)
 		if !ok {
 			person = share.Person
