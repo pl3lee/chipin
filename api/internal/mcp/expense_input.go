@@ -42,8 +42,8 @@ type addExpenseArgs struct {
 	Category       string           `json:"category,omitempty" jsonschema:"A category id or label such as dining. Defaults to the category guessed from the description."`
 	Notes          string           `json:"notes,omitempty" jsonschema:"Free-text notes."`
 	Payers         []PayerArg       `json:"payers,omitempty" jsonschema:"Who paid. Defaults to you paying the full amount."`
-	Method         string           `json:"method,omitempty" jsonschema:"equal, exact, percent, shares, adjustment or itemized. Defaults to the group default split for a group expense, else equal."`
-	Participants   []ParticipantArg `json:"participants,omitempty" jsonschema:"Who shares the cost. Defaults to the group default split over its live members, or you and the people you name."`
+	Method         string           `json:"method,omitempty" jsonschema:"equal, exact, percent, shares, adjustment or itemized. For a group expense the group default split applies only when both method and participants are omitted; an explicit participants list without a method splits equally; shares without participants uses the group weights; exact, percent and adjustment need participant values. Omitted for a direct expense defaults to equal."`
+	Participants   []ParticipantArg `json:"participants,omitempty" jsonschema:"Who shares the cost. When both method and participants are omitted, defaults to the group default split over its live members; with method shares and no participants, the live members with the group weights; an explicit list without a method splits equally, and exact, percent and adjustment need a value for each participant. For a direct expense, defaults to you and the people you name."`
 	Items          []ItemArg        `json:"items,omitempty" jsonschema:"Itemized lines, required for method itemized."`
 	Extras         string           `json:"extras,omitempty" jsonschema:"Tax, tip and fees added on top of the itemized lines, as a decimal string."`
 	Repeat         string           `json:"repeat,omitempty" jsonschema:"none, weekly, biweekly, monthly or yearly. Defaults to none."`
@@ -156,14 +156,11 @@ func (t *toolset) buildNewExpense(ctx context.Context, c *call, in addExpenseArg
 			}
 		}
 		if group.ID != uuid.Nil && !methodGiven {
-			extras := make([]domainuser.User, 0, len(payers)+len(named))
-			for _, payer := range payers {
-				extras = append(extras, payer.Person)
-			}
-			extras = append(extras, named...)
 			var defaultMethod domainsplit.Method
-			participants, defaultMethod = groupDefaultParticipants(group, extras)
+			participants, defaultMethod = groupDefaultParticipants(group)
 			method = defaultMethod
+		} else if group.ID != uuid.Nil && method == domainsplit.MethodShares {
+			participants = groupSharesParticipants(group)
 		} else {
 			participants = c.defaultParticipantsFor(group, payers, named)
 		}
@@ -242,39 +239,37 @@ func (c *call) defaultParticipantsFor(group domaingroup.Group, payers []domainex
 	return participants
 }
 
-func groupDefaultParticipants(group domaingroup.Group, extras []domainuser.User) ([]domainexpense.Participant, domainsplit.Method) {
+func groupDefaultParticipants(group domaingroup.Group) ([]domainexpense.Participant, domainsplit.Method) {
 	split := group.DefaultSplit()
-	participants := make([]domainexpense.Participant, 0, len(split.Participants)+len(extras))
-	seen := make(map[uuid.UUID]struct{}, len(split.Participants)+len(extras))
-	var smallest *int32
+
+	return defaultSplitParticipants(split), split.Method
+}
+
+func groupSharesParticipants(group domaingroup.Group) []domainexpense.Participant {
+	split := group.DefaultSplit()
+	if split.Method == domainsplit.MethodShares {
+		return defaultSplitParticipants(split)
+	}
+	live := group.LiveMembers()
+	participants := make([]domainexpense.Participant, 0, len(live))
+	for _, member := range live {
+		participants = append(participants, domainexpense.Participant{PersonID: member.User.ID, Value: "1"})
+	}
+
+	return participants
+}
+
+func defaultSplitParticipants(split domaingroup.DefaultSplit) []domainexpense.Participant {
+	participants := make([]domainexpense.Participant, 0, len(split.Participants))
 	for _, participant := range split.Participants {
 		value := ""
 		if participant.Weight != nil {
 			value = strconv.FormatInt(int64(*participant.Weight), 10)
-			if smallest == nil || *participant.Weight < *smallest {
-				weight := *participant.Weight
-				smallest = &weight
-			}
 		}
-		seen[participant.PersonID] = struct{}{}
 		participants = append(participants, domainexpense.Participant{PersonID: participant.PersonID, Value: value})
 	}
-	for _, person := range extras {
-		if person.ID == uuid.Nil {
-			continue
-		}
-		if _, exists := seen[person.ID]; exists {
-			continue
-		}
-		seen[person.ID] = struct{}{}
-		value := ""
-		if split.Method == domainsplit.MethodShares && smallest != nil {
-			value = strconv.FormatInt(int64(*smallest), 10)
-		}
-		participants = append(participants, domainexpense.Participant{PersonID: person.ID, Value: value})
-	}
 
-	return participants, split.Method
+	return participants
 }
 
 func participantIDs(participants []domainexpense.Participant) []uuid.UUID {

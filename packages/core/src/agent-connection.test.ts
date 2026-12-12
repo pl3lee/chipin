@@ -11,7 +11,14 @@ import {
 } from "./agent-connection"
 import type { OAuthClientBody } from "./generated/model"
 
-const now = new Date("2026-04-02T12:00:00Z")
+const now = new Date(2026, 3, 2, 12)
+const isoAtLocalNoon = (
+  year: number,
+  monthIndex: number,
+  day: number
+): string => new Date(year, monthIndex, day, 12).toISOString()
+const ago = (milliseconds: number): string =>
+  new Date(now.getTime() - milliseconds).toISOString()
 
 describe("scopeAccessLines", () => {
   it("names the access a scope set allows, read before write", () => {
@@ -70,7 +77,7 @@ describe("clientHost", () => {
 
 describe("connectedDateLabel", () => {
   it("shows the day the connection was approved", () => {
-    expect(connectedDateLabel("2026-03-30T10:00:00Z")).toBe(
+    expect(connectedDateLabel(isoAtLocalNoon(2026, 2, 30))).toBe(
       "Connected Mar 30, 2026"
     )
     expect(connectedDateLabel("not a date")).toBe("")
@@ -84,25 +91,15 @@ describe("lastUsedLabel", () => {
   })
 
   it("reads as the time since the last call", () => {
-    expect(lastUsedLabel("2026-04-02T11:59:30Z", now)).toBe(
-      "Last used just now"
-    )
-    expect(lastUsedLabel("2026-04-02T11:55:00Z", now)).toBe(
-      "Last used 5 minutes ago"
-    )
-    expect(lastUsedLabel("2026-04-02T11:00:00Z", now)).toBe(
-      "Last used 1 hour ago"
-    )
-    expect(lastUsedLabel("2026-04-01T09:00:00Z", now)).toBe(
-      "Last used 1 day ago"
-    )
-    expect(lastUsedLabel("2026-03-29T12:00:00Z", now)).toBe(
-      "Last used 4 days ago"
-    )
+    expect(lastUsedLabel(ago(30_000), now)).toBe("Last used just now")
+    expect(lastUsedLabel(ago(5 * 60_000), now)).toBe("Last used 5 minutes ago")
+    expect(lastUsedLabel(ago(3_600_000), now)).toBe("Last used 1 hour ago")
+    expect(lastUsedLabel(ago(27 * 3_600_000), now)).toBe("Last used 1 day ago")
+    expect(lastUsedLabel(ago(4 * 86_400_000), now)).toBe("Last used 4 days ago")
   })
 
   it("falls back to the date after a week", () => {
-    expect(lastUsedLabel("2026-03-01T12:00:00Z", now)).toBe(
+    expect(lastUsedLabel(isoAtLocalNoon(2026, 2, 1), now)).toBe(
       "Last used Mar 1, 2026"
     )
   })
@@ -110,11 +107,11 @@ describe("lastUsedLabel", () => {
 
 describe("connectionMeta", () => {
   it("pairs the connection date with the last use", () => {
-    expect(connectionMeta("2026-03-30T10:00:00Z", null, now)).toBe(
+    expect(connectionMeta(isoAtLocalNoon(2026, 2, 30), null, now)).toBe(
       "Connected Mar 30, 2026 · Not used yet"
     )
     expect(
-      connectionMeta("2026-03-30T10:00:00Z", "2026-04-02T11:55:00Z", now)
+      connectionMeta(isoAtLocalNoon(2026, 2, 30), ago(5 * 60_000), now)
     ).toBe("Connected Mar 30, 2026 · Last used 5 minutes ago")
     expect(connectionMeta("not a date", null, now)).toBe("Not used yet")
   })

@@ -63,13 +63,13 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 | `api/migrations` | goose migrations; `00001_init.sql` is the schema |
 | `api/openapi` | Generated OpenAPI JSON and YAML used to generate the clients |
 | `web/app` | React Router routes, features and UI components |
-| `packages/core` | Shared plain-TypeScript domain rules (`@chipin/core`): money, amount expressions, rate hints, currencies, the expense editor, activity sentences, home figures, friend balances, person names, the default split and the generated API types, with no React or platform code |
+| `packages/core` | Shared plain-TypeScript domain rules (`@chipin/core`): money, amount expressions, rate hints, currencies, the expense editor, activity sentences, home figures, friend balances, person names, the default split, agent connection display rules and the generated API types, with no React or platform code |
 | `mobile/src` | Expo Router screens, session and server-URL handling, generated API client |
 | `deploy` | Self-hosting Compose project, Caddy and environment templates |
 | `docs` | Product and UX specification |
 | `e2e` | End-to-end harness: one script that starts the API, the web build, PostgreSQL, Redis and a fake FX server |
 
-`packages/core` (`@chipin/core`) holds the domain rules both clients share — money formatting and parsing, amount expressions, rate hints, the currency list, the expense editor, activity sentences, home figures, friend balances, person names and the default split — as plain TypeScript with no React, DOM or React Native code and no build step; web and mobile import its TypeScript source directly. It also holds the one generated API schema model in `src/generated/model`, regenerated with `pnpm --filter @chipin/core api:generate` (the web and mobile `api:generate` scripts run that first, then regenerate only their own client, which imports its types from the core folder by a relative path), so core modules and both clients use the same API shapes. App code imports the types as `@chipin/core/generated/model`.
+`packages/core` (`@chipin/core`) holds the domain rules both clients share — money formatting and parsing, amount expressions, rate hints, the currency list, the expense editor, activity sentences, home figures, friend balances, person names, the default split and agent connection display rules — as plain TypeScript with no React, DOM or React Native code and no build step; web and mobile import its TypeScript source directly. It also holds the one generated API schema model in `src/generated/model`, regenerated with `pnpm --filter @chipin/core api:generate` (the web and mobile `api:generate` scripts run that first, then regenerate only their own client, which imports its types from the core folder by a relative path), so core modules and both clients use the same API shapes. App code imports the types as `@chipin/core/generated/model`.
 
 ## Getting started
 

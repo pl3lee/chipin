@@ -289,9 +289,10 @@ Auth and agent authorization:
 is gone.
 `Money` shape: `{ "currency": "USD", "amount_minor": 1234 }`.
 
-Errors carry a stable machine-readable `key` and a human-readable `detail` sentence; clients
-switch on `key`, never parse `detail`. For example, 409 `balance_not_settled` (key
-`balance_not_settled`) has as its `detail` the human sentence naming the unsettled balance.
+Errors carry a stable machine-readable `key` and a `detail`; clients switch on `key`, never
+parse `detail`. A 409 `balance_not_settled` is the exception in wording: its `detail` is a
+human sentence naming the unsettled balance, starting with a capital letter and ending with
+a full stop.
 
 ### Sign in with Apple
 
@@ -961,14 +962,18 @@ caller.
 `convert_balances` (group or person, target currency), `add_comment`, `list_activity`,
 `list_categories`.
 
-`add_expense` defaults: payer `me` paying the full amount; for a group expense naming neither
+`add_expense` defaults: payer `me` paying the full amount. For a group expense naming neither
 participants nor method, the group's default split over its live members (method and weights:
 `equal`, or `shares` with each live member's default weight when any live member has one, a live
-member with no weight taking the smallest live weight); for a group expense naming a method but no
-participants, the live members with that method; for a direct expense, me + the named friends with
-method `equal`; currency = group default (else my default), date today, category guessed. A line that names nobody is shared by every participant, unless
-`leave_unclaimed: true`, which leaves such lines unclaimed so the group's members claim them
-(group expenses only; a receipt-reading agent uses it when it does not know who ordered what).
+member with no weight taking the smallest live weight). For a group expense naming `shares` but
+no participants, the live members with the group weights (weight 1 each when the group has none).
+For a group expense naming another method but no participants, the live members with that method;
+`exact`, `percent` and `adjustment` need a value for every participant. An explicit participants
+list without a method splits equally. For a direct expense, me + the named friends with method
+`equal`. Currency = group default (else my default), date today, category guessed. A line that
+names nobody is shared by every participant, unless `leave_unclaimed: true`, which leaves such
+lines unclaimed so the group's members claim them (group expenses only; a receipt-reading agent
+uses it when it does not know who ordered what).
 `get_expense` lists each line with its people or "unclaimed". `claim_items` and `unclaim_items`
 take an expense id, `items` (line ids or exact line names; a name must match one line of that
 expense) and `person` (default `me`), and apply the claim rules above. Every reference is resolved

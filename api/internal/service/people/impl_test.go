@@ -288,6 +288,26 @@ func TestPeopleServiceRemoveFriend(t *testing.T) {
 		require.Equal(t, "Sam still has a balance with you (you owe them EUR 12.50). Settle up before removing them.", balanceErr.Detail)
 	})
 
+	t.Run("unsettled friend with a lowercase name is capitalised", func(t *testing.T) {
+		t.Parallel()
+
+		service, personRepo, _, _, balanceChecker := newTestService(t)
+		lower := domainuser.User{ID: otherID, Name: "sam"}
+		personRepo.EXPECT().GetPerson(mock.Anything, otherID).Return(lower, nil)
+		personRepo.EXPECT().IsFriend(mock.Anything, meID, otherID).Return(true, nil)
+		balanceChecker.EXPECT().IsFriendSettled(mock.Anything, meID, otherID).Return(false, nil)
+		balanceChecker.EXPECT().GetFriendBalance(mock.Anything, balanceservice.FriendBalanceInput{Me: meID, Other: otherID}).Return(balanceservice.FriendBalanceOutput{
+			Person:   lower,
+			Balances: []money.Money{{Currency: "USD", AmountMinor: 333}},
+		}, nil)
+
+		err := service.RemoveFriend(ctx, RemoveFriendInput{UserID: meID, PersonID: otherID})
+		require.ErrorIs(t, err, domainperson.ErrBalanceNotSettled)
+		var balanceErr *BalanceNotSettledError
+		require.ErrorAs(t, err, &balanceErr)
+		require.Equal(t, "Sam still has a balance with you (owes you USD 3.33). Settle up before removing them.", balanceErr.Detail)
+	})
+
 	t.Run("settled friend is removed", func(t *testing.T) {
 		t.Parallel()
 
