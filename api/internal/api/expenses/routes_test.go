@@ -280,6 +280,7 @@ func TestCreateExpense(t *testing.T) {
 			input.Expense.Description == "Dinner at Lupa" &&
 			input.Expense.TotalMinor == 8420 &&
 			input.Expense.Category == domaincategory.Dining &&
+			input.Expense.Currency == domainmoney.Currency("USD") &&
 			input.Expense.Date.Equal(time.Date(2026, time.November, 20, 0, 0, 0, 0, time.UTC)) &&
 			input.Expense.Repeat == domainexpense.RepeatMonthly &&
 			len(input.Expense.Payers) == 1 &&
@@ -290,52 +291,29 @@ func TestCreateExpense(t *testing.T) {
 
 	handler := newHandler(t, service, authService)
 
-	request := map[string]any{
-		"group_id":    uid(2).String(),
-		"description": "Dinner at Lupa",
-		"category":    "dining",
-		"currency":    "USD",
-		"total_minor": 8420,
-		"date":        "2026-11-20",
-		"notes":       "yum",
-		"payers":      []map[string]any{{"person_id": alex.ID.String(), "paid_minor": 8420}},
-		"split": map[string]any{
-			"method":       "percent",
-			"participants": []map[string]any{{"person_id": alex.ID.String(), "value": "50"}, {"person_id": sam.ID.String(), "value": "50"}},
+	groupID := uid(2).String()
+	request := expensetransport.Input{
+		GroupID:     &groupID,
+		Description: "Dinner at Lupa",
+		Category:    "dining",
+		Currency:    "usd",
+		TotalMinor:  8420,
+		Date:        "2026-11-20",
+		Notes:       "yum",
+		Payers:      []expensetransport.PayerInput{{PersonID: alex.ID.String(), PaidMinor: 8420}},
+		Split: expensetransport.SplitInput{
+			Method: "percent",
+			Participants: []expensetransport.ParticipantInput{
+				{PersonID: alex.ID.String(), Value: "50"},
+				{PersonID: sam.ID.String(), Value: "50"},
+			},
 		},
-		"repeat": "monthly",
+		Repeat: "monthly",
 	}
 	var body expensetransport.Expense
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/expenses", request, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
 	require.Empty(t, cmp.Diff(expectedExpenseBody(), body))
-}
-
-func TestCreateExpenseNormalizesLowercaseCurrency(t *testing.T) {
-	t.Parallel()
-
-	authService := sharedapi.NewAuthServiceMock(t)
-	service := expensesapi.NewExpenseServiceMock(t)
-	expectAuthenticated(authService, alex)
-	eurExpense := sampleExpense()
-	eurExpense.Currency = domainmoney.Currency("EUR")
-	service.EXPECT().CreateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.CreateExpenseInput) bool {
-		return input.Expense.Currency == domainmoney.Currency("EUR")
-	})).Return(eurExpense, nil)
-
-	handler := newHandler(t, service, authService)
-
-	var body expensetransport.Expense
-	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/expenses", map[string]any{
-		"description": "Dinner",
-		"currency":    "eur",
-		"total_minor": 8420,
-		"date":        "2026-11-20",
-		"payers":      []map[string]any{{"person_id": alex.ID.String(), "paid_minor": 8420}},
-		"split":       map[string]any{"method": "equal", "participants": []map[string]any{{"person_id": alex.ID.String()}}},
-	}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
-	require.Equal(t, "EUR", body.Currency)
 }
 
 func TestCreateExpenseSplitError(t *testing.T) {

@@ -649,17 +649,25 @@ func TestAuthServiceImpl_UpdateMe(t *testing.T) {
 		assertion func(*testing.T, UpdateMeOutput, error)
 	}{
 		{
-			name:  "rejects a currency that is not three uppercase letters",
+			name:  "rejects a currency that is not a three-letter code",
 			input: UpdateMeInput{UserID: userID, DefaultCurrency: stringPtr("dollars")},
 			assertion: func(t *testing.T, _ UpdateMeOutput, err error) {
 				require.ErrorIs(t, err, domainuser.ErrInvalidCurrency)
 			},
 		},
 		{
-			name:  "rejects a lowercase currency",
+			name:  "normalizes a lowercase currency",
 			input: UpdateMeInput{UserID: userID, DefaultCurrency: stringPtr("usd")},
-			assertion: func(t *testing.T, _ UpdateMeOutput, err error) {
-				require.ErrorIs(t, err, domainuser.ErrInvalidCurrency)
+			setup: func(userRepository *UserRepositoryMock) {
+				userRepository.EXPECT().UpdateUser(mock.Anything, domainuser.User{ID: userID, DefaultCurrency: "USD", UpdatedAt: now}).Return(domainuser.User{
+					ID: userID, DefaultCurrency: "USD", UpdatedAt: now,
+				}, nil)
+			},
+			assertion: func(t *testing.T, out UpdateMeOutput, err error) {
+				require.NoError(t, err)
+				require.Empty(t, cmp.Diff(UpdateMeOutput{
+					User: domainuser.User{ID: userID, DefaultCurrency: "USD", UpdatedAt: now},
+				}, out))
 			},
 		},
 		{

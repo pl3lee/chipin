@@ -113,7 +113,7 @@ func TestMeRoutes_UpdateMe(t *testing.T) {
 	var body meapi.MeResponseBody
 	resp := apitest.DoJSON(t, handler, http.MethodPatch, "/v1/me", map[string]string{
 		"name":             "Alex Rivera",
-		"default_currency": "eur",
+		"default_currency": "EUR",
 	}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Empty(t, cmp.Diff(meapi.MeResponseBody{
@@ -205,6 +205,10 @@ func TestMeRoutes_UpdateMeRejectsInvalidCurrency(t *testing.T) {
 			userID := uuid.MustParse("0195df03-b401-7000-8000-000000006005")
 			authSvc := sharedapi.NewAuthServiceMock(t)
 			authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).Return(authservice.AuthenticateOutput{User: domainuser.User{ID: userID}}, nil)
+			authSvc.EXPECT().UpdateMe(mock.Anything, authservice.UpdateMeInput{
+				UserID:          userID,
+				DefaultCurrency: stringPtr(tt.currency),
+			}).Return(authservice.UpdateMeOutput{}, domainuser.ErrInvalidCurrency)
 			handler := newMeHandler(t, authSvc, nil)
 
 			var body sharedapi.ErrorModel

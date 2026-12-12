@@ -8,7 +8,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainaccount "github.com/pl3lee/chipin/api/internal/domain/account"
-	domainmoney "github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
@@ -130,20 +129,10 @@ func (h Handler) updateMe(ctx context.Context, input *UpdateMeInput) (*UpdateMeO
 		return nil, authErr
 	}
 
-	defaultCurrency := input.Body.DefaultCurrency
-	if defaultCurrency != nil {
-		parsed, parseErr := domainmoney.ParseCurrency(*defaultCurrency)
-		if parseErr != nil {
-			return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "default_currency must be a three-letter ISO 4217 currency code")
-		}
-		normalized := parsed.String()
-		defaultCurrency = &normalized
-	}
-
 	result, updateErr := h.authService.UpdateMe(ctx, authservice.UpdateMeInput{
 		UserID:          authenticated.User.ID,
 		Name:            input.Body.Name,
-		DefaultCurrency: defaultCurrency,
+		DefaultCurrency: input.Body.DefaultCurrency,
 	})
 	if updateErr != nil {
 		switch {

@@ -86,44 +86,18 @@ func TestCreatePayment(t *testing.T) {
 
 	handler := newHandler(t, service, authService)
 
-	request := map[string]any{
-		"from_person_id": alex.ID.String(),
-		"to_person_id":   sam.ID.String(),
-		"currency":       "USD",
-		"amount_minor":   4210,
-		"date":           "2026-11-20",
-		"notes":          "Lisbon",
+	request := paymentsapi.PaymentBody{
+		FromPersonID: alex.ID.String(),
+		ToPersonID:   sam.ID.String(),
+		Currency:     "usd",
+		AmountMinor:  4210,
+		Date:         "2026-11-20",
+		Notes:        "Lisbon",
 	}
 	var body expensetransport.Expense
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/payments", request, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
 	require.Empty(t, cmp.Diff(expensetransport.NewExpense(samplePayment()), body))
-}
-
-func TestCreatePaymentNormalizesLowercaseCurrency(t *testing.T) {
-	t.Parallel()
-
-	authService := sharedapi.NewAuthServiceMock(t)
-	service := paymentsapi.NewPaymentServiceMock(t)
-	authService.EXPECT().Authenticate(mock.Anything, mock.Anything).Return(authservice.AuthenticateOutput{User: alex}, nil)
-	eurPayment := samplePayment()
-	eurPayment.Currency = "EUR"
-	service.EXPECT().CreatePayment(mock.Anything, mock.MatchedBy(func(input expenseservice.CreatePaymentInput) bool {
-		return input.Payment.Currency == "EUR"
-	})).Return(eurPayment, nil)
-
-	handler := newHandler(t, service, authService)
-
-	var body expensetransport.Expense
-	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/payments", map[string]any{
-		"from_person_id": alex.ID.String(),
-		"to_person_id":   sam.ID.String(),
-		"currency":       "eur",
-		"amount_minor":   4210,
-		"date":           "2026-11-20",
-	}, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
-	require.Equal(t, "EUR", body.Currency)
 }
 
 func TestCreatePaymentRejectsBadPersonID(t *testing.T) {

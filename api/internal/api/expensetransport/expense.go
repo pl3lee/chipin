@@ -207,7 +207,7 @@ func (i Input) ToDomain() (domainexpense.Input, error) {
 	}
 	currency, err := domainmoney.ParseCurrency(i.Currency)
 	if err != nil {
-		return domainexpense.Input{}, err
+		return domainexpense.Input{}, fmt.Errorf("currency must be a three-letter currency code")
 	}
 	payers := make([]domainexpense.Payer, 0, len(i.Payers))
 	for _, payer := range i.Payers {

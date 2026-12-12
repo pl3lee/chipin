@@ -39,25 +39,28 @@ func TestMeRoutes_Integration_UpdateMe(t *testing.T) {
 
 	server := apitest.NewServer(t)
 	client := server.NewAuthenticatedClient(t, "profile@example.com", "Before Name")
+	email := "profile@example.com"
+	expected := meapi.MeResponseBody{
+		ID:              client.UserID,
+		Name:            "After Name",
+		Email:           &email,
+		AvatarURL:       "",
+		IsPlaceholder:   false,
+		DefaultCurrency: "EUR",
+	}
 
 	var body meapi.MeResponseBody
 	resp := client.RequestJSON(t, http.MethodPatch, "/v1/me", map[string]string{
 		"name":             "After Name",
-		"default_currency": "EUR",
+		"default_currency": "eUr",
 	}, &body)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, "After Name", body.Name)
-	require.Equal(t, "EUR", body.DefaultCurrency)
+	require.Empty(t, cmp.Diff(expected, body))
 
 	var fetched meapi.MeResponseBody
 	resp = client.RequestJSON(t, http.MethodGet, "/v1/me", nil, &fetched)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, "After Name", fetched.Name)
-	require.Equal(t, "EUR", fetched.DefaultCurrency)
-
-	resp = client.RequestJSON(t, http.MethodPatch, "/v1/me", map[string]string{"default_currency": "usd"}, &body)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, "USD", body.DefaultCurrency)
+	require.Empty(t, cmp.Diff(expected, fetched))
 }
 
 func TestMeRoutes_Integration_RequiresAuth(t *testing.T) {

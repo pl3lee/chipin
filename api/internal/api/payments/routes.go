@@ -135,7 +135,7 @@ func (b PaymentBody) toDomain() (domainexpense.PaymentInput, error) {
 	}
 	currency, err := domainmoney.ParseCurrency(b.Currency)
 	if err != nil {
-		return domainexpense.PaymentInput{}, err
+		return domainexpense.PaymentInput{}, fmt.Errorf("currency must be a three-letter currency code")
 	}
 
 	return domainexpense.PaymentInput{
