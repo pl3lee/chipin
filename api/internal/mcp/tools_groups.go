@@ -154,7 +154,7 @@ func (t *toolset) addGroupMember(ctx context.Context, c *call, in addGroupMember
 	}
 	result := AddGroupMemberResult{
 		Group:  newGroupRefView(group),
-		Member: newGroupMemberView(added.Member),
+		Member: newGroupMemberView(added.Group, added.Member),
 	}
 
 	return sentence(fmt.Sprintf("Added %s to %q.", added.Member.User.NormalizedName(), group.Name)), result, nil

@@ -286,7 +286,7 @@ func (s *GroupServiceImpl) AddMember(ctx context.Context, input AddMemberInput) 
 		return AddMemberOutput{}, fmt.Errorf("add group member: member missing after insert")
 	}
 
-	return AddMemberOutput{Member: member}, nil
+	return AddMemberOutput{Group: updated, Member: member}, nil
 }
 
 // RemoveMember removes a current member or lets the caller leave, only when
@@ -509,7 +509,7 @@ func validateWeights(group domaingroup.Group, weights []domaingroup.MemberWeight
 	}
 
 	missing := make([]string, 0, len(group.Members))
-	for _, member := range group.Members {
+	for _, member := range group.LiveMembers() {
 		if _, ok := seen[member.User.ID]; !ok {
 			missing = append(missing, member.User.Name)
 		}

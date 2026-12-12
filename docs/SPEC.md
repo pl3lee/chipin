@@ -449,14 +449,20 @@ identity on the same person is a success that changes nothing.
 ### Groups
 
 `Group`: `{ id, name, kind, default_currency, simplify_debts, archived_at, created_at,
-members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight` (nullable).
+members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight`
+(nullable, the member's effective weight: null in an equal-split group and for a deleted
+member, otherwise the stored weight or, when none is stored, the smallest live weight). A
+person added to a group or joining by invite starts with the smallest live weight in a
+weighted group, and no weight in an equal-split group.
 
 - `GET /v1/groups?include_archived=false` → `{ groups: [Group] }`, most recently active first
   (latest expense date, else created_at).
 - `POST /v1/groups` `{ name, kind, default_currency, members: [{ person_id } | { name, email? }] }`.
   The creator is always a member. New people become placeholders and friends.
 - `GET /v1/groups/{id}`, `PATCH /v1/groups/{id}` `{ name?, kind?, default_currency?,
-  simplify_debts?, default_weights?: [{ person_id, weight }] | [] }` (empty list = equal).
+  simplify_debts?, default_weights?: [{ person_id, weight }] | [] }` (empty list = equal; a
+  non-empty list must include every live member, a deleted member may be listed or left out,
+  and a deleted member left out has its stored weight cleared).
 - `DELETE /v1/groups/{id}` → 409 `balance_not_settled` unless all zero.
 - `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`.
 - `POST /v1/groups/{id}/members` `{ person_id } | { name, email? }` → `GroupMember`.

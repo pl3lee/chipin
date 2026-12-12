@@ -237,6 +237,57 @@ func TestGroupServiceUpdateGroupRejectsIncompleteDefaultWeights(t *testing.T) {
 	require.Equal(t, "default_weights must include every current member: missing Sam Chen", missingErr.Error())
 }
 
+func TestGroupServiceUpdateGroupDefaultWeightsSkipsDeletedMember(t *testing.T) {
+	t.Parallel()
+
+	deleted := friend()
+	deleted.ID = newPersonID
+	deleted.Name = "Deleted user"
+	deleted.DeletedAt = now
+	service, groupRepo, _, _ := newTestService(t)
+	current := groupWithMembers(me(), friend(), deleted)
+	groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(current, nil)
+	groupRepo.EXPECT().UpdateGroup(mock.Anything, mock.MatchedBy(func(update domaingroup.Update) bool {
+		return update.DefaultWeights != nil && cmp.Equal([]domaingroup.MemberWeight{
+			{PersonID: meID, Weight: 2},
+			{PersonID: friendID, Weight: 3},
+		}, *update.DefaultWeights)
+	})).Return(current, nil)
+
+	_, err := service.UpdateGroup(ctx, UpdateGroupInput{
+		UserID:  meID,
+		GroupID: groupID,
+		DefaultWeights: &[]domaingroup.MemberWeight{
+			{PersonID: meID, Weight: 2},
+			{PersonID: friendID, Weight: 3},
+		},
+	})
+	require.NoError(t, err)
+}
+
+func TestGroupServiceUpdateGroupDefaultWeightsNamesOnlyLiveMembers(t *testing.T) {
+	t.Parallel()
+
+	deleted := friend()
+	deleted.ID = newPersonID
+	deleted.Name = "Deleted user"
+	deleted.DeletedAt = now
+	service, groupRepo, _, _ := newTestService(t)
+	groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(groupWithMembers(me(), friend(), deleted), nil)
+
+	_, err := service.UpdateGroup(ctx, UpdateGroupInput{
+		UserID:  meID,
+		GroupID: groupID,
+		DefaultWeights: &[]domaingroup.MemberWeight{
+			{PersonID: meID, Weight: 2},
+		},
+	})
+	require.ErrorIs(t, err, domaingroup.ErrInvalidMember)
+	var missingErr *MissingDefaultWeightMembersError
+	require.ErrorAs(t, err, &missingErr)
+	require.Equal(t, []string{"Sam Chen"}, missingErr.Names)
+}
+
 func TestGroupServiceUpdateGroupClearsDefaultWeights(t *testing.T) {
 	t.Parallel()
 

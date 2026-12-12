@@ -22,6 +22,10 @@ export const displayName = (
   return name === "" ? fallback : name
 }
 
+/** The server refuses a reminder for a deleted person. */
+export const canRemind = (person: { is_deleted: boolean }): boolean =>
+  !person.is_deleted
+
 export const midSentenceName = (
   person: NamedPerson | null | undefined,
   meId: string,

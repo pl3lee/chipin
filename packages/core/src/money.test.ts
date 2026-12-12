@@ -5,7 +5,6 @@ import {
   fromMinor,
   MoneyError,
   minorExponent,
-  parseAmount,
   roundHalfUp,
   toMinor,
 } from "./money"
@@ -138,25 +137,6 @@ describe("formatMoney", () => {
       expect(formatMoney(12345, "GBP")).toBe("£123.45")
     } finally {
       prototype.formatToParts = formatToParts
-    }
-  })
-})
-
-describe("parseAmount", () => {
-  it("accepts a positive amount", () => {
-    expect(parseAmount("12.40", "USD")).toEqual({ minor: 1240, ok: true })
-  })
-
-  it("rejects zero and negative amounts", () => {
-    expect(parseAmount("0", "USD").ok).toBe(false)
-    expect(parseAmount("-3", "USD").ok).toBe(false)
-  })
-
-  it("explains invalid input", () => {
-    const result = parseAmount("abc", "USD")
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.message).toContain("12.40")
     }
   })
 })

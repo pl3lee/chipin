@@ -172,11 +172,10 @@ type DefaultSplit struct {
 	Participants []DefaultSplitParticipant
 }
 
-func (g Group) DefaultSplit() DefaultSplit {
-	live := g.LiveMembers()
+func (g Group) smallestLiveWeight() (int32, bool) {
 	var smallest int32
 	found := false
-	for _, member := range live {
+	for _, member := range g.LiveMembers() {
 		if member.DefaultWeight == nil || *member.DefaultWeight <= 0 {
 			continue
 		}
@@ -185,6 +184,37 @@ func (g Group) DefaultSplit() DefaultSplit {
 			found = true
 		}
 	}
+
+	return smallest, found
+}
+
+// NewMemberWeight is the default weight a new live member starts with: the
+// smallest positive weight among live members, or nil in an equal-split group.
+func (g Group) NewMemberWeight() *int32 {
+	smallest, found := g.smallestLiveWeight()
+	if !found {
+		return nil
+	}
+
+	return &smallest
+}
+
+// EffectiveWeight is the weight the default split uses for a person: nil for
+// a deleted person or in an equal-split group, else their stored positive
+// weight or the smallest live weight.
+func (g Group) EffectiveWeight(personID uuid.UUID) *int32 {
+	for _, participant := range g.DefaultSplit().Participants {
+		if participant.PersonID == personID {
+			return participant.Weight
+		}
+	}
+
+	return nil
+}
+
+func (g Group) DefaultSplit() DefaultSplit {
+	live := g.LiveMembers()
+	smallest, found := g.smallestLiveWeight()
 	if !found {
 		participants := make([]DefaultSplitParticipant, 0, len(live))
 		for _, member := range live {
