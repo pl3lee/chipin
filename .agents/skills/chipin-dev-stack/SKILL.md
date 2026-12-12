@@ -42,8 +42,8 @@ the name, and `DEV_DATABASE=chipin` reads the main checkout's data from a worktr
 `e2e/up.sh` is still the fully isolated stack, with its own containers.
 
 The script needs `docker`, `go`, `pnpm`, `node` and `curl`, and it checks the versions: Go at
-least the one in `api/go.mod`, Node 22 or newer, and the pnpm major version `package.json` pins. It
-stops with the fix. `mise install` installs the versions in `mise.toml`.
+least the one in `api/go.mod`, Node 22.13 or newer, and the pnpm major version `package.json`
+pins. It stops with the fix. `mise install` installs the versions in `mise.toml`.
 
 ## Wait until it is ready
 
@@ -101,8 +101,9 @@ ledger first with `GET /v1/groups` and `GET /v1/friends` to copy ids.
 
 - `make seed-reset` in `api/` deletes Dev User's groups, direct expenses and placeholders, then
   seeds them again. It destroys local test data: ask the human before you run it. `make seed` seeds
-  an empty ledger only. For a worktree database, name it:
-  `POSTGRES_DSN=postgres://chipin:chipin@localhost:54329/<db>?sslmode=disable make -C api seed-reset`.
+  an empty ledger only. For a worktree database, name it with `DATABASE_URL`, the variable
+  `cmd/seed` reads for the database:
+  `DATABASE_URL='postgres://chipin:chipin@localhost:54329/<db>?sslmode=disable' make -C api seed-reset`.
 - `e2e/reset.sh` reseeds the e2e stack.
 - `pnpm dev:phone:down` stops the API, the web dev server and Metro of a detached run. Ctrl-C
   stops a foreground one. PostgreSQL and Redis keep running; `cd api && make down` stops them.
@@ -123,7 +124,7 @@ ledger first with `GET /v1/groups` and `GET /v1/friends` to copy ids.
 - `pnpm dev:phone` opens the app in Expo Go, and that is the path for agents. `--android` and
   `--ios` run `expo run:android` or `expo run:ios` instead, a Gradle or Xcode build of the
   development app that needs the SDK and RAM for Gradle: leave those two to a human with a big
-  machine.
+  machine. `--ios` targets an iOS simulator and needs macOS.
 - A version check failure names the fix. Run `mise install` to get the Go, Node and pnpm versions
   in `mise.toml`.
 - `LOCAL_AUTH_BYPASS=true` is what makes a request with no credential Dev User. Both stacks set

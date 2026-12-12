@@ -29,7 +29,7 @@ usage() {
 usage:
   scripts/dev-phone.sh             start the dev stack and Metro, and open the app in Expo Go
   scripts/dev-phone.sh --android   build the app and install it on an Android device or emulator
-  scripts/dev-phone.sh --ios       build the app and install it on an iOS simulator or iPhone (macOS only)
+  scripts/dev-phone.sh --ios       build the app and install it on an iOS simulator (macOS only)
   scripts/dev-phone.sh down        stop the API, the web dev server and Metro of an earlier run
 
 environment:
@@ -100,7 +100,14 @@ cleanup() {
 }
 
 require_command() {
-	command -v "$1" >/dev/null 2>&1 || fail "missing required command: $1"
+	local fix
+	case "$1" in
+		go | node | pnpm) fix="run mise install (see mise.toml)" ;;
+		docker) fix="install Docker with Compose" ;;
+		curl) fix="install curl" ;;
+		*) fix="install it" ;;
+	esac
+	command -v "$1" >/dev/null 2>&1 || fail "missing required command: $1; $fix"
 }
 
 version_at_least() {
@@ -131,11 +138,11 @@ check_versions() {
 	[ -n "$required_go" ] || fail "could not read the Go version from api/go.mod"
 	found="$(go env GOVERSION)"
 	if ! version_at_least "${found#go}" "$required_go"; then
-		fail "go $found is older than go $required_go from api/go.mod; run mise install to get the versions in mise.toml"
+		fail "Go ${found#go} is older than $required_go from api/go.mod; run mise install to get the versions in mise.toml"
 	fi
 	found="$(node --version)"
-	if ! version_at_least "${found#v}" "22"; then
-		fail "node $found is older than node 22; run mise install to get the versions in mise.toml"
+	if ! version_at_least "${found#v}" "22.13.0"; then
+		fail "Node ${found#v} is older than 22.13; run mise install to get the versions in mise.toml"
 	fi
 	required_pnpm="$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' "$ROOT_DIR/package.json")"
 	[ -n "$required_pnpm" ] || fail "could not read the pnpm version from package.json"
@@ -168,8 +175,8 @@ detect_database() {
 		return 0
 	fi
 	name="$(printf '%s' "${ROOT_DIR##*/}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g')"
-	# PostgreSQL stops reading an identifier at 63 bytes, so the name stops there too.
-	printf 'chipin_%s' "$(printf '%s' "$name" | cut -b1-63)" | cut -b1-63
+	# PostgreSQL stops reading an identifier at 63 bytes, so the name stops there.
+	printf 'chipin_%s' "$name" | cut -b1-63
 }
 
 detect_host() {
@@ -233,7 +240,7 @@ if [ "$PLATFORM" = "ios" ] && [ "$(uname -s)" != "Darwin" ]; then
 	fail "--ios builds the app with Xcode, so it needs macOS; use --android, or run pnpm dev:phone for Expo Go"
 fi
 if [ "$PLATFORM" = "android" ] && [ -z "${ANDROID_HOME:-}" ] && [ -z "${ANDROID_SDK_ROOT:-}" ]; then
-	fail "--android needs the Android SDK; install Android Studio and its SDK, or run pnpm dev:phone for Expo Go"
+	fail "--android needs the Android SDK; install Android Studio with its SDK and set ANDROID_HOME to the SDK path, or run pnpm dev:phone for Expo Go"
 fi
 
 for command in docker go pnpm node curl; do
@@ -269,10 +276,11 @@ log "starting PostgreSQL and Redis"
 	fail "docker compose could not start PostgreSQL and Redis" "$LOG_DIR/datastores.log"
 
 log "using the database $DATABASE_NAME"
-if [ -z "$(docker exec chipin-api-postgres psql -U chipin -d chipin -tAc \
+if [ -z "$(docker compose -f "$ROOT_DIR/api/docker-compose.yml" exec -T postgres psql -U chipin -d chipin -tAc \
 	"SELECT 1 FROM pg_database WHERE datname = '$DATABASE_NAME'" 2>>"$LOG_DIR/database.log")" ]; then
 	log "creating the database $DATABASE_NAME"
-	docker exec chipin-api-postgres psql -U chipin -d chipin -c "CREATE DATABASE \"$DATABASE_NAME\"" \
+	docker compose -f "$ROOT_DIR/api/docker-compose.yml" exec -T postgres psql -U chipin -d chipin \
+		-c "CREATE DATABASE \"$DATABASE_NAME\"" \
 		>>"$LOG_DIR/database.log" 2>&1 ||
 		fail "could not create the database $DATABASE_NAME" "$LOG_DIR/database.log"
 fi
@@ -317,7 +325,7 @@ FRIEND_READY="  Second user          $FRIEND_EMAIL / $FRIEND_PASSWORD   (\"App R
 if ! node "$ROOT_DIR/scripts/dev-friend.mjs" "$API_URL" "$FRIEND_EMAIL" "$FRIEND_PASSWORD" "$FRIEND_CLAIMS" \
 	"$ROOT_DIR/api" > "$LOG_DIR/friend.log" 2>&1; then
 	FRIEND_READY="  Second user          unavailable, see $LOG_DIR/friend.log"
-	log "warning: the second user is unavailable; read $LOG_DIR/friend.log, check DEV_FRIEND_CLAIMS, and run POSTGRES_DSN=$DATABASE_URL make -C api seed-reset to rebuild Dev User's groups"
+	log "warning: the second user is unavailable; read $LOG_DIR/friend.log, check DEV_FRIEND_CLAIMS, and run DATABASE_URL='$DATABASE_URL' make -C api seed-reset to rebuild Dev User's groups"
 fi
 
 if [ -n "$PLATFORM" ]; then

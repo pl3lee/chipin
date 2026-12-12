@@ -179,11 +179,10 @@ the app takes the session from an anonymous `/v1/me` response. No Google credent
 
 `pnpm dev:phone` starts the whole stack for a phone in one command. It:
 
-1. checks Go against `api/go.mod`, Node against 22 and the pnpm major version against
-   `package.json`, and stops with the fix when one is too old;
+1. checks Go against `api/go.mod`, Node against 22.13 and the pnpm major version
+   against `package.json`, and stops with the fix when one is too old;
 2. installs the JavaScript dependencies with `pnpm install --frozen-lockfile`;
-3. starts PostgreSQL and Redis with `api/docker-compose.yml`, in the `chipin-api-postgres`
-   container on ports 54329 and 63799;
+3. starts PostgreSQL and Redis from `api/docker-compose.yml` on ports 54329 and 63799;
 4. creates its database if this is the first run, then runs `make migrate-up` and `make seed` in
    `api/` against it;
 5. starts the API with live reload on port 8080 and the web dev server on `0.0.0.0:5173`, both
@@ -203,6 +202,16 @@ Steps:
 4. Open the app: scan the QR code with the Camera app, or type the `exp://<host>:8081` address
    from the ready block in Expo Go.
 5. Tap **Continue** on the connect screen. The script filled in `http://<host>:5173`.
+
+Expo Go needs no Expo account and no access to the maintainers' Expo project: it loads the bundle
+from this computer. If the app does not load:
+
+- On iPhone, Expo Go asks for Local Network access the first time. Allow it, or turn it on in
+  Settings > Expo Go > Local Network.
+- A firewall on the computer, for example ufw, must allow the web port (5173) and the Metro port
+  (8081).
+- Guest or isolated Wi-Fi blocks traffic between the phone and the computer; join the same network,
+  or set `DEV_HOST` with Tailscale.
 
 The phone and the computer must be on one network. The script uses the computer's LAN address for
 the server and for the bundle. The stack serves the local auth bypass on that network (the web dev
@@ -225,7 +234,7 @@ to work on the main checkout's data from a worktree. The ready block prints the 
 worktree's database:
 
 ```bash
-POSTGRES_DSN=postgres://chipin:chipin@localhost:54329/<db>?sslmode=disable make -C api seed-reset
+DATABASE_URL='postgres://chipin:chipin@localhost:54329/<db>?sslmode=disable' make -C api seed-reset
 ```
 
 [`e2e/up.sh`](#an-isolated-stack) is still the way to a fully isolated stack, with its own
@@ -236,7 +245,8 @@ containers.
 `pnpm dev:phone` opens the app in Expo Go. `pnpm dev:phone --android` starts the same stack, then
 runs `expo run:android` to build the development app with Gradle and install it on the connected
 device or emulator. It needs Android Studio and its SDK, in `ANDROID_HOME`. `pnpm dev:phone --ios`
-does the same with `expo run:ios`, and needs macOS and Xcode.
+builds and installs the development app on an iOS simulator with `expo run:ios`, and needs macOS
+and Xcode.
 
 A development build runs what Expo Go cannot:
 

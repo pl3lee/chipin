@@ -89,8 +89,9 @@ PostgreSQL and Redis, creates its own database if it is missing (`chipin` in the
 starts the API on port 8080 and the web dev server on `0.0.0.0:5173`, and starts Metro on port 8081
 with the phone's server address already filled in. Open <http://localhost:5173>, or scan the QR code
 that Metro prints with a phone that runs Expo Go. `pnpm dev:phone --android` builds and installs
-the development app on a connected Android device or emulator instead of opening Expo Go. Ctrl-C
-stops it, and `pnpm dev:phone:down` stops a run left in the background.
+the development app on a connected Android device or emulator instead of opening Expo Go;
+`pnpm dev:phone --ios` does the same on an iOS simulator and needs macOS. Ctrl-C stops it, and
+`pnpm dev:phone:down` stops a run left in the background.
 [`mobile/README.md`](mobile/README.md#test-on-your-phone) has the phone steps, the development
 builds and the second user.
 
