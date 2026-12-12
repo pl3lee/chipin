@@ -4,10 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strings"
 	"sync"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
@@ -64,6 +65,24 @@ func callToolOverTransport(t *testing.T, services Services, name string, args ma
 	return result
 }
 
+func requireToolErrorResult(t *testing.T, result *sdk.CallToolResult, text string) {
+	t.Helper()
+
+	want := &sdk.CallToolResult{
+		Meta: sdk.Meta{
+			"io.modelcontextprotocol/serverInfo": map[string]any{
+				"description": "Split shared costs: groups, expenses, payments, balances and settle up.",
+				"name":        "chipin",
+				"title":       "ChipIn",
+				"version":     "0.1.0",
+			},
+		},
+		Content: []sdk.Content{&sdk.TextContent{Text: text}},
+		IsError: true,
+	}
+	require.Empty(t, cmp.Diff(want, result, cmpopts.IgnoreUnexported(sdk.CallToolResult{})))
+}
+
 func TestToolInternalErrorIsGenericAndLogged(t *testing.T) {
 	handler := &captureHandler{}
 	previous := slog.Default()
@@ -75,8 +94,7 @@ func TestToolInternalErrorIsGenericAndLogged(t *testing.T) {
 		Return(balanceservice.BalancesOutput{}, fmt.Errorf("get balances: pq: password authentication failed for user chipin"))
 	result := callToolOverTransport(t, Services{Balances: balances}, "get_balances", map[string]any{})
 
-	require.True(t, result.IsError)
-	require.Equal(t, "internal error", textOf(t, result))
+	requireToolErrorResult(t, result, "internal error")
 	record, ok := handler.find("internal error")
 	require.True(t, ok, "expected an internal error log record")
 	var logged string
@@ -95,15 +113,13 @@ func TestToolDomainErrorKeepsMessage(t *testing.T) {
 		Return(domainexpense.Expense{}, fmt.Errorf("get expense: %w", domainexpense.ErrExpenseNotFound))
 	result := callToolOverTransport(t, Services{Expenses: expenses}, "get_expense", map[string]any{"expense_id": testExpenseID.String()})
 
-	require.True(t, result.IsError)
-	require.Equal(t, "get expense: expense not found", textOf(t, result))
+	requireToolErrorResult(t, result, "get expense: expense not found")
 }
 
 func TestToolBadArgumentKeepsMessage(t *testing.T) {
 	result := callToolOverTransport(t, Services{}, "get_expense", map[string]any{"expense_id": "nope"})
 
-	require.True(t, result.IsError)
-	require.True(t, strings.HasPrefix(textOf(t, result), "expense_id \"nope\" is not an expense id"))
+	requireToolErrorResult(t, result, "expense_id \"nope\" is not an expense id: find ids with list_expenses")
 }
 
 func TestToolUnconfiguredPeopleServiceIsInternalError(t *testing.T) {
@@ -114,8 +130,7 @@ func TestToolUnconfiguredPeopleServiceIsInternalError(t *testing.T) {
 
 	result := callToolOverTransport(t, Services{}, "explain_balance", map[string]any{"person": "Sam Chen"})
 
-	require.True(t, result.IsError)
-	require.Equal(t, "internal error", textOf(t, result))
+	requireToolErrorResult(t, result, "internal error")
 	record, ok := handler.find("internal error")
 	require.True(t, ok, "expected an internal error log record")
 	var logged string
@@ -139,8 +154,7 @@ func TestToolRatesUnavailableReturnsFixedSentenceAndLogsCause(t *testing.T) {
 		Return(balanceservice.BalancesOutput{}, fmt.Errorf("fetch fx rates: %w: %v", domainfx.ErrRatesUnavailable, fmt.Errorf("dial tcp 10.0.0.8:443: connect: connection refused")))
 	result := callToolOverTransport(t, Services{Balances: balances}, "get_balances", map[string]any{})
 
-	require.True(t, result.IsError)
-	require.Equal(t, "Exchange rates are unavailable right now. Try again later.", textOf(t, result))
+	requireToolErrorResult(t, result, "Exchange rates are unavailable right now. Try again later.")
 	record, ok := handler.find("internal error")
 	require.True(t, ok, "expected an internal error log record")
 	var logged string
