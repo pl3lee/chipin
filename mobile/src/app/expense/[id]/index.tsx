@@ -1,4 +1,5 @@
 import type { CommentBody, Expense, Item } from "@chipin/core/generated/model"
+import { paymentDetails } from "@chipin/core/payment"
 import { useQueryClient } from "@tanstack/react-query"
 import * as Haptics from "expo-haptics"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -35,6 +36,7 @@ import {
   PayersSection,
   PayersSectionSkeleton,
 } from "@/components/expense-detail/payers-section"
+import { PaymentParties } from "@/components/expense-detail/payment-parties"
 import { ReceiptSection } from "@/components/expense-detail/receipt-section"
 import { RecurrenceSection } from "@/components/expense-detail/recurrence-section"
 import { DetailSection } from "@/components/expense-detail/section"
@@ -132,6 +134,7 @@ export default function ExpenseDetailScreen() {
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
   const expense = successData(expenseQuery.data?.data)
+  const payment = expense ? paymentDetails(expense, meId) : null
   const serverComments = successData(commentsQuery.data?.data)?.comments ?? []
   const comments = [...serverComments, ...pendingComments]
   const activities = successData(historyQuery.data?.data)?.activities ?? []
@@ -432,34 +435,41 @@ export default function ExpenseDetailScreen() {
                 expense={expense}
                 meId={meId}
                 onRestore={() => void restore(expense.id)}
+                payment={payment}
                 restoring={restoreExpense.isPending}
                 viaAgent={createdViaAgent(activities)}
               />
-              <PayersSection expense={expense} meId={meId} />
-              {showsClaimLines(expense) ? (
-                <ClaimLines
-                  confirming={confirmItemClaims.isPending}
-                  expense={expense}
-                  meId={meId}
-                  onConfirm={() =>
-                    confirmItemClaims.mutate({ expenseId: expense.id })
-                  }
-                  onLongPress={(item) => setClaimSheetItemId(item.id)}
-                  onToggle={(item) =>
-                    void setClaim(item, {
-                      personId: meId,
-                      claimed: !(item.person_ids ?? []).includes(meId),
-                    })
-                  }
-                  people={claimPeople}
-                  pendingItemId={pendingClaimItemId}
-                />
-              ) : null}
-              <SharesSection expense={expense} meId={meId} />
-              {expense.split_method === "itemized" &&
-              !showsClaimLines(expense) ? (
-                <ItemsSection expense={expense} meId={meId} />
-              ) : null}
+              {payment ? (
+                <PaymentParties meId={meId} payment={payment} />
+              ) : (
+                <>
+                  <PayersSection expense={expense} meId={meId} />
+                  {showsClaimLines(expense) ? (
+                    <ClaimLines
+                      confirming={confirmItemClaims.isPending}
+                      expense={expense}
+                      meId={meId}
+                      onConfirm={() =>
+                        confirmItemClaims.mutate({ expenseId: expense.id })
+                      }
+                      onLongPress={(item) => setClaimSheetItemId(item.id)}
+                      onToggle={(item) =>
+                        void setClaim(item, {
+                          personId: meId,
+                          claimed: !(item.person_ids ?? []).includes(meId),
+                        })
+                      }
+                      people={claimPeople}
+                      pendingItemId={pendingClaimItemId}
+                    />
+                  ) : null}
+                  <SharesSection expense={expense} meId={meId} />
+                  {expense.split_method === "itemized" &&
+                  !showsClaimLines(expense) ? (
+                    <ItemsSection expense={expense} meId={meId} />
+                  ) : null}
+                </>
+              )}
               {expense.notes.trim() !== "" ? (
                 <DetailSection title="Notes">
                   <AppText variant="small">{expense.notes}</AppText>

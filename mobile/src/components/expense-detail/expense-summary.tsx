@@ -1,4 +1,5 @@
 import type { Expense } from "@chipin/core/generated/model"
+import type { PaymentDetails } from "@chipin/core/payment"
 import { View } from "react-native"
 import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
@@ -29,17 +30,19 @@ export function ExpenseSummary({
   expense,
   meId,
   onRestore,
+  payment,
   restoring,
   viaAgent,
 }: {
   expense: Expense
   meId: string
   onRestore: () => void
+  payment: PaymentDetails | null
   restoring: boolean
   viaAgent: boolean
 }) {
   const deleted = expense.deleted_at !== null
-  const effect = expenseEffect(expense, meId)
+  const effect = payment ? null : expenseEffect(expense, meId)
   const effectTone = deleted ? "muted" : effect?.tone
 
   return (
@@ -48,9 +51,11 @@ export function ExpenseSummary({
         <CategoryIcon category={expense.category} size={ICON_SIZE} />
         <View style={{ flex: 1, gap: 3, paddingTop: 2 }}>
           <AppText variant="title">
-            {expense.description.trim() === ""
-              ? "Expense"
-              : expense.description}
+            {expense.description.trim()
+              ? expense.description
+              : payment
+                ? "Payment"
+                : "Expense"}
           </AppText>
           <AppText tone="muted" variant="small">
             {expenseSubtitle(expense)}
@@ -59,6 +64,11 @@ export function ExpenseSummary({
       </View>
 
       <View style={AMOUNT_ROW}>
+        {payment?.amountLabel ? (
+          <AppText style={{ paddingBottom: 4 }} tone="muted" variant="small">
+            {payment.amountLabel}
+          </AppText>
+        ) : null}
         <Money
           amountMinor={expense.total_minor}
           currency={expense.currency}
@@ -89,7 +99,7 @@ export function ExpenseSummary({
         ) : null}
       </View>
 
-      {expense.converted ? (
+      {!payment && expense.converted ? (
         <AppText tone="muted" variant="caption">
           {convertedExpenseLine(expense.converted)}
         </AppText>
