@@ -1,4 +1,5 @@
 import type { OnboardingTarget } from "./onboarding-target"
+import type { PushPermissionState } from "./push-permission"
 
 export type { OnboardingTarget } from "./onboarding-target"
 
@@ -193,10 +194,17 @@ export const introNext = (replay: boolean): OnboardingTarget =>
 export const introSkip = (replay: boolean): OnboardingTarget =>
   replay ? { kind: "back" } : { kind: "navigate", path: "/(tabs)" }
 
-export const aboutNext = (invite: string | null): OnboardingTarget =>
-  invite === null
-    ? { kind: "push", path: "/onboarding/start" }
-    : { kind: "replace", path: `/join/${invite}` }
+export const aboutNext = (
+  invite: string | null,
+  permission: PushPermissionState | null
+): OnboardingTarget => {
+  if (invite !== null) {
+    return { kind: "replace", path: `/join/${invite}` }
+  }
+  return permission === "undetermined"
+    ? { kind: "push", path: "/onboarding/notifications" }
+    : { kind: "push", path: "/onboarding/start" }
+}
 
 export const aboutSkip = (invite: string | null): OnboardingTarget =>
   invite === null

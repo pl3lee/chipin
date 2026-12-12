@@ -64,7 +64,7 @@ arrived, so it is a picture of the app rather than a test. Only a
 | Multiple payers, a note, a comment added and deleted | `22-expense-payers.yaml` | ✅ | ✅ |
 | The no-rate message, a direct conversion undone and restored, its activity | `23-currency-no-rate.yaml` | ✅ | ✅ |
 | Group members: person, placeholder, removal; export of one group | `24-group-members.yaml` | ✅ | ✅ |
-| First run: the introduction and its back button, About you and its back button, a first group, kill and reopen, Settings replay | `25-onboarding-android.yaml` | ✅ | — |
+| First run: the introduction and its back button, About you and its back button, the notification offer, a first group, kill and reopen, Settings replay | `25-onboarding-android.yaml` | ✅ | — |
 | Sign-in methods: the offered providers and the refused last disconnect | `26-sign-in-methods.yaml` | ✅ | ✅ |
 | Agents: approve a device code, see the connection, disconnect it | `27-approve-device.yaml` | ✅ | ✅ |
 | The group menu's share invite link opens the share sheet | `28-group-share.yaml` | ✅ | ✅ |
@@ -198,7 +198,7 @@ The `fresh_native` input of the workflow compiles even when the key is known.
 
 `screen_tour=true` replaces the flow shards with five screenshot legs, one
 per profile. Each leg starts its own emulator, clears the app's stored state, and
-walks every route the app has: the connect screen and all three onboarding
+walks every route the app has: the connect screen and all four onboarding
 steps of a fresh install, the five tabs, a group, an empty group, the expense
 editor with its panels and pickers, an expense detail and its editor, the search
 results, settle-up, a friend, both join screens, the conversion screens, every

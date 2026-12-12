@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
 
-import type { OnboardingDone, OnboardingMe } from "./onboarding"
+import type {
+  OnboardingDone,
+  OnboardingMe,
+  OnboardingTarget,
+} from "./onboarding"
 import {
   aboutNext,
   aboutPrefill,
@@ -22,6 +26,7 @@ import {
   sendCompletion,
   shouldShowFlow,
 } from "./onboarding"
+import type { PushPermissionState } from "./push-permission"
 
 const person = (overrides: Record<string, unknown> = {}) => ({
   default_currency: "USD",
@@ -424,18 +429,40 @@ describe("introNext and introSkip", () => {
 })
 
 describe("aboutNext", () => {
-  it("walks on to the last step", () => {
-    expect(aboutNext(null)).toEqual({
-      kind: "push",
-      path: "/onboarding/start",
-    })
-  })
+  const cases: readonly {
+    expected: OnboardingTarget
+    invite: string | null
+    label: string
+    permission: PushPermissionState | null
+  }[] = [
+    {
+      expected: { kind: "push", path: "/onboarding/notifications" },
+      invite: null,
+      label: "offers notifications to a phone that was never asked",
+      permission: "undetermined",
+    },
+    {
+      expected: { kind: "push", path: "/onboarding/start" },
+      invite: null,
+      label: "walks on once this phone allowed notifications",
+      permission: "granted",
+    },
+    {
+      expected: { kind: "push", path: "/onboarding/start" },
+      invite: null,
+      label: "walks on once this phone refused notifications",
+      permission: "denied",
+    },
+    {
+      expected: { kind: "replace", path: "/join/tok_123" },
+      invite: "tok_123",
+      label: "hands an invited person to the join screen without asking",
+      permission: null,
+    },
+  ]
 
-  it("hands an invited person to the join screen", () => {
-    expect(aboutNext("tok_123")).toEqual({
-      kind: "replace",
-      path: "/join/tok_123",
-    })
+  it.each(cases)("$label", ({ expected, invite, permission }) => {
+    expect(aboutNext(invite, permission)).toEqual(expected)
   })
 })
 

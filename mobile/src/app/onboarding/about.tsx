@@ -33,6 +33,7 @@ import {
   validateProfileName,
 } from "@/lib/settings-profile"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { readPushPermission } from "@/notifications/push-devices"
 import { useFinishOnboarding } from "@/session/onboarding"
 import { useTheme } from "@/theme/use-theme"
 
@@ -140,8 +141,10 @@ function AboutForm({
       void queryClient.invalidateQueries()
       if (invite !== null) {
         finish(me)
+        target(aboutNext(invite, null))
+      } else {
+        target(aboutNext(null, await readPushPermission()))
       }
-      target(aboutNext(invite))
     } catch (caught) {
       setNotice(
         describeError(caught, "Your details were not saved. Try again.")

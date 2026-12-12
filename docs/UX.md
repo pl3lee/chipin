@@ -144,12 +144,20 @@ in front of the person, and the dots announce "1 of 3". Settings keeps a **Show 
 that plays those pages again and returns to Settings; a finished person is never sent back through
 the rest of the flow.
 
-Both clients then ask the same two questions, web at `/welcome` and mobile as a pushed stack:
+Both clients then ask the same two questions, web at `/welcome` and mobile as a pushed stack, and
+the app adds a notification offer between them:
 
 - **About you** — name and default currency, filled in already, with "You can change both later in
   Settings." The currency starts on the phone's locale in the app and on the stored one on web.
   **Continue** saves through `PATCH /v1/me`; **Skip** finishes the flow without saving. A name
   that fails the server's rule is answered in place, with what was typed kept.
+- **Notifications** (mobile only) — shown after **Continue** on **About you** only when the phone
+  has never been asked for notification permission; otherwise the flow goes straight on. Title
+  "Get notified", body "Know when someone adds an expense with you, pays you, or comments. You can
+  change this in Settings at any time." A primary **Turn on notifications** shows the system
+  permission alert and then goes on to the next step, whatever the answer; **Not now** goes on
+  without asking, and the app asks again later after the first action with other people. The
+  invite path skips this step: the join screen asks after joining.
 - **Start with something** — three choices: **Create a group** (a household, a trip, or a couple),
   **Add a friend** (someone you split costs with), and **Look around** — then **Skip**. Each choice
   finishes the flow with `POST /v1/me/onboarding/complete` and opens that screen. **Look around**
@@ -169,8 +177,7 @@ the flow is unfinished, because the link has to work before anything is filled i
 group, and the flow opens on the next page of `/app` and returns there. The agent consent and device
 pages and the App Review sign-in never ask for the flow, because they do not read the signed-in app; an
 account the server creates for App Review is finished at creation, and a provider's return goes to
-the page that asked for it, where the flow opens only for a person who has not finished it. Asking
-for notification permission is not part of it.
+the page that asked for it, where the flow opens only for a person who has not finished it.
 
 ### App Review sign-in
 
@@ -352,9 +359,11 @@ in the in-app browser, never the self-hosted server in use) and the app version 
 
 ### Notifications (mobile only)
 
-The app asks iOS or Android for notification permission once, the first time the person does
-something with other people: creates a group, joins one, or sends a reminder. It asks after the
-action succeeds and never on launch or during the first-run flow. When the person allows it, and
+The app first offers notifications in the first-run flow (the **Notifications** step above), and
+shows the system alert there only when the person taps **Turn on notifications**. If the permission
+is still unasked, the app asks once the first time the person does something with other people:
+creates a group, joins one, or sends a reminder. It asks after the action succeeds and never on
+launch. When the person allows it, and
 at every later start while permission holds, the app registers its push token
 (`PUT /v1/me/push-devices`). It removes the token before Sign out and Delete account.
 
