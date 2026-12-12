@@ -45,7 +45,7 @@ export const welcomeDestination = (
     case "group":
       return "/app/groups/new"
     case "friend":
-      return "/app/friends"
+      return "/app/friends?addFriend=1"
     case "save":
     case "complete":
       return returnTo

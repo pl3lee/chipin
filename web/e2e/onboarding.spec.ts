@@ -131,6 +131,26 @@ test.describe("first-run onboarding", () => {
     await person.context.close()
   })
 
+  test("opens the friend form from the last step", async ({ browser }) => {
+    const person = await signInAs(
+      browser,
+      personEmail("welcome-friend"),
+      "Friend Starter",
+      { needsOnboarding: true }
+    )
+
+    await person.page.goto("/app")
+    await person.page.getByRole("button", { name: "Continue" }).click()
+    await expect(startHeading(person.page)).toBeVisible()
+    await person.page.getByRole("button", { name: /Add a friend/ }).click()
+    const form = person.page.getByRole("dialog", { name: "Add a friend" })
+    await expect(form).toBeVisible()
+    await form.getByRole("button", { name: "Cancel" }).click()
+    await expect(person.page).toHaveURL("/app/friends")
+    await expect(form).toHaveCount(0)
+    await person.context.close()
+  })
+
   test("keeps the narrow screen usable at 200% text", async ({ browser }) => {
     const person = await signInAs(
       browser,

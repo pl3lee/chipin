@@ -176,7 +176,7 @@ the app adds a notification offer between them:
   **Add a friend** (someone you split costs with), and **Look around** — then **Skip**. Each choice
   finishes the flow with `POST /v1/me/onboarding/complete` and opens that screen. **Look around**
   returns to the page the person asked for on web, and to Home on mobile. On mobile, finishing
-  removes setup from the back stack, and **Add a friend** opens the form on the Friends tab.
+  removes setup from the back stack. **Add a friend** opens the form directly on both clients.
 
 Finishing is idempotent, and a failure never traps anyone. Both clients record on the device that
 this person finished, open the screen they chose at once, and send the completion without waiting.

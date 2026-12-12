@@ -92,9 +92,11 @@ describe("welcomeIntent", () => {
 })
 
 describe("welcomeDestination", () => {
-  it("opens the group editor and the friends screen", () => {
+  it("opens the group editor and the Add a friend form", () => {
     expect(welcomeDestination("group", "/app")).toBe("/app/groups/new")
-    expect(welcomeDestination("friend", "/app")).toBe("/app/friends")
+    expect(welcomeDestination("friend", "/app")).toBe(
+      "/app/friends?addFriend=1"
+    )
   })
 
   it("goes back where the person asked for when the flow is over", () => {
