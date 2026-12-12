@@ -78,7 +78,7 @@ jobs:
           cache: pnpm
 
       - name: Cache CocoaPods
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/CocoaPods
           key: pods-${{ runner.os }}-${{ hashFiles('mobile/package.json') }}
@@ -360,7 +360,7 @@ jobs:
       # Gradle's own caches come from setup-gradle; this keeps the app module's
       # build directory, so a JS-only change only re-bundles and re-packages.
       - name: Cache the Android build directory
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mobile/android/app/build
           key: gradle-build-${{ runner.os }}-${{ hashFiles('mobile/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'mobile/app.config.ts', 'mobile/plugins/**', 'patches/**') }}
@@ -368,7 +368,7 @@ jobs:
 
       - name: Cache the built APK
         id: apk
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           key: android-${{ hashFiles('.github/workflows/e2e-mobile.yml', 'mobile/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'mobile/app.config.ts', 'mobile/plugins/**', 'patches/**', 'mobile/tsconfig.json', 'mobile/src/**', 'mobile/assets/**', 'packages/**') }}
@@ -441,7 +441,7 @@ jobs:
           java-version: 17
 
       - name: Cache the harness binaries
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             e2e/.run/bin
@@ -449,7 +449,7 @@ jobs:
           key: e2e-bin-${{ runner.os }}-${{ hashFiles('api/**', 'e2e/fx-stub/**') }}
 
       - name: Cache the web build
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             web/build
