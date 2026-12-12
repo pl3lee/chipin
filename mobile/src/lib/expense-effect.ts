@@ -1,4 +1,4 @@
-import type { Expense } from "@/generated/api/model"
+import type { Expense } from "@chipin/core/generated/model"
 
 export type ExpenseEffect = {
   label: "Not involved" | "You borrowed" | "You lent"

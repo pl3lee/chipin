@@ -3,7 +3,7 @@ import type {
   ConvertedExpense,
   GetV1ConversionsPreviewParams,
   MoneyBody,
-} from "~/generated/api/model"
+} from "@chipin/core/generated/model"
 
 export type ConversionScope =
   | { groupId: string; name: string }

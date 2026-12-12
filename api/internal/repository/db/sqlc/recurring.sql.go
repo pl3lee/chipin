@@ -203,6 +203,23 @@ func (q *Queries) LatestRecurringInstanceDate(ctx context.Context, arg LatestRec
 	return expense_date, err
 }
 
+const latestRecurringInstanceDateByTemplate = `-- name: LatestRecurringInstanceDateByTemplate :one
+SELECT expense_date
+FROM expenses e
+JOIN recurring_schedules rs ON rs.id = e.recurring_schedule_id
+WHERE rs.template_expense_id = $1
+  AND e.id <> $1
+ORDER BY expense_date DESC
+LIMIT 1
+`
+
+func (q *Queries) LatestRecurringInstanceDateByTemplate(ctx context.Context, templateExpenseID pgtype.UUID) (time.Time, error) {
+	row := q.db.QueryRow(ctx, latestRecurringInstanceDateByTemplate, templateExpenseID)
+	var expense_date time.Time
+	err := row.Scan(&expense_date)
+	return expense_date, err
+}
+
 const listRecurringSchedulesForActor = `-- name: ListRecurringSchedulesForActor :many
 SELECT rs.id, rs.template_expense_id, rs.frequency, rs.next_date,
        rs.created_by_user_id, rs.created_at, rs.stopped_at

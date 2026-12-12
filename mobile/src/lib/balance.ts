@@ -1,4 +1,4 @@
-import type { MoneyBody } from "@/generated/api/model"
+import type { MoneyBody } from "@chipin/core/generated/model"
 
 export type CurrencyAmount = {
   amountMinor: number

@@ -1,3 +1,4 @@
+import type { LegBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import type { ViewStyle } from "react-native"
 import { View } from "react-native"
@@ -6,7 +7,6 @@ import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import type { LegBody } from "@/generated/api/model"
 import { conversionSourceText } from "@/lib/conversion"
 
 const LEG_ROW: ViewStyle = {

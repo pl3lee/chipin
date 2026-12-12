@@ -1,3 +1,4 @@
+import type { GroupBody, GroupMemberBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
@@ -17,7 +18,6 @@ import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
   usePostV1GroupsByGroupIdMembers,
 } from "@/generated/api/client"
-import type { GroupBody, GroupMemberBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"
 import { radii } from "@/theme/tokens"

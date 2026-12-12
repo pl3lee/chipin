@@ -2,8 +2,13 @@ import {
   isSplitMethod,
   SPLIT_METHOD_SENTENCE,
 } from "@chipin/core/expense-editor"
+import type {
+  ActivityBody,
+  Expense,
+  Item,
+  Person,
+} from "@chipin/core/generated/model"
 import { midSentenceName } from "@chipin/core/person"
-import type { ActivityBody, Expense, Item, Person } from "@/generated/api/model"
 import { formatLongISODate, formatShortDateTime } from "./date"
 import { pluralize } from "./plural"
 

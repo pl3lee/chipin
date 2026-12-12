@@ -1,10 +1,10 @@
+import type { MeResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
 import { ScrollView, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-
 import { Button, ButtonSkeleton } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { EmptyState } from "@/components/empty-state"
@@ -23,7 +23,6 @@ import {
   useGetV1Me,
   usePatchV1Me,
 } from "@/generated/api/client"
-import type { MeResponseBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { deviceCurrency } from "@/lib/locale-currency"

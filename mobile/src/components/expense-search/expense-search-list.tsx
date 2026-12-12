@@ -1,12 +1,11 @@
+import type { Expense } from "@chipin/core/generated/model"
 import { ActivityIndicator, SectionList, View } from "react-native"
-
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseRow, ExpenseRowSkeleton } from "@/components/expense-row"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import type { Expense } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 import { groupExpensesByMonth } from "@/lib/expense-search"
 import type { PullToRefresh } from "@/lib/use-pull-to-refresh"

@@ -1,7 +1,7 @@
+import type { MeResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { View } from "react-native"
-
 import { Button, ButtonSkeleton } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { Notice } from "@/components/notice"
@@ -9,7 +9,6 @@ import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import { usePatchV1Me } from "@/generated/api/client"
-import type { MeResponseBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 import {
   MAX_PROFILE_NAME_LENGTH,

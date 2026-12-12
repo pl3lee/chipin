@@ -7,7 +7,7 @@ import type {
   GroupTotalBody,
   MoneyBody,
   Person,
-} from "~/generated/api/model"
+} from "@chipin/core/generated/model"
 
 export type CurrencyTotal = {
   amountMinor: number

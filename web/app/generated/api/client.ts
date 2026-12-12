@@ -115,7 +115,7 @@ import type {
   UpdateMeRequestBody,
   UpdatePersonRequestBody,
   UpdatePreferencesRequestBody
-} from './model';
+} from '../../../../packages/core/src/generated/model';
 
 import { customFetch } from '../../lib/orval-fetch';
 import type { ErrorType , BodyType } from '../../lib/orval-fetch';

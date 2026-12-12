@@ -1,3 +1,4 @@
+import type { GroupBody, GroupMemberBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { LogOut, Plus, TriangleAlert, UserMinus } from "lucide-react"
@@ -35,7 +36,6 @@ import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
   usePostV1GroupsByGroupIdMembers,
 } from "~/generated/api/client"
-import type { GroupBody, GroupMemberBody } from "~/generated/api/model"
 import { pluralize } from "~/lib/plural"
 
 import { groupErrorMessage } from "./group-error"

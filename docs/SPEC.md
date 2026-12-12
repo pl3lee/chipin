@@ -528,7 +528,9 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   collapses to. `q` matches description and notes (ILIKE).
 - `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
 - `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (changing `repeat` updates or
-  stops the schedule), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore`.
+  stops the schedule; turning repeat on starts at the first occurrence on or after today that
+  has no copy yet; missed periods are not backfilled), `DELETE /v1/expenses/{id}` (soft),
+  `POST /v1/expenses/{id}/restore`.
   Restoring a recurring expense resumes its schedule from the first occurrence on or after
   the restore day, without the missed ones.
 - `POST /v1/expenses/preview?expense_id=<uuid>` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the

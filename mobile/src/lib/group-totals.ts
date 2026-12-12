@@ -1,4 +1,4 @@
-import type { GroupTotalBody } from "../generated/api/model"
+import type { GroupTotalBody } from "@chipin/core/generated/model"
 import type { CurrencyAmount } from "./balance"
 import { outstandingBalances } from "./balance"
 import { dateToISO } from "./date"

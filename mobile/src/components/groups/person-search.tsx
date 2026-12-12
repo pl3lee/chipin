@@ -1,11 +1,10 @@
+import type { Person } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
 import { useState } from "react"
 import { Pressable, TextInput, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { AppText } from "@/components/text"
 import { useGetV1People } from "@/generated/api/client"
-import type { Person } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { radii } from "@/theme/tokens"

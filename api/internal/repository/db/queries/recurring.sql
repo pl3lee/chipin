@@ -46,6 +46,15 @@ WHERE recurring_schedule_id = sqlc.arg(recurring_schedule_id)
 ORDER BY expense_date DESC
 LIMIT 1;
 
+-- name: LatestRecurringInstanceDateByTemplate :one
+SELECT expense_date
+FROM expenses e
+JOIN recurring_schedules rs ON rs.id = e.recurring_schedule_id
+WHERE rs.template_expense_id = sqlc.arg(template_expense_id)
+  AND e.id <> sqlc.arg(template_expense_id)
+ORDER BY expense_date DESC
+LIMIT 1;
+
 -- name: StopRecurringSchedule :one
 UPDATE recurring_schedules
 SET stopped_at = $2

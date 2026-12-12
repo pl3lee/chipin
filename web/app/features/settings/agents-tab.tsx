@@ -1,3 +1,4 @@
+import type { ConnectionResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   Bot,
@@ -10,7 +11,6 @@ import {
 import { useState } from "react"
 import { Link } from "react-router"
 import { toast } from "sonner"
-
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import {
@@ -40,7 +40,6 @@ import {
   useDeleteV1OauthConnectionsConnectionId,
   useListV1OauthConnections,
 } from "~/generated/api/client"
-import type { ConnectionResponseBody } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 import { cn } from "~/lib/utils"
 

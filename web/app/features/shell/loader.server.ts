@@ -2,7 +2,7 @@ import type {
   GroupBody,
   ListGroupsResponseBody,
   UnreadCountResponseBody,
-} from "~/generated/api/model"
+} from "@chipin/core/generated/model"
 import { fetchApi } from "~/lib/api.server"
 
 export type ShellSnapshot = {

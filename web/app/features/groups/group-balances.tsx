@@ -2,6 +2,7 @@ import {
   type ConvertedAmount,
   toConvertedAmount,
 } from "@chipin/core/conversion"
+import type { GroupBalancesResponseBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, Bell, HandCoins } from "lucide-react"
@@ -14,7 +15,6 @@ import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { holdsConvertibleBalance } from "~/features/conversion/conversion"
 import { ConvertDialog } from "~/features/conversion/convert-dialog"
 import { usePostV1Reminders } from "~/generated/api/client"
-import type { GroupBalancesResponseBody } from "~/generated/api/model"
 
 import {
   type CurrencyTotal,

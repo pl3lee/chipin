@@ -1,4 +1,4 @@
-import type { ErrorModel } from "~/generated/api/model"
+import type { ErrorModel } from "@chipin/core/generated/model"
 
 export const isErrorModel = (body: unknown): body is ErrorModel =>
   typeof body === "object" && body !== null && "key" in body

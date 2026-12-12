@@ -1,7 +1,7 @@
+import type { GroupBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { Alert, View } from "react-native"
-
 import { Button, ButtonSkeleton } from "@/components/button"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
@@ -10,7 +10,6 @@ import {
   usePostV1GroupsByGroupIdArchive,
   usePostV1GroupsByGroupIdUnarchive,
 } from "@/generated/api/client"
-import type { GroupBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 
 import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"

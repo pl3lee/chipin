@@ -1,4 +1,5 @@
 import { activityEffect, describeActivity } from "@chipin/core/activity"
+import type { ActivityBody } from "@chipin/core/generated/model"
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -19,7 +20,6 @@ import {
   getV1Activity,
   usePostV1ActivityRead,
 } from "~/generated/api/client"
-import type { ActivityBody } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 import type { AppShellContext } from "~/routes/app-layout"
 

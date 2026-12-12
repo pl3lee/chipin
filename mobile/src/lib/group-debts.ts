@@ -1,4 +1,4 @@
-import type { DebtBody, Person } from "../generated/api/model"
+import type { DebtBody, Person } from "@chipin/core/generated/model"
 
 export type GroupDebt = {
   amountMinor: number

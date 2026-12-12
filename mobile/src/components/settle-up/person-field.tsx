@@ -1,3 +1,4 @@
+import type { Person } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useState } from "react"
@@ -5,7 +6,6 @@ import { Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Sheet } from "@/components/people/sheet"
 import { AppText } from "@/components/text"
-import type { Person } from "@/generated/api/model"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 

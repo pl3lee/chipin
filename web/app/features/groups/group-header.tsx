@@ -1,3 +1,4 @@
+import type { GroupBody } from "@chipin/core/generated/model"
 import {
   Archive,
   Download,
@@ -11,7 +12,6 @@ import {
   Upload,
 } from "lucide-react"
 import { Link } from "react-router"
-
 import { AvatarStack } from "~/components/avatar-stack"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
@@ -22,7 +22,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
-import type { GroupBody } from "~/generated/api/model"
 import { pluralize } from "~/lib/plural"
 
 import { GroupKindIcon } from "./group-kind-icon"

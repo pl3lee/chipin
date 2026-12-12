@@ -4,6 +4,7 @@ import {
   type FriendInput,
   validateFriendInput,
 } from "@chipin/core/friend-form"
+import type { Person } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { Alert, View } from "react-native"
@@ -14,7 +15,6 @@ import {
   usePatchV1PeopleByPersonId,
   usePostV1Friends,
 } from "@/generated/api/client"
-import type { Person } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 

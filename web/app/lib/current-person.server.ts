@@ -1,4 +1,4 @@
-import type { UpdateMeRequestBody } from "~/generated/api/model"
+import type { UpdateMeRequestBody } from "@chipin/core/generated/model"
 import { fetchApi } from "~/lib/api.server"
 import type { CurrentPerson } from "~/lib/current-person"
 import { env } from "~/lib/env.server"

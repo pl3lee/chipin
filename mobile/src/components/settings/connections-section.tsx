@@ -1,6 +1,6 @@
+import type { ConnectionResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { Alert, Pressable, View } from "react-native"
-
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { SkeletonText } from "@/components/skeleton"
@@ -9,7 +9,6 @@ import {
   getListV1OauthConnectionsQueryKey,
   useDeleteV1OauthConnectionsConnectionId,
 } from "@/generated/api/client"
-import type { ConnectionResponseBody } from "@/generated/api/model"
 import {
   clientHost,
   connectionAccessLabel,

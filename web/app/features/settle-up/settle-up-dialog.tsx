@@ -2,6 +2,7 @@ import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
 import { todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
+import type { Person, SuggestionBody } from "@chipin/core/generated/model"
 import { formatMoney, fromMinor } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
@@ -30,7 +31,6 @@ import {
   usePostV1Payments,
   usePutV1PaymentsByExpenseId,
 } from "~/generated/api/client"
-import type { Person, SuggestionBody } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { cn } from "~/lib/utils"

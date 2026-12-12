@@ -1,6 +1,6 @@
+import type { Person } from "@chipin/core/generated/model"
 import { Plus, Search } from "lucide-react"
 import { useState } from "react"
-
 import { PersonAvatar } from "~/components/person-avatar"
 import {
   InputGroup,
@@ -8,7 +8,6 @@ import {
   InputGroupInput,
 } from "~/components/ui/input-group"
 import { useGetV1People } from "~/generated/api/client"
-import type { Person } from "~/generated/api/model"
 
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
 

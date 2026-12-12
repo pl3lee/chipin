@@ -1,8 +1,8 @@
+import type { DeviceRequestResponseBody } from "@chipin/core/generated/model"
 import { CheckCircle2, ShieldAlert } from "lucide-react"
 import { useState } from "react"
 import type { LoaderFunctionArgs } from "react-router"
 import { data, redirect, useLoaderData } from "react-router"
-
 import { Button } from "~/components/ui/button"
 import {
   Card,
@@ -28,7 +28,6 @@ import {
   getV1OauthDeviceRequestsByUserCode,
   postV1OauthDeviceRequestsUserCodeDecision,
 } from "~/generated/api/client"
-import type { DeviceRequestResponseBody } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 import { getOptionalUser } from "~/lib/auth.server"
 import { ApiError } from "~/lib/orval-fetch"

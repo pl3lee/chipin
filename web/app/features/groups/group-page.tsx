@@ -1,6 +1,9 @@
+import type {
+  GroupBalancesResponseBody,
+  GroupBody,
+} from "@chipin/core/generated/model"
 import { ArrowLeft } from "lucide-react"
 import { Link, useOutletContext } from "react-router"
-
 import { EmptyState } from "~/components/empty-state"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
@@ -9,10 +12,6 @@ import {
   useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
 } from "~/generated/api/client"
-import type {
-  GroupBalancesResponseBody,
-  GroupBody,
-} from "~/generated/api/model"
 import type { AppShellContext } from "~/routes/app-layout"
 
 export type GroupPageContext = AppShellContext & {

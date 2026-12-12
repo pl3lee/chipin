@@ -1,7 +1,10 @@
+import type {
+  NotificationPreferencesBody,
+  UpdatePreferencesRequestBody,
+} from "@chipin/core/generated/model"
 import { useFocusEffect, useRouter } from "expo-router"
 import { useCallback, useEffect, useState } from "react"
 import { AppState, Linking, Switch, View } from "react-native"
-
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -14,10 +17,6 @@ import {
   useGetV1MeNotificationPreferences,
   usePatchV1MeNotificationPreferences,
 } from "@/generated/api/client"
-import type {
-  NotificationPreferencesBody,
-  UpdatePreferencesRequestBody,
-} from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import type { PushPermissionState } from "@/lib/push-permission"

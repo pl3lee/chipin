@@ -1,5 +1,5 @@
+import type { Expense } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
-import type { Expense } from "@/generated/api/model"
 
 import { PersonLine, PersonLineSkeleton } from "./person-line"
 import { PlainMoney } from "./plain-money"

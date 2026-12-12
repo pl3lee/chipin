@@ -6,6 +6,7 @@ import {
   weightsDiffer,
   weightsFromMembers,
 } from "@chipin/core/default-split"
+import type { GroupBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -54,7 +55,6 @@ import {
   usePatchV1GroupsByGroupId,
   usePostV1GroupsByGroupIdInviteRotate,
 } from "~/generated/api/client"
-import type { GroupBody } from "~/generated/api/model"
 import { groupErrorMessage } from "./group-error"
 import { GROUP_KINDS, type GroupKind } from "./group-kind"
 import { copyToClipboard } from "./group-links"

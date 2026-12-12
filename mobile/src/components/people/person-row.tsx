@@ -1,15 +1,15 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
+import type {
+  ConvertedBalancesBody,
+  MoneyBody,
+  Person,
+} from "@chipin/core/generated/model"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import type {
-  ConvertedBalancesBody,
-  MoneyBody,
-  Person,
-} from "@/generated/api/model"
 
 import { useStackedRows } from "@/theme/layout"
 

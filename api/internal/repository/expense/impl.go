@@ -728,6 +728,12 @@ func syncTemplateSchedule(ctx context.Context, queries *sqlc.Queries, input doma
 		if inputErr != nil {
 			return inputErr
 		}
+		floor := time.Date(input.UpdatedAt.Year(), input.UpdatedAt.Month(), input.UpdatedAt.Day(), 0, 0, 0, 0, time.UTC)
+		nextDate, nextErr := nextUnplayedDateByTemplate(ctx, queries, input, floor)
+		if nextErr != nil {
+			return nextErr
+		}
+		scheduleInput.NextDate = nextDate
 		return insertSchedule(ctx, queries, scheduleInput)
 	}
 	if err != nil {
@@ -829,6 +835,20 @@ func reopenScheduleStoppedAt(ctx context.Context, queries *sqlc.Queries, expense
 // seen.
 func nextUnplayedDate(ctx context.Context, queries *sqlc.Queries, input domainexpense.Expense, scheduleID pgtype.UUID) (time.Time, error) {
 	return nextUnplayedDateFrom(ctx, queries, input.ID, input.Repeat, scheduleID, input.Repeat.Next(input.Date), time.Time{})
+}
+
+func nextUnplayedDateByTemplate(ctx context.Context, queries *sqlc.Queries, input domainexpense.Expense, floor time.Time) (time.Time, error) {
+	last, err := queries.LatestRecurringInstanceDateByTemplate(ctx, pgtypeUUID(input.ID))
+	var lastPlayed time.Time
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return time.Time{}, fmt.Errorf("get latest recurring instance: %w", err)
+	default:
+		lastPlayed = last
+	}
+
+	return domainexpense.NextUnplayedOccurrence(input.Repeat, input.Repeat.Next(input.Date), lastPlayed, floor), nil
 }
 
 func nextUnplayedDateFrom(ctx context.Context, queries *sqlc.Queries, templateExpenseID uuid.UUID, repeat domainexpense.Repeat, scheduleID pgtype.UUID, start time.Time, floor time.Time) (time.Time, error) {

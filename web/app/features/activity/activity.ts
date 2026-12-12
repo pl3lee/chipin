@@ -1,4 +1,4 @@
-import type { ActivityBody } from "~/generated/api/model"
+import type { ActivityBody } from "@chipin/core/generated/model"
 
 export type ActivityDay = {
   activities: ActivityBody[]

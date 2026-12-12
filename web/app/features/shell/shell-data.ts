@@ -1,4 +1,4 @@
-import type { GroupBody } from "~/generated/api/model"
+import type { GroupBody } from "@chipin/core/generated/model"
 import type { CurrentPerson } from "~/lib/current-person"
 
 export type ShellMe = {

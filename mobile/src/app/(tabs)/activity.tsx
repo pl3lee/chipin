@@ -1,4 +1,5 @@
 import { activityTarget } from "@chipin/core/activity"
+import type { ActivityBody } from "@chipin/core/generated/model"
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -27,7 +28,6 @@ import {
   useGetV1Me,
   usePostV1ActivityRead,
 } from "@/generated/api/client"
-import type { ActivityBody } from "@/generated/api/model"
 import { groupActivitiesByDay, unreadActivityIds } from "@/lib/activity-feed"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"

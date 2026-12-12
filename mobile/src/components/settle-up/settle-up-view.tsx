@@ -1,4 +1,9 @@
 import { todayISO } from "@chipin/core/date"
+import type {
+  Expense,
+  Person,
+  SuggestionBody,
+} from "@chipin/core/generated/model"
 import { DEFAULT_CURRENCY, fromMinor, parseAmount } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -38,7 +43,6 @@ import {
   usePostV1Payments,
   usePutV1PaymentsByExpenseId,
 } from "@/generated/api/client"
-import type { Expense, Person, SuggestionBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { dateToISO, formatLongDate, parseISODate } from "@/lib/date"
 import { describeError } from "@/lib/errors"

@@ -1,3 +1,4 @@
+import type { Expense } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
@@ -17,7 +18,6 @@ import {
   usePostV1ConversionsByConversionIdRestore,
   usePostV1ExpensesByExpenseIdRestore,
 } from "~/generated/api/client"
-import type { Expense } from "~/generated/api/model"
 import { cn } from "~/lib/utils"
 
 export type ExpenseRowProps = {

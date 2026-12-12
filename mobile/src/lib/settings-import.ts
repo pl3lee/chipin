@@ -1,4 +1,4 @@
-import type { ImportPreviewBody } from "@/generated/api/model"
+import type { ImportPreviewBody } from "@chipin/core/generated/model"
 
 export type ImportMappingDraft = {
   column: string

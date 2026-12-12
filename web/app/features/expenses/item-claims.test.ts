@@ -1,6 +1,5 @@
+import type { Expense, Item, Person } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
-
-import type { Expense, Item, Person } from "~/generated/api/model"
 
 import {
   claimPillLabel,

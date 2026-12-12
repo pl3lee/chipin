@@ -1,7 +1,11 @@
+import type {
+  Expense,
+  GetV1ExpensesParams,
+  ListExpensesResponseBody,
+} from "@chipin/core/generated/model"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Plus, ReceiptText, SearchX } from "lucide-react"
 import { type ReactNode, useEffect, useRef } from "react"
-
 import { EmptyState } from "~/components/empty-state"
 import { ExpenseRow } from "~/components/expense-row"
 import { Button } from "~/components/ui/button"
@@ -9,11 +13,6 @@ import { Skeleton } from "~/components/ui/skeleton"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
 import { useMe } from "~/features/shell/use-me"
 import { getGetV1ExpensesQueryKey, getV1Expenses } from "~/generated/api/client"
-import type {
-  Expense,
-  GetV1ExpensesParams,
-  ListExpensesResponseBody,
-} from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 
 export type ListExpensesParams = GetV1ExpensesParams

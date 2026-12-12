@@ -1,4 +1,5 @@
 import { todayISO } from "@chipin/core/date"
+import type { ConvertBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
@@ -23,7 +24,6 @@ import {
   useGetV1Me,
   usePostV1Conversions,
 } from "@/generated/api/client"
-import type { ConvertBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { ratesNote } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"

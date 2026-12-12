@@ -1,9 +1,40 @@
-import type { CategoryId } from "~/components/category-icon"
+export type GuessedCategoryId =
+  | "activities"
+  | "car"
+  | "childcare"
+  | "clothing"
+  | "coffee"
+  | "dining"
+  | "drinks"
+  | "education"
+  | "entertainment"
+  | "flights"
+  | "fuel"
+  | "furniture"
+  | "games"
+  | "general"
+  | "gifts"
+  | "groceries"
+  | "household"
+  | "insurance"
+  | "internet"
+  | "lodging"
+  | "maintenance"
+  | "medical"
+  | "music"
+  | "parking"
+  | "pets"
+  | "rent"
+  | "sports"
+  | "subscriptions"
+  | "taxi"
+  | "transit"
+  | "utilities"
 
-// Mirrors internal/domain/category.Guess in the API: whole-word, case-insensitive,
+// Mirrors api/internal/domain/category/guess.go: whole-word, case-insensitive,
 // simple plurals, and the longest phrase wins so "gas bill" is utilities while "gas" is fuel.
 const GUESS_KEYWORDS: Readonly<
-  Record<Exclude<CategoryId, "payment" | "general">, readonly string[]>
+  Record<Exclude<GuessedCategoryId, "general">, readonly string[]>
 > = {
   dining: [
     "restaurant",
@@ -384,7 +415,7 @@ const GUESS_KEYWORDS: Readonly<
 
 type Keyword = {
   forms: readonly (readonly string[])[]
-  id: Exclude<CategoryId, "payment" | "general">
+  id: Exclude<GuessedCategoryId, "general">
   phrase: string
 }
 
@@ -418,7 +449,9 @@ const containsPhrase = (
   for (let start = 0; start + forms.length <= tokens.length; start += 1) {
     let matched = true
     for (let offset = 0; offset < forms.length; offset += 1) {
-      if (!forms[offset].includes(tokens[start + offset])) {
+      const form = forms[offset]
+      const token = tokens[start + offset]
+      if (!form || token === undefined || !form.includes(token)) {
         matched = false
         break
       }
@@ -450,7 +483,7 @@ const KEYWORDS: readonly Keyword[] = Object.entries(GUESS_KEYWORDS)
 
 // guessCategory mirrors the API's server-side guess so the editor can show the
 // category while typing; the server still decides when no category was picked.
-export const guessCategory = (description: string): CategoryId => {
+export const guessCategory = (description: string): GuessedCategoryId => {
   const tokens = tokenize(description)
   if (tokens.length === 0) {
     return "general"

@@ -1,4 +1,4 @@
-import type { OAuthClientBody } from "~/generated/api/model"
+import type { OAuthClientBody } from "@chipin/core/generated/model"
 
 export const READ_SCOPE = "api.read"
 export const WRITE_SCOPE = "api.write"

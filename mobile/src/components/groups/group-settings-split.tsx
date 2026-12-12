@@ -7,6 +7,7 @@ import {
   weightsDiffer,
   weightsFromMembers,
 } from "@chipin/core/default-split"
+import type { GroupBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
@@ -22,7 +23,6 @@ import {
 } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
-import type { GroupBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
 import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"

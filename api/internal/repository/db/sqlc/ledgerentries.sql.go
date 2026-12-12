@@ -372,8 +372,8 @@ func (q *Queries) LedgerListExpenseRecordShares(ctx context.Context, expenseIds 
 const ledgerListExpenseRecords = `-- name: LedgerListExpenseRecords :many
 SELECT e.id, e.group_id, COALESCE(g.name, '') AS group_name, e.kind, e.description,
        e.category, e.currency, e.total_minor, e.expense_date, e.notes, e.split_method,
-       e.extras_minor, e.receipt_path, e.recurring_schedule_id,
-       COALESCE(rs.frequency, 'none') AS repeat_frequency,
+       e.extras_minor, e.receipt_path, COALESCE(own.id, e.recurring_schedule_id) AS recurring_schedule_id,
+       COALESCE(own.frequency, rs.frequency, 'none') AS repeat_frequency,
        e.created_by_user_id, e.updated_by_user_id, e.created_at, e.updated_at, e.deleted_at,
        (
          SELECT COUNT(*)
@@ -383,6 +383,7 @@ SELECT e.id, e.group_id, COALESCE(g.name, '') AS group_name, e.kind, e.descripti
 FROM expenses e
 LEFT JOIN groups g ON g.id = e.group_id
 LEFT JOIN recurring_schedules rs ON rs.id = e.recurring_schedule_id AND rs.stopped_at IS NULL
+LEFT JOIN recurring_schedules own ON own.template_expense_id = e.id AND own.stopped_at IS NULL
 WHERE e.id = ANY($1::uuid[])
 `
 

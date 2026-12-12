@@ -1,3 +1,4 @@
+import type { Expense, Item, Person } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { MoreHorizontal, UsersRound } from "lucide-react"
@@ -25,7 +26,6 @@ import {
   useGetV1Groups,
   usePostV1ExpensesByExpenseIdItemClaimsConfirm,
 } from "~/generated/api/client"
-import type { Expense, Item, Person } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 
 import { type ItemClaimChange, useItemClaim } from "./use-item-claim"

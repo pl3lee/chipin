@@ -3,6 +3,7 @@ import {
   activityTarget,
   describeActivity,
 } from "@chipin/core/activity"
+import type { ActivityBody } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { Ionicons } from "@expo/vector-icons"
 import type { ViewStyle } from "react-native"
@@ -15,7 +16,6 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import type { ActivityBody } from "@/generated/api/model"
 import { formatTime } from "@/lib/date"
 import { useTheme } from "@/theme/use-theme"
 

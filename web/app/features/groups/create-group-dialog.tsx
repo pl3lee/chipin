@@ -1,3 +1,4 @@
+import type { CreateGroupRequestBodyMembers } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useNavigate } from "react-router"
@@ -24,7 +25,6 @@ import { Input } from "~/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { useGetV1Me, usePostV1Groups } from "~/generated/api/client"
-import type { CreateGroupRequestBodyMembers } from "~/generated/api/model"
 
 import { groupErrorMessage } from "./group-error"
 import { DEFAULT_GROUP_KIND, GROUP_KINDS, type GroupKind } from "./group-kind"

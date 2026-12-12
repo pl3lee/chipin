@@ -6,12 +6,12 @@ const config = {
       target: "../api/openapi/openapi.json",
     },
     output: {
-      clean: true,
+      clean: false,
       client: "react-query",
       httpClient: "fetch",
       mode: "single",
       target: "./app/generated/api/client.ts",
-      schemas: "./app/generated/api/model",
+      schemas: "../packages/core/src/generated/model",
       formatter: "biome",
       override: {
         mutator: {

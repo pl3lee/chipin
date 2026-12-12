@@ -2,7 +2,7 @@ import type {
   Expense,
   GetV1ExpensesParams,
   GetV1ExportExpensesCsvParams,
-} from "@/generated/api/model"
+} from "@chipin/core/generated/model"
 
 import { formatShortDate } from "./date"
 

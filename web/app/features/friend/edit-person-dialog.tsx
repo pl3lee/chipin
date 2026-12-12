@@ -3,6 +3,7 @@ import {
   type FriendInput,
   validateFriendInput,
 } from "@chipin/core/friend-form"
+import type { Person } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -24,7 +25,6 @@ import {
 import { Input } from "~/components/ui/input"
 import { errorMessage } from "~/features/shell/error-message"
 import { usePatchV1PeopleByPersonId } from "~/generated/api/client"
-import type { Person } from "~/generated/api/model"
 
 export type EditPersonDialogProps = {
   open: boolean
