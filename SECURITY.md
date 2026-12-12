@@ -15,8 +15,8 @@ Include the steps to reproduce the problem, the affected version or commit, and 
 
 ## What to expect
 
-You get an answer within 7 days. If the report is valid, we ship a fix. We credit the reporter in
-the release notes if the reporter wants the credit.
+We review each report and answer it in the private advisory. We credit the reporter in the release
+notes if the reporter wants the credit.
 
 ## Supported versions
 
