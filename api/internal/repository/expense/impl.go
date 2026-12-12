@@ -642,16 +642,35 @@ func (r *ExpenseRepositoryImpl) CreateComment(ctx context.Context, input domaine
 }
 
 func (r *ExpenseRepositoryImpl) DeleteComment(ctx context.Context, input domainexpense.CommentDeletion) error {
-	deleted, err := r.queries.DeleteExpenseComment(ctx, sqlc.DeleteExpenseCommentParams{
-		ID:        pgtypeUUID(input.CommentID),
-		ExpenseID: pgtypeUUID(input.ExpenseID),
-		DeletedAt: pgtypeTimestamptz(input.DeletedAt),
+	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		deleted, err := queries.DeleteExpenseComment(ctx, sqlc.DeleteExpenseCommentParams{
+			ID:        pgtypeUUID(input.CommentID),
+			ExpenseID: pgtypeUUID(input.ExpenseID),
+			DeletedAt: pgtypeTimestamptz(input.DeletedAt),
+		})
+		if err != nil {
+			return err
+		}
+		if deleted == 0 {
+			return domainexpense.ErrCommentNotFound
+		}
+		if err := queries.ClearCommentBodyFromActivity(ctx, sqlc.ClearCommentBodyFromActivityParams{
+			ExpenseID: pgtypeUUID(input.ExpenseID),
+			CommentID: input.CommentID.String(),
+		}); err != nil {
+			return err
+		}
+		if err := queries.SkipPendingPushesForCommentActivity(ctx, sqlc.SkipPendingPushesForCommentActivityParams{
+			ExpenseID: pgtypeUUID(input.ExpenseID),
+			CommentID: input.CommentID.String(),
+		}); err != nil {
+			return err
+		}
+
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("delete comment: %w", err)
-	}
-	if deleted == 0 {
-		return fmt.Errorf("delete comment: %w", domainexpense.ErrCommentNotFound)
+	if txErr != nil {
+		return fmt.Errorf("delete comment: %w", txErr)
 	}
 
 	return nil

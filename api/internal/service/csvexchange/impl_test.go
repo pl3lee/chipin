@@ -1,6 +1,7 @@
 package csvexchange
 
 import (
+	"bytes"
 	"context"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
+	"github.com/pl3lee/chipin/api/internal/domain/splitwisecsv"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
 	"github.com/stretchr/testify/mock"
@@ -161,6 +163,34 @@ func TestExportGroup(t *testing.T) {
 // TestExportWritesAConversionLegAsPairwisePayments covers a converted leg that
 // spans several people: a payment row carries one sender and one receiver, so
 // the export writes the pairs behind the leg instead.
+func TestExportWithClashingNamesRoundTrips(t *testing.T) {
+	t.Parallel()
+
+	service, expenses, groups := newTestService(t)
+	expectGroup(t, groups, me(), lisbonGroup())
+	deletedOne := domainuser.User{ID: grandmaID, Name: "Deleted user", DeletedAt: createdAt}
+	deletedTwo := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c008"), Name: "Deleted user", DeletedAt: createdAt}
+	expense := sampleExpense()
+	expense.Payers = []domainexpense.Payer{{Person: me(), PaidMinor: 6000}}
+	expense.Shares = []domainexpense.Share{
+		{Person: deletedOne, OwedMinor: 3000},
+		{Person: deletedTwo, OwedMinor: 3000},
+	}
+	expenses.EXPECT().ListExpenses(mock.Anything, domainexpense.ListQuery{
+		ActorUserID:           meID,
+		GroupID:               groupID,
+		IncludeConversionLegs: true,
+		Limit:                 exportPageSize,
+	}).Return(domainexpense.Page{Expenses: []domainexpense.Expense{expense}}, nil)
+
+	exported, err := service.Export(testCtx, ExportInput{Actor: me(), GroupID: groupID})
+	require.NoError(t, err)
+
+	parsed, err := splitwisecsv.Parse(bytes.NewReader(exported.Content))
+	require.NoError(t, err)
+	require.Equal(t, []string{"Deleted user", "Deleted user (2)", "Dev User"}, parsed.People)
+}
+
 func TestExportWritesAConversionLegAsPairwisePayments(t *testing.T) {
 	t.Parallel()
 

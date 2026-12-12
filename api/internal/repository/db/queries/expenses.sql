@@ -550,6 +550,20 @@ UPDATE expense_comments
 SET deleted_at = $3
 WHERE id = $1 AND expense_id = $2 AND deleted_at IS NULL;
 
+-- name: ClearCommentBodyFromActivity :exec
+UPDATE activities
+SET payload = payload - 'comment_body'
+WHERE kind = 'comment_added' AND expense_id = sqlc.arg(expense_id)::uuid AND payload ->> 'comment_id' = sqlc.arg(comment_id)::text;
+
+-- name: SkipPendingPushesForCommentActivity :exec
+UPDATE activity_recipients
+SET push_state = 'skipped'
+WHERE push_state = 'pending'
+  AND activity_id IN (
+    SELECT a.id FROM activities a
+    WHERE a.kind = 'comment_added' AND a.expense_id = sqlc.arg(expense_id)::uuid AND a.payload ->> 'comment_id' = sqlc.arg(comment_id)::text
+  );
+
 -- name: ListExpenseGroupMemberIDs :many
 SELECT user_id
 FROM group_members

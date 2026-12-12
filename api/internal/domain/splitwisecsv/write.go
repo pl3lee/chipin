@@ -13,10 +13,8 @@ func Write(w io.Writer, people []string, rows []Row) error {
 	if len(people) == 0 {
 		return fmt.Errorf("at least one person column is required: %w", ErrInvalidHeader)
 	}
-	for i, name := range people {
-		if strings.TrimSpace(name) == "" {
-			return fmt.Errorf("person column %d is empty: %w", i+1, ErrInvalidHeader)
-		}
+	if err := validatePersonColumns(people); err != nil {
+		return err
 	}
 
 	writer := csv.NewWriter(w)
@@ -40,6 +38,22 @@ func Write(w io.Writer, people []string, rows []Row) error {
 	}
 	writer.Flush()
 	return writer.Error()
+}
+
+func validatePersonColumns(people []string) error {
+	seen := make(map[string]struct{}, len(people))
+	for i, field := range people {
+		name := strings.TrimSpace(field)
+		if name == "" {
+			return fmt.Errorf("person column %d is empty: %w", i+1, ErrInvalidHeader)
+		}
+		if _, ok := seen[name]; ok {
+			return fmt.Errorf("person column %q appears twice: %w", name, ErrInvalidHeader)
+		}
+		seen[name] = struct{}{}
+	}
+
+	return nil
 }
 
 func (r Row) valid(peopleCount int) error {

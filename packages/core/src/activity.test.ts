@@ -116,6 +116,20 @@ describe("describeActivity", () => {
     )
   })
 
+  it("renders no quote for an empty comment body", () => {
+    const expected = "Sam Rivera commented on Dinner in Lisbon trip"
+    for (const comment_body of ["", "   "]) {
+      expect(
+        sentence(
+          activity("comment_added", {
+            ...trip,
+            payload: { comment_body, expense_description: "Dinner" },
+          })
+        )
+      ).toBe(expected)
+    }
+  })
+
   it("truncates long comments", () => {
     const body = "a".repeat(120)
     const text = sentence(

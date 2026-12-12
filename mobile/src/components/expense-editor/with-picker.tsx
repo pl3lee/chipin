@@ -1,4 +1,4 @@
-import { liveMembers } from "@chipin/core/expense-editor"
+import { liveMembers, pickerGroups } from "@chipin/core/expense-editor"
 import type { EditorPerson } from "@chipin/core/person"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -66,7 +66,7 @@ export function WithPicker({
   )
   const visiblePeople = selected.filter((person) => !memberIds.has(person.id))
 
-  const groupMatches = groups
+  const groupMatches = pickerGroups(groups, groupId)
     .filter((group) => group.id !== groupId)
     .filter((group) => lower === "" || group.name.toLowerCase().includes(lower))
     .slice(0, 4)

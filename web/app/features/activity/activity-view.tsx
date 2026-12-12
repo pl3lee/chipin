@@ -1,4 +1,9 @@
-import { activityEffect, describeActivity } from "@chipin/core/activity"
+import {
+  type ActivityTarget,
+  activityEffect,
+  activityTarget,
+  describeActivity,
+} from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
 import {
   type InfiniteData,
@@ -29,6 +34,16 @@ import {
   unreadActivityIds,
 } from "./activity"
 
+const targetPath = (target: ActivityTarget): string => {
+  if (target.kind === "group") {
+    return `/app/groups/${target.id}`
+  }
+  if (target.kind === "friend") {
+    return `/app/friends/${target.id}`
+  }
+  return `?expense=${target.id}`
+}
+
 function ActorAvatar({ activity }: { activity: ActivityBody }) {
   if (!activity.actor) {
     return (
@@ -58,6 +73,7 @@ function ActivityRow({
 }) {
   const segments = describeActivity(activity, meId)
   const effect = activityEffect(activity, defaultCurrency)
+  const target = activityTarget(activity, meId)
 
   const content = (
     <div className="flex items-start gap-3 py-3">
@@ -104,20 +120,20 @@ function ActivityRow({
           {!activity.read && <span className="sr-only">Unread</span>}
         </div>
       </div>
-      {activity.expense_id && (
+      {target && (
         <ChevronRight className="mt-1.5 size-4 shrink-0 text-muted-foreground" />
       )}
     </div>
   )
 
-  if (!activity.expense_id) {
+  if (!target) {
     return content
   }
 
   return (
     <Link
       className="block hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-      to={`?expense=${activity.expense_id}`}
+      to={targetPath(target)}
     >
       {content}
     </Link>

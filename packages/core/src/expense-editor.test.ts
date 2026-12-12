@@ -15,6 +15,7 @@ import {
   offsetDateISO,
   payerNames,
   payerRemainingMinor,
+  pickerGroups,
   remainingToAssign,
   splitValuePlaceholder,
   stateFromExpense,
@@ -1194,6 +1195,24 @@ describe("payerNames", () => {
     }
 
     expect(payerNames(state, me.id, nameFor)).toEqual(["you", "Sam"])
+  })
+})
+
+describe("pickerGroups", () => {
+  const groups = [
+    { archivedAt: null, id: "active" },
+    { archivedAt: "2026-12-01T00:00:00Z", id: "archived" },
+    { archivedAt: "2026-12-02T00:00:00Z", id: "other-archived" },
+  ]
+
+  it("keeps active groups and the selected archived group, dropping other archived groups", () => {
+    expect(pickerGroups(groups, "archived").map((group) => group.id)).toEqual([
+      "active",
+      "archived",
+    ])
+    expect(pickerGroups(groups, null).map((group) => group.id)).toEqual([
+      "active",
+    ])
   })
 })
 

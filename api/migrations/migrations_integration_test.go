@@ -309,3 +309,51 @@ func TestExpensePaymentCategoryMigrationRewritesLegacyExpenses(t *testing.T) {
 		diningExpense: "dining",
 	}, categories)
 }
+
+func TestCommentActivityMigrationBackfillsIDAndClearsDeletedBodies(t *testing.T) {
+	ctx := context.Background()
+
+	admin, err := pgx.Connect(ctx, serverDSN(""))
+	require.NoError(t, err)
+	defer func() { require.NoError(t, admin.Close(ctx)) }()
+
+	database := "migration_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	_, err = admin.Exec(ctx, "CREATE DATABASE "+database)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+database+" WITH (FORCE)")
+	})
+
+	conn, err := pgx.Connect(ctx, serverDSN(database))
+	require.NoError(t, err)
+	defer func() { require.NoError(t, conn.Close(ctx)) }()
+
+	applyMigration(t, conn, "00001_init.sql")
+
+	userID := uuid.New()
+	expenseID := uuid.New()
+	liveComment := uuid.New()
+	deletedComment := uuid.New()
+	liveActivity := uuid.New()
+	deletedActivity := uuid.New()
+	_, err = conn.Exec(ctx, "INSERT INTO users (id, email, google_subject, name) VALUES ($1, 'sam@example.com', 'subject-sam', 'Sam Rivera')", userID)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `INSERT INTO expenses (id, kind, description, category, currency, total_minor, split_method, expense_date, created_by_user_id, updated_by_user_id, created_at, updated_at) VALUES ($1, 'expense', 'Dinner', 'dining', 'USD', 1000, 'equal', '2026-11-20', $2, $2, now(), now())`, expenseID, userID)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `INSERT INTO expense_comments (id, expense_id, user_id, body, created_at) VALUES ($1, $2, $3, 'kept', '2026-11-20T10:00:00Z'), ($4, $2, $3, 'secret', '2026-11-20T11:00:00Z')`, liveComment, expenseID, userID, deletedComment)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, "UPDATE expense_comments SET deleted_at = '2026-11-20T12:00:00Z' WHERE id = $1", deletedComment)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `INSERT INTO activities (id, actor_user_id, kind, expense_id, payload, created_at) VALUES ($1, $2, 'comment_added', $3, jsonb_build_object('comment_body', 'kept'), '2026-11-20T10:00:00Z'), ($4, $2, 'comment_added', $3, jsonb_build_object('comment_body', 'secret'), '2026-11-20T11:00:00Z')`, liveActivity, userID, expenseID, deletedActivity)
+	require.NoError(t, err)
+
+	applyMigration(t, conn, "00014_comment_activity_ids.sql")
+
+	require.Equal(t, map[string]string{
+		"comment_body": "kept",
+		"comment_id":   liveComment.String(),
+	}, payloadOf(t, conn, liveActivity))
+	require.Equal(t, map[string]string{
+		"comment_id": deletedComment.String(),
+	}, payloadOf(t, conn, deletedActivity))
+}

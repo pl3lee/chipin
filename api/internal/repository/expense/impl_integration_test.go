@@ -864,6 +864,41 @@ func TestComments(t *testing.T) {
 	require.ErrorIs(t, err, domainexpense.ErrCommentNotFound)
 }
 
+func TestDeleteCommentClearsActivityBodyAndSkipsPendingPush(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	commentID := mustV7(t)
+	record := f.createActivity(t, domainactivity.KindCommentAdded, created, f.sam, f.groupID, []uuid.UUID{f.alex.ID})
+	record.Payload.CommentBody = "secret tip"
+	record.Payload.CommentID = &commentID
+	_, err = f.repository.CreateComment(ctx, domainexpense.NewComment{
+		ID: commentID, ExpenseID: created.ID, AuthorID: f.sam.ID, Body: "secret tip", CreatedAt: f.now,
+	}, record)
+	require.NoError(t, err)
+
+	_, err = f.pool.Exec(ctx, "UPDATE activity_recipients SET push_state = 'pending' WHERE activity_id = $1 AND user_id = $2", record.ID, f.alex.ID)
+	require.NoError(t, err)
+
+	require.NoError(t, f.repository.DeleteComment(ctx, domainexpense.CommentDeletion{
+		ActorUserID: f.sam.ID, ExpenseID: created.ID, CommentID: commentID, DeletedAt: f.now.Add(time.Hour),
+	}))
+
+	var body *string
+	require.NoError(t, f.pool.QueryRow(ctx, "SELECT payload->>'comment_body' FROM activities WHERE id = $1", record.ID).Scan(&body))
+	require.Nil(t, body)
+
+	var pushState string
+	require.NoError(t, f.pool.QueryRow(ctx,
+		"SELECT push_state FROM activity_recipients WHERE activity_id = $1 AND user_id = $2", record.ID, f.alex.ID).Scan(&pushState))
+	require.Equal(t, "skipped", pushState)
+}
+
 func TestCreateInstanceTx(t *testing.T) {
 	t.Parallel()
 

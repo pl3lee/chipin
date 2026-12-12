@@ -464,7 +464,9 @@ weighted group, and no weight in an equal-split group.
   non-empty list must include every live member, a deleted member may be listed or left out,
   and a deleted member left out has its stored weight cleared).
 - `DELETE /v1/groups/{id}` → 409 `balance_not_settled` unless all zero.
-- `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`.
+- `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`. Archiving only hides a
+  group from the default group lists; its expenses and balances keep working and new expenses
+  can still be added.
 - `POST /v1/groups/{id}/members` `{ person_id } | { name, email? }` → `GroupMember`.
 - `DELETE /v1/groups/{id}/members/{person_id}` → 409 `balance_not_settled`. Me = leave.
 - `POST /v1/groups/{id}/invite/rotate` → new `invite_url`.
@@ -559,7 +561,8 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   web and mobile editors (with `expense_id` when editing) and the MCP dry-run use it.
 - `GET /v1/expenses/{id}/history` → `{ activities: [Activity] }`.
 - `GET|POST /v1/expenses/{id}/comments` `{ body }`, `DELETE /v1/expenses/{id}/comments/{comment_id}`
-  (author only).
+  (author only). Deleting a comment removes its text from the activity feed, expense history,
+  agent views and pending notifications.
 - `PUT /v1/expenses/{id}/receipt` multipart field `file` (image/jpeg, png, webp, heic, pdf;
   max 10 MB), `GET /v1/expenses/{id}/receipt` streams it, `DELETE` removes it. Stored under
   `UPLOAD_DIR`.

@@ -98,7 +98,7 @@ export function ExpenseEditorDialog({
 }: ExpenseEditorDialogProps) {
   const meQuery = useGetV1Me({ query: { enabled: open } })
   const groupsQuery = useGetV1Groups(
-    { include_archived: false },
+    { include_archived: true },
     { query: { enabled: open } }
   )
   const categoriesQuery = useGetV1Categories({ query: { enabled: open } })

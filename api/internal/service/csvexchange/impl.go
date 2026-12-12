@@ -628,8 +628,18 @@ func sortedPeople(people []domainuser.User) []domainuser.User {
 
 func peopleNames(people []domainuser.User) []string {
 	names := make([]string, 0, len(people))
+	used := make(map[string]struct{}, len(people))
 	for _, person := range people {
-		names = append(names, person.Name)
+		name := person.Name
+		candidate := name
+		for suffix := 2; ; suffix++ {
+			if _, taken := used[strings.TrimSpace(candidate)]; !taken {
+				break
+			}
+			candidate = fmt.Sprintf("%s (%d)", name, suffix)
+		}
+		used[strings.TrimSpace(candidate)] = struct{}{}
+		names = append(names, candidate)
 	}
 
 	return names
