@@ -327,7 +327,7 @@ func (r *ExpenseRepositoryImpl) SetItemClaims(ctx context.Context, input domaine
 			return rereadErr
 		}
 		updated = reread
-		if changedAny {
+		if changedAny && !reread.Deleted() {
 			if err := ensureFriendPairs(ctx, queries, reread.InvolvedPersonIDs()); err != nil {
 				return err
 			}

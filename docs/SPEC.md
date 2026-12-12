@@ -50,7 +50,8 @@ This file is the contract between the API, the web app and the MCP server. The s
 - A member can be removed from a group (or leave) only when their net balance in that group is
   zero in every currency. A friend can be removed only when the direct and group balances with
   them are zero; removing a friend removes only the explicit friendship, not shared groups.
-  A later shared expense, or restoring one, makes the two people friends again.
+  Any later write that puts both on one live expense or payment (a new one, an edit, a claimed
+  line or a restore) makes them friends again.
 - A group can be deleted only by a current member when every member's balance is zero.
 
 ## Deleted persons
