@@ -652,8 +652,11 @@ lines is read from its items. Rules:
 - `POST /v1/reminders` `{ person_id, group_id? }` → 204, records `reminder_sent`.
 - `GET /v1/insights?group_id&date_from&date_to` → my share in my default currency (other
   currencies converted, `approximate: true` when any were): `{ currency, approximate,
-  my_share_minor, paid_minor, by_category: [{ category, amount_minor }],
-  by_month: [{ month: "2026-11", my_share_minor, paid_minor }], top_expenses: [Expense] }`.
+  left_out_currencies: [string], my_share_minor, paid_minor, by_category: [{ category,
+  amount_minor }], by_month: [{ month: "2026-11", my_share_minor, paid_minor }],
+  top_expenses: [Expense] }`. Insights never fail because of FX: amounts in a currency that has
+  no rate, or all foreign amounts while rates are unavailable, are left out of every figure and
+  their codes are listed in `left_out_currencies` (empty when nothing was left out).
 - `GET /v1/groups/{id}/totals?date_from&date_to` → `{ totals: [{ currency, spent_minor,
   members: [{ person, paid_minor, share_minor }] }] }` (payments excluded).
 - `GET /v1/fx/rates?base=USD` → `{ base, date, rates: { "EUR": "0.9213" } }`. Gateway uses

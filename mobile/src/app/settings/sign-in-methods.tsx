@@ -1,4 +1,5 @@
 import type { SignInMethodBody } from "@chipin/core/generated/model"
+import { isSignInMethodsUnavailable } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
@@ -66,6 +67,8 @@ export default function SignInMethodsScreen() {
   const handledUrl = useRef<string | null>(null)
 
   const methods = successData(methodsQuery.data?.data)?.methods ?? []
+  const unavailable =
+    methodsQuery.isError && isSignInMethodsUnavailable(methodsQuery.error)
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -271,7 +274,13 @@ export default function SignInMethodsScreen() {
         </SettingsGroup>
       ) : null}
 
-      {!methodsQuery.isLoading && methodsQuery.error ? (
+      {unavailable ? (
+        <AppText tone="muted" variant="small">
+          This account has no sign-in methods to manage.
+        </AppText>
+      ) : null}
+
+      {!methodsQuery.isLoading && methodsQuery.error && !unavailable ? (
         <ErrorNotice
           message={describeError(methodsQuery.error)}
           onRetry={refresh.retry}

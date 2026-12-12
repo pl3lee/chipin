@@ -3,6 +3,7 @@ package insights
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	"github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	"github.com/pl3lee/chipin/api/internal/service/rates"
 )
 
 const (
@@ -100,7 +102,7 @@ func (s *InsightsServiceImpl) GetInsights(ctx context.Context, input InsightsInp
 		}
 	}
 
-	converter := &converter{gateway: s.fxGateway, target: input.DefaultCurrency, cache: make(map[money.Currency]domainfx.Rates)}
+	converter := insightConverter{cache: rates.NewCache(s.fxGateway), target: input.DefaultCurrency, leftOut: make(map[money.Currency]struct{})}
 	myShareTotal, err := converter.sum(ctx, myShareByCurrency)
 	if err != nil {
 		return InsightsOutput{}, fmt.Errorf("convert insights: %w", err)
@@ -142,13 +144,19 @@ func (s *InsightsServiceImpl) GetInsights(ctx context.Context, input InsightsInp
 		byMonth = append(byMonth, MonthAmount{Month: month, MyShareMinor: myShare, PaidMinor: paid})
 	}
 
-	for index := range candidates {
-		convertedShare, convertErr := converter.convert(ctx, candidates[index].myShare, candidates[index].currency)
+	kept := candidates[:0]
+	for _, candidate := range candidates {
+		convertedShare, included, convertErr := converter.convert(ctx, candidate.myShare, candidate.currency)
 		if convertErr != nil {
 			return InsightsOutput{}, fmt.Errorf("convert top expense share: %w", convertErr)
 		}
-		candidates[index].convertedShare = convertedShare
+		if !included {
+			continue
+		}
+		candidate.convertedShare = convertedShare
+		kept = append(kept, candidate)
 	}
+	candidates = kept
 	slices.SortFunc(candidates, func(a, b candidate) int {
 		if c := cmp.Compare(b.convertedShare, a.convertedShare); c != 0 {
 			return c
@@ -174,13 +182,14 @@ func (s *InsightsServiceImpl) GetInsights(ctx context.Context, input InsightsInp
 	}
 
 	return InsightsOutput{
-		Currency:     input.DefaultCurrency,
-		Approximate:  converter.approximate,
-		MyShareMinor: myShareTotal,
-		PaidMinor:    paidTotal,
-		ByCategory:   byCategory,
-		ByMonth:      byMonth,
-		TopExpenses:  topExpenses,
+		Currency:          input.DefaultCurrency,
+		LeftOutCurrencies: converter.leftOutCurrencies(),
+		Approximate:       converter.approximate,
+		MyShareMinor:      myShareTotal,
+		PaidMinor:         paidTotal,
+		ByCategory:        byCategory,
+		ByMonth:           byMonth,
+		TopExpenses:       topExpenses,
 	}, nil
 }
 
@@ -371,42 +380,53 @@ func containsPerson(people []domainuser.User, personID uuid.UUID) bool {
 	return false
 }
 
-type converter struct {
-	gateway     FXGateway
+type insightConverter struct {
+	cache       *rates.Cache
 	target      money.Currency
-	cache       map[money.Currency]domainfx.Rates
+	leftOut     map[money.Currency]struct{}
 	approximate bool
 }
 
-func (c *converter) sum(ctx context.Context, amounts map[money.Currency]int64) (int64, error) {
+func (c *insightConverter) convert(ctx context.Context, amount int64, currency money.Currency) (int64, bool, error) {
+	if currency == c.target || amount == 0 {
+		return amount, true, nil
+	}
+	converted, err := c.cache.Convert(ctx, amount, currency, c.target)
+	if err != nil {
+		if errors.Is(err, domainfx.ErrRatesUnavailable) || errors.Is(err, domainfx.ErrRateNotFound) {
+			c.leftOut[currency] = struct{}{}
+			return 0, false, nil
+		}
+		return 0, false, err
+	}
+	c.approximate = true
+
+	return converted.AmountMinor, true, nil
+}
+
+func (c *insightConverter) sum(ctx context.Context, amounts map[money.Currency]int64) (int64, error) {
 	var total int64
 	for currency, amount := range amounts {
-		converted, err := c.convert(ctx, amount, currency)
+		converted, included, err := c.convert(ctx, amount, currency)
 		if err != nil {
 			return 0, err
 		}
-		total += converted
+		if included {
+			total += converted
+		}
 	}
+
 	return total, nil
 }
 
-func (c *converter) convert(ctx context.Context, amount int64, currency money.Currency) (int64, error) {
-	if currency == c.target || amount == 0 {
-		return amount, nil
+func (c *insightConverter) leftOutCurrencies() []money.Currency {
+	var currencies []money.Currency
+	for currency := range c.leftOut {
+		currencies = append(currencies, currency)
 	}
-	rates, ok := c.cache[currency]
-	if !ok {
-		fetched, err := c.gateway.GetRates(ctx, currency)
-		if err != nil {
-			return 0, fmt.Errorf("get %s rates: %w", currency, err)
-		}
-		rates = fetched
-		c.cache[currency] = fetched
-	}
-	converted, err := rates.Convert(amount, c.target)
-	if err != nil {
-		return 0, fmt.Errorf("convert %s to %s: %w", currency, c.target, err)
-	}
-	c.approximate = true
-	return converted, nil
+	slices.SortFunc(currencies, func(a, b money.Currency) int {
+		return strings.Compare(a.String(), b.String())
+	})
+
+	return currencies
 }

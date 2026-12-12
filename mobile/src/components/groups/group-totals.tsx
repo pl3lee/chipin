@@ -1,7 +1,9 @@
+import { leftOutCurrenciesNote } from "@chipin/core/rate-hint"
 import { useMemo, useState } from "react"
 import { View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
+import { ErrorNotice } from "@/components/error-notice"
 import { Money } from "@/components/money"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
@@ -12,6 +14,7 @@ import {
   useGetV1Insights,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
+import { describeError } from "@/lib/errors"
 import { percentOf } from "@/lib/group-debts"
 import {
   rangeFilters,
@@ -85,23 +88,28 @@ export function GroupTotals({
     )
   )
 
-  const currency = insights?.currency ?? "USD"
   const spent = spentByCurrency(totals)
-  const categoryData = (insights?.by_category ?? [])
-    .filter((entry) => entry.amount_minor > 0)
-    .sort((left, right) => right.amount_minor - left.amount_minor)
-    .map((entry) => ({
-      amountMinor: entry.amount_minor,
-      category: entry.category,
-      label: labels.get(entry.category) ?? entry.category,
-      percent: percentOf(entry.amount_minor, insights?.my_share_minor ?? 0),
-    }))
-  const monthData = (insights?.by_month ?? []).map((entry) => ({
-    label: monthLabel(entry.month),
-    month: entry.month,
-    myShareMinor: entry.my_share_minor,
-    paidMinor: entry.paid_minor,
-  }))
+  const categoryData = insights
+    ? (insights.by_category ?? [])
+        .filter((entry) => entry.amount_minor > 0)
+        .sort((left, right) => right.amount_minor - left.amount_minor)
+        .map((entry) => ({
+          amountMinor: entry.amount_minor,
+          category: entry.category,
+          label: labels.get(entry.category) ?? entry.category,
+          percent: percentOf(entry.amount_minor, insights.my_share_minor),
+        }))
+    : []
+  const monthData = insights
+    ? (insights.by_month ?? []).map((entry) => ({
+        label: monthLabel(entry.month),
+        month: entry.month,
+        myShareMinor: entry.my_share_minor,
+        paidMinor: entry.paid_minor,
+      }))
+    : []
+  const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
+  const insightsFailed = insightsQuery.isError
 
   const isLoading = insightsQuery.isLoading || totalsQuery.isLoading
   const isEmpty = spent.length === 0 && categoryData.length === 0
@@ -117,13 +125,28 @@ export function GroupTotals({
 
       {isLoading ? <GroupTotalsSkeleton compact={compact} /> : null}
 
-      {!isLoading && isEmpty ? (
+      {!isLoading && insightsFailed ? (
+        compact ? (
+          <AppText tone="muted" variant="small">
+            Your share is unavailable right now.
+          </AppText>
+        ) : (
+          <ErrorNotice
+            message={describeError(insightsQuery.error)}
+            onRetry={() => {
+              void insightsQuery.refetch()
+            }}
+          />
+        )
+      ) : null}
+
+      {!isLoading && !insightsFailed && isEmpty ? (
         <AppText tone="muted" variant="small">
           No spending in this range.
         </AppText>
       ) : null}
 
-      {!isLoading && !isEmpty ? (
+      {!isLoading && !isEmpty && insights ? (
         <>
           <AppText tone="muted" variant="small">
             {spent.length > 0 ? "Spent " : null}
@@ -139,14 +162,20 @@ export function GroupTotals({
               </AppText>
             ))}
             {spent.length > 0 ? " · " : null}
-            your share {insights?.approximate ? "≈ " : ""}
+            your share {insights.approximate ? "≈ " : ""}
             <Money
-              amountMinor={insights?.my_share_minor ?? 0}
-              currency={currency}
+              amountMinor={insights.my_share_minor}
+              currency={insights.currency}
               tone="ink"
               variant="small"
             />
           </AppText>
+
+          {leftOutNote ? (
+            <AppText tone="muted" variant="caption">
+              {leftOutNote}
+            </AppText>
+          ) : null}
 
           {compact ? null : (
             <>
@@ -178,7 +207,7 @@ export function GroupTotals({
                         </AppText>
                         <Money
                           amountMinor={entry.amountMinor}
-                          currency={currency}
+                          currency={insights.currency}
                           tone="muted"
                           variant="small"
                         />
@@ -210,13 +239,13 @@ export function GroupTotals({
                           your share{" "}
                           <Money
                             amountMinor={entry.myShareMinor}
-                            currency={currency}
+                            currency={insights.currency}
                             variant="caption"
                           />
                           {" · you paid "}
                           <Money
                             amountMinor={entry.paidMinor}
-                            currency={currency}
+                            currency={insights.currency}
                             variant="caption"
                           />
                         </AppText>
