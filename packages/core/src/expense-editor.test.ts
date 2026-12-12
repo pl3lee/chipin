@@ -12,6 +12,7 @@ import {
   itemTotalMinor,
   liveMembers,
   nextExpenseState,
+  offsetDateISO,
   payerNames,
   payerRemainingMinor,
   remainingToAssign,
@@ -1193,5 +1194,15 @@ describe("payerNames", () => {
     }
 
     expect(payerNames(state, me.id, nameFor)).toEqual(["you", "Sam"])
+  })
+})
+
+describe("offsetDateISO", () => {
+  it("shifts back a day across a month boundary", () => {
+    expect(offsetDateISO(-1, new Date(2026, 2, 1))).toBe("2026-02-28")
+  })
+
+  it("shifts forward across a year boundary", () => {
+    expect(offsetDateISO(1, new Date(2026, 11, 31))).toBe("2027-01-01")
   })
 })

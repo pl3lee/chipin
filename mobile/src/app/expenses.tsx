@@ -1,3 +1,4 @@
+import { expenseCategories } from "@chipin/core/category"
 import { todayISO } from "@chipin/core/date"
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
 import {
@@ -242,9 +243,10 @@ export default function ExpensesSearchScreen() {
 
         <ExpenseFilterSheet
           choices={{
-            categories: categories
-              .filter((category) => category.id !== "payment")
-              .map((category) => ({ id: category.id, label: category.label })),
+            categories: expenseCategories(categories).map((category) => ({
+              id: category.id,
+              label: category.label,
+            })),
             groups: groups.map((group) => ({
               id: group.id,
               label: group.name,

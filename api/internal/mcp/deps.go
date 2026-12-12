@@ -16,6 +16,7 @@ import (
 )
 
 type PeopleService interface {
+	ListKnownPeople(ctx context.Context, input peopleservice.ListKnownPeopleInput) (peopleservice.ListKnownPeopleOutput, error)
 	ListFriends(ctx context.Context, input peopleservice.ListFriendsInput) (peopleservice.ListFriendsOutput, error)
 	AddFriend(ctx context.Context, input peopleservice.AddFriendInput) (peopleservice.AddFriendOutput, error)
 }

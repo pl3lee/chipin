@@ -6,6 +6,7 @@ import {
   friendBalanceLines,
   friendShortName,
 } from "@chipin/core/friend"
+import { canRemind } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   ArrowLeft,
@@ -304,7 +305,7 @@ export function FriendView() {
                   Convert direct balance to one currency
                 </DropdownMenuItem>
               ) : null}
-              {!person.is_deleted &&
+              {canRemind(person) &&
               claims.some(({ direction }) => direction === "owed") ? (
                 <DropdownMenuItem
                   disabled={remindMutation.isPending}

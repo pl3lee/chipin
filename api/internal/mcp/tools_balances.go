@@ -168,7 +168,7 @@ func (t *toolset) getGroupBalances(ctx context.Context, c *call, in getGroupBala
 	} else {
 		debts := make([]string, 0, len(view.Debts))
 		for _, debt := range view.Debts {
-			debts = append(debts, fmt.Sprintf("%s owes %s %s", debt.From.Name, debt.Amount, debt.Currency))
+			debts = append(debts, fmt.Sprintf("%s owes %s %s %s", debt.From.Name, debt.To.Name, debt.Amount, debt.Currency))
 		}
 		parts = append(parts, strings.Join(debts, ", ")+".")
 	}

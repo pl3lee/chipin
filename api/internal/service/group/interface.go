@@ -120,6 +120,7 @@ type AddMemberInput struct {
 }
 
 type AddMemberOutput struct {
+	Group  domaingroup.Group
 	Member domaingroup.Member
 }
 

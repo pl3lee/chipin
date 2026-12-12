@@ -3,7 +3,7 @@ import {
   toConvertedAmount,
 } from "@chipin/core/conversion"
 import type { GroupBalancesResponseBody } from "@chipin/core/generated/model"
-import { displayName } from "@chipin/core/person"
+import { canRemind, displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, Bell, HandCoins } from "lucide-react"
 import { useState } from "react"
@@ -129,7 +129,7 @@ function DebtRow({
       </div>
       {iOwe || owesMe ? (
         <div className="mt-1.5 flex justify-end gap-2">
-          {owesMe && !debt.from.is_deleted ? (
+          {owesMe && canRemind(debt.from) ? (
             <Button
               disabled={reminding}
               onClick={() => onRemind(debt.from.id)}

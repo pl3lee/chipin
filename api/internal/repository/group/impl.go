@@ -320,7 +320,7 @@ func (r *GroupRepositoryImpl) AddMember(ctx context.Context, input domaingroup.M
 			return domaingroup.ErrAlreadyMember
 		}
 
-		newWeight := smallestDefaultWeight(current.Members)
+		newWeight, changedFields := newMemberWeight(current)
 		if _, err := queries.AddGroupMember(ctx, sqlc.AddGroupMemberParams{
 			GroupID:       pgtypeUUID(input.GroupID),
 			UserID:        pgtypeUUID(input.Person.ID),
@@ -338,9 +338,7 @@ func (r *GroupRepositoryImpl) AddMember(ctx context.Context, input domaingroup.M
 			GroupName:       current.Name,
 			SubjectPersonID: &input.Person.ID,
 		}
-		if newWeight != nil {
-			payload.ChangedFields = []string{"default_weights"}
-		}
+		payload.ChangedFields = changedFields
 		if err := r.record(ctx, queries, current, input.ActorUserID, input.ViaAgent, domainactivity.KindMemberAdded, payload, input.JoinedAt); err != nil {
 			return err
 		}
@@ -424,10 +422,12 @@ func (r *GroupRepositoryImpl) Join(ctx context.Context, input domaingroup.Join) 
 			return nil
 		}
 
+		newWeight, changedFields := newMemberWeight(current)
 		if _, err := queries.AddGroupMember(ctx, sqlc.AddGroupMemberParams{
-			GroupID:  pgtypeUUID(input.GroupID),
-			UserID:   pgtypeUUID(input.Person.ID),
-			JoinedAt: pgtypeTimestamptz(input.JoinedAt),
+			GroupID:       pgtypeUUID(input.GroupID),
+			UserID:        pgtypeUUID(input.Person.ID),
+			DefaultWeight: pgtypeInt4Ptr(newWeight),
+			JoinedAt:      pgtypeTimestamptz(input.JoinedAt),
 		}); err != nil {
 			return err
 		}
@@ -437,7 +437,8 @@ func (r *GroupRepositoryImpl) Join(ctx context.Context, input domaingroup.Join) 
 		}
 
 		if err := r.record(ctx, queries, current, input.ActorUserID, input.ViaAgent, domainactivity.KindMemberJoined, domainactivity.Payload{
-			GroupName: current.Name,
+			GroupName:     current.Name,
+			ChangedFields: changedFields,
 		}, input.JoinedAt); err != nil {
 			return err
 		}

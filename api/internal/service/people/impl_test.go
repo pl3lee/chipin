@@ -50,6 +50,18 @@ func TestPeopleServiceSearch(t *testing.T) {
 	require.Empty(t, cmp.Diff(SearchPeopleOutput{People: []domainuser.User{friend}}, result))
 }
 
+func TestPeopleServiceListKnownPeople(t *testing.T) {
+	t.Parallel()
+
+	service, personRepo, _, _, _ := newTestService(t)
+	friend := domainuser.User{ID: otherID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true}
+	personRepo.EXPECT().ListKnownPeople(mock.Anything, meID).Return([]domainuser.User{friend}, nil)
+
+	result, err := service.ListKnownPeople(ctx, ListKnownPeopleInput{UserID: meID})
+	require.NoError(t, err)
+	require.Empty(t, cmp.Diff(ListKnownPeopleOutput{People: []domainuser.User{friend}}, result))
+}
+
 func TestPeopleServiceAddFriend(t *testing.T) {
 	t.Parallel()
 

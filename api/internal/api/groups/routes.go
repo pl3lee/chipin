@@ -428,7 +428,7 @@ func (h Handler) addMember(ctx context.Context, input *AddMemberInput) (*AddMemb
 		return nil, MapError(ctx, addErr)
 	}
 
-	return &AddMemberOutput{Body: newGroupMemberBody(result.Member)}, nil
+	return &AddMemberOutput{Body: newGroupMemberBody(result.Group, result.Member)}, nil
 }
 
 func (h Handler) removeMember(ctx context.Context, input *RemoveMemberInput) (*RemoveMemberOutput, error) {

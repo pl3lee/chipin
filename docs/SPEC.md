@@ -186,7 +186,8 @@ Fixed list, each with `id`, `label`, `section` (section id), `section_label`, `i
 - Travel: `lodging` (bed-double), `activities` (ticket)
 - Life: `medical` (stethoscope), `insurance` (shield), `clothing` (shirt), `gifts` (gift), `education` (graduation-cap), `childcare` (baby), `subscriptions` (repeat)
 - Entertainment: `entertainment` (clapperboard), `games` (gamepad-2), `sports` (dumbbell), `music` (music)
-- Other: `general` (receipt), `payment` (hand-coins, payments only)
+- Other: `general` (receipt), `payment` (hand-coins, payments only). An expense (kind `expense`)
+  with category `payment` is refused with 422 naming the rule; `payment` is never guessed
 
 `Guess(description string) ID` maps keywords (case-insensitive, word match) to a category,
 for example uber/lyft/taxi→taxi, airbnb/hotel/hostel→lodging, costco/groceries/supermarket→groceries,
@@ -448,14 +449,20 @@ identity on the same person is a success that changes nothing.
 ### Groups
 
 `Group`: `{ id, name, kind, default_currency, simplify_debts, archived_at, created_at,
-members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight` (nullable).
+members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight`
+(nullable, the member's effective weight: null in an equal-split group and for a deleted
+member, otherwise the stored weight or, when none is stored, the smallest live weight). A
+person added to a group or joining by invite starts with the smallest live weight in a
+weighted group, and no weight in an equal-split group.
 
 - `GET /v1/groups?include_archived=false` → `{ groups: [Group] }`, most recently active first
   (latest expense date, else created_at).
 - `POST /v1/groups` `{ name, kind, default_currency, members: [{ person_id } | { name, email? }] }`.
   The creator is always a member. New people become placeholders and friends.
 - `GET /v1/groups/{id}`, `PATCH /v1/groups/{id}` `{ name?, kind?, default_currency?,
-  simplify_debts?, default_weights?: [{ person_id, weight }] | [] }` (empty list = equal).
+  simplify_debts?, default_weights?: [{ person_id, weight }] | [] }` (empty list = equal; a
+  non-empty list must include every live member, a deleted member may be listed or left out,
+  and a deleted member left out has its stored weight cleared).
 - `DELETE /v1/groups/{id}` → 409 `balance_not_settled` unless all zero.
 - `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`.
 - `POST /v1/groups/{id}/members` `{ person_id } | { name, email? }` → `GroupMember`.
@@ -956,7 +963,16 @@ so a standard MCP client discovers the server, registers and signs the person in
 Tools call the same services as REST. Amounts are decimal strings. People, groups and categories
 accept an id or a name; a name resolves only on a unique case-insensitive match, an ambiguous name
 fails listing the candidates, and a missing name fails listing the closest matches. `me` means the
-caller.
+caller. A person name resolves against the same set as `GET /v1/people` (no 20-row cap), and
+an id also resolves to a deleted friend, so a payment still reaches them and a co-member
+stays resolvable after the friendship is removed. `create_group` with `default_currency`
+omitted uses the caller's own default currency (REST `POST /v1/groups` still requires the
+field). `get_group_balances`' sentence writes each debt as "<from> owes <to>
+<amount> <currency>". An unexpected service or database failure answers the tool with the
+generic text `internal error` and is logged server-side with the underlying cause; a bad
+argument or a domain rule keeps its own message, except exchange rates being unavailable,
+which answers "Exchange rates are unavailable right now. Try again later." (the cause is
+logged, never shown).
 
 `whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`, `list_friends`,
 `add_friend`, `get_balances`, `explain_balance` (friend), `get_group_balances`,

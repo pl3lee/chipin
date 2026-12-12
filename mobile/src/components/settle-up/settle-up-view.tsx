@@ -1,10 +1,18 @@
+import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { todayISO } from "@chipin/core/date"
+import { offsetDateISO } from "@chipin/core/expense-editor"
 import type {
   Expense,
   Person,
   SuggestionBody,
 } from "@chipin/core/generated/model"
-import { DEFAULT_CURRENCY, fromMinor, parseAmount } from "@chipin/core/money"
+import { DEFAULT_CURRENCY, fromMinor } from "@chipin/core/money"
+import {
+  type PaymentDraft,
+  paymentPeople,
+  suggestionLine,
+  validatePaymentDraft,
+} from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
@@ -46,13 +54,6 @@ import {
 import { successData } from "@/lib/api-response"
 import { dateToISO, formatLongDate, parseISODate } from "@/lib/date"
 import { describeError } from "@/lib/errors"
-import {
-  offsetDateISO,
-  type PaymentDraft,
-  paymentPeople,
-  suggestionPhrase,
-  validatePaymentDraft,
-} from "@/lib/settle-up"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useStackedRows } from "@/theme/layout"
@@ -358,30 +359,23 @@ function SettleUpForm({
     () =>
       paymentPeople({
         me,
-        people: [
-          ...(contextGroup ? (contextGroup.members ?? []) : friends),
-          ...(payer ? [payer] : []),
-          ...(receiver ? [receiver] : []),
-        ],
+        payment,
+        people: contextGroup ? (contextGroup.members ?? []) : friends,
       }),
-    [contextGroup, friends, me, payer, receiver]
+    [contextGroup, friends, me, payment]
   )
-  const amountResult = parseAmount(amount, currency)
-  const amountMinor = amountResult.ok ? amountResult.minor : null
+  const amountResult = evaluateAmountExpression(amount, currency)
   const fullAmountPending =
     selected !== null &&
     !(
       amountResult.ok &&
-      amountResult.minor === selected.amount_minor &&
+      amountResult.amountMinor === selected.amount_minor &&
       currency === selected.currency
     )
+  const draft: PaymentDraft = { amount, currency, date, fromId, notes, toId }
+  const check = validatePaymentDraft(draft, paymentGroupId)
   const formVisible = payment !== null || manual || selected !== null
-  const canSubmit =
-    formVisible &&
-    amountMinor !== null &&
-    fromId !== "" &&
-    toId !== "" &&
-    fromId !== toId
+  const canSubmit = formVisible && check.ok
 
   const loadError =
     suggestionsQuery.error ??
@@ -429,8 +423,6 @@ function SettleUpForm({
   }
 
   const save = async () => {
-    const draft: PaymentDraft = { amount, currency, date, fromId, notes, toId }
-    const check = validatePaymentDraft(draft, paymentGroupId)
     if (!check.ok) {
       setError(check.message)
       return
@@ -497,8 +489,7 @@ function SettleUpForm({
 
             <View>
               {suggestions.map((suggestion, index) => {
-                const phrase = suggestionPhrase(suggestion.from.id, meId)
-                const other = phrase.iOwe ? suggestion.to : suggestion.from
+                const line = suggestionLine(suggestion, meId)
                 const active =
                   selected?.from.id === suggestion.from.id &&
                   selected?.to.id === suggestion.to.id &&
@@ -527,25 +518,25 @@ function SettleUpForm({
                       testID="suggestion-row"
                     >
                       <Avatar
-                        id={other.id}
-                        isPlaceholder={other.is_placeholder}
-                        name={other.name}
+                        id={line.other.id}
+                        isPlaceholder={line.other.is_placeholder}
+                        name={line.other.name}
                         size={SUGGESTION_AVATAR_SIZE}
                       />
                       <View style={{ flex: 1, gap: SUGGESTION_TEXT_GAP }}>
                         <AppText variant="small">
-                          {phrase.beforeName ? `${phrase.beforeName} ` : ""}
+                          {line.beforeName ? `${line.beforeName} ` : ""}
                           <AppText
                             style={{ fontFamily: fonts.bodyMedium }}
                             variant="small"
                           >
-                            {displayName(other, meId)}
+                            {displayName(line.other, meId)}
                           </AppText>
-                          {phrase.afterName ? ` ${phrase.afterName} ` : " "}
+                          {line.afterName ? ` ${line.afterName} ` : " "}
                           <Money
                             amountMinor={suggestion.amount_minor}
                             currency={suggestion.currency}
-                            tone={phrase.iOwe ? "owe" : "owed"}
+                            tone={line.iOwe ? "owe" : "owed"}
                           />
                         </AppText>
                         <AppText tone="muted" variant="caption">
