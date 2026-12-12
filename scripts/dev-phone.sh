@@ -27,8 +27,20 @@ fail() {
 usage() {
 	cat >&2 <<'EOF'
 usage:
-  scripts/dev-phone.sh        start the dev stack and Metro for a phone
-  scripts/dev-phone.sh down   stop the API, the web dev server and Metro of an earlier run
+  scripts/dev-phone.sh             start the dev stack and Metro, and open the app in Expo Go
+  scripts/dev-phone.sh --android   build the app and install it on an Android device or emulator
+  scripts/dev-phone.sh --ios       build the app and install it on an iOS simulator (macOS only)
+  scripts/dev-phone.sh down        stop the API, the web dev server and Metro of an earlier run
+
+environment:
+  DEV_HOST             this computer's LAN address, when detection fails
+  DEV_DATABASE         database to use; chipin in the main checkout, chipin_<worktree> in a worktree
+  DEV_API_PORT         API port, default 8080
+  DEV_WEB_PORT         web dev server port, default 5173
+  DEV_METRO_PORT       Metro port, default 8081
+  DEV_FRIEND_EMAIL     second user's email, default friend@chipin.local
+  DEV_FRIEND_PASSWORD  second user's password, default chipin-friend
+  DEV_FRIEND_CLAIMS    name of the placeholder the second user claims, default Priya Nair
 EOF
 }
 
@@ -88,7 +100,83 @@ cleanup() {
 }
 
 require_command() {
-	command -v "$1" >/dev/null 2>&1 || fail "missing required command: $1"
+	local fix
+	case "$1" in
+		go | node | pnpm) fix="run mise install (see mise.toml)" ;;
+		docker) fix="install Docker with Compose" ;;
+		curl) fix="install curl" ;;
+		*) fix="install it" ;;
+	esac
+	command -v "$1" >/dev/null 2>&1 || fail "missing required command: $1; $fix"
+}
+
+version_at_least() {
+	local have="$1" want="$2" index have_part want_part
+	local -a have_parts want_parts
+	IFS='.' read -r -a have_parts <<<"$have"
+	IFS='.' read -r -a want_parts <<<"$want"
+	for index in 0 1 2; do
+		have_part="${have_parts[index]:-0}"
+		want_part="${want_parts[index]:-0}"
+		have_part="${have_part%%[!0-9]*}"
+		want_part="${want_part%%[!0-9]*}"
+		have_part="${have_part:-0}"
+		want_part="${want_part:-0}"
+		if [ "$have_part" -gt "$want_part" ]; then
+			return 0
+		fi
+		if [ "$have_part" -lt "$want_part" ]; then
+			return 1
+		fi
+	done
+	return 0
+}
+
+check_versions() {
+	local required_go required_pnpm found
+	required_go="$(sed -n 's/^go \([0-9][0-9.]*\).*$/\1/p' "$ROOT_DIR/api/go.mod" | head -n 1)"
+	[ -n "$required_go" ] || fail "could not read the Go version from api/go.mod"
+	found="$(go env GOVERSION)"
+	if ! version_at_least "${found#go}" "$required_go"; then
+		fail "Go ${found#go} is older than $required_go from api/go.mod; run mise install to get the versions in mise.toml"
+	fi
+	found="$(node --version)"
+	if ! version_at_least "${found#v}" "22.13.0"; then
+		fail "Node ${found#v} is older than 22.13; run mise install to get the versions in mise.toml"
+	fi
+	required_pnpm="$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' "$ROOT_DIR/package.json")"
+	[ -n "$required_pnpm" ] || fail "could not read the pnpm version from package.json"
+	found="$(pnpm --version)"
+	if [ "${found%%.*}" != "${required_pnpm%%.*}" ]; then
+		fail "pnpm $found is not major version ${required_pnpm%%.*}; package.json pins pnpm $required_pnpm, so run mise install to get the versions in mise.toml"
+	fi
+}
+
+resolve_dir() {
+	(cd "$ROOT_DIR" && cd "$1" && pwd) 2>/dev/null
+}
+
+detect_database() {
+	if [ -n "${DEV_DATABASE:-}" ]; then
+		printf '%s' "$DEV_DATABASE"
+		return 0
+	fi
+	local git_dir common_dir name
+	git_dir="$(git -C "$ROOT_DIR" rev-parse --git-dir 2>/dev/null || true)"
+	common_dir="$(git -C "$ROOT_DIR" rev-parse --git-common-dir 2>/dev/null || true)"
+	if [ -z "$git_dir" ] || [ -z "$common_dir" ]; then
+		printf 'chipin'
+		return 0
+	fi
+	git_dir="$(resolve_dir "$git_dir")" || git_dir=""
+	common_dir="$(resolve_dir "$common_dir")" || common_dir=""
+	if [ -z "$git_dir" ] || [ -z "$common_dir" ] || [ "$git_dir" = "$common_dir" ]; then
+		printf 'chipin'
+		return 0
+	fi
+	name="$(printf '%s' "${ROOT_DIR##*/}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g')"
+	# PostgreSQL stops reading an identifier at 63 bytes, so the name stops there.
+	printf 'chipin_%s' "$name" | cut -b1-63
 }
 
 detect_host() {
@@ -130,22 +218,40 @@ password_hash() {
 	printf '%s' "${line%\'}"
 }
 
-case "${1:-}" in
-	"") ;;
-	down)
-		stop_previous
-		log "stopped; PostgreSQL and Redis keep running (cd api && make down)"
-		exit 0
-		;;
-	*)
-		usage
-		exit 1
-		;;
-esac
+PLATFORM=""
+for argument in "$@"; do
+	case "$argument" in
+		--android | --ios)
+			PLATFORM="${argument#--}"
+			;;
+		down)
+			stop_previous
+			log "stopped; PostgreSQL and Redis keep running (cd api && make down)"
+			exit 0
+			;;
+		*)
+			usage
+			exit 1
+			;;
+	esac
+done
+
+if [ "$PLATFORM" = "ios" ] && [ "$(uname -s)" != "Darwin" ]; then
+	fail "--ios builds the app with Xcode, so it needs macOS; use --android, or run pnpm dev:phone for Expo Go"
+fi
+if [ "$PLATFORM" = "android" ] && [ -z "${ANDROID_HOME:-}" ] && [ -z "${ANDROID_SDK_ROOT:-}" ]; then
+	fail "--android needs the Android SDK; install Android Studio with its SDK and set ANDROID_HOME to the SDK path, or run pnpm dev:phone for Expo Go"
+fi
 
 for command in docker go pnpm node curl; do
 	require_command "$command"
 done
+check_versions
+
+DATABASE_NAME="$(detect_database)"
+if ! [[ "$DATABASE_NAME" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
+	fail "database name '$DATABASE_NAME' is not a PostgreSQL name; set DEV_DATABASE to match ^[a-z_][a-z0-9_]{0,62}$"
+fi
 
 HOST="$(detect_host)"
 [ -n "$HOST" ] || fail "could not find this computer's LAN address; set DEV_HOST"
@@ -169,7 +275,17 @@ log "starting PostgreSQL and Redis"
 (cd "$ROOT_DIR/api" && docker compose up -d --wait) > "$LOG_DIR/datastores.log" 2>&1 ||
 	fail "docker compose could not start PostgreSQL and Redis" "$LOG_DIR/datastores.log"
 
-export DATABASE_URL="postgres://chipin:chipin@localhost:54329/chipin?sslmode=disable"
+log "using the database $DATABASE_NAME"
+if [ -z "$(cd "$ROOT_DIR/api" && docker compose exec -T postgres psql -U chipin -d chipin -tAc \
+	"SELECT 1 FROM pg_database WHERE datname = '$DATABASE_NAME'" 2>>"$LOG_DIR/database.log")" ]; then
+	log "creating the database $DATABASE_NAME"
+	(cd "$ROOT_DIR/api" && docker compose exec -T postgres psql -U chipin -d chipin \
+		-c "CREATE DATABASE \"$DATABASE_NAME\"") \
+		>>"$LOG_DIR/database.log" 2>&1 ||
+		fail "could not create the database $DATABASE_NAME" "$LOG_DIR/database.log"
+fi
+
+export DATABASE_URL="postgres://chipin:chipin@localhost:54329/$DATABASE_NAME?sslmode=disable"
 export POSTGRES_DSN="$DATABASE_URL"
 export REDIS_ADDR="localhost:63799"
 
@@ -209,7 +325,13 @@ FRIEND_READY="  Second user          $FRIEND_EMAIL / $FRIEND_PASSWORD   (\"App R
 if ! node "$ROOT_DIR/scripts/dev-friend.mjs" "$API_URL" "$FRIEND_EMAIL" "$FRIEND_PASSWORD" "$FRIEND_CLAIMS" \
 	"$ROOT_DIR/api" > "$LOG_DIR/friend.log" 2>&1; then
 	FRIEND_READY="  Second user          unavailable, see $LOG_DIR/friend.log"
-	log "warning: the second user is unavailable; read $LOG_DIR/friend.log, check DEV_FRIEND_CLAIMS, and run make seed-reset in api/ to rebuild Dev User's groups"
+	log "warning: the second user is unavailable; read $LOG_DIR/friend.log, check DEV_FRIEND_CLAIMS, and run DATABASE_URL='$DATABASE_URL' make -C api seed-reset to rebuild Dev User's groups"
+fi
+
+if [ -n "$PLATFORM" ]; then
+	APP_READY="  App build            expo run builds the development app and installs it on the connected device or emulator"
+else
+	APP_READY="  Expo Go              scan the QR code below, or open exp://$HOST:$METRO_PORT"
 fi
 
 cat >&2 <<EOF
@@ -219,8 +341,10 @@ cat >&2 <<EOF
   Web on this computer http://localhost:$WEB_PORT   (signed in as Dev User)
   You                  Dev User, no sign-in
 $FRIEND_READY
+  Database             $DATABASE_NAME
   Logs                 $LOG_DIR
-  Expo Go              scan the QR code below, or open exp://$HOST:$METRO_PORT
+$APP_READY
+  Warning              the local auth bypass is open to anyone on this network, so use a trusted network
 
 EOF
 if command -v tailscale >/dev/null 2>&1; then
@@ -228,5 +352,17 @@ if command -v tailscale >/dev/null 2>&1; then
 fi
 
 cd "$ROOT_DIR/mobile"
-env REACT_NATIVE_PACKAGER_HOSTNAME="$HOST" EXPO_PUBLIC_DEFAULT_SERVER_URL="$WEB_URL" \
-	./node_modules/.bin/expo start --lan --port "$METRO_PORT"
+case "$PLATFORM" in
+	android)
+		env REACT_NATIVE_PACKAGER_HOSTNAME="$HOST" EXPO_PUBLIC_DEFAULT_SERVER_URL="$WEB_URL" \
+			./node_modules/.bin/expo run:android --port "$METRO_PORT"
+		;;
+	ios)
+		env REACT_NATIVE_PACKAGER_HOSTNAME="$HOST" EXPO_PUBLIC_DEFAULT_SERVER_URL="$WEB_URL" \
+			./node_modules/.bin/expo run:ios --port "$METRO_PORT"
+		;;
+	*)
+		env REACT_NATIVE_PACKAGER_HOSTNAME="$HOST" EXPO_PUBLIC_DEFAULT_SERVER_URL="$WEB_URL" \
+			./node_modules/.bin/expo start --lan --go --port "$METRO_PORT"
+		;;
+esac

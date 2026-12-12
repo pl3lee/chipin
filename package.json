@@ -9,6 +9,7 @@
     "build:web": "pnpm --filter web build",
     "lint:mobile": "pnpm --filter mobile lint",
     "dev:phone": "bash scripts/dev-phone.sh",
+    "dev:phone:android": "bash scripts/dev-phone.sh --android",
     "dev:phone:down": "bash scripts/dev-phone.sh down"
   }
 }

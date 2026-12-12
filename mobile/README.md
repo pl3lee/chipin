@@ -10,6 +10,25 @@ app remembers the address. It covers the same product as the web app in `web/`.
 - `expo-network` reports the online state the queries refetch on
 - Money is integer minor units plus an ISO 4217 currency code, never a float
 
+## Quick start
+
+Install [mise](https://mise.jdx.dev) and run `mise install`, which installs the versions `mise.toml`
+pins: Go 1.26, Node 22.13 or newer and pnpm 10.32.1. Install Docker with Compose too, or install
+all four by hand. `mise install` does not put the tools on your PATH: activate mise in your shell
+with `mise activate` (see the [mise docs](https://mise.jdx.dev/getting-started.html)) or prefix
+commands with `mise exec --`, as in `mise exec -- pnpm dev:phone`.
+
+1. `pnpm dev:phone` starts PostgreSQL, Redis, the API, the web dev server and Metro, and fills in
+   the address on the app's connect screen.
+2. Install Expo Go on the phone and scan the QR code Metro prints.
+3. Tap **Continue** on the connect screen.
+
+`pnpm dev:phone --android` builds and installs the development app on a connected Android device or
+emulator instead of opening Expo Go.
+
+The phone must be on the same network as the computer. [Test on your phone](#test-on-your-phone)
+covers `DEV_HOST`, Tailscale, the second user and the database the run uses.
+
 ## Features
 
 - **Home** — your net position in your default currency, one row per person with a
@@ -122,8 +141,12 @@ nobody has checked the layouts on an iPad, and Apple lets an app add iPad later 
 
 ## Requirements
 
-- Node 22 and pnpm 10
-- The Android emulator from Android Studio, or a phone with Expo Go
+- Go 1.26, Node 22.13 or newer and pnpm 10.32.1, the versions `mise.toml` pins and `mise install`
+  installs. `pnpm dev:phone` checks them and stops with the fix when one is missing or does not
+  match: Go older than `api/go.mod`, Node older than 22.13, pnpm not major 10.
+- Docker with Compose
+- The Android emulator from Android Studio, or a phone with Expo Go. A development build
+  (`--android`) needs Android Studio and its SDK, in `ANDROID_HOME`.
 - A running ChipIn server. During development the web dev server is the origin:
   it proxies `/v1/*` to the API and serves the `/auth/mobile/*` sign-in routes.
 
@@ -135,12 +158,11 @@ pnpm install
 
 ## Run on the Android emulator
 
-1. Start the emulator (the `Pixel_API_36` AVD is already set up on this machine).
-2. Start the stack with `pnpm dev:phone`. It starts the API, the web dev server and Metro, and
-   it creates the second user; see [Test on your phone](#test-on-your-phone).
-3. In the Metro terminal press `a`. Expo Go is installed on the emulator, so it opens the app
-   there.
-4. On the connect screen enter the web dev server as seen from the emulator:
+1. Start an emulator from Android Studio's Device Manager.
+2. Run `pnpm dev:phone --android` (or `pnpm dev:phone:android`). It starts the API, the web dev
+   server and Metro as `pnpm dev:phone` does, then builds the development app with Gradle and
+   installs it on the running emulator. It needs Android Studio and its SDK, in `ANDROID_HOME`.
+3. On the connect screen enter the web dev server as seen from the emulator:
 
    ```
    http://10.0.2.2:5173
@@ -149,6 +171,10 @@ pnpm install
    `10.0.2.2` is the emulator's name for the host loopback. When `DEV_WEB_PORT` names another
    port, enter that port.
 
+`pnpm dev:phone` opens the app in Expo Go on the emulator instead: press `a` in the Metro terminal,
+because Expo Go is installed there. Both paths create the second user; see
+[Test on your phone](#test-on-your-phone).
+
 The stack runs with `LOCAL_AUTH_BYPASS=true`, so the discovery route answers `local-bypass` and
 the app takes the session from an anonymous `/v1/me` response. No Google credentials are needed.
 
@@ -156,38 +182,98 @@ the app takes the session from an anonymous `/v1/me` response. No Google credent
 
 `pnpm dev:phone` starts the whole stack for a phone in one command. It:
 
-1. installs the JavaScript dependencies with `pnpm install --frozen-lockfile`;
-2. starts PostgreSQL and Redis with `api/docker-compose.yml`, on ports 54329 and 63799, which hold
-   the normal dev data;
-3. runs `make migrate-up` and `make seed` in `api/`;
-4. starts the API with live reload on port 8080 and the web dev server on `0.0.0.0:5173`, both
+1. checks Go against `api/go.mod`, Node against 22.13 and the pnpm major version against
+   `package.json`, and stops with the fix when one is missing or does not match;
+2. installs the JavaScript dependencies with `pnpm install --frozen-lockfile`;
+3. starts PostgreSQL and Redis from `api/docker-compose.yml` on ports 54329 and 63799;
+4. creates its database if this is the first run, then runs `make migrate-up` and `make seed` in
+   `api/` against it;
+5. starts the API with live reload on port 8080 and the web dev server on `0.0.0.0:5173`, both
    with `LOCAL_AUTH_BYPASS=true`;
-5. starts Metro on port 8081 in the foreground, with the connect screen's server address filled
-   in.
+6. starts Metro on port 8081 in the foreground, with the connect screen's server address filled
+   in. `--android` and `--ios` build the development app instead; see
+   [Development builds](#development-builds).
 
 Steps:
 
 1. Install Expo Go from the App Store on the phone.
 2. Run `pnpm dev:phone` in the repository root, and keep that terminal open: Metro prints the QR
    code there and takes the keys.
-3. Wait for the `[dev-phone] ready` block. It names the server for the app and the second user.
+3. Wait for the `[dev-phone] ready` block. It names the server for the app, the second user and
+   the database (`Database <name>`), and it warns that the local auth bypass is open to the
+   network.
 4. Open the app: scan the QR code with the Camera app, or type the `exp://<host>:8081` address
    from the ready block in Expo Go.
 5. Tap **Continue** on the connect screen. The script filled in `http://<host>:5173`.
 
-The phone and the computer must be on one network. The script uses the computer's LAN address for
+Expo Go needs no Expo account and no access to the maintainers' Expo project: it loads the bundle
+from this computer. If the app does not load:
+
+- On iPhone, Expo Go asks for Local Network access the first time. Allow it, or turn it on in
+  Settings > Expo Go > Local Network.
+- A firewall on the computer, for example ufw, must allow the web port (5173) and the Metro port
+  (8081).
+
+The phone and the computer must be on one network. Guest or isolated Wi-Fi blocks traffic between
+the phone and the computer. The script uses the computer's LAN address for
 the server and for the bundle. The stack serves the local auth bypass on that network (the web dev
 server listens on `0.0.0.0:5173`), so anyone on the same network or tailnet can act as Dev User:
-use a trusted network. `DEV_HOST` names another address; with both machines on one Tailscale
-tailnet, that address works from anywhere:
+that is what the ready block's warning says, so use a trusted network. `DEV_HOST` names another
+address; with both machines on one Tailscale tailnet, that address works from anywhere:
 
 ```bash
 DEV_HOST=$(tailscale ip -4) pnpm dev:phone
 ```
 
 `DEV_API_PORT`, `DEV_WEB_PORT` and `DEV_METRO_PORT` move the three ports from their defaults of
-8080, 5173 and 8081. They move the ports only: every run uses the one Compose database, so a
-parallel run or a second worktree belongs on [`e2e/up.sh`](#an-isolated-stack).
+8080, 5173 and 8081. Two runs at once still collide on them, so give the second run its own.
+
+The database is per checkout, inside the same `chipin-api-postgres` container. The main checkout
+uses `chipin`; a linked git worktree uses `chipin_<worktree directory name>`, lowercased with every
+character outside `[a-z0-9]` as `_`. The script creates and seeds that database on the first run
+there, and Redis stays shared. `DEV_DATABASE` overrides the name, for example `DEV_DATABASE=chipin`
+to work on the main checkout's data from a worktree. Worktree names that differ only in punctuation,
+or past 63 bytes, map to the same database; set `DEV_DATABASE` to keep them apart. The ready block
+prints the name. To reseed one worktree's database:
+
+```bash
+DATABASE_URL='postgres://chipin:chipin@localhost:54329/<db>?sslmode=disable' make -C api seed-reset
+```
+
+[`e2e/up.sh`](#an-isolated-stack) is still the way to a fully isolated stack, with its own
+containers.
+
+### Development builds
+
+`pnpm dev:phone` opens the app in Expo Go. `pnpm dev:phone --android` starts the same stack, then
+runs `expo run:android` to build the development app with Gradle and install it on the connected
+device or emulator. It needs Android Studio and its SDK, in `ANDROID_HOME`. `pnpm dev:phone --ios`
+builds and installs the development app on an iOS simulator with `expo run:ios`, and needs macOS
+and Xcode.
+
+A development build runs what Expo Go cannot:
+
+- the `chipin://` scheme, so sign-in and invite links come back into the app;
+- Apple's native sign-in sheet, as it ships;
+- push notifications. A build without `EAS_PROJECT_ID` skips registration, so a local development
+  build registers nothing.
+
+It also keeps working when the Expo Go in the store moves to a newer SDK than this repository's,
+because the development app carries its own native code.
+
+`expo-dev-client` is a dependency, so a plain `pnpm --filter mobile start` now targets a development
+build. Add `--go` for Expo Go. The `development` EAS profile sets `developmentClient: true`, so an
+EAS development build is a development client too; that build needs the EAS project, so maintainers
+make it.
+
+**iOS without a Mac.** A contributor without a Mac tests iOS in Expo Go on an iPhone, which covers
+the screens, the data and most flows. A local iOS development build needs Xcode. An EAS cloud build
+of the `development` profile needs a paid Apple Developer membership, your own EAS project
+(`EAS_PROJECT_ID`, `EXPO_OWNER`) and a bundle identifier other than `app.chipin.mobile`, which
+`app.config.ts` fixes today. For a check that needs the native iOS app, ask a maintainer to run the
+[`e2e-mobile`](../.github/workflows/e2e-mobile.yml) workflow with `ios` set on your branch: it
+builds the Release app on a macOS runner, runs the Maestro flows on a simulator and uploads
+`ios-app` and any failed shard (`maestro-ios-*`).
 
 ### The second user
 
@@ -229,11 +315,12 @@ stack. Its review account is `review@example.com` / `app-review-password`, and i
 with Dev User. Point a phone at it:
 
 ```bash
-REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan --port 8082
+REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan --go --port 8082
 ```
 
-`--port 8082` keeps this Metro off port 8081, which belongs to `pnpm dev:phone`. On the connect
-screen enter `http://<host>:15173`, where `<host>` is the computer's LAN or tailnet address.
+`--port 8082` keeps this Metro off port 8081, which belongs to `pnpm dev:phone`, and `--go`
+opens the app in Expo Go. On the connect screen enter `http://<host>:15173`, where `<host>` is the
+computer's LAN or tailnet address.
 `e2e/reset.sh` reseeds that stack, and [`../e2e/README.md`](../e2e/README.md) lists every
 variable.
 
@@ -370,9 +457,9 @@ server address.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm --filter mobile start` | Metro and the Expo dev server |
-| `pnpm --filter mobile android` | Start and open on an Android device or emulator |
-| `pnpm --filter mobile ios` | Start and open on an iOS simulator (macOS only) |
+| `pnpm --filter mobile start` | Metro and the Expo dev server for a development build; add `--go` for Expo Go |
+| `pnpm --filter mobile android` | Metro, opening the installed development build on an Android device or emulator; `--go` for Expo Go |
+| `pnpm --filter mobile ios` | Metro, opening the installed development build on an iOS simulator (macOS only); `--go` for Expo Go |
 | `pnpm --filter mobile api:generate` | Regenerate the Orval client from the OpenAPI file |
 | `pnpm --filter mobile assets:render` | Redraw the icons, splash screens and store images from their SVGs |
 | `pnpm --filter mobile store:check` | Check the image sizes and alpha channels, the Android safe circle and the store text counts |
@@ -380,14 +467,19 @@ server address.
 | `pnpm --filter mobile lint` | Typecheck and Biome |
 | `pnpm --filter mobile test` | Vitest for the server check, the address rules, money parsing and the rest of `src/lib` |
 
+`pnpm dev:phone` starts the stack and the app together; `--android` and `--ios` build the
+development app instead. See [Test on your phone](#test-on-your-phone).
+
 ## Release builds
 
 `eas.json` has three profiles. Each sets `APP_VARIANT`, the build kind
-`app.config.ts` reads for the network policy and the default server:
+`app.config.ts` reads for the network policy and the default server. The `development` profile
+sets `developmentClient: true`, so its build is a development client like the one
+`pnpm dev:phone --android` installs; see [Development builds](#development-builds).
 
 | Profile | Output | Default server | Network policy |
 | --- | --- | --- | --- |
-| `development` | Internal APK for development devices | none | plain http anywhere |
+| `development` | Internal development client (APK) for development devices | none | plain http anywhere |
 | `preview` | Internal APK or ad-hoc IPA for testing a release build | `https://getchipin.app` | https, plus plain http on this device |
 | `production` | App Bundle and App Store IPA, `autoIncrement` | `https://getchipin.app` | https, plus plain http on this device |
 
@@ -658,6 +750,10 @@ Nothing carries a name, an email address, an amount, a note or a receipt.
 `src/api/mutator.ts` adds the origin and bearer token from the session store,
 renews a local-bypass session from an `Authorization` response header, and
 clears the session on a 401. Do not edit the generated files.
+
+CI regenerates this client in the `mobile-lint` job and fails when
+`mobile/src/generated` differs. Run `pnpm --filter mobile api:generate` after an
+API change and commit its output in the same pull request.
 
 ## Push notifications
 

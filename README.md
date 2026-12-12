@@ -70,7 +70,16 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 
 ## Getting started
 
-Prerequisites: Go 1.26, Node 22 with pnpm 10, and Docker with Compose.
+Prerequisites: Go 1.26, Node 22.13 or newer with pnpm 10.32.1, and Docker with Compose.
+[mise](https://mise.jdx.dev) installs the three tools at the versions `mise.toml` pins:
+
+```bash
+mise install
+```
+
+`mise install` does not put the tools on your PATH. Activate mise in your shell with
+`mise activate`, or prefix commands with `mise exec --`, as in `mise exec -- pnpm dev:phone`; see
+the [mise docs](https://mise.jdx.dev/getting-started.html).
 
 One command starts the whole stack with live reload:
 
@@ -78,12 +87,18 @@ One command starts the whole stack with live reload:
 pnpm dev:phone
 ```
 
-It installs the JavaScript dependencies, starts PostgreSQL and Redis, runs the migrations and the
-seed, starts the API on port 8080 and the web dev server on `0.0.0.0:5173`, and starts Metro on
-port 8081 with the phone's server address already filled in. Open <http://localhost:5173>, or scan
-the QR code that Metro prints with a phone that runs Expo Go. Ctrl-C stops it, and
+It checks the tools and stops when one is missing or does not match: Go older than `api/go.mod`,
+Node older than 22.13, pnpm not major 10. Then it installs the JavaScript dependencies, starts
+PostgreSQL and Redis, creates its own database if it is missing (`chipin` in the main checkout,
+`chipin_<worktree>` in a linked git worktree), and runs the migrations and the seed on it. Then it
+starts the API on port 8080 and the web dev server on `0.0.0.0:5173`, and starts Metro on port 8081
+with the phone's server address already filled in. Open <http://localhost:5173>, or scan the QR code
+that Metro prints with a phone that runs Expo Go. `pnpm dev:phone --android` builds and installs
+the development app on a connected Android device or emulator instead of opening Expo Go;
+`pnpm dev:phone --ios` does the same on an iOS simulator and needs macOS. Ctrl-C stops it, and
 `pnpm dev:phone:down` stops a run left in the background.
-[`mobile/README.md`](mobile/README.md#test-on-your-phone) has the phone steps and the second user.
+[`mobile/README.md`](mobile/README.md#test-on-your-phone) has the phone steps, the development
+builds and the second user.
 
 The steps below start the same stack by hand, one piece at a time.
 
