@@ -1,6 +1,7 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
-import { offsetDateISO, todayISO } from "@chipin/core/expense-editor"
+import { todayISO } from "@chipin/core/date"
+import { offsetDateISO } from "@chipin/core/expense-editor"
 import { formatMoney, fromMinor } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"

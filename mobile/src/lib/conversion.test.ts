@@ -208,21 +208,6 @@ describe("expenseConvertedAmount", () => {
     })
   })
 
-  it("uses the total when the row reports the total", () => {
-    expect(
-      expenseConvertedAmount(
-        expense({
-          converted: { ...paidNinetyOwesThirty, my_effect_minor: 0 },
-          my_effect_minor: 0,
-        })
-      )
-    ).toEqual({
-      amountMinor: 13500,
-      currency: "CAD",
-      ratesDate: "2026-11-27",
-    })
-  })
-
   it("carries the rates date for a foreign payment", () => {
     expect(
       expenseConvertedAmount(

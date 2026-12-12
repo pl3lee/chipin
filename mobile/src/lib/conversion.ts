@@ -1,3 +1,4 @@
+import type { ConvertedAmount } from "@chipin/core/conversion"
 import { formatMoney, normalizeCurrency } from "@chipin/core/money"
 import type {
   ConvertedExpense,
@@ -6,12 +7,6 @@ import type {
   MoneyBody,
 } from "@/generated/api/model"
 import { formatLongISODate } from "./date"
-
-export type ConvertedAmount = {
-  amountMinor: number
-  currency: string
-  ratesDate: string
-}
 
 export const formatRatesDate = (ratesDate: string): string =>
   formatLongISODate(ratesDate) ?? ratesDate

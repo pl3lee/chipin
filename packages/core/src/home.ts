@@ -1,13 +1,12 @@
+import { type ConvertedAmount, toConvertedAmount } from "./conversion"
+import { outstandingBalances } from "./friend"
 import type {
   ConvertedTotalBody,
   CurrencyTotalBody,
   FriendBalanceBody,
   Person,
   SuggestionBody,
-} from "@chipin/core/generated/model"
-
-import { type ConvertedAmount, toConvertedAmount } from "./conversion"
-import { outstandingBalances } from "./friend"
+} from "./generated/model"
 
 export type HomeFigure = {
   currency: string

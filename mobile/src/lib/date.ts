@@ -81,9 +81,6 @@ const localLongDateFormatter = byCurrentOffset(
     })
 )
 
-export const todayISO = (now: Date = new Date()): string =>
-  `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-
 export const dateToISO = (date: Date): string =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 

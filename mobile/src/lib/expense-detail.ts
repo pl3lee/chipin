@@ -1,19 +1,14 @@
+import {
+  isSplitMethod,
+  SPLIT_METHOD_SENTENCE,
+} from "@chipin/core/expense-editor"
 import { midSentenceName } from "@chipin/core/person"
 import type { ActivityBody, Expense, Item, Person } from "@/generated/api/model"
 import { formatLongISODate, formatShortDateTime } from "./date"
 import { pluralize } from "./plural"
 
-const SPLIT_METHOD_LABELS: Readonly<Record<string, string>> = {
-  adjustment: "by adjustment",
-  equal: "equally",
-  exact: "by exact amounts",
-  itemized: "by item",
-  percent: "by percent",
-  shares: "by shares",
-}
-
 export const splitMethodLabel = (method: string): string =>
-  SPLIT_METHOD_LABELS[method] ?? method
+  isSplitMethod(method) ? SPLIT_METHOD_SENTENCE[method] : method
 
 const REPEAT_LABELS: Readonly<Record<string, string>> = {
   biweekly: "every two weeks",

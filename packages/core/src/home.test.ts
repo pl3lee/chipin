@@ -1,11 +1,11 @@
+import { describe, expect, it } from "vitest"
 import type {
   CurrencyTotalBody,
   FriendBalanceBody,
   MoneyBody,
   Person,
   SuggestionBody,
-} from "@chipin/core/generated/model"
-import { describe, expect, it } from "vitest"
+} from "./generated/model"
 
 import {
   type HomeBalances,

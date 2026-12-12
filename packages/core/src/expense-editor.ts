@@ -1,4 +1,5 @@
 import { evaluateAmountExpression } from "./amount-expression"
+import { todayISO } from "./date"
 import type { Expense, Input, ItemInput } from "./generated/model"
 import { formatMoney, fromMinor, toMinor } from "./money"
 
@@ -69,6 +70,7 @@ export type EditorPayer = {
 }
 
 export type EditorItem = {
+  // The line's id on the saved expense; sending it back is what keeps a claim.
   id: string | null
   key: string
   name: string
@@ -78,7 +80,7 @@ export type EditorItem = {
 
 export type ExpenseEditorMode = "create" | "edit" | "duplicate"
 
-export type ExpenseEditorState<R> = {
+export type ExpenseEditorState<R = unknown> = {
   mode: ExpenseEditorMode
   expenseId: string | null
   duplicateOfId: string | null
@@ -111,14 +113,6 @@ export type EditorSeed = {
   personIds?: readonly string[]
   meId: string
   expenseId?: string
-  duplicateOfId?: string
-}
-
-export const todayISO = (now: Date = new Date()) => {
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, "0")
-  const day = String(now.getDate()).padStart(2, "0")
-  return `${year}-${month}-${day}`
 }
 
 export const offsetDateISO = (days: number, now: Date = new Date()) => {
@@ -160,12 +154,12 @@ export const createEditorState = <R>(
     date: seed.date,
     description: "",
     dirty: false,
-    duplicateOfId: seed.duplicateOfId ?? null,
+    duplicateOfId: null,
     expenseId: seed.expenseId ?? null,
     extras: "",
     groupId: seed.groupId ?? null,
     items: [],
-    mode: seed.expenseId ? "edit" : seed.duplicateOfId ? "duplicate" : "create",
+    mode: seed.expenseId ? "edit" : "create",
     multiplePayers: false,
     notes: "",
     participants: peopleIds.map(defaultParticipant),
@@ -321,17 +315,20 @@ export const initialState = <R>(
     return created
   }
 
-  const defaults = groupDefaultSplit(
-    members.map((member) => ({
-      personId: member.id,
-      weight: member.weight,
-    }))
-  )
-  return expenseEditorReducer(created, {
-    type: "setSplitMethod",
-    method: defaults.method,
-    weights: defaults.weights,
-  })
+  const defaults = groupDefaultSplit(members)
+  return {
+    ...expenseEditorReducer(created, {
+      type: "setSplitMethod",
+      method: defaults.method,
+      weights: defaults.weights,
+    }),
+    dirty: false,
+  }
+}
+
+export type GroupMemberRef = {
+  id: string
+  weight: number | null
 }
 
 export type ExpenseEditorAction<R> =
@@ -340,9 +337,8 @@ export type ExpenseEditorAction<R> =
   | {
       type: "setGroup"
       groupId: string | null
-      memberIds: readonly string[]
+      members: readonly GroupMemberRef[]
       currency?: string
-      weights?: Readonly<Record<string, string | null>>
     }
   | { type: "setDescription"; value: string }
   | { type: "setCategory"; categoryId: string | null }
@@ -434,8 +430,8 @@ export const splitValuePlaceholder = (method: SplitMethod) => {
   }
 }
 
-const prefillValues = <R>(
-  state: ExpenseEditorState<R>,
+const prefillValues = (
+  state: ExpenseEditorState,
   method: SplitMethod,
   weights?: Readonly<Record<string, string | null>>
 ): EditorParticipant[] => {
@@ -543,11 +539,7 @@ export const expenseEditorReducer = <R>(
     case "load":
       return action.state
     case "setGroup": {
-      const weights = action.weights
-      const hasWeights = Object.values(weights ?? {}).some(
-        (value) => value !== null && value !== undefined && value !== ""
-      )
-      const method: SplitMethod = hasWeights ? "shares" : "equal"
+      const { method, weights } = groupDefaultSplit(action.members)
       const next = reconcile(
         {
           ...state,
@@ -555,17 +547,15 @@ export const expenseEditorReducer = <R>(
           groupId: action.groupId,
           splitMethod: method,
         },
-        action.memberIds
+        action.members.map((member) => member.id)
       )
-      const cleared = hasWeights
-        ? {
-            ...next,
-            participants: next.participants.map((participant) => ({
-              ...participant,
-              value: "",
-            })),
-          }
-        : next
+      const cleared = {
+        ...next,
+        participants: next.participants.map((participant) => ({
+          ...participant,
+          value: "",
+        })),
+      }
       return markDirty({
         ...cleared,
         participants: prefillValues(cleared, method, weights),
@@ -588,9 +578,9 @@ export const expenseEditorReducer = <R>(
     case "setPeople": {
       const next = reconcile(state, action.personIds)
       return markDirty(
-        state.splitMethod === "equal" || state.splitMethod === "itemized"
-          ? next
-          : { ...next, participants: prefillValues(next, state.splitMethod) }
+        state.splitMethod === "shares" || state.splitMethod === "adjustment"
+          ? { ...next, participants: prefillValues(next, state.splitMethod) }
+          : next
       )
     }
     case "removePerson":
@@ -798,10 +788,10 @@ const parseMinor = (value: string, currency: string): number | null => {
   }
 }
 
-const parsePayerMinor = <R>(state: ExpenseEditorState<R>, value: string) =>
+const parsePayerMinor = (state: ExpenseEditorState, value: string) =>
   parseMinor(value, state.currency) ?? 0
 
-export const itemTotalMinor = <R>(state: ExpenseEditorState<R>): number => {
+export const itemTotalMinor = (state: ExpenseEditorState): number => {
   const items = state.items.reduce(
     (sum, item) => sum + (parseMinor(item.amount, state.currency) ?? 0),
     0
@@ -810,9 +800,7 @@ export const itemTotalMinor = <R>(state: ExpenseEditorState<R>): number => {
   return items + extras
 }
 
-export const editorTotalMinor = <R>(
-  state: ExpenseEditorState<R>
-): number | null => {
+export const editorTotalMinor = (state: ExpenseEditorState): number | null => {
   if (state.splitMethod === "itemized") {
     return itemTotalMinor(state)
   }
@@ -821,15 +809,13 @@ export const editorTotalMinor = <R>(
   return result.ok ? result.amountMinor : null
 }
 
-export const paidMinor = <R>(state: ExpenseEditorState<R>): number =>
+export const paidMinor = (state: ExpenseEditorState): number =>
   state.payers.reduce(
     (sum, payer) => sum + parsePayerMinor(state, payer.amount),
     0
   )
 
-export const payerRemainingMinor = <R>(
-  state: ExpenseEditorState<R>
-): number => {
+export const payerRemainingMinor = (state: ExpenseEditorState): number => {
   const total = editorTotalMinor(state)
   if (total === null) {
     return 0
@@ -844,11 +830,11 @@ export type RemainingToAssign =
   | { kind: "shares"; totalShares: number }
   | { kind: "settled" }
 
-const participantValues = <R>(state: ExpenseEditorState<R>) =>
+const participantValues = (state: ExpenseEditorState) =>
   state.participants.filter((participant) => participant.included)
 
-export const remainingToAssign = <R>(
-  state: ExpenseEditorState<R>
+export const remainingToAssign = (
+  state: ExpenseEditorState
 ): RemainingToAssign => {
   const included = participantValues(state)
 
@@ -903,7 +889,7 @@ export const formatPercentBasis = (basis: number) => {
     .replace(/0+$/, "")
   return fraction === "" ? String(whole) : `${whole}.${fraction}`
 }
-export const buildExpenseInput = <R>(state: ExpenseEditorState<R>): Input => {
+export const buildExpenseInput = (state: ExpenseEditorState): Input => {
   const total = editorTotalMinor(state) ?? 0
   const included = participantValues(state)
 
@@ -979,7 +965,7 @@ export const nextExpenseState = <R>(
   options: {
     meId: string
     date: string
-    weights?: Readonly<Record<string, string | null>>
+    members?: readonly GroupMemberRef[]
   }
 ): ExpenseEditorState<R> => {
   const base = createEditorState<R>({
@@ -1002,7 +988,9 @@ export const nextExpenseState = <R>(
     {
       type: "setSplitMethod",
       method: state.splitMethod,
-      weights: options.weights,
+      weights: options.members
+        ? groupDefaultSplit(options.members).weights
+        : undefined,
     }
   )
   return {
@@ -1023,7 +1011,7 @@ export const liveMembers = <T extends { isDeleted: boolean }>(
 ): T[] => members.filter((member) => !member.isDeleted)
 
 export const groupDefaultSplit = (
-  members: readonly { personId: string; weight: number | null }[]
+  members: readonly GroupMemberRef[]
 ): { method: SplitMethod; weights: Record<string, string | null> } => {
   const weights: Record<string, string | null> = {}
   let hasWeight = false
@@ -1032,7 +1020,7 @@ export const groupDefaultSplit = (
       member.weight === null || member.weight <= 0
         ? null
         : String(member.weight)
-    weights[member.personId] = weight
+    weights[member.id] = weight
     if (weight !== null) {
       hasWeight = true
     }
@@ -1041,13 +1029,13 @@ export const groupDefaultSplit = (
   return { method: hasWeight ? "shares" : "equal", weights }
 }
 
-const namedItems = <R>(state: ExpenseEditorState<R>) =>
+const namedItems = (state: ExpenseEditorState) =>
   state.items.filter(
     (item) => item.name.trim() !== "" || item.amount.trim() !== ""
   )
 
-export const unclaimedLinesError = <R>(
-  state: ExpenseEditorState<R>
+export const unclaimedLinesError = (
+  state: ExpenseEditorState
 ): string | null => {
   if (state.splitMethod !== "itemized") {
     return null
@@ -1067,18 +1055,16 @@ export const unclaimedLinesError = <R>(
   return null
 }
 
-export const canCollectItemClaims = <R>(
-  state: ExpenseEditorState<R>
-): boolean =>
+export const canCollectItemClaims = (state: ExpenseEditorState): boolean =>
   state.groupId !== null &&
   state.splitMethod === "itemized" &&
   state.repeat === "none"
 
-export const hasUnclaimedLines = <R>(state: ExpenseEditorState<R>): boolean =>
+export const hasUnclaimedLines = (state: ExpenseEditorState): boolean =>
   state.splitMethod === "itemized" &&
   namedItems(state).some((item) => item.personIds.length === 0)
 
-export const payerIds = <R>(state: ExpenseEditorState<R>): string[] => {
+export const payerIds = (state: ExpenseEditorState): string[] => {
   if (!state.multiplePayers) {
     return state.payers.slice(0, 1).map((payer) => payer.personId)
   }
@@ -1103,54 +1089,76 @@ export type FieldError = {
   message: string
 }
 
-/** The checks the editor can make without the server; the API still validates the split. */
-export const validateExpenseEditor = <R>(
-  state: ExpenseEditorState<R>
+const descriptionError = (state: ExpenseEditorState): FieldError | null =>
+  state.description.trim() === ""
+    ? { field: "description", message: "Add a description." }
+    : null
+
+const peopleError = (state: ExpenseEditorState): FieldError | null =>
+  state.peopleIds.length === 0
+    ? { field: "with", message: "Add at least one person." }
+    : null
+
+const amountError = (
+  state: ExpenseEditorState,
+  total: number | null
 ): FieldError | null => {
-  if (state.description.trim() === "") {
-    return { field: "description", message: "Add a description." }
+  if (total !== null) {
+    return null
   }
-  if (state.peopleIds.length === 0) {
-    return { field: "with", message: "Add at least one person." }
+  const result = evaluateAmountExpression(state.amount, state.currency)
+  return {
+    field: "amount",
+    message: result.ok ? "Enter an amount." : result.error.message,
   }
-
-  const total = editorTotalMinor(state)
-  if (total === null) {
-    const result = evaluateAmountExpression(state.amount, state.currency)
-    return {
-      field: "amount",
-      message: result.ok ? "Enter an amount." : result.error.message,
-    }
-  }
-
-  const remaining = payerRemainingMinor(state)
-  if (state.multiplePayers && remaining !== 0) {
-    return {
-      field: "payer",
-      message: `Payers paid ${formatMoney(paidMinor(state), state.currency)}, total is ${formatMoney(total, state.currency)}.`,
-    }
-  }
-
-  if (state.splitMethod === "itemized" && state.items.length === 0) {
-    return { field: "split", message: "Add at least one item." }
-  }
-
-  const unclaimed = unclaimedLinesError(state)
-  if (unclaimed !== null) {
-    return { field: "split", message: unclaimed }
-  }
-
-  return null
 }
 
-export const canPreview = <R>(state: ExpenseEditorState<R>): boolean =>
-  state.description.trim() !== "" &&
-  state.peopleIds.length > 0 &&
-  editorTotalMinor(state) !== null &&
-  !(state.splitMethod === "itemized" && state.items.length === 0)
+const payerError = (
+  state: ExpenseEditorState,
+  total: number | null
+): FieldError | null => {
+  if (
+    total === null ||
+    !state.multiplePayers ||
+    payerRemainingMinor(state) === 0
+  ) {
+    return null
+  }
+  return {
+    field: "payer",
+    message: `Payers paid ${formatMoney(paidMinor(state), state.currency)}, total is ${formatMoney(total, state.currency)}.`,
+  }
+}
 
-export const payerNames = <R>(
-  state: ExpenseEditorState<R>,
+const itemizedEmptyError = (state: ExpenseEditorState): FieldError | null =>
+  state.splitMethod === "itemized" && state.items.length === 0
+    ? { field: "split", message: "Add at least one item." }
+    : null
+
+/** The checks the editor can make without the server; the API still validates the split. */
+export const validateExpenseEditor = (
+  state: ExpenseEditorState
+): FieldError | null => {
+  const total = editorTotalMinor(state)
+  const unclaimed = unclaimedLinesError(state)
+  return (
+    descriptionError(state) ??
+    peopleError(state) ??
+    amountError(state, total) ??
+    payerError(state, total) ??
+    itemizedEmptyError(state) ??
+    (unclaimed === null ? null : { field: "split", message: unclaimed })
+  )
+}
+
+export const canPreview = (state: ExpenseEditorState): boolean =>
+  descriptionError(state) === null &&
+  peopleError(state) === null &&
+  amountError(state, editorTotalMinor(state)) === null &&
+  itemizedEmptyError(state) === null
+
+export const payerNames = (
+  state: ExpenseEditorState,
   meId: string,
   nameFor: (personId: string) => string
 ): string[] => {

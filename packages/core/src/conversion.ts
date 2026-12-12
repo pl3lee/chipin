@@ -1,4 +1,4 @@
-import type { ConvertedBalancesBody } from "@chipin/core/generated/model"
+import type { ConvertedBalancesBody } from "./generated/model"
 
 export type ConvertedAmount = {
   amountMinor: number

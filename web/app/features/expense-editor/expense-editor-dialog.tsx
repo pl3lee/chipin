@@ -1,11 +1,11 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
+import { todayISO } from "@chipin/core/date"
 import {
   buildExpenseInput,
   canPreview,
   type ExpenseEditorState,
   expenseEditorReducer,
   type FieldError,
-  groupDefaultSplit,
   initialState,
   itemTotalMinor,
   liveMembers,
@@ -14,7 +14,6 @@ import {
   REPEAT_LABELS,
   REPEAT_OPTIONS,
   type RepeatOption,
-  todayISO,
 } from "@chipin/core/expense-editor"
 import { fromMinor } from "@chipin/core/money"
 import {
@@ -419,14 +418,7 @@ function ExpenseEditorForm({
     onClose,
     state,
     today,
-    weights: activeGroup
-      ? groupDefaultSplit(
-          activeGroup.members.map((member) => ({
-            personId: member.id,
-            weight: member.weight,
-          }))
-        ).weights
-      : undefined,
+    members: activeGroup ? liveMembers(activeGroup.members) : undefined,
   })
 
   const errorFor = (field: FieldError["field"]) =>
@@ -460,15 +452,16 @@ function ExpenseEditorForm({
             onAddPerson={addPerson}
             onChange={(personIds, groupId) => {
               if (groupId !== state.groupId) {
+                const group = groupId
+                  ? directoryQuery.groups.find((group) => group.id === groupId)
+                  : undefined
                 dispatch({
                   type: "setGroup",
-                  currency: groupId
-                    ? directoryQuery.groups.find(
-                        (group) => group.id === groupId
-                      )?.currency
-                    : undefined,
+                  currency: group?.currency,
                   groupId,
-                  memberIds: personIds,
+                  members: group
+                    ? liveMembers(group.members)
+                    : personIds.map((id) => ({ id, weight: null })),
                 })
               } else {
                 dispatch({ type: "setPeople", personIds })
@@ -476,19 +469,11 @@ function ExpenseEditorForm({
             }}
             onQueryChange={setWithQuery}
             onSelectGroup={(group) => {
-              const members = liveMembers(group.members)
-              const defaults = groupDefaultSplit(
-                members.map((member) => ({
-                  personId: member.id,
-                  weight: member.weight,
-                }))
-              )
               dispatch({
                 type: "setGroup",
                 currency: group.currency,
                 groupId: group.id,
-                memberIds: members.map((member) => member.id),
-                weights: defaults.weights,
+                members: liveMembers(group.members),
               })
               setWithQuery("")
             }}

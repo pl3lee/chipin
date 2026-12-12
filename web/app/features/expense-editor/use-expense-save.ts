@@ -28,7 +28,7 @@ export type UseExpenseSaveOptions = {
   onClose: () => void
   state: ExpenseEditorState<File>
   today: string
-  weights?: Readonly<Record<string, string | null>>
+  members?: readonly { id: string; weight: number | null }[]
 }
 
 export type UseExpenseSaveResult = {
@@ -44,7 +44,7 @@ export function useExpenseSave({
   onClose,
   state,
   today,
-  weights,
+  members,
 }: UseExpenseSaveOptions): UseExpenseSaveResult {
   const queryClient = useQueryClient()
   const createExpense = usePostV1Expenses()
@@ -109,7 +109,7 @@ export function useExpenseSave({
       if (mode === "another") {
         dispatch({
           type: "load",
-          state: nextExpenseState(state, { date: today, meId, weights }),
+          state: nextExpenseState(state, { date: today, meId, members }),
         })
         setSaveError(null)
         onAddAnother()

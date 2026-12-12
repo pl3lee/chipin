@@ -1,6 +1,6 @@
+import { todayISO } from "@chipin/core/date"
 import { parseAmount } from "@chipin/core/money"
 import type { PaymentBody, Person } from "@/generated/api/model"
-import { todayISO } from "./date"
 
 export type SuggestionPhrase = {
   afterName: string

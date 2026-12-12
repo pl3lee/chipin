@@ -1,4 +1,4 @@
-import { todayISO } from "@chipin/core/expense-editor"
+import { todayISO } from "@chipin/core/date"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Loader2 } from "lucide-react"

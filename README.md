@@ -63,13 +63,13 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 | `api/migrations` | goose migrations; `00001_init.sql` is the schema |
 | `api/openapi` | Generated OpenAPI JSON and YAML used by the web client |
 | `web/app` | React Router routes, features and UI components |
-| `packages/core` | Shared plain-TypeScript domain rules (`@chipin/core`): money, amount expressions, rate hints and currency options, with no React or platform code |
+| `packages/core` | Shared plain-TypeScript domain rules (`@chipin/core`): money, amount expressions, rate hints, currencies, the expense editor, activity sentences, home figures, friend balances, person names, the default split and the generated API types, with no React or platform code |
 | `mobile/src` | Expo Router screens, session and server-URL handling, generated API client |
 | `deploy` | Self-hosting Compose project, Caddy and environment templates |
 | `docs` | Product and UX specification |
 | `e2e` | End-to-end harness: one script that starts the API, the web build, PostgreSQL, Redis and a fake FX server |
 
-`packages/core` (`@chipin/core`) holds the domain rules both clients share — money formatting and parsing, amount expressions, rate hints and the currency list — as plain TypeScript with no React, DOM or React Native code and no build step; web and mobile import its TypeScript source directly. It also holds the generated API schema types in `src/generated/model`, regenerated with `pnpm --filter @chipin/core api:generate`, so core modules can use API shapes without any client or app code.
+`packages/core` (`@chipin/core`) holds the domain rules both clients share — money formatting and parsing, amount expressions, rate hints, the currency list, the expense editor, activity sentences, home figures, friend balances, person names and the default split — as plain TypeScript with no React, DOM or React Native code and no build step; web and mobile import its TypeScript source directly. It also holds the generated API schema types in `src/generated/model`, regenerated with `pnpm --filter @chipin/core api:generate`, so core modules can use API shapes without any client or app code.
 
 ## Getting started
 

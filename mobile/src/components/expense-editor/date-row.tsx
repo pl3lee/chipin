@@ -1,3 +1,4 @@
+import { todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
@@ -6,7 +7,7 @@ import { useState } from "react"
 import { Platform, Pressable, View } from "react-native"
 import { Chip } from "@/components/chip"
 import { AppText } from "@/components/text"
-import { formatDayLabel, parseISODate, todayISO } from "@/lib/date"
+import { formatDayLabel, parseISODate } from "@/lib/date"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 

@@ -287,6 +287,7 @@ export const activityEffect = (
     return null
   }
 
+  // A conversion moves balances instead of spending, so it has no effect to report.
   if (
     activity.kind === "expense_deleted" ||
     activity.kind === "item_claimed" ||
@@ -296,7 +297,7 @@ export const activityEffect = (
     return null
   }
 
-  const currency = activity.payload.currency ?? defaultCurrency
+  const currency = activity.payload.currency || defaultCurrency
   const isPayment = activity.kind.startsWith("payment")
   const positive = activity.my_effect_minor > 0
 

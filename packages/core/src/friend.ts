@@ -1,9 +1,5 @@
-import type {
-  FriendBalanceResponseBody,
-  MoneyBody,
-} from "@chipin/core/generated/model"
-
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
+import type { FriendBalanceResponseBody, MoneyBody } from "./generated/model"
 
 export type FriendBalanceLine = {
   balances: MoneyBody[]

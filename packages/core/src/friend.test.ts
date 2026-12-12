@@ -1,12 +1,11 @@
-import type { FriendBalanceResponseBody } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
-
 import {
   friendBalanceClaims,
   friendBalanceLines,
   friendShortName,
   outstandingBalances,
 } from "./friend"
+import type { FriendBalanceResponseBody } from "./generated/model"
 
 const person = {
   avatar_url: "",

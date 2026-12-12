@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { Expense, Person } from "./generated/model"
-import {
-  displayName,
-  expensePeople,
-  midSentenceName,
-  toEditorPerson,
-} from "./person"
+import { displayName, expensePeople, midSentenceName } from "./person"
 
 const meId = "01a21730-18ca-7bbb-8b16-a1190458f744"
 
@@ -49,18 +44,6 @@ const person = (id: string, name: string): Person => ({
 
 const me = person("p-me", "Billy Lee")
 const alex = person("p-alex", "Alex Chen")
-
-describe("toEditorPerson", () => {
-  it("maps the API person onto the editor shape", () => {
-    expect(toEditorPerson({ ...alex, is_placeholder: true })).toEqual({
-      email: null,
-      id: "p-alex",
-      isDeleted: false,
-      isPlaceholder: true,
-      name: "Alex Chen",
-    })
-  })
-})
 
 const expense = (overrides: Partial<Expense> = {}): Expense => ({
   category: "dining",

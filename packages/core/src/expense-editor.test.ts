@@ -17,7 +17,6 @@ import {
   remainingToAssign,
   splitValuePlaceholder,
   stateFromExpense,
-  todayISO,
   unclaimedLinesError,
   validateExpenseEditor,
 } from "./expense-editor"
@@ -92,18 +91,6 @@ describe("createEditorState", () => {
     expect(
       state.participants.every((participant) => participant.included)
     ).toBe(true)
-  })
-
-  it("marks the mode for a duplicate seed", () => {
-    const state = createEditorState({
-      currency: "EUR",
-      date: "2026-11-21",
-      duplicateOfId: "e-9",
-      meId: me.id,
-    })
-
-    expect(state.mode).toBe("duplicate")
-    expect(state.duplicateOfId).toBe("e-9")
   })
 })
 
@@ -584,18 +571,44 @@ describe("participants", () => {
   it("replaces kept shares with the newly selected group's weights", () => {
     const first = expenseEditorReducer(stateFor(), {
       groupId: "g-1",
-      memberIds: [me.id, sam.id],
+      members: [
+        { id: me.id, weight: 2 },
+        { id: sam.id, weight: 1 },
+      ],
       type: "setGroup",
-      weights: { [me.id]: "2", [sam.id]: "1" },
     })
     const second = expenseEditorReducer(first, {
       groupId: "g-2",
-      memberIds: [me.id, sam.id],
+      members: [
+        { id: me.id, weight: 1 },
+        { id: sam.id, weight: 3 },
+      ],
       type: "setGroup",
-      weights: { [me.id]: "1", [sam.id]: "3" },
     })
 
     expect(second.participants.map((p) => p.value)).toEqual(["1", "3"])
+  })
+
+  it("clears kept values when the new group has no weights", () => {
+    const first = expenseEditorReducer(stateFor(), {
+      groupId: "g-1",
+      members: [
+        { id: me.id, weight: 2 },
+        { id: sam.id, weight: 1 },
+      ],
+      type: "setGroup",
+    })
+    const second = expenseEditorReducer(first, {
+      groupId: "g-2",
+      members: [
+        { id: me.id, weight: null },
+        { id: sam.id, weight: null },
+      ],
+      type: "setGroup",
+    })
+
+    expect(second.splitMethod).toBe("equal")
+    expect(second.participants.map((p) => p.value)).toEqual(["", ""])
   })
 
   it("gives a person added to a shares split one share", () => {
@@ -609,6 +622,53 @@ describe("participants", () => {
     })
 
     expect(next.participants.map((p) => p.value)).toEqual(["1", "1", "1"])
+  })
+
+  it("gives a person added to an adjustment split 0.00", () => {
+    const adjustment = expenseEditorReducer(stateFor(), {
+      method: "adjustment",
+      type: "setSplitMethod",
+    })
+    const next = expenseEditorReducer(adjustment, {
+      personIds: [me.id, sam.id, "p-ann"],
+      type: "setPeople",
+    })
+
+    expect(next.participants.map((p) => p.value)).toEqual([
+      "0.00",
+      "0.00",
+      "0.00",
+    ])
+  })
+
+  it("leaves a person added to an exact split empty", () => {
+    const exact = expenseEditorReducer(
+      { ...stateFor(), amount: "90", description: "Dinner" },
+      { method: "exact", type: "setSplitMethod" }
+    )
+    const next = expenseEditorReducer(exact, {
+      personIds: [me.id, sam.id, "p-ann"],
+      type: "setPeople",
+    })
+
+    expect(next.participants.map((p) => p.value)).toEqual([
+      "45.00",
+      "45.00",
+      "",
+    ])
+  })
+
+  it("leaves a person added to a percent split empty", () => {
+    const percent = expenseEditorReducer(stateFor(), {
+      method: "percent",
+      type: "setSplitMethod",
+    })
+    const next = expenseEditorReducer(percent, {
+      personIds: [me.id, sam.id, "p-ann"],
+      type: "setPeople",
+    })
+
+    expect(next.participants.map((p) => p.value)).toEqual(["50", "50", ""])
   })
 })
 
@@ -668,8 +728,8 @@ describe("groupDefaultSplit", () => {
   it("uses equal when no member has a weight", () => {
     expect(
       groupDefaultSplit([
-        { personId: me.id, weight: null },
-        { personId: sam.id, weight: 0 },
+        { id: me.id, weight: null },
+        { id: sam.id, weight: 0 },
       ])
     ).toEqual({
       method: "equal",
@@ -680,8 +740,8 @@ describe("groupDefaultSplit", () => {
   it("uses shares when the group set weights", () => {
     expect(
       groupDefaultSplit([
-        { personId: me.id, weight: 2 },
-        { personId: sam.id, weight: 1 },
+        { id: me.id, weight: 2 },
+        { id: sam.id, weight: 1 },
       ])
     ).toEqual({
       method: "shares",
@@ -740,7 +800,10 @@ describe("nextExpenseState", () => {
       {
         date: "2026-11-20",
         meId: me.id,
-        weights: { [me.id]: "2", [sam.id]: "1" },
+        members: [
+          { id: me.id, weight: 2 },
+          { id: sam.id, weight: 1 },
+        ],
       }
     )
 
@@ -749,9 +812,7 @@ describe("nextExpenseState", () => {
 })
 
 describe("unclaimedLinesError", () => {
-  const stateWithOpenLine = (
-    patch: Partial<ExpenseEditorState<string>> = {}
-  ) => {
+  const stateWithOpenLine = (patch: Partial<ExpenseEditorState> = {}) => {
     let state = expenseEditorReducer(
       { ...stateFor(), amount: "0", description: "Dinner" },
       { type: "setSplitMethod", method: "itemized" }
@@ -812,6 +873,7 @@ describe("unclaimedLinesError", () => {
 
     expect(unclaimedLinesError(blank)).toBeNull()
     expect(hasUnclaimedLines(blank)).toBe(false)
+    expect(validateExpenseEditor(blank)).toBeNull()
   })
 
   it("says nothing when the split is not itemized", () => {
@@ -826,10 +888,6 @@ describe("unclaimedLinesError", () => {
 })
 
 describe("helpers", () => {
-  it("formats today as a date input value", () => {
-    expect(todayISO(new Date(2026, 10, 20, 9, 5))).toBe("2026-11-20")
-  })
-
   it("leaves a deleted person out of a new expense", () => {
     expect(
       liveMembers([
@@ -924,6 +982,7 @@ describe("initialState", () => {
     })
 
     expect(state?.mode).toBe("create")
+    expect(state?.dirty).toBe(false)
     expect(state?.currency).toBe("EUR")
     expect(state?.peopleIds).toEqual([me.id, sam.id])
     expect(state?.splitMethod).toBe("shares")

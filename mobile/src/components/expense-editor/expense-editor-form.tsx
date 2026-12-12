@@ -1,4 +1,5 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
+import { todayISO } from "@chipin/core/date"
 import {
   buildExpenseInput,
   canPreview,
@@ -6,7 +7,6 @@ import {
   type ExpenseEditorState,
   expenseEditorReducer,
   type FieldError,
-  groupDefaultSplit,
   itemTotalMinor,
   liveMembers,
   nextExpenseState,
@@ -54,7 +54,6 @@ import {
 import type { PreviewShareBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { guessCategory } from "@/lib/category-guess"
-import { todayISO } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -396,14 +395,7 @@ export function ExpenseEditorForm({
           state: nextExpenseState(state, {
             date: today,
             meId: me.id,
-            weights: activeGroup
-              ? groupDefaultSplit(
-                  activeGroup.members.map((member) => ({
-                    personId: member.id,
-                    weight: member.weight,
-                  }))
-                ).weights
-              : undefined,
+            members: activeGroup ? liveMembers(activeGroup.members) : undefined,
           }),
         })
         setSaveError(null)
@@ -470,14 +462,17 @@ export function ExpenseEditorForm({
               onAddPerson={(name) => void addPerson(name)}
               onChange={(personIds, groupId) => {
                 if (groupId !== state.groupId) {
+                  const group = groupId
+                    ? directoryQuery.groups.find(
+                        (group) => group.id === groupId
+                      )
+                    : undefined
                   dispatch({
-                    currency: groupId
-                      ? directoryQuery.groups.find(
-                          (group) => group.id === groupId
-                        )?.currency
-                      : undefined,
+                    currency: group?.currency,
                     groupId,
-                    memberIds: personIds,
+                    members: group
+                      ? liveMembers(group.members)
+                      : personIds.map((id) => ({ id, weight: null })),
                     type: "setGroup",
                   })
                 } else {
@@ -486,19 +481,11 @@ export function ExpenseEditorForm({
               }}
               onQueryChange={setWithQuery}
               onSelectGroup={(group) => {
-                const members = liveMembers(group.members)
-                const defaults = groupDefaultSplit(
-                  members.map((member) => ({
-                    personId: member.id,
-                    weight: member.weight,
-                  }))
-                )
                 dispatch({
                   currency: group.currency,
                   groupId: group.id,
-                  memberIds: members.map((member) => member.id),
+                  members: liveMembers(group.members),
                   type: "setGroup",
-                  weights: defaults.weights,
                 })
                 setWithQuery("")
               }}

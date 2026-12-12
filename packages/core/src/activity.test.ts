@@ -76,6 +76,20 @@ describe("describeActivity", () => {
     ).toBe("Sam Rivera updated Groceries in Lisbon trip (total, date)")
   })
 
+  it("leaves the fields out of an edit with none changed", () => {
+    expect(
+      sentence(
+        activity("expense_updated", {
+          ...trip,
+          payload: {
+            changed_fields: [],
+            expense_description: "Groceries",
+          },
+        })
+      )
+    ).toBe("Sam Rivera updated Groceries in Lisbon trip")
+  })
+
   it("covers deleted and restored expenses", () => {
     const payload = { expense_description: "Groceries" }
     expect(sentence(activity("expense_deleted", { ...trip, payload }))).toBe(
@@ -186,6 +200,17 @@ describe("describeActivity", () => {
     ).toBe("Sam Rivera recorded a payment in Lisbon trip")
   })
 
+  it("names the group when a payment update has no amount", () => {
+    expect(
+      sentence(
+        activity("payment_updated", {
+          ...trip,
+          payload: { currency: "USD" },
+        })
+      )
+    ).toBe("Sam Rivera updated a payment in Lisbon trip")
+  })
+
   it("covers group creation and edits", () => {
     expect(sentence(activity("group_created", trip))).toBe(
       "Sam Rivera created Lisbon trip"
@@ -269,6 +294,17 @@ describe("describeActivity", () => {
         })
       )
     ).toBe("Sam Rivera unclaimed Pasta for Grandma on Dinner at Lupa")
+  })
+
+  it("calls a claim with no item name a line", () => {
+    expect(
+      sentence(
+        activity("item_claimed", {
+          ...trip,
+          payload: { expense_description: "Dinner at Lupa" },
+        })
+      )
+    ).toBe("Sam Rivera claimed a line on Dinner at Lupa")
   })
 
   it("emphasises the person and the line of a claim", () => {
@@ -469,6 +505,18 @@ describe("activityEffect", () => {
       )
     ).toMatchObject({ currency: "EUR" })
     expect(activityEffect(activity("group_created"), "USD")).toBeNull()
+  })
+
+  it("treats an empty payload currency as missing", () => {
+    expect(
+      activityEffect(
+        activity("expense_created", {
+          my_effect_minor: -500,
+          payload: { currency: "" },
+        }),
+        "USD"
+      )
+    ).toMatchObject({ currency: "USD" })
   })
 })
 
