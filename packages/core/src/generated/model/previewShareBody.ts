@@ -6,6 +6,6 @@
  */
 
 export interface PreviewShareBody {
-  owed_minor: number
-  person_id: string
+  owed_minor: number;
+  person_id: string;
 }

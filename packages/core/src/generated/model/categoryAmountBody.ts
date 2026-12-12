@@ -6,6 +6,6 @@
  */
 
 export interface CategoryAmountBody {
-  amount_minor: number
-  category: string
+  amount_minor: number;
+  category: string;
 }

@@ -6,7 +6,7 @@
  */
 
 export interface MonthAmountBody {
-  month: string
-  my_share_minor: number
-  paid_minor: number
+  month: string;
+  my_share_minor: number;
+  paid_minor: number;
 }

@@ -7,6 +7,6 @@
 
 export interface ImportResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  imported_count: number
+  readonly $schema?: string;
+  imported_count: number;
 }

@@ -6,5 +6,5 @@
  */
 
 export type GetV1PeopleParams = {
-  q?: string
-}
+  q?: string;
+};

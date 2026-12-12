@@ -4,13 +4,13 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { Person } from "./person"
+import type { Person } from './person';
 
 export interface CommentBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  author: Person
-  body: string
-  created_at: string
-  id: string
+  readonly $schema?: string;
+  author: Person;
+  body: string;
+  created_at: string;
+  id: string;
 }

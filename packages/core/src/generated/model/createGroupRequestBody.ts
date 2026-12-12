@@ -4,14 +4,14 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { MemberRequestBody } from "./memberRequestBody"
+import type { MemberRequestBody } from './memberRequestBody';
 
 export interface CreateGroupRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  default_currency: string
-  kind?: string
+  readonly $schema?: string;
+  default_currency: string;
+  kind?: string;
   /** @nullable */
-  members?: MemberRequestBody[] | null
-  name: string
+  members?: MemberRequestBody[] | null;
+  name: string;
 }

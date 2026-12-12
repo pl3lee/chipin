@@ -7,7 +7,7 @@
 
 export interface FinishSignInMethodConnectRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** The one-time code a finished connect returned with. */
-  code: string
+  code: string;
 }

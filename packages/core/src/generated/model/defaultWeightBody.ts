@@ -6,6 +6,6 @@
  */
 
 export interface DefaultWeightBody {
-  person_id: string
-  weight: number
+  person_id: string;
+  weight: number;
 }

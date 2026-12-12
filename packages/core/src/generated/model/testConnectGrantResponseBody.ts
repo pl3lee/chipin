@@ -6,5 +6,5 @@
  */
 
 export interface TestConnectGrantResponseBody {
-  code: string
+  code: string;
 }

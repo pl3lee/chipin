@@ -4,14 +4,14 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { OAuthClientBody } from "./oAuthClientBody"
+import type { OAuthClientBody } from './oAuthClientBody';
 
 export interface ConnectionResponseBody {
-  client: OAuthClientBody
-  created_at: string
-  id: string
+  client: OAuthClientBody;
+  created_at: string;
+  id: string;
   /** @nullable */
-  last_used_at: string | null
+  last_used_at: string | null;
   /** @nullable */
-  scopes: string[] | null
+  scopes: string[] | null;
 }

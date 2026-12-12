@@ -6,7 +6,7 @@
  */
 
 export type GetV1ActivityParams = {
-  group_id?: string
-  cursor?: string
-  limit?: string
-}
+  group_id?: string;
+  cursor?: string;
+  limit?: string;
+};

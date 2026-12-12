@@ -5,10 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type ServerInfoBodySignupMode =
-  (typeof ServerInfoBodySignupMode)[keyof typeof ServerInfoBodySignupMode]
+export type ServerInfoBodySignupMode = typeof ServerInfoBodySignupMode[keyof typeof ServerInfoBodySignupMode];
+
 
 export const ServerInfoBodySignupMode = {
-  open: "open",
-  invited: "invited",
-} as const
+  open: 'open',
+  invited: 'invited',
+} as const;

@@ -6,9 +6,9 @@
  */
 
 export interface CategoryBody {
-  icon: string
-  id: string
-  label: string
-  section: string
-  section_label: string
+  icon: string;
+  id: string;
+  label: string;
+  section: string;
+  section_label: string;
 }

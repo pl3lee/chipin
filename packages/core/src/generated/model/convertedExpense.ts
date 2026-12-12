@@ -6,9 +6,9 @@
  */
 
 export interface ConvertedExpense {
-  currency: string
-  my_effect_minor: number
-  my_share_minor: number
-  rates_date: string
-  total_minor: number
+  currency: string;
+  my_effect_minor: number;
+  my_share_minor: number;
+  rates_date: string;
+  total_minor: number;
 }

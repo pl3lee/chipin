@@ -6,7 +6,7 @@
  */
 
 export interface SuggestedMappingBody {
-  column: string
+  column: string;
   /** @nullable */
-  person_id: string | null
+  person_id: string | null;
 }

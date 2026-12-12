@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { Expense } from "./expense"
+import type { Expense } from './expense';
 
 export interface ScheduleBody {
-  frequency: string
-  id: string
-  next_date: string
-  template: Expense
+  frequency: string;
+  id: string;
+  next_date: string;
+  template: Expense;
 }

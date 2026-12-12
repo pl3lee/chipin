@@ -4,21 +4,21 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { ActivityPayloadBody } from "./activityPayloadBody"
-import type { Person } from "./person"
+import type { ActivityPayloadBody } from './activityPayloadBody';
+import type { Person } from './person';
 
 export interface ActivityBody {
-  actor: Person
-  created_at: string
+  actor: Person;
+  created_at: string;
   /** @nullable */
-  expense_id: string | null
+  expense_id: string | null;
   /** @nullable */
-  group_id: string | null
-  group_name: string
-  id: string
-  kind: string
-  my_effect_minor: number
-  payload: ActivityPayloadBody
-  read: boolean
-  via_agent: boolean
+  group_id: string | null;
+  group_name: string;
+  id: string;
+  kind: string;
+  my_effect_minor: number;
+  payload: ActivityPayloadBody;
+  read: boolean;
+  via_agent: boolean;
 }

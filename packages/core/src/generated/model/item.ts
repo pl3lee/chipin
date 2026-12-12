@@ -6,9 +6,9 @@
  */
 
 export interface Item {
-  amount_minor: number
-  id: string
-  name: string
+  amount_minor: number;
+  id: string;
+  name: string;
   /** @nullable */
-  person_ids: string[] | null
+  person_ids: string[] | null;
 }

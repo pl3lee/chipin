@@ -6,8 +6,8 @@
  */
 
 export interface InviteGroupBody {
-  id: string
-  kind: string
-  member_count: number
-  name: string
+  id: string;
+  kind: string;
+  member_count: number;
+  name: string;
 }

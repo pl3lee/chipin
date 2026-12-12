@@ -4,18 +4,18 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { SignInMethodBodyProvider } from "./signInMethodBodyProvider"
+import type { SignInMethodBodyProvider } from './signInMethodBodyProvider';
 
 export interface SignInMethodBody {
   /** Whether the signed-in person already signs in with it. */
-  connected: boolean
+  connected: boolean;
   /**
-   * The address the provider proved, when it is connected.
-   * @nullable
-   */
-  email: string | null
+     * The address the provider proved, when it is connected.
+     * @nullable
+     */
+  email: string | null;
   /** Apple hid the address, so the client shows it as hidden. */
-  is_private_email: boolean
+  is_private_email: boolean;
   /** The sign-in provider this server offers. */
-  provider: SignInMethodBodyProvider
+  provider: SignInMethodBodyProvider;
 }

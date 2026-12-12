@@ -7,6 +7,6 @@
 
 export interface DecideAuthorizationRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  approve: boolean
+  readonly $schema?: string;
+  approve: boolean;
 }

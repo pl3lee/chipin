@@ -4,16 +4,16 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { AnalyticsBody } from "./analyticsBody"
-import type { ServerInfoBodySignupMode } from "./serverInfoBodySignupMode"
+import type { AnalyticsBody } from './analyticsBody';
+import type { ServerInfoBodySignupMode } from './serverInfoBodySignupMode';
 
 export interface ServerInfoBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  analytics: AnalyticsBody
-  api_version: number
+  readonly $schema?: string;
+  analytics: AnalyticsBody;
+  api_version: number;
   /** @nullable */
-  auth_providers: string[] | null
-  service: string
-  signup_mode: ServerInfoBodySignupMode
+  auth_providers: string[] | null;
+  service: string;
+  signup_mode: ServerInfoBodySignupMode;
 }

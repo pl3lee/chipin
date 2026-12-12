@@ -6,5 +6,5 @@
  */
 
 export type GetV1FxRatesParams = {
-  base?: string
-}
+  base?: string;
+};

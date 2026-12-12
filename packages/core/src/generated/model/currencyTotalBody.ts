@@ -6,8 +6,8 @@
  */
 
 export interface CurrencyTotalBody {
-  currency: string
-  i_owe_minor: number
-  net_minor: number
-  owed_to_me_minor: number
+  currency: string;
+  i_owe_minor: number;
+  net_minor: number;
+  owed_to_me_minor: number;
 }

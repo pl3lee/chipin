@@ -4,12 +4,12 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { RatesResponseBodyRates } from "./ratesResponseBodyRates"
+import type { RatesResponseBodyRates } from './ratesResponseBodyRates';
 
 export interface RatesResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  base: string
-  date: string
-  rates: RatesResponseBodyRates
+  readonly $schema?: string;
+  base: string;
+  date: string;
+  rates: RatesResponseBodyRates;
 }

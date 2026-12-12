@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { ScheduleBody } from "./scheduleBody"
+import type { ScheduleBody } from './scheduleBody';
 
 export interface ListSchedulesResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  schedules: ScheduleBody[] | null
+  schedules: ScheduleBody[] | null;
 }

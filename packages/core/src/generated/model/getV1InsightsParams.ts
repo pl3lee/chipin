@@ -6,7 +6,7 @@
  */
 
 export type GetV1InsightsParams = {
-  group_id?: string
-  date_from?: string
-  date_to?: string
-}
+  group_id?: string;
+  date_from?: string;
+  date_to?: string;
+};

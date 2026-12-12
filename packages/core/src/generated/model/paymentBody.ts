@@ -7,12 +7,12 @@
 
 export interface PaymentBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  amount_minor: number
-  currency: string
-  date: string
-  from_person_id: string
-  group_id?: string
-  notes?: string
-  to_person_id: string
+  readonly $schema?: string;
+  amount_minor: number;
+  currency: string;
+  date: string;
+  from_person_id: string;
+  group_id?: string;
+  notes?: string;
+  to_person_id: string;
 }

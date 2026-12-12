@@ -7,6 +7,6 @@
 
 export interface CommentRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  body: string
+  readonly $schema?: string;
+  body: string;
 }

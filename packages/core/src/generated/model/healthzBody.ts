@@ -7,6 +7,6 @@
 
 export interface HealthzBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  status: string
+  readonly $schema?: string;
+  status: string;
 }

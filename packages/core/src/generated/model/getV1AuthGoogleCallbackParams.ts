@@ -6,7 +6,7 @@
  */
 
 export type GetV1AuthGoogleCallbackParams = {
-  state?: string
-  code?: string
-  error?: string
-}
+  state?: string;
+  code?: string;
+  error?: string;
+};

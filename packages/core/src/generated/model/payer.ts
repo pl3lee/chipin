@@ -4,9 +4,9 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { Person } from "./person"
+import type { Person } from './person';
 
 export interface Payer {
-  paid_minor: number
-  person: Person
+  paid_minor: number;
+  person: Person;
 }

@@ -6,6 +6,6 @@
  */
 
 export interface ConversionMoney {
-  amount_minor: number
-  currency: string
+  amount_minor: number;
+  currency: string;
 }

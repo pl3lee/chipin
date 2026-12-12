@@ -6,5 +6,5 @@
  */
 
 export type GetV1GroupsParams = {
-  include_archived?: boolean
-}
+  include_archived?: boolean;
+};

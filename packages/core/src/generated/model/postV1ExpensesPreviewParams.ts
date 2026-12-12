@@ -6,5 +6,5 @@
  */
 
 export type PostV1ExpensesPreviewParams = {
-  expense_id?: string
-}
+  expense_id?: string;
+};

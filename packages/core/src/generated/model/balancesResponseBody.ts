@@ -4,19 +4,19 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { ConvertedTotalBody } from "./convertedTotalBody"
-import type { CurrencyTotalBody } from "./currencyTotalBody"
-import type { FriendBalanceBody } from "./friendBalanceBody"
-import type { GroupBalanceBody } from "./groupBalanceBody"
+import type { ConvertedTotalBody } from './convertedTotalBody';
+import type { CurrencyTotalBody } from './currencyTotalBody';
+import type { FriendBalanceBody } from './friendBalanceBody';
+import type { GroupBalanceBody } from './groupBalanceBody';
 
 export interface BalancesResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  converted: ConvertedTotalBody
+  readonly $schema?: string;
+  converted: ConvertedTotalBody;
   /** @nullable */
-  friends: FriendBalanceBody[] | null
+  friends: FriendBalanceBody[] | null;
   /** @nullable */
-  groups: GroupBalanceBody[] | null
+  groups: GroupBalanceBody[] | null;
   /** @nullable */
-  totals: CurrencyTotalBody[] | null
+  totals: CurrencyTotalBody[] | null;
 }

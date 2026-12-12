@@ -6,15 +6,15 @@
  */
 
 export type GetV1ExpensesParams = {
-  group_id?: string
-  person_id?: string
-  q?: string
-  category?: string
-  kind?: string
-  date_from?: string
-  date_to?: string
-  include_deleted?: boolean
-  prioritize_item_claims?: boolean
-  cursor?: string
-  limit?: string
-}
+  group_id?: string;
+  person_id?: string;
+  q?: string;
+  category?: string;
+  kind?: string;
+  date_from?: string;
+  date_to?: string;
+  include_deleted?: boolean;
+  prioritize_item_claims?: boolean;
+  cursor?: string;
+  limit?: string;
+};

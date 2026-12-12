@@ -7,14 +7,14 @@
 
 export interface GroupMemberBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  avatar_url: string
+  readonly $schema?: string;
+  avatar_url: string;
   /** @nullable */
-  default_weight: number | null
+  default_weight: number | null;
   /** @nullable */
-  email: string | null
-  id: string
-  is_deleted: boolean
-  is_placeholder: boolean
-  name: string
+  email: string | null;
+  id: string;
+  is_deleted: boolean;
+  is_placeholder: boolean;
+  name: string;
 }

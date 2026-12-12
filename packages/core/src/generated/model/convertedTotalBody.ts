@@ -6,9 +6,9 @@
  */
 
 export interface ConvertedTotalBody {
-  currency: string
-  i_owe_minor: number
-  net_minor: number
-  owed_to_me_minor: number
-  rates_date: string
+  currency: string;
+  i_owe_minor: number;
+  net_minor: number;
+  owed_to_me_minor: number;
+  rates_date: string;
 }

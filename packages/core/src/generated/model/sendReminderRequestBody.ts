@@ -7,7 +7,7 @@
 
 export interface SendReminderRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  group_id?: string
-  person_id: string
+  readonly $schema?: string;
+  group_id?: string;
+  person_id: string;
 }

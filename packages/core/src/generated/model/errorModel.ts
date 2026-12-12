@@ -7,17 +7,17 @@
 
 export interface ErrorModel {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** A human-readable explanation specific to this occurrence of the problem. */
-  detail?: string
+  detail?: string;
   /** A URI reference that identifies the specific occurrence of the problem. */
-  instance?: string
+  instance?: string;
   /** Stable machine-readable error key. */
-  key: string
+  key: string;
   /** HTTP status code */
-  status?: number
+  status?: number;
   /** A short, human-readable summary of the problem type. This value should not change between occurrences of the error. */
-  title?: string
+  title?: string;
   /** A URI reference to human-readable documentation for the error. */
-  type?: string
+  type?: string;
 }

@@ -4,13 +4,13 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { LegBody } from "./legBody"
+import type { LegBody } from './legBody';
 
 export interface PreviewResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  currency: string
+  readonly $schema?: string;
+  currency: string;
   /** @nullable */
-  legs: LegBody[] | null
-  rates_date: string
+  legs: LegBody[] | null;
+  rates_date: string;
 }

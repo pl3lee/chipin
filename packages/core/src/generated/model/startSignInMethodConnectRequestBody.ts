@@ -7,9 +7,9 @@
 
 export interface StartSignInMethodConnectRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** The app redirect the browser sends the result to. The web app omits it. */
-  redirect_uri?: string
+  redirect_uri?: string;
   /** The app state returned with the result. */
-  state?: string
+  state?: string;
 }

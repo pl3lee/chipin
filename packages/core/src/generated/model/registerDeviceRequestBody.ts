@@ -7,9 +7,9 @@
 
 export interface RegisterDeviceRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** ios or android */
-  platform: string
+  platform: string;
   /** Expo push token, ExponentPushToken[...] or ExpoPushToken[...] */
-  token: string
+  token: string;
 }

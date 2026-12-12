@@ -4,13 +4,13 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { ConvertedBalancesBody } from "./convertedBalancesBody"
-import type { MoneyBody } from "./moneyBody"
-import type { Person } from "./person"
+import type { ConvertedBalancesBody } from './convertedBalancesBody';
+import type { MoneyBody } from './moneyBody';
+import type { Person } from './person';
 
 export interface MemberBalancesBody {
   /** @nullable */
-  balances: MoneyBody[] | null
-  converted?: ConvertedBalancesBody
-  person: Person
+  balances: MoneyBody[] | null;
+  converted?: ConvertedBalancesBody;
+  person: Person;
 }

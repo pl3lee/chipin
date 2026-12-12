@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { CategoryBody } from "./categoryBody"
+import type { CategoryBody } from './categoryBody';
 
 export interface ListCategoriesResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  categories: CategoryBody[] | null
+  categories: CategoryBody[] | null;
 }

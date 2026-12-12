@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { SignupResponseBodyMode } from "./signupResponseBodyMode"
+import type { SignupResponseBodyMode } from './signupResponseBodyMode';
 
 export interface SignupResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** Who may create an account on this server. */
-  mode: SignupResponseBodyMode
+  mode: SignupResponseBodyMode;
 }

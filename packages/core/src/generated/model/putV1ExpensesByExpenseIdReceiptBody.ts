@@ -6,5 +6,5 @@
  */
 
 export type PutV1ExpensesByExpenseIdReceiptBody = {
-  file?: Blob | File
-}
+  file?: Blob | File;
+};

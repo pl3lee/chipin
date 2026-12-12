@@ -7,8 +7,8 @@
 
 export interface NotificationPreferencesBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  comments: boolean
-  expenses: boolean
-  payments: boolean
+  readonly $schema?: string;
+  comments: boolean;
+  expenses: boolean;
+  payments: boolean;
 }

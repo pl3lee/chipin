@@ -7,5 +7,5 @@
 
 export interface RemoveFriendOutputBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
 }

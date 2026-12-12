@@ -6,7 +6,7 @@
  */
 
 export type GetV1ConversionsPreviewParams = {
-  group_id?: string
-  person_id?: string
-  currency?: string
-}
+  group_id?: string;
+  person_id?: string;
+  currency?: string;
+};

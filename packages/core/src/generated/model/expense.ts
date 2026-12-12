@@ -4,55 +4,55 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { ConvertedExpense } from "./convertedExpense"
-import type { Item } from "./item"
-import type { Payer } from "./payer"
-import type { Person } from "./person"
-import type { Share } from "./share"
+import type { ConvertedExpense } from './convertedExpense';
+import type { Item } from './item';
+import type { Payer } from './payer';
+import type { Person } from './person';
+import type { Share } from './share';
 
 export interface Expense {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  category: string
-  comment_count: number
+  readonly $schema?: string;
+  category: string;
+  comment_count: number;
   /** @nullable */
-  conversion_id: string | null
-  converted?: ConvertedExpense
-  created_at: string
-  created_by: Person
-  currency: string
-  date: string
+  conversion_id: string | null;
+  converted?: ConvertedExpense;
+  created_at: string;
+  created_by: Person;
+  currency: string;
+  date: string;
   /** @nullable */
-  deleted_at: string | null
-  description: string
-  extras_minor: number
+  deleted_at: string | null;
+  description: string;
+  extras_minor: number;
   /** @nullable */
-  group_id: string | null
-  group_name: string
-  id: string
+  group_id: string | null;
+  group_name: string;
+  id: string;
   /** @nullable */
-  items: Item[] | null
-  kind: string
-  let_people_claim_items?: boolean
-  my_effect_minor: number
-  needs_item_claim_confirmation?: boolean
-  notes: string
+  items: Item[] | null;
+  kind: string;
+  let_people_claim_items?: boolean;
+  my_effect_minor: number;
+  needs_item_claim_confirmation?: boolean;
+  notes: string;
   /** @nullable */
-  payers: Payer[] | null
+  payers: Payer[] | null;
   /** @nullable */
-  rates_date: string | null
+  rates_date: string | null;
   /** @nullable */
-  receipt_url: string | null
+  receipt_url: string | null;
   /**
-   * The expense's own schedule while repeat is not none; otherwise the schedule that generated it, if any. Stop a schedule only when repeat is not none.
-   * @nullable
-   */
-  recurring_schedule_id: string | null
-  repeat: string
+     * The expense's own schedule while repeat is not none; otherwise the schedule that generated it, if any. Stop a schedule only when repeat is not none.
+     * @nullable
+     */
+  recurring_schedule_id: string | null;
+  repeat: string;
   /** @nullable */
-  shares: Share[] | null
-  split_method: string
-  total_minor: number
-  updated_at: string
-  updated_by: Person
+  shares: Share[] | null;
+  split_method: string;
+  total_minor: number;
+  updated_at: string;
+  updated_by: Person;
 }

@@ -6,5 +6,5 @@
  */
 
 export type GetV1ExportExpensesCsvParams = {
-  group_id?: string
-}
+  group_id?: string;
+};

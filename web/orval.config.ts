@@ -15,7 +15,6 @@ const config = {
       mode: "single",
       target: "./app/generated/api/client.ts",
       schemas: "../packages/core/src/generated/model",
-      formatter: "biome",
       override: {
         mutator: {
           path: "./app/lib/orval-fetch.ts",

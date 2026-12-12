@@ -4,21 +4,21 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { CategoryAmountBody } from "./categoryAmountBody"
-import type { Expense } from "./expense"
-import type { MonthAmountBody } from "./monthAmountBody"
+import type { CategoryAmountBody } from './categoryAmountBody';
+import type { Expense } from './expense';
+import type { MonthAmountBody } from './monthAmountBody';
 
 export interface InsightsResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  approximate: boolean
+  readonly $schema?: string;
+  approximate: boolean;
   /** @nullable */
-  by_category: CategoryAmountBody[] | null
+  by_category: CategoryAmountBody[] | null;
   /** @nullable */
-  by_month: MonthAmountBody[] | null
-  currency: string
-  my_share_minor: number
-  paid_minor: number
+  by_month: MonthAmountBody[] | null;
+  currency: string;
+  my_share_minor: number;
+  paid_minor: number;
   /** @nullable */
-  top_expenses: Expense[] | null
+  top_expenses: Expense[] | null;
 }

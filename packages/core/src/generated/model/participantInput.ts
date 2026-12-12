@@ -6,6 +6,6 @@
  */
 
 export interface ParticipantInput {
-  person_id: string
-  value?: string
+  person_id: string;
+  value?: string;
 }

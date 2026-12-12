@@ -4,12 +4,12 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { ConversionMoney } from "./conversionMoney"
-import type { Person } from "./person"
+import type { ConversionMoney } from './conversionMoney';
+import type { Person } from './person';
 
 export interface LegBody {
   /** @nullable */
-  from: ConversionMoney[] | null
-  person: Person
-  to: ConversionMoney
+  from: ConversionMoney[] | null;
+  person: Person;
+  to: ConversionMoney;
 }

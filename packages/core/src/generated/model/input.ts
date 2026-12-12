@@ -4,22 +4,22 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { PayerInput } from "./payerInput"
-import type { SplitInput } from "./splitInput"
+import type { PayerInput } from './payerInput';
+import type { SplitInput } from './splitInput';
 
 export interface Input {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  category?: string
-  currency: string
-  date: string
-  description: string
-  group_id?: string
-  let_people_claim_items?: boolean
-  notes?: string
+  readonly $schema?: string;
+  category?: string;
+  currency: string;
+  date: string;
+  description: string;
+  group_id?: string;
+  let_people_claim_items?: boolean;
+  notes?: string;
   /** @nullable */
-  payers: PayerInput[] | null
-  repeat?: string
-  split: SplitInput
-  total_minor: number
+  payers: PayerInput[] | null;
+  repeat?: string;
+  split: SplitInput;
+  total_minor: number;
 }

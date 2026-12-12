@@ -6,6 +6,6 @@
  */
 
 export type PostV1GroupsByGroupIdImportBody = {
-  file?: Blob | File
-  mapping?: string
-}
+  file?: Blob | File;
+  mapping?: string;
+};

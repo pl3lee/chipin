@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { GroupTotalBody } from "./groupTotalBody"
+import type { GroupTotalBody } from './groupTotalBody';
 
 export interface GroupTotalsResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  totals: GroupTotalBody[] | null
+  totals: GroupTotalBody[] | null;
 }

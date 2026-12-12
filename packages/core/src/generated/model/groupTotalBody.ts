@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { GroupTotalsMemberBody } from "./groupTotalsMemberBody"
+import type { GroupTotalsMemberBody } from './groupTotalsMemberBody';
 
 export interface GroupTotalBody {
-  currency: string
+  currency: string;
   /** @nullable */
-  members: GroupTotalsMemberBody[] | null
-  spent_minor: number
+  members: GroupTotalsMemberBody[] | null;
+  spent_minor: number;
 }

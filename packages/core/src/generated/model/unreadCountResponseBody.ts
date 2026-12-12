@@ -7,6 +7,6 @@
 
 export interface UnreadCountResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  count: number
+  readonly $schema?: string;
+  count: number;
 }

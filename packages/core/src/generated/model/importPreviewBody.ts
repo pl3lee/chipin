@@ -4,17 +4,17 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { SuggestedMappingBody } from "./suggestedMappingBody"
+import type { SuggestedMappingBody } from './suggestedMappingBody';
 
 export interface ImportPreviewBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  currencies: string[] | null
-  payment_count: number
+  currencies: string[] | null;
+  payment_count: number;
   /** @nullable */
-  people_columns: string[] | null
-  row_count: number
+  people_columns: string[] | null;
+  row_count: number;
   /** @nullable */
-  suggested_mapping: SuggestedMappingBody[] | null
+  suggested_mapping: SuggestedMappingBody[] | null;
 }

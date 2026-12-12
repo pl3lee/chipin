@@ -7,8 +7,8 @@
 
 export interface MemberRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  email?: string
-  name?: string
-  person_id?: string
+  readonly $schema?: string;
+  email?: string;
+  name?: string;
+  person_id?: string;
 }

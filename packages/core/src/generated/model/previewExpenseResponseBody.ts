@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { PreviewShareBody } from "./previewShareBody"
+import type { PreviewShareBody } from './previewShareBody';
 
 export interface PreviewExpenseResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  shares: PreviewShareBody[] | null
+  shares: PreviewShareBody[] | null;
 }

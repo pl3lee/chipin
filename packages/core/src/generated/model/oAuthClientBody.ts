@@ -6,13 +6,13 @@
  */
 
 export interface OAuthClientBody {
-  id: string
-  kind: string
+  id: string;
+  kind: string;
   /** @nullable */
-  logo_uri: string | null
-  name: string
+  logo_uri: string | null;
+  name: string;
   /** @nullable */
-  uri: string | null
+  uri: string | null;
   /** @nullable */
-  verified_host: string | null
+  verified_host: string | null;
 }

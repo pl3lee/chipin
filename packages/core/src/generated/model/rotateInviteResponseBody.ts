@@ -7,6 +7,6 @@
 
 export interface RotateInviteResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  invite_url: string
+  readonly $schema?: string;
+  invite_url: string;
 }

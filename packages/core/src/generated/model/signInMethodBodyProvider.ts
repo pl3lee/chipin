@@ -8,10 +8,10 @@
 /**
  * The sign-in provider this server offers.
  */
-export type SignInMethodBodyProvider =
-  (typeof SignInMethodBodyProvider)[keyof typeof SignInMethodBodyProvider]
+export type SignInMethodBodyProvider = typeof SignInMethodBodyProvider[keyof typeof SignInMethodBodyProvider];
+
 
 export const SignInMethodBodyProvider = {
-  google: "google",
-  apple: "apple",
-} as const
+  google: 'google',
+  apple: 'apple',
+} as const;

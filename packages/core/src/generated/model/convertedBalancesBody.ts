@@ -6,7 +6,7 @@
  */
 
 export interface ConvertedBalancesBody {
-  amount_minor: number
-  currency: string
-  rates_date: string
+  amount_minor: number;
+  currency: string;
+  rates_date: string;
 }

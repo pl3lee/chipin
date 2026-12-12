@@ -6,6 +6,6 @@
  */
 
 export interface MoneyBody {
-  amount_minor: number
-  currency: string
+  amount_minor: number;
+  currency: string;
 }

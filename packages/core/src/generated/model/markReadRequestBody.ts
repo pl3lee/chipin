@@ -7,7 +7,7 @@
 
 export interface MarkReadRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  activity_ids?: string[] | null
+  activity_ids?: string[] | null;
 }

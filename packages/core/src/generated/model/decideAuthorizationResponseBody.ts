@@ -7,6 +7,6 @@
 
 export interface DecideAuthorizationResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  redirect_to: string
+  readonly $schema?: string;
+  redirect_to: string;
 }

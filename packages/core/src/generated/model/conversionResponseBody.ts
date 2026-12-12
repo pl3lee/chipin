@@ -4,22 +4,22 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { LegBody } from "./legBody"
-import type { Person } from "./person"
+import type { LegBody } from './legBody';
+import type { Person } from './person';
 
 export interface ConversionResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  created_at: string
-  created_by: Person
-  currency: string
+  readonly $schema?: string;
+  created_at: string;
+  created_by: Person;
+  currency: string;
   /** @nullable */
-  deleted_at: string | null
+  deleted_at: string | null;
   /** @nullable */
-  group_id: string | null
-  id: string
+  group_id: string | null;
+  id: string;
   /** @nullable */
-  legs: LegBody[] | null
-  rates_date: string
-  scope: string
+  legs: LegBody[] | null;
+  rates_date: string;
+  scope: string;
 }

@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { SuggestionBody } from "./suggestionBody"
+import type { SuggestionBody } from './suggestionBody';
 
 export interface SettleUpResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  suggestions: SuggestionBody[] | null
+  suggestions: SuggestionBody[] | null;
 }

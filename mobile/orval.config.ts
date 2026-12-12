@@ -15,7 +15,6 @@ const config = {
       mode: "single",
       target: "./src/generated/api/client.ts",
       schemas: "../packages/core/src/generated/model",
-      formatter: "biome",
       override: {
         mutator: {
           path: "./src/api/mutator.ts",

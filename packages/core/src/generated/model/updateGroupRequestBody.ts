@@ -4,14 +4,14 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { DefaultWeightBody } from "./defaultWeightBody"
+import type { DefaultWeightBody } from './defaultWeightBody';
 
 export interface UpdateGroupRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  default_currency?: string
-  default_weights?: DefaultWeightBody[]
-  kind?: string
-  name?: string
-  simplify_debts?: boolean
+  readonly $schema?: string;
+  default_currency?: string;
+  default_weights?: DefaultWeightBody[];
+  kind?: string;
+  name?: string;
+  simplify_debts?: boolean;
 }

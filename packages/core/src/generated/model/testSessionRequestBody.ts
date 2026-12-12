@@ -6,7 +6,7 @@
  */
 
 export interface TestSessionRequestBody {
-  email: string
-  name: string
-  needs_onboarding?: boolean
+  email: string;
+  name: string;
+  needs_onboarding?: boolean;
 }

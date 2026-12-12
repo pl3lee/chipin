@@ -7,14 +7,14 @@
 
 export interface MeResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  avatar_url: string
-  default_currency: string
+  readonly $schema?: string;
+  avatar_url: string;
+  default_currency: string;
   /** @nullable */
-  email: string | null
-  id: string
-  is_deleted: boolean
-  is_placeholder: boolean
-  name: string
-  needs_onboarding: boolean
+  email: string | null;
+  id: string;
+  is_deleted: boolean;
+  is_placeholder: boolean;
+  name: string;
+  needs_onboarding: boolean;
 }

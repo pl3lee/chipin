@@ -8,10 +8,10 @@
 /**
  * Who may create an account on this server.
  */
-export type SignupResponseBodyMode =
-  (typeof SignupResponseBodyMode)[keyof typeof SignupResponseBodyMode]
+export type SignupResponseBodyMode = typeof SignupResponseBodyMode[keyof typeof SignupResponseBodyMode];
+
 
 export const SignupResponseBodyMode = {
-  open: "open",
-  invited: "invited",
-} as const
+  open: 'open',
+  invited: 'invited',
+} as const;

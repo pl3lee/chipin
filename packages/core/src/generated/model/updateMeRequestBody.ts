@@ -7,7 +7,7 @@
 
 export interface UpdateMeRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  default_currency?: string
-  name?: string
+  readonly $schema?: string;
+  default_currency?: string;
+  name?: string;
 }

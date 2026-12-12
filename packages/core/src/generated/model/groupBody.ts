@@ -4,20 +4,20 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { GroupMemberBody } from "./groupMemberBody"
+import type { GroupMemberBody } from './groupMemberBody';
 
 export interface GroupBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  archived_at: string | null
-  created_at: string
-  default_currency: string
-  id: string
-  invite_url: string
-  kind: string
+  archived_at: string | null;
+  created_at: string;
+  default_currency: string;
+  id: string;
+  invite_url: string;
+  kind: string;
   /** @nullable */
-  members: GroupMemberBody[] | null
-  name: string
-  simplify_debts: boolean
+  members: GroupMemberBody[] | null;
+  name: string;
+  simplify_debts: boolean;
 }

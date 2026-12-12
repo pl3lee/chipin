@@ -4,14 +4,14 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { ItemInput } from "./itemInput"
-import type { ParticipantInput } from "./participantInput"
+import type { ItemInput } from './itemInput';
+import type { ParticipantInput } from './participantInput';
 
 export interface SplitInput {
-  extras_minor?: number
+  extras_minor?: number;
   /** @nullable */
-  items?: ItemInput[] | null
-  method: string
+  items?: ItemInput[] | null;
+  method: string;
   /** @nullable */
-  participants?: ParticipantInput[] | null
+  participants?: ParticipantInput[] | null;
 }

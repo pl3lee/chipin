@@ -6,6 +6,6 @@
  */
 
 export type GetV1GroupsByGroupIdTotalsParams = {
-  date_from?: string
-  date_to?: string
-}
+  date_from?: string;
+  date_to?: string;
+};

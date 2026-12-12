@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { GroupBody } from "./groupBody"
+import type { GroupBody } from './groupBody';
 
 export interface ListGroupsResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  groups: GroupBody[] | null
+  groups: GroupBody[] | null;
 }

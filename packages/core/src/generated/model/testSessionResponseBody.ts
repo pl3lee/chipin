@@ -6,8 +6,8 @@
  */
 
 export interface TestSessionResponseBody {
-  email: string
-  name: string
-  session_token: string
-  user_id: string
+  email: string;
+  name: string;
+  session_token: string;
+  user_id: string;
 }

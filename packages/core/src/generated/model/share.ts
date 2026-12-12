@@ -4,10 +4,10 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { Person } from "./person"
+import type { Person } from './person';
 
 export interface Share {
-  owed_minor: number
-  person: Person
-  value: string
+  owed_minor: number;
+  person: Person;
+  value: string;
 }

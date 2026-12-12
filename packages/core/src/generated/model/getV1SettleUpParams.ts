@@ -6,6 +6,6 @@
  */
 
 export type GetV1SettleUpParams = {
-  group_id?: string
-  person_id?: string
-}
+  group_id?: string;
+  person_id?: string;
+};

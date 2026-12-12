@@ -7,7 +7,7 @@
 
 export interface StartSignInMethodConnectResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** The provider's authorization URL, a path on this server when it does not know its public origin. */
-  start_url: string
+  start_url: string;
 }

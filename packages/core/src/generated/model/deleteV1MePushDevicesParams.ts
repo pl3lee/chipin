@@ -7,5 +7,5 @@
 
 export type DeleteV1MePushDevicesParams = {
   /** The Expo push token to remove */
-  token?: string
-}
+  token?: string;
+};

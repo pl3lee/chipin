@@ -4,15 +4,15 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { Person } from "./person"
+import type { Person } from './person';
 
 export interface ActivityPayloadBody {
   /** @nullable */
-  changed_fields?: string[] | null
-  comment_body?: string
-  currency?: string
-  expense_description?: string
-  item_name?: string
-  subject_person?: Person
-  total_minor?: number
+  changed_fields?: string[] | null;
+  comment_body?: string;
+  currency?: string;
+  expense_description?: string;
+  item_name?: string;
+  subject_person?: Person;
+  total_minor?: number;
 }

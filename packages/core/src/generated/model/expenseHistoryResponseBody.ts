@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { ActivityBody } from "./activityBody"
+import type { ActivityBody } from './activityBody';
 
 export interface ExpenseHistoryResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  activities: ActivityBody[] | null
+  activities: ActivityBody[] | null;
 }

@@ -6,10 +6,10 @@
  */
 
 export interface TestSignInIdentityRequestBody {
-  client_id?: string
-  email?: string
-  provider: string
-  refresh_token?: string
-  subject: string
-  user_id: string
+  client_id?: string;
+  email?: string;
+  provider: string;
+  refresh_token?: string;
+  subject: string;
+  user_id: string;
 }

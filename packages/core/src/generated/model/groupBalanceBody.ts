@@ -4,12 +4,12 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { ConvertedBalancesBody } from "./convertedBalancesBody"
-import type { MoneyBody } from "./moneyBody"
+import type { ConvertedBalancesBody } from './convertedBalancesBody';
+import type { MoneyBody } from './moneyBody';
 
 export interface GroupBalanceBody {
   /** @nullable */
-  balances: MoneyBody[] | null
-  converted?: ConvertedBalancesBody
-  group_id: string
+  balances: MoneyBody[] | null;
+  converted?: ConvertedBalancesBody;
+  group_id: string;
 }

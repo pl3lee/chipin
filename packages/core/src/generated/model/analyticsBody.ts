@@ -6,6 +6,6 @@
  */
 
 export interface AnalyticsBody {
-  posthog_host: string
-  posthog_token: string
+  posthog_host: string;
+  posthog_token: string;
 }

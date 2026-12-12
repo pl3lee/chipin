@@ -5,4 +5,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type RatesResponseBodyRates = { [key: string]: string }
+export type RatesResponseBodyRates = {[key: string]: string};

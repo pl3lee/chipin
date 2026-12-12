@@ -4,13 +4,13 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { InviteGroupBody } from "./inviteGroupBody"
-import type { Person } from "./person"
+import type { InviteGroupBody } from './inviteGroupBody';
+import type { Person } from './person';
 
 export interface PreviewInviteResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  claimable: Person[] | null
-  group: InviteGroupBody
+  claimable: Person[] | null;
+  group: InviteGroupBody;
 }

@@ -7,9 +7,9 @@
 
 export interface ReviewSessionRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** The App Review account's email address. */
-  email: string
+  email: string;
   /** The App Review account's password. */
-  password: string
+  password: string;
 }

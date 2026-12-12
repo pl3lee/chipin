@@ -7,6 +7,6 @@
 
 export interface ReviewSessionResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  session_token: string
+  readonly $schema?: string;
+  session_token: string;
 }

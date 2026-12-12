@@ -4,11 +4,11 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { CommentBody } from "./commentBody"
+import type { CommentBody } from './commentBody';
 
 export interface ListCommentsResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  comments: CommentBody[] | null
+  comments: CommentBody[] | null;
 }

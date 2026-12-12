@@ -4,15 +4,15 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { DebtBody } from "./debtBody"
-import type { MemberBalancesBody } from "./memberBalancesBody"
+import type { DebtBody } from './debtBody';
+import type { MemberBalancesBody } from './memberBalancesBody';
 
 export interface GroupBalancesResponseBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
+  readonly $schema?: string;
   /** @nullable */
-  debts: DebtBody[] | null
+  debts: DebtBody[] | null;
   /** @nullable */
-  members: MemberBalancesBody[] | null
-  simplified: boolean
+  members: MemberBalancesBody[] | null;
+  simplified: boolean;
 }

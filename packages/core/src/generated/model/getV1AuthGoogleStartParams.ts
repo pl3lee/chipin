@@ -6,6 +6,6 @@
  */
 
 export type GetV1AuthGoogleStartParams = {
-  web_state?: string
-  invite?: string
-}
+  web_state?: string;
+  invite?: string;
+};

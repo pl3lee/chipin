@@ -4,13 +4,13 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
-import type { Person } from "./person"
+import type { Person } from './person';
 
 export interface SuggestionBody {
-  amount_minor: number
-  currency: string
-  from: Person
+  amount_minor: number;
+  currency: string;
+  from: Person;
   /** @nullable */
-  group_id: string | null
-  to: Person
+  group_id: string | null;
+  to: Person;
 }

@@ -7,6 +7,6 @@
 
 export interface DeleteMeRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  confirm: string
+  readonly $schema?: string;
+  confirm: string;
 }

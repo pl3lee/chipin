@@ -6,6 +6,6 @@
  */
 
 export type GetV1AuthAppleStartParams = {
-  web_state?: string
-  invite?: string
-}
+  web_state?: string;
+  invite?: string;
+};

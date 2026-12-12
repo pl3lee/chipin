@@ -7,12 +7,12 @@
 
 export interface Person {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  avatar_url: string
+  readonly $schema?: string;
+  avatar_url: string;
   /** @nullable */
-  email: string | null
-  id: string
-  is_deleted: boolean
-  is_placeholder: boolean
-  name: string
+  email: string | null;
+  id: string;
+  is_deleted: boolean;
+  is_placeholder: boolean;
+  name: string;
 }

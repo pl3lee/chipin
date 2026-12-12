@@ -7,7 +7,7 @@
 
 export interface AddFriendRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  email?: string
-  name: string
+  readonly $schema?: string;
+  email?: string;
+  name: string;
 }

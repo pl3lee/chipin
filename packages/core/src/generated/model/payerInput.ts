@@ -6,6 +6,6 @@
  */
 
 export interface PayerInput {
-  paid_minor: number
-  person_id: string
+  paid_minor: number;
+  person_id: string;
 }

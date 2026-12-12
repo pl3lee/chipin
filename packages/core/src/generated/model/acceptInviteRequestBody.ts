@@ -7,6 +7,6 @@
 
 export interface AcceptInviteRequestBody {
   /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string
-  claim_person_id?: string
+  readonly $schema?: string;
+  claim_person_id?: string;
 }
