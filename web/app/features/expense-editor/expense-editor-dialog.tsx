@@ -12,27 +12,24 @@ import {
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
 import { Textarea } from "~/components/ui/textarea"
+import { useDebouncedValue } from "~/features/groups/use-debounced-value"
+import { errorMessage } from "~/features/shell/error-message"
 import {
-  useDeleteV1ExpensesByExpenseIdReceipt,
   useGetV1Categories,
   useGetV1ExpensesByExpenseId,
   useGetV1Groups,
   useGetV1Me,
-  usePostV1Expenses,
   usePostV1ExpensesPreview,
   usePostV1Friends,
-  usePutV1ExpensesByExpenseId,
-  usePutV1ExpensesByExpenseIdReceipt,
 } from "~/generated/api/client"
 import type {
-  Expense,
   Input as ExpenseInput,
   PreviewShareBody,
 } from "~/generated/api/model"
 import { evaluateAmountExpression } from "~/lib/amount-expression"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
-import { formatMoney, fromMinor } from "~/lib/money"
+import { fromMinor } from "~/lib/money"
 import { displayName } from "~/lib/person-name"
 import { rateHintTarget } from "~/lib/rate-hint"
 import { cn } from "~/lib/utils"
@@ -44,27 +41,24 @@ import {
   fallbackCategories,
 } from "./category-picker"
 import type { ExpenseEditorOpenOptions } from "./editor-context"
-import { errorField, errorMessage, type FieldError } from "./editor-errors"
 import { EditorFooter } from "./editor-footer"
 import {
   buildExpenseInput,
-  createEditorState,
+  canPreview as canPreviewState,
   type ExpenseEditorState,
   editorTotalMinor,
   expenseEditorReducer,
+  type FieldError,
   groupDefaultSplit,
+  initialState,
   itemTotalMinor,
   liveMembers,
-  nextExpenseState,
   offsetDateISO,
-  paidMinor,
-  payerRemainingMinor,
+  payerNames as payerNamesForState,
   REPEAT_LABELS,
   REPEAT_OPTIONS,
   type RepeatOption,
-  stateFromExpense,
   todayISO,
-  unclaimedLinesError,
 } from "./editor-state"
 import { PaidByPanel } from "./paid-by-panel"
 import { ReceiptField } from "./receipt-field"
@@ -76,6 +70,7 @@ import {
   toEditorPerson,
   useEditorDirectory,
 } from "./use-editor-data"
+import { useExpenseSave } from "./use-expense-save"
 import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
 
@@ -98,59 +93,6 @@ const newCategoryList = (
         sectionLabel: category.section_label,
       }))
     : [...fallbackCategories]
-
-const initialEditorState = (input: {
-  defaultCurrency: string
-  expense: Expense | null
-  groups: {
-    currency: string
-    id: string
-    members: { id: string; isDeleted: boolean; weight: number | null }[]
-  }[]
-  meId: string
-  options: ExpenseEditorOpenOptions
-  today: string
-}) => {
-  const { options } = input
-  if (options.expenseId || options.duplicateOfId) {
-    if (!input.expense) {
-      return null
-    }
-    return stateFromExpense(input.expense, {
-      date: input.today,
-      mode: options.duplicateOfId ? "duplicate" : "edit",
-    })
-  }
-
-  const group = input.groups.find(
-    (candidate) => candidate.id === options.groupId
-  )
-  const members = liveMembers(group?.members ?? [])
-  const seed = createEditorState({
-    currency: group?.currency ?? input.defaultCurrency,
-    date: input.today,
-    groupId: options.groupId,
-    meId: input.meId,
-    personIds: group
-      ? members.map((member) => member.id)
-      : (options.personIds ?? []),
-  })
-  if (!group) {
-    return seed
-  }
-
-  const defaults = groupDefaultSplit(
-    members.map((member) => ({
-      personId: member.id,
-      weight: member.weight,
-    }))
-  )
-  return expenseEditorReducer(seed, {
-    type: "setSplitMethod",
-    method: defaults.method,
-    weights: defaults.weights,
-  })
-}
 
 export function ExpenseEditorDialog({
   onClose,
@@ -192,16 +134,19 @@ export function ExpenseEditorDialog({
     !groupsQuery.isLoading &&
     (targetId === "" || (!expenseQuery.isLoading && expense !== null))
 
-  const initialState = useMemo(
+  const seedState = useMemo(
     () =>
       ready && me
-        ? initialEditorState({
+        ? initialState({
+            date: today,
             defaultCurrency: meBody?.default_currency ?? "USD",
+            duplicateOfId: options.duplicateOfId,
             expense,
+            expenseId: options.expenseId,
+            groupId: options.groupId,
             groups,
             meId: me.id,
-            options,
-            today,
+            personIds: options.personIds,
           })
         : null,
     [ready, me, meBody, expense, groups, options, today]
@@ -226,10 +171,10 @@ export function ExpenseEditorDialog({
                 : "Add expense"}
           </DialogTitle>
         </DialogHeader>
-        {ready && initialState && me ? (
+        {ready && seedState && me ? (
           <ExpenseEditorForm
             categories={categories}
-            initialState={initialState}
+            initialState={seedState}
             me={me}
             onClose={onClose}
             seedPeople={expense ? expensePeople(expense) : []}
@@ -272,10 +217,8 @@ function ExpenseEditorForm({
   const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
   const [withQuery, setWithQuery] = useState("")
-  const [debouncedQuery, setDebouncedQuery] = useState("")
+  const debouncedQuery = useDebouncedValue(withQuery, 180)
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
-  const [saveError, setSaveError] = useState<FieldError | null>(null)
-  const [saving, setSaving] = useState(false)
   const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
     null
   )
@@ -320,19 +263,10 @@ function ExpenseEditorForm({
       ) ?? null)
     : null
 
-  const createExpense = usePostV1Expenses()
-  const updateExpense = usePutV1ExpensesByExpenseId()
-  const uploadReceipt = usePutV1ExpensesByExpenseIdReceipt()
-  const deleteReceipt = useDeleteV1ExpensesByExpenseIdReceipt()
   const createFriend = usePostV1Friends()
   const previewMutation = usePostV1ExpensesPreview()
   const previewRef = useRef(previewMutation.mutateAsync)
   previewRef.current = previewMutation.mutateAsync
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(withQuery), 180)
-    return () => clearTimeout(timer)
-  }, [withQuery])
 
   useEffect(() => {
     if (!state.receipt) {
@@ -347,16 +281,12 @@ function ExpenseEditorForm({
 
   const input = buildExpenseInput(state)
   const total = editorTotalMinor(state)
-  const canPreview =
-    state.description.trim() !== "" &&
-    state.peopleIds.length > 0 &&
-    total !== null &&
-    !(state.splitMethod === "itemized" && state.items.length === 0)
+  const previewable = canPreviewState(state, total)
   const previewKey = JSON.stringify(input)
 
   useEffect(() => {
     let cancelled = false
-    if (!canPreview) {
+    if (!previewable) {
       setPreviewShares(null)
       setPreviewError(null)
       return
@@ -384,7 +314,7 @@ function ExpenseEditorForm({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [canPreview, previewKey])
+  }, [previewable, previewKey])
 
   const previewByPerson = useMemo(() => {
     if (!previewShares) {
@@ -412,27 +342,9 @@ function ExpenseEditorForm({
     targetCurrency,
   })
   const effectiveCategory = state.categoryId ?? guessCategory(state.description)
-  const payerNames = state.multiplePayers
-    ? state.peopleIds
-        .filter(
-          (personId) =>
-            (state.payers.find((payer) => payer.personId === personId)
-              ?.amount ?? "") !== ""
-        )
-        .map((personId) =>
-          personId === me.id
-            ? "you"
-            : displayName(directory[personId], me.id, "someone")
-        )
-    : [
-        state.payers[0]?.personId === me.id
-          ? "you"
-          : displayName(
-              directory[state.payers[0]?.personId ?? ""],
-              me.id,
-              "someone"
-            ),
-      ]
+  const payerDisplayNames = payerNamesForState(state, me.id, (personId) =>
+    displayName(directory[personId], me.id, "someone")
+  )
 
   const applyRateHint = () => {
     if (!rateHint) {
@@ -495,109 +407,19 @@ function ExpenseEditorForm({
     dispatch({ type: "setReceipt", file })
   }
 
-  const validate = (): FieldError | null => {
-    if (state.description.trim() === "") {
-      return { field: "description", message: "Add a description." }
-    }
-    if (state.peopleIds.length === 0) {
-      return { field: "with", message: "Add at least one person." }
-    }
-    if (total === null) {
-      return {
-        field: "amount",
-        message: amountResult.ok
-          ? "Enter an amount."
-          : amountResult.error.message,
-      }
-    }
-    if (state.multiplePayers && payerRemainingMinor(state) !== 0) {
-      return {
-        field: "payer",
-        message: `Payers paid ${formatMoney(
-          paidMinor(state),
-          state.currency
-        )}, total is ${formatMoney(total, state.currency)}.`,
-      }
-    }
-    if (state.splitMethod === "itemized" && state.items.length === 0) {
-      return { field: "split", message: "Add at least one item." }
-    }
-    const unclaimed = unclaimedLinesError(state)
-    if (unclaimed !== null) {
-      return { field: "split", message: unclaimed }
-    }
-    return null
-  }
-
-  const save = async (mode: "close" | "another") => {
-    const localError = validate()
-    if (localError) {
-      setSaveError(localError)
-      return
-    }
-
-    setSaveError(null)
-    setSaving(true)
-    try {
-      const response = state.expenseId
-        ? await updateExpense.mutateAsync({
-            data: input,
-            expenseId: state.expenseId,
-          })
-        : await createExpense.mutateAsync({ data: input })
-      const saved = successData(response.data)
-      if (!saved) {
-        throw new Error("ChipIn couldn't save that expense.")
-      }
-
-      if (state.receipt) {
-        try {
-          await uploadReceipt.mutateAsync({
-            data: { file: state.receipt },
-            expenseId: saved.id,
-          })
-        } catch (error) {
-          toast.error(
-            `Expense saved, but the receipt didn't upload: ${errorMessage(error)}`
-          )
-        }
-      } else if (state.removeReceipt && state.expenseId) {
-        try {
-          await deleteReceipt.mutateAsync({ expenseId: saved.id })
-        } catch (error) {
-          toast.error(
-            `Expense saved, but the receipt wasn't removed: ${errorMessage(error)}`
-          )
-        }
-      }
-
-      void queryClient.invalidateQueries()
-      toast.success(
-        state.expenseId
-          ? "Expense updated"
-          : saved.kind === "payment"
-            ? "Payment recorded"
-            : "Expense added"
-      )
-
-      if (mode === "another") {
-        dispatch({
-          type: "load",
-          state: nextExpenseState(state, { date: today, meId: me.id }),
-        })
-        setSaveError(null)
-        setMoreOpen(false)
-        setPreviewShares(null)
-        setWithQuery("")
-      } else {
-        onClose()
-      }
-    } catch (error) {
-      setSaveError(errorField(error))
-    } finally {
-      setSaving(false)
-    }
-  }
+  const { save, saveError, saving } = useExpenseSave({
+    dispatch,
+    input,
+    meId: me.id,
+    onAddAnother: () => {
+      setMoreOpen(false)
+      setPreviewShares(null)
+      setWithQuery("")
+    },
+    onClose,
+    state,
+    today,
+  })
 
   const errorFor = (field: FieldError["field"]) =>
     saveError?.field === field ? saveError.message : null
@@ -722,7 +544,7 @@ function ExpenseEditorForm({
                 : null
             }
             onTogglePanel={togglePanel}
-            payerNames={payerNames}
+            payerNames={payerDisplayNames}
             splitMethod={state.splitMethod}
           />
           {state.activePanel === "paid" ? (
@@ -744,7 +566,7 @@ function ExpenseEditorForm({
               error={previewError ?? errorFor("split")}
               meId={me.id}
               pending={
-                canPreview && previewByPerson === null && previewError === null
+                previewable && previewByPerson === null && previewError === null
               }
               preview={previewByPerson}
               state={state}
