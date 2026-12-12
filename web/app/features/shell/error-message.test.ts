@@ -7,6 +7,15 @@ describe("errorMessage", () => {
     expect(errorMessage(new Error("offline"))).toBe("offline")
   })
 
+  it("uses a custom fallback when there is no message to read", () => {
+    expect(errorMessage(undefined, "Could not join this group.")).toBe(
+      "Could not join this group."
+    )
+    expect(
+      errorMessage(new Error("offline"), "Could not join this group.")
+    ).toBe("offline")
+  })
+
   it("falls back when there is no message to read", () => {
     expect(errorMessage(new Error(""))).toBe(
       "Something went wrong. Please try again."

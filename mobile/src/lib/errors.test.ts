@@ -44,7 +44,7 @@ describe("describeError", () => {
   it("explains a bare balance_not_settled", () => {
     expect(
       describeError(apiError(409, { detail: "balance_not_settled:" }))
-    ).toBe("Every balance in this group must be zero first.")
+    ).toBe("Every balance must be zero first.")
   })
 
   it("falls back to the API detail and then to the fallback", () => {

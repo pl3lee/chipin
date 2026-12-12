@@ -8,11 +8,11 @@ import {
   usePutV1ExpensesByExpenseId,
   usePutV1ExpensesByExpenseIdReceipt,
 } from "~/generated/api/client"
-import type { Input } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 
 import { errorField } from "./editor-errors"
 import {
+  buildExpenseInput,
   type ExpenseEditorAction,
   type ExpenseEditorState,
   editorTotalMinor,
@@ -25,7 +25,6 @@ export type SaveMode = "another" | "close"
 
 export type UseExpenseSaveOptions = {
   dispatch: Dispatch<ExpenseEditorAction>
-  input: Input
   meId: string
   onAddAnother: () => void
   onClose: () => void
@@ -41,7 +40,6 @@ export type UseExpenseSaveResult = {
 
 export function useExpenseSave({
   dispatch,
-  input,
   meId,
   onAddAnother,
   onClose,
@@ -66,13 +64,14 @@ export function useExpenseSave({
 
     setSaveError(null)
     setSaving(true)
+    const data = buildExpenseInput(state)
     try {
       const response = state.expenseId
         ? await updateExpense.mutateAsync({
-            data: input,
+            data,
             expenseId: state.expenseId,
           })
-        : await createExpense.mutateAsync({ data: input })
+        : await createExpense.mutateAsync({ data })
       const saved = successData(response.data)
       if (!saved) {
         throw new Error("ChipIn couldn't save that expense.")

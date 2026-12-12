@@ -12,7 +12,6 @@ import {
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
 import { Textarea } from "~/components/ui/textarea"
-import { useDebouncedValue } from "~/features/groups/use-debounced-value"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useGetV1Categories,
@@ -26,6 +25,7 @@ import type {
   Input as ExpenseInput,
   PreviewShareBody,
 } from "~/generated/api/model"
+import { useDebouncedValue } from "~/hooks/use-debounced-value"
 import { evaluateAmountExpression } from "~/lib/amount-expression"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
@@ -44,7 +44,7 @@ import type { ExpenseEditorOpenOptions } from "./editor-context"
 import { EditorFooter } from "./editor-footer"
 import {
   buildExpenseInput,
-  canPreview as canPreviewState,
+  canPreview,
   type ExpenseEditorState,
   editorTotalMinor,
   expenseEditorReducer,
@@ -54,7 +54,7 @@ import {
   itemTotalMinor,
   liveMembers,
   offsetDateISO,
-  payerNames as payerNamesForState,
+  payerNames,
   REPEAT_LABELS,
   REPEAT_OPTIONS,
   type RepeatOption,
@@ -281,8 +281,9 @@ function ExpenseEditorForm({
 
   const input = buildExpenseInput(state)
   const total = editorTotalMinor(state)
-  const previewable = canPreviewState(state, total)
+  const previewable = canPreview(state, total)
   const previewKey = JSON.stringify(input)
+  const editingExpenseId = state.expenseId
 
   useEffect(() => {
     let cancelled = false
@@ -296,6 +297,9 @@ function ExpenseEditorForm({
       try {
         const response = await previewRef.current({
           data: JSON.parse(previewKey) as ExpenseInput,
+          ...(editingExpenseId
+            ? { params: { expense_id: editingExpenseId } }
+            : {}),
         })
         const body = successData(response.data)
         if (body && !cancelled) {
@@ -314,7 +318,7 @@ function ExpenseEditorForm({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [previewable, previewKey])
+  }, [previewable, previewKey, editingExpenseId])
 
   const previewByPerson = useMemo(() => {
     if (!previewShares) {
@@ -342,7 +346,7 @@ function ExpenseEditorForm({
     targetCurrency,
   })
   const effectiveCategory = state.categoryId ?? guessCategory(state.description)
-  const payerDisplayNames = payerNamesForState(state, me.id, (personId) =>
+  const payerDisplayNames = payerNames(state, me.id, (personId) =>
     displayName(directory[personId], me.id, "someone")
   )
 
@@ -409,7 +413,6 @@ function ExpenseEditorForm({
 
   const { save, saveError, saving } = useExpenseSave({
     dispatch,
-    input,
     meId: me.id,
     onAddAnother: () => {
       setMoreOpen(false)

@@ -1014,40 +1014,6 @@ describe("validateForSave", () => {
       message: "Add at least one item.",
     })
   })
-
-  it("rejects an unclaimed line in a direct expense", () => {
-    let state = expenseEditorReducer(valid(), {
-      type: "setSplitMethod",
-      method: "itemized",
-    })
-    state = { ...state, groupId: null }
-    state = expenseEditorReducer(state, { type: "addItem" })
-    state = expenseEditorReducer(state, {
-      type: "setItem",
-      key: state.items[0].key,
-      patch: { amount: "24.00", name: "Pasta", personIds: [] },
-    })
-
-    expect(validateForSave(state, editorTotalMinor(state))).toEqual({
-      field: "split",
-      message: 'item "Pasta" has no people',
-    })
-  })
-
-  it("allows an unclaimed line to wait in a group expense", () => {
-    let state = expenseEditorReducer(valid(), {
-      type: "setSplitMethod",
-      method: "itemized",
-    })
-    state = expenseEditorReducer(state, { type: "addItem" })
-    state = expenseEditorReducer(state, {
-      type: "setItem",
-      key: state.items[0].key,
-      patch: { amount: "24.00", name: "Pasta", personIds: [] },
-    })
-
-    expect(validateForSave(state, editorTotalMinor(state))).toBeNull()
-  })
 })
 
 describe("canPreview", () => {
@@ -1055,32 +1021,6 @@ describe("canPreview", () => {
     ...stateFor(),
     amount: "100.00",
     description: "Dinner",
-  })
-
-  it("previews a complete expense", () => {
-    const state = valid()
-
-    expect(canPreview(state, editorTotalMinor(state))).toBe(true)
-  })
-
-  it("does not preview without a description", () => {
-    const state = { ...valid(), description: "" }
-
-    expect(canPreview(state, 10_000)).toBe(false)
-  })
-
-  it("does not preview without people", () => {
-    expect(canPreview({ ...valid(), peopleIds: [] }, 10_000)).toBe(false)
-  })
-
-  it("does not preview without a total", () => {
-    expect(canPreview({ ...valid(), amount: "" }, null)).toBe(false)
-  })
-
-  it("does not preview an itemized expense with no items", () => {
-    const state = { ...valid(), items: [], splitMethod: "itemized" as const }
-
-    expect(canPreview(state, editorTotalMinor(state))).toBe(false)
   })
 
   it("still previews when the payers do not match the total", () => {

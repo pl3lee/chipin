@@ -11,7 +11,7 @@ const balanceNotSettledDetail = (error: ApiError): string | null => {
   }
   const message = error.message.slice(index + marker.length).trim()
   if (message.length === 0) {
-    return "Every balance in this group must be zero first."
+    return "Every balance must be zero first."
   }
   const sentence = `${message.charAt(0).toUpperCase()}${message.slice(1)}`
   return sentence.endsWith(".") ? sentence : `${sentence}.`

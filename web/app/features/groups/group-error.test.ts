@@ -25,6 +25,20 @@ describe("balanceNotSettledDetail", () => {
     ).toBe("Every member's balance in this group must be zero.")
   })
 
+  it("does not double a period the detail already ends with", () => {
+    expect(
+      balanceNotSettledDetail(
+        apiError(409, {
+          detail:
+            "balance_not_settled: Grandma still has a balance in this group (owes USD 3.33). Settle up before removing them.",
+          key: "invalid_request",
+        })
+      )
+    ).toBe(
+      "Grandma still has a balance in this group (owes USD 3.33). Settle up before removing them."
+    )
+  })
+
   it("explains a bare balance_not_settled", () => {
     expect(
       balanceNotSettledDetail(
