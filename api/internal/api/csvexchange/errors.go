@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
+	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/splitwisecsv"
 	csvexchangeservice "github.com/pl3lee/chipin/api/internal/service/csvexchange"
@@ -15,6 +16,8 @@ func exchangeError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, domaingroup.ErrGroupNotFound):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "group not found")
+	case errors.Is(err, domainexpense.ErrImportMembershipChanged):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "A mapped person is no longer available. Review the mapping and try again.")
 	case errors.Is(err, csvexchangeservice.ErrInvalidRow),
 		errors.Is(err, splitwisecsv.ErrInvalidRow),
 		errors.Is(err, splitwisecsv.ErrInvalidHeader),

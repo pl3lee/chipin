@@ -1,0 +1,88 @@
+package expense
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
+	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
+	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
+)
+
+// ImportExpenses commits placeholders, memberships, expenses and activities together.
+func (r *ExpenseRepositoryImpl) ImportExpenses(ctx context.Context, inputs []domainexpense.Expense, record domainactivity.NewActivity, people domainexpense.ImportPeople) error {
+	if len(inputs) == 0 {
+		return nil
+	}
+
+	return r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		if err := lockImportPeople(ctx, queries, record, people.ExistingIDs); err != nil {
+			return err
+		}
+		peopleRepo := peoplerepo.NewPeopleRepository(queries, r.transactor)
+		groupsRepo := grouprepo.NewGroupRepository(queries, r.transactor, r.activities)
+		for _, placeholder := range people.Placeholders {
+			person, err := peopleRepo.CreatePerson(ctx, placeholder)
+			if err != nil {
+				return err
+			}
+			if _, err := groupsRepo.AddMemberTx(ctx, queries, domaingroup.MemberAdd{
+				GroupID:     record.GroupID,
+				Person:      person,
+				ActorUserID: record.ActorUserID,
+				ViaAgent:    record.ViaAgent,
+				JoinedAt:    record.CreatedAt,
+			}); err != nil {
+				return err
+			}
+		}
+		for _, input := range inputs {
+			if err := insertExpense(ctx, queries, input); err != nil {
+				return err
+			}
+		}
+		return r.record(ctx, queries, record)
+	})
+}
+
+// A mapping was prepared before opening the transaction. Lock the active
+// memberships and people so a concurrent removal cannot invalidate it.
+func lockImportPeople(ctx context.Context, queries *sqlc.Queries, record domainactivity.NewActivity, people []uuid.UUID) error {
+	groupID := pgtypeUUID(record.GroupID)
+	if _, err := queries.LockGroup(ctx, groupID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domaingroup.ErrGroupNotFound
+		}
+		return err
+	}
+
+	actorID := pgtypeUUID(record.ActorUserID)
+	requested := make([]pgtype.UUID, 1, len(people)+1)
+	requested[0] = actorID
+	for _, id := range people {
+		requested = append(requested, pgtypeUUID(id))
+	}
+	locked, err := queries.LockGroupImportPeople(ctx, sqlc.LockGroupImportPeopleParams{
+		GroupID:   groupID,
+		PersonIds: requested,
+	})
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(locked, actorID) {
+		return domaingroup.ErrGroupNotFound
+	}
+	for _, id := range requested[1:] {
+		if !slices.Contains(locked, id) {
+			return domainexpense.ErrImportMembershipChanged
+		}
+	}
+	return nil
+}

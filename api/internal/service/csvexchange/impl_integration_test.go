@@ -7,11 +7,14 @@ import (
 	"bytes"
 	"context"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	"github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	"github.com/pl3lee/chipin/api/internal/domain/fx"
@@ -43,6 +46,8 @@ type roundTrip struct {
 	dev               domainuser.User
 	groupService      *groupservice.GroupServiceImpl
 	expenseService    *expenseservice.ExpenseServiceImpl
+	expenseRepository *expenserepo.ExpenseRepositoryImpl
+	peopleRepository  *peoplerepo.PeopleRepositoryImpl
 	conversionService *conversionservice.ConversionServiceImpl
 	balanceService    *balanceservice.BalanceServiceImpl
 	exchange          *csvexchangeservice.ExchangeServiceImpl
@@ -85,11 +90,91 @@ func newRoundTrip(t *testing.T) *roundTrip {
 		dev:               dev,
 		groupService:      groupService,
 		expenseService:    expenseService,
+		expenseRepository: expenseRepository,
+		peopleRepository:  peopleRepository,
 		conversionService: conversionService,
 		balanceService:    balanceService,
 		exchange:          csvexchangeservice.NewExchangeService(expenseRepository, groupService),
 		people:            map[string]uuid.UUID{dev.Name: dev.ID},
 	}
+}
+
+func TestImportRejectsAnInvalidFinalRowWithoutAddingPlaceholders(t *testing.T) {
+	t.Parallel()
+	trip := newRoundTrip(t)
+	group, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User: trip.dev, Name: "Invalid import", Kind: "trip", DefaultCurrency: "EUR",
+	})
+	require.NoError(t, err)
+
+	_, err = trip.exchange.Import(trip.ctx, csvexchangeservice.ImportInput{
+		Actor:   trip.dev,
+		GroupID: group.Group.ID,
+		File: strings.NewReader("Date,Description,Category,Cost,Currency,You,Jamie\n" +
+			"2026-09-01,Valid row,Dining out,10.00,EUR,5.00,-5.00\n" +
+			"2026-09-02,Invalid row,Dining out,10.00,EUR,5.00,-6.00\n"),
+		Mapping: []csvexchangeservice.ColumnMapping{
+			{Column: "You", PersonID: trip.dev.ID},
+			{Column: "Jamie", CreatePlaceholderName: "Jamie"},
+		},
+	})
+	require.ErrorIs(t, err, csvexchangeservice.ErrInvalidRow)
+	current, err := trip.groupService.GetGroup(trip.ctx, groupservice.GetGroupInput{
+		UserID: trip.dev.ID, GroupID: group.Group.ID,
+	})
+	require.NoError(t, err)
+	require.Empty(t, cmp.Diff([]uuid.UUID{trip.dev.ID}, current.Group.MemberIDs()))
+	expenses, err := trip.expenseService.ListExpenses(trip.ctx, expenseservice.ListExpensesInput{
+		Actor: trip.dev, Query: domainexpense.ListQuery{GroupID: group.Group.ID},
+	})
+	require.NoError(t, err)
+	require.Empty(t, expenses.Expenses)
+}
+
+func TestImportRollsBackPeopleAndExpensesAfterAWriteFails(t *testing.T) {
+	t.Parallel()
+	trip := newRoundTrip(t)
+	group, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User: trip.dev, Name: "Failed import commit", Kind: "trip", DefaultCurrency: "EUR",
+	})
+	require.NoError(t, err)
+	existing, err := trip.expenseService.CreateExpense(trip.ctx, expenseservice.CreateExpenseInput{
+		Actor: trip.dev,
+		Expense: domainexpense.Input{
+			Kind: domainexpense.KindExpense, GroupID: group.Group.ID, Description: "Original",
+			Category: category.Dining, Currency: "EUR", TotalMinor: 1000,
+			Date:   time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC),
+			Payers: []domainexpense.Payer{{Person: trip.dev, PaidMinor: 1000}},
+			Split: domainexpense.SplitInput{Method: split.MethodEqual, Participants: []domainexpense.Participant{
+				{PersonID: trip.dev.ID},
+			}},
+		},
+	})
+	require.NoError(t, err)
+	// The duplicate ID fails after the placeholder and the first expense were written.
+	first := existing
+	first.ID = uuid.Must(uuid.NewV7())
+	placeholderID := uuid.Must(uuid.NewV7())
+	now := time.Now().UTC()
+	err = trip.expenseRepository.ImportExpenses(trip.ctx, []domainexpense.Expense{first, existing}, domainactivity.NewActivity{
+		ID: uuid.Must(uuid.NewV7()), ActorUserID: trip.dev.ID, GroupID: group.Group.ID,
+		Kind: domainactivity.KindExpenseCreated, CreatedAt: now,
+	}, domainexpense.ImportPeople{
+		ExistingIDs: []uuid.UUID{trip.dev.ID},
+		Placeholders: []domainuser.User{{
+			ID: placeholderID, Name: "Jamie", CreatedByUserID: trip.dev.ID,
+			DefaultCurrency: domainuser.DefaultCurrency, CreatedAt: now, UpdatedAt: now,
+		}},
+	})
+	var dbError *pgconn.PgError
+	require.ErrorAs(t, err, &dbError)
+	require.Equal(t, "23505", dbError.Code)
+	_, err = trip.peopleRepository.GetPerson(trip.ctx, placeholderID)
+	require.ErrorIs(t, err, domainuser.ErrUserNotFound)
+	_, err = trip.expenseRepository.GetExpense(trip.ctx, domainexpense.GetInput{
+		ActorUserID: trip.dev.ID, ExpenseID: first.ID,
+	})
+	require.ErrorIs(t, err, domainexpense.ErrExpenseNotFound)
 }
 
 func TestImportRoundTripKeepsGroupNets(t *testing.T) {

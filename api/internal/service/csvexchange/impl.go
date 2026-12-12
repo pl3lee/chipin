@@ -18,6 +18,7 @@ import (
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/ledger"
 	domainmoney "github.com/pl3lee/chipin/api/internal/domain/money"
+	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	"github.com/pl3lee/chipin/api/internal/domain/splitwisecsv"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -163,12 +164,12 @@ func (s *ExchangeServiceImpl) Import(ctx context.Context, input ImportInput) (Im
 	if err != nil {
 		return ImportOutput{}, err
 	}
-	people, err := s.resolveMapping(ctx, input.Actor, input.ViaAgent, group, parsed.People, input.Mapping)
+	now := s.now()
+	people, importPeople, err := s.resolveMapping(input.Actor.ID, group, parsed.People, input.Mapping, now)
 	if err != nil {
 		return ImportOutput{}, err
 	}
 
-	now := s.now()
 	expenses := make([]domainexpense.Expense, 0, len(parsed.Rows))
 	for index, row := range parsed.Rows {
 		built, buildErr := s.buildExpense(input.Actor, row, index+2, group.ID, parsed.People, people, now)
@@ -185,7 +186,7 @@ func (s *ExchangeServiceImpl) Import(ctx context.Context, input ImportInput) (Im
 	if err != nil {
 		return ImportOutput{}, err
 	}
-	if createErr := s.expenses.CreateExpenses(ctx, expenses, record); createErr != nil {
+	if createErr := s.expenses.ImportExpenses(ctx, expenses, record, importPeople); createErr != nil {
 		return ImportOutput{}, fmt.Errorf("import expenses: %w", createErr)
 	}
 
@@ -236,80 +237,89 @@ func (s *ExchangeServiceImpl) listEntries(ctx context.Context, actorID uuid.UUID
 }
 
 func (s *ExchangeServiceImpl) resolveMapping(
-	ctx context.Context,
-	actor domainuser.User,
-	viaAgent bool,
+	actorID uuid.UUID,
 	group domaingroup.Group,
 	columns []string,
 	mapping []ColumnMapping,
-) ([]uuid.UUID, error) {
+	now time.Time,
+) ([]uuid.UUID, domainexpense.ImportPeople, error) {
 	positions := make(map[string]int, len(columns))
 	for index, column := range columns {
 		positions[strings.TrimSpace(column)] = index
 	}
 
 	people := make([]uuid.UUID, len(columns))
+	var importPeople domainexpense.ImportPeople
 	for _, entry := range mapping {
 		column := strings.TrimSpace(entry.Column)
 		position, ok := positions[column]
 		if !ok {
-			return nil, fmt.Errorf("%w: column %q is not in the file", ErrInvalidMapping, entry.Column)
+			return nil, importPeople, fmt.Errorf("%w: column %q is not in the file", ErrInvalidMapping, entry.Column)
 		}
 		if people[position] != uuid.Nil {
-			return nil, fmt.Errorf("%w: column %q is mapped twice", ErrInvalidMapping, column)
+			return nil, importPeople, fmt.Errorf("%w: column %q is mapped twice", ErrInvalidMapping, column)
 		}
-		personID, err := s.mappedPerson(ctx, actor, viaAgent, group, entry)
+		person, err := s.mappedPerson(actorID, group, entry, now)
 		if err != nil {
-			return nil, err
+			return nil, importPeople, err
 		}
-		people[position] = personID
+		people[position] = person.ID
+		if entry.PersonID == uuid.Nil {
+			importPeople.Placeholders = append(importPeople.Placeholders, person)
+		} else {
+			importPeople.ExistingIDs = append(importPeople.ExistingIDs, person.ID)
+		}
 	}
 	for position, column := range columns {
 		if people[position] == uuid.Nil {
-			return nil, fmt.Errorf("%w: every person column needs a mapping, %q has none", ErrInvalidMapping, column)
+			return nil, importPeople, fmt.Errorf("%w: every person column needs a mapping, %q has none", ErrInvalidMapping, column)
 		}
 	}
 
-	return people, nil
+	return people, importPeople, nil
 }
 
 func (s *ExchangeServiceImpl) mappedPerson(
-	ctx context.Context,
-	actor domainuser.User,
-	viaAgent bool,
+	actorID uuid.UUID,
 	group domaingroup.Group,
 	entry ColumnMapping,
-) (uuid.UUID, error) {
+	now time.Time,
+) (domainuser.User, error) {
 	placeholderName := strings.TrimSpace(entry.CreatePlaceholderName)
 	switch {
 	case entry.PersonID != uuid.Nil && placeholderName != "":
-		return uuid.Nil, fmt.Errorf("%w: column %q maps to a person and to a placeholder", ErrInvalidMapping, entry.Column)
+		return domainuser.User{}, fmt.Errorf("%w: column %q maps to a person and to a placeholder", ErrInvalidMapping, entry.Column)
 	case entry.PersonID != uuid.Nil:
 		member, ok := group.Member(entry.PersonID)
 		if !ok {
-			return uuid.Nil, fmt.Errorf("%w: column %q maps to a person who is not a current member of this group", ErrPersonNotMember, entry.Column)
+			return domainuser.User{}, fmt.Errorf("%w: column %q maps to a person who is not a current member of this group", ErrPersonNotMember, entry.Column)
 		}
 		// An import creates new expenses, so the same rule as the editor
 		// applies: a deleted person cannot be given new charges.
 		if member.User.IsDeleted() {
-			return uuid.Nil, fmt.Errorf("%w: column %q maps to a person who deleted their account", ErrPersonDeleted, entry.Column)
+			return domainuser.User{}, fmt.Errorf("%w: column %q maps to a person who deleted their account", ErrPersonDeleted, entry.Column)
 		}
 
-		return entry.PersonID, nil
+		return member.User, nil
 	case placeholderName != "":
-		added, err := s.groups.AddMember(ctx, groupservice.AddMemberInput{
-			UserID:   actor.ID,
-			GroupID:  group.ID,
-			Name:     placeholderName,
-			ViaAgent: viaAgent,
-		})
+		name, err := domainperson.NormalizeName(placeholderName)
 		if err != nil {
-			return uuid.Nil, fmt.Errorf("add placeholder %q: %w", placeholderName, err)
+			return domainuser.User{}, fmt.Errorf("%w: placeholder in column %q: %v", ErrInvalidMapping, entry.Column, err)
 		}
-
-		return added.Member.User.ID, nil
+		id, err := s.newID()
+		if err != nil {
+			return domainuser.User{}, fmt.Errorf("new placeholder id: %w", err)
+		}
+		return domainuser.User{
+			ID:              id,
+			Name:            name,
+			DefaultCurrency: domainuser.DefaultCurrency,
+			CreatedByUserID: actorID,
+			CreatedAt:       now,
+			UpdatedAt:       now,
+		}, nil
 	default:
-		return uuid.Nil, fmt.Errorf("%w: column %q needs a person_id or a create_placeholder_name", ErrInvalidMapping, entry.Column)
+		return domainuser.User{}, fmt.Errorf("%w: column %q needs a person_id or a create_placeholder_name", ErrInvalidMapping, entry.Column)
 	}
 }
 

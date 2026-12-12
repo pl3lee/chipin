@@ -798,8 +798,10 @@ app's APNs key.
   positive to the negative person. Otherwise payers are the people with n_i > 0, each paying
   `Allocate(C, n_i)`, and every person's `owed = paid − n_i` (exact split). When every n_i is
   0 (each person paid their own share), every person with a value in the row is both payer and
-  participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. All rows
-  in one transaction; one `expense_created` activity summarising the import.
+  participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. The API
+  validates every row first. The new placeholders and group memberships, all rows, and the
+  activities commit in one transaction, including one `expense_created` activity summarising the
+  import.
 
 ## Agent authorization (OAuth 2.1)
 

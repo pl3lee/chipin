@@ -69,8 +69,41 @@ test.describe("settings", () => {
     await page.getByRole("button", { name: "Import", exact: true }).click()
 
     await expectToast(page, "Imported 1 entry from Splitwise.")
+    await expect(page.getByRole("link", { name: "Open group" })).toBeVisible()
     const expenses = await devApi.expenses("?q=E2E%20imported%20dinner")
     expect(expenses.some((expense) => expense.currency === "USD")).toBe(true)
+  })
+
+  test("reports a bad import row without adding people or expenses", async ({
+    page,
+  }) => {
+    await openSettings(page, "import")
+    await page.getByRole("combobox", { name: "Group to import into" }).click()
+    await page.getByRole("option", { name: "Sunday suppers" }).click()
+    const chooser = page.waitForEvent("filechooser")
+    await page.getByText("Choose a CSV file").click()
+    await (await chooser).setFiles({
+      buffer: Buffer.from(
+        "Date,Description,Category,Cost,Currency,Dev User,CSV rollback placeholder\n" +
+          "2026-09-01,CSV rollback expense,Dining out,10.00,USD,5.00,-5.00\n" +
+          "2026-09-02,Bad row,Dining out,10.00,USD,5.00,-6.00\n"
+      ),
+      mimeType: "text/csv",
+      name: "invalid-expenses.csv",
+    })
+    await expect(page.getByText("Preview")).toBeVisible()
+    await page.getByRole("button", { name: "Import", exact: true }).click()
+    await expect(page.getByRole("alert")).toContainText(
+      /line 3.*Nothing was imported\./
+    )
+
+    const group = (await devApi.groups()).find(
+      (entry) => entry.name === "Sunday suppers"
+    )
+    expect(group?.members.map((member) => member.name)).not.toContain(
+      "CSV rollback placeholder"
+    )
+    expect(await devApi.expenses("?q=CSV%20rollback%20expense")).toHaveLength(0)
   })
 
   test("exports the expense CSV", async ({ page }) => {

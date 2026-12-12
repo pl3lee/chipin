@@ -1,8 +1,10 @@
 import type { GroupBody, ImportPreviewBody } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
+import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
+import { ApiError } from "@/api/api-error"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { SkeletonText } from "@/components/skeleton"
@@ -40,6 +42,7 @@ export function ImportSection({
   initialGroupId: string
 }) {
   const { colors } = useTheme()
+  const router = useRouter()
   const queryClient = useQueryClient()
   const [groupId, setGroupId] = useState(initialGroupId)
   const [file, setFile] = useState<PickedCsv | null>(null)
@@ -47,7 +50,10 @@ export function ImportSection({
   const [drafts, setDrafts] = useState<ImportMappingDraft[]>([])
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<string | null>(null)
-  const [importedCount, setImportedCount] = useState<number | null>(null)
+  const [imported, setImported] = useState<{
+    count: number
+    groupId: string
+  } | null>(null)
   const [mappingColumn, setMappingColumn] = useState<string | null>(null)
 
   const group = groups.find((candidate) => candidate.id === groupId) ?? null
@@ -59,7 +65,7 @@ export function ImportSection({
     setFile(null)
     setPreview(null)
     setDrafts([])
-    setImportedCount(null)
+    setImported(null)
     setError(null)
     setMappingColumn(null)
   }
@@ -127,9 +133,14 @@ export function ImportSection({
       setFile(null)
       setPreview(null)
       setDrafts([])
-      setImportedCount(count)
+      setImported({ count, groupId })
     } catch (caught) {
-      setError(describeError(caught))
+      const detail = describeError(caught)
+      setError(
+        caught instanceof ApiError && caught.status === 422
+          ? `${detail.replace(/\.$/, "")}. Nothing was imported.`
+          : detail
+      )
     } finally {
       setBusy(null)
     }
@@ -182,14 +193,15 @@ export function ImportSection({
               variant="secondary"
             />
             <AppText tone="muted" variant="caption">
-              Pick the CSV you exported from Splitwise. Nothing is imported
-              until you confirm the people below.
+              {groupId === ""
+                ? "Choose a group before picking a CSV file."
+                : "Pick the CSV you exported from Splitwise. Nothing is imported until you confirm the people below."}
             </AppText>
           </View>
 
-          {error ? <ErrorNotice message={error} /> : null}
+          {error && !preview ? <ErrorNotice message={error} /> : null}
 
-          {importedCount !== null ? (
+          {imported ? (
             <View
               style={{
                 backgroundColor: colors.owedSoft,
@@ -198,10 +210,21 @@ export function ImportSection({
               }}
             >
               <AppText variant="small">
-                {`Imported ${importedCount} ${
-                  importedCount === 1 ? "entry" : "entries"
+                {`Imported ${imported.count} ${
+                  imported.count === 1 ? "entry" : "entries"
                 }. Balances and the activity feed are updated.`}
               </AppText>
+              <Button
+                label="Open group"
+                onPress={() =>
+                  router.push({
+                    params: { id: imported.groupId },
+                    pathname: "/group/[id]",
+                  })
+                }
+                style={{ alignSelf: "flex-start" }}
+                variant="ghost"
+              />
             </View>
           ) : null}
 
@@ -287,6 +310,7 @@ export function ImportSection({
                   {issue ??
                     "Rows become expenses; payment rows become recorded payments."}
                 </AppText>
+                {error ? <ErrorNotice message={error} /> : null}
                 <Button
                   disabled={busy !== null || Boolean(issue)}
                   label={busy === "import" ? "Importing…" : "Import"}

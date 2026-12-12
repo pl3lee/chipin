@@ -19,6 +19,13 @@ import (
 
 const MaxDescriptionLength = 200
 
+// ImportPeople holds the existing members to verify and the placeholders to
+// create in the same transaction as a CSV import.
+type ImportPeople struct {
+	ExistingIDs  []uuid.UUID
+	Placeholders []domainuser.User
+}
+
 // PaymentDescription is the description every payment is stored with. The web
 // app renders payments from the payer and share people instead.
 const PaymentDescription = "Payment"

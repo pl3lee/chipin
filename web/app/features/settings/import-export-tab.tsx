@@ -7,7 +7,7 @@ import {
   Upload,
 } from "lucide-react"
 import { useRef, useState } from "react"
-import { useSearchParams } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -22,6 +22,7 @@ import {
 import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Groups } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
+import { ApiError } from "~/lib/orval-fetch"
 
 import {
   exportUrl,
@@ -54,7 +55,10 @@ export function ImportExportTab() {
   const [drafts, setDrafts] = useState<MappingDraft[]>([])
   const [busy, setBusy] = useState<"import" | "preview" | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [importedCount, setImportedCount] = useState<number | null>(null)
+  const [imported, setImported] = useState<{
+    count: number
+    groupId: string
+  } | null>(null)
   const [exportGroupId, setExportGroupId] = useState("")
   const fileInput = useRef<HTMLInputElement | null>(null)
 
@@ -71,7 +75,7 @@ export function ImportExportTab() {
     setFile(null)
     setPreview(null)
     setDrafts([])
-    setImportedCount(null)
+    setImported(null)
     setError(null)
     if (fileInput.current) {
       fileInput.current.value = ""
@@ -129,7 +133,7 @@ export function ImportExportTab() {
     try {
       const count = await importCsv(groupId, file, mappingBody(drafts))
       await queryClient.invalidateQueries()
-      setImportedCount(count)
+      setImported({ count, groupId })
       toast.success(
         `Imported ${count} ${count === 1 ? "entry" : "entries"} from Splitwise.`
       )
@@ -140,11 +144,25 @@ export function ImportExportTab() {
         fileInput.current.value = ""
       }
     } catch (importError) {
-      setError(errorMessage(importError))
+      const detail = errorMessage(importError)
+      setError(
+        importError instanceof ApiError && importError.status === 422
+          ? `${detail.replace(/\.$/, "")}. Nothing was imported.`
+          : detail
+      )
     } finally {
       setBusy(null)
     }
   }
+
+  const errorNotice = error ? (
+    <p
+      className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
+      role="alert"
+    >
+      {error}
+    </p>
+  ) : null
 
   return (
     <div className="grid gap-6">
@@ -222,24 +240,28 @@ export function ImportExportTab() {
                   Reading the file...
                 </span>
               )}
+              {!groupId && (
+                <span className="text-muted-foreground text-xs">
+                  Choose a group before picking a CSV file.
+                </span>
+              )}
             </div>
           </div>
 
-          {error && (
-            <p
-              className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
-              role="alert"
-            >
-              {error}
-            </p>
-          )}
+          {!preview ? errorNotice : null}
 
-          {importedCount !== null && (
-            <p className="flex items-center gap-2 rounded-lg border border-owed/25 bg-owed/5 px-3 py-2 text-sm">
+          {imported && (
+            <p className="flex flex-wrap items-center gap-2 rounded-lg border border-owed/25 bg-owed/5 px-3 py-2 text-sm">
               <CheckCircle2 className="size-4 text-owed" />
-              Imported {importedCount}{" "}
-              {importedCount === 1 ? "entry" : "entries"}. Balances and the
+              Imported {imported.count}{" "}
+              {imported.count === 1 ? "entry" : "entries"}. Balances and the
               activity feed are updated.
+              <Link
+                className="text-primary underline"
+                to={`/app/groups/${imported.groupId}`}
+              >
+                Open group
+              </Link>
             </p>
           )}
 
@@ -318,6 +340,9 @@ export function ImportExportTab() {
                   </li>
                 ))}
               </ul>
+              {errorNotice ? (
+                <div className="px-3 pt-2">{errorNotice}</div>
+              ) : null}
               <div className="flex flex-wrap items-center justify-between gap-2 border-border border-t border-dashed px-3 py-2.5">
                 <p className="text-muted-foreground text-xs">
                   {issue ??

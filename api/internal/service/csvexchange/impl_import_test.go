@@ -2,7 +2,6 @@ package csvexchange
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -12,10 +11,8 @@ import (
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domaincategory "github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
-	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
-	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
@@ -75,22 +72,26 @@ func TestImportReconstructsExpensesAndPayments(t *testing.T) {
 	service, expenses, groups := newTestService(t)
 	expectGroup(t, groups, me(), lisbonGroup())
 	jordanID := uuid.MustParse("0195df03-b401-7000-8000-00000000c0ff")
-	groups.EXPECT().AddMember(mock.Anything, groupservice.AddMemberInput{
-		UserID:  meID,
-		GroupID: groupID,
-		Name:    "Jordan Blake",
-	}).Return(groupservice.AddMemberOutput{Member: domaingroup.Member{User: domainuser.User{
-		ID: jordanID, Name: "Jordan Blake", CreatedByUserID: meID,
-	}}}, nil)
+	withTestIDs(service, jordanID, expenseID, paymentID, activityID)
 
-	expenses.EXPECT().CreateExpenses(mock.Anything, mock.Anything, mock.MatchedBy(func(record domainactivity.NewActivity) bool {
+	expenses.EXPECT().ImportExpenses(mock.Anything, mock.Anything, mock.MatchedBy(func(record domainactivity.NewActivity) bool {
 		return record.Kind == domainactivity.KindExpenseCreated &&
 			record.GroupID == groupID &&
 			record.ActorUserID == meID &&
 			record.Payload.ExpenseDescription == "Imported 2 entries from splitwise.csv" &&
 			record.Payload.GroupName == "Lisbon trip" &&
 			cmp.Equal([]uuid.UUID{meID, alexID, grandmaID}, record.Recipients)
-	})).RunAndReturn(func(_ context.Context, inputs []domainexpense.Expense, _ domainactivity.NewActivity) error {
+	}), mock.Anything).RunAndReturn(func(_ context.Context, inputs []domainexpense.Expense, _ domainactivity.NewActivity, people domainexpense.ImportPeople) error {
+		wantPeople := domainexpense.ImportPeople{
+			ExistingIDs: []uuid.UUID{alexID, meID},
+			Placeholders: []domainuser.User{{
+				ID: jordanID, Name: "Jordan Blake", CreatedByUserID: meID,
+				DefaultCurrency: domainuser.DefaultCurrency, CreatedAt: testNow, UpdatedAt: testNow,
+			}},
+		}
+		if diff := cmp.Diff(wantPeople, people); diff != "" {
+			t.Errorf("Import() people mismatch (-want +got):\n%s", diff)
+		}
 		wantExpense := domainexpense.Expense{
 			ID:          expenseID,
 			Kind:        domainexpense.KindExpense,
@@ -161,7 +162,7 @@ func TestImportReconstructsRowWhereEveryonePaidTheirOwnShare(t *testing.T) {
 	service, expenses, groups := newTestService(t)
 	expectGroup(t, groups, me(), lisbonGroup())
 
-	expenses.EXPECT().CreateExpenses(mock.Anything, mock.MatchedBy(func(inputs []domainexpense.Expense) bool {
+	expenses.EXPECT().ImportExpenses(mock.Anything, mock.MatchedBy(func(inputs []domainexpense.Expense) bool {
 		return cmp.Equal([]domainexpense.Expense{{
 			ID:          expenseID,
 			Kind:        domainexpense.KindExpense,
@@ -188,7 +189,7 @@ func TestImportReconstructsRowWhereEveryonePaidTheirOwnShare(t *testing.T) {
 			CreatedAt: testNow,
 			UpdatedAt: testNow,
 		}}, inputs)
-	}), mock.Anything).Return(nil)
+	}), mock.Anything, mock.Anything).Return(nil)
 
 	imported, err := service.Import(testCtx, ImportInput{
 		Actor:   me(),
@@ -212,19 +213,18 @@ func TestImportCreatesOnePlaceholderPerMappedColumn(t *testing.T) {
 	expectGroup(t, groups, me(), lisbonGroup())
 	jordanID := uuid.MustParse("0195df03-b401-7000-8000-00000000c0ff")
 	samID := uuid.MustParse("0195df03-b401-7000-8000-00000000c0fe")
-	groups.EXPECT().AddMember(mock.Anything, mock.MatchedBy(func(input groupservice.AddMemberInput) bool {
-		return input.Name == "Jordan Blake" && input.ViaAgent
-	})).Return(groupservice.AddMemberOutput{Member: domaingroup.Member{User: domainuser.User{ID: jordanID, Name: "Jordan Blake"}}}, nil).Once()
-	groups.EXPECT().AddMember(mock.Anything, mock.MatchedBy(func(input groupservice.AddMemberInput) bool {
-		return input.Name == "Sam Lee" && input.ViaAgent
-	})).Return(groupservice.AddMemberOutput{Member: domaingroup.Member{User: domainuser.User{ID: samID, Name: "Sam Lee"}}}, nil).Once()
-	expenses.EXPECT().CreateExpenses(mock.Anything, mock.MatchedBy(func(inputs []domainexpense.Expense) bool {
+	withTestIDs(service, jordanID, samID, expenseID, activityID)
+	expenses.EXPECT().ImportExpenses(mock.Anything, mock.MatchedBy(func(inputs []domainexpense.Expense) bool {
 		return len(inputs) == 1 &&
 			len(inputs[0].Payers) == 1 &&
 			inputs[0].Payers[0].PaidMinor == 6000 &&
 			len(inputs[0].Shares) == 4
 	}), mock.MatchedBy(func(record domainactivity.NewActivity) bool {
 		return record.ViaAgent
+	}), mock.MatchedBy(func(people domainexpense.ImportPeople) bool {
+		return len(people.Placeholders) == 2 &&
+			people.Placeholders[0].ID == jordanID && people.Placeholders[0].Name == "Jordan Blake" &&
+			people.Placeholders[1].ID == samID && people.Placeholders[1].Name == "Sam Lee"
 	})).Return(nil)
 
 	imported, err := service.Import(testCtx, ImportInput{
@@ -251,13 +251,12 @@ func TestImportErrors(t *testing.T) {
 	bothColumns := []ColumnMapping{{Column: "Alex Chen", PersonID: alexID}, {Column: "Dev User", PersonID: meID}}
 
 	cases := []struct {
-		name     string
-		file     string
-		mapping  []ColumnMapping
-		creation []string
-		deleted  bool
-		wantErr  error
-		wantMsg  string
+		name    string
+		file    string
+		mapping []ColumnMapping
+		deleted bool
+		wantErr error
+		wantMsg string
 	}{
 		{
 			name:    "unmapped column",
@@ -309,17 +308,17 @@ func TestImportErrors(t *testing.T) {
 			wantMsg: "line 2: nets add up to 10.00, not zero",
 		},
 		{
-			name: "payment with two senders",
+			name: "invalid payment prevents all expenses and placeholders from being written",
 			file: "Date,Description,Category,Cost,Currency,Alex Chen,Dev User,Jordan Blake\n" +
+				"2026-09-01,Valid expense,Dining out,60.00,EUR,40.00,-20.00,-20.00\n" +
 				"2026-09-02,Someone paid,Payment,60.00,EUR,30.00,30.00,-60.00\n",
 			mapping: []ColumnMapping{
 				{Column: "Alex Chen", PersonID: alexID},
 				{Column: "Dev User", PersonID: meID},
 				{Column: "Jordan Blake", CreatePlaceholderName: "Jordan Blake"},
 			},
-			creation: []string{"Jordan Blake"},
-			wantErr:  ErrInvalidRow,
-			wantMsg:  "line 2: a payment needs exactly one sender and one receiver, this row has 2 and 1",
+			wantErr: ErrInvalidRow,
+			wantMsg: "line 3: a payment needs exactly one sender and one receiver, this row has 2 and 1",
 		},
 		{
 			name:    "payment amount does not match the cost",
@@ -356,13 +355,6 @@ func TestImportErrors(t *testing.T) {
 				group.Members[1].User.Name = domainuser.DeletedPersonName
 			}
 			expectGroup(t, groups, me(), group)
-			for index, name := range tc.creation {
-				groups.EXPECT().AddMember(mock.Anything, mock.MatchedBy(func(input groupservice.AddMemberInput) bool {
-					return input.Name == name
-				})).Return(groupservice.AddMemberOutput{Member: domaingroup.Member{User: domainuser.User{
-					ID: uuid.MustParse(fmt.Sprintf("0195df03-b401-7000-8000-00000000d0%02d", index)), Name: name,
-				}}}, nil)
-			}
 
 			_, err := service.Import(testCtx, ImportInput{
 				Actor:   me(),

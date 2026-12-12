@@ -307,57 +307,55 @@ func (r *GroupRepositoryImpl) AddMember(ctx context.Context, input domaingroup.M
 	var updated domaingroup.Group
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
-		if err := lockGroupTx(ctx, queries, input.GroupID); err != nil {
-			return err
-		}
-
-		current, err := loadGroupTx(ctx, queries, input.GroupID)
-		if err != nil {
-			return err
-		}
-
-		if current.IsMember(input.Person.ID) {
-			return domaingroup.ErrAlreadyMember
-		}
-
-		newWeight := smallestDefaultWeight(current.Members)
-		if _, err := queries.AddGroupMember(ctx, sqlc.AddGroupMemberParams{
-			GroupID:       pgtypeUUID(input.GroupID),
-			UserID:        pgtypeUUID(input.Person.ID),
-			DefaultWeight: pgtypeInt4Ptr(newWeight),
-			JoinedAt:      pgtypeTimestamptz(input.JoinedAt),
-		}); err != nil {
-			return err
-		}
-
-		if err := queries.AddGroupFriendships(ctx, pgtypeUUID(input.GroupID)); err != nil {
-			return err
-		}
-
-		payload := domainactivity.Payload{
-			GroupName:       current.Name,
-			SubjectPersonID: &input.Person.ID,
-		}
-		if newWeight != nil {
-			payload.ChangedFields = []string{"default_weights"}
-		}
-		if err := r.record(ctx, queries, current, input.ActorUserID, input.ViaAgent, domainactivity.KindMemberAdded, payload, input.JoinedAt); err != nil {
-			return err
-		}
-
-		loaded, err := loadGroupTx(ctx, queries, input.GroupID)
-		if err != nil {
-			return err
-		}
-		updated = loaded
-
-		return nil
+		var err error
+		updated, err = r.AddMemberTx(ctx, queries, input)
+		return err
 	})
 	if txErr != nil {
 		return domaingroup.Group{}, fmt.Errorf("add group member: %w", txErr)
 	}
 
 	return updated, nil
+}
+
+// AddMemberTx adds a member, friendships and activity in the caller's transaction.
+func (r *GroupRepositoryImpl) AddMemberTx(ctx context.Context, queries *sqlc.Queries, input domaingroup.MemberAdd) (domaingroup.Group, error) {
+	if err := lockGroupTx(ctx, queries, input.GroupID); err != nil {
+		return domaingroup.Group{}, err
+	}
+	current, err := loadGroupTx(ctx, queries, input.GroupID)
+	if err != nil {
+		return domaingroup.Group{}, err
+	}
+	if current.IsMember(input.Person.ID) {
+		return domaingroup.Group{}, domaingroup.ErrAlreadyMember
+	}
+
+	newWeight := smallestDefaultWeight(current.Members)
+	if _, err := queries.AddGroupMember(ctx, sqlc.AddGroupMemberParams{
+		GroupID:       pgtypeUUID(input.GroupID),
+		UserID:        pgtypeUUID(input.Person.ID),
+		DefaultWeight: pgtypeInt4Ptr(newWeight),
+		JoinedAt:      pgtypeTimestamptz(input.JoinedAt),
+	}); err != nil {
+		return domaingroup.Group{}, err
+	}
+	if err := queries.AddGroupFriendships(ctx, pgtypeUUID(input.GroupID)); err != nil {
+		return domaingroup.Group{}, err
+	}
+
+	payload := domainactivity.Payload{
+		GroupName:       current.Name,
+		SubjectPersonID: &input.Person.ID,
+	}
+	if newWeight != nil {
+		payload.ChangedFields = []string{"default_weights"}
+	}
+	if err := r.record(ctx, queries, current, input.ActorUserID, input.ViaAgent, domainactivity.KindMemberAdded, payload, input.JoinedAt); err != nil {
+		return domaingroup.Group{}, err
+	}
+
+	return loadGroupTx(ctx, queries, input.GroupID)
 }
 
 func (r *GroupRepositoryImpl) RemoveMember(ctx context.Context, input domaingroup.MemberRemove) (domaingroup.Group, error) {
