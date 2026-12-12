@@ -34,19 +34,19 @@ func encodeActivityCursor(cursor domainactivity.Cursor) (string, error) {
 func decodeActivityCursor(raw string) (*domainactivity.Cursor, error) {
 	data, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil {
-		return nil, fmt.Errorf("cursor is invalid: it is the next_cursor of a previous list_activity result")
+		return nil, badArgErrorf("cursor is invalid: it is the next_cursor of a previous list_activity result")
 	}
 	var body activityCursorBody
 	if err := json.Unmarshal(data, &body); err != nil {
-		return nil, fmt.Errorf("cursor is invalid: it is the next_cursor of a previous list_activity result")
+		return nil, badArgErrorf("cursor is invalid: it is the next_cursor of a previous list_activity result")
 	}
 	createdAt, err := time.Parse(time.RFC3339Nano, body.CreatedAt)
 	if err != nil {
-		return nil, fmt.Errorf("cursor is invalid: it is the next_cursor of a previous list_activity result")
+		return nil, badArgErrorf("cursor is invalid: it is the next_cursor of a previous list_activity result")
 	}
 	id, err := uuid.Parse(body.ID)
 	if err != nil {
-		return nil, fmt.Errorf("cursor is invalid: it is the next_cursor of a previous list_activity result")
+		return nil, badArgErrorf("cursor is invalid: it is the next_cursor of a previous list_activity result")
 	}
 
 	return &domainactivity.Cursor{CreatedAt: createdAt, ID: id}, nil
@@ -57,7 +57,7 @@ func listLimit(requested int) (int, error) {
 	case requested == 0:
 		return DefaultListLimit, nil
 	case requested < 1 || requested > MaxListLimit:
-		return 0, fmt.Errorf("limit must be between 1 and %d", MaxListLimit)
+		return 0, badArgErrorf("limit must be between 1 and %d", MaxListLimit)
 	default:
 		return requested, nil
 	}

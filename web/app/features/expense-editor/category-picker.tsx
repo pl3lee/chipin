@@ -1,3 +1,4 @@
+import { expenseCategories } from "@chipin/core/category"
 import { Sparkles } from "lucide-react"
 import { useMemo, useState } from "react"
 
@@ -22,8 +23,8 @@ export type EditorCategory = {
   sectionLabel: string
 }
 
-export const fallbackCategories: readonly EditorCategory[] = CATEGORIES.filter(
-  (category) => category.id !== "payment"
+export const fallbackCategories: readonly EditorCategory[] = expenseCategories(
+  CATEGORIES
 ).map((category) => ({
   id: category.id,
   label: category.label,
@@ -54,7 +55,7 @@ export function CategoryPicker({
   const lower = query.trim().toLowerCase()
   const filtered = useMemo(
     () =>
-      categories.filter(
+      expenseCategories(categories).filter(
         (category) =>
           lower === "" ||
           category.label.toLowerCase().includes(lower) ||

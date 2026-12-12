@@ -808,3 +808,47 @@ func TestClaimItemRouteRefusesUnknownItem(t *testing.T) {
 		Key:    sharedapi.ErrorKeyNotFound,
 	}, body))
 }
+
+func TestCreateExpensePaymentCategoryOnExpense(t *testing.T) {
+	t.Parallel()
+
+	authService := sharedapi.NewAuthServiceMock(t)
+	service := expensesapi.NewExpenseServiceMock(t)
+	expectAuthenticated(authService, alex)
+	validated, validateErr := domainexpense.Input{
+		Kind:        domainexpense.KindExpense,
+		Description: "Dinner",
+		Category:    domaincategory.Payment,
+		Currency:    domainmoney.Currency("USD"),
+		TotalMinor:  1000,
+		Date:        time.Date(2026, time.November, 20, 0, 0, 0, 0, time.UTC),
+		Payers:      []domainexpense.Payer{{Person: alex, PaidMinor: 1000}},
+		Split: domainexpense.SplitInput{
+			Method:       domainsplit.MethodEqual,
+			Participants: []domainexpense.Participant{{PersonID: alex.ID}},
+		},
+	}.Validated()
+	_ = validated
+	require.ErrorIs(t, validateErr, domainexpense.ErrInvalidCategory)
+	service.EXPECT().CreateExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{}, validateErr)
+
+	handler := newHandler(t, service, authService)
+	request := map[string]any{
+		"description": "Dinner",
+		"category":    "payment",
+		"currency":    "USD",
+		"total_minor": 1000,
+		"date":        "2026-11-20",
+		"payers":      []map[string]any{{"person_id": alex.ID.String(), "paid_minor": 1000}},
+		"split":       map[string]any{"method": "equal", "participants": []map[string]any{{"person_id": alex.ID.String()}}},
+	}
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/expenses", request, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: validateErr.Error(),
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, body))
+}

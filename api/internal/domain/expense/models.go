@@ -310,6 +310,9 @@ func (i Input) Validated() (Input, error) {
 	if !domaincategory.IsValid(i.Category) {
 		return Input{}, fmt.Errorf("%w: %q", ErrInvalidCategory, i.Category)
 	}
+	if i.Kind == KindExpense && i.Category == domaincategory.Payment {
+		return Input{}, fmt.Errorf("%w: payment is only for recorded payments, not for an expense", ErrInvalidCategory)
+	}
 	if i.Repeat == "" {
 		i.Repeat = RepeatNone
 	}

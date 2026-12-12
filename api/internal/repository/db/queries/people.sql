@@ -38,7 +38,7 @@ WHERE u.id <> sqlc.arg(user_id)::uuid
     OR u.email ILIKE '%' || sqlc.arg(query)::text || '%'
   )
 ORDER BY (NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)), lower(u.name), u.id
-LIMIT 20;
+LIMIT sqlc.narg(row_limit)::int;
 
 -- name: AddFriend :exec
 -- Friendships are unordered; the canonical row keeps user_low_id < user_high_id.

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
@@ -38,19 +39,36 @@ func (r *PeopleRepositoryImpl) ListFriends(ctx context.Context, userID uuid.UUID
 
 func (r *PeopleRepositoryImpl) SearchPeople(ctx context.Context, userID uuid.UUID, query string) ([]domainuser.User, error) {
 	rows, err := r.queries.SearchPeople(ctx, sqlc.SearchPeopleParams{
-		UserID: pgtypeUUID(userID),
-		Query:  query,
+		UserID:   pgtypeUUID(userID),
+		Query:    query,
+		RowLimit: pgtype.Int4{Int32: 20, Valid: true},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("search people: %w", err)
 	}
 
+	return searchPeopleToDomain(rows), nil
+}
+
+func (r *PeopleRepositoryImpl) ListKnownPeople(ctx context.Context, userID uuid.UUID) ([]domainuser.User, error) {
+	rows, err := r.queries.SearchPeople(ctx, sqlc.SearchPeopleParams{
+		UserID: pgtypeUUID(userID),
+		Query:  "",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list known people: %w", err)
+	}
+
+	return searchPeopleToDomain(rows), nil
+}
+
+func searchPeopleToDomain(rows []sqlc.SearchPeopleRow) []domainuser.User {
 	people := make([]domainuser.User, 0, len(rows))
 	for _, row := range rows {
 		people = append(people, toDomainPerson(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.DeletedAt))
 	}
 
-	return people, nil
+	return people
 }
 
 // AddFriend inserts the canonical friendship pair, ignoring one that exists.

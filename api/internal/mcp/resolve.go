@@ -33,14 +33,15 @@ func (c candidate) String() string {
 
 // resolver turns the references tools accept into domain objects: people by id,
 // "me", exact case-insensitive name or email; groups by id or name; categories
-// by id or label. It caches the friends and groups of one tool call so a tool
-// that resolves several names queries each source once.
+// by id or label. It caches the people it can resolve and the caller's groups
+// for one tool call, so a tool that resolves several names queries each source
+// once.
 type resolver struct {
 	actor        domainuser.User
 	people       PeopleService
 	groups       GroupService
 	known        map[uuid.UUID]domainuser.User
-	friends      []domainuser.User
+	pool         []domainuser.User
 	loaded       bool
 	groupsByUser []domaingroup.Group
 	groupsLoaded bool
@@ -71,30 +72,32 @@ func (r *resolver) knownPerson(id uuid.UUID) (domainuser.User, bool) {
 	return user, ok
 }
 
-// friendPool is everyone the caller knows: their friends, which includes every
-// current co-member because sharing a group creates a friendship.
-func (r *resolver) friendPool(ctx context.Context) ([]domainuser.User, error) {
+// personPool is everyone the caller can name: the same set the REST person
+// search returns, their friends plus their current co-members, without the
+// search's row cap. A co-member stays resolvable after the friendship is
+// removed, as on REST.
+func (r *resolver) personPool(ctx context.Context) ([]domainuser.User, error) {
 	if r.loaded {
-		return r.friends, nil
+		return r.pool, nil
 	}
 	if r.people == nil {
 		return nil, fmt.Errorf("resolve person: people service is not configured")
 	}
-	result, err := r.people.ListFriends(ctx, peopleservice.ListFriendsInput{UserID: r.actor.ID})
+	result, err := r.people.ListKnownPeople(ctx, peopleservice.ListKnownPeopleInput{UserID: r.actor.ID})
 	if err != nil {
 		return nil, err
 	}
-	r.friends = result.Friends
+	r.pool = result.People
 	r.loaded = true
-	r.remember(result.Friends...)
+	r.remember(result.People...)
 
-	return r.friends, nil
+	return r.pool, nil
 }
 
 func (r *resolver) person(ctx context.Context, ref string) (domainuser.User, error) {
 	trimmed := strings.TrimSpace(ref)
 	if trimmed == "" {
-		return domainuser.User{}, fmt.Errorf("person is required: pass \"me\", a person id, a name or an email")
+		return domainuser.User{}, badArgErrorf("person is required: pass \"me\", a person id, a name or an email")
 	}
 	if strings.EqualFold(trimmed, MeAlias) {
 		return r.actor, nil
@@ -103,7 +106,7 @@ func (r *resolver) person(ctx context.Context, ref string) (domainuser.User, err
 		if id == r.actor.ID {
 			return r.actor, nil
 		}
-		pool, poolErr := r.friendPool(ctx)
+		pool, poolErr := r.personPool(ctx)
 		if poolErr != nil {
 			return domainuser.User{}, poolErr
 		}
@@ -117,13 +120,13 @@ func (r *resolver) person(ctx context.Context, ref string) (domainuser.User, err
 			candidates = append(candidates, candidate{id: friend.ID, name: friend.Name}.String())
 		}
 		if len(candidates) == 0 {
-			return domainuser.User{}, fmt.Errorf("person %q not found: you have no friends yet, add one with add_friend or create a group", trimmed)
+			return domainuser.User{}, badArgErrorf("person %q not found: you have no friends or group co-members yet, add one with add_friend or create a group", trimmed)
 		}
 
-		return domainuser.User{}, fmt.Errorf("person %q not found; you know these people: %s", trimmed, strings.Join(limitStrings(candidates, ClosestLimit), ", "))
+		return domainuser.User{}, badArgErrorf("person %q not found; you know these people: %s", trimmed, strings.Join(limitStrings(candidates, ClosestLimit), ", "))
 	}
 
-	pool, err := r.friendPool(ctx)
+	pool, err := r.personPool(ctx)
 	if err != nil {
 		return domainuser.User{}, err
 	}
@@ -140,10 +143,10 @@ func (r *resolver) person(ctx context.Context, ref string) (domainuser.User, err
 			names = append(names, candidate{id: friend.ID, name: friend.Name})
 		}
 		if len(names) == 0 {
-			return domainuser.User{}, fmt.Errorf("person %q not found: you have no friends yet, add one with add_friend or create a group", trimmed)
+			return domainuser.User{}, badArgErrorf("person %q not found: you have no friends or group co-members yet, add one with add_friend or create a group", trimmed)
 		}
 
-		return domainuser.User{}, fmt.Errorf("person %q not found; closest names: %s", trimmed, strings.Join(renderClosest(trimmed, names), ", "))
+		return domainuser.User{}, badArgErrorf("person %q not found; closest names: %s", trimmed, strings.Join(renderClosest(trimmed, names), ", "))
 	case 1:
 		return matches[0], nil
 	default:
@@ -152,7 +155,7 @@ func (r *resolver) person(ctx context.Context, ref string) (domainuser.User, err
 			candidates = append(candidates, candidate{id: match.ID, name: match.Name}.String())
 		}
 
-		return domainuser.User{}, fmt.Errorf("person %q is ambiguous: %s; use the id", trimmed, strings.Join(candidates, ", "))
+		return domainuser.User{}, badArgErrorf("person %q is ambiguous: %s; use the id", trimmed, strings.Join(candidates, ", "))
 	}
 }
 
@@ -163,7 +166,7 @@ func (r *resolver) groupList(ctx context.Context) ([]domaingroup.Group, error) {
 		return r.groupsByUser, nil
 	}
 	if r.groups == nil {
-		return nil, fmt.Errorf("resolve group: group service is not configured")
+		return nil, badArgErrorf("resolve group: group service is not configured")
 	}
 	result, err := r.groups.ListGroups(ctx, groupservice.ListGroupsInput{UserID: r.actor.ID, IncludeArchived: true})
 	if err != nil {
@@ -178,7 +181,7 @@ func (r *resolver) groupList(ctx context.Context) ([]domaingroup.Group, error) {
 func (r *resolver) group(ctx context.Context, ref string) (domaingroup.Group, error) {
 	trimmed := strings.TrimSpace(ref)
 	if trimmed == "" {
-		return domaingroup.Group{}, fmt.Errorf("group is required: pass a group id or name; call list_groups to see them")
+		return domaingroup.Group{}, badArgErrorf("group is required: pass a group id or name; call list_groups to see them")
 	}
 	groups, err := r.groupList(ctx)
 	if err != nil {
@@ -193,7 +196,7 @@ func (r *resolver) group(ctx context.Context, ref string) (domaingroup.Group, er
 			}
 		}
 
-		return domaingroup.Group{}, fmt.Errorf("group %q not found; your groups: %s", trimmed, strings.Join(groupNames(groups, ClosestLimit, true), ", "))
+		return domaingroup.Group{}, badArgErrorf("group %q not found; your groups: %s", trimmed, strings.Join(groupNames(groups, ClosestLimit, true), ", "))
 	}
 
 	matches := make([]domaingroup.Group, 0, 2)
@@ -209,7 +212,7 @@ func (r *resolver) group(ctx context.Context, ref string) (domaingroup.Group, er
 			names = append(names, candidate{id: group.ID, name: group.Name})
 		}
 
-		return domaingroup.Group{}, fmt.Errorf("group %q not found; closest names: %s", trimmed, strings.Join(renderClosest(trimmed, names), ", "))
+		return domaingroup.Group{}, badArgErrorf("group %q not found; closest names: %s", trimmed, strings.Join(renderClosest(trimmed, names), ", "))
 	case 1:
 		r.rememberGroup(matches[0])
 
@@ -220,7 +223,7 @@ func (r *resolver) group(ctx context.Context, ref string) (domaingroup.Group, er
 			candidates = append(candidates, candidate{id: match.ID, name: match.Name}.String())
 		}
 
-		return domaingroup.Group{}, fmt.Errorf("group %q is ambiguous: %s; use the id", trimmed, strings.Join(candidates, ", "))
+		return domaingroup.Group{}, badArgErrorf("group %q is ambiguous: %s; use the id", trimmed, strings.Join(candidates, ", "))
 	}
 }
 
@@ -233,7 +236,7 @@ func (r *resolver) rememberGroup(group domaingroup.Group) {
 func category(ref string) (domaincategory.Category, error) {
 	trimmed := strings.TrimSpace(ref)
 	if trimmed == "" {
-		return domaincategory.Category{}, fmt.Errorf("category is required: call list_categories to see them")
+		return domaincategory.Category{}, badArgErrorf("category is required: call list_categories to see them")
 	}
 	all := domaincategory.All()
 	matches := make([]domaincategory.Category, 0, 2)
@@ -249,7 +252,7 @@ func category(ref string) (domaincategory.Category, error) {
 			names = append(names, candidate{name: entry.Label})
 		}
 
-		return domaincategory.Category{}, fmt.Errorf("category %q not found; closest labels: %s", trimmed, strings.Join(renderClosest(trimmed, names), ", "))
+		return domaincategory.Category{}, badArgErrorf("category %q not found; closest labels: %s", trimmed, strings.Join(renderClosest(trimmed, names), ", "))
 	case 1:
 		return matches[0], nil
 	default:
@@ -258,22 +261,8 @@ func category(ref string) (domaincategory.Category, error) {
 			labels = append(labels, match.Label+" ("+string(match.ID)+")")
 		}
 
-		return domaincategory.Category{}, fmt.Errorf("category %q is ambiguous: %s; use the id", trimmed, strings.Join(labels, ", "))
+		return domaincategory.Category{}, badArgErrorf("category %q is ambiguous: %s; use the id", trimmed, strings.Join(labels, ", "))
 	}
-}
-
-// expenseCategory resolves the category of an expense or payment. Payment is a
-// category of recorded payments only, never of a shared cost.
-func expenseCategory(ref string) (domaincategory.ID, error) {
-	entry, err := category(ref)
-	if err != nil {
-		return "", err
-	}
-	if entry.ID == domaincategory.Payment {
-		return "", fmt.Errorf("category %q is only for recorded payments; use settle up or record_payment", entry.Label)
-	}
-
-	return entry.ID, nil
 }
 
 func groupNames(groups []domaingroup.Group, limit int, withMembers bool) []string {

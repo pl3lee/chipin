@@ -2,9 +2,11 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/uuid"
 	domaincategory "github.com/pl3lee/chipin/api/internal/domain/category"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -38,8 +40,8 @@ func TestResolverPerson(t *testing.T) {
 
 			people := NewPeopleServiceMock(t)
 			if test.friends != nil {
-				people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-					Return(peopleservice.ListFriendsOutput{Friends: test.friends}, nil)
+				people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
+					Return(peopleservice.ListKnownPeopleOutput{People: test.friends}, nil)
 			}
 			resolver := newResolver(testActor(), people, nil)
 
@@ -91,7 +93,7 @@ func TestResolverPersonErrors(t *testing.T) {
 			name:    "nothing known points at add_friend",
 			ref:     "Sam",
 			friends: []domainuser.User{},
-			wantErr: "person \"Sam\" not found: you have no friends yet, add one with add_friend or create a group",
+			wantErr: "person \"Sam\" not found: you have no friends or group co-members yet, add one with add_friend or create a group",
 		},
 		{
 			name:    "prefix beats a farther name",
@@ -106,8 +108,8 @@ func TestResolverPersonErrors(t *testing.T) {
 
 			people := NewPeopleServiceMock(t)
 			if test.ref != " " {
-				people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-					Return(peopleservice.ListFriendsOutput{Friends: test.friends}, nil).Maybe()
+				people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
+					Return(peopleservice.ListKnownPeopleOutput{People: test.friends}, nil).Maybe()
 			}
 			resolver := newResolver(testActor(), people, nil)
 
@@ -117,12 +119,12 @@ func TestResolverPersonErrors(t *testing.T) {
 	}
 }
 
-func TestResolverPersonCachesFriends(t *testing.T) {
+func TestResolverPersonCachesPool(t *testing.T) {
 	t.Parallel()
 
 	people := NewPeopleServiceMock(t)
-	people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{testSam(), testJo()}}, nil).Once()
+	people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
+		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam(), testJo()}}, nil).Once()
 	resolver := newResolver(testActor(), people, nil)
 
 	for _, ref := range []string{"Sam Chen", testJoID.String(), "jo@example.com"} {
@@ -235,13 +237,6 @@ func TestCategory(t *testing.T) {
 	}
 }
 
-func TestExpenseCategoryRejectsPayment(t *testing.T) {
-	t.Parallel()
-
-	_, err := expenseCategory("payment")
-	require.EqualError(t, err, "category \"Payment\" is only for recorded payments; use settle up or record_payment")
-}
-
 func TestMatchScoreRanksPrefixSubstringThenDistance(t *testing.T) {
 	t.Parallel()
 
@@ -294,4 +289,37 @@ func TestLevenshtein(t *testing.T) {
 			require.Equal(t, test.want, levenshtein(test.first, test.second))
 		})
 	}
+}
+
+func TestResolverPersonResolvesCoMemberWhoIsNotAFriend(t *testing.T) {
+	t.Parallel()
+
+	people := NewPeopleServiceMock(t)
+	people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
+		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
+	resolver := newResolver(testActor(), people, nil)
+
+	got, err := resolver.person(context.Background(), "Sam Chen")
+	require.NoError(t, err)
+	require.Equal(t, testSam(), got)
+}
+
+func TestResolverPersonResolvesBeyondSearchLimit(t *testing.T) {
+	t.Parallel()
+
+	pool := make([]domainuser.User, 0, 25)
+	for i := range 25 {
+		pool = append(pool, domainuser.User{
+			ID:   uuid.MustParse(fmt.Sprintf("0195df03-b401-7000-8000-0000000a01%02d", i)),
+			Name: fmt.Sprintf("Person %02d", i),
+		})
+	}
+	people := NewPeopleServiceMock(t)
+	people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
+		Return(peopleservice.ListKnownPeopleOutput{People: pool}, nil)
+	resolver := newResolver(testActor(), people, nil)
+
+	got, err := resolver.person(context.Background(), "Person 24")
+	require.NoError(t, err)
+	require.Equal(t, pool[24], got)
 }

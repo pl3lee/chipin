@@ -47,6 +47,7 @@ type Dependencies struct {
 	OAuthService        oauthapi.Service
 	PeopleService       peopleapi.Service
 	FriendsService      friendsapi.Service
+	MCPPeople           mcpserver.PeopleService
 	GroupService        groupsapi.Service
 	InviteService       invitesapi.Service
 	ActivityService     activityapi.Service
@@ -129,7 +130,7 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 	RegisterRoutes(humaAPI, cfg, deps)
 	oauthapi.RegisterRawRoutes(router, oauthapi.NewAgentHandler(deps.OAuthService, cfg.PublicAppOrigin, oauthapi.SupportedScopes))
 	mcpapi.RegisterRoutes(router, deps.AuthService, mcpserver.Services{
-		People:      deps.FriendsService,
+		People:      deps.MCPPeople,
 		Groups:      deps.GroupService,
 		Balances:    deps.BalanceService,
 		Expenses:    deps.ExpenseService,

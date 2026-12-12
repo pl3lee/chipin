@@ -243,8 +243,8 @@ func TestBuildNewExpenseDirectDefaultsAndExplicitPayer(t *testing.T) {
 	t.Parallel()
 
 	m := newMocks(t)
-	m.people.EXPECT().ListFriends(mock.Anything, mock.Anything).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{testSam(), testJo()}}, nil)
+	m.people.EXPECT().ListKnownPeople(mock.Anything, mock.Anything).
+		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam(), testJo()}}, nil)
 
 	input, err := m.toolset().buildNewExpense(m.ctx(), m.call(t), addExpenseArgs{
 		Description: "Taxi",
@@ -272,8 +272,8 @@ func TestBuildNewExpensePercentValuesPassThrough(t *testing.T) {
 	t.Parallel()
 
 	m := newMocks(t)
-	m.people.EXPECT().ListFriends(mock.Anything, mock.Anything).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{testSam()}}, nil)
+	m.people.EXPECT().ListKnownPeople(mock.Anything, mock.Anything).
+		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 
 	input, err := m.toolset().buildNewExpense(m.ctx(), m.call(t), addExpenseArgs{
 		Description: "Rent",
@@ -302,19 +302,6 @@ func TestBuildNewExpensePercentValuesPassThrough(t *testing.T) {
 			require.Equal(t, int64(72000), share.OwedMinor)
 		}
 	}
-}
-
-func TestBuildNewExpenseRejectsPaymentCategory(t *testing.T) {
-	t.Parallel()
-
-	m := newMocks(t)
-
-	_, err := m.toolset().buildNewExpense(m.ctx(), m.call(t), addExpenseArgs{
-		Description: "Dinner",
-		Amount:      "10.00",
-		Category:    "payment",
-	})
-	require.EqualError(t, err, "category \"Payment\" is only for recorded payments; use settle up or record_payment")
 }
 
 func TestBuildNewExpenseRejectsBadDate(t *testing.T) {
