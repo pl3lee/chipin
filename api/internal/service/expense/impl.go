@@ -281,6 +281,11 @@ func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreEx
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
+	if existing.GroupID != uuid.Nil {
+		if err := checkGroupMembers(members, existing.InvolvedPeople()); err != nil {
+			return domainexpense.Expense{}, err
+		}
+	}
 	record, err := newActivity(input.Actor, input.ViaAgent, domainactivity.KindExpenseRestored, existing, activityRecipients(existing.InvolvedPersonIDs(), members), nil, "", now)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -638,6 +643,16 @@ func (s *ExpenseServiceImpl) ConfirmItemClaims(ctx context.Context, input GetExp
 	return s.repository.ConfirmItemClaims(ctx, domainexpense.GetInput{ActorUserID: input.Actor.ID, ExpenseID: input.ExpenseID})
 }
 
+func checkGroupMembers(members []uuid.UUID, people []domainuser.User) error {
+	for _, person := range people {
+		if !slices.Contains(members, person.ID) {
+			return &domainexpense.PersonNotInGroupError{PersonName: person.Name}
+		}
+	}
+
+	return nil
+}
+
 func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User, input domainexpense.Input, now time.Time, existing *domainexpense.Expense) (preparedExpense, error) {
 	validated, err := input.Validated()
 	if err != nil {
@@ -678,10 +693,12 @@ func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User,
 		if !slices.Contains(members, actor.ID) {
 			return preparedExpense{}, domainexpense.ErrGroupNotFound
 		}
+		involvedPeople := make([]domainuser.User, 0, len(involved))
 		for _, personID := range involved {
-			if !slices.Contains(members, personID) {
-				return preparedExpense{}, &domainexpense.PersonNotInGroupError{PersonName: people[personID].Name}
-			}
+			involvedPeople = append(involvedPeople, people[personID])
+		}
+		if err := checkGroupMembers(members, involvedPeople); err != nil {
+			return preparedExpense{}, err
 		}
 	} else if !slices.Contains(involved, actor.ID) {
 		return preparedExpense{}, domainexpense.ErrNotInvolved

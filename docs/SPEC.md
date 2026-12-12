@@ -545,7 +545,9 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   stops the schedule; turning repeat on, or changing the date or frequency of a repeating
   expense, continues at the first occurrence after the latest copy that is on or after today;
   missed periods are not backfilled. Creating an expense with a past date and repeat on does
-  backfill), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore`.
+  backfill), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore` (a group
+  expense, payment included, whose payer or participant is no longer a current member cannot
+  be restored: 422 naming that person).
   Restoring a recurring expense resumes its schedule from the first occurrence on or after
   the restore day, without the missed ones.
 - `POST /v1/expenses/preview?expense_id=<uuid>` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the
