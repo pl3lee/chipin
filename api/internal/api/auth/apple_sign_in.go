@@ -91,8 +91,8 @@ type appleSignInResult struct {
 	SessionToken string
 }
 
-// appleIdentityProvider is Apple's identity service as this flow needs it.
-type appleIdentityProvider interface {
+// AppleIdentityProvider is Apple's identity service as this flow needs it.
+type AppleIdentityProvider interface {
 	Configured() bool
 	AuthorizationURL(input applegateway.AuthorizationInput) string
 	CompleteNativeSignIn(ctx context.Context, input applegateway.NativeSignInInput) (applegateway.Identity, error)
@@ -117,26 +117,13 @@ type appleSignIn struct {
 	generateNonce   func() (string, error)
 	generateState   func() (string, error)
 	login           appleLogin
-	provider        appleIdentityProvider
+	provider        AppleIdentityProvider
 	settingsBase    string
 	stateStore      *oauthStateStore
 	successRedirect string
 }
 
-func newAppleSignIn(cfg config.Config, login appleLogin, connect connectSession) *appleSignIn {
-	provider := applegateway.NewClient(applegateway.Config{
-		BaseURL:       cfg.AppleBaseURL,
-		BundleID:      cfg.AppleBundleID,
-		KeyID:         cfg.AppleKeyID,
-		PrivateKeyPEM: cfg.ApplePrivateKey,
-		RedirectURL:   cfg.AppleRedirectURL,
-		ServicesID:    cfg.AppleServicesID,
-		TeamID:        cfg.AppleTeamID,
-	})
-	if !provider.Configured() && provider.ConfigError() != nil {
-		slog.Warn("apple sign-in disabled by an unusable private key", "error", provider.ConfigError().Error())
-	}
-
+func newAppleSignIn(provider AppleIdentityProvider, cfg config.Config, login appleLogin, connect connectSession) *appleSignIn {
 	return &appleSignIn{
 		connect:         connect,
 		failureRedirect: cfg.GoogleAuthFailureRedirect,

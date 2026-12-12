@@ -237,18 +237,6 @@ func isEmailAddress(value string) bool {
 	return dot > 0 && dot < len(domain)-1
 }
 
-// AppleSignInConfigured reports whether this server has Sign in with Apple
-// settings. Every credential and the return URL are required: a server missing
-// one offers Google only. The .p8 key itself is parsed when the Apple gateway
-// builds the flow, which refuses it loudly rather than at startup.
-func (c Config) AppleSignInConfigured() bool {
-	return strings.TrimSpace(c.AppleKeyID) != "" &&
-		strings.TrimSpace(c.ApplePrivateKey) != "" &&
-		strings.TrimSpace(c.AppleRedirectURL) != "" &&
-		strings.TrimSpace(c.AppleServicesID) != "" &&
-		strings.TrimSpace(c.AppleTeamID) != ""
-}
-
 // defaultPostHogHost is ChipIn's PostHog Cloud region. A self-hosted PostHog
 // sets POSTHOG_HOST to its own ingestion host.
 const defaultPostHogHost = "https://us.i.posthog.com"

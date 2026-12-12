@@ -278,8 +278,8 @@ Auth and agent authorization:
   error tracking"). `api_version` is an integer that moves only when a client written for the
   previous version can no longer work; a client accepts a server that reports a newer one.
   `auth_providers` lists the sign-in methods the server offers, in display order. Every server
-  offers `google`; a server with the Sign in with Apple settings appends `apple`, and a server
-  with the App Review account appends `review` last. A client shows a provider's
+  offers `google`; a server that can run Sign in with Apple — its credentials present and its
+  key usable — appends `apple`, and a server with the App Review account appends `review` last. A client shows a provider's
   control only when the list names it and ignores a name it does not know, so a server may add a
   provider without breaking a client that predates it.
 

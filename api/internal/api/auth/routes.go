@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	"github.com/danielgtaylor/huma/v2"
+	serverapi "github.com/pl3lee/chipin/api/internal/api/server"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
@@ -18,6 +19,7 @@ import (
 )
 
 type Handler struct {
+	appleProvider serverapi.AppleSignIn
 	appleSignIn   appleSignInProtocol
 	authService   sharedapi.AuthService
 	config        config.Config
@@ -127,11 +129,11 @@ type SignupOutput struct {
 }
 
 func RegisterRoutes(api huma.API, authService sharedapi.AuthService, signInMethods SignInMethodService) {
-	RegisterRoutesWithConfig(api, config.Config{}, authService, nil, signInMethods)
+	RegisterRoutesWithConfig(api, config.Config{}, nil, authService, nil, signInMethods)
 }
 
-func RegisterRoutesWithConfig(api huma.API, cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) {
-	h := newHandler(cfg, authService, reviewSignIn, signInMethods)
+func RegisterRoutesWithConfig(api huma.API, cfg config.Config, apple AppleIdentityProvider, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) {
+	h := newHandler(cfg, apple, authService, reviewSignIn, signInMethods)
 	registerRoutes(api, h)
 }
 
@@ -159,9 +161,10 @@ func registerRoutes(api huma.API, h Handler) {
 	}))
 }
 
-func newHandler(cfg config.Config, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) Handler {
+func newHandler(cfg config.Config, apple AppleIdentityProvider, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) Handler {
 	return Handler{
-		appleSignIn:   newAppleSignIn(cfg, authService, signInMethods),
+		appleProvider: apple,
+		appleSignIn:   newAppleSignIn(apple, cfg, authService, signInMethods),
 		authService:   authService,
 		config:        cfg,
 		googleSignIn:  newGoogleSignIn(cfg, authService, signInMethods),

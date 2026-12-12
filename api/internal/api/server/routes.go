@@ -50,12 +50,20 @@ type ServerInfoOutput struct {
 	Body         ServerInfoBody
 }
 
-type Handler struct {
-	config config.Config
+// AppleSignIn reports whether this server can run Sign in with Apple. The
+// gateway that answers it is the same one the sign-in flow uses, so the button
+// a client shows matches the flow that will run.
+type AppleSignIn interface {
+	Configured() bool
 }
 
-func RegisterRoutes(api huma.API, cfg config.Config) {
-	h := Handler{config: cfg}
+type Handler struct {
+	appleSignIn AppleSignIn
+	config      config.Config
+}
+
+func RegisterRoutes(api huma.API, cfg config.Config, appleSignIn AppleSignIn) {
+	h := Handler{appleSignIn: appleSignIn, config: cfg}
 	huma.Get(api, "/v1/server", h.info, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{
 			"service":        ServiceName,
@@ -73,7 +81,7 @@ func (h Handler) info(context.Context, *struct{}) (*ServerInfoOutput, error) {
 		Service:       ServiceName,
 		APIVersion:    APIVersion,
 		SignupMode:    h.config.SignupMode.Resolved(),
-		AuthProviders: AuthProviders(h.config),
+		AuthProviders: AuthProviders(h.config, h.appleSignIn),
 		Analytics:     Analytics(h.config),
 	}
 
@@ -97,12 +105,12 @@ func Analytics(cfg config.Config) *AnalyticsBody {
 
 // AuthProviders is the sign-in methods this server offers, in the order a client
 // shows them. Google sign-in is always compiled in; Sign in with Apple joins it
-// only when the server has the APPLE_* credentials, so a client hides the Apple
-// button on every server that never set them.
-func AuthProviders(cfg config.Config) []string {
+// only when appleSignIn can actually run the flow, so a client hides the Apple
+// button on a server whose credentials are missing or unusable.
+func AuthProviders(cfg config.Config, appleSignIn AppleSignIn) []string {
 	providers := make([]string, 0, 3)
 	providers = append(providers, authProviderGoogle)
-	if cfg.AppleSignInConfigured() {
+	if appleSignIn != nil && appleSignIn.Configured() {
 		providers = append(providers, authProviderApple)
 	}
 	// App Review is last: it is a way in for one reviewer.
