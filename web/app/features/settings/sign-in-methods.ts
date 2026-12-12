@@ -1,3 +1,4 @@
+import { errorMessage } from "~/features/shell/error-message"
 import type { SignInMethodBody } from "~/generated/api/model"
 import { isErrorModel } from "~/lib/api-response"
 import { ApiError } from "~/lib/orval-fetch"
@@ -53,9 +54,7 @@ export const signInMethodErrorMessage = (error: unknown): string => {
     }
   }
 
-  return error instanceof Error && error.message.length > 0
-    ? error.message
-    : "Something went wrong. Please try again."
+  return errorMessage(error)
 }
 
 export const isSignInMethodsUnavailable = (error: unknown): boolean =>

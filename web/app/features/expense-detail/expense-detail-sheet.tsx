@@ -37,6 +37,7 @@ import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-conte
 import { SPLIT_METHOD_SENTENCE } from "~/features/expense-editor/editor-state"
 import { isClaimChecklist } from "~/features/expenses/item-claims"
 import { useOptionalSettleUp } from "~/features/settle-up/settle-up-context"
+import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdCommentsByCommentId,
@@ -76,11 +77,6 @@ export function ExpenseDetailSheetHost() {
     />
   )
 }
-
-const failureMessage = (error: unknown) =>
-  error instanceof Error && error.message !== ""
-    ? error.message
-    : "Something went wrong. Please try again."
 
 const formatDate = (value: string) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
@@ -252,7 +248,7 @@ function ExpenseDetail({
         current.filter((comment) => comment.id !== temp.id)
       )
       setCommentDraft(body)
-      toast.error(failureMessage(error))
+      toast.error(errorMessage(error))
     }
   }
 
@@ -262,7 +258,7 @@ function ExpenseDetail({
       await queryClient.invalidateQueries()
       toast.success("Expense restored")
     } catch (error) {
-      toast.error(failureMessage(error))
+      toast.error(errorMessage(error))
     }
   }
 
@@ -284,14 +280,14 @@ function ExpenseDetail({
                 await queryClient.invalidateQueries()
                 toast.success("Expense restored")
               } catch (error) {
-                toast.error(failureMessage(error))
+                toast.error(errorMessage(error))
               }
             })()
           },
         },
       })
     } catch (error) {
-      toast.error(failureMessage(error))
+      toast.error(errorMessage(error))
     }
   }
 
@@ -502,7 +498,7 @@ function ExpenseDetail({
                   stopRecurring.mutate(
                     { scheduleId: expense.recurring_schedule_id ?? "" },
                     {
-                      onError: (error) => toast.error(failureMessage(error)),
+                      onError: (error) => toast.error(errorMessage(error)),
                       onSuccess: async () => {
                         await queryClient.invalidateQueries()
                         toast.success("Recurrence stopped")
@@ -561,8 +557,7 @@ function ExpenseDetail({
                           expenseId: expense.id,
                         },
                         {
-                          onError: (error) =>
-                            toast.error(failureMessage(error)),
+                          onError: (error) => toast.error(errorMessage(error)),
                           onSuccess: async () => {
                             await queryClient.invalidateQueries()
                           },

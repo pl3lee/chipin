@@ -1,3 +1,4 @@
+import { errorMessage } from "~/features/shell/error-message"
 import { ApiError } from "~/lib/orval-fetch"
 
 export const apiErrorDetail = (error: unknown): string | null => {
@@ -49,5 +50,5 @@ export const groupErrorMessage = (error: unknown): string => {
     return detail
   }
 
-  return apiErrorDetail(error) ?? "Something went wrong. Please try again."
+  return errorMessage(error)
 }

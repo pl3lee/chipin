@@ -17,6 +17,7 @@ import {
 import { Input } from "~/components/ui/input"
 import { Skeleton } from "~/components/ui/skeleton"
 import { offsetDateISO, todayISO } from "~/features/expense-editor/editor-state"
+import { errorMessage } from "~/features/shell/error-message"
 import {
   useGetV1Friends,
   useGetV1Groups,
@@ -31,7 +32,6 @@ import { successData } from "~/lib/api-response"
 import { CURRENCY_OPTIONS } from "~/lib/currencies"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { formatMoney, fromMinor } from "~/lib/money"
-import { ApiError } from "~/lib/orval-fetch"
 import { displayName } from "~/lib/person-name"
 import { cn } from "~/lib/utils"
 import type { SettleUpOpenOptions } from "./settle-up-context"
@@ -44,11 +44,6 @@ export type SettleUpDialogProps = {
 }
 
 const EXPRESSION_PATTERN = /[+\-*/()]/
-
-const errorMessage = (error: unknown) =>
-  error instanceof Error && error.message !== ""
-    ? error.message
-    : "Something went wrong. Please try again."
 
 type PickerRowProps = {
   people: Person[]
@@ -246,9 +241,7 @@ export function SettleUpDialog({
       toast.success(editing ? "Payment updated" : "Payment recorded")
       onClose()
     } catch (caught) {
-      setError(
-        caught instanceof ApiError ? caught.message : errorMessage(caught)
-      )
+      setError(errorMessage(caught))
     } finally {
       setSaving(false)
     }
