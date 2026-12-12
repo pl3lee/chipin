@@ -1,6 +1,6 @@
+import { evaluateAmountExpression } from "@chipin/core/amount-expression"
+import { formatMoney, fromMinor, toMinor } from "@chipin/core/money"
 import type { Expense, Input, ItemInput } from "~/generated/api/model"
-import { evaluateAmountExpression } from "~/lib/amount-expression"
-import { formatMoney, fromMinor, toMinor } from "~/lib/money"
 
 export const SPLIT_METHODS = [
   "equal",

@@ -16,6 +16,8 @@ import (
 type ExpenseRepository interface {
 	CreateExpense(ctx context.Context, input domainexpense.Expense, schedule *domainexpense.ScheduleInput, record domainactivity.NewActivity) (domainexpense.Expense, error)
 	UpdateExpense(ctx context.Context, input domainexpense.Expense, record domainactivity.NewActivity) (domainexpense.Expense, error)
+	// Delete stops the template's active schedule at the deletion time;
+	// restore reopens only the schedule that delete stopped.
 	SetExpenseDeleted(ctx context.Context, input domainexpense.Deletion, record domainactivity.NewActivity) (domainexpense.Expense, error)
 	SetItemClaim(ctx context.Context, input domainexpense.ItemClaim, record domainactivity.NewActivity) (domainexpense.Expense, error)
 	SetItemClaims(ctx context.Context, input domainexpense.ItemClaim, records map[uuid.UUID]domainactivity.NewActivity) (domainexpense.Expense, error)
@@ -29,12 +31,6 @@ type ExpenseRepository interface {
 	GetComment(ctx context.Context, expenseID uuid.UUID, commentID uuid.UUID) (domainexpense.Comment, error)
 	CreateComment(ctx context.Context, input domainexpense.NewComment, record domainactivity.NewActivity) (domainexpense.Comment, error)
 	DeleteComment(ctx context.Context, input domainexpense.CommentDeletion) error
-}
-
-type ScheduleRepository interface {
-	CreateSchedule(ctx context.Context, input domainexpense.ScheduleInput) (domainexpense.Schedule, error)
-	GetActiveScheduleByTemplate(ctx context.Context, templateExpenseID uuid.UUID) (domainexpense.Schedule, error)
-	StopSchedule(ctx context.Context, input domainexpense.ScheduleStop) (domainexpense.Schedule, error)
 }
 
 type FXGateway interface {

@@ -1,4 +1,4 @@
-import { formatMoney } from "~/lib/money"
+import { formatMoney } from "@chipin/core/money"
 import { cn } from "~/lib/utils"
 
 export type MoneyTone = "auto" | "owed" | "owe" | "muted"

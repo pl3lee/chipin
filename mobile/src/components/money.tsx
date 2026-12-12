@@ -1,6 +1,5 @@
+import { formatMoney } from "@chipin/core/money"
 import type { StyleProp, TextStyle } from "react-native"
-
-import { formatMoney } from "@/lib/money"
 import { fontFamilies } from "@/theme/tokens"
 import type { TextVariant } from "./text"
 import { AppText } from "./text"

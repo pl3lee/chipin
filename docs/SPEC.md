@@ -529,6 +529,8 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
 - `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
 - `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (changing `repeat` updates or
   stops the schedule), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore`.
+  Restoring a recurring expense resumes its schedule from the first occurrence on or after
+  the restore day, without the missed ones.
 - `POST /v1/expenses/preview?expense_id=<uuid>` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the
   validation error. A preview runs the same checks as saving (including that every person exists,
   is not a deleted person being newly added, and is a current member for a group expense), and

@@ -1,4 +1,4 @@
-import { CURRENCY_OPTIONS } from "./currencies"
+import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
 
 const REGION_CURRENCY: Record<string, string> = {
   AE: "AED",

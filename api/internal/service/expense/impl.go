@@ -27,14 +27,13 @@ const (
 
 type ExpenseServiceImpl struct {
 	repository ExpenseRepository
-	schedules  ScheduleRepository
 	receipts   ReceiptStore
 	fxGateway  FXGateway
 	analytics  domainanalytics.Recorder
 }
 
-func NewExpenseService(repository ExpenseRepository, schedules ScheduleRepository, receipts ReceiptStore, fxGateway FXGateway, analytics domainanalytics.Recorder) *ExpenseServiceImpl {
-	return &ExpenseServiceImpl{repository: repository, schedules: schedules, receipts: receipts, fxGateway: fxGateway, analytics: analytics}
+func NewExpenseService(repository ExpenseRepository, receipts ReceiptStore, fxGateway FXGateway, analytics domainanalytics.Recorder) *ExpenseServiceImpl {
+	return &ExpenseServiceImpl{repository: repository, receipts: receipts, fxGateway: fxGateway, analytics: analytics}
 }
 
 type CreateExpenseInput struct {
@@ -203,19 +202,8 @@ func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpe
 	if err != nil {
 		return domainexpense.Expense{}, fmt.Errorf("update expense: %w", err)
 	}
-	changed, syncErr := s.syncSchedule(ctx, input.Actor.ID, updated, prepared.expense.Repeat, now)
-	if syncErr != nil {
-		return domainexpense.Expense{}, syncErr
-	}
-	cache := rates.NewCache(s.fxGateway)
-	if changed {
-		return s.withLoadedConverted(ctx, cache, input.Actor, updated.ID)
-	}
-	if updated.Repeat != prepared.expense.Repeat {
-		return s.withLoadedConverted(ctx, cache, input.Actor, updated.ID)
-	}
 
-	return s.withConverted(ctx, cache, input.Actor, updated), nil
+	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated), nil
 }
 
 // GetExpense reads one expense, including a soft-deleted one so the detail
@@ -257,9 +245,6 @@ func (s *ExpenseServiceImpl) DeleteExpense(ctx context.Context, input DeleteExpe
 	}
 	members, err := s.groupMembers(ctx, existing.GroupID)
 	if err != nil {
-		return domainexpense.Expense{}, err
-	}
-	if err := s.stopScheduleFor(ctx, existing.ID, now); err != nil {
 		return domainexpense.Expense{}, err
 	}
 	record, err := newActivity(input.Actor, input.ViaAgent, domainactivity.KindExpenseDeleted, existing, activityRecipients(existing.InvolvedPersonIDs(), members), nil, "", now)
@@ -907,71 +892,18 @@ func (s *ExpenseServiceImpl) load(ctx context.Context, actorID uuid.UUID, expens
 	return expense, nil
 }
 
-func (s *ExpenseServiceImpl) syncSchedule(ctx context.Context, actorID uuid.UUID, expense domainexpense.Expense, repeat domainexpense.Repeat, now time.Time) (bool, error) {
-	if !repeat.Active() && expense.RecurringScheduleID == uuid.Nil {
-		return false, nil
-	}
-	schedule, err := s.schedules.GetActiveScheduleByTemplate(ctx, expense.ID)
-	switch {
-	case errors.Is(err, domainexpense.ErrScheduleNotFound):
-		scheduleInput, inputErr := newScheduleInput(actorID, expense, repeat, now)
-		if inputErr != nil {
-			return false, inputErr
-		}
-		if scheduleInput == nil {
-			return false, nil
-		}
-		if _, createErr := s.schedules.CreateSchedule(ctx, *scheduleInput); createErr != nil {
-			return false, fmt.Errorf("create recurring schedule: %w", createErr)
-		}
-		return true, nil
-	case err != nil:
-		return false, fmt.Errorf("get recurring schedule: %w", err)
-	}
-	if !repeat.Active() {
-		if _, stopErr := s.schedules.StopSchedule(ctx, domainexpense.ScheduleStop{ID: schedule.ID, StoppedAt: now}); stopErr != nil {
-			return false, fmt.Errorf("stop recurring schedule: %w", stopErr)
-		}
-		return true, nil
-	}
-
-	return false, nil
-}
-
 // newScheduleInput builds the recurring schedule a template expense needs, or
 // nil when the expense does not repeat.
 func newScheduleInput(actorID uuid.UUID, expense domainexpense.Expense, repeat domainexpense.Repeat, now time.Time) (*domainexpense.ScheduleInput, error) {
 	if !repeat.Active() {
 		return nil, nil
 	}
-	scheduleID, err := uuid.NewV7()
+	schedule, err := domainexpense.NewTemplateSchedule(expense.ID, actorID, repeat, expense.Date, now)
 	if err != nil {
 		return nil, fmt.Errorf("new schedule id: %w", err)
 	}
 
-	return &domainexpense.ScheduleInput{
-		ID:                scheduleID,
-		TemplateExpenseID: expense.ID,
-		Frequency:         repeat,
-		NextDate:          repeat.Next(expense.Date),
-		CreatedByUserID:   actorID,
-		CreatedAt:         now,
-	}, nil
-}
-
-func (s *ExpenseServiceImpl) stopScheduleFor(ctx context.Context, expenseID uuid.UUID, now time.Time) error {
-	schedule, err := s.schedules.GetActiveScheduleByTemplate(ctx, expenseID)
-	if errors.Is(err, domainexpense.ErrScheduleNotFound) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("get recurring schedule: %w", err)
-	}
-	if _, stopErr := s.schedules.StopSchedule(ctx, domainexpense.ScheduleStop{ID: schedule.ID, StoppedAt: now}); stopErr != nil {
-		return fmt.Errorf("stop recurring schedule: %w", stopErr)
-	}
-
-	return nil
+	return &schedule, nil
 }
 
 func newActivity(actor domainuser.User, viaAgent bool, kind domainactivity.Kind, expense domainexpense.Expense, recipients []uuid.UUID, changedFields []string, commentBody string, now time.Time) (domainactivity.NewActivity, error) {

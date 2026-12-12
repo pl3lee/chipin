@@ -351,7 +351,7 @@ export default function HomeScreen() {
   const summary = homeSummary(figures)
   const loading =
     balancesQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
-  const firstRun = groups.length === 0 && friends.length === 0
+  const isEmpty = groups.length === 0 && friends.length === 0
 
   const refresh = usePullToRefresh([
     balancesQuery.refetch,
@@ -389,7 +389,7 @@ export default function HomeScreen() {
         />
       ) : null}
 
-      {!loading && !balancesQuery.error && firstRun ? (
+      {!loading && !balancesQuery.error && isEmpty ? (
         <View style={{ gap: 14 }}>
           <AppText tone="muted">
             Add a group or an expense and ChipIn keeps track of who owes whom.
@@ -429,14 +429,14 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {!loading && !firstRun ? (
+      {!loading && !isEmpty ? (
         <View style={{ gap: 6 }}>
           <Headline figures={figures} standing={standing} />
           <Summary entries={summary} />
         </View>
       ) : null}
 
-      {!loading && !firstRun && people.active.length > 0 ? (
+      {!loading && !isEmpty && people.active.length > 0 ? (
         <View>
           {people.active.map((entry, index) => (
             <View key={entry.person.id}>
@@ -456,7 +456,7 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {!loading && !firstRun && people.settled.length > 0 ? (
+      {!loading && !isEmpty && people.settled.length > 0 ? (
         <View style={{ gap: 8 }}>
           <TextLink
             expanded={settledOpen}

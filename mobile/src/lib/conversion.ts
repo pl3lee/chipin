@@ -1,12 +1,11 @@
+import { formatMoney, normalizeCurrency } from "@chipin/core/money"
 import type {
   ConvertedExpense,
   Expense,
   LegBody,
   MoneyBody,
 } from "@/generated/api/model"
-
 import { formatLongISODate } from "./date"
-import { formatMoney, normalizeCurrency } from "./money"
 
 export type ConvertedAmount = {
   amountMinor: number

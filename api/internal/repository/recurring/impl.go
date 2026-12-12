@@ -23,34 +23,6 @@ func NewRecurringRepository(queries *sqlc.Queries, transactor repositorydb.Trans
 	return &RecurringRepositoryImpl{queries: queries, transactor: transactor, expenses: expenses}
 }
 
-func (r *RecurringRepositoryImpl) CreateSchedule(ctx context.Context, input domainexpense.ScheduleInput) (domainexpense.Schedule, error) {
-	row, err := r.queries.CreateRecurringSchedule(ctx, sqlc.CreateRecurringScheduleParams{
-		ID:                pgtypeUUID(input.ID),
-		TemplateExpenseID: pgtypeUUID(input.TemplateExpenseID),
-		Frequency:         string(input.Frequency),
-		NextDate:          input.NextDate,
-		CreatedByUserID:   pgtypeUUID(input.CreatedByUserID),
-		CreatedAt:         pgtypeTimestamptz(input.CreatedAt),
-	})
-	if err != nil {
-		return domainexpense.Schedule{}, fmt.Errorf("create recurring schedule: %w", err)
-	}
-
-	return scheduleFromRow(row), nil
-}
-
-func (r *RecurringRepositoryImpl) GetActiveScheduleByTemplate(ctx context.Context, templateExpenseID uuid.UUID) (domainexpense.Schedule, error) {
-	row, err := r.queries.GetActiveRecurringScheduleByTemplate(ctx, pgtypeUUID(templateExpenseID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domainexpense.Schedule{}, fmt.Errorf("get recurring schedule: %w", domainexpense.ErrScheduleNotFound)
-	}
-	if err != nil {
-		return domainexpense.Schedule{}, fmt.Errorf("get recurring schedule: %w", err)
-	}
-
-	return scheduleFromRow(row), nil
-}
-
 func (r *RecurringRepositoryImpl) StopSchedule(ctx context.Context, input domainexpense.ScheduleStop) (domainexpense.Schedule, error) {
 	row, err := r.queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
 		ID:        pgtypeUUID(input.ID),

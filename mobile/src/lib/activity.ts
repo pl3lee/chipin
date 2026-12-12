@@ -1,6 +1,6 @@
+import { formatMoney } from "@chipin/core/money"
 import type { ActivityBody } from "@/generated/api/model"
 import { dayKey, formatDayLabel } from "./date"
-import { formatMoney } from "./money"
 import { displayName, midSentenceName } from "./person"
 
 export type ActivitySegment = {

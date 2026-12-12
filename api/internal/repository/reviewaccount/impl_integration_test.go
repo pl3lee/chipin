@@ -88,7 +88,7 @@ func newHarness(t *testing.T) *harness {
 		recurring: recurringservice.NewRecurringService(recurringRepository),
 		groups:    groupservice.NewGroupService(groupRepository, people, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{}),
 		expenses: expenseservice.NewExpenseService(
-			expenseRepository, recurringRepository, nil, nil,
+			expenseRepository, nil, nil,
 			domainanalytics.Noop{},
 		),
 		conversions: conversionservice.NewConversionService(ledgerEntries, conversionRepository, fixedRates{}),

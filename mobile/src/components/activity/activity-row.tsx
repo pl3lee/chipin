@@ -1,7 +1,7 @@
+import { formatMoney } from "@chipin/core/money"
 import { Ionicons } from "@expo/vector-icons"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { Money } from "@/components/money"
 import {
@@ -14,7 +14,6 @@ import type { ActivityBody } from "@/generated/api/model"
 import { activityEffect, describeActivity } from "@/lib/activity"
 import { activityTarget } from "@/lib/activity-feed"
 import { formatTime } from "@/lib/date"
-import { formatMoney } from "@/lib/money"
 import { useTheme } from "@/theme/use-theme"
 
 const ROW_FRAME: ViewStyle = {

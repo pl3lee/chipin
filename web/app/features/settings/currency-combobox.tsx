@@ -1,5 +1,9 @@
+import {
+  CURRENCY_OPTIONS,
+  type CurrencyOption,
+  currencyOption,
+} from "@chipin/core/currencies"
 import { useMemo, useState } from "react"
-
 import {
   Combobox,
   ComboboxCollection,
@@ -11,11 +15,6 @@ import {
   ComboboxLabel,
   ComboboxList,
 } from "~/components/ui/combobox"
-import {
-  CURRENCY_OPTIONS,
-  type CurrencyOption,
-  currencyOption,
-} from "~/lib/currencies"
 
 export type CurrencyComboboxProps = {
   disabled?: boolean

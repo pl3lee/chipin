@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, fromMinor, parseAmount } from "@chipin/core/money"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
 import DateTimePicker from "@react-native-community/datetimepicker"
@@ -6,7 +7,6 @@ import { useMemo, useRef, useState } from "react"
 import type { ViewStyle } from "react-native"
 import { Platform, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-
 import { Avatar } from "@/components/avatar"
 import { BUTTON_HEIGHT, Button, ButtonSkeleton } from "@/components/button"
 import { Chip } from "@/components/chip"
@@ -40,7 +40,6 @@ import type { Expense, Person, SuggestionBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { dateToISO, formatLongDate, parseISODate, todayISO } from "@/lib/date"
 import { describeError } from "@/lib/errors"
-import { DEFAULT_CURRENCY, fromMinor, parseAmount } from "@/lib/money"
 import { displayName } from "@/lib/person"
 import {
   offsetDateISO,

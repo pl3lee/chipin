@@ -52,6 +52,19 @@ SET stopped_at = $2
 WHERE id = $1 AND stopped_at IS NULL
 RETURNING *;
 
+-- name: GetStoppedRecurringScheduleByTemplateAndStoppedAt :one
+SELECT * FROM recurring_schedules
+WHERE template_expense_id = $1 AND stopped_at = $2
+ORDER BY created_at DESC, id DESC
+LIMIT 1;
+
+-- name: ReopenRecurringSchedule :one
+UPDATE recurring_schedules
+SET stopped_at = NULL,
+    next_date = $2
+WHERE id = $1 AND stopped_at IS NOT NULL
+RETURNING *;
+
 -- name: LockDueRecurringSchedule :one
 -- Two API replicas cannot create the same due instance: the runner skips a row
 -- another transaction already locked.

@@ -371,7 +371,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
-          key: android-${{ hashFiles('.github/workflows/e2e-mobile.yml', 'mobile/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'mobile/app.config.ts', 'mobile/plugins/**', 'patches/**', 'mobile/tsconfig.json', 'mobile/src/**', 'mobile/assets/**') }}
+          key: android-${{ hashFiles('.github/workflows/e2e-mobile.yml', 'mobile/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'mobile/app.config.ts', 'mobile/plugins/**', 'patches/**', 'mobile/tsconfig.json', 'mobile/src/**', 'mobile/assets/**', 'packages/**') }}
 
       - name: Install dependencies
         if: steps.apk.outputs.cache-hit != 'true'
@@ -454,7 +454,7 @@ jobs:
           path: |
             web/build
             web/build/.e2e-stamp
-          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'pnpm-lock.yaml', 'patches/**') }}
+          key: web-build-${{ runner.os }}-${{ hashFiles('web/**', 'packages/**', 'pnpm-lock.yaml', 'patches/**') }}
 
       - name: Install Maestro
         run: |

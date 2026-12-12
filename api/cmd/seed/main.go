@@ -32,7 +32,6 @@ import (
 	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
-	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	"github.com/pl3lee/chipin/api/internal/seed"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
@@ -121,8 +120,7 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, opts option
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{})
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
-	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil, domainanalytics.Noop{})
+	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil, domainanalytics.Noop{})
 
 	deps := seed.Deps{
 		Groups:   groupService,

@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest"
 
-import { currencyOption, searchCurrencies } from "./currencies"
+import {
+  CURRENCY_OPTIONS,
+  currencyOption,
+  searchCurrencies,
+} from "./currencies"
 
 describe("searchCurrencies", () => {
   it("returns every currency for an empty search", () => {
-    expect(searchCurrencies("  ").length).toBeGreaterThan(40)
+    expect(searchCurrencies("  ")).toEqual(CURRENCY_OPTIONS)
   })
 
   it("matches a code or a label, whatever the case", () => {

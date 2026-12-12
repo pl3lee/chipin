@@ -28,7 +28,6 @@ import (
 	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
-	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
@@ -77,8 +76,7 @@ func newRoundTrip(t *testing.T) *roundTrip {
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
-	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(t.TempDir()), nil, domainanalytics.Noop{})
+	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(t.TempDir()), nil, domainanalytics.Noop{})
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 	conversionService := conversionservice.NewConversionService(ledgerEntries, conversionRepository, conversionGateway{})
 

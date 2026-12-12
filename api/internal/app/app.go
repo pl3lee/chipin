@@ -212,7 +212,7 @@ func Build(
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptStore, fxGateway, analytics)
+	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptStore, fxGateway, analytics)
 	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore, appleGateway)
 	signInMethodService := signinmethodservice.NewSignInMethodService(
 		signInRepository,
