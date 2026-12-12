@@ -212,7 +212,7 @@ export const introNext = (replay: boolean): OnboardingTarget =>
   replay ? { kind: "back" } : { kind: "push", path: "/onboarding/about" }
 
 export const introSkip = (replay: boolean): OnboardingTarget =>
-  replay ? { kind: "back" } : { kind: "navigate", path: "/(tabs)" }
+  replay ? { kind: "back" } : { kind: "dismissTo", path: "/(tabs)" }
 
 export const aboutNext = (
   invite: string | null,
@@ -228,7 +228,7 @@ export const aboutNext = (
 
 export const aboutSkip = (invite: string | null): OnboardingTarget =>
   invite === null
-    ? { kind: "navigate", path: "/(tabs)" }
+    ? { kind: "dismissTo", path: "/(tabs)" }
     : { kind: "replace", path: `/join/${invite}` }
 
 export type OnboardingChoice = "friend" | "group" | "look"
@@ -240,9 +240,9 @@ export const choiceDestination = (
     case "group":
       return { kind: "replace", path: "/group/new" }
     case "friend":
-      return { kind: "navigate", path: "/(tabs)/friends" }
+      return { kind: "dismissTo", path: "/(tabs)/friends?addFriend=1" }
     case "look":
-      return { kind: "navigate", path: "/(tabs)" }
+      return { kind: "dismissTo", path: "/(tabs)" }
   }
 }
 

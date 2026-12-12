@@ -1,6 +1,6 @@
 import { outstandingBalances } from "@chipin/core/friend"
 import type { FriendBalanceBody } from "@chipin/core/generated/model"
-import { useRouter } from "expo-router"
+import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
@@ -20,6 +20,7 @@ const SKELETON_ROWS = [0, 1, 2] as const
 
 export default function FriendsScreen() {
   const router = useRouter()
+  const { addFriend } = useLocalSearchParams<{ addFriend?: string }>()
   const [addOpen, setAddOpen] = useState(false)
   const subscribed = useScreenSubscribed()
   const friendsQuery = useGetV1Friends({ query: { subscribed } })
@@ -96,7 +97,15 @@ export default function FriendsScreen() {
         </>
       )}
 
-      <FriendFormSheet onClose={() => setAddOpen(false)} visible={addOpen} />
+      <FriendFormSheet
+        onClose={() => {
+          setAddOpen(false)
+          if (addFriend === "1") {
+            router.setParams({ addFriend: undefined })
+          }
+        }}
+        visible={addOpen || addFriend === "1"}
+      />
     </Screen>
   )
 }

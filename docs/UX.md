@@ -65,7 +65,8 @@ dots) and "New group"; bottom: account menu (settings, connected agents, import/
 sign out). Friends are not listed one by one in the sidebar.
 
 Mobile (< 768px): no hamburger needed for primary navigation; bottom tab bar with Home, Groups,
-Friends, Activity; a floating **+** adds an expense; account menu from the avatar in the top bar.
+Friends, Activity; Home pins **Add expense** above the tabs; account menu from the avatar in the
+top bar.
 On a tablet the app keeps the phone layout inside a 640dp column down the middle of the screen and
 the tab bar stays a cluster under it, rather than stretching a phone column across the display.
 
@@ -174,7 +175,8 @@ the app adds a notification offer between them:
 - **Start with something** — three choices: **Create a group** (a household, a trip, or a couple),
   **Add a friend** (someone you split costs with), and **Look around** — then **Skip**. Each choice
   finishes the flow with `POST /v1/me/onboarding/complete` and opens that screen. **Look around**
-  returns to the page the person asked for on web, and to the app on mobile.
+  returns to the page the person asked for on web, and to Home on mobile. On mobile, finishing
+  removes setup from the back stack, and **Add a friend** opens the form on the Friends tab.
 
 Finishing is idempotent, and a failure never traps anyone. Both clients record on the device that
 this person finished, open the screen they chose at once, and send the completion without waiting.

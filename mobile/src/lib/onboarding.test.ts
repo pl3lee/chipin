@@ -560,8 +560,8 @@ describe("introNext and introSkip", () => {
     })
   })
 
-  it("leaves a new person's Skip on the app", () => {
-    expect(introSkip(false)).toEqual({ kind: "navigate", path: "/(tabs)" })
+  it("dismisses setup when a new person skips the introduction", () => {
+    expect(introSkip(false)).toEqual({ kind: "dismissTo", path: "/(tabs)" })
   })
 
   it("goes back where they came from when Settings shows the introduction", () => {
@@ -610,7 +610,7 @@ describe("aboutNext", () => {
 
 describe("aboutSkip", () => {
   it("finishes the flow without saving for a person with no invite", () => {
-    expect(aboutSkip(null)).toEqual({ kind: "navigate", path: "/(tabs)" })
+    expect(aboutSkip(null)).toEqual({ kind: "dismissTo", path: "/(tabs)" })
   })
 
   it("hands an invited person to the join screen too", () => {
@@ -622,17 +622,17 @@ describe("aboutSkip", () => {
 })
 
 describe("choiceDestination", () => {
-  it("opens the group editor, the friends screen or the app", () => {
+  it("leaves setup for the group editor, the Add a friend sheet or Home", () => {
     expect(choiceDestination("group")).toEqual({
       kind: "replace",
       path: "/group/new",
     })
     expect(choiceDestination("friend")).toEqual({
-      kind: "navigate",
-      path: "/(tabs)/friends",
+      kind: "dismissTo",
+      path: "/(tabs)/friends?addFriend=1",
     })
     expect(choiceDestination("look")).toEqual({
-      kind: "navigate",
+      kind: "dismissTo",
       path: "/(tabs)",
     })
   })

@@ -93,22 +93,23 @@ tags: [onboarding]
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000
-- tapOn: "Create a group(, .*)?"
+- tapOn: "Add a friend(, .*)?"
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "Email [(]optional[)]"
     timeout: 30000
 
-# The flow is finished and out of the stack, so leaving the editor lands in the
-# app. Cancel is the editor's own control: the name field autofocuses, and a back
-# press with the keyboard open only puts the keyboard away.
-- runFlow:
-    file: ../subflows/top.yaml
-    env:
-      TARGET: "Cancel"
+# Closing the sheet leaves the Friends tab. Back from Home can't reopen setup.
+- hideKeyboard
 - tapOn: "Cancel"
+- assertNotVisible: "Email [(]optional[)]"
+- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
     visible: "Overall, you owe [$]741[.]86( *≈)?"
     timeout: 60000
+- back
+- assertNotVisible: "Start with something"
+- assertNotVisible: "About you"
+- assertNotVisible: "Split anything"
 
 # Killed and reopened, the app asks nothing.
 - launchApp:

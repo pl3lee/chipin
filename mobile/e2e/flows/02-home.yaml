@@ -7,6 +7,7 @@ tags: [home]
 # TWD has no rate at the primary provider, so the fallback provider's rate is
 # what lets the headline show one total instead of a sentence per currency.
 - assertVisible: "Overall, you owe [$]741[.]86( *≈)?"
+- assertVisible: "Add expense"
 - assertVisible: "You owe [$]1,166[.]52 · you.re owed [$]424[.]66"
 - assertVisible: ".*Converted at rates of January 15, 2026.*"
 

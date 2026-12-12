@@ -20,7 +20,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
-import { Screen } from "@/components/screen"
+import { contentColumn, Screen } from "@/components/screen"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
@@ -36,7 +36,7 @@ import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { useLargeText, useStackedRows } from "@/theme/layout"
+import { useStackedRows } from "@/theme/layout"
 import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -322,9 +322,6 @@ function HomeSkeleton() {
 export default function HomeScreen() {
   const router = useRouter()
   const [settledOpen, setSettledOpen] = useState(false)
-  // Two half-width buttons leave "Add expense" two words at the largest text
-  // size, so they stack instead.
-  const stackedActions = useLargeText()
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
@@ -360,21 +357,33 @@ export default function HomeScreen() {
   ])
 
   return (
-    <Screen refresh={refresh}>
+    <Screen
+      footer={
+        <View
+          style={[
+            contentColumn,
+            {
+              alignItems: "flex-end",
+              paddingHorizontal: 20,
+              paddingVertical: 8,
+            },
+          ]}
+        >
+          <Button
+            label="Add expense"
+            onPress={() => router.push("/expense/new")}
+          />
+        </View>
+      }
+      refresh={refresh}
+    >
       <ScreenHeader
         right={
-          <View style={{ flexDirection: "row", gap: 4 }}>
-            <HeaderAction
-              accessibilityLabel="Search expenses"
-              name="search-outline"
-              onPress={() => router.push("/expenses")}
-            />
-            <HeaderAction
-              accessibilityLabel="Add expense"
-              name="add"
-              onPress={() => router.push("/expense/new")}
-            />
-          </View>
+          <HeaderAction
+            accessibilityLabel="Search expenses"
+            name="search-outline"
+            onPress={() => router.push("/expenses")}
+          />
         }
         title="Home"
       />
@@ -393,28 +402,15 @@ export default function HomeScreen() {
           <AppText tone="muted">
             Add a group or an expense and ChipIn keeps track of who owes whom.
           </AppText>
-          <View
-            style={{
-              flexDirection: stackedActions ? "column" : "row",
-              gap: 10,
-            }}
-          >
-            <Button
-              label="New group"
-              onPress={() => router.push("/group/new")}
-              style={stackedActions ? undefined : { flex: 1 }}
-              variant="secondary"
-            />
-            <Button
-              label="Add expense"
-              onPress={() => router.push("/expense/new")}
-              style={stackedActions ? undefined : { flex: 1 }}
-            />
-          </View>
+          <Button
+            label="New group"
+            onPress={() => router.push("/group/new")}
+            variant="secondary"
+          />
           <Pressable
             accessibilityRole="link"
             hitSlop={8}
-            onPress={() => router.push("/(tabs)/settings")}
+            onPress={() => router.push("/settings/import-export")}
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
           >
             <AppText
