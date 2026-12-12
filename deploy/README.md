@@ -213,12 +213,11 @@ docker compose --profile public up -d
 ```
 
 The tunnel terminates TLS, so `PUBLIC_APP_ORIGIN` is the `https://` origin and
-`SESSION_COOKIE_SECURE=true`. Caddy trusts `X-Forwarded-Proto` and
-`X-Forwarded-Host` from the Compose network, so cloudflared's `https` scheme
-reaches the web app and form posts pass its same-origin check. Nothing else
-needs a published port, so you can restrict `HTTP_PORT` to the loopback
-interface in your firewall, or edit the
-port mapping to `127.0.0.1:${HTTP_PORT:-8090}:80`.
+`SESSION_COOKIE_SECURE=true`. Caddy trusts `X-Forwarded-Proto` from private
+addresses, which includes any client that reaches the published port, because
+Docker NATs it to the bridge gateway. When the tunnel is the only way in, bind
+the port to loopback (`127.0.0.1:${HTTP_PORT:-8090}:80`); nothing else needs a
+published port.
 
 ## 5. Backups
 
