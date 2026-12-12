@@ -661,13 +661,14 @@ clears the session on a 401. Do not edit the generated files.
 
 ## Push notifications
 
-`src/notifications/` holds this mobile-only feature: the permission ask after the first action that
-involves other people, the Expo push token registered with `PUT /v1/me/push-devices` at every start
-and every return to the foreground while permission holds, its removal before Sign out, Change
-server and Delete account, the banner and the refreshed activity queries for a push that arrives
-while the app is open, the route a tap opens, and the icon badge from the unread count. Settings
-keeps the three switches. A build without `EAS_PROJECT_ID` (a local development build) has no
-project to ask for a token, so it registers nothing.
+`src/notifications/` holds this mobile-only feature: the permission ask on the first-run
+Notifications step and again after the first action that involves other people, the Expo push token
+registered with `PUT /v1/me/push-devices` at every start and every return to the foreground while
+permission holds, its removal before Sign out, Change server and Delete account, the banner and the
+refreshed activity queries for a push that arrives while the app is open, the route a tap opens,
+and the icon badge from the unread count. Settings keeps the three switches. A build without
+`EAS_PROJECT_ID` (a local development build) has no project to ask for a token, so it registers
+nothing.
 
 Delivery belongs to the Expo project, not to this repository:
 

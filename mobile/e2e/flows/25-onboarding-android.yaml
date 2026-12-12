@@ -4,8 +4,11 @@ tags: [onboarding]
 ---
 # The setup script reseeded with -needs-onboarding, so dev@chipin.local has not
 # finished the flow: the app is about to meet its first run.
+# Maestro grants every permission at launch, so leave notifications unasked here.
 - launchApp:
     stopApp: true
+    permissions:
+      notifications: unset
 - extendedWaitUntil:
     visible: "(Connect to your server|This server signs you in for local development.|Split anything)"
     timeout: 30000
@@ -67,7 +70,14 @@ tags: [onboarding]
     timeout: 20000
 - tapOn: "Continue"
 
-# Step c: a way into the app. Back returns to the step before it.
+# Step c: the notification offer. Not now goes on without a system alert.
+- extendedWaitUntil:
+    visible: "Get notified"
+    timeout: 30000
+- assertVisible: "Know when someone adds an expense with you, pays you, or comments[.] You can change this in Settings at any time[.]"
+- tapOn: "Not now"
+
+# Step d: a way into the app. Back returns to the step before it.
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000
@@ -76,10 +86,10 @@ tags: [onboarding]
 - assertVisible: "Look around(, .*)?"
 - back
 - extendedWaitUntil:
-    visible: "About you"
+    visible: "Get notified"
     timeout: 30000
 - assertNotVisible: "Start with something"
-- tapOn: "Continue"
+- tapOn: "Not now"
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000

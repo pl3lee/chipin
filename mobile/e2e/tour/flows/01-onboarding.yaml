@@ -2,8 +2,11 @@ appId: app.chipin.mobile
 name: Tour - first run, connect and the onboarding steps
 ---
 # A fresh install with no server, and a person who has not finished the flow.
+# Maestro grants every permission at launch, so leave notifications unasked here.
 - launchApp:
     stopApp: true
+    permissions:
+      notifications: unset
 - extendedWaitUntil:
     visible: "Connect to your server"
     timeout: 30000
@@ -46,6 +49,12 @@ name: Tour - first run, connect and the onboarding steps
     speed: 40
     timeout: 20000
 - tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Get notified"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 05b-onboarding-notifications
+- tapOn: "Not now"
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000
