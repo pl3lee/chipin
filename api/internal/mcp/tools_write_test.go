@@ -374,6 +374,78 @@ func TestUpdateExpenseChangesCurrencyKeepingNominalAmount(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestUpdateExpenseChangesCurrencyJPYToUSDWithTwoPayers(t *testing.T) {
+	t.Parallel()
+
+	existing := testExpense()
+	existing.Currency = "JPY"
+	existing.TotalMinor = 1000
+	existing.Payers = []domainexpense.Payer{
+		{Person: testActor(), PaidMinor: 600},
+		{Person: testSam(), PaidMinor: 400},
+	}
+	existing.Shares = []domainexpense.Share{
+		{Person: testActor(), OwedMinor: 500},
+		{Person: testSam(), OwedMinor: 500},
+	}
+
+	m := newMocks(t)
+	m.expenses.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
+	m.expenses.EXPECT().UpdateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.UpdateExpenseInput) bool {
+		expense := input.Expense
+		return expense.Currency == money.Currency("USD") &&
+			expense.TotalMinor == 100000 &&
+			len(expense.Payers) == 2 &&
+			expense.Payers[0].PaidMinor == 60000 &&
+			expense.Payers[1].PaidMinor == 40000
+	})).Return(testExpense(), nil)
+
+	currency := "USD"
+	_, _, err := m.toolset().updateExpense(m.ctx(), m.call(t), updateExpenseArgs{ExpenseID: testExpenseID.String(), Currency: &currency})
+	require.NoError(t, err)
+}
+
+func TestUpdateExpenseChangesCurrencyRefusesAmountThatDoesNotFit(t *testing.T) {
+	t.Parallel()
+
+	existing := testExpense()
+	existing.Currency = "USD"
+	existing.TotalMinor = 1055
+	existing.Payers = []domainexpense.Payer{{Person: testActor(), PaidMinor: 1055}}
+
+	m := newMocks(t)
+	m.expenses.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
+
+	currency := "JPY"
+	_, _, err := m.toolset().updateExpense(m.ctx(), m.call(t), updateExpenseArgs{ExpenseID: testExpenseID.String(), Currency: &currency})
+	require.ErrorContains(t, err, "amount 10.55 USD does not fit JPY")
+	require.ErrorContains(t, err, "pass amount, payers, participants, items and extras explicitly in JPY")
+}
+
+func TestUpdateExpenseChangesCurrencyWithExplicitAmountThatFits(t *testing.T) {
+	t.Parallel()
+
+	existing := testExpense()
+	existing.Currency = "USD"
+	existing.TotalMinor = 1055
+	existing.Payers = []domainexpense.Payer{{Person: testActor(), PaidMinor: 1055}}
+
+	m := newMocks(t)
+	m.expenses.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
+	m.expenses.EXPECT().UpdateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.UpdateExpenseInput) bool {
+		expense := input.Expense
+		return expense.Currency == money.Currency("JPY") &&
+			expense.TotalMinor == 11 &&
+			len(expense.Payers) == 1 &&
+			expense.Payers[0].PaidMinor == 11
+	})).Return(testExpense(), nil)
+
+	currency := "JPY"
+	amount := "11"
+	_, _, err := m.toolset().updateExpense(m.ctx(), m.call(t), updateExpenseArgs{ExpenseID: testExpenseID.String(), Currency: &currency, Amount: &amount})
+	require.NoError(t, err)
+}
+
 func TestUpdateExpenseRejectsPayment(t *testing.T) {
 	t.Parallel()
 

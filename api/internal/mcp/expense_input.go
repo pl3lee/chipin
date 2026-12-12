@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -379,13 +380,23 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 		}
 		currency = parsed
 	}
-	amountText := decimalAmount(existing.TotalMinor, currency)
-	if in.Amount != nil {
-		amountText = *in.Amount
+	restated, restateErr := existing.RestatedIn(currency)
+	if restateErr != nil {
+		if !restateOverridden(restateErr, in, existing) {
+			var restateFailure *domainexpense.RestateError
+			if errors.As(restateErr, &restateFailure) {
+				return domainexpense.Input{}, fmt.Errorf("%w: pass amount, payers, participants, items and extras explicitly in %s", restateErr, currency)
+			}
+
+			return domainexpense.Input{}, restateErr
+		}
 	}
-	total, err := parseAmount(amountText, currency)
-	if err != nil {
-		return domainexpense.Input{}, err
+	total := restated.TotalMinor
+	if in.Amount != nil {
+		total, err = parseAmount(*in.Amount, currency)
+		if err != nil {
+			return domainexpense.Input{}, err
+		}
 	}
 	date := existing.Date
 	if in.Date != nil {
@@ -434,21 +445,15 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 			groupID = group.ID
 		}
 	}
-	payers, err := c.updatedPayers(ctx, existing, in, currency, total)
+	payers, err := c.updatedPayers(ctx, in, restated.Payers, currency, total, in.Amount != nil || currency != existing.Currency)
 	if err != nil {
 		return domainexpense.Input{}, err
 	}
-	participants, err := c.updatedParticipants(ctx, existing, in.Participants, method, currency)
+	participants, err := c.updatedParticipants(ctx, existing, in.Participants, method, currency, restated.Participants)
 	if err != nil {
 		return domainexpense.Input{}, err
 	}
-	extras := existing.ExtrasMinor
-	if currency != existing.Currency {
-		extras, err = parseAmount(decimalAmount(existing.ExtrasMinor, existing.Currency), currency)
-		if err != nil {
-			return domainexpense.Input{}, err
-		}
-	}
+	extras := restated.ExtrasMinor
 	if in.Extras != nil {
 		extras, err = parseAmount(*in.Extras, currency)
 		if err != nil {
@@ -465,7 +470,7 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 		}
 		itemPeople = participantIDs(c.defaultParticipantsFor(group, payers, nil))
 	}
-	items, err := c.updatedItems(ctx, existing, in.Items, currency, itemPeople, in.LeaveUnclaimed)
+	items, err := c.updatedItems(ctx, in.Items, restated.Items, currency, itemPeople, in.LeaveUnclaimed)
 	if err != nil {
 		return domainexpense.Input{}, err
 	}
@@ -490,23 +495,11 @@ func (t *toolset) buildUpdatedExpense(ctx context.Context, c *call, in updateExp
 	}, nil
 }
 
-func (c *call) updatedPayers(ctx context.Context, existing domainexpense.Expense, in updateExpenseArgs, currency money.Currency, total int64) ([]domainexpense.Payer, error) {
+func (c *call) updatedPayers(ctx context.Context, in updateExpenseArgs, base []domainexpense.Payer, currency money.Currency, total int64, changed bool) ([]domainexpense.Payer, error) {
 	if in.Payers != nil {
 		return c.resolvePayers(ctx, in.Payers, currency, total)
 	}
-	payers := make([]domainexpense.Payer, 0, len(existing.Payers))
-	changed := in.Amount != nil || currency != existing.Currency
-	for _, payer := range existing.Payers {
-		amount := payer.PaidMinor
-		if currency != existing.Currency {
-			converted, err := parseAmount(decimalAmount(payer.PaidMinor, existing.Currency), currency)
-			if err != nil {
-				return nil, err
-			}
-			amount = converted
-		}
-		payers = append(payers, domainexpense.Payer{Person: payer.Person, PaidMinor: amount})
-	}
+	payers := append([]domainexpense.Payer{}, base...)
 	if changed && len(payers) == 1 {
 		payers[0].PaidMinor = total
 	}
@@ -514,7 +507,42 @@ func (c *call) updatedPayers(ctx context.Context, existing domainexpense.Expense
 	return payers, nil
 }
 
-func (c *call) updatedParticipants(ctx context.Context, existing domainexpense.Expense, args []ParticipantArg, method domainsplit.Method, currency money.Currency) ([]domainexpense.Participant, error) {
+func restateOverridden(err error, in updateExpenseArgs, existing domainexpense.Expense) bool {
+	var restateErr *domainexpense.RestateError
+	if !errors.As(err, &restateErr) {
+		return false
+	}
+	for _, failure := range restateErr.Failures {
+		switch failure.Field {
+		case domainexpense.RestateFieldTotal:
+			if in.Amount == nil {
+				return false
+			}
+		case domainexpense.RestateFieldExtras:
+			if in.Extras == nil {
+				return false
+			}
+		case domainexpense.RestateFieldPayer:
+			if in.Payers == nil && (len(existing.Payers) != 1 || in.Amount == nil) {
+				return false
+			}
+		case domainexpense.RestateFieldParticipant:
+			if len(in.Participants) == 0 {
+				return false
+			}
+		case domainexpense.RestateFieldItem:
+			if in.Items == nil {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+
+	return true
+}
+
+func (c *call) updatedParticipants(ctx context.Context, existing domainexpense.Expense, args []ParticipantArg, method domainsplit.Method, currency money.Currency, base []domainexpense.Participant) ([]domainexpense.Participant, error) {
 	resolved, err := c.resolveParticipants(ctx, args, method, currency)
 	if err != nil {
 		return nil, err
@@ -522,42 +550,19 @@ func (c *call) updatedParticipants(ctx context.Context, existing domainexpense.E
 	if resolved != nil {
 		return resolved, nil
 	}
-	participants := make([]domainexpense.Participant, 0, len(existing.Shares))
 	for _, share := range existing.Shares {
 		c.resolver.remember(share.Person)
-		participants = append(participants, domainexpense.Participant{PersonID: share.Person.ID, Value: share.Value})
 	}
 
-	return participants, nil
+	return append([]domainexpense.Participant{}, base...), nil
 }
 
-func (c *call) updatedItems(ctx context.Context, existing domainexpense.Expense, args []ItemArg, currency money.Currency, defaultPeople []uuid.UUID, leaveUnclaimed bool) ([]domainexpense.ItemInput, error) {
+func (c *call) updatedItems(ctx context.Context, args []ItemArg, base []domainexpense.ItemInput, currency money.Currency, defaultPeople []uuid.UUID, leaveUnclaimed bool) ([]domainexpense.ItemInput, error) {
 	if args != nil {
 		return c.resolveItems(ctx, args, currency, defaultPeople, leaveUnclaimed)
 	}
-	items := make([]domainexpense.ItemInput, 0, len(existing.Items))
-	for _, item := range existing.Items {
-		amount := item.AmountMinor
-		if currency != existing.Currency {
-			converted, err := parseAmount(decimalAmount(item.AmountMinor, existing.Currency), currency)
-			if err != nil {
-				return nil, err
-			}
-			amount = converted
-		}
-		personIDs := make([]uuid.UUID, 0, len(item.People))
-		for _, person := range item.People {
-			personIDs = append(personIDs, person.ID)
-		}
-		items = append(items, domainexpense.ItemInput{
-			ID:          item.ID,
-			Name:        item.Name,
-			AmountMinor: amount,
-			PersonIDs:   personIDs,
-		})
-	}
 
-	return items, nil
+	return append([]domainexpense.ItemInput{}, base...), nil
 }
 
 func parseMethod(raw string) (domainsplit.Method, error) {
