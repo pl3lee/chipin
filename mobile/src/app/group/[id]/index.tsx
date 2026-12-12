@@ -242,7 +242,7 @@ export default function GroupDetailScreen() {
                 </View>
               ))}
             </View>
-          ) : group ? (
+          ) : group && expensesQuery.isSuccess ? (
             <EmptyState
               body="Add the first one for this group."
               title="No expenses yet."
@@ -319,7 +319,7 @@ export default function GroupDetailScreen() {
               </View>
             ) : null}
 
-            {error && !isNotFoundError(error) ? (
+            {error && (group || !isNotFoundError(error)) ? (
               <ErrorNotice
                 message={describeError(error)}
                 onRetry={refresh.retry}
