@@ -229,6 +229,17 @@ func (e Expense) InvolvedPeople() []domainuser.User {
 	return people
 }
 
+// FirstNonMember returns the first of people who is not in members.
+func FirstNonMember(members []uuid.UUID, people []domainuser.User) (domainuser.User, bool) {
+	for _, person := range people {
+		if !slices.Contains(members, person.ID) {
+			return person, true
+		}
+	}
+
+	return domainuser.User{}, false
+}
+
 // InvolvedPersonIDs returns the ids of InvolvedPeople, in the same order.
 func (e Expense) InvolvedPersonIDs() []uuid.UUID {
 	people := e.InvolvedPeople()

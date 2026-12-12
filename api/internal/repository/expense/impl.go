@@ -671,21 +671,32 @@ func (r *ExpenseRepositoryImpl) CreateInstanceTx(ctx context.Context, queries *s
 	if hydrateErr != nil {
 		return domainexpense.Expense{}, hydrateErr
 	}
-	instance, buildErr := instanceFromTemplate(hydrated[0], input)
+	template := hydrated[0]
+	// A person who left the group or deleted their account must not be charged again.
+	if slices.ContainsFunc(template.InvolvedPeople(), func(person domainuser.User) bool { return person.IsDeleted() }) {
+		return domainexpense.Expense{}, domainexpense.ErrTemplateHasDepartedPerson
+	}
+	var members []uuid.UUID
+	if template.GroupID != uuid.Nil {
+		memberRows, memberErr := queries.ListExpenseGroupMemberIDs(ctx, pgtypeUUID(template.GroupID))
+		if memberErr != nil {
+			return domainexpense.Expense{}, fmt.Errorf("list group members: %w", memberErr)
+		}
+		for _, row := range memberRows {
+			members = append(members, uuidFromPgtype(row))
+		}
+		if _, found := domainexpense.FirstNonMember(members, template.InvolvedPeople()); found {
+			return domainexpense.Expense{}, domainexpense.ErrTemplateHasDepartedPerson
+		}
+	}
+	instance, buildErr := instanceFromTemplate(template, input)
 	if buildErr != nil {
 		return domainexpense.Expense{}, buildErr
 	}
 	if err := insertExpense(ctx, queries, instance); err != nil {
 		return domainexpense.Expense{}, err
 	}
-	recipients := instance.InvolvedPersonIDs()
-	if instance.GroupID != uuid.Nil {
-		members, memberErr := r.ListGroupMemberIDs(ctx, instance.GroupID)
-		if memberErr != nil {
-			return domainexpense.Expense{}, memberErr
-		}
-		recipients = append(recipients, members...)
-	}
+	recipients := append(instance.InvolvedPersonIDs(), members...)
 	activityID, idErr := uuid.NewV7()
 	if idErr != nil {
 		return domainexpense.Expense{}, idErr

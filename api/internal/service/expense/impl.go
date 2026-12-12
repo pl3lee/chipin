@@ -644,10 +644,8 @@ func (s *ExpenseServiceImpl) ConfirmItemClaims(ctx context.Context, input GetExp
 }
 
 func checkGroupMembers(members []uuid.UUID, people []domainuser.User) error {
-	for _, person := range people {
-		if !slices.Contains(members, person.ID) {
-			return &domainexpense.PersonNotInGroupError{PersonName: person.Name}
-		}
+	if person, found := domainexpense.FirstNonMember(members, people); found {
+		return &domainexpense.PersonNotInGroupError{PersonName: person.Name}
 	}
 
 	return nil
