@@ -474,6 +474,141 @@ func TestDeleteAndRestoreExpense(t *testing.T) {
 	require.Len(t, page.Expenses, 1)
 }
 
+func TestUpdateExpenseStartsAndStopsSchedule(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	weekly := created
+	weekly.Repeat = domainexpense.RepeatWeekly
+	weekly.UpdatedAt = f.now.Add(time.Hour)
+	updated, err := f.repository.UpdateExpense(ctx, weekly, f.createActivity(t, domainactivity.KindExpenseUpdated, weekly, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatWeekly, updated.Repeat)
+	require.NotEqual(t, uuid.Nil, updated.RecurringScheduleID)
+	require.Equal(t, time.Date(2026, time.November, 27, 0, 0, 0, 0, time.UTC), readNextDate(t, f.pool, pgtypeUUID(updated.RecurringScheduleID)))
+
+	none := updated
+	none.Repeat = domainexpense.RepeatNone
+	none.UpdatedAt = f.now.Add(2 * time.Hour)
+	updated, err = f.repository.UpdateExpense(ctx, none, f.createActivity(t, domainactivity.KindExpenseUpdated, none, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatNone, updated.Repeat)
+	scheduleID := updated.RecurringScheduleID
+
+	read, err := f.repository.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: created.ID})
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatNone, read.Repeat)
+	stopped := readStoppedAt(t, f.pool, pgtypeUUID(scheduleID))
+	require.True(t, stopped.Valid)
+	require.True(t, stopped.Time.Equal(f.now.Add(2*time.Hour)))
+}
+
+func TestDeleteAndRestoreRecurringExpenseResumesSchedule(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	input.Repeat = domainexpense.RepeatMonthly
+	schedule := &domainexpense.ScheduleInput{
+		ID:                mustV7(t),
+		TemplateExpenseID: input.ID,
+		Frequency:         domainexpense.RepeatMonthly,
+		NextDate:          time.Date(2026, time.December, 20, 0, 0, 0, 0, time.UTC),
+		CreatedByUserID:   f.alex.ID,
+		CreatedAt:         f.now,
+	}
+	created, err := f.repository.CreateExpense(ctx, input, schedule, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatMonthly, created.Repeat)
+
+	deletedAt := time.Date(2026, time.November, 21, 10, 0, 0, 0, time.UTC)
+	_, err = f.repository.SetExpenseDeleted(ctx, domainexpense.Deletion{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, Deleted: true, DeletedAt: deletedAt, UpdatedAt: deletedAt,
+	}, f.createActivity(t, domainactivity.KindExpenseDeleted, created, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	stopped := readStoppedAt(t, f.pool, pgtypeUUID(schedule.ID))
+	require.True(t, stopped.Valid)
+	require.True(t, stopped.Time.Equal(deletedAt))
+
+	restoredAt := time.Date(2026, time.December, 25, 10, 0, 0, 0, time.UTC)
+	restored, err := f.repository.SetExpenseDeleted(ctx, domainexpense.Deletion{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, Deleted: false, UpdatedAt: restoredAt,
+	}, f.createActivity(t, domainactivity.KindExpenseRestored, created, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.False(t, restored.Deleted())
+
+	read, err := f.repository.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: created.ID})
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatMonthly, read.Repeat)
+	require.False(t, readStoppedAt(t, f.pool, pgtypeUUID(schedule.ID)).Valid)
+	nextDate := readNextDate(t, f.pool, pgtypeUUID(schedule.ID))
+	require.True(t, nextDate.After(time.Date(2026, time.December, 25, 0, 0, 0, 0, time.UTC)), "next_date %s must be after the restore date", nextDate)
+	require.Equal(t, time.Date(2027, time.January, 20, 0, 0, 0, 0, time.UTC), nextDate)
+}
+
+func TestRestoreRecurringExpenseKeepsUserStoppedScheduleStopped(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	input.Repeat = domainexpense.RepeatMonthly
+	schedule := &domainexpense.ScheduleInput{
+		ID:                mustV7(t),
+		TemplateExpenseID: input.ID,
+		Frequency:         domainexpense.RepeatMonthly,
+		NextDate:          time.Date(2026, time.December, 20, 0, 0, 0, 0, time.UTC),
+		CreatedByUserID:   f.alex.ID,
+		CreatedAt:         f.now,
+	}
+	created, err := f.repository.CreateExpense(ctx, input, schedule, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	userStoppedAt := time.Date(2026, time.November, 22, 9, 0, 0, 0, time.UTC)
+	_, err = f.queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
+		ID: pgtypeUUID(schedule.ID), StoppedAt: pgtypeTimestamptz(userStoppedAt),
+	})
+	require.NoError(t, err)
+
+	deletedAt := time.Date(2026, time.November, 23, 10, 0, 0, 0, time.UTC)
+	_, err = f.repository.SetExpenseDeleted(ctx, domainexpense.Deletion{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, Deleted: true, DeletedAt: deletedAt, UpdatedAt: deletedAt,
+	}, f.createActivity(t, domainactivity.KindExpenseDeleted, created, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	stopped := readStoppedAt(t, f.pool, pgtypeUUID(schedule.ID))
+	require.True(t, stopped.Valid)
+	require.True(t, stopped.Time.Equal(userStoppedAt))
+
+	restoredAt := time.Date(2026, time.December, 25, 10, 0, 0, 0, time.UTC)
+	_, err = f.repository.SetExpenseDeleted(ctx, domainexpense.Deletion{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, Deleted: false, UpdatedAt: restoredAt,
+	}, f.createActivity(t, domainactivity.KindExpenseRestored, created, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	read, err := f.repository.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: created.ID})
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatNone, read.Repeat)
+	stopped = readStoppedAt(t, f.pool, pgtypeUUID(schedule.ID))
+	require.True(t, stopped.Valid)
+	require.True(t, stopped.Time.Equal(userStoppedAt))
+}
+
+func readStoppedAt(t *testing.T, pool *pgxpool.Pool, scheduleID pgtype.UUID) pgtype.Timestamptz {
+	t.Helper()
+
+	var stoppedAt pgtype.Timestamptz
+	require.NoError(t, pool.QueryRow(context.Background(),
+		"SELECT stopped_at FROM recurring_schedules WHERE id = $1", scheduleID).Scan(&stoppedAt))
+
+	return stoppedAt
+}
+
 func TestComments(t *testing.T) {
 	t.Parallel()
 

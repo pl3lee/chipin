@@ -131,7 +131,7 @@ func newServer(t *testing.T) *server {
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway, domainanalytics.Noop{})
+	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway, domainanalytics.Noop{})
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 
 	handler := api.New(cfg, api.Dependencies{

@@ -34,7 +34,6 @@ import (
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
-	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
 	reviewaccountrepo "github.com/pl3lee/chipin/api/internal/repository/reviewaccount"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	"github.com/pl3lee/chipin/api/internal/seed"
@@ -164,8 +163,7 @@ func runSeed(args []string) {
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{})
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
-	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, recurringRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil, domainanalytics.Noop{})
+	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil, domainanalytics.Noop{})
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 	conversionService := conversionservice.NewConversionService(
 		ledgerEntries,

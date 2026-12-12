@@ -31,12 +31,6 @@ type ExpenseRepository interface {
 	DeleteComment(ctx context.Context, input domainexpense.CommentDeletion) error
 }
 
-type ScheduleRepository interface {
-	CreateSchedule(ctx context.Context, input domainexpense.ScheduleInput) (domainexpense.Schedule, error)
-	GetActiveScheduleByTemplate(ctx context.Context, templateExpenseID uuid.UUID) (domainexpense.Schedule, error)
-	StopSchedule(ctx context.Context, input domainexpense.ScheduleStop) (domainexpense.Schedule, error)
-}
-
 type FXGateway interface {
 	GetRates(ctx context.Context, base money.Currency) (domainfx.Rates, error)
 }

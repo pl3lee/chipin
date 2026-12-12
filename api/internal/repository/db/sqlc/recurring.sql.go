@@ -152,6 +152,33 @@ func (q *Queries) GetRecurringScheduleForActor(ctx context.Context, arg GetRecur
 	return i, err
 }
 
+const getStoppedRecurringScheduleByTemplateAndStoppedAt = `-- name: GetStoppedRecurringScheduleByTemplateAndStoppedAt :one
+SELECT id, template_expense_id, frequency, next_date, created_by_user_id, created_at, stopped_at FROM recurring_schedules
+WHERE template_expense_id = $1 AND stopped_at = $2
+ORDER BY created_at DESC, id DESC
+LIMIT 1
+`
+
+type GetStoppedRecurringScheduleByTemplateAndStoppedAtParams struct {
+	TemplateExpenseID pgtype.UUID        `json:"template_expense_id"`
+	StoppedAt         pgtype.Timestamptz `json:"stopped_at"`
+}
+
+func (q *Queries) GetStoppedRecurringScheduleByTemplateAndStoppedAt(ctx context.Context, arg GetStoppedRecurringScheduleByTemplateAndStoppedAtParams) (RecurringSchedule, error) {
+	row := q.db.QueryRow(ctx, getStoppedRecurringScheduleByTemplateAndStoppedAt, arg.TemplateExpenseID, arg.StoppedAt)
+	var i RecurringSchedule
+	err := row.Scan(
+		&i.ID,
+		&i.TemplateExpenseID,
+		&i.Frequency,
+		&i.NextDate,
+		&i.CreatedByUserID,
+		&i.CreatedAt,
+		&i.StoppedAt,
+	)
+	return i, err
+}
+
 const latestRecurringInstanceDate = `-- name: LatestRecurringInstanceDate :one
 SELECT expense_date
 FROM expenses
@@ -273,6 +300,34 @@ FOR UPDATE
 // writes next_date only after any run in flight has committed.
 func (q *Queries) LockRecurringSchedule(ctx context.Context, id pgtype.UUID) (RecurringSchedule, error) {
 	row := q.db.QueryRow(ctx, lockRecurringSchedule, id)
+	var i RecurringSchedule
+	err := row.Scan(
+		&i.ID,
+		&i.TemplateExpenseID,
+		&i.Frequency,
+		&i.NextDate,
+		&i.CreatedByUserID,
+		&i.CreatedAt,
+		&i.StoppedAt,
+	)
+	return i, err
+}
+
+const reopenRecurringSchedule = `-- name: ReopenRecurringSchedule :one
+UPDATE recurring_schedules
+SET stopped_at = NULL,
+    next_date = $2
+WHERE id = $1 AND stopped_at IS NOT NULL
+RETURNING id, template_expense_id, frequency, next_date, created_by_user_id, created_at, stopped_at
+`
+
+type ReopenRecurringScheduleParams struct {
+	ID       pgtype.UUID `json:"id"`
+	NextDate time.Time   `json:"next_date"`
+}
+
+func (q *Queries) ReopenRecurringSchedule(ctx context.Context, arg ReopenRecurringScheduleParams) (RecurringSchedule, error) {
+	row := q.db.QueryRow(ctx, reopenRecurringSchedule, arg.ID, arg.NextDate)
 	var i RecurringSchedule
 	err := row.Scan(
 		&i.ID,

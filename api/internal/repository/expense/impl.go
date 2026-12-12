@@ -84,9 +84,10 @@ func (r *ExpenseRepositoryImpl) CreateExpenses(ctx context.Context, inputs []dom
 }
 
 // UpdateExpense replaces the payers, shares and items of an existing expense and
-// records the update in the same transaction. A changed template date or repeat
-// frequency moves the recurring schedule to the first occurrence it has not
-// created yet.
+// records the update in the same transaction. The desired repeat drives the
+// schedule in that transaction: none stops it, a frequency with no active
+// schedule creates one, and a changed date or frequency moves it to the first
+// occurrence it has not created yet.
 func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domainexpense.Expense, record domainactivity.NewActivity) (domainexpense.Expense, error) {
 	var updated domainexpense.Expense
 
@@ -126,7 +127,7 @@ func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domaine
 				return err
 			}
 		}
-		if err := rescheduleTemplate(ctx, queries, input, previousDate); err != nil {
+		if err := syncTemplateSchedule(ctx, queries, input, previousDate); err != nil {
 			return err
 		}
 		if err := r.record(ctx, queries, record); err != nil {
@@ -149,6 +150,13 @@ func (r *ExpenseRepositoryImpl) SetExpenseDeleted(ctx context.Context, input dom
 	var updated domainexpense.Expense
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		previous, prevErr := queries.GetExpenseRow(ctx, pgtypeUUID(input.ExpenseID))
+		if errors.Is(prevErr, pgx.ErrNoRows) {
+			return domainexpense.ErrExpenseNotFound
+		}
+		if prevErr != nil {
+			return prevErr
+		}
 		deletedAt := pgtypeTimestamptz(input.DeletedAt)
 		if !input.Deleted {
 			deletedAt = pgtype.Timestamptz{}
@@ -165,6 +173,15 @@ func (r *ExpenseRepositoryImpl) SetExpenseDeleted(ctx context.Context, input dom
 		if err != nil {
 			return err
 		}
+		if input.Deleted {
+			if err := stopActiveSchedule(ctx, queries, input.ExpenseID, input.DeletedAt); err != nil {
+				return err
+			}
+		} else if previous.DeletedAt.Valid {
+			if err := reopenScheduleStoppedAt(ctx, queries, input.ExpenseID, previous.DeletedAt.Time, input.UpdatedAt); err != nil {
+				return err
+			}
+		}
 		if err := r.record(ctx, queries, record); err != nil {
 			return err
 		}
@@ -174,6 +191,11 @@ func (r *ExpenseRepositoryImpl) SetExpenseDeleted(ctx context.Context, input dom
 			return hydrateErr
 		}
 		updated = hydrated[0]
+		repeat, repeatErr := queries.ExpenseRepeat(ctx, pgtypeUUID(input.ExpenseID))
+		if repeatErr != nil {
+			return repeatErr
+		}
+		updated.Repeat = domainexpense.Repeat(repeat)
 		return nil
 	})
 	if txErr != nil {
@@ -704,19 +726,27 @@ func previousExpenseDate(ctx context.Context, queries *sqlc.Queries, expenseID u
 	return row.ExpenseDate, nil
 }
 
-func rescheduleTemplate(ctx context.Context, queries *sqlc.Queries, input domainexpense.Expense, previousDate time.Time) error {
-	if !input.Repeat.Active() {
-		return nil
-	}
+func syncTemplateSchedule(ctx context.Context, queries *sqlc.Queries, input domainexpense.Expense, previousDate time.Time) error {
 	schedule, err := queries.GetActiveRecurringScheduleByTemplate(ctx, pgtypeUUID(input.ID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		if !input.Repeat.Active() {
+			return nil
+		}
+		scheduleID, idErr := uuid.NewV7()
+		if idErr != nil {
+			return idErr
+		}
+		return attachSchedule(ctx, queries, input.ID, domainexpense.ScheduleInput{
+			ID:                scheduleID,
+			TemplateExpenseID: input.ID,
+			Frequency:         input.Repeat,
+			NextDate:          input.Repeat.Next(input.Date),
+			CreatedByUserID:   input.UpdatedBy.ID,
+			CreatedAt:         input.UpdatedAt,
+		})
 	}
 	if err != nil {
 		return fmt.Errorf("get recurring schedule: %w", err)
-	}
-	if schedule.Frequency == string(input.Repeat) && previousDate.Equal(input.Date) {
-		return nil
 	}
 	locked, lockErr := queries.LockRecurringSchedule(ctx, schedule.ID)
 	if errors.Is(lockErr, pgx.ErrNoRows) {
@@ -724,6 +754,18 @@ func rescheduleTemplate(ctx context.Context, queries *sqlc.Queries, input domain
 	}
 	if lockErr != nil {
 		return fmt.Errorf("lock recurring schedule: %w", lockErr)
+	}
+	if !input.Repeat.Active() {
+		if _, err := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
+			ID:        locked.ID,
+			StoppedAt: pgtypeTimestamptz(input.UpdatedAt),
+		}); err != nil {
+			return fmt.Errorf("stop recurring schedule: %w", err)
+		}
+		return nil
+	}
+	if schedule.Frequency == string(input.Repeat) && previousDate.Equal(input.Date) {
+		return nil
 	}
 	nextDate, nextErr := nextUnplayedDate(ctx, queries, input, locked.ID)
 	if nextErr != nil {
@@ -740,26 +782,90 @@ func rescheduleTemplate(ctx context.Context, queries *sqlc.Queries, input domain
 	return nil
 }
 
+func stopActiveSchedule(ctx context.Context, queries *sqlc.Queries, expenseID uuid.UUID, stoppedAt time.Time) error {
+	schedule, err := queries.GetActiveRecurringScheduleByTemplate(ctx, pgtypeUUID(expenseID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get recurring schedule: %w", err)
+	}
+	locked, lockErr := queries.LockRecurringSchedule(ctx, schedule.ID)
+	if errors.Is(lockErr, pgx.ErrNoRows) {
+		return nil
+	}
+	if lockErr != nil {
+		return fmt.Errorf("lock recurring schedule: %w", lockErr)
+	}
+	if _, err := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
+		ID:        locked.ID,
+		StoppedAt: pgtypeTimestamptz(stoppedAt),
+	}); err != nil {
+		return fmt.Errorf("stop recurring schedule: %w", err)
+	}
+
+	return nil
+}
+
+func reopenScheduleStoppedAt(ctx context.Context, queries *sqlc.Queries, expenseID uuid.UUID, stoppedAt time.Time, restoredAt time.Time) error {
+	schedule, err := queries.GetStoppedRecurringScheduleByTemplateAndStoppedAt(ctx, sqlc.GetStoppedRecurringScheduleByTemplateAndStoppedAtParams{
+		TemplateExpenseID: pgtypeUUID(expenseID),
+		StoppedAt:         pgtypeTimestamptz(stoppedAt),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get stopped recurring schedule: %w", err)
+	}
+	repeat := domainexpense.Repeat(schedule.Frequency)
+	if !repeat.Active() {
+		return nil
+	}
+	restoreDate := time.Date(restoredAt.Year(), restoredAt.Month(), restoredAt.Day(), 0, 0, 0, 0, time.UTC)
+	nextDate, nextErr := nextUnplayedDateFrom(ctx, queries, expenseID, repeat, schedule.ID, schedule.NextDate, restoreDate)
+	if nextErr != nil {
+		return nextErr
+	}
+	if _, err := queries.ReopenRecurringSchedule(ctx, sqlc.ReopenRecurringScheduleParams{
+		ID:       schedule.ID,
+		NextDate: nextDate,
+	}); err != nil {
+		return fmt.Errorf("reopen recurring schedule: %w", err)
+	}
+
+	return nil
+}
+
 // nextUnplayedDate is the first occurrence after the template's new date that
 // the runner has not created yet. The latest copy, deleted or not, covers its
 // own period, so the next date has to land after the period that copy ends. It
 // reads after the caller locked the schedule, so a run that just committed is
 // seen.
 func nextUnplayedDate(ctx context.Context, queries *sqlc.Queries, input domainexpense.Expense, scheduleID pgtype.UUID) (time.Time, error) {
-	next := input.Repeat.Next(input.Date)
+	return nextUnplayedDateFrom(ctx, queries, input.ID, input.Repeat, scheduleID, input.Repeat.Next(input.Date), time.Time{})
+}
+
+func nextUnplayedDateFrom(ctx context.Context, queries *sqlc.Queries, templateExpenseID uuid.UUID, repeat domainexpense.Repeat, scheduleID pgtype.UUID, start time.Time, after time.Time) (time.Time, error) {
+	next := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC)
 	last, err := queries.LatestRecurringInstanceDate(ctx, sqlc.LatestRecurringInstanceDateParams{
 		RecurringScheduleID: scheduleID,
-		TemplateExpenseID:   pgtypeUUID(input.ID),
+		TemplateExpenseID:   pgtypeUUID(templateExpenseID),
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return next, nil
-	}
-	if err != nil {
+	var periodEnd time.Time
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
 		return time.Time{}, fmt.Errorf("get latest recurring instance: %w", err)
+	default:
+		periodEnd = repeat.Next(last)
 	}
-	periodEnd := input.Repeat.Next(last)
-	for next.Before(periodEnd) {
-		next = input.Repeat.Next(next)
+	for next.Before(periodEnd) || !next.After(after) {
+		advanced := repeat.Next(next)
+		if !advanced.After(next) {
+			return next, nil
+		}
+		next = advanced
 	}
 
 	return next, nil
