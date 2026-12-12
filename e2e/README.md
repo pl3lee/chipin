@@ -43,7 +43,7 @@ PIDs, logs and build output live in `e2e/.run/` (git-ignored):
 ```
 e2e/.run/api.pid, api-invited.pid, web.pid, fx.pid, redis.pid
 e2e/.run/bin/           built api, seed, review-account, goose and fx-stub binaries
-e2e/.run/apple-private-key  throwaway P-256 key `up.sh` generates once
+e2e/.run/apple-private-key  throwaway P-256 key up.sh generates once
 e2e/.run/logs/          api.log, api-invited.log, web.log, fx.log, build.log, migrate.log, seed.log,
                         web-build.log, ...
 ```

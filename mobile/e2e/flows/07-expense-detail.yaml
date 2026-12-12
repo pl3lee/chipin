@@ -234,4 +234,4 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "You updated Taberna do Mar dinner.*"
+      TARGET: "You updated Taberna do Mar dinner.*\\(date\\)"
