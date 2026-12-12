@@ -176,7 +176,7 @@ func TestGoogleConnectWithoutAStateConnectsNothing(t *testing.T) {
 func TestAppleConnectVerifiesTheNonceOfTheConnectState(t *testing.T) {
 	t.Parallel()
 
-	provider := newAppleIdentityProviderMock(t)
+	provider := NewAppleIdentityProviderMock(t)
 	provider.EXPECT().Configured().Return(true).Once()
 	provider.EXPECT().
 		AuthorizationURL(applegateway.AuthorizationInput{Nonce: "apple-nonce", State: "apple-state"}).

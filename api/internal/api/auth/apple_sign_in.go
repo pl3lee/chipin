@@ -105,6 +105,7 @@ type appleSignInProtocol interface {
 	Complete(ctx context.Context, callback appleSignInCallback) string
 	CompleteMobile(ctx context.Context, request appleMobileSignInRequest) (appleSignInResult, error)
 	CompleteMobileConnect(ctx context.Context, request appleMobileSignInRequest) (domainidentity.Identity, error)
+	Configured() bool
 }
 
 type appleLogin interface {
@@ -124,6 +125,12 @@ type appleSignIn struct {
 }
 
 func newAppleSignIn(provider AppleIdentityProvider, cfg config.Config, login appleLogin, connect connectSession) *appleSignIn {
+	// A server without the gateway runs Apple sign-in off: the empty client
+	// reports Configured() false and refuses every completion.
+	if provider == nil {
+		provider = applegateway.NewClient(applegateway.Config{})
+	}
+
 	return &appleSignIn{
 		connect:         connect,
 		failureRedirect: cfg.GoogleAuthFailureRedirect,
@@ -135,6 +142,11 @@ func newAppleSignIn(provider AppleIdentityProvider, cfg config.Config, login app
 		stateStore:      newOAuthStateStore(appleOAuthStateTTL),
 		successRedirect: cfg.GoogleAuthSuccessRedirect,
 	}
+}
+
+// Configured reports whether the provider this flow uses can sign in.
+func (s *appleSignIn) Configured() bool {
+	return s.provider.Configured()
 }
 
 func (s *appleSignIn) Begin(start appleSignInStart) string {

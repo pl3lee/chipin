@@ -149,7 +149,8 @@ export const createSessionActions = (): SessionActions => {
     try {
       const discovery = await discoverServer(origin)
       if (discovery.signIn === "local-bypass") {
-        await beginSession(await fetchLocalBypassToken(origin))
+        const token = await fetchLocalBypassToken(origin)
+        await beginSession(token, { discovery, origin })
         return
       }
       await adoptServer(origin, discovery, null)

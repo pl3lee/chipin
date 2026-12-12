@@ -32,6 +32,9 @@ export const updateCurrentPerson = async (
     throw new Error("Your changes were not saved. Try again.")
   }
 
+  // A GET /v1/me already in flight would land after this write and put the
+  // person saved before it back into the cache.
+  await queryClient.cancelQueries({ queryKey: getGetV1MeQueryKey() })
   queryClient.setQueryData(getGetV1MeQueryKey(), {
     data: person,
     headers: response.headers,

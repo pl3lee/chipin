@@ -24,7 +24,7 @@ func TestAppleSignInCompletesTheWebProtocol(t *testing.T) {
 	var webInputs []applegateway.WebSignInInput
 	var loginInputs []authservice.LoginWithAppleInput
 
-	provider := newAppleIdentityProviderMock(t)
+	provider := NewAppleIdentityProviderMock(t)
 	provider.EXPECT().Configured().Return(true).Once()
 	provider.EXPECT().
 		AuthorizationURL(mock.Anything).
@@ -152,7 +152,7 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			provider := newAppleIdentityProviderMock(t)
+			provider := NewAppleIdentityProviderMock(t)
 			provider.EXPECT().Configured().Return(true).Once()
 			provider.EXPECT().
 				AuthorizationURL(mock.Anything).
@@ -173,7 +173,7 @@ func TestAppleSignInRejectsCallbacksItCannotBindToItsOwnRequest(t *testing.T) {
 func TestAppleSignInSendsAnInviteOnlyRefusalBackToSignIn(t *testing.T) {
 	t.Parallel()
 
-	provider := newAppleIdentityProviderMock(t)
+	provider := NewAppleIdentityProviderMock(t)
 	provider.EXPECT().Configured().Return(true).Once()
 	provider.EXPECT().
 		AuthorizationURL(mock.Anything).
@@ -219,7 +219,7 @@ func TestAppleSignInBeginsOnlyWithANonceAndConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			provider := newAppleIdentityProviderMock(t)
+			provider := NewAppleIdentityProviderMock(t)
 			provider.EXPECT().Configured().Return(tt.configured).Once()
 
 			signIn := testAppleSignIn(provider, newAppleLoginMock(t))
@@ -237,7 +237,7 @@ func TestAppleSignInCompletesTheAppProtocol(t *testing.T) {
 	var nativeInputs []applegateway.NativeSignInInput
 	var loginInputs []authservice.LoginWithAppleInput
 
-	provider := newAppleIdentityProviderMock(t)
+	provider := NewAppleIdentityProviderMock(t)
 	provider.EXPECT().
 		CompleteNativeSignIn(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, input applegateway.NativeSignInInput) {
@@ -339,7 +339,7 @@ func TestAppleSignInRefusesAnAppSignInItCannotVerify(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			provider := newAppleIdentityProviderMock(t)
+			provider := NewAppleIdentityProviderMock(t)
 			login := newAppleLoginMock(t)
 			tt.configure(provider, login)
 			signIn := testAppleSignIn(provider, login)

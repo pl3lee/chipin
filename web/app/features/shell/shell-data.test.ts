@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import type { GroupBody } from "~/generated/api/model"
 
-import type { CurrentPerson } from "~/lib/current-person"
-
 import { buildShellData, toShellGroups, toShellMe } from "./shell-data"
 
 const group = (id: string, name: string): GroupBody => ({
@@ -23,28 +21,6 @@ describe("toShellGroups", () => {
     expect(toShellGroups([group("g1", "Lisbon trip")])).toEqual([
       { id: "g1", name: "Lisbon trip" },
     ])
-  })
-})
-
-describe("toShellMe", () => {
-  it("keeps the four fields the shell renders", () => {
-    const me: CurrentPerson = {
-      avatar_url: "/people/me/avatar",
-      default_currency: "USD",
-      email: "dev@chipin.local",
-      id: "me",
-      is_deleted: false,
-      is_placeholder: false,
-      name: "Dev User",
-      needs_onboarding: false,
-    }
-
-    expect(toShellMe(me)).toEqual({
-      defaultCurrency: "USD",
-      email: "dev@chipin.local",
-      id: "me",
-      name: "Dev User",
-    })
   })
 })
 

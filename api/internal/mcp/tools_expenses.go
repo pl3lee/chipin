@@ -67,7 +67,7 @@ type listExpensesArgs struct {
 	Person         string `json:"person,omitempty" jsonschema:"Only expenses that involve both you and this person, by id, exact name, email, or me."`
 	Query          string `json:"query,omitempty" jsonschema:"Match the description or notes, case-insensitive."`
 	Category       string `json:"category,omitempty" jsonschema:"Only this category, by id or label."`
-	Kind           string `json:"kind,omitempty" jsonschema:"expense or payment. Omit for both."`
+	Kind           string `json:"kind,omitempty" jsonschema:"expense, payment or conversion. Omit for both."`
 	DateFrom       string `json:"date_from,omitempty" jsonschema:"The earliest date, YYYY-MM-DD."`
 	DateTo         string `json:"date_to,omitempty" jsonschema:"The latest date, YYYY-MM-DD."`
 	IncludeDeleted bool   `json:"include_deleted,omitempty" jsonschema:"Include deleted expenses. Defaults to false."`
@@ -385,7 +385,6 @@ func (t *toolset) listQuery(ctx context.Context, c *call, in listExpensesArgs) (
 	if err != nil {
 		return domainexpense.ListQuery{}, listQueryError(err)
 	}
-	query.ActorUserID = c.actor.ID
 
 	return query, nil
 }

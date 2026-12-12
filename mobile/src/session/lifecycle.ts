@@ -57,46 +57,63 @@ const leaveCurrentServer = async (): Promise<void> => {
   }
 }
 
-let ending = false
+const tearDown = async (reason: SessionEndReason): Promise<void> => {
+  switch (reason) {
+    case "sign-out":
+      await leaveCurrentServer()
+      await clearToken()
+      markNeedsSignIn()
+      break
+    case "server-change":
+      await leaveCurrentServer()
+      await clearServer()
+      break
+    case "account-deleted":
+      // The deletion removed this phone's rows on the server as part of the
+      // account, and the token it left behind cannot ask for anything.
+      await forgetPushDevice()
+      await markAccountDeleted(DELETED_ACCOUNT_NOTICE)
+      break
+    case "expired":
+      // The token is already dead, so the server-side registration cannot be
+      // removed: only the local record of it goes.
+      await forgetPushDevice()
+      await clearToken()
+      markNeedsSignIn()
+      break
+    default: {
+      const unhandled: never = reason
+      throw new Error(`Unhandled session end reason: ${unhandled}`)
+    }
+  }
+  queryClient.clear()
+}
+
+let running: Promise<void> | null = null
 
 /**
  * Ends the session for the given reason: this phone's push registration, the
  * server logout the reason calls for, the stored token or server, the query
- * cache and the phase. A call that arrives while another is still ending is
- * dropped, so a 401 raised by the teardown's own requests cannot start it over.
+ * cache and the phase. An "expired" call that arrives while a teardown runs is
+ * dropped, so a 401 raised by the teardown's own requests cannot start it over,
+ * while any other reason waits for that teardown and then ends the session in
+ * its own phase.
  */
 export const endSession = async (reason: SessionEndReason): Promise<void> => {
-  if (ending) {
+  if (reason === "expired" && running !== null) {
     return
   }
-  ending = true
+  while (running !== null) {
+    // A teardown that failed must not stop the next one from running.
+    await running.catch(() => undefined)
+  }
+  const teardown = tearDown(reason)
+  running = teardown
   try {
-    switch (reason) {
-      case "sign-out":
-        await leaveCurrentServer()
-        await clearToken()
-        markNeedsSignIn()
-        break
-      case "server-change":
-        await leaveCurrentServer()
-        await clearServer()
-        break
-      case "account-deleted":
-        // The deletion removed this phone's rows on the server as part of the
-        // account, and the token it left behind cannot ask for anything.
-        await forgetPushDevice()
-        await markAccountDeleted(DELETED_ACCOUNT_NOTICE)
-        break
-      case "expired":
-        // The token is already dead, so the server-side registration cannot be
-        // removed: only the local record of it goes.
-        await forgetPushDevice()
-        await clearToken()
-        markNeedsSignIn()
-        break
-    }
-    queryClient.clear()
+    await teardown
   } finally {
-    ending = false
+    if (running === teardown) {
+      running = null
+    }
   }
 }

@@ -56,6 +56,55 @@ describe("updateCurrentPerson", () => {
     expect(revalidate).toHaveBeenCalledTimes(1)
   })
 
+  it("keeps the new currency when a me GET in flight answers late", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(Response.json(person("EUR")))
+    )
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(getGetV1MeQueryKey(), {
+      data: person("USD"),
+      headers: new Headers(),
+      status: 200,
+    })
+
+    let answerGet: () => void = () => {}
+    let getStarted: () => void = () => {}
+    const started = new Promise<void>((resolve) => {
+      getStarted = resolve
+    })
+    void queryClient
+      .query({
+        queryFn: () => {
+          getStarted()
+          return new Promise<getV1MeResponseSuccess>((resolve) => {
+            answerGet = () =>
+              resolve({
+                data: person("USD"),
+                headers: new Headers(),
+                status: 200,
+              })
+          })
+        },
+        queryKey: getGetV1MeQueryKey(),
+      })
+      .catch(() => {})
+
+    await started
+    await updateCurrentPerson(
+      { default_currency: "EUR" },
+      { queryClient, revalidate: async () => {} }
+    )
+    answerGet()
+    await vi.waitFor(() =>
+      expect(queryClient.getQueryState(getGetV1MeQueryKey())?.fetchStatus).toBe(
+        "idle"
+      )
+    )
+
+    expect(cachedMe(queryClient)?.default_currency).toBe("EUR")
+  })
+
   it("refreshes both readers only after the API accepted the update", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json(

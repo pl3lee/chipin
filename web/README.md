@@ -95,9 +95,12 @@ API's sentence.
 `MeResponseBody`, re-exported as `CurrentPerson`. The shell reads them on the server through
 `app/lib/current-person.server.ts` (`readCurrentPerson`, which forwards the session cookie and
 turns a 401 into "signed out") and projects them into its camelCase `ShellMe` view with
-`toShellMe`. Saving a name or default currency goes through `useUpdateCurrentPerson`, which sends
-`PATCH /v1/me` and then refreshes both readers: the React Query `me` query the expense editor
-takes its default currency from, and the router loaders that feed the shell and Settings.
+`toShellMe`. There is one path to write the person's name or default currency: `PATCH /v1/me`,
+sent by the browser through `useUpdateCurrentPerson` in `app/lib/current-person.ts` and by a
+server action through `writeCurrentPerson` in `app/lib/current-person.server.ts`. The browser one
+cancels any `me` GET already in flight, stores the saved person under the React Query `me` query
+the expense editor takes its default currency from, then revalidates the router loaders that feed
+the shell and Settings.
 
 ## Analytics and crash reports
 

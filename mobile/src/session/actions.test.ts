@@ -10,6 +10,7 @@ const checkServer = vi.hoisted(() => vi.fn())
 const discoverServer = vi.hoisted(() => vi.fn())
 const removePushDevice = vi.hoisted(() => vi.fn())
 const requestLogout = vi.hoisted(() => vi.fn())
+const fetchLocalBypassToken = vi.hoisted(() => vi.fn())
 
 vi.mock("expo-secure-store", () => ({
   deleteItemAsync: async (key: string) => {
@@ -57,6 +58,7 @@ vi.mock("./pkce", () => ({
 vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
   discoverServer,
+  fetchLocalBypassToken,
   requestLogout,
 }))
 
@@ -92,6 +94,7 @@ beforeEach(() => {
   discoverServer.mockReset()
   removePushDevice.mockReset()
   requestLogout.mockReset()
+  fetchLocalBypassToken.mockReset()
   discoverServer.mockResolvedValue(discovery)
   requestLogout.mockResolvedValue(undefined)
 })
@@ -103,6 +106,40 @@ const startSession = async (
   const { createSessionActions } = await import("./actions")
   return createSessionActions()
 }
+
+const retried: Discovery = {
+  analytics: { host: "https://us.i.posthog.com", token: "phc_example" },
+  authProviders: ["google", "apple"],
+  service: "chipin",
+  signIn: "local-bypass",
+  signup: "invited",
+}
+
+describe("retry", () => {
+  it("stores the server it discovers before it begins the local session", async () => {
+    const { store } = await loadActions()
+    await store.adoptServer(currentOrigin, discovery, null)
+    const { createSessionActions } = await import("./actions")
+    const session = createSessionActions()
+    discoverServer.mockResolvedValue(retried)
+    fetchLocalBypassToken.mockResolvedValue("local-token")
+
+    await session.retry()
+
+    expect(store.getSession().token).toBe("local-token")
+    expect(store.getSession().phase).toBe("ready")
+    expect(store.getSession().authProviders).toEqual(["google", "apple"])
+    expect(store.getSession().signIn).toBe("local-bypass")
+    expect(store.getSession().signup).toBe("invited")
+    expect(store.getSession().analytics).toEqual(retried.analytics)
+    expect(JSON.parse(secure.get("chipin.authProviders") ?? "null")).toEqual([
+      "google",
+      "apple",
+    ])
+    expect(secure.get("chipin.signInMode")).toBe("local-bypass")
+    expect(secure.get("chipin.signupMode")).toBe("invited")
+  })
+})
 
 describe("connectForInvite", () => {
   it("changes nothing when the target server fails its check", async () => {

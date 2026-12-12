@@ -34,13 +34,6 @@ var (
 	signInMethodUser     = domainuser.User{ID: signInMethodUserID, Name: "Alex", Email: "alex@example.com"}
 )
 
-// appleOffered is a gateway whose Configured() follows the test's intent: these
-// tests say "this server offers Apple" by setting AppleKeyID. What decides the
-// list in a real server is covered where the server builds its gateway.
-type appleOffered bool
-
-func (o appleOffered) Configured() bool { return bool(o) }
-
 type signInMethodHandler struct {
 	authService   *sharedapi.AuthServiceMock
 	appleSignIn   *appleSignInProtocolMock
@@ -61,6 +54,9 @@ func newSignInMethodHandler(t *testing.T, cfg config.Config) (http.Handler, sign
 		googleSignIn:  newGoogleSignInProtocolMock(t),
 		signInMethods: NewSignInMethodServiceMock(t),
 	}
+	// These tests say "this server offers Apple" by setting AppleKeyID; what
+	// decides the list in a real server is covered where it builds its gateway.
+	parts.appleSignIn.EXPECT().Configured().Return(cfg.AppleKeyID != "").Maybe()
 	parts.authService.EXPECT().
 		Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "session-token"}).
 		Return(authservice.AuthenticateOutput{Session: signInMethodSession, User: signInMethodUser}, nil).
@@ -77,7 +73,6 @@ func newSignInMethodHandler(t *testing.T, cfg config.Config) (http.Handler, sign
 	router := chi.NewRouter()
 	api := humachi.New(router, huma.DefaultConfig("ChipIn API", "0.1.0"))
 	registerRoutes(api, Handler{
-		appleProvider: appleOffered(cfg.AppleKeyID != ""),
 		appleSignIn:   parts.appleSignIn,
 		authService:   parts.authService,
 		config:        cfg,

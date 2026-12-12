@@ -8,7 +8,6 @@ import (
 	"net/url"
 
 	"github.com/danielgtaylor/huma/v2"
-	serverapi "github.com/pl3lee/chipin/api/internal/api/server"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
@@ -19,7 +18,6 @@ import (
 )
 
 type Handler struct {
-	appleProvider serverapi.AppleSignIn
 	appleSignIn   appleSignInProtocol
 	authService   sharedapi.AuthService
 	config        config.Config
@@ -163,7 +161,6 @@ func registerRoutes(api huma.API, h Handler) {
 
 func newHandler(cfg config.Config, apple AppleIdentityProvider, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) Handler {
 	return Handler{
-		appleProvider: apple,
 		appleSignIn:   newAppleSignIn(apple, cfg, authService, signInMethods),
 		authService:   authService,
 		config:        cfg,

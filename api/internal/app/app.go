@@ -69,8 +69,7 @@ type FXGateway interface {
 type Options struct {
 	// Analytics receives product events and unexpected server errors.
 	Analytics domainanalytics.Recorder
-	// FX supplies the exchange rates. A nil gateway is what the services get
-	// when a test does not care about conversion.
+	// FX supplies the exchange rates. Nil builds the gateway cfg names.
 	FX FXGateway
 }
 
@@ -135,8 +134,6 @@ func Build(
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activityRepository)
 	signInRepository := identityrepo.NewSignInRepository(queries, transactor)
 
-	// One Apple gateway serves the whole server: the sign-in flow, the token
-	// revocation on account deletion, and the provider list clients read.
 	appleGateway := applegateway.NewClient(applegateway.Config{
 		BaseURL:       cfg.AppleBaseURL,
 		BundleID:      cfg.AppleBundleID,

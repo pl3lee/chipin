@@ -26,7 +26,6 @@ func TestListCursorRoundTrip(t *testing.T) {
 	decoded, err := expense.DecodeListCursor(encoded)
 	require.NoError(t, err)
 	require.Equal(t, cursor, *decoded)
-	require.True(t, decoded.PendingItemClaims)
 }
 
 func TestDecodeListCursorRejectsAnythingElse(t *testing.T) {

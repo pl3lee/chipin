@@ -1,11 +1,23 @@
+import type { UpdateMeRequestBody } from "~/generated/api/model"
 import { fetchApi } from "~/lib/api.server"
 import type { CurrentPerson } from "~/lib/current-person"
 import { env } from "~/lib/env.server"
 import { clearSession, getSessionToken } from "~/lib/session.server"
 
+const JSON_HEADERS = {
+  Accept: "application/json",
+  "Content-Type": "application/json",
+}
+
 export type CurrentPersonLookup = {
   headers: Headers
   person: CurrentPerson | null
+}
+
+export type CurrentPersonWrite = {
+  ok: boolean
+  response: Response
+  sessionCookie: string | undefined
 }
 
 /** The signed-in person, read from the API with this request's session. */
@@ -46,4 +58,19 @@ export const readCurrentPerson = async (
   }
 
   return { headers, person: (await response.json()) as CurrentPerson }
+}
+
+/** Saves the person through PATCH /v1/me with this request's session. */
+export const writeCurrentPerson = async (
+  request: Request,
+  update: UpdateMeRequestBody
+): Promise<CurrentPersonWrite> => {
+  const { response, sessionCookie } = await fetchApi(request, {
+    body: JSON.stringify(update),
+    headers: JSON_HEADERS,
+    method: "PATCH",
+    pathname: "/v1/me",
+  })
+
+  return { ok: response.ok, response, sessionCookie }
 }
