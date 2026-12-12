@@ -539,6 +539,15 @@ export const expenseEditorReducer = <R>(
     case "load":
       return action.state
     case "setGroup": {
+      const peopleIds = action.members.map((member) => member.id)
+      if (state.splitMethod === "itemized") {
+        return markDirty(
+          reconcile(
+            { ...state, activePanel: "split", groupId: action.groupId },
+            peopleIds
+          )
+        )
+      }
       const { method, weights } = groupDefaultSplit(action.members)
       const next = reconcile(
         {
@@ -547,7 +556,7 @@ export const expenseEditorReducer = <R>(
           groupId: action.groupId,
           splitMethod: method,
         },
-        action.members.map((member) => member.id)
+        peopleIds
       )
       const cleared = {
         ...next,

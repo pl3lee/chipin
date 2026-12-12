@@ -611,6 +611,56 @@ describe("participants", () => {
     expect(second.participants.map((p) => p.value)).toEqual(["", ""])
   })
 
+  it("keeps itemized prices, tax, and eligible assignments when changing groups", () => {
+    const state = {
+      ...stateFor(),
+      currency: "CAD",
+      expenseId: "expense-1",
+      extras: "2.50",
+      items: [
+        {
+          amount: "20.00",
+          id: "i-1",
+          key: "i-1",
+          name: "Pasta",
+          personIds: [me.id, sam.id],
+        },
+      ],
+      mode: "edit" as const,
+      splitMethod: "itemized" as const,
+    }
+    const removed = expenseEditorReducer(state, {
+      type: "setGroup",
+      groupId: null,
+      members: [
+        { id: me.id, weight: null },
+        { id: sam.id, weight: null },
+      ],
+    })
+    expect(removed.splitMethod).toBe("itemized")
+    expect(removed.items).toEqual(state.items)
+    expect(removed.extras).toBe("2.50")
+
+    const moved = expenseEditorReducer(removed, {
+      type: "setGroup",
+      currency: "JPY",
+      groupId: "other-group",
+      members: [
+        { id: me.id, weight: 1 },
+        { id: alex.id, weight: 2 },
+      ],
+    })
+    expect(moved.currency).toBe("CAD")
+    expect(moved.activePanel).toBe("split")
+    expect(buildExpenseInput(moved).split).toMatchObject({
+      method: "itemized",
+      extras_minor: 250,
+      items: [
+        { id: "i-1", name: "Pasta", amount_minor: 2000, person_ids: [me.id] },
+      ],
+    })
+  })
+
   it("gives a person added to a shares split one share", () => {
     const shares = expenseEditorReducer(stateFor(), {
       method: "shares",

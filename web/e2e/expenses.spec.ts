@@ -319,6 +319,8 @@ test.describe("expenses", () => {
   test("duplicates an expense", async ({ page }) => {
     await openApp(page, await groupPath("Maple Street"))
     const detail = await openExpenseDetail(page, "Household supplies")
+    const originalId = new URL(page.url()).searchParams.get("expense")
+    expect(originalId).toBeTruthy()
     await detail.getByRole("button", { name: "Duplicate" }).click()
 
     const dialog = page.getByRole("dialog", { name: "Duplicate expense" })
@@ -328,6 +330,12 @@ test.describe("expenses", () => {
     )
     await saveExpense(page, "Expense added", "Duplicate expense")
 
+    await expect(page).toHaveURL((url) => {
+      const copyId = url.searchParams.get("expense")
+      return copyId !== null && copyId !== originalId
+    })
+    await expect(detail).toBeVisible()
+    await detail.getByRole("button", { name: "Close", exact: true }).click()
     await expect(
       page.getByRole("link", { name: /Household supplies/ })
     ).toHaveCount(2)

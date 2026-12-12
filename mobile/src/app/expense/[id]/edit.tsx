@@ -2,7 +2,6 @@ import { stateFromExpense } from "@chipin/core/expense-editor"
 import { expensePeople } from "@chipin/core/person"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
 import { useMemo } from "react"
-import { ErrorNotice } from "@/components/error-notice"
 import { toEditorCategories } from "@/components/expense-editor/category-picker"
 import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-form"
 import { ExpenseEditorSkeleton } from "@/components/expense-editor/expense-editor-skeleton"
@@ -74,10 +73,16 @@ export default function EditExpenseScreen() {
           onClose={() => router.back()}
           seedPeople={expense ? expensePeople(expense) : []}
         />
-      ) : error ? (
-        <ErrorNotice message={describeError(error)} onRetry={retry} />
       ) : (
-        <ExpenseEditorSkeleton mode="edit" onCancel={() => router.back()} />
+        <ExpenseEditorSkeleton
+          error={
+            error
+              ? { message: describeError(error), onRetry: retry }
+              : undefined
+          }
+          mode="edit"
+          onCancel={() => router.back()}
+        />
       )}
     </>
   )

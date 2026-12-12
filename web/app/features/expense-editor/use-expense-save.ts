@@ -25,7 +25,7 @@ export type UseExpenseSaveOptions = {
   dispatch: Dispatch<ExpenseEditorAction<File>>
   meId: string
   onAddAnother: () => void
-  onClose: () => void
+  onSaved: (expenseId: string) => void
   state: ExpenseEditorState<File>
   today: string
   members?: readonly { id: string; weight: number | null }[]
@@ -41,7 +41,7 @@ export function useExpenseSave({
   dispatch,
   meId,
   onAddAnother,
-  onClose,
+  onSaved,
   state,
   today,
   members,
@@ -51,17 +51,21 @@ export function useExpenseSave({
   const updateExpense = usePutV1ExpensesByExpenseId()
   const uploadReceipt = usePutV1ExpensesByExpenseIdReceipt()
   const deleteReceipt = useDeleteV1ExpensesByExpenseIdReceipt()
-  const [saveError, setSaveError] = useState<FieldError | null>(null)
+  const [failedSave, setFailedSave] = useState<{
+    draft: typeof state
+    error: FieldError
+  } | null>(null)
+  const saveError = failedSave?.draft === state ? failedSave.error : null
   const [saving, setSaving] = useState(false)
 
   const save = async (mode: SaveMode) => {
     const localError = validateExpenseEditor(state)
     if (localError) {
-      setSaveError(localError)
+      setFailedSave({ draft: state, error: localError })
       return
     }
 
-    setSaveError(null)
+    setFailedSave(null)
     setSaving(true)
     const data = buildExpenseInput(state)
     try {
@@ -111,13 +115,12 @@ export function useExpenseSave({
           type: "load",
           state: nextExpenseState(state, { date: today, meId, members }),
         })
-        setSaveError(null)
         onAddAnother()
       } else {
-        onClose()
+        onSaved(saved.id)
       }
     } catch (error) {
-      setSaveError(errorField(error))
+      setFailedSave({ draft: state, error: errorField(error) })
     } finally {
       setSaving(false)
     }

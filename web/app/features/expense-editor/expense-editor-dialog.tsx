@@ -31,6 +31,7 @@ import { rateHintTarget } from "@chipin/core/rate-hint"
 import { useQueryClient } from "@tanstack/react-query"
 import { ChevronDown } from "lucide-react"
 import { useEffect, useMemo, useReducer, useRef, useState } from "react"
+import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { Button } from "~/components/ui/button"
 import {
@@ -107,6 +108,7 @@ export function ExpenseEditorDialog({
     query: { enabled: open && targetId !== "" },
   })
   const [today] = useState(() => todayISO())
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const meBody = successData(meQuery.data?.data)
   const me = meBody ? toEditorPerson(meBody) : null
@@ -152,6 +154,14 @@ export function ExpenseEditorDialog({
   const categories = newCategoryList(
     successData(categoriesQuery.data?.data)?.categories ?? null
   )
+  const onSaved = (expenseId: string) => {
+    onClose()
+    if (options.duplicateOfId) {
+      const next = new URLSearchParams(searchParams)
+      next.set("expense", expenseId)
+      setSearchParams(next, { preventScrollReset: true, replace: true })
+    }
+  }
 
   return (
     <Dialog onOpenChange={(next) => !next && onClose()} open={open}>
@@ -173,7 +183,7 @@ export function ExpenseEditorDialog({
             categories={categories}
             initialState={seedState}
             me={me}
-            onClose={onClose}
+            onSaved={onSaved}
             seedPeople={expense ? expensePeople(expense) : []}
           />
         ) : (
@@ -200,7 +210,7 @@ type ExpenseEditorFormProps = {
   categories: readonly EditorCategory[]
   initialState: ExpenseEditorState<File>
   me: EditorPerson
-  onClose: () => void
+  onSaved: (expenseId: string) => void
   seedPeople: EditorPerson[]
 }
 
@@ -208,7 +218,7 @@ function ExpenseEditorForm({
   categories,
   initialState,
   me,
-  onClose,
+  onSaved,
   seedPeople,
 }: ExpenseEditorFormProps) {
   const queryClient = useQueryClient()
@@ -415,7 +425,7 @@ function ExpenseEditorForm({
       setPreviewShares(null)
       setWithQuery("")
     },
-    onClose,
+    onSaved,
     state,
     today,
     members: activeGroup ? liveMembers(activeGroup.members) : undefined,

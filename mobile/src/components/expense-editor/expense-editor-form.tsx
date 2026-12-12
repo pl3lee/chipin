@@ -110,12 +110,14 @@ export function ExpenseEditorForm({
   initialState,
   me,
   onClose,
+  onSaved,
   seedPeople = [],
 }: {
   categories: readonly EditorCategory[]
   initialState: ExpenseEditorState<EditorReceipt>
   me: EditorPerson
   onClose: () => void
+  onSaved?: (expenseId: string) => void
   seedPeople?: EditorPerson[]
 }) {
   const { colors, fonts } = useTheme()
@@ -128,7 +130,11 @@ export function ExpenseEditorForm({
   const [withQuery, setWithQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
-  const [saveError, setSaveError] = useState<FieldError | null>(null)
+  const [failedSave, setFailedSave] = useState<{
+    draft: typeof state
+    error: FieldError
+  } | null>(null)
+  const saveError = failedSave?.draft === state ? failedSave.error : null
   const [saving, setSaving] = useState(false)
   const [footerHeight, setFooterHeight] = useState(0)
   const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
@@ -346,11 +352,11 @@ export function ExpenseEditorForm({
   const save = async (mode: "close" | "another") => {
     const localError = validateExpenseEditor(state)
     if (localError) {
-      setSaveError(localError)
+      setFailedSave({ draft: state, error: localError })
       return
     }
 
-    setSaveError(null)
+    setFailedSave(null)
     setSaving(true)
     try {
       const data = buildExpenseInput(state)
@@ -398,15 +404,16 @@ export function ExpenseEditorForm({
             members: activeGroup ? liveMembers(activeGroup.members) : undefined,
           }),
         })
-        setSaveError(null)
         setMoreOpen(false)
         setPreviewShares(null)
         setWithQuery("")
+      } else if (onSaved) {
+        onSaved(saved.id)
       } else {
         onClose()
       }
     } catch (error) {
-      setSaveError(errorField(error))
+      setFailedSave({ draft: state, error: errorField(error) })
     } finally {
       setSaving(false)
     }
@@ -435,6 +442,9 @@ export function ExpenseEditorForm({
             }
             title={editorTitle(state.mode)}
           />
+          {saveError?.field === "general" ? (
+            <ErrorNotice message={saveError.message} />
+          ) : null}
         </View>
 
         <View style={{ flex: 1 }}>
@@ -705,10 +715,6 @@ export function ExpenseEditorForm({
                   removeReceipt={state.removeReceipt}
                 />
               </View>
-            ) : null}
-
-            {saveError?.field === "general" ? (
-              <ErrorNotice message={saveError.message} />
             ) : null}
           </ScrollView>
 

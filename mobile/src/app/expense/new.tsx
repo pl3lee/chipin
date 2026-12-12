@@ -7,7 +7,6 @@ import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { useQueryClient } from "@tanstack/react-query"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
-import { ErrorNotice } from "@/components/error-notice"
 import { toEditorCategories } from "@/components/expense-editor/category-picker"
 import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-form"
 import { ExpenseEditorSkeleton } from "@/components/expense-editor/expense-editor-skeleton"
@@ -70,6 +69,7 @@ export default function NewExpenseScreen() {
     !duplicateQuery.isLoading &&
     duplicateQuery.error === null &&
     !duplicate
+  const mode = duplicateOfId === null ? "create" : "duplicate"
 
   const seedState = useMemo(() => {
     const body = successData(meQuery.data?.data)
@@ -84,7 +84,12 @@ export default function NewExpenseScreen() {
         ),
         groupsQuery.isFetching
       )
-    if (!sourcesReady || !body || groupsQuery.isLoading) {
+    if (
+      !sourcesReady ||
+      !body ||
+      groupsQuery.isLoading ||
+      (duplicateOfId !== null && !duplicate)
+    ) {
       return null
     }
     const groups = successData(groupsQuery.data?.data)?.groups ?? []
@@ -92,7 +97,7 @@ export default function NewExpenseScreen() {
       date: today,
       defaultCurrency: body.default_currency ?? DEFAULT_CURRENCY,
       duplicateOfId: duplicateOfId ?? undefined,
-      expense: successData(duplicateQuery.data?.data) ?? null,
+      expense: duplicate,
       groupId: groupId ?? undefined,
       groups: groups.map((group) => ({
         currency: group.default_currency,
@@ -108,7 +113,7 @@ export default function NewExpenseScreen() {
     })
   }, [
     duplicateOfId,
-    duplicateQuery.data,
+    duplicate,
     friendId,
     groupId,
     groupsQuery.data,
@@ -160,17 +165,26 @@ export default function NewExpenseScreen() {
           initialState={readyState}
           me={me}
           onClose={() => router.back()}
-        />
-      ) : error ? (
-        <ErrorNotice message={describeError(error)} onRetry={retry} />
-      ) : duplicateMissing ? (
-        <ErrorNotice
-          message="That expense is not available any more."
-          onRetry={retry}
+          onSaved={
+            duplicateOfId === null
+              ? undefined
+              : (id) =>
+                  router.replace({ pathname: "/expense/[id]", params: { id } })
+          }
         />
       ) : (
         <ExpenseEditorSkeleton
-          mode={duplicateOfId === null ? "create" : "duplicate"}
+          error={
+            error || duplicateMissing
+              ? {
+                  message: error
+                    ? describeError(error)
+                    : "That expense is not available any more.",
+                  onRetry: retry,
+                }
+              : undefined
+          }
+          mode={mode}
           onCancel={() => router.back()}
         />
       )}

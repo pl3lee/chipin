@@ -320,10 +320,13 @@ common case and nothing else until asked.
 6. **Itemized panel**: enter names and prices for a non-repeating group expense. New lines are
    automatically unclaimed, and the saved expense shows **Unclaimed** until someone claims the
    line. Direct and repeating expenses still require an assignee on each line. Editing opens the
-   panel automatically and retains each existing line's `id` and claims.
+   panel automatically and retains each existing line's `id` and claims. Changing or removing
+   the group keeps the itemized split, prices, currency, and tax or tip. The split panel opens so
+   the editor can review assignments after people outside the new selection are removed.
 7. Footer: **Save** (primary) and a text button "Save & add another" — "Save & new" on mobile, so
    it stays on one line at the largest text size. No shortcut hint text in
-   the footer (the shortcut still works; it's listed in the `?` dialog).
+   the footer (the shortcut still works; it's listed in the `?` dialog). Saving a duplicate opens
+   the new expense. Loading and error states can be cancelled.
 
 ### Settle up (dialog)
 
