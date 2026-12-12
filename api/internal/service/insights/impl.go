@@ -3,7 +3,6 @@ package insights
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -13,7 +12,6 @@ import (
 	domainbalance "github.com/pl3lee/chipin/api/internal/domain/balance"
 	"github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
-	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	"github.com/pl3lee/chipin/api/internal/domain/split"
@@ -393,7 +391,7 @@ func (c *insightConverter) convert(ctx context.Context, amount int64, currency m
 	}
 	converted, err := c.cache.Convert(ctx, amount, currency, c.target)
 	if err != nil {
-		if errors.Is(err, domainfx.ErrRatesUnavailable) || errors.Is(err, domainfx.ErrRateNotFound) {
+		if rates.LeftOut(err) {
 			c.leftOut[currency] = struct{}{}
 			return 0, false, nil
 		}

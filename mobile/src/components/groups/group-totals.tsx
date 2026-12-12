@@ -3,7 +3,6 @@ import { useMemo, useState } from "react"
 import { View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
-import { ErrorNotice } from "@/components/error-notice"
 import { Money } from "@/components/money"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
@@ -14,7 +13,6 @@ import {
   useGetV1Insights,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { describeError } from "@/lib/errors"
 import { percentOf } from "@/lib/group-debts"
 import {
   rangeFilters,
@@ -109,7 +107,6 @@ export function GroupTotals({
       }))
     : []
   const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
-  const insightsFailed = insightsQuery.isError
 
   const isLoading = insightsQuery.isLoading || totalsQuery.isLoading
   const isEmpty = spent.length === 0 && categoryData.length === 0
@@ -125,22 +122,7 @@ export function GroupTotals({
 
       {isLoading ? <GroupTotalsSkeleton compact={compact} /> : null}
 
-      {!isLoading && insightsFailed ? (
-        compact ? (
-          <AppText tone="muted" variant="small">
-            Your share is unavailable right now.
-          </AppText>
-        ) : (
-          <ErrorNotice
-            message={describeError(insightsQuery.error)}
-            onRetry={() => {
-              void insightsQuery.refetch()
-            }}
-          />
-        )
-      ) : null}
-
-      {!isLoading && !insightsFailed && isEmpty ? (
+      {!isLoading && isEmpty ? (
         <AppText tone="muted" variant="small">
           No spending in this range.
         </AppText>

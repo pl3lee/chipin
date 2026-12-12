@@ -252,10 +252,12 @@ export default function SignInMethodsScreen() {
 
       {message ? <AppText variant="small">{message}</AppText> : null}
 
-      <AppText tone="muted" variant="small">
-        Every way you can sign in to this ChipIn account. Connect another one
-        the server offers, or disconnect the ones you no longer use.
-      </AppText>
+      {unavailable ? null : (
+        <AppText tone="muted" variant="small">
+          Every way you can sign in to this ChipIn account. Connect another one
+          the server offers, or disconnect the ones you no longer use.
+        </AppText>
+      )}
 
       {methodsQuery.isLoading ? (
         <SettingsGroup>
@@ -276,7 +278,7 @@ export default function SignInMethodsScreen() {
 
       {unavailable ? (
         <AppText tone="muted" variant="small">
-          This account has no sign-in methods to manage.
+          Sign-in methods are not available for this account.
         </AppText>
       ) : null}
 

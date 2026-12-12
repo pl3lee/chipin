@@ -223,7 +223,7 @@ describe("leftOutCurrenciesNote", () => {
 
   it("lists the currencies left out", () => {
     expect(leftOutCurrenciesNote(["JPY", "XYZ"])).toBe(
-      "Leaves out amounts in JPY, XYZ: no exchange rate right now."
+      "Leaves out amounts in JPY, XYZ: no exchange rate."
     )
   })
 })

@@ -249,7 +249,11 @@ func TestGetInsightsLeavesOutUnconvertibleCurrencies(t *testing.T) {
 			}
 			repository.EXPECT().ListEntriesForPerson(mock.Anything, meID).Return(entries, nil)
 			gateway.EXPECT().GetRates(mock.Anything, test.failingCurrency).Return(domainfx.Rates{}, test.gatewayErr)
-			repository.EXPECT().ListExpenseRecords(mock.Anything, mock.Anything).Return(test.want.TopExpenses, nil)
+			topIDs := make([]uuid.UUID, 0, len(test.want.TopExpenses))
+			for _, expense := range test.want.TopExpenses {
+				topIDs = append(topIDs, expense.ID)
+			}
+			repository.EXPECT().ListExpenseRecords(mock.Anything, topIDs).Return(test.want.TopExpenses, nil)
 
 			months := emptyMonths()
 			months[10] = MonthAmount{Month: "2026-10", MyShareMinor: test.octShare}

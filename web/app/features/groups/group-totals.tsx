@@ -1,6 +1,6 @@
 import { minorExponent } from "@chipin/core/money"
 import { leftOutCurrenciesNote } from "@chipin/core/rate-hint"
-import { ChartPie, RefreshCw } from "lucide-react"
+import { ChartPie } from "lucide-react"
 import { useMemo, useState } from "react"
 import type { TooltipContentProps } from "recharts"
 import {
@@ -205,23 +205,6 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
 
       {isLoading ? (
         <TotalsSkeleton />
-      ) : insightsQuery.isError ? (
-        <EmptyState
-          action={
-            <Button
-              onClick={() => {
-                void insightsQuery.refetch()
-              }}
-              variant="outline"
-            >
-              <RefreshCw />
-              Try again
-            </Button>
-          }
-          description="We could not load your share. Check the connection and try again."
-          icon={ChartPie}
-          title="Your share did not load"
-        />
       ) : !hasSpend && categoryData.length === 0 ? (
         <EmptyState
           action={

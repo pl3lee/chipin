@@ -108,5 +108,5 @@ export const leftOutCurrenciesNote = (
   codes: readonly string[] | null | undefined
 ): string | null =>
   codes && codes.length > 0
-    ? `Leaves out amounts in ${codes.join(", ")}: no exchange rate right now.`
+    ? `Leaves out amounts in ${codes.join(", ")}: no exchange rate.`
     : null

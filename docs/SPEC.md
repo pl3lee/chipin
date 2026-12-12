@@ -50,6 +50,7 @@ This file is the contract between the API, the web app and the MCP server. The s
 - A member can be removed from a group (or leave) only when their net balance in that group is
   zero in every currency. A friend can be removed only when the direct and group balances with
   them are zero; removing a friend removes only the explicit friendship, not shared groups.
+  A later shared expense, or restoring one, makes the two people friends again.
 - A group can be deleted only by a current member when every member's balance is zero.
 
 ## Deleted persons
@@ -566,7 +567,8 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   (author only). Deleting a comment removes its text from the activity feed, expense history,
   agent views and pending notifications.
 - `PUT /v1/expenses/{id}/receipt` multipart field `file` (image/jpeg, png, webp, heic, pdf;
-  max 10 MB), `GET /v1/expenses/{id}/receipt` streams it, `DELETE` removes it. Stored under
+  max 10 MB), `GET /v1/expenses/{id}/receipt` streams it, `DELETE` removes it. `receipt_url`
+  carries a version, so a replaced receipt gets a new URL; clients use it as given. Stored under
   `UPLOAD_DIR`.
 - `POST /v1/payments` `{ group_id?, from_person_id, to_person_id, currency, amount_minor, date,
   notes? }` → `Expense` (kind `payment`). `PUT /v1/payments/{id}` same body.
@@ -654,9 +656,9 @@ lines is read from its items. Rules:
   currencies converted, `approximate: true` when any were): `{ currency, approximate,
   left_out_currencies: [string], my_share_minor, paid_minor, by_category: [{ category,
   amount_minor }], by_month: [{ month: "2026-11", my_share_minor, paid_minor }],
-  top_expenses: [Expense] }`. Insights never fail because of FX: amounts in a currency that has
-  no rate, or all foreign amounts while rates are unavailable, are left out of every figure and
-  their codes are listed in `left_out_currencies` (empty when nothing was left out).
+  top_expenses: [Expense] }`. Amounts in a currency that has no rate, or all foreign amounts
+  while rates are unavailable, are left out of every figure instead of failing the read, and their
+  codes are listed in `left_out_currencies` (empty when nothing was left out).
 - `GET /v1/groups/{id}/totals?date_from&date_to` → `{ totals: [{ currency, spent_minor,
   members: [{ person, paid_minor, share_minor }] }] }` (payments excluded).
 - `GET /v1/fx/rates?base=USD` → `{ base, date, rates: { "EUR": "0.9213" } }`. Gateway uses
