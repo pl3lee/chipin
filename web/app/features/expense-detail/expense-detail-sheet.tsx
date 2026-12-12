@@ -1,6 +1,7 @@
 import { describeActivity } from "@chipin/core/activity"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
 import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
+import { type PaymentDetails, paymentDetails } from "@chipin/core/payment"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -171,6 +172,40 @@ export function ExpenseDetailSheet({
   )
 }
 
+function PaymentParties({
+  meId,
+  payment,
+}: {
+  meId: string
+  payment: PaymentDetails
+}) {
+  const parties = [
+    { label: "From", person: payment.sender },
+    { label: "To", person: payment.receiver },
+  ]
+
+  return (
+    <dl className="space-y-2 text-sm">
+      {parties.map(({ label, person }) => (
+        <div className="flex items-center gap-2" key={label}>
+          <dt className="min-w-10 text-muted-foreground">{label}</dt>
+          <dd className="flex min-w-0 items-center gap-2">
+            {person ? (
+              <PersonAvatar
+                id={person.id}
+                isPlaceholder={person.is_placeholder}
+                name={person.name}
+                size="sm"
+              />
+            ) : null}
+            {displayName(person, meId, "Unknown")}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 function ExpenseDetail({
   expense,
   meId,
@@ -206,7 +241,8 @@ function ExpenseDetail({
   const schedule = (
     successData(recurringQuery.data?.data)?.schedules ?? []
   ).find((candidate) => candidate.id === expense.recurring_schedule_id)
-  const isPayment = expense.kind === "payment"
+  const payment = paymentDetails(expense, meId)
+  const isPayment = payment !== null
   const deleted = expense.deleted_at !== null
 
   const effect =
@@ -297,7 +333,7 @@ function ExpenseDetail({
           <CategoryIcon category={expense.category} size="md" />
           <div className="min-w-0 flex-1">
             <SheetTitle className="truncate text-xl">
-              {expense.description}
+              {isPayment ? "Payment" : expense.description}
             </SheetTitle>
             <SheetDescription className="truncate">
               {formatDate(expense.date)}
@@ -306,13 +342,21 @@ function ExpenseDetail({
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-3">
+          {payment?.amountLabel ? (
+            <span className="pb-1 text-muted-foreground text-sm">
+              {payment.amountLabel}
+            </span>
+          ) : null}
           <Money
             amountMinor={expense.total_minor}
-            className="font-heading font-semibold text-3xl tracking-tight"
+            className={cn(
+              "font-heading font-semibold text-3xl tracking-tight",
+              isPayment && !deleted && "text-foreground"
+            )}
             currency={expense.currency}
-            tone={deleted ? "muted" : "auto"}
+            tone={deleted || isPayment ? "muted" : "auto"}
           />
-          {effect ? (
+          {!isPayment && effect ? (
             <span
               className={cn(
                 "flex items-baseline gap-1 pb-1 text-sm",
@@ -390,82 +434,90 @@ function ExpenseDetail({
                 : ""}
         </p>
 
-        <section className="space-y-2">
-          <h3 className="font-medium text-sm">Paid by</h3>
-          <div className="space-y-1.5">
-            {(expense.payers ?? []).map((payer) => (
-              <div
-                className="flex items-center gap-2 text-sm"
-                key={payer.person.id}
-              >
-                <PersonAvatar
-                  id={payer.person.id}
-                  isPlaceholder={payer.person.is_placeholder}
-                  name={payer.person.name}
-                  size="sm"
-                />
-                <span className="flex-1">{personName(payer.person)} paid</span>
-                <Money
-                  amountMinor={payer.paid_minor}
-                  className="text-foreground"
-                  currency={expense.currency}
-                />
+        {payment ? (
+          <PaymentParties meId={meId} payment={payment} />
+        ) : (
+          <>
+            <section className="space-y-2">
+              <h3 className="font-medium text-sm">Paid by</h3>
+              <div className="space-y-1.5">
+                {(expense.payers ?? []).map((payer) => (
+                  <div
+                    className="flex items-center gap-2 text-sm"
+                    key={payer.person.id}
+                  >
+                    <PersonAvatar
+                      id={payer.person.id}
+                      isPlaceholder={payer.person.is_placeholder}
+                      name={payer.person.name}
+                      size="sm"
+                    />
+                    <span className="flex-1">
+                      {personName(payer.person)} paid
+                    </span>
+                    <Money
+                      amountMinor={payer.paid_minor}
+                      className="text-foreground"
+                      currency={expense.currency}
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
+            </section>
 
-        {isClaimChecklist(expense) ? (
-          <ClaimLines expense={expense} meId={meId} readOnly={deleted} />
-        ) : null}
+            {isClaimChecklist(expense) ? (
+              <ClaimLines expense={expense} meId={meId} readOnly={deleted} />
+            ) : null}
 
-        <section className="space-y-2">
-          <h3 className="font-medium text-sm">
-            Split
-            <span className="ml-1.5 font-normal text-muted-foreground">
-              {SPLIT_METHOD_SENTENCE[
-                expense.split_method as keyof typeof SPLIT_METHOD_SENTENCE
-              ] ?? expense.split_method}
-            </span>
-          </h3>
-          <div className="space-y-1.5">
-            {(expense.shares ?? []).map((share) => (
-              <div
-                className="flex items-center gap-2 text-sm"
-                key={share.person.id}
-              >
-                <PersonAvatar
-                  id={share.person.id}
-                  isPlaceholder={share.person.is_placeholder}
-                  name={share.person.name}
-                  size="sm"
-                />
-                <span className="flex-1">{personName(share.person)}</span>
-                {expense.split_method === "percent" && share.value ? (
-                  <span className="font-mono text-muted-foreground text-xs">
-                    {share.value}%
-                  </span>
-                ) : null}
-                {expense.split_method === "shares" && share.value ? (
-                  <span className="text-muted-foreground text-xs">
-                    {pluralize(Number(share.value), "share")}
-                  </span>
-                ) : null}
-                <Money
-                  amountMinor={share.owed_minor}
-                  className="font-medium text-foreground"
-                  currency={expense.currency}
-                />
+            <section className="space-y-2">
+              <h3 className="font-medium text-sm">
+                Split
+                <span className="ml-1.5 font-normal text-muted-foreground">
+                  {SPLIT_METHOD_SENTENCE[
+                    expense.split_method as keyof typeof SPLIT_METHOD_SENTENCE
+                  ] ?? expense.split_method}
+                </span>
+              </h3>
+              <div className="space-y-1.5">
+                {(expense.shares ?? []).map((share) => (
+                  <div
+                    className="flex items-center gap-2 text-sm"
+                    key={share.person.id}
+                  >
+                    <PersonAvatar
+                      id={share.person.id}
+                      isPlaceholder={share.person.is_placeholder}
+                      name={share.person.name}
+                      size="sm"
+                    />
+                    <span className="flex-1">{personName(share.person)}</span>
+                    {expense.split_method === "percent" && share.value ? (
+                      <span className="font-mono text-muted-foreground text-xs">
+                        {share.value}%
+                      </span>
+                    ) : null}
+                    {expense.split_method === "shares" && share.value ? (
+                      <span className="text-muted-foreground text-xs">
+                        {pluralize(Number(share.value), "share")}
+                      </span>
+                    ) : null}
+                    <Money
+                      amountMinor={share.owed_minor}
+                      className="font-medium text-foreground"
+                      currency={expense.currency}
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
+            </section>
 
-        {!isClaimChecklist(expense) &&
-        expense.split_method === "itemized" &&
-        (expense.items ?? []).length > 0 ? (
-          <ItemLines expense={expense} meId={meId} />
-        ) : null}
+            {!isClaimChecklist(expense) &&
+            expense.split_method === "itemized" &&
+            (expense.items ?? []).length > 0 ? (
+              <ItemLines expense={expense} meId={meId} />
+            ) : null}
+          </>
+        )}
 
         {expense.notes ? (
           <section className="space-y-1">

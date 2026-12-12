@@ -268,6 +268,10 @@ link), recurrence ("repeats monthly, next on Dec 20 · Stop"), comments thread w
 history timeline (from `/history`), actions Edit, Delete (with undo toast that calls restore),
 Duplicate.
 
+**Payment detail** (web and mobile). Show the amount once, led by "You paid" for the sender or
+"You received" for the recipient. List the sender under **From** and the recipient under **To**
+in place of the expense split. Other group members see the same two people and a neutral amount.
+
 **Claim lines** (itemized group expense). The lines section reads as a checklist, each row: the
 line name, its amount in mono, and the people on it as small avatars, or a muted "Unclaimed".
 A claim does not move the rows under a thumb: the checklist sits above the shares, each row
