@@ -1,3 +1,4 @@
+import { conversionPreviewNote } from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
@@ -148,6 +149,9 @@ export function ConvertDialog({
             </p>
           ) : previewBody ? (
             <>
+              <p className="text-muted-foreground text-sm">
+                {conversionPreviewNote}
+              </p>
               <ul className="divide-y divide-border/70">
                 {(previewBody.legs ?? []).map((leg) => (
                   <li
