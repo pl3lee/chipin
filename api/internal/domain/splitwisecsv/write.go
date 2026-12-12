@@ -8,7 +8,8 @@ import (
 )
 
 // Write renders rows as a Splitwise CSV export, so other apps can import them. It writes no
-// total line; quoting is left to encoding/csv.
+// total line; quoting is left to encoding/csv. Person column names must be non-empty and
+// unique under PersonColumnKey, or Write returns ErrInvalidHeader.
 func Write(w io.Writer, people []string, rows []Row) error {
 	if len(people) == 0 {
 		return fmt.Errorf("at least one person column is required: %w", ErrInvalidHeader)

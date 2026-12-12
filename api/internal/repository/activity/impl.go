@@ -3,8 +3,8 @@ package activity
 import (
 	"context"
 	"fmt"
-	"github.com/google/uuid"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"

@@ -801,7 +801,8 @@ app's APNs key.
 - `GET /v1/export/expenses.csv?group_id` → CSV with header
   `Date,Description,Category,Cost,Currency,<Person name>...` where each person column is that
   person's net effect (paid − owed) as a decimal. Same layout as the Splitwise export so it
-  imports elsewhere.
+  imports elsewhere. A person column whose name is already taken gets ' (2)', ' (3)' and so
+  on; a real name always keeps its own column, so the numbers can skip.
 - `POST /v1/groups/{id}/import/preview` multipart `file` (a Splitwise CSV export) →
   `{ people_columns: [string], row_count, payment_count, currencies: [string],
   suggested_mapping: [{ column, person_id | null }] }`. Rows with an empty date (the trailing

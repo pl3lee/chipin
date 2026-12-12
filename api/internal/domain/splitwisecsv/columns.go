@@ -5,11 +5,10 @@ import (
 	"strings"
 )
 
-// PersonColumnKey is the identity of a person column: the name trimmed, with
-// CRLF/CR line endings normalized to LF as the csv reader does.
+// PersonColumnKey is the identity of a person column: CRLF normalized to LF,
+// as encoding/csv does when it reads a quoted field, then trimmed.
 func PersonColumnKey(name string) string {
 	normalized := strings.ReplaceAll(name, "\r\n", "\n")
-	normalized = strings.ReplaceAll(normalized, "\r", "\n")
 
 	return strings.TrimSpace(normalized)
 }

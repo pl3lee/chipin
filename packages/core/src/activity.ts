@@ -148,13 +148,15 @@ const activitySegments = (
         activity
       )
     case "comment_added": {
-      const body = excerpt(activity.payload.comment_body ?? "")
+      const body = activity.payload.comment_body
+        ? `: \u201c${excerpt(activity.payload.comment_body)}\u201d`
+        : ""
       return withGroup(
         [
           actor,
           plain(" commented on "),
           strong(expenseName(activity)),
-          ...(body ? [plain(`: \u201c${body}\u201d`)] : []),
+          plain(body),
         ],
         activity
       )
