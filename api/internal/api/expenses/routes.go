@@ -116,6 +116,7 @@ type RestoreExpenseOutput struct {
 
 type PreviewExpenseInput struct {
 	Authorization string `header:"Authorization"`
+	ExpenseID     string `query:"expense_id"`
 	Body          expensetransport.Input
 }
 
@@ -373,19 +374,24 @@ func (h Handler) restoreExpense(ctx context.Context, input *RestoreExpenseInput)
 }
 
 func (h Handler) previewExpense(ctx context.Context, input *PreviewExpenseInput) (*PreviewExpenseOutput, error) {
-	if _, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization); err != nil {
+	authenticated, err := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
+	if err != nil {
 		return nil, err
+	}
+	expenseID, parseErr := queryUUID(input.ExpenseID, "expense_id")
+	if parseErr != nil {
+		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, parseErr.Error())
 	}
 	domainInput, parseErr := input.Body.ToDomain()
 	if parseErr != nil {
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, parseErr.Error())
 	}
-	preview, previewErr := h.expenseService.PreviewExpense(ctx, expenseservice.PreviewExpenseInput{Expense: domainInput})
+	preview, previewErr := h.expenseService.PreviewExpense(ctx, expenseservice.PreviewExpenseInput{Actor: authenticated.User, ExpenseID: expenseID, Expense: domainInput})
 	if previewErr != nil {
 		return nil, expenseError(ctx, previewErr)
 	}
-	body := PreviewExpenseResponseBody{Shares: make([]PreviewShareBody, 0, len(preview.Shares))}
-	for _, share := range preview.Shares {
+	body := PreviewExpenseResponseBody{Shares: make([]PreviewShareBody, 0, len(preview.Expense.Shares))}
+	for _, share := range preview.Expense.Shares {
 		body.Shares = append(body.Shares, PreviewShareBody{
 			PersonID:  share.Person.ID.String(),
 			OwedMinor: share.OwedMinor,

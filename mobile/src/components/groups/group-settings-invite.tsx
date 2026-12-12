@@ -8,7 +8,7 @@ import { SkeletonBlock } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import { usePostV1GroupsByGroupIdInviteRotate } from "@/generated/api/client"
 import type { GroupBody } from "@/generated/api/model"
-import { groupErrorMessage } from "@/lib/group-error"
+import { describeError } from "@/lib/errors"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -41,7 +41,7 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
     try {
       await Share.share({ message: group.invite_url })
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setMessage({ text: describeError(error), tone: "owe" })
     }
   }
 
@@ -55,7 +55,7 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
         tone: "muted",
       })
     } catch (error) {
-      setMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setMessage({ text: describeError(error), tone: "owe" })
     }
   }
 

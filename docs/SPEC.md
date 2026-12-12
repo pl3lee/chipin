@@ -529,8 +529,13 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
 - `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
 - `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (changing `repeat` updates or
   stops the schedule), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore`.
-- `POST /v1/expenses/preview` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the
-  validation error. No write. The web editor and MCP dry-run use it.
+- `POST /v1/expenses/preview?expense_id=<uuid>` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the
+  validation error. A preview runs the same checks as saving (including that every person exists,
+  is not a deleted person being newly added, and is a current member for a group expense), and
+  writes nothing. Without `expense_id` it previews a create; with `expense_id` the preview runs
+  the update rules for that expense, so an expense being edited may keep a deleted person who is
+  already on it and a payment or conversion leg is refused, exactly as `PUT` refuses them. The
+  web and mobile editors (with `expense_id` when editing) and the MCP dry-run use it.
 - `GET /v1/expenses/{id}/history` → `{ activities: [Activity] }`.
 - `GET|POST /v1/expenses/{id}/comments` `{ body }`, `DELETE /v1/expenses/{id}/comments/{comment_id}`
   (author only).

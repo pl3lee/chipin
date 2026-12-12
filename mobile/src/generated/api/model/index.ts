@@ -165,6 +165,7 @@ export * from './payerInput';
 export * from './paymentBody';
 export * from './person';
 export * from './personEmail';
+export * from './postV1ExpensesPreviewParams';
 export * from './postV1GroupsByGroupIdImportBody';
 export * from './postV1GroupsByGroupIdImportPreviewBody';
 export * from './previewExpenseResponseBody';

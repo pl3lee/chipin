@@ -34,6 +34,7 @@ import { evaluateAmountExpression } from "@/lib/amount-expression"
 import { successData } from "@/lib/api-response"
 import { guessCategory } from "@/lib/category-guess"
 import { todayISO } from "@/lib/date"
+import { describeError } from "@/lib/errors"
 import {
   buildExpenseInput,
   type EditorReceipt,
@@ -58,7 +59,7 @@ import { useTheme } from "@/theme/use-theme"
 import { AmountField } from "./amount-field"
 import { CategoryPicker, type EditorCategory } from "./category-picker"
 import { DateRow } from "./date-row"
-import { errorField, errorMessage } from "./editor-errors"
+import { errorField } from "./editor-errors"
 import { ExpenseEditorSkeleton } from "./expense-editor-skeleton"
 import { PaidByPanel } from "./paid-by-panel"
 import { ReceiptField } from "./receipt-field"
@@ -231,7 +232,10 @@ export function ExpenseEditorForm({
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const response = await postV1ExpensesPreview(buildExpenseInput(state))
+          const response = await postV1ExpensesPreview(
+            buildExpenseInput(state),
+            state.expenseId ? { expense_id: state.expenseId } : undefined
+          )
           const body = successData(response.data)
           if (body && !cancelled) {
             setPreviewShares(body.shares ?? [])
@@ -240,7 +244,7 @@ export function ExpenseEditorForm({
         } catch (error) {
           if (!cancelled) {
             setPreviewShares(null)
-            setPreviewError(errorMessage(error))
+            setPreviewError(describeError(error))
           }
         }
       })()
@@ -327,7 +331,7 @@ export function ExpenseEditorForm({
       setWithQuery("")
       void queryClient.invalidateQueries()
     } catch (error) {
-      Alert.alert("Could not add that person", errorMessage(error))
+      Alert.alert("Could not add that person", describeError(error))
     }
   }
 
@@ -376,7 +380,7 @@ export function ExpenseEditorForm({
         } catch (error) {
           receiptNote =
             "Expense saved, but the receipt didn't upload: " +
-            errorMessage(error)
+            describeError(error)
         }
       } else if (state.removeReceipt && state.expenseId) {
         try {
@@ -384,7 +388,7 @@ export function ExpenseEditorForm({
         } catch (error) {
           receiptNote =
             "Expense saved, but the receipt wasn't removed: " +
-            errorMessage(error)
+            describeError(error)
         }
       }
 

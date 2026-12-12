@@ -1,6 +1,6 @@
 import type { Expense, Input, ItemInput } from "~/generated/api/model"
 import { evaluateAmountExpression } from "~/lib/amount-expression"
-import { fromMinor, toMinor } from "~/lib/money"
+import { formatMoney, fromMinor, toMinor } from "~/lib/money"
 
 export const SPLIT_METHODS = [
   "equal",
@@ -265,6 +265,82 @@ export const stateFromExpense = (
     repeat: isRepeatOption(expense.repeat) ? expense.repeat : "none",
     splitMethod: method,
   }
+}
+
+export type EditorField =
+  | "amount"
+  | "category"
+  | "date"
+  | "description"
+  | "general"
+  | "payer"
+  | "split"
+  | "with"
+
+export type FieldError = {
+  field: EditorField
+  message: string
+}
+
+export type InitialStateSeed = {
+  date: string
+  defaultCurrency: string
+  duplicateOfId?: string
+  expense: Expense | null
+  expenseId?: string
+  groupId?: string
+  groups: readonly {
+    currency: string
+    id: string
+    members: readonly {
+      id: string
+      isDeleted: boolean
+      weight: number | null
+    }[]
+  }[]
+  meId: string
+  personIds?: readonly string[]
+}
+
+export const initialState = (
+  seed: InitialStateSeed
+): ExpenseEditorState | null => {
+  if (seed.expenseId || seed.duplicateOfId) {
+    if (!seed.expense) {
+      return null
+    }
+    return stateFromExpense(seed.expense, {
+      date: seed.date,
+      mode: seed.duplicateOfId ? "duplicate" : "edit",
+    })
+  }
+
+  const group = seed.groups.find((candidate) => candidate.id === seed.groupId)
+  const members = liveMembers(group?.members ?? [])
+  const created = createEditorState({
+    currency: group?.currency ?? seed.defaultCurrency,
+    date: seed.date,
+    groupId: seed.groupId,
+    meId: seed.meId,
+    personIds: group
+      ? members.map((member) => member.id)
+      : (seed.personIds ?? []),
+  })
+  if (!group) {
+    return created
+  }
+
+  const defaults = groupDefaultSplit(
+    members.map((member) => ({
+      personId: member.id,
+      weight: member.weight,
+    }))
+  )
+  return expenseEditorReducer(created, {
+    type: "setSplitMethod",
+    method: defaults.method,
+    weights: defaults.weights,
+  })
 }
 
 export type ExpenseEditorAction =
@@ -994,4 +1070,96 @@ export const payerIds = (state: ExpenseEditorState): string[] => {
   return state.payers
     .filter((payer) => parsePayerMinor(state, payer.amount) > 0)
     .map((payer) => payer.personId)
+}
+
+const descriptionError = (state: ExpenseEditorState): FieldError | null =>
+  state.description.trim() === ""
+    ? { field: "description", message: "Add a description." }
+    : null
+
+const peopleError = (state: ExpenseEditorState): FieldError | null =>
+  state.peopleIds.length === 0
+    ? { field: "with", message: "Add at least one person." }
+    : null
+
+const amountError = (
+  state: ExpenseEditorState,
+  total: number | null
+): FieldError | null => {
+  if (total !== null) {
+    return null
+  }
+  const result = evaluateAmountExpression(state.amount, state.currency)
+  return {
+    field: "amount",
+    message: result.ok ? "Enter an amount." : result.error.message,
+  }
+}
+
+const payerError = (
+  state: ExpenseEditorState,
+  total: number | null
+): FieldError | null => {
+  if (
+    total === null ||
+    !state.multiplePayers ||
+    payerRemainingMinor(state) === 0
+  ) {
+    return null
+  }
+  return {
+    field: "payer",
+    message: `Payers paid ${formatMoney(
+      paidMinor(state),
+      state.currency
+    )}, total is ${formatMoney(total, state.currency)}.`,
+  }
+}
+
+const itemizedEmptyError = (state: ExpenseEditorState): FieldError | null =>
+  state.splitMethod === "itemized" && state.items.length === 0
+    ? { field: "split", message: "Add at least one item." }
+    : null
+
+export const validateForSave = (
+  state: ExpenseEditorState,
+  total: number | null
+): FieldError | null => {
+  const unclaimed = unclaimedLinesError(state)
+  return (
+    descriptionError(state) ??
+    peopleError(state) ??
+    amountError(state, total) ??
+    payerError(state, total) ??
+    itemizedEmptyError(state) ??
+    (unclaimed === null ? null : { field: "split", message: unclaimed })
+  )
+}
+
+export const canPreview = (
+  state: ExpenseEditorState,
+  total: number | null
+): boolean =>
+  descriptionError(state) === null &&
+  peopleError(state) === null &&
+  amountError(state, total) === null &&
+  itemizedEmptyError(state) === null
+
+export const payerNames = (
+  state: ExpenseEditorState,
+  meId: string,
+  nameFor: (personId: string) => string
+): string[] => {
+  const name = (personId: string) =>
+    personId === meId ? "you" : nameFor(personId)
+  if (!state.multiplePayers) {
+    return [name(state.payers[0]?.personId ?? "")]
+  }
+  return state.peopleIds
+    .filter(
+      (personId) =>
+        (state.payers.find((payer) => payer.personId === personId)?.amount ??
+          "") !== ""
+    )
+    .map(name)
 }

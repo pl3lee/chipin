@@ -24,8 +24,7 @@ import {
 } from "@/generated/api/client"
 import type { Person } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
-import { describeError } from "@/lib/errors"
-import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
+import { describeError, isNotFoundError } from "@/lib/errors"
 import { inFirstRun, inviteReached } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
@@ -206,7 +205,7 @@ export default function JoinTokenScreen() {
         void askPushPermission()
       }
     } catch (joinError) {
-      setError(groupErrorMessage(joinError))
+      setError(describeError(joinError))
     } finally {
       setJoining(false)
     }

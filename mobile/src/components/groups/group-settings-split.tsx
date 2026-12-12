@@ -14,6 +14,7 @@ import {
 import { AppText, type TextTone } from "@/components/text"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import type { GroupBody } from "@/generated/api/model"
+import { describeError } from "@/lib/errors"
 import {
   formatPercent,
   isEqualSplit,
@@ -23,7 +24,6 @@ import {
   weightsDiffer,
   weightsFromMembers,
 } from "@/lib/group-default-split"
-import { groupErrorMessage } from "@/lib/group-error"
 import { displayName } from "@/lib/person"
 import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
@@ -102,7 +102,7 @@ export function GroupSettingsSplit({
       })
       void queryClient.invalidateQueries()
     } catch (error) {
-      setSimplifyMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setSimplifyMessage({ text: describeError(error), tone: "owe" })
     }
   }
 
@@ -134,7 +134,7 @@ export function GroupSettingsSplit({
         tone: "muted",
       })
     } catch (error) {
-      setWeightsMessage({ text: groupErrorMessage(error), tone: "owe" })
+      setWeightsMessage({ text: describeError(error), tone: "owe" })
     }
   }
 

@@ -81,7 +81,7 @@ func (t *toolset) addExpense(ctx context.Context, c *call, in addExpenseArgs) (*
 		return nil, ExpenseWriteResult{}, err
 	}
 	if in.DryRun {
-		return t.previewExpense(ctx, c, input, false)
+		return t.previewExpense(ctx, c, input, uuid.Nil, false)
 	}
 	created, err := t.services.Expenses.CreateExpense(ctx, expenseservice.CreateExpenseInput{
 		Actor:    c.actor,
@@ -105,7 +105,7 @@ func (t *toolset) updateExpense(ctx context.Context, c *call, in updateExpenseAr
 		return nil, ExpenseWriteResult{}, err
 	}
 	if in.DryRun {
-		return t.previewExpense(ctx, c, input, true)
+		return t.previewExpense(ctx, c, input, expenseID, true)
 	}
 	updated, err := t.services.Expenses.UpdateExpense(ctx, expenseservice.UpdateExpenseInput{
 		Actor:     c.actor,
@@ -120,36 +120,33 @@ func (t *toolset) updateExpense(ctx context.Context, c *call, in updateExpenseAr
 	return expenseWriteResult(updated, c, "Updated")
 }
 
-func (t *toolset) previewExpense(ctx context.Context, c *call, input domainexpense.Input, update bool) (*sdk.CallToolResult, ExpenseWriteResult, error) {
-	validated, err := input.Validated()
+func (t *toolset) previewExpense(ctx context.Context, c *call, input domainexpense.Input, expenseID uuid.UUID, update bool) (*sdk.CallToolResult, ExpenseWriteResult, error) {
+	preview, err := t.services.Expenses.PreviewExpense(ctx, expenseservice.PreviewExpenseInput{Actor: c.actor, ExpenseID: expenseID, Expense: input})
 	if err != nil {
 		return nil, ExpenseWriteResult{}, err
 	}
-	preview, err := t.services.Expenses.PreviewExpense(ctx, expenseservice.PreviewExpenseInput{Expense: validated})
-	if err != nil {
-		return nil, ExpenseWriteResult{}, err
-	}
-	shares := make([]ShareView, 0, len(preview.Shares))
-	for _, share := range preview.Shares {
+	expense := preview.Expense
+	shares := make([]ShareView, 0, len(expense.Shares))
+	for _, share := range expense.Shares {
 		person, ok := c.resolver.knownPerson(share.Person.ID)
 		if !ok {
 			person = share.Person
 		}
 		shares = append(shares, ShareView{
 			Person: newPersonView(person),
-			Owed:   decimalAmount(share.OwedMinor, validated.Currency),
+			Owed:   decimalAmount(share.OwedMinor, expense.Currency),
 			Value:  share.Value,
 		})
 	}
 	result := ExpenseWriteResult{
 		DryRun:   true,
 		Shares:   shares,
-		Total:    decimalAmount(validated.TotalMinor, validated.Currency),
-		Currency: validated.Currency.String(),
+		Total:    decimalAmount(expense.TotalMinor, expense.Currency),
+		Currency: expense.Currency.String(),
 	}
 	groupName := ""
-	if validated.GroupID != uuid.Nil {
-		if group, groupErr := c.resolver.group(ctx, validated.GroupID.String()); groupErr == nil {
+	if expense.GroupID != uuid.Nil {
+		if group, groupErr := c.resolver.group(ctx, expense.GroupID.String()); groupErr == nil {
 			groupName = group.Name
 		}
 	}
@@ -157,7 +154,7 @@ func (t *toolset) previewExpense(ctx context.Context, c *call, input domainexpen
 	if update {
 		verb = "Would update to"
 	}
-	text := fmt.Sprintf("%s %s: %s; %s. Nothing was saved.", verb, expensePhrase(validated.Description, validated.TotalMinor, validated.Currency, groupName), payerPhrase(validated.Payers, c.actor.ID), shareViewPhrase(shares, c.actor.ID))
+	text := fmt.Sprintf("%s %s: %s; %s. Nothing was saved.", verb, expensePhrase(expense.Description, expense.TotalMinor, expense.Currency, groupName), payerPhrase(expense.Payers, c.actor.ID), shareViewPhrase(shares, c.actor.ID))
 
 	return sentence(text), result, nil
 }

@@ -257,12 +257,21 @@ func TestAddExpenseDryRunComputesSharesWithoutSaving(t *testing.T) {
 	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
 		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
 	m.expenses.EXPECT().PreviewExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.PreviewExpenseInput) bool {
-		return input.Expense.Description == "Dinner" && input.Expense.TotalMinor == 8420
-	})).Return(expenseservice.PreviewExpenseOutput{Shares: []domainexpense.Share{
-		{Person: domainuser.User{ID: testActorID}, OwedMinor: 2806},
-		{Person: domainuser.User{ID: testSamID}, OwedMinor: 2807},
-		{Person: domainuser.User{ID: testGrandmaID}, OwedMinor: 2807},
-	}}, nil)
+		return input.Actor.ID == testActorID && input.ExpenseID == uuid.Nil && input.Expense.Description == "Dinner" && input.Expense.TotalMinor == 8420
+	})).Return(expenseservice.PreviewExpenseOutput{
+		Expense: domainexpense.Expense{
+			GroupID:     testGroupID,
+			Description: "Dinner",
+			Currency:    money.Currency("EUR"),
+			TotalMinor:  8420,
+			Payers:      []domainexpense.Payer{{Person: testActor(), PaidMinor: 8420}},
+			Shares: []domainexpense.Share{
+				{Person: domainuser.User{ID: testActorID}, OwedMinor: 2806},
+				{Person: domainuser.User{ID: testSamID}, OwedMinor: 2807},
+				{Person: domainuser.User{ID: testGrandmaID}, OwedMinor: 2807},
+			},
+		},
+	}, nil)
 
 	result, out, err := m.toolset().addExpense(m.ctx(), m.call(t), addExpenseArgs{
 		Description: "Dinner",

@@ -22,8 +22,7 @@ import {
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { shouldOfferConversion } from "@/lib/conversion"
-import { describeError } from "@/lib/errors"
-import { isNotFoundError } from "@/lib/group-error"
+import { describeError, isNotFoundError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 

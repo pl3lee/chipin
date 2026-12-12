@@ -10,7 +10,7 @@ import {
 import { useGetV1People } from "~/generated/api/client"
 import type { Person } from "~/generated/api/model"
 
-import { useDebouncedValue } from "./use-debounced-value"
+import { useDebouncedValue } from "~/hooks/use-debounced-value"
 
 export type PersonSearchProps = {
   disabled?: boolean

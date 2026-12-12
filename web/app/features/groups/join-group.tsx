@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardFooter } from "~/components/ui/card"
 import { Skeleton } from "~/components/ui/skeleton"
+import { errorMessage } from "~/features/shell/error-message"
 import {
   useGetV1Groups,
   useGetV1InvitesByToken,
@@ -20,7 +21,6 @@ import type { Person } from "~/generated/api/model"
 import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
 
-import { apiErrorDetail } from "./group-error"
 import { GroupKindIcon } from "./group-kind-icon"
 
 export type JoinGroupProps = {
@@ -63,7 +63,7 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
       toast.success(`You joined ${response.data.name}.`)
       navigate(`/app/groups/${response.data.id}`)
     } catch (joinError) {
-      setError(apiErrorDetail(joinError) ?? "Could not join this group.")
+      setError(errorMessage(joinError, "Could not join this group."))
     }
   }
 

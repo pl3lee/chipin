@@ -89,6 +89,7 @@ import type {
   NotificationPreferencesBody,
   PaymentBody,
   Person,
+  PostV1ExpensesPreviewParams,
   PostV1GroupsByGroupIdImportBody,
   PostV1GroupsByGroupIdImportPreviewBody,
   PreviewExpenseResponseBody,
@@ -2350,17 +2351,25 @@ export type postV1ExpensesPreviewResponseError = (postV1ExpensesPreviewResponseD
 
 export type postV1ExpensesPreviewResponse = (postV1ExpensesPreviewResponseSuccess | postV1ExpensesPreviewResponseError)
 
-export const getPostV1ExpensesPreviewUrl = () => {
+export const getPostV1ExpensesPreviewUrl = (params?: PostV1ExpensesPreviewParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/v1/expenses/preview`
+  return stringifiedParams.length > 0 ? `/v1/expenses/preview?${stringifiedParams}` : `/v1/expenses/preview`
 }
 
-export const postV1ExpensesPreview = async (input: NonReadonly<Input>, options?: RequestInit): Promise<postV1ExpensesPreviewResponse> => {
+export const postV1ExpensesPreview = async (input: NonReadonly<Input>,
+    params?: PostV1ExpensesPreviewParams, options?: RequestInit): Promise<postV1ExpensesPreviewResponse> => {
   
-  return customFetch<postV1ExpensesPreviewResponse>(getPostV1ExpensesPreviewUrl(),
+  return customFetch<postV1ExpensesPreviewResponse>(getPostV1ExpensesPreviewUrl(params),
   {      
     ...options,
     method: 'POST',
@@ -2374,8 +2383,8 @@ export const postV1ExpensesPreview = async (input: NonReadonly<Input>, options?:
 
 
 export const getPostV1ExpensesPreviewMutationOptions = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesPreview>>, TError,{data: BodyType<NonReadonly<Input>>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesPreview>>, TError,{data: BodyType<NonReadonly<Input>>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesPreview>>, TError,{data: BodyType<NonReadonly<Input>>;params?: PostV1ExpensesPreviewParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesPreview>>, TError,{data: BodyType<NonReadonly<Input>>;params?: PostV1ExpensesPreviewParams}, TContext> => {
 
 const mutationKey = ['postV1ExpensesPreview'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -2387,10 +2396,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1ExpensesPreview>>, {data: BodyType<NonReadonly<Input>>}> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1ExpensesPreview>>, {data: BodyType<NonReadonly<Input>>;params?: PostV1ExpensesPreviewParams}> = (props) => {
+          const {data,params} = props ?? {};
 
-          return  postV1ExpensesPreview(data,requestOptions)
+          return  postV1ExpensesPreview(data,params,requestOptions)
         }
 
         
@@ -2406,11 +2415,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Post v1 expenses preview
  */
 export const usePostV1ExpensesPreview = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesPreview>>, TError,{data: BodyType<NonReadonly<Input>>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1ExpensesPreview>>, TError,{data: BodyType<NonReadonly<Input>>;params?: PostV1ExpensesPreviewParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postV1ExpensesPreview>>,
         TError,
-        {data: BodyType<NonReadonly<Input>>},
+        {data: BodyType<NonReadonly<Input>>;params?: PostV1ExpensesPreviewParams},
         TContext
       > => {
 

@@ -45,9 +45,8 @@ import {
 } from "@/generated/api/client"
 import type { ListExpensesResponseBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
-import { describeError } from "@/lib/errors"
+import { describeError, isNotFoundError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
-import { groupErrorMessage, isNotFoundError } from "@/lib/group-error"
 import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
@@ -153,7 +152,7 @@ export default function GroupDetailScreen() {
     try {
       await Share.share({ message: group.invite_url })
     } catch (shareError) {
-      setMessage({ text: groupErrorMessage(shareError), tone: "error" })
+      setMessage({ text: describeError(shareError), tone: "error" })
     }
   }
 
@@ -175,7 +174,7 @@ export default function GroupDetailScreen() {
         tone: "success",
       })
     } catch (archiveError) {
-      setMessage({ text: groupErrorMessage(archiveError), tone: "error" })
+      setMessage({ text: describeError(archiveError), tone: "error" })
     }
   }
 

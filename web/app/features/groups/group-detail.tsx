@@ -11,7 +11,7 @@ import {
 } from "~/components/ui/input-group"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
-
+import { useDebouncedValue } from "~/hooks/use-debounced-value"
 import { toDebtLines } from "./group-balance"
 import { GroupHeader } from "./group-header"
 import { copyToClipboard } from "./group-links"
@@ -21,7 +21,6 @@ import {
   useGroupPage,
 } from "./group-page"
 import { GroupPosition } from "./group-position"
-import { useDebouncedValue } from "./use-debounced-value"
 import { useGroupArchive } from "./use-group-archive"
 
 export function GroupDetail() {

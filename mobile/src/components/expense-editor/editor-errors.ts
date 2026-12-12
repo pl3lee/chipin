@@ -1,10 +1,6 @@
 import { ApiError } from "@/api/api-error"
+import { describeError } from "@/lib/errors"
 import type { EditorField, FieldError } from "@/lib/expense-editor-state"
-
-export const errorMessage = (error: unknown) =>
-  error instanceof Error && error.message !== ""
-    ? error.message
-    : "Something went wrong. Please try again."
 
 const fieldForError = (message: string): EditorField => {
   const lower = message.toLowerCase()
@@ -42,7 +38,7 @@ const fieldForError = (message: string): EditorField => {
 }
 
 export const errorField = (error: unknown): FieldError => {
-  const message = errorMessage(error)
+  const message = describeError(error)
   if (error instanceof ApiError) {
     return { field: fieldForError(message), message }
   }

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { errorMessage } from "~/features/shell/error-message"
 import {
   getGetV1ExpensesByExpenseIdQueryKey,
   type getV1ExpensesByExpenseIdResponse,
@@ -18,11 +19,6 @@ export type ItemClaim = {
   change: (change: ItemClaimChange) => Promise<void>
   pending: ItemClaimChange | null
 }
-
-const failureMessage = (error: unknown) =>
-  error instanceof Error && error.message !== ""
-    ? error.message
-    : "Something went wrong. Please try again."
 
 export function useItemClaim(expenseId: string): ItemClaim {
   const queryClient = useQueryClient()
@@ -90,7 +86,7 @@ export function useItemClaim(expenseId: string): ItemClaim {
       }
       await queryClient.invalidateQueries()
     } catch (error) {
-      toast.error(failureMessage(error))
+      toast.error(errorMessage(error))
       await queryClient.invalidateQueries({ queryKey })
     } finally {
       setPending(null)
