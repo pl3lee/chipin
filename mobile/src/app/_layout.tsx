@@ -146,6 +146,7 @@ function RootNavigator() {
             <Stack.Screen name="settings/notifications" />
             <Stack.Screen name="settings/delete-account" />
           </Stack.Protected>
+          <Stack.Screen name="invite-server" />
         </Stack>
       )}
     </ThemeProvider>

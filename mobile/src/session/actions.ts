@@ -6,6 +6,7 @@ import { Platform } from "react-native"
 
 import { inviteTokenFromUrl } from "@/lib/group-invite"
 import { defaultServerUrl, isReleaseBuild } from "@/lib/runtime-config"
+import type { ServerCheckSuccess } from "@/lib/server-check"
 import { checkServer, ServerCheckError } from "@/lib/server-check"
 import { parseServerAddress } from "@/lib/server-url"
 import { removePushDevice } from "@/notifications/push-devices"
@@ -54,6 +55,7 @@ const singleParam = (value: string | string[] | undefined): string | null => {
 export type SessionActions = {
   changeServer: () => Promise<void>
   connect: (input: string) => Promise<void>
+  connectForInvite: (origin: string, token: string) => Promise<void>
   continueLocal: () => Promise<void>
   retry: () => Promise<void>
   signInWithApple: () => Promise<void>
@@ -64,6 +66,12 @@ export type SessionActions = {
 
 type ActionDependencies = {
   queryClient: QueryClient
+}
+
+type PreparedTarget = {
+  check: ServerCheckSuccess
+  discovery: Discovery
+  origin: string
 }
 
 const requireOrigin = (): string => {
@@ -98,19 +106,28 @@ export const createSessionActions = ({
     queryClient.clear()
   }
 
-  const connect = async (input: string) => {
-    const { origin } = parseServerAddress(input, {
-      allowRemoteHttp: !isReleaseBuild,
-    })
+  const checkTargetServer = async (
+    origin: string
+  ): Promise<ServerCheckSuccess> => {
     const official = origin === defaultServerUrl
     const check = await checkServer(origin, { official })
     if (check.status !== "ok") {
       throw new ServerCheckError(check)
     }
+    return check
+  }
 
+  const prepareTarget = async (origin: string): Promise<PreparedTarget> => {
+    const check = await checkTargetServer(origin)
     const discovery = await discoverServer(origin)
-    const invite = inviteTokenFromUrl(input)
-    if (invite) {
+    return { check, discovery, origin }
+  }
+
+  const adoptTarget = async (
+    { check, discovery, origin }: PreparedTarget,
+    invite: string | null
+  ) => {
+    if (invite !== null) {
       keepPendingInvite(invite)
     }
 
@@ -125,6 +142,24 @@ export const createSessionActions = ({
     }
 
     await adoptServerForSignIn(origin, server)
+  }
+
+  const connect = async (input: string) => {
+    const { origin } = parseServerAddress(input, {
+      allowRemoteHttp: !isReleaseBuild,
+    })
+    const target = await prepareTarget(origin)
+    await adoptTarget(target, inviteTokenFromUrl(input))
+  }
+
+  const connectForInvite = async (origin: string, token: string) => {
+    const target = await prepareTarget(
+      parseServerAddress(origin, { allowRemoteHttp: !isReleaseBuild }).origin
+    )
+    if (getSession().origin !== null) {
+      await changeServer()
+    }
+    await adoptTarget(target, token)
   }
 
   const continueLocal = async () => {
@@ -268,6 +303,7 @@ export const createSessionActions = ({
   return {
     changeServer,
     connect,
+    connectForInvite,
     continueLocal,
     retry,
     signInWithApple,

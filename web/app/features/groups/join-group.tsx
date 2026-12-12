@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 
 import { EmptyState } from "~/components/empty-state"
+import { OpenInAppCard } from "~/components/open-in-app-card"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
@@ -168,6 +169,8 @@ export function JoinGroup({ signedInAs }: JoinGroupProps) {
             </p>
           </div>
         </div>
+
+        <OpenInAppCard className="mt-5" token={token} />
 
         <Card className="mt-5">
           <CardContent className="grid gap-4">

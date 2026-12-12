@@ -291,6 +291,13 @@ describe("firstRunAction", () => {
     })
   })
 
+  it("leaves the confirmation for another server alone", () => {
+    expect(gate({ pathname: "/invite-server" })).toEqual({ kind: "none" })
+    expect(gate({ invite: "tok_old", pathname: "/invite-server" })).toEqual({
+      kind: "none",
+    })
+  })
+
   it("leaves the flow and the sign-in screens alone", () => {
     expect(gate({ pathname: "/onboarding" })).toEqual({ kind: "none" })
     expect(gate({ pathname: "/onboarding/about" })).toEqual({ kind: "none" })

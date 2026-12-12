@@ -1,4 +1,5 @@
 import { inviteTokenFromUrl } from "@/lib/group-invite"
+import { inviteLinkTarget, inviteServerHref } from "@/lib/invite-server"
 import { getSession, keepPendingInvite } from "@/session/store"
 
 type NativeIntent = {
@@ -6,16 +7,20 @@ type NativeIntent = {
   path: string
 }
 
-// Opening an invite before sign-in lands on the sign-in screen with the token
-// kept, so the sign-in check accepts the account and the join screen follows.
+// The saved session is not read yet when this runs.
 export const redirectSystemPath = ({ path }: NativeIntent): string => {
-  if (getSession().token !== null) {
-    return path
+  const target = inviteLinkTarget(path)
+  if (target.kind === "server") {
+    return inviteServerHref(target)
   }
 
-  const token = inviteTokenFromUrl(path)
+  if (getSession().token !== null) {
+    return target.path
+  }
+
+  const token = inviteTokenFromUrl(target.path)
   if (token === null) {
-    return path
+    return target.path
   }
 
   keepPendingInvite(token)

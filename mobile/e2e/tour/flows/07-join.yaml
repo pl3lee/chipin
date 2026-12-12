@@ -21,3 +21,12 @@ name: Tour - the join screen by paste and by invite link
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 30-join-token
+
+# An invite that belongs to another server asks before anything is sent there.
+- openLink: "chipin://join/${INVITE_TOKEN}?server=https%3A%2F%2Fother.example.com"
+- extendedWaitUntil:
+    visible: "Join a group on other[.]example[.]com[?]"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 30b-invite-server
+- tapOn: "Cancel"

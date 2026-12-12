@@ -7,19 +7,16 @@ import { ErrorNotice } from "@/components/error-notice"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
-import { describeServerAddress } from "@/lib/connect-form"
-import { describeError } from "@/lib/errors"
+import type { ConnectFailure } from "@/lib/connect-form"
+import {
+  describeConnectFailure,
+  describeServerAddress,
+} from "@/lib/connect-form"
 import { defaultServerUrl, isReleaseBuild } from "@/lib/runtime-config"
-import { ServerCheckError } from "@/lib/server-check"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
 
 type Busy = "custom" | "official" | null
-
-type ConnectError = {
-  message: string
-  retryable: boolean
-}
 
 export default function ConnectScreen() {
   const { connect } = useSessionActions()
@@ -30,7 +27,7 @@ export default function ConnectScreen() {
     officialOrigin === null || params.ownServer === "1"
   )
   const [busy, setBusy] = useState<Busy>(null)
-  const [error, setError] = useState<ConnectError | null>(null)
+  const [error, setError] = useState<ConnectFailure | null>(null)
   const typed = describeServerAddress(address, { release: isReleaseBuild })
   const showOfficial = officialOrigin !== null && !ownServer
 
@@ -43,13 +40,7 @@ export default function ConnectScreen() {
     try {
       await connect(input)
     } catch (caught) {
-      setError({
-        message:
-          caught instanceof ServerCheckError
-            ? caught.message
-            : describeError(caught, "Could not connect to that server."),
-        retryable: caught instanceof ServerCheckError && caught.retryable,
-      })
+      setError(describeConnectFailure(caught))
     } finally {
       setBusy(null)
     }

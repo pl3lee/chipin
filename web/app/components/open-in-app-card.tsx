@@ -1,0 +1,59 @@
+import { useEffect, useState } from "react"
+import { buttonVariants } from "~/components/ui/button"
+import { Card, CardContent } from "~/components/ui/card"
+import {
+  APP_STORE_URL,
+  type AppPlatform,
+  detectAppPlatform,
+  inviteAppLink,
+} from "~/lib/open-in-app"
+import { cn } from "~/lib/utils"
+
+type AppLink = {
+  href: string
+  platform: AppPlatform
+}
+
+export type OpenInAppCardProps = {
+  className?: string
+  token: string
+}
+
+export function OpenInAppCard({ className, token }: OpenInAppCardProps) {
+  const [link, setLink] = useState<AppLink | null>(null)
+
+  useEffect(() => {
+    const platform = detectAppPlatform(
+      navigator.userAgent,
+      navigator.maxTouchPoints
+    )
+    setLink(
+      platform
+        ? { href: inviteAppLink(token, window.location.origin), platform }
+        : null
+    )
+  }, [token])
+
+  if (!link) {
+    return null
+  }
+
+  return (
+    <Card className={cn("gap-3 py-4", className)} size="sm">
+      <CardContent className="flex flex-col gap-2">
+        <p className="text-muted-foreground text-sm">Have the ChipIn app?</p>
+        <a className={buttonVariants({ className: "w-full" })} href={link.href}>
+          Open in the ChipIn app
+        </a>
+        {link.platform === "ios" ? (
+          <a
+            className="self-center text-muted-foreground text-xs underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+            href={APP_STORE_URL}
+          >
+            Get ChipIn on the App Store
+          </a>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}

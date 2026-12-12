@@ -3,6 +3,12 @@ import { data, redirect, useLoaderData } from "react-router"
 
 import { JoinGroup } from "~/features/groups/join-group"
 import { getOptionalUser } from "~/lib/auth.server"
+import { APP_STORE_ID } from "~/lib/open-in-app"
+
+export const meta = () => [
+  { title: "Join a group on ChipIn" },
+  { content: `app-id=${APP_STORE_ID}`, name: "apple-itunes-app" },
+]
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const { headers, user } = await getOptionalUser(request)

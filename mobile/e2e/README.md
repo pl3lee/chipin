@@ -52,7 +52,7 @@ arrived, so it is a picture of the app rather than a test. Only a
 | Convert a friend direct balance | `10-currency-friend.yaml` | ✅ | ✅ |
 | A currency the first rates provider skips converts through the fallback | `11-currency-fallback.yaml` | ✅ | ✅ |
 | Friends: add, detail, settle up, remind, remove | `12-people.yaml` | ✅ | ✅ |
-| Join a group by invite link and by pasted token | `13-join.yaml` | ✅ | ✅ |
+| Join a group by invite link and by pasted token, and an invite that names another server (Cancel keeps the app where it was) | `13-join.yaml` | ✅ | ✅ |
 | Activity: the feed by day, and a row opens its expense | `14-activity.yaml` | ✅ | ✅ |
 | Settings: profile, recurring, export share sheet, agents, server | `15-settings.yaml` | ✅ | ✅ |
 | Home, group and expense detail in dark appearance | `16-dark.yaml` | ✅ | ✅ |
