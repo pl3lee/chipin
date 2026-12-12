@@ -99,8 +99,7 @@ tags: [onboarding]
     timeout: 30000
 
 # Closing the sheet leaves the Friends tab. Back from Home can't reopen setup.
-- hideKeyboard
-- tapOn: "Cancel"
+- tapOn: "Close"
 - assertNotVisible: "Email [(]optional[)]"
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
