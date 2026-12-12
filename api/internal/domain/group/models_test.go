@@ -4,10 +4,12 @@ import (
 	"encoding/base64"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
+	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
@@ -124,6 +126,83 @@ func TestGroupValidated(t *testing.T) {
 			}
 			if diff := cmp.Diff(test.want, got); diff != "" {
 				t.Fatalf("Validated() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestGroupDefaultSplit(t *testing.T) {
+	t.Parallel()
+
+	weight := func(value int32) *int32 { return &value }
+	live := func(id uuid.UUID) domainuser.User { return domainuser.User{ID: id} }
+	deleted := func(id uuid.UUID) domainuser.User {
+		return domainuser.User{ID: id, DeletedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
+	}
+	ids := []uuid.UUID{
+		uuid.MustParse("0195df03-b401-7000-8000-000000000001"),
+		uuid.MustParse("0195df03-b401-7000-8000-000000000002"),
+		uuid.MustParse("0195df03-b401-7000-8000-000000000003"),
+	}
+
+	tests := []struct {
+		name    string
+		members []Member
+		want    DefaultSplit
+	}{
+		{
+			name: "no weights is equal over live members",
+			members: []Member{
+				{User: live(ids[0])},
+				{User: live(ids[1])},
+				{User: deleted(ids[2]), DefaultWeight: weight(5)},
+			},
+			want: DefaultSplit{
+				Method: domainsplit.MethodEqual,
+				Participants: []DefaultSplitParticipant{
+					{PersonID: ids[0]},
+					{PersonID: ids[1]},
+				},
+			},
+		},
+		{
+			name: "weights are shares over live members",
+			members: []Member{
+				{User: live(ids[0]), DefaultWeight: weight(2)},
+				{User: live(ids[1]), DefaultWeight: weight(1)},
+				{User: deleted(ids[2]), DefaultWeight: weight(1)},
+			},
+			want: DefaultSplit{
+				Method: domainsplit.MethodShares,
+				Participants: []DefaultSplitParticipant{
+					{PersonID: ids[0], Weight: weight(2)},
+					{PersonID: ids[1], Weight: weight(1)},
+				},
+			},
+		},
+		{
+			name: "member without a weight gets the smallest live weight",
+			members: []Member{
+				{User: live(ids[0]), DefaultWeight: weight(3)},
+				{User: live(ids[1])},
+				{User: deleted(ids[2]), DefaultWeight: weight(1)},
+			},
+			want: DefaultSplit{
+				Method: domainsplit.MethodShares,
+				Participants: []DefaultSplitParticipant{
+					{PersonID: ids[0], Weight: weight(3)},
+					{PersonID: ids[1], Weight: weight(3)},
+				},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := Group{Members: test.members}.DefaultSplit()
+			if diff := cmp.Diff(test.want, got); diff != "" {
+				t.Fatalf("DefaultSplit() mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}

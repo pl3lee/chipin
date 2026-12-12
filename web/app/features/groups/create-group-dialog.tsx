@@ -24,9 +24,8 @@ import {
 import { Input } from "~/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
+import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Me, usePostV1Groups } from "~/generated/api/client"
-
-import { groupErrorMessage } from "./group-error"
 import { DEFAULT_GROUP_KIND, GROUP_KINDS, type GroupKind } from "./group-kind"
 import { PersonSearch } from "./person-search"
 
@@ -144,7 +143,7 @@ export function CreateGroupDialog({
       handleOpenChange(false)
       navigate(`/app/groups/${response.data.id}`)
     } catch (submitError) {
-      setFormError(groupErrorMessage(submitError))
+      setFormError(errorMessage(submitError))
     }
   }
 

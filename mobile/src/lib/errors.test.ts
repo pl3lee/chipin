@@ -22,29 +22,18 @@ describe("describeError", () => {
     )
   })
 
-  it("reads a balance_not_settled detail as a sentence", () => {
+  it("shows a balance_not_settled detail exactly as the API wrote it", () => {
     expect(
       describeError(
         apiError(409, {
           detail:
-            "balance_not_settled: every member's balance in this group must be zero",
-          key: "invalid_request",
+            "Ann still has a balance with you (owes you USD 3.33). Settle up before removing them.",
+          key: "balance_not_settled",
         })
       )
-    ).toBe("Every member's balance in this group must be zero.")
-    expect(
-      describeError(
-        apiError(409, {
-          detail: "balance_not_settled: Ann has an unpaid balance",
-        })
-      )
-    ).toBe("Ann has an unpaid balance.")
-  })
-
-  it("explains a bare balance_not_settled", () => {
-    expect(
-      describeError(apiError(409, { detail: "balance_not_settled:" }))
-    ).toBe("Every balance must be zero first.")
+    ).toBe(
+      "Ann still has a balance with you (owes you USD 3.33). Settle up before removing them."
+    )
   })
 
   it("falls back to the API detail and then to the fallback", () => {

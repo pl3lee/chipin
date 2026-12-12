@@ -1,3 +1,8 @@
+import {
+  clientHost,
+  connectionAccessLabel,
+  connectionMeta,
+} from "@chipin/core/agent-connection"
 import type { ConnectionResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -23,12 +28,6 @@ import {
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
-import {
-  clientHost,
-  connectedOn,
-  connectionAccess,
-  lastUsedLabel,
-} from "~/features/agents/agent-access"
 import {
   MCP_CLIENTS,
   type McpClientId,
@@ -260,10 +259,12 @@ export function AgentsTab({ origin }: AgentsTabProps) {
                         </p>
                       ) : null}
                       <p className="mt-1 text-muted-foreground text-xs">
-                        {connectionAccess(connection.scopes)}
-                        {" · "}Connected {connectedOn(connection.created_at)}
+                        {connectionAccessLabel(connection.scopes)}
                         {" · "}
-                        {lastUsedLabel(connection.last_used_at)}
+                        {connectionMeta(
+                          connection.created_at,
+                          connection.last_used_at
+                        )}
                       </p>
                     </div>
                     <Button

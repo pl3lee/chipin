@@ -161,8 +161,8 @@ func TestGroupsRoutes_DeleteUnsettled(t *testing.T) {
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusConflict,
 		Title:  "Conflict",
-		Detail: "balance_not_settled: every member's balance in this group must be zero",
-		Key:    sharedapi.ErrorKeyInvalidRequest,
+		Detail: "Every member's balance in this group must be zero.",
+		Key:    sharedapi.ErrorKeyBalanceNotSettled,
 	}, body))
 }
 
@@ -182,8 +182,8 @@ func TestGroupsRoutes_DeleteUnsettledMember(t *testing.T) {
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusConflict,
 		Title:  "Conflict",
-		Detail: "balance_not_settled: Grandma still has a balance in this group (owes USD 3.33). Settle up before removing them.",
-		Key:    sharedapi.ErrorKeyInvalidRequest,
+		Detail: "Grandma still has a balance in this group (owes USD 3.33). Settle up before removing them.",
+		Key:    sharedapi.ErrorKeyBalanceNotSettled,
 	}, body))
 }
 

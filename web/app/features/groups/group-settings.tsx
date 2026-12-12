@@ -50,12 +50,12 @@ import { Input } from "~/components/ui/input"
 import { Switch } from "~/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
+import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1GroupsByGroupId,
   usePatchV1GroupsByGroupId,
   usePostV1GroupsByGroupIdInviteRotate,
 } from "~/generated/api/client"
-import { groupErrorMessage } from "./group-error"
 import { GROUP_KINDS, type GroupKind } from "./group-kind"
 import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
@@ -129,7 +129,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
       await queryClient.invalidateQueries()
       toast.success("Group updated.")
     } catch (error) {
-      setFormError(groupErrorMessage(error))
+      setFormError(errorMessage(error))
     }
   }
 
@@ -239,7 +239,7 @@ function SimplifyDebtsCard({ group }: { group: GroupBody }) {
         checked ? "Debts are now simplified." : "Debts now follow each expense."
       )
     } catch (error) {
-      setFormError(groupErrorMessage(error))
+      setFormError(errorMessage(error))
     }
   }
 
@@ -344,7 +344,7 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
           : "Default split weights saved."
       )
     } catch (error) {
-      setFormError(groupErrorMessage(error))
+      setFormError(errorMessage(error))
     }
   }
 
@@ -476,7 +476,7 @@ function InviteCard({ group }: { group: GroupBody }) {
       toast.success("Invite link rotated. The old link no longer works.")
       setConfirmOpen(false)
     } catch (error) {
-      setFormError(groupErrorMessage(error))
+      setFormError(errorMessage(error))
     }
   }
 
@@ -557,7 +557,7 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
       toast.success(`${group.name} deleted.`)
       navigate("/app/groups")
     } catch (error) {
-      setDeleteError(groupErrorMessage(error))
+      setDeleteError(errorMessage(error))
     }
   }
 

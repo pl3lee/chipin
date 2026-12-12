@@ -32,13 +32,12 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
+import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
   usePostV1GroupsByGroupIdMembers,
 } from "~/generated/api/client"
 import { pluralize } from "~/lib/plural"
-
-import { groupErrorMessage } from "./group-error"
 import { PersonSearch } from "./person-search"
 
 export type GroupMembersCardProps = {
@@ -85,7 +84,7 @@ export function GroupMembersCard({ group, meId }: GroupMembersCardProps) {
       setSearchKey((value) => value + 1)
       toast.success(`${response.data.name} added to the group.`)
     } catch (error) {
-      setAddError(groupErrorMessage(error))
+      setAddError(errorMessage(error))
     }
   }
 
@@ -100,7 +99,7 @@ export function GroupMembersCard({ group, meId }: GroupMembersCardProps) {
       setRemoving(null)
       toast.success(`${member.name} removed from the group.`)
     } catch (error) {
-      setRemoveError(groupErrorMessage(error))
+      setRemoveError(errorMessage(error))
     }
   }
 
@@ -116,7 +115,7 @@ export function GroupMembersCard({ group, meId }: GroupMembersCardProps) {
       toast.success(`You left ${group.name}.`)
       navigate("/app/groups")
     } catch (error) {
-      setLeaveError(groupErrorMessage(error))
+      setLeaveError(errorMessage(error))
     }
   }
 

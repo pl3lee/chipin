@@ -1,7 +1,11 @@
+import {
+  clientHost,
+  scopeAccessLines,
+  UNVERIFIED_CLIENT,
+} from "@chipin/core/agent-connection"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { View } from "react-native"
-
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { Sheet } from "@/components/people/sheet"
@@ -12,7 +16,6 @@ import {
   useGetV1OauthDeviceRequestsByUserCode,
   usePostV1OauthDeviceRequestsUserCodeDecision,
 } from "@/generated/api/client"
-import { clientHost, scopeAccessLines } from "@/lib/agent-connections"
 import { successData } from "@/lib/api-response"
 import {
   connectedMessage,
@@ -111,7 +114,7 @@ export function ApproveDeviceSheet({
     }
   }
 
-  const host = request === null ? "" : clientHost(request.client)
+  const host = request === null ? null : clientHost(request.client)
   const showCode = result === null && request === null
 
   return (
@@ -154,13 +157,13 @@ export function ApproveDeviceSheet({
       {request !== null && result === null ? (
         <View style={{ gap: 10 }}>
           <AppText variant="title">{request.client.name}</AppText>
-          {host === "" ? null : (
+          {host === null ? null : (
             <AppText tone="muted" variant="small">
               {host}
             </AppText>
           )}
           <AppText tone="muted" variant="caption">
-            Not verified by ChipIn
+            {UNVERIFIED_CLIENT}
           </AppText>
           <AppText variant="small">wants to use your ChipIn account</AppText>
           <View style={{ gap: 6 }}>

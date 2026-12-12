@@ -1,3 +1,8 @@
+import {
+  clientHost,
+  connectionAccessLabel,
+  connectionMeta,
+} from "@chipin/core/agent-connection"
 import type { ConnectionResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { Alert, Pressable, View } from "react-native"
@@ -9,11 +14,6 @@ import {
   getListV1OauthConnectionsQueryKey,
   useDeleteV1OauthConnectionsConnectionId,
 } from "@/generated/api/client"
-import {
-  clientHost,
-  connectionAccessLabel,
-  connectionMeta,
-} from "@/lib/agent-connections"
 import { describeError } from "@/lib/errors"
 
 import { SettingsBlock, SettingsGroup, SettingsGroupSkeleton } from "./rows"
@@ -58,7 +58,7 @@ function ConnectionRow({
           <AppText numberOfLines={1} variant="heading">
             {connection.client.name}
           </AppText>
-          {host === "" ? null : (
+          {host === null ? null : (
             <AppText numberOfLines={1} tone="muted" variant="caption">
               {host}
             </AppText>

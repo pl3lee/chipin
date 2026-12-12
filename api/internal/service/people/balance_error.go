@@ -1,8 +1,6 @@
 package people
 
 import (
-	"fmt"
-
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 )
 
@@ -11,7 +9,7 @@ type BalanceNotSettledError struct {
 }
 
 func (e *BalanceNotSettledError) Error() string {
-	return fmt.Sprintf("balance_not_settled: %s", e.Detail)
+	return e.Detail
 }
 
 // Unwrap keeps errors.Is(err, domainperson.ErrBalanceNotSettled) working.

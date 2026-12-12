@@ -35,11 +35,12 @@ const (
 	ErrorKeyInvalidClientMetadata        ErrorKey = "invalid_client_metadata"
 	ErrorKeyInvalidRedirectURI           ErrorKey = "invalid_redirect_uri"
 
-	ErrorKeyInvalidName     ErrorKey = "invalid_name"
-	ErrorKeyInvalidConfirm  ErrorKey = "invalid_confirm"
-	ErrorKeySessionRequired ErrorKey = "session_required"
-	ErrorKeyInvalidEmail    ErrorKey = "invalid_email"
-	ErrorKeyInvalidCurrency ErrorKey = "invalid_currency"
+	ErrorKeyBalanceNotSettled ErrorKey = "balance_not_settled"
+	ErrorKeyInvalidName       ErrorKey = "invalid_name"
+	ErrorKeyInvalidConfirm    ErrorKey = "invalid_confirm"
+	ErrorKeySessionRequired   ErrorKey = "session_required"
+	ErrorKeyInvalidEmail      ErrorKey = "invalid_email"
+	ErrorKeyInvalidCurrency   ErrorKey = "invalid_currency"
 
 	ErrorKeySignupClosed ErrorKey = "signup_closed"
 

@@ -1,7 +1,11 @@
+import {
+  clientHost,
+  scopeAccessLines,
+  UNVERIFIED_CLIENT,
+} from "@chipin/core/agent-connection"
 import { HandCoins } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
-
 import { Button, buttonVariants } from "~/components/ui/button"
 import {
   Card,
@@ -9,11 +13,6 @@ import {
   CardDescription,
   CardHeader,
 } from "~/components/ui/card"
-import {
-  clientHost,
-  scopeAccess,
-  UNVERIFIED_CLIENT,
-} from "~/features/agents/agent-access"
 import type { AgentRequest } from "~/features/agents/consent.server"
 import { cn } from "~/lib/utils"
 
@@ -46,7 +45,7 @@ export function ConsentCard({
   request: AgentRequest
 }) {
   const host = clientHost(request.client)
-  const access = scopeAccess(request.scopes)
+  const access = scopeAccessLines(request.scopes)
 
   return (
     <Card>

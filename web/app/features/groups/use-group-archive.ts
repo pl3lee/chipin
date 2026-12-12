@@ -1,12 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
+import { errorMessage } from "~/features/shell/error-message"
 import {
   usePostV1GroupsByGroupIdArchive,
   usePostV1GroupsByGroupIdUnarchive,
 } from "~/generated/api/client"
-
-import { groupErrorMessage } from "./group-error"
 
 export function useGroupArchive(groupId: string) {
   const queryClient = useQueryClient()
@@ -23,7 +21,7 @@ export function useGroupArchive(groupId: string) {
       await queryClient.invalidateQueries()
       toast.success(archived ? "Group archived." : "Group unarchived.")
     } catch (error) {
-      toast.error(groupErrorMessage(error))
+      toast.error(errorMessage(error))
     }
   }
 

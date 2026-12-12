@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
+	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
@@ -148,6 +149,61 @@ func (g Group) MemberIDs() []uuid.UUID {
 	}
 
 	return ids
+}
+
+func (g Group) LiveMembers() []Member {
+	members := make([]Member, 0, len(g.Members))
+	for _, member := range g.Members {
+		if !member.User.IsDeleted() {
+			members = append(members, member)
+		}
+	}
+
+	return members
+}
+
+type DefaultSplitParticipant struct {
+	PersonID uuid.UUID
+	Weight   *int32
+}
+
+type DefaultSplit struct {
+	Method       domainsplit.Method
+	Participants []DefaultSplitParticipant
+}
+
+func (g Group) DefaultSplit() DefaultSplit {
+	live := g.LiveMembers()
+	var smallest int32
+	found := false
+	for _, member := range live {
+		if member.DefaultWeight == nil || *member.DefaultWeight <= 0 {
+			continue
+		}
+		if !found || *member.DefaultWeight < smallest {
+			smallest = *member.DefaultWeight
+			found = true
+		}
+	}
+	if !found {
+		participants := make([]DefaultSplitParticipant, 0, len(live))
+		for _, member := range live {
+			participants = append(participants, DefaultSplitParticipant{PersonID: member.User.ID})
+		}
+
+		return DefaultSplit{Method: domainsplit.MethodEqual, Participants: participants}
+	}
+	participants := make([]DefaultSplitParticipant, 0, len(live))
+	for _, member := range live {
+		weight := smallest
+		if member.DefaultWeight != nil && *member.DefaultWeight > 0 {
+			weight = *member.DefaultWeight
+		}
+		resolved := weight
+		participants = append(participants, DefaultSplitParticipant{PersonID: member.User.ID, Weight: &resolved})
+	}
+
+	return DefaultSplit{Method: domainsplit.MethodShares, Participants: participants}
 }
 
 func (g Group) InviteURL(publicAppOrigin string) string {

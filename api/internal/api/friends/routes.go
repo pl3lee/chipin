@@ -150,9 +150,9 @@ func mapError(ctx context.Context, err error) error {
 
 	switch {
 	case errors.As(err, &balanceErr):
-		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, "balance_not_settled: "+balanceErr.Detail)
+		return sharedapi.Conflict(sharedapi.ErrorKeyBalanceNotSettled, balanceErr.Detail)
 	case errors.Is(err, domainperson.ErrBalanceNotSettled):
-		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, "balance_not_settled: your balance with this person must be zero in every currency")
+		return sharedapi.Conflict(sharedapi.ErrorKeyBalanceNotSettled, "Your balance with this person must be zero in every currency.")
 	case errors.Is(err, domainperson.ErrCannotFriendSelf):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "you cannot add or remove yourself as a friend")
 	case errors.Is(err, domainperson.ErrInvalidName):
