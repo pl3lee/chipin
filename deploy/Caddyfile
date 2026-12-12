@@ -1,13 +1,20 @@
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 :80 {
 	encode zstd gzip
 
-	# Caddy's reverse_proxy already sets X-Forwarded-For, X-Forwarded-Host and
-	# X-Forwarded-Proto; only the public Host has to be restored, so anything
-	# that builds a URL from the request agrees with PUBLIC_APP_ORIGIN.
+	# Caddy trusts X-Forwarded-Proto from private addresses so cloudflared's
+	# https reaches the web app; it pins Host to the request host and
+	# X-Forwarded-Host to the request host and port.
 	@mcp path /mcp /mcp/*
 	handle @mcp {
 		reverse_proxy api:8080 {
 			header_up Host {host}
+			header_up X-Forwarded-Host {http.request.hostport}
 			# MCP speaks Streamable HTTP over server-sent events, so never buffer.
 			flush_interval -1
 		}
@@ -21,6 +28,7 @@
 		rewrite * /v1/auth/google/callback
 		reverse_proxy api:8080 {
 			header_up Host {host}
+			header_up X-Forwarded-Host {http.request.hostport}
 		}
 	}
 
@@ -31,6 +39,7 @@
 		rewrite * /v1/auth/apple/callback
 		reverse_proxy api:8080 {
 			header_up Host {host}
+			header_up X-Forwarded-Host {http.request.hostport}
 		}
 	}
 
@@ -39,6 +48,7 @@
 	handle {
 		reverse_proxy web:3000 {
 			header_up Host {host}
+			header_up X-Forwarded-Host {http.request.hostport}
 		}
 	}
 }

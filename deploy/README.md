@@ -213,9 +213,13 @@ docker compose --profile public up -d
 ```
 
 The tunnel terminates TLS, so `PUBLIC_APP_ORIGIN` is the `https://` origin and
-`SESSION_COOKIE_SECURE=true`. Nothing else needs a published port, so you can
-restrict `HTTP_PORT` to the loopback interface in your firewall, or edit the
-port mapping to `127.0.0.1:${HTTP_PORT:-8090}:80`.
+`SESSION_COOKIE_SECURE=true`. Caddy trusts `X-Forwarded-Proto` from private
+addresses so cloudflared's `https` scheme reaches the web app and form posts
+pass its same-origin check. This also trusts clients on your LAN, and on
+rootless Docker or Docker Desktop every client of the published port, because
+those reach Caddy from the gateway address. When the tunnel is the only way
+in, bind the port to loopback (`127.0.0.1:${HTTP_PORT:-8090}:80`); nothing
+else needs a published port.
 
 ## 5. Backups
 
@@ -543,7 +547,9 @@ cd ~/chipin
 ```
 
 The SHA is the commit on `main`; it is also the image tag in the GHCR package.
-`deploy.sh` runs with `set -euo pipefail` from its own folder and:
+`deploy.sh` runs with `set -euo pipefail` from its own folder. It first stops,
+with no change and no log entry, when `PUBLIC_APP_ORIGIN` in `.env.api` is
+missing or not an origin, and otherwise:
 
 1. reads the running SHA from `rollback/current-sha` and, when the target
    differs from it, saves it to `rollback/previous-sha` (the SHA
@@ -552,8 +558,12 @@ The SHA is the commit on `main`; it is also the image tag in the GHCR package.
    `logs/deploys.log`,
 3. runs `docker compose pull`, then `docker compose up -d --wait`; `migrate`
    applies the goose migrations and must exit 0 before `api` starts,
-4. checks `http://127.0.0.1:8082/healthz` and `http://127.0.0.1:3020/`, and
-   only then records the SHA in `rollback/current-sha`.
+4. checks `http://127.0.0.1:8082/healthz` and `http://127.0.0.1:3020/`, then
+   posts a form directly to the web container's `/welcome.data` on
+   `127.0.0.1:3020` (not through Caddy) with `PUBLIC_APP_ORIGIN` as the Origin
+   and the forwarded headers and needs the welcome action's `Unknown form`
+   reply (the action fails before sign-in, so it changes nothing), and only
+   then records the SHA in `rollback/current-sha`.
 
 If any step fails, it puts the saved `.env` back, leaves `current-sha` on the
 SHA that is still running, and exits non-zero; a start or health failure also
@@ -706,6 +716,12 @@ rehearsal after every schema change.
   packages are private, run `docker login ghcr.io` on the droplet. The failed
   deploy has already put `.env` back, so fix the cause and deploy again, or
   run `./rollback.sh` to return to `previous-sha`.
+- `deploy.sh` fails with `failed the form-post origin check`: the failure
+  line shows the status and the first body line. A `SanitizedError` means the
+  web app built a request URL that does not match `PUBLIC_APP_ORIGIN`, so
+  check the value in `.env.api` and `trust proxy` in `web/server.js`. A
+  different body means the welcome action changed and the check in
+  `deploy.sh` must follow it.
 - `migrate` exits non-zero: read `docker compose logs migrate`. Usually a
   migration needs a fix and a new commit; a wrong `POSTGRES_PASSWORD` (not
   matching `DATABASE_URL`) fails earlier, at `db`.

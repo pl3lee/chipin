@@ -48,6 +48,19 @@ sha_is_valid "$sha" || usage
   exit 1
 }
 
+public_app_origin="$(sed -n 's/^PUBLIC_APP_ORIGIN=//p' .env.api 2>/dev/null | tail -n 1 || true)"
+public_app_origin="${public_app_origin%$'\r'}"
+if (( ${#public_app_origin} >= 2 )); then
+  case "$public_app_origin" in
+    \"*\") public_app_origin="${public_app_origin:1:-1}" ;;
+    \'*\') public_app_origin="${public_app_origin:1:-1}" ;;
+  esac
+fi
+if ! [[ "$public_app_origin" =~ ^https?://[^/]+/?$ ]]; then
+  echo "failed: PUBLIC_APP_ORIGIN in .env.api is missing or not an origin: [$public_app_origin]" >&2
+  exit 1
+fi
+
 mkdir -p logs rollback
 
 current_sha="$(cat "$current_file" 2>/dev/null || true)"
@@ -118,8 +131,40 @@ check_url() {
   return 1
 }
 
+check_origin_action() {
+  local label="$1" url="$2" origin="$3"
+  local host="${origin#*://}"
+  host="${host%/}"
+  local scheme="${origin%%://*}"
+  local body_file status body
+  body_file="$(mktemp)"
+  status="$(curl --silent --show-error --max-time 10 \
+    --retry 5 --retry-delay 2 --retry-connrefused \
+    --write-out '%{http_code}' --output "$body_file" \
+    -X POST "${url%/}/welcome.data" \
+    -H "Host: $host" \
+    -H "Origin: $origin" \
+    -H "X-Forwarded-Proto: $scheme" \
+    -H "X-Forwarded-Host: $host" \
+    -H 'Content-Type: application/x-www-form-urlencoded' \
+    --data 'intent=deploy-check' || true)"
+  body="$(cat "$body_file")"
+  rm -f "$body_file"
+  if [[ "$body" == *"Unknown form"* ]]; then
+    echo "ok: $label $origin ${url%/}/welcome.data"
+    return 0
+  fi
+  echo "failed: $label $origin ${url%/}/welcome.data status=$status ${body%%$'\n'*}" >&2
+  return 1
+}
+
 if ! check_url api "$api_health_url" || ! check_url web "$web_url"; then
   failure_reason="failed the health check"
+elif ! check_origin_action web "$web_url" "$public_app_origin"; then
+  failure_reason="failed the form-post origin check"
+fi
+
+if [[ -n "$failure_reason" ]]; then
   docker compose ps >&2 || true
   docker compose logs --tail 200 >&2 || true
   exit 1
