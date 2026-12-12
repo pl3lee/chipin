@@ -1,5 +1,8 @@
 import type { ConvertedBalancesBody } from "./generated/model"
 
+export const conversionPreviewNote =
+  "No money moves. Past expenses keep their currency. You can undo this."
+
 export type ConvertedAmount = {
   amountMinor: number
   currency: string
