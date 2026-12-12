@@ -4,17 +4,17 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
-    "./money": "./src/money.ts",
-    "./amount-expression": "./src/amount-expression.ts",
-    "./rate-hint": "./src/rate-hint.ts",
-    "./currencies": "./src/currencies.ts"
+    "./generated/model": "./src/generated/model/index.ts",
+    "./*": "./src/*.ts"
   },
   "scripts": {
+    "api:generate": "orval --config ./orval.config.ts && node -e \"require('fs').rmSync('src/generated/client.ts', { force: true })\"",
     "test": "vitest run",
     "lint": "tsc --noEmit && biome ci ."
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.12",
+    "orval": "^7.16.1",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   }

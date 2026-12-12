@@ -69,7 +69,7 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 | `docs` | Product and UX specification |
 | `e2e` | End-to-end harness: one script that starts the API, the web build, PostgreSQL, Redis and a fake FX server |
 
-`packages/core` (`@chipin/core`) holds the domain rules both clients share — money formatting and parsing, amount expressions, rate hints and the currency list — as plain TypeScript with no React, DOM or React Native code and no build step; web and mobile import its TypeScript source directly.
+`packages/core` (`@chipin/core`) holds the domain rules both clients share — money formatting and parsing, amount expressions, rate hints and the currency list — as plain TypeScript with no React, DOM or React Native code and no build step; web and mobile import its TypeScript source directly. It also holds the generated API schema types in `src/generated/model`, regenerated with `pnpm --filter @chipin/core api:generate`, so core modules can use API shapes without any client or app code.
 
 ## Getting started
 
