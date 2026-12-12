@@ -1,7 +1,6 @@
+import type { EditorField, FieldError } from "@chipin/core/expense-editor"
 import { errorMessage } from "~/features/shell/error-message"
 import { ApiError } from "~/lib/orval-fetch"
-
-import type { EditorField, FieldError } from "./editor-state"
 
 const fieldForError = (message: string): EditorField => {
   const lower = message.toLowerCase()

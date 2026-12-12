@@ -1,25 +1,27 @@
 import { describe, expect, it } from "vitest"
-
-import type { Expense, Person } from "@/generated/api/model"
-
 import {
   buildExpenseInput,
+  canPreview,
   createEditorState,
   type ExpenseEditorState,
   editorTotalMinor,
   expenseEditorReducer,
-  expensePeople,
   groupDefaultSplit,
   hasUnclaimedLines,
+  initialState,
   itemTotalMinor,
   liveMembers,
   nextExpenseState,
+  payerNames,
   payerRemainingMinor,
   remainingToAssign,
   splitValuePlaceholder,
   stateFromExpense,
+  todayISO,
+  unclaimedLinesError,
   validateExpenseEditor,
-} from "./expense-editor-state"
+} from "./expense-editor"
+import type { Expense, Person } from "./generated/model"
 
 const person = (id: string, name: string): Person => ({
   avatar_url: "",
@@ -91,33 +93,17 @@ describe("createEditorState", () => {
       state.participants.every((participant) => participant.included)
     ).toBe(true)
   })
-})
 
-describe("expensePeople", () => {
-  it("keeps a deleted person who is only on the expense", () => {
-    const deleted: Person = {
-      ...alex,
-      email: null,
-      is_deleted: true,
-      name: "Deleted user",
-    }
+  it("marks the mode for a duplicate seed", () => {
+    const state = createEditorState({
+      currency: "EUR",
+      date: "2026-11-21",
+      duplicateOfId: "e-9",
+      meId: me.id,
+    })
 
-    const people = expensePeople(
-      expense({
-        payers: [{ paid_minor: 1000, person: deleted }],
-        shares: [
-          { owed_minor: 1000, person: deleted, value: "" },
-          { owed_minor: 1000, person: me, value: "" },
-        ],
-      })
-    )
-
-    expect(people.map((entry) => entry.id).sort()).toEqual(
-      [deleted.id, me.id].sort()
-    )
-    expect(people.find((entry) => entry.id === deleted.id)?.isDeleted).toBe(
-      true
-    )
+    expect(state.mode).toBe("duplicate")
+    expect(state.duplicateOfId).toBe("e-9")
   })
 })
 
@@ -139,7 +125,8 @@ describe("stateFromExpense", () => {
           { owed_minor: 5400, person: sam, value: "5400" },
         ],
         split_method: "exact",
-      })
+      }),
+      { date: "2026-12-01", mode: "edit" }
     )
 
     expect(state.description).toBe("Dinner at Lupa")
@@ -167,6 +154,32 @@ describe("stateFromExpense", () => {
     ])
   })
 
+  it("keeps every line's id and people so a save never drops a claim", () => {
+    const state = stateFromExpense(
+      expense({
+        items: [
+          { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+          { amount_minor: 1200, id: "i-2", name: "Wine", person_ids: [] },
+        ],
+        payers: [{ paid_minor: 3600, person: me }],
+        repeat: "none",
+        shares: [{ owed_minor: 3600, person: me, value: "" }],
+        split_method: "itemized",
+        total_minor: 3600,
+      }),
+      { date: "2026-12-01", mode: "edit" }
+    )
+
+    expect(state.items.map((item) => item.id)).toEqual(["i-1", "i-2"])
+    expect(buildExpenseInput(state).split).toMatchObject({
+      items: [
+        { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+        { amount_minor: 1200, id: "i-2", name: "Wine", person_ids: [] },
+      ],
+      method: "itemized",
+    })
+  })
+
   it("loads percent values from shares and keeps them", () => {
     const state = stateFromExpense(
       expense({
@@ -175,7 +188,8 @@ describe("stateFromExpense", () => {
           { owed_minor: 4210, person: sam, value: "50" },
         ],
         split_method: "percent",
-      })
+      }),
+      { date: "2026-12-01", mode: "edit" }
     )
 
     expect(state.participants.map((participant) => participant.value)).toEqual([
@@ -197,7 +211,8 @@ describe("stateFromExpense", () => {
         payers: [{ paid_minor: 8420, person: sam }],
         shares: [{ owed_minor: 8420, person: me, value: "" }],
         split_method: "equal",
-      })
+      }),
+      { date: "2026-12-01", mode: "edit" }
     )
 
     expect(state.participants).toEqual([
@@ -209,14 +224,18 @@ describe("stateFromExpense", () => {
     ])
   })
 
-  it("copies the expense into a fresh one dated today for a duplicate", () => {
+  it("turns a duplicate into a fresh expense dated today", () => {
     const state = stateFromExpense(
       expense({ receipt_url: "https://example.test/receipt.png" }),
-      { date: "2026-12-24", mode: "duplicate" }
+      {
+        date: "2026-12-24",
+        mode: "duplicate",
+      }
     )
 
     expect(state.mode).toBe("duplicate")
     expect(state.expenseId).toBeNull()
+    expect(state.duplicateOfId).toBe("e-1")
     expect(state.date).toBe("2026-12-24")
     expect(state.amount).toBe("84.20")
     expect(state.description).toBe("Dinner at Lupa")
@@ -233,6 +252,7 @@ describe("stateFromExpense", () => {
 
     expect(state.mode).toBe("edit")
     expect(state.expenseId).toBe("e-1")
+    expect(state.duplicateOfId).toBeNull()
     expect(state.date).toBe("2026-11-20")
     expect(state.receiptUrl).toBe("https://example.test/receipt.png")
   })
@@ -364,30 +384,6 @@ describe("buildExpenseInput", () => {
       { paid_minor: 4000, person_id: sam.id },
     ])
     expect(payerRemainingMinor(state)).toBe(0)
-  })
-
-  it("sends each line's id and people, so a save keeps every claim", () => {
-    const state = stateFromExpense(
-      expense({
-        items: [
-          { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
-          { amount_minor: 5400, id: "i-2", name: "Wine", person_ids: [] },
-        ],
-        split_method: "itemized",
-        total_minor: 7800,
-      })
-    )
-
-    expect(state.items.map((line) => line.id)).toEqual(["i-1", "i-2"])
-    expect(buildExpenseInput(state).split.items).toEqual([
-      {
-        amount_minor: 2400,
-        id: "i-1",
-        name: "Pasta",
-        person_ids: [me.id],
-      },
-      { amount_minor: 5400, id: "i-2", name: "Wine", person_ids: [] },
-    ])
   })
 
   it("fills the itemized total from items and extras", () => {
@@ -584,6 +580,7 @@ describe("participants", () => {
     expect(state.payers).toEqual([{ amount: "", personId: me.id }])
     expect(state.participants.map((p) => p.personId)).toEqual([me.id, sam.id])
   })
+
   it("replaces kept shares with the newly selected group's weights", () => {
     const first = expenseEditorReducer(stateFor(), {
       groupId: "g-1",
@@ -600,6 +597,7 @@ describe("participants", () => {
 
     expect(second.participants.map((p) => p.value)).toEqual(["1", "3"])
   })
+
   it("gives a person added to a shares split one share", () => {
     const shares = expenseEditorReducer(stateFor(), {
       method: "shares",
@@ -663,17 +661,6 @@ describe("remainingToAssign", () => {
       kind: "shares",
       totalShares: 2,
     })
-  })
-})
-
-describe("liveMembers", () => {
-  it("leaves a deleted person out of a new expense", () => {
-    expect(
-      liveMembers([
-        { id: "p-me", isDeleted: false },
-        { id: "p-gone", isDeleted: true },
-      ])
-    ).toEqual([{ id: "p-me", isDeleted: false }])
   })
 })
 
@@ -746,6 +733,7 @@ describe("nextExpenseState", () => {
     expect(next.splitMethod).toBe("percent")
     expect(next.participants.map((p) => p.value)).toEqual(["50", "50"])
   })
+
   it("reapplies the group's default weights to a shares split", () => {
     const next = nextExpenseState(
       { ...stateFor(), description: "Rent", splitMethod: "shares" },
@@ -760,129 +748,59 @@ describe("nextExpenseState", () => {
   })
 })
 
-describe("helpers", () => {
-  it("has a placeholder for every value-based method", () => {
-    expect(splitValuePlaceholder("equal")).toBe("")
-    expect(splitValuePlaceholder("exact")).toBe("0.00")
-    expect(splitValuePlaceholder("percent")).toBe("0")
-    expect(splitValuePlaceholder("shares")).toBe("1")
-  })
-})
-
-describe("validateExpenseEditor", () => {
-  it("asks for a description first", () => {
-    expect(validateExpenseEditor({ ...stateFor(), amount: "10" })).toEqual({
-      field: "description",
-      message: "Add a description.",
-    })
-  })
-
-  it("asks for at least one person", () => {
-    const state = {
-      ...createEditorState({
-        currency: "USD",
-        date: "2026-11-20",
-        meId: me.id,
-      }),
-      amount: "10",
-      description: "Dinner",
-      peopleIds: [],
-      participants: [],
-    }
-
-    expect(validateExpenseEditor(state)).toEqual({
-      field: "with",
-      message: "Add at least one person.",
-    })
-  })
-
-  it("reports an empty amount and a broken expression", () => {
-    expect(
-      validateExpenseEditor({ ...stateFor(), description: "Dinner" })
-    ).toEqual({ field: "amount", message: "Enter an amount." })
-    expect(
-      validateExpenseEditor({
-        ...stateFor(),
-        amount: "12+",
-        description: "Dinner",
-      })
-    ).toEqual({ field: "amount", message: "That amount is unfinished." })
-  })
-
-  it("reports payers that do not add up to the total", () => {
+describe("unclaimedLinesError", () => {
+  const stateWithOpenLine = (
+    patch: Partial<ExpenseEditorState<string>> = {}
+  ) => {
     let state = expenseEditorReducer(
-      { ...stateFor(), amount: "84.20", description: "Dinner" },
-      { type: "setMultiplePayers", multiple: true }
+      { ...stateFor(), amount: "0", description: "Dinner" },
+      { type: "setSplitMethod", method: "itemized" }
     )
+    state = expenseEditorReducer(state, { type: "addItem" })
     state = expenseEditorReducer(state, {
-      type: "setPayerAmount",
-      personId: me.id,
-      amount: "80",
-    })
-
-    expect(validateExpenseEditor(state)).toEqual({
-      field: "payer",
-      message: "Payers paid $80.00, total is $84.20.",
-    })
-  })
-
-  it("requires an item when the split is itemized", () => {
-    const empty = expenseEditorReducer(
-      { ...stateFor(), amount: "0", description: "Groceries" },
-      { type: "setSplitMethod", method: "itemized" }
-    )
-    expect(validateExpenseEditor(empty)).toEqual({
-      field: "split",
-      message: "Add at least one item.",
-    })
-
-    const withItem = expenseEditorReducer(empty, { type: "addItem" })
-    expect(validateExpenseEditor(withItem)).toBeNull()
-  })
-
-  const stateWithOpenLine = (patch: Partial<ExpenseEditorState> = {}) => {
-    const base = expenseEditorReducer(
-      { ...stateFor(), amount: "0", description: "Groceries", repeat: "none" },
-      { type: "setSplitMethod", method: "itemized" }
-    )
-    const withItem = expenseEditorReducer(base, { type: "addItem" })
-    const line = withItem.items[0]
-    const open = expenseEditorReducer(withItem, {
       type: "setItem",
-      key: line?.key ?? "",
-      patch: { amount: "12.00", name: "Pasta" },
+      key: state.items[0]?.key ?? "",
+      patch: { amount: "24.00", name: "Pasta" },
     })
-
-    return { ...open, ...patch }
+    return { ...state, ...patch }
   }
 
   it("lets a group line wait for someone to claim it", () => {
-    const state = stateWithOpenLine()
+    const state = stateWithOpenLine({ repeat: "none" })
 
-    expect(validateExpenseEditor(state)).toBeNull()
+    expect(unclaimedLinesError(state)).toBeNull()
     expect(hasUnclaimedLines(state)).toBe(true)
   })
 
-  it("refuses an open line in a direct expense", () => {
-    expect(validateExpenseEditor(stateWithOpenLine({ groupId: null }))).toEqual(
-      { field: "split", message: 'item "Pasta" has no people' }
+  it("refuses an unclaimed line in a direct expense", () => {
+    expect(unclaimedLinesError(stateWithOpenLine({ groupId: null }))).toBe(
+      'item "Pasta" has no people'
     )
   })
 
-  it("blocks a repeating expense with an open line", () => {
-    expect(
-      validateExpenseEditor(stateWithOpenLine({ repeat: "monthly" }))
-    ).toEqual({
-      field: "split",
-      message: "a repeating expense cannot have unclaimed lines",
-    })
+  it("blocks saving a repeating expense with unclaimed lines", () => {
+    expect(unclaimedLinesError(stateWithOpenLine({ repeat: "monthly" }))).toBe(
+      "a repeating expense cannot have unclaimed lines"
+    )
   })
 
-  it("ignores a blank row the save leaves out", () => {
-    const open = stateWithOpenLine({ repeat: "monthly" })
-    const claimed = expenseEditorReducer(open, {
+  it("accepts a line once somebody is on it", () => {
+    const state = stateWithOpenLine({ repeat: "monthly" })
+    const claimed = expenseEditorReducer(state, {
       type: "toggleItemPerson",
-      key: open.items[0]?.key ?? "",
+      key: state.items[0]?.key ?? "",
+      personId: me.id,
+    })
+
+    expect(unclaimedLinesError(claimed)).toBeNull()
+    expect(hasUnclaimedLines(claimed)).toBe(false)
+  })
+
+  it("ignores a line with no name, no amount and nobody", () => {
+    const state = stateWithOpenLine({ repeat: "monthly" })
+    const claimed = expenseEditorReducer(state, {
+      type: "toggleItemPerson",
+      key: state.items[0]?.key ?? "",
       personId: me.id,
     })
     const added = expenseEditorReducer(claimed, { type: "addItem" })
@@ -892,8 +810,244 @@ describe("validateExpenseEditor", () => {
       patch: { personIds: [] },
     })
 
+    expect(unclaimedLinesError(blank)).toBeNull()
     expect(hasUnclaimedLines(blank)).toBe(false)
-    expect(validateExpenseEditor(blank)).toBeNull()
+  })
+
+  it("says nothing when the split is not itemized", () => {
+    const state = stateWithOpenLine({
+      repeat: "monthly",
+      splitMethod: "equal",
+    })
+
+    expect(unclaimedLinesError(state)).toBeNull()
+    expect(hasUnclaimedLines(state)).toBe(false)
+  })
+})
+
+describe("helpers", () => {
+  it("formats today as a date input value", () => {
+    expect(todayISO(new Date(2026, 10, 20, 9, 5))).toBe("2026-11-20")
+  })
+
+  it("leaves a deleted person out of a new expense", () => {
+    expect(
+      liveMembers([
+        { id: "p-me", isDeleted: false },
+        { id: "p-gone", isDeleted: true },
+      ])
+    ).toEqual([{ id: "p-me", isDeleted: false }])
+  })
+
+  it("has a placeholder for every value-based method", () => {
+    expect(splitValuePlaceholder("equal")).toBe("")
+    expect(splitValuePlaceholder("exact")).toBe("0.00")
+    expect(splitValuePlaceholder("percent")).toBe("0")
+    expect(splitValuePlaceholder("shares")).toBe("1")
+  })
+})
+
+describe("initialState", () => {
+  const groups = [
+    {
+      currency: "EUR",
+      id: "g-1",
+      members: [
+        { id: "p-me", isDeleted: false, weight: 2 },
+        { id: "p-sam", isDeleted: false, weight: 1 },
+        { id: "p-gone", isDeleted: true, weight: 3 },
+      ],
+    },
+    {
+      currency: "CAD",
+      id: "g-2",
+      members: [
+        { id: "p-me", isDeleted: false, weight: null },
+        { id: "p-sam", isDeleted: false, weight: null },
+      ],
+    },
+  ]
+
+  it("loads an expense for editing", () => {
+    const state = initialState({
+      date: "2026-12-01",
+      defaultCurrency: "USD",
+      expense: expense(),
+      expenseId: "e-1",
+      groups,
+      meId: me.id,
+    })
+
+    expect(state?.mode).toBe("edit")
+    expect(state?.expenseId).toBe("e-1")
+    expect(state?.description).toBe("Dinner at Lupa")
+    expect(state?.date).toBe("2026-11-20")
+  })
+
+  it("loads an expense for duplicating dated today", () => {
+    const state = initialState({
+      date: "2026-12-01",
+      defaultCurrency: "USD",
+      duplicateOfId: "e-1",
+      expense: expense(),
+      groups,
+      meId: me.id,
+    })
+
+    expect(state?.mode).toBe("duplicate")
+    expect(state?.expenseId).toBeNull()
+    expect(state?.duplicateOfId).toBe("e-1")
+    expect(state?.date).toBe("2026-12-01")
+  })
+
+  it("returns null when an edit or duplicate has no expense", () => {
+    expect(
+      initialState({
+        date: "2026-12-01",
+        defaultCurrency: "USD",
+        expense: null,
+        expenseId: "e-1",
+        groups,
+        meId: me.id,
+      })
+    ).toBeNull()
+  })
+
+  it("applies the group currency and weighted split on create", () => {
+    const state = initialState({
+      date: "2026-12-01",
+      defaultCurrency: "USD",
+      expense: null,
+      groupId: "g-1",
+      groups,
+      meId: me.id,
+    })
+
+    expect(state?.mode).toBe("create")
+    expect(state?.currency).toBe("EUR")
+    expect(state?.peopleIds).toEqual([me.id, sam.id])
+    expect(state?.splitMethod).toBe("shares")
+    expect(state?.participants.map((participant) => participant.value)).toEqual(
+      ["2", "1"]
+    )
+  })
+
+  it("splits equally for a group without weights", () => {
+    const state = initialState({
+      date: "2026-12-01",
+      defaultCurrency: "USD",
+      expense: null,
+      groupId: "g-2",
+      groups,
+      meId: me.id,
+    })
+
+    expect(state?.currency).toBe("CAD")
+    expect(state?.splitMethod).toBe("equal")
+  })
+
+  it("uses the default currency and given people for a direct expense", () => {
+    const state = initialState({
+      date: "2026-12-01",
+      defaultCurrency: "GBP",
+      expense: null,
+      groups,
+      meId: me.id,
+      personIds: [sam.id],
+    })
+
+    expect(state?.currency).toBe("GBP")
+    expect(state?.groupId).toBeNull()
+    expect(state?.peopleIds).toEqual([me.id, sam.id])
+    expect(state?.splitMethod).toBe("equal")
+  })
+})
+
+describe("validateExpenseEditor", () => {
+  const valid = () => ({
+    ...stateFor(),
+    amount: "100.00",
+    description: "Dinner",
+  })
+
+  it("accepts a complete single-payer expense", () => {
+    const state = valid()
+
+    expect(validateExpenseEditor(state)).toBeNull()
+  })
+
+  it("requires a description", () => {
+    const state = { ...valid(), description: "  " }
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "description",
+      message: "Add a description.",
+    })
+  })
+
+  it("requires at least one person", () => {
+    const state = { ...valid(), peopleIds: [] }
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "with",
+      message: "Add at least one person.",
+    })
+  })
+
+  it("asks for an amount when the amount is empty", () => {
+    const state = { ...valid(), amount: "" }
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "amount",
+      message: "Enter an amount.",
+    })
+  })
+
+  it("reports the amount expression error", () => {
+    const state = { ...valid(), amount: "abc" }
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "amount",
+      message: '"a" is not part of an amount.',
+    })
+  })
+
+  it("rejects multiple payers whose payments do not match the total", () => {
+    const state = {
+      ...valid(),
+      multiplePayers: true,
+      payers: [
+        { amount: "40.00", personId: me.id },
+        { amount: "50.00", personId: sam.id },
+      ],
+    }
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "payer",
+      message: "Payers paid $90.00, total is $100.00.",
+    })
+  })
+
+  it("accepts multiple payers whose payments match the total", () => {
+    const state = {
+      ...valid(),
+      multiplePayers: true,
+      payers: [
+        { amount: "40.00", personId: me.id },
+        { amount: "60.00", personId: sam.id },
+      ],
+    }
+
+    expect(validateExpenseEditor(state)).toBeNull()
+  })
+
+  it("reports an unfinished amount expression", () => {
+    const state = { ...valid(), amount: "12+" }
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "amount",
+      message: "That amount is unfinished.",
+    })
   })
 
   it("leaves split math the server owns to the preview", () => {
@@ -912,5 +1066,73 @@ describe("validateExpenseEditor", () => {
       kind: "percent",
       remainingPercent: 10,
     })
+  })
+
+  it("requires at least one item for an itemized expense", () => {
+    const state = { ...valid(), items: [], splitMethod: "itemized" as const }
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Add at least one item.",
+    })
+  })
+})
+
+describe("canPreview", () => {
+  const valid = () => ({
+    ...stateFor(),
+    amount: "100.00",
+    description: "Dinner",
+  })
+
+  it("still previews when the payers do not match the total", () => {
+    const state = {
+      ...valid(),
+      multiplePayers: true,
+      payers: [
+        { amount: "40.00", personId: me.id },
+        { amount: "50.00", personId: sam.id },
+      ],
+    }
+
+    expect(canPreview(state)).toBe(true)
+  })
+})
+
+describe("payerNames", () => {
+  const nameFor = (personId: string) =>
+    personId === sam.id ? "Sam" : "someone"
+
+  it("names you for a single payer who is me", () => {
+    const state = {
+      ...stateFor(),
+      payers: [{ amount: "", personId: me.id }],
+    }
+
+    expect(payerNames(state, me.id, nameFor)).toEqual(["you"])
+  })
+
+  it("names the other person for a single payer", () => {
+    const state = {
+      ...stateFor(),
+      payers: [{ amount: "", personId: sam.id }],
+    }
+
+    expect(payerNames(state, me.id, nameFor)).toEqual(["Sam"])
+  })
+
+  it("lists only multiple payers who paid, with you for me", () => {
+    const state = {
+      ...stateFor(),
+      multiplePayers: true,
+      payers: [
+        { amount: "40.00", personId: me.id },
+        { amount: "50.00", personId: sam.id },
+        { amount: "", personId: alex.id },
+      ],
+      peopleIds: [me.id, sam.id, alex.id],
+    }
+
+    expect(payerNames(state, me.id, nameFor)).toEqual(["you", "Sam"])
   })
 })

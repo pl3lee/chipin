@@ -1,8 +1,8 @@
+import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import {
   SkeletonBlock,
@@ -12,7 +12,6 @@ import {
 import { AppText } from "@/components/text"
 import type { CommentBody } from "@/generated/api/model"
 import { formatDetailTime } from "@/lib/expense-detail"
-import { displayName } from "@/lib/person"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 

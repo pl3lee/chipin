@@ -1,21 +1,20 @@
-import { describe, expect, it } from "vitest"
-
-import type { ShellGroup } from "~/features/shell/shell-data"
 import type {
   CurrencyTotalBody,
   FriendBalanceBody,
   MoneyBody,
   Person,
   SuggestionBody,
-} from "~/generated/api/model"
+} from "@chipin/core/generated/model"
+import { describe, expect, it } from "vitest"
 
 import {
   type HomeBalances,
+  type HomeGroup,
   homeFigures,
   homePeople,
   homeStanding,
   homeSummary,
-} from "./dashboard"
+} from "./home"
 
 const meId = "01a2170c-a600-7820-9233-aa834afaa0f4"
 
@@ -30,7 +29,7 @@ const person = (id: string, name: string): Person => ({
 
 const me = person(meId, "Dev User")
 
-const groups: ShellGroup[] = [
+const groups: HomeGroup[] = [
   { id: "g1", name: "Lisbon trip" },
   { id: "g2", name: "Maple Street" },
 ]
@@ -106,6 +105,7 @@ describe("homeFigures", () => {
       netMinor: -95179,
       oweMinor: 116652,
       owedMinor: 21473,
+      ratesDate: "2026-11-26",
     })
     expect(figures.rows.map((row) => row.currency)).toEqual(["USD", "EUR"])
     expect(figures.mixedCurrencies).toBe(true)
@@ -220,18 +220,18 @@ describe("homePeople", () => {
   it("keeps every currency and both directions on one row", () => {
     const people = homePeople(friends, suggestions, groups, meId)
 
-    expect(people.active[0].balances).toEqual([
-      { amount_minor: 12773, currency: "EUR" },
-      { amount_minor: -78031, currency: "USD" },
+    expect(people.active[0]?.balances).toEqual([
+      { amountMinor: 12773, currency: "EUR" },
+      { amountMinor: -78031, currency: "USD" },
     ])
   })
 
   it("names the groups behind a balance once, in suggestion order", () => {
     const people = homePeople(friends, suggestions, groups, meId)
 
-    expect(people.active[0].via).toEqual(["Lisbon trip", "Maple Street"])
-    expect(people.active[1].via).toEqual(["Lisbon trip"])
-    expect(people.active[2].via).toEqual([])
+    expect(people.active[0]?.via).toEqual(["Lisbon trip", "Maple Street"])
+    expect(people.active[1]?.via).toEqual(["Lisbon trip"])
+    expect(people.active[2]?.via).toEqual([])
   })
 
   it("has no via names for a person without a suggestion", () => {
@@ -242,7 +242,7 @@ describe("homePeople", () => {
       meId
     )
 
-    expect(people.active[0].via).toEqual([])
+    expect(people.active[0]?.via).toEqual([])
   })
 
   it("is empty with no friends", () => {

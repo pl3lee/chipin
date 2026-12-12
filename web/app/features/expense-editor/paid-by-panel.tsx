@@ -1,26 +1,24 @@
-import { Check } from "lucide-react"
-import type { Dispatch } from "react"
-
-import { Money } from "~/components/money"
-import { PersonAvatar } from "~/components/person-avatar"
-import { Input } from "~/components/ui/input"
-import { cn } from "~/lib/utils"
-
 import {
   type ExpenseEditorAction,
   type ExpenseEditorState,
   editorTotalMinor,
   payerRemainingMinor,
-} from "./editor-state"
-import type { EditorPerson } from "./use-editor-data"
+} from "@chipin/core/expense-editor"
+import type { EditorPerson } from "@chipin/core/person"
+import { Check } from "lucide-react"
+import type { Dispatch } from "react"
+import { Money } from "~/components/money"
+import { PersonAvatar } from "~/components/person-avatar"
+import { Input } from "~/components/ui/input"
+import { cn } from "~/lib/utils"
 
 export type PaidByPanelProps = {
   currency: string
   directory: Record<string, EditorPerson>
-  dispatch: Dispatch<ExpenseEditorAction>
+  dispatch: Dispatch<ExpenseEditorAction<File>>
   error?: string | null
   meId: string
-  state: ExpenseEditorState
+  state: ExpenseEditorState<File>
 }
 
 export function PaidByPanel({

@@ -6,7 +6,6 @@ import {
   addedByLine,
   claimPillLabel,
   createdViaAgent,
-  expenseHistorySentence,
   expenseSubtitle,
   formatDetailDate,
   formatDetailTime,
@@ -123,84 +122,6 @@ describe("repeatLabel", () => {
   it("spells out each repeat", () => {
     expect(repeatLabel("biweekly")).toBe("every two weeks")
     expect(repeatLabel("monthly")).toBe("monthly")
-  })
-})
-
-describe("expenseHistorySentence", () => {
-  it("names the actor and the change", () => {
-    expect(expenseHistorySentence(activity(), "me")).toBe(
-      "Alex Chen added Tacos"
-    )
-    expect(
-      expenseHistorySentence(
-        activity({
-          kind: "expense_updated",
-          payload: { changed_fields: ["total", "date"] },
-        }),
-        "me"
-      )
-    ).toBe("Alex Chen changed total, date")
-  })
-
-  it("falls back to a plain edit and to a generic update", () => {
-    expect(
-      expenseHistorySentence(
-        activity({
-          kind: "expense_updated",
-          payload: { changed_fields: [], expense_description: "Tacos" },
-        }),
-        "me"
-      )
-    ).toBe("Alex Chen edited Tacos")
-    expect(
-      expenseHistorySentence(activity({ kind: "group_updated" }), "me")
-    ).toBe("Alex Chen updated this entry")
-  })
-
-  it("calls me You", () => {
-    expect(
-      expenseHistorySentence(
-        activity({ actor: me, kind: "expense_deleted" }),
-        "me"
-      )
-    ).toBe("You deleted Tacos")
-  })
-
-  it("covers a line claimed or unclaimed, for the actor or someone else", () => {
-    const claimedFor = (subject: Person, actor: Person) =>
-      activity({
-        actor,
-        kind: "item_claimed",
-        payload: { item_name: "Pasta", subject_person: subject },
-      })
-
-    expect(expenseHistorySentence(claimedFor(alex, me), "me")).toBe(
-      "You claimed Pasta for Alex Chen"
-    )
-    expect(expenseHistorySentence(claimedFor(alex, alex), "me")).toBe(
-      "Alex Chen claimed Pasta"
-    )
-    expect(
-      expenseHistorySentence(
-        activity({
-          kind: "item_unclaimed",
-          payload: { item_name: "Pasta", subject_person: alex },
-        }),
-        "me"
-      )
-    ).toBe("Alex Chen unclaimed Pasta")
-    expect(
-      expenseHistorySentence(activity({ kind: "item_claimed" }), "me")
-    ).toBe("Alex Chen claimed a line")
-  })
-
-  it("covers comments and payments", () => {
-    expect(
-      expenseHistorySentence(activity({ kind: "comment_added" }), "me")
-    ).toBe("Alex Chen commented")
-    expect(
-      expenseHistorySentence(activity({ kind: "payment_updated" }), "me")
-    ).toBe("Alex Chen edited a payment")
   })
 })
 

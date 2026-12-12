@@ -1,6 +1,6 @@
+import type { EditorField, FieldError } from "@chipin/core/expense-editor"
 import { ApiError } from "@/api/api-error"
 import { describeError } from "@/lib/errors"
-import type { EditorField, FieldError } from "@/lib/expense-editor-state"
 
 const fieldForError = (message: string): EditorField => {
   const lower = message.toLowerCase()

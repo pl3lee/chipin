@@ -1,3 +1,8 @@
+import {
+  activityEffect,
+  activityTarget,
+  describeActivity,
+} from "@chipin/core/activity"
 import { formatMoney } from "@chipin/core/money"
 import { Ionicons } from "@expo/vector-icons"
 import type { ViewStyle } from "react-native"
@@ -11,8 +16,6 @@ import {
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { ActivityBody } from "@/generated/api/model"
-import { activityEffect, describeActivity } from "@/lib/activity"
-import { activityTarget } from "@/lib/activity-feed"
 import { formatTime } from "@/lib/date"
 import { useTheme } from "@/theme/use-theme"
 

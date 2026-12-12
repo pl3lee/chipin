@@ -1,8 +1,7 @@
+import type { ConvertedAmount as ConvertedAmountValue } from "@chipin/core/conversion"
 import type { StyleProp, TextStyle } from "react-native"
-
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
-import type { ConvertedBalancesBody } from "@/generated/api/model"
 import { approximateMoneyLabel } from "@/lib/conversion"
 
 /** "≈ $25.00": the mark and the amount, the amount on the mono face. */
@@ -42,7 +41,7 @@ export function ConvertedAmount({
   style,
   variant = "caption",
 }: {
-  converted: ConvertedBalancesBody | null | undefined
+  converted: ConvertedAmountValue | null | undefined
   style?: StyleProp<TextStyle>
   variant?: "caption" | "small"
 }) {
@@ -52,12 +51,12 @@ export function ConvertedAmount({
 
   return (
     <ApproximateMoney
-      amountMinor={converted.amount_minor}
+      amountMinor={converted.amountMinor}
       currency={converted.currency}
       label={approximateMoneyLabel(
-        converted.amount_minor,
+        converted.amountMinor,
         converted.currency,
-        converted.rates_date
+        converted.ratesDate
       )}
       style={style}
       variant={variant}

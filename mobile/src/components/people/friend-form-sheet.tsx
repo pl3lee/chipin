@@ -1,7 +1,12 @@
+import {
+  addFriendBody,
+  type FriendFormErrors,
+  type FriendInput,
+  validateFriendInput,
+} from "@chipin/core/friend-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { Alert, View } from "react-native"
-
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { TextField } from "@/components/text-field"
@@ -12,12 +17,6 @@ import {
 import type { Person } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import {
-  addFriendBody,
-  type FriendFormErrors,
-  type FriendInput,
-  validateFriendInput,
-} from "@/lib/friend-form"
 
 import { Sheet } from "./sheet"
 

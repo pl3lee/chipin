@@ -1,7 +1,16 @@
+import {
+  type HomeFigures,
+  type HomePerson,
+  type HomeStanding,
+  type HomeSummaryEntry,
+  homeFigures,
+  homePeople,
+  homeStanding,
+  homeSummary,
+} from "@chipin/core/home"
 import { Plus, UsersRound } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router"
-
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
@@ -19,17 +28,6 @@ import type { ShellData } from "~/features/shell/shell-data"
 import { useGetV1Balances, useGetV1SettleUp } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 import { pluralize } from "~/lib/plural"
-
-import {
-  type HomeFigures,
-  type HomePerson,
-  type HomeStanding,
-  type HomeSummaryEntry,
-  homeFigures,
-  homePeople,
-  homeStanding,
-  homeSummary,
-} from "./dashboard"
 
 const summaryLabels: Record<HomeSummaryEntry["direction"], string> = {
   owe: "you owe",
@@ -168,12 +166,12 @@ function PersonRow({ entry }: { entry: HomePerson }) {
                   </span>
                 ) : null}
                 <span className="text-muted-foreground">
-                  {balance.amount_minor > 0 ? "owes you" : "you owe"}
+                  {balance.amountMinor > 0 ? "owes you" : "you owe"}
                 </span>
                 <Money
-                  amountMinor={Math.abs(balance.amount_minor)}
+                  amountMinor={Math.abs(balance.amountMinor)}
                   currency={balance.currency}
-                  tone={balance.amount_minor > 0 ? "owed" : "owe"}
+                  tone={balance.amountMinor > 0 ? "owed" : "owe"}
                 />
               </span>
             ))}

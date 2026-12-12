@@ -1,10 +1,3 @@
-import { Ionicons } from "@expo/vector-icons"
-import type { Dispatch } from "react"
-import { Pressable, StyleSheet, TextInput, View } from "react-native"
-
-import { Avatar } from "@/components/avatar"
-import { Money } from "@/components/money"
-import { AppText } from "@/components/text"
 import {
   canCollectItemClaims,
   type ExpenseEditorAction,
@@ -16,14 +9,20 @@ import {
   SPLIT_METHOD_CONTROL_LABELS,
   SPLIT_METHODS,
   splitValuePlaceholder,
-} from "@/lib/expense-editor-state"
-import { displayName } from "@/lib/person"
+} from "@chipin/core/expense-editor"
+import type { EditorPerson } from "@chipin/core/person"
+import { displayName } from "@chipin/core/person"
+import { Ionicons } from "@expo/vector-icons"
+import type { Dispatch } from "react"
+import { Pressable, StyleSheet, TextInput, View } from "react-native"
+import { Avatar } from "@/components/avatar"
+import { Money } from "@/components/money"
+import { AppText } from "@/components/text"
 import { pluralize } from "@/lib/plural"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
-
+import type { EditorReceipt } from "./receipt-field"
 import { Segmented } from "./segmented"
-import type { EditorPerson } from "./use-editor-data"
 
 const methodOptions = SPLIT_METHODS.map((method) => ({
   label: SPLIT_METHOD_CONTROL_LABELS[method],
@@ -44,12 +43,12 @@ export function SplitPanel({
   currency: string
   defaultSplitGroup?: { id: string; name: string } | null
   directory: Record<string, EditorPerson>
-  dispatch: Dispatch<ExpenseEditorAction>
+  dispatch: Dispatch<ExpenseEditorAction<EditorReceipt>>
   error?: string | null
   meId: string
   pending: boolean
   preview: Record<string, number> | null
-  state: ExpenseEditorState
+  state: ExpenseEditorState<EditorReceipt>
 }) {
   const { colors, fonts } = useTheme()
   const total = editorTotalMinor(state)
@@ -454,7 +453,7 @@ export function SplitPanel({
   )
 }
 
-const remainingLabel = (state: ExpenseEditorState) => {
+const remainingLabel = (state: ExpenseEditorState<EditorReceipt>) => {
   const remaining = remainingToAssign(state)
 
   switch (remaining.kind) {

@@ -1,8 +1,17 @@
+import {
+  formatPercent,
+  isEqualSplit,
+  type MemberWeight,
+  parseWeight,
+  weightPreview,
+  weightsDiffer,
+  weightsFromMembers,
+} from "@chipin/core/default-split"
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
 import { Pressable, Switch, TextInput, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
@@ -15,16 +24,6 @@ import { AppText, type TextTone } from "@/components/text"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import type { GroupBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
-import {
-  formatPercent,
-  isEqualSplit,
-  type MemberWeight,
-  parseWeight,
-  weightPreview,
-  weightsDiffer,
-  weightsFromMembers,
-} from "@/lib/group-default-split"
-import { displayName } from "@/lib/person"
 import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"

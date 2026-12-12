@@ -1,7 +1,6 @@
+import { displayName } from "@chipin/core/person"
 import { Link } from "react-router"
-
 import { Money } from "~/components/money"
-import { displayName } from "~/lib/person-name"
 
 import { type DebtLine, debtInvolving } from "./group-balance"
 

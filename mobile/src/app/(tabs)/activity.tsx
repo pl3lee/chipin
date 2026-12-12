@@ -1,3 +1,4 @@
+import { activityTarget } from "@chipin/core/activity"
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -7,7 +8,6 @@ import { useFocusEffect, useRouter } from "expo-router"
 import { useCallback, useRef } from "react"
 import { Alert, FlatList, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-
 import {
   ActivityRow,
   ActivityRowSkeleton,
@@ -28,8 +28,7 @@ import {
   usePostV1ActivityRead,
 } from "@/generated/api/client"
 import type { ActivityBody } from "@/generated/api/model"
-import { groupActivitiesByDay } from "@/lib/activity"
-import { activityTarget, unreadActivityIds } from "@/lib/activity-feed"
+import { groupActivitiesByDay, unreadActivityIds } from "@/lib/activity-feed"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"

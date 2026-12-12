@@ -1,8 +1,13 @@
+import {
+  addFriendBody,
+  type FriendFormErrors,
+  type FriendInput,
+  validateFriendInput,
+} from "@chipin/core/friend-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { UserPlus } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -22,13 +27,6 @@ import { Input } from "~/components/ui/input"
 import { errorMessage } from "~/features/shell/error-message"
 import { usePostV1Friends } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
-
-import {
-  addFriendBody,
-  type FriendFormErrors,
-  type FriendInput,
-  validateFriendInput,
-} from "./friend-form"
 
 export type AddFriendDialogProps = {
   open: boolean

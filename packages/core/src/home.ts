@@ -1,13 +1,13 @@
 import type {
-  ConvertedBalancesBody,
   ConvertedTotalBody,
   CurrencyTotalBody,
   FriendBalanceBody,
   Person,
   SuggestionBody,
-} from "@/generated/api/model"
+} from "@chipin/core/generated/model"
 
-import { outstandingMoney } from "./friend-balance"
+import { type ConvertedAmount, toConvertedAmount } from "./conversion"
+import { outstandingBalances } from "./friend"
 
 export type HomeFigure = {
   currency: string
@@ -36,7 +36,7 @@ export type HomeGroup = {
 
 export type HomePerson = {
   balances: HomePersonBalance[]
-  converted: ConvertedBalancesBody | null
+  converted: ConvertedAmount | null
   person: Person
   via: string[]
 }
@@ -153,7 +153,7 @@ export const homePeople = (
   const settled: Person[] = []
 
   for (const friend of friends ?? []) {
-    const balances = outstandingMoney(friend.balances).map((balance) => ({
+    const balances = outstandingBalances(friend.balances).map((balance) => ({
       amountMinor: balance.amount_minor,
       currency: balance.currency,
     }))
@@ -164,7 +164,7 @@ export const homePeople = (
 
     active.push({
       balances,
-      converted: friend.converted ?? null,
+      converted: toConvertedAmount(friend.converted),
       person: friend.person,
       via: via.get(friend.person.id) ?? [],
     })

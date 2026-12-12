@@ -1,6 +1,6 @@
+import { displayName } from "@chipin/core/person"
 import type { ViewStyle } from "react-native"
 import { View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
@@ -8,7 +8,6 @@ import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { LegBody } from "@/generated/api/model"
 import { conversionSourceText } from "@/lib/conversion"
-import { displayName } from "@/lib/person"
 
 const LEG_ROW: ViewStyle = {
   alignItems: "center",

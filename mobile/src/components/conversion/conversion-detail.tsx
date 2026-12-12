@@ -1,7 +1,7 @@
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { Alert, View } from "react-native"
-
 import { Button, ButtonSkeleton } from "@/components/button"
 import {
   ConversionLegs,
@@ -25,7 +25,6 @@ import { successData } from "@/lib/api-response"
 import { conversionTitle, ratesLabel } from "@/lib/conversion"
 import { formatShortDate, formatTime } from "@/lib/date"
 import { describeError } from "@/lib/errors"
-import { displayName } from "@/lib/person"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 

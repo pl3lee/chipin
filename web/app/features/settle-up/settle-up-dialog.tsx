@@ -1,6 +1,8 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
+import { offsetDateISO, todayISO } from "@chipin/core/expense-editor"
 import { formatMoney, fromMinor } from "@chipin/core/money"
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Loader2 } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -18,7 +20,6 @@ import {
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
 import { Skeleton } from "~/components/ui/skeleton"
-import { offsetDateISO, todayISO } from "~/features/expense-editor/editor-state"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useGetV1Friends,
@@ -31,7 +32,6 @@ import {
 import type { Person, SuggestionBody } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
-import { displayName } from "~/lib/person-name"
 import { cn } from "~/lib/utils"
 import type { SettleUpOpenOptions } from "./settle-up-context"
 import { suggestionPhrase } from "./settle-up-suggestion"

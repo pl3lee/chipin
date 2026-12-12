@@ -1,13 +1,12 @@
+import type { ExpenseEditorMode } from "@chipin/core/expense-editor"
 import { View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
-
 import { ButtonSkeleton } from "@/components/button"
 import { CurrencyPickerSkeleton } from "@/components/currency-picker"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { contentColumn } from "@/components/screen"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
-import type { ExpenseEditorMode } from "@/lib/expense-editor-state"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 

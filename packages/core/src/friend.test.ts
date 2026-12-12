@@ -1,6 +1,5 @@
+import type { FriendBalanceResponseBody } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
-
-import type { FriendBalanceResponseBody } from "~/generated/api/model"
 
 import {
   friendBalanceClaims,
@@ -89,18 +88,6 @@ describe("friendBalanceLines", () => {
     ])
   })
 
-  it("shortens a name to its first word in a sentence", () => {
-    expect(friendShortName({ is_deleted: false, name: "Alex Rivera" })).toBe(
-      "Alex"
-    )
-  })
-
-  it("keeps the whole name of a deleted person in a sentence", () => {
-    expect(friendShortName({ is_deleted: true, name: "Deleted user" })).toBe(
-      "Deleted user"
-    )
-  })
-
   it("has no lines when everything is settled", () => {
     expect(
       friendBalanceLines(
@@ -116,5 +103,19 @@ describe("friendBalanceLines", () => {
         })
       )
     ).toEqual([])
+  })
+})
+
+describe("friendShortName", () => {
+  it("shortens a name to its first word in a sentence", () => {
+    expect(friendShortName({ is_deleted: false, name: "Alex Rivera" })).toBe(
+      "Alex"
+    )
+  })
+
+  it("keeps the whole name of a deleted person in a sentence", () => {
+    expect(friendShortName({ is_deleted: true, name: "Deleted user" })).toBe(
+      "Deleted user"
+    )
   })
 })

@@ -1,4 +1,4 @@
-import type { Person } from "@/generated/api/model"
+import type { Expense, Person } from "./generated/model"
 
 export type NamedPerson = {
   id: string
@@ -22,19 +22,6 @@ export const displayName = (
   return name === "" ? fallback : name
 }
 
-// shortName is the name a sentence uses: the first word, except for a deleted
-// person, whose whole label reads as one name.
-export const shortName = (person: {
-  is_deleted: boolean
-  name: string
-}): string => {
-  const name = person.name.trim()
-  if (person.is_deleted) {
-    return name
-  }
-  return name.split(/\s+/)[0] || name
-}
-
 export const midSentenceName = (
   person: NamedPerson | null | undefined,
   meId: string,
@@ -44,7 +31,6 @@ export const midSentenceName = (
   return name === "You" ? "you" : name
 }
 
-// EditorPerson is the person shape the expense editor works with.
 export type EditorPerson = {
   email: string | null
   id: string
@@ -60,3 +46,21 @@ export const toEditorPerson = (person: Person): EditorPerson => ({
   isPlaceholder: person.is_placeholder,
   name: person.name,
 })
+
+/** The directory an edit needs: a deleted person can still be on an expense that shares no group with the viewer, and search leaves them out. */
+export const expensePeople = (expense: Expense): EditorPerson[] => {
+  const map: Record<string, EditorPerson> = {}
+  const add = (person: Person) => {
+    map[person.id] = toEditorPerson(person)
+  }
+  for (const payer of expense.payers ?? []) {
+    add(payer.person)
+  }
+  for (const share of expense.shares ?? []) {
+    add(share.person)
+  }
+  add(expense.created_by)
+  add(expense.updated_by)
+
+  return Object.values(map)
+}

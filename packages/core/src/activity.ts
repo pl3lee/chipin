@@ -1,6 +1,5 @@
-import { formatMoney } from "@chipin/core/money"
-import type { ActivityBody } from "@/generated/api/model"
-import { dayKey, formatDayLabel } from "./date"
+import type { ActivityBody, ActivityPayloadBody } from "./generated/model"
+import { formatMoney } from "./money"
 import { displayName, midSentenceName } from "./person"
 
 export type ActivitySegment = {
@@ -8,16 +7,39 @@ export type ActivitySegment = {
   text: string
 }
 
-export type KeyedActivitySegment = ActivitySegment & { id: number }
+export type KeyedActivitySegment = ActivitySegment & {
+  id: number
+}
+
+export type ActivityContext = "expenseHistory" | "feed"
+
+export type ActivityEffect = {
+  amountMinor: number
+  currency: string
+  label: "you borrowed" | "you lent" | "you paid" | "you received"
+  tone: "muted" | "owe" | "owed"
+}
+
+export type ActivityTarget =
+  | { id: string; kind: "conversion" }
+  | { id: string; kind: "expense" }
+  | { id: string; kind: "friend" }
+  | { id: string; kind: "group" }
+
+const CONVERSION_KINDS: ReadonlySet<string> = new Set([
+  "conversion_deleted",
+  "conversion_restored",
+  "currency_converted",
+])
 
 const plain = (text: string): ActivitySegment => ({ text })
 const strong = (text: string): ActivitySegment => ({ emphasis: true, text })
 
-const isMe = (activity: ActivityBody, meId: string) =>
-  activity.actor !== null && activity.actor.id === meId
-
 const actorName = (activity: ActivityBody, meId: string) =>
   displayName(activity.actor, meId, "Someone")
+
+const isMe = (activity: ActivityBody, meId: string) =>
+  activity.actor?.id === meId
 
 const subjectName = (activity: ActivityBody, meId: string) =>
   midSentenceName(activity.payload.subject_person, meId)
@@ -27,77 +49,75 @@ const expenseName = (activity: ActivityBody) =>
 
 const excerpt = (value: string, limit = 90) => {
   const trimmed = value.trim()
-  return trimmed.length > limit ? `${trimmed.slice(0, limit - 1)}…` : trimmed
+  return trimmed.length > limit
+    ? `${trimmed.slice(0, limit - 1)}\u2026`
+    : trimmed
 }
 
-const withGroup = (segments: ActivitySegment[], activity: ActivityBody) =>
-  activity.group_name
-    ? [...segments, plain(" in "), strong(activity.group_name)]
-    : segments
+const groupName = (activity: ActivityBody) => activity.group_name
+
+const withGroup = (segments: ActivitySegment[], activity: ActivityBody) => {
+  const group = groupName(activity)
+  return group ? [...segments, plain(" in "), strong(group)] : segments
+}
 
 const actorSegments = (activity: ActivityBody, meId: string) =>
   isMe(activity, meId) ? plain("You") : strong(actorName(activity, meId))
 
-const isConversion = (kind: string) =>
-  kind === "currency_converted" ||
-  kind === "conversion_deleted" ||
-  kind === "conversion_restored"
-
-const isItemClaim = (kind: string) =>
-  kind === "item_claimed" || kind === "item_unclaimed"
-
-const conversionSegments = (
-  actor: ActivitySegment,
-  activity: ActivityBody,
-  verb: string
-): ActivitySegment[] => {
-  const currency = activity.payload.currency
+const conversionScope = (activity: ActivityBody): ActivitySegment[] => {
+  const group = groupName(activity)
+  const target = activity.payload.currency
 
   return [
-    actor,
-    plain(` ${verb} `),
-    strong(
-      activity.group_name
-        ? `${activity.group_name} balances`
-        : "the direct balance"
-    ),
-    ...(currency ? [plain(" to "), strong(currency)] : []),
+    ...(group
+      ? [strong(group), plain(" balances")]
+      : [strong("the direct balance")]),
+    ...(target ? [plain(" to "), strong(target)] : []),
   ]
 }
 
-const paymentAmount = (activity: ActivityBody) => {
-  const { total_minor: totalMinor, currency } = activity.payload
-  if (totalMinor === undefined || currency === undefined) {
+const paymentAmount = (payload: ActivityPayloadBody) => {
+  if (payload.total_minor === undefined || !payload.currency) {
     return null
   }
-  return formatMoney(totalMinor, currency)
+  return formatMoney(payload.total_minor, payload.currency)
+}
+
+const claimLine = (activity: ActivityBody) =>
+  activity.payload.item_name?.trim() || "a line"
+
+const claimTarget = (
+  activity: ActivityBody,
+  meId: string
+): ActivitySegment[] => {
+  const subject = activity.payload.subject_person
+  if (!subject || subject.id === activity.actor?.id) {
+    return []
+  }
+  return [plain(" for "), strong(midSentenceName(subject, meId, "someone"))]
 }
 
 const claimSegments = (
-  actor: ActivitySegment,
   activity: ActivityBody,
   meId: string,
+  context: ActivityContext,
   verb: "claimed" | "unclaimed"
 ): ActivitySegment[] => {
-  const subject = activity.payload.subject_person
-  const claimedFor =
-    subject && subject.id !== activity.actor?.id
-      ? [plain(" for "), strong(midSentenceName(subject, meId))]
-      : []
-
-  return [
-    actor,
+  const segments = [
+    actorSegments(activity, meId),
     plain(` ${verb} `),
-    strong(activity.payload.item_name?.trim() || "a line"),
-    ...claimedFor,
-    plain(" on "),
-    strong(expenseName(activity)),
+    strong(claimLine(activity)),
+    ...claimTarget(activity, meId),
   ]
+  return context === "feed"
+    ? [...segments, plain(" on "), strong(expenseName(activity))]
+    : segments
 }
 
-const segmentsFor = (
+const activitySegments = (
   activity: ActivityBody,
-  meId: string
+  meId: string,
+  context: ActivityContext
 ): ActivitySegment[] => {
   const actor = actorSegments(activity, meId)
 
@@ -113,7 +133,7 @@ const segmentsFor = (
         [actor, plain(" updated "), strong(expenseName(activity))],
         activity
       )
-      return changed !== undefined && changed !== null && changed.length > 0
+      return changed && changed.length > 0
         ? [...sentence, plain(` (${changed.join(", ")})`)]
         : sentence
     }
@@ -129,7 +149,7 @@ const segmentsFor = (
       )
     case "comment_added": {
       const body = activity.payload.comment_body
-        ? `: "${excerpt(activity.payload.comment_body)}"`
+        ? `: \u201c${excerpt(activity.payload.comment_body)}\u201d`
         : ""
       return withGroup(
         [
@@ -142,7 +162,7 @@ const segmentsFor = (
       )
     }
     case "payment_recorded": {
-      const amount = paymentAmount(activity)
+      const amount = paymentAmount(activity.payload)
       return withGroup(
         [
           actor,
@@ -154,14 +174,8 @@ const segmentsFor = (
         activity
       )
     }
-    case "currency_converted":
-      return conversionSegments(actor, activity, "converted")
-    case "conversion_deleted":
-      return conversionSegments(actor, activity, "undid the conversion of")
-    case "conversion_restored":
-      return conversionSegments(actor, activity, "restored the conversion of")
     case "payment_updated": {
-      const amount = paymentAmount(activity)
+      const amount = paymentAmount(activity.payload)
       return withGroup(
         [
           actor,
@@ -177,13 +191,13 @@ const segmentsFor = (
       return [
         actor,
         plain(" created "),
-        strong(activity.group_name || "a group"),
+        strong(groupName(activity) || "a group"),
       ]
     case "group_updated":
       return [
         actor,
         plain(" updated "),
-        strong(activity.group_name || "a group"),
+        strong(groupName(activity) || "a group"),
       ]
     case "member_added":
       return [
@@ -191,7 +205,7 @@ const segmentsFor = (
         plain(" added "),
         strong(subjectName(activity, meId)),
         plain(" to "),
-        strong(activity.group_name || "the group"),
+        strong(groupName(activity) || "the group"),
       ]
     case "member_removed":
       return [
@@ -199,7 +213,7 @@ const segmentsFor = (
         plain(" removed "),
         strong(subjectName(activity, meId)),
         plain(" from "),
-        strong(activity.group_name || "the group"),
+        strong(groupName(activity) || "the group"),
       ]
     case "member_joined":
       return [
@@ -207,7 +221,7 @@ const segmentsFor = (
           ? plain("You")
           : strong(subjectName(activity, meId)),
         plain(" joined "),
-        strong(activity.group_name || "the group"),
+        strong(groupName(activity) || "the group"),
       ]
     case "placeholder_claimed":
       return withGroup(
@@ -223,17 +237,31 @@ const segmentsFor = (
         ],
         activity
       )
+    case "currency_converted":
+      return [actor, plain(" converted "), ...conversionScope(activity)]
+    case "conversion_deleted":
+      return [
+        actor,
+        plain(" undid the conversion of "),
+        ...conversionScope(activity),
+      ]
+    case "conversion_restored":
+      return [
+        actor,
+        plain(" restored the conversion of "),
+        ...conversionScope(activity),
+      ]
     case "item_claimed":
-      return claimSegments(actor, activity, meId, "claimed")
+      return claimSegments(activity, meId, context, "claimed")
     case "item_unclaimed":
-      return claimSegments(actor, activity, meId, "unclaimed")
+      return claimSegments(activity, meId, context, "unclaimed")
     case "reminder_sent":
       return [
         actor,
         plain(" reminded "),
         strong(subjectName(activity, meId)),
-        ...(activity.group_name
-          ? [plain(" about "), strong(activity.group_name)]
+        ...(groupName(activity)
+          ? [plain(" about "), strong(groupName(activity))]
           : []),
       ]
     default:
@@ -243,29 +271,27 @@ const segmentsFor = (
 
 export const describeActivity = (
   activity: ActivityBody,
-  meId: string
+  meId: string,
+  context: ActivityContext = "feed"
 ): KeyedActivitySegment[] =>
-  segmentsFor(activity, meId).map((segment, index) => ({
+  activitySegments(activity, meId, context).map((segment, index) => ({
     ...segment,
     id: index,
   }))
-
-export type ActivityEffect = {
-  amountMinor: number
-  currency: string
-  label: "you borrowed" | "you lent" | "you paid" | "you received"
-  tone: "muted" | "owe" | "owed"
-}
 
 export const activityEffect = (
   activity: ActivityBody,
   defaultCurrency: string
 ): ActivityEffect | null => {
+  if (activity.my_effect_minor === 0) {
+    return null
+  }
+
   if (
-    activity.my_effect_minor === 0 ||
     activity.kind === "expense_deleted" ||
-    isConversion(activity.kind) ||
-    isItemClaim(activity.kind)
+    activity.kind === "item_claimed" ||
+    activity.kind === "item_unclaimed" ||
+    CONVERSION_KINDS.has(activity.kind)
   ) {
     return null
   }
@@ -288,33 +314,29 @@ export const activityEffect = (
   }
 }
 
-export type ActivityDay = {
-  activities: ActivityBody[]
-  key: string
-  label: string
-}
-
-export const groupActivitiesByDay = (
-  activities: readonly ActivityBody[],
-  now: Date
-): ActivityDay[] => {
-  const days: ActivityDay[] = []
-  const byKey = new Map<string, ActivityDay>()
-
-  for (const activity of activities) {
-    const key = dayKey(activity.created_at)
-    let day = byKey.get(key)
-    if (!day) {
-      day = {
-        activities: [],
-        key,
-        label: formatDayLabel(activity.created_at, now),
-      }
-      byKey.set(key, day)
-      days.push(day)
-    }
-    day.activities.push(activity)
+export const activityTarget = (
+  activity: ActivityBody,
+  meId: string
+): ActivityTarget | null => {
+  if (CONVERSION_KINDS.has(activity.kind) && activity.expense_id) {
+    return { id: activity.expense_id, kind: "conversion" }
+  }
+  if (activity.expense_id) {
+    return { id: activity.expense_id, kind: "expense" }
+  }
+  if (activity.group_id) {
+    return { id: activity.group_id, kind: "group" }
   }
 
-  return days
+  const subject = activity.payload.subject_person
+  if (subject && subject.id !== meId) {
+    return { id: subject.id, kind: "friend" }
+  }
+
+  const actor = activity.actor
+  if (actor && actor.id !== meId) {
+    return { id: actor.id, kind: "friend" }
+  }
+
+  return null
 }

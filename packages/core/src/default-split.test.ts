@@ -14,6 +14,7 @@ describe("parseWeight", () => {
   it("accepts positive whole numbers", () => {
     expect(parseWeight("1")).toBe(1)
     expect(parseWeight(" 4 ")).toBe(4)
+    expect(parseWeight("100")).toBe(100)
   })
 
   it("rejects empty, zero, fractions and non-numbers", () => {

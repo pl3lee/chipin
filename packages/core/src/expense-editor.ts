@@ -1,7 +1,6 @@
-import { evaluateAmountExpression } from "@chipin/core/amount-expression"
-import { formatMoney, fromMinor, toMinor } from "@chipin/core/money"
-import type { Expense, Input, ItemInput, Person } from "@/generated/api/model"
-import { type EditorPerson, toEditorPerson } from "./person"
+import { evaluateAmountExpression } from "./amount-expression"
+import type { Expense, Input, ItemInput } from "./generated/model"
+import { formatMoney, fromMinor, toMinor } from "./money"
 
 export const SPLIT_METHODS = [
   "equal",
@@ -77,19 +76,12 @@ export type EditorItem = {
   personIds: string[]
 }
 
-/** A receipt picked on the device and not uploaded yet. */
-export type EditorReceipt = {
-  mimeType: string
-  name: string
-  sizeBytes: number | null
-  uri: string
-}
-
 export type ExpenseEditorMode = "create" | "edit" | "duplicate"
 
-export type ExpenseEditorState = {
+export type ExpenseEditorState<R> = {
   mode: ExpenseEditorMode
   expenseId: string | null
+  duplicateOfId: string | null
   groupId: string | null
   description: string
   categoryId: string | null
@@ -105,7 +97,7 @@ export type ExpenseEditorState = {
   items: EditorItem[]
   extras: string
   repeat: RepeatOption
-  receipt: EditorReceipt | null
+  receipt: R | null
   receiptUrl: string | null
   removeReceipt: boolean
   activePanel: EditorPanel | null
@@ -119,15 +111,20 @@ export type EditorSeed = {
   personIds?: readonly string[]
   meId: string
   expenseId?: string
+  duplicateOfId?: string
+}
+
+export const todayISO = (now: Date = new Date()) => {
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, "0")
+  const day = String(now.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
 }
 
 export const offsetDateISO = (days: number, now: Date = new Date()) => {
   const shifted = new Date(now)
   shifted.setDate(shifted.getDate() + days)
-  const year = shifted.getFullYear()
-  const month = String(shifted.getMonth() + 1).padStart(2, "0")
-  const day = String(shifted.getDate()).padStart(2, "0")
-  return `${year}-${month}-${day}`
+  return todayISO(shifted)
 }
 
 const defaultParticipant = (personId: string): EditorParticipant => ({
@@ -149,7 +146,9 @@ const dedupe = (values: readonly string[]) => {
   return out
 }
 
-export const createEditorState = (seed: EditorSeed): ExpenseEditorState => {
+export const createEditorState = <R>(
+  seed: EditorSeed
+): ExpenseEditorState<R> => {
   const peopleIds = dedupe([seed.meId, ...(seed.personIds ?? [])])
   const payer = peopleIds[0] ?? seed.meId
 
@@ -161,11 +160,12 @@ export const createEditorState = (seed: EditorSeed): ExpenseEditorState => {
     date: seed.date,
     description: "",
     dirty: false,
+    duplicateOfId: seed.duplicateOfId ?? null,
     expenseId: seed.expenseId ?? null,
     extras: "",
     groupId: seed.groupId ?? null,
     items: [],
-    mode: seed.expenseId ? "edit" : "create",
+    mode: seed.expenseId ? "edit" : seed.duplicateOfId ? "duplicate" : "create",
     multiplePayers: false,
     notes: "",
     participants: peopleIds.map(defaultParticipant),
@@ -202,10 +202,10 @@ export type StateFromExpenseOptions = {
   mode?: "edit" | "duplicate"
 }
 
-export const stateFromExpense = (
+export const stateFromExpense = <R>(
   expense: Expense,
   options: StateFromExpenseOptions = {}
-): ExpenseEditorState => {
+): ExpenseEditorState<R> => {
   const mode = options.mode ?? "edit"
   const method = isSplitMethod(expense.split_method)
     ? expense.split_method
@@ -250,6 +250,7 @@ export const stateFromExpense = (
     date: mode === "duplicate" ? (options.date ?? expense.date) : expense.date,
     description: expense.description,
     dirty: false,
+    duplicateOfId: mode === "duplicate" ? expense.id : null,
     expenseId: mode === "edit" ? expense.id : null,
     extras:
       expense.extras_minor > 0 ? fromMinor(expense.extras_minor, currency) : "",
@@ -272,9 +273,70 @@ export const stateFromExpense = (
   }
 }
 
-export type ExpenseEditorAction =
+export type InitialStateSeed = {
+  date: string
+  defaultCurrency: string
+  duplicateOfId?: string
+  expense: Expense | null
+  expenseId?: string
+  groupId?: string
+  groups: readonly {
+    currency: string
+    id: string
+    members: readonly {
+      id: string
+      isDeleted: boolean
+      weight: number | null
+    }[]
+  }[]
+  meId: string
+  personIds?: readonly string[]
+}
+
+export const initialState = <R>(
+  seed: InitialStateSeed
+): ExpenseEditorState<R> | null => {
+  if (seed.expenseId || seed.duplicateOfId) {
+    if (!seed.expense) {
+      return null
+    }
+    return stateFromExpense<R>(seed.expense, {
+      date: seed.date,
+      mode: seed.duplicateOfId ? "duplicate" : "edit",
+    })
+  }
+
+  const group = seed.groups.find((candidate) => candidate.id === seed.groupId)
+  const members = liveMembers(group?.members ?? [])
+  const created = createEditorState<R>({
+    currency: group?.currency ?? seed.defaultCurrency,
+    date: seed.date,
+    groupId: seed.groupId,
+    meId: seed.meId,
+    personIds: group
+      ? members.map((member) => member.id)
+      : (seed.personIds ?? []),
+  })
+  if (!group) {
+    return created
+  }
+
+  const defaults = groupDefaultSplit(
+    members.map((member) => ({
+      personId: member.id,
+      weight: member.weight,
+    }))
+  )
+  return expenseEditorReducer(created, {
+    type: "setSplitMethod",
+    method: defaults.method,
+    weights: defaults.weights,
+  })
+}
+
+export type ExpenseEditorAction<R> =
   | { type: "reset"; seed: EditorSeed }
-  | { type: "load"; state: ExpenseEditorState }
+  | { type: "load"; state: ExpenseEditorState<R> }
   | {
       type: "setGroup"
       groupId: string | null
@@ -307,18 +369,18 @@ export type ExpenseEditorAction =
   | { type: "toggleItemPerson"; key: string; personId: string }
   | { type: "removeItem"; key: string }
   | { type: "setExtras"; value: string }
-  | { type: "setReceipt"; receipt: EditorReceipt | null }
+  | { type: "setReceipt"; receipt: R | null }
   | { type: "removeReceipt" }
 
-const markDirty = (state: ExpenseEditorState): ExpenseEditorState => ({
+const markDirty = <R>(state: ExpenseEditorState<R>): ExpenseEditorState<R> => ({
   ...state,
   dirty: true,
 })
 
-const reconcile = (
-  state: ExpenseEditorState,
+const reconcile = <R>(
+  state: ExpenseEditorState<R>,
   personIds: readonly string[]
-): ExpenseEditorState => {
+): ExpenseEditorState<R> => {
   const peopleIds = dedupe(personIds)
   const included = new Set(peopleIds)
   const existing = new Map(
@@ -341,7 +403,7 @@ const reconcile = (
     personIds: item.personIds.filter((personId) => included.has(personId)),
   }))
 
-  const next: ExpenseEditorState = {
+  const next: ExpenseEditorState<R> = {
     ...state,
     items,
     participants,
@@ -372,8 +434,8 @@ export const splitValuePlaceholder = (method: SplitMethod) => {
   }
 }
 
-const prefillValues = (
-  state: ExpenseEditorState,
+const prefillValues = <R>(
+  state: ExpenseEditorState<R>,
   method: SplitMethod,
   weights?: Readonly<Record<string, string | null>>
 ): EditorParticipant[] => {
@@ -471,13 +533,13 @@ const prefillValues = (
     return value === undefined ? participant : { ...participant, value }
   })
 }
-export const expenseEditorReducer = (
-  state: ExpenseEditorState,
-  action: ExpenseEditorAction
-): ExpenseEditorState => {
+export const expenseEditorReducer = <R>(
+  state: ExpenseEditorState<R>,
+  action: ExpenseEditorAction<R>
+): ExpenseEditorState<R> => {
   switch (action.type) {
     case "reset":
-      return createEditorState(action.seed)
+      return createEditorState<R>(action.seed)
     case "load":
       return action.state
     case "setGroup": {
@@ -612,7 +674,7 @@ export const expenseEditorReducer = (
           ? dedupe([...item.personIds, action.personId])
           : item.personIds.filter((personId) => personId !== action.personId),
       }))
-      const next: ExpenseEditorState = { ...state, items, participants }
+      const next: ExpenseEditorState<R> = { ...state, items, participants }
       if (
         included &&
         state.splitMethod !== "equal" &&
@@ -736,10 +798,10 @@ const parseMinor = (value: string, currency: string): number | null => {
   }
 }
 
-const parsePayerMinor = (state: ExpenseEditorState, value: string) =>
+const parsePayerMinor = <R>(state: ExpenseEditorState<R>, value: string) =>
   parseMinor(value, state.currency) ?? 0
 
-export const itemTotalMinor = (state: ExpenseEditorState): number => {
+export const itemTotalMinor = <R>(state: ExpenseEditorState<R>): number => {
   const items = state.items.reduce(
     (sum, item) => sum + (parseMinor(item.amount, state.currency) ?? 0),
     0
@@ -748,7 +810,9 @@ export const itemTotalMinor = (state: ExpenseEditorState): number => {
   return items + extras
 }
 
-export const editorTotalMinor = (state: ExpenseEditorState): number | null => {
+export const editorTotalMinor = <R>(
+  state: ExpenseEditorState<R>
+): number | null => {
   if (state.splitMethod === "itemized") {
     return itemTotalMinor(state)
   }
@@ -757,13 +821,15 @@ export const editorTotalMinor = (state: ExpenseEditorState): number | null => {
   return result.ok ? result.amountMinor : null
 }
 
-export const paidMinor = (state: ExpenseEditorState): number =>
+export const paidMinor = <R>(state: ExpenseEditorState<R>): number =>
   state.payers.reduce(
     (sum, payer) => sum + parsePayerMinor(state, payer.amount),
     0
   )
 
-export const payerRemainingMinor = (state: ExpenseEditorState): number => {
+export const payerRemainingMinor = <R>(
+  state: ExpenseEditorState<R>
+): number => {
   const total = editorTotalMinor(state)
   if (total === null) {
     return 0
@@ -778,11 +844,11 @@ export type RemainingToAssign =
   | { kind: "shares"; totalShares: number }
   | { kind: "settled" }
 
-const participantValues = (state: ExpenseEditorState) =>
+const participantValues = <R>(state: ExpenseEditorState<R>) =>
   state.participants.filter((participant) => participant.included)
 
-export const remainingToAssign = (
-  state: ExpenseEditorState
+export const remainingToAssign = <R>(
+  state: ExpenseEditorState<R>
 ): RemainingToAssign => {
   const included = participantValues(state)
 
@@ -837,7 +903,7 @@ export const formatPercentBasis = (basis: number) => {
     .replace(/0+$/, "")
   return fraction === "" ? String(whole) : `${whole}.${fraction}`
 }
-export const buildExpenseInput = (state: ExpenseEditorState): Input => {
+export const buildExpenseInput = <R>(state: ExpenseEditorState<R>): Input => {
   const total = editorTotalMinor(state) ?? 0
   const included = participantValues(state)
 
@@ -908,15 +974,15 @@ export const buildExpenseInput = (state: ExpenseEditorState): Input => {
   }
 }
 
-export const nextExpenseState = (
-  state: ExpenseEditorState,
+export const nextExpenseState = <R>(
+  state: ExpenseEditorState<R>,
   options: {
     meId: string
     date: string
     weights?: Readonly<Record<string, string | null>>
   }
-): ExpenseEditorState => {
-  const base = createEditorState({
+): ExpenseEditorState<R> => {
+  const base = createEditorState<R>({
     currency: state.currency,
     date: options.date,
     groupId: state.groupId ?? undefined,
@@ -943,6 +1009,7 @@ export const nextExpenseState = (
     ...carried,
     activePanel: null,
     dirty: false,
+    duplicateOfId: null,
     expenseId: null,
     mode: "create",
   }
@@ -974,13 +1041,13 @@ export const groupDefaultSplit = (
   return { method: hasWeight ? "shares" : "equal", weights }
 }
 
-const namedItems = (state: ExpenseEditorState) =>
+const namedItems = <R>(state: ExpenseEditorState<R>) =>
   state.items.filter(
     (item) => item.name.trim() !== "" || item.amount.trim() !== ""
   )
 
-export const unclaimedLinesError = (
-  state: ExpenseEditorState
+export const unclaimedLinesError = <R>(
+  state: ExpenseEditorState<R>
 ): string | null => {
   if (state.splitMethod !== "itemized") {
     return null
@@ -1000,16 +1067,18 @@ export const unclaimedLinesError = (
   return null
 }
 
-export const canCollectItemClaims = (state: ExpenseEditorState): boolean =>
+export const canCollectItemClaims = <R>(
+  state: ExpenseEditorState<R>
+): boolean =>
   state.groupId !== null &&
   state.splitMethod === "itemized" &&
   state.repeat === "none"
 
-export const hasUnclaimedLines = (state: ExpenseEditorState): boolean =>
+export const hasUnclaimedLines = <R>(state: ExpenseEditorState<R>): boolean =>
   state.splitMethod === "itemized" &&
   namedItems(state).some((item) => item.personIds.length === 0)
 
-export const payerIds = (state: ExpenseEditorState): string[] => {
+export const payerIds = <R>(state: ExpenseEditorState<R>): string[] => {
   if (!state.multiplePayers) {
     return state.payers.slice(0, 1).map((payer) => payer.personId)
   }
@@ -1035,8 +1104,8 @@ export type FieldError = {
 }
 
 /** The checks the editor can make without the server; the API still validates the split. */
-export const validateExpenseEditor = (
-  state: ExpenseEditorState
+export const validateExpenseEditor = <R>(
+  state: ExpenseEditorState<R>
 ): FieldError | null => {
   if (state.description.trim() === "") {
     return { field: "description", message: "Add a description." }
@@ -1074,21 +1143,27 @@ export const validateExpenseEditor = (
   return null
 }
 
-// expensePeople is the directory an edit needs: a deleted person can still be on
-// an expense that shares no group with the viewer, and search leaves them out.
-export const expensePeople = (expense: Expense): EditorPerson[] => {
-  const map: Record<string, EditorPerson> = {}
-  const add = (person: Person) => {
-    map[person.id] = toEditorPerson(person)
-  }
-  for (const payer of expense.payers ?? []) {
-    add(payer.person)
-  }
-  for (const share of expense.shares ?? []) {
-    add(share.person)
-  }
-  add(expense.created_by)
-  add(expense.updated_by)
+export const canPreview = <R>(state: ExpenseEditorState<R>): boolean =>
+  state.description.trim() !== "" &&
+  state.peopleIds.length > 0 &&
+  editorTotalMinor(state) !== null &&
+  !(state.splitMethod === "itemized" && state.items.length === 0)
 
-  return Object.values(map)
+export const payerNames = <R>(
+  state: ExpenseEditorState<R>,
+  meId: string,
+  nameFor: (personId: string) => string
+): string[] => {
+  const name = (personId: string) =>
+    personId === meId ? "you" : nameFor(personId)
+  if (!state.multiplePayers) {
+    return [name(state.payers[0]?.personId ?? "")]
+  }
+  return state.peopleIds
+    .filter(
+      (personId) =>
+        (state.payers.find((payer) => payer.personId === personId)?.amount ??
+          "") !== ""
+    )
+    .map(name)
 }

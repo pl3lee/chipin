@@ -1,10 +1,9 @@
+import { displayName } from "@chipin/core/person"
 import { Pressable, View } from "react-native"
-
 import { Money } from "@/components/money"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { debtInvolving, type GroupDebt } from "@/lib/group-debts"
-import { displayName } from "@/lib/person"
 
 const MAX_SENTENCES = 3
 const LIST_GAP = 4

@@ -1,4 +1,5 @@
 import { DEFAULT_CURRENCY, fromMinor, parseAmount } from "@chipin/core/money"
+import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
 import DateTimePicker from "@react-native-community/datetimepicker"
@@ -40,7 +41,6 @@ import type { Expense, Person, SuggestionBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { dateToISO, formatLongDate, parseISODate, todayISO } from "@/lib/date"
 import { describeError } from "@/lib/errors"
-import { displayName } from "@/lib/person"
 import {
   offsetDateISO,
   type PaymentDraft,

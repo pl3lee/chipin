@@ -1,16 +1,16 @@
+import { liveMembers } from "@chipin/core/expense-editor"
+import type { EditorPerson } from "@chipin/core/person"
+import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useMemo, useState } from "react"
 import { Pressable, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { Chip } from "@/components/chip"
 import { AppText } from "@/components/text"
-import { liveMembers } from "@/lib/expense-editor-state"
-import { displayName } from "@/lib/person"
 import { pluralize } from "@/lib/plural"
 import { useTheme } from "@/theme/use-theme"
 import { EditorSheet, SheetList, SheetRow, SheetSearch } from "./sheet"
-import type { EditorGroup, EditorPerson } from "./use-editor-data"
+import type { EditorGroup } from "./use-editor-data"
 
 export const WITH_PILL_HEIGHT = 44
 

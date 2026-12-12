@@ -1,9 +1,8 @@
+import { displayName } from "@chipin/core/person"
 import { View } from "react-native"
-
 import { AppText } from "@/components/text"
 import type { Expense } from "@/generated/api/model"
 import { shareValueLabel, splitMethodLabel } from "@/lib/expense-detail"
-import { displayName } from "@/lib/person"
 
 import { PersonLine, PersonLineSkeleton } from "./person-line"
 import { PlainMoney } from "./plain-money"

@@ -1,3 +1,10 @@
+import {
+  createEditorState,
+  type ExpenseEditorState,
+  expenseEditorReducer,
+  groupDefaultSplit,
+  stateFromExpense,
+} from "@chipin/core/expense-editor"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { useQueryClient } from "@tanstack/react-query"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
@@ -6,6 +13,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { toEditorCategories } from "@/components/expense-editor/category-picker"
 import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-form"
 import { ExpenseEditorSkeleton } from "@/components/expense-editor/expense-editor-skeleton"
+import type { EditorReceipt } from "@/components/expense-editor/receipt-field"
 import {
   getGetV1GroupsQueryKey,
   getGetV1MeQueryKey,
@@ -18,13 +26,6 @@ import { successData } from "@/lib/api-response"
 import { todayISO } from "@/lib/date"
 import { seedReady } from "@/lib/editor-seed"
 import { describeError } from "@/lib/errors"
-import {
-  createEditorState,
-  type ExpenseEditorState,
-  expenseEditorReducer,
-  groupDefaultSplit,
-  stateFromExpense,
-} from "@/lib/expense-editor-state"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 const single = (value: string | string[] | undefined): string | null => {
@@ -92,7 +93,10 @@ export default function NewExpenseScreen() {
     if (duplicateOfId !== null) {
       const source = successData(duplicateQuery.data?.data)
       return source
-        ? stateFromExpense(source, { date: today, mode: "duplicate" })
+        ? stateFromExpense<EditorReceipt>(source, {
+            date: today,
+            mode: "duplicate",
+          })
         : null
     }
     const groups = successData(groupsQuery.data?.data)?.groups ?? []
@@ -103,7 +107,7 @@ export default function NewExpenseScreen() {
     const members = (group?.members ?? []).filter(
       (member) => !member.is_deleted
     )
-    const seed = createEditorState({
+    const seed = createEditorState<EditorReceipt>({
       currency:
         group?.default_currency ?? body.default_currency ?? DEFAULT_CURRENCY,
       date: today,
@@ -147,9 +151,8 @@ export default function NewExpenseScreen() {
     today,
   ])
 
-  const [initialState, setInitialState] = useState<ExpenseEditorState | null>(
-    null
-  )
+  const [initialState, setInitialState] =
+    useState<ExpenseEditorState<EditorReceipt> | null>(null)
   useEffect(() => {
     if (initialState === null && seedState !== null) {
       setInitialState(seedState)

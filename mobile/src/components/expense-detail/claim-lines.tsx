@@ -1,4 +1,5 @@
 import { formatMoney } from "@chipin/core/money"
+import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
@@ -13,7 +14,6 @@ import {
   myShareLine,
   unclaimedLinesNotice,
 } from "@/lib/expense-detail"
-import { displayName } from "@/lib/person"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 

@@ -1,8 +1,17 @@
+import {
+  type HomeFigures,
+  type HomePerson,
+  type HomeStanding,
+  type HomeSummaryEntry,
+  homeFigures,
+  homePeople,
+  homeStanding,
+  homeSummary,
+} from "@chipin/core/home"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
 import { Alert, Pressable, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
@@ -24,16 +33,6 @@ import {
 import { successData } from "@/lib/api-response"
 import { ratesSentence } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
-import {
-  type HomeFigures,
-  type HomePerson,
-  type HomeStanding,
-  type HomeSummaryEntry,
-  homeFigures,
-  homePeople,
-  homeStanding,
-  homeSummary,
-} from "@/lib/home"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"

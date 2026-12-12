@@ -1,6 +1,6 @@
+import { outstandingBalances } from "@chipin/core/friend"
 import { useRouter } from "expo-router"
 import { useState } from "react"
-
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -13,7 +13,6 @@ import { useGetV1Balances, useGetV1Friends } from "@/generated/api/client"
 import type { FriendBalanceBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import { outstandingMoney } from "@/lib/friend-balance"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
@@ -82,7 +81,7 @@ export default function FriendsScreen() {
             <ListCard>
               {friends.map((friend) => (
                 <PersonRow
-                  balances={outstandingMoney(
+                  balances={outstandingBalances(
                     balancesByPerson.get(friend.id)?.balances
                   )}
                   converted={balancesByPerson.get(friend.id)?.converted}

@@ -1,7 +1,7 @@
 import {
   type ConvertedAmount,
   toConvertedAmount,
-} from "~/features/conversion/conversion"
+} from "@chipin/core/conversion"
 import type {
   GroupBalanceBody,
   GroupTotalBody,

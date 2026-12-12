@@ -1,4 +1,4 @@
-import type { AddFriendRequestBody } from "@/generated/api/model"
+import type { AddFriendRequestBody } from "@chipin/core/generated/model"
 
 export type FriendInput = {
   email: string
