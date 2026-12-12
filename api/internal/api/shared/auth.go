@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"net/http"
 	"strings"
 
@@ -13,6 +12,7 @@ import (
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 )
 

@@ -808,6 +808,7 @@ func TestClaimItemRouteRefusesUnknownItem(t *testing.T) {
 		Key:    sharedapi.ErrorKeyNotFound,
 	}, body))
 }
+
 func TestCreateExpensePaymentCategoryOnExpense(t *testing.T) {
 	t.Parallel()
 

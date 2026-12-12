@@ -1,9 +1,10 @@
 package oauth
 
 import (
-	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"net/http"
 	"strings"
+
+	"github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 func (h AgentHandler) skill(w http.ResponseWriter, r *http.Request) {

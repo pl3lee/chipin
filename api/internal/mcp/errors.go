@@ -14,7 +14,7 @@ import (
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
-	errlog "github.com/pl3lee/chipin/api/internal/errlog"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 type agentError struct{ error }
@@ -36,7 +36,6 @@ var knownDomainErrors = []error{
 	domainconversion.ErrRoundingFailed,
 	domainconversion.ErrConversionNotFound,
 	domainconversion.ErrConversionDeleted,
-	domainconversion.ErrRatesUnavailable,
 	domainconversion.ErrInvalidScope,
 	domainconversion.ErrInvalidDate,
 	domainexpense.ErrClaimRosterChanged,
@@ -82,9 +81,7 @@ var knownDomainErrors = []error{
 	domainexpense.ErrListCursor,
 	domainfx.ErrInvalidBase,
 	domainfx.ErrInvalidDate,
-	domainfx.ErrInvalidRate,
 	domainfx.ErrRateNotFound,
-	domainfx.ErrRatesUnavailable,
 	domainfx.ErrAmountOutOfRange,
 	domaingroup.ErrGroupNotFound,
 	domaingroup.ErrMemberNotFound,
@@ -162,16 +159,18 @@ func agentFacing(err error) bool {
 	return errors.As(err, &listLimit)
 }
 
-var sanitizedDomainMessages = map[error]string{
-	domainconversion.ErrRatesUnavailable: "Exchange rates are unavailable right now. Try again later.",
-	domainfx.ErrRatesUnavailable:         "Exchange rates are unavailable right now. Try again later.",
-	domainfx.ErrInvalidRate:              "Exchange rates are unavailable right now. Try again later.",
+const ratesUnavailableMessage = "Exchange rates are unavailable right now. Try again later."
+
+var sanitizedDomainErrors = []error{
+	domainconversion.ErrRatesUnavailable,
+	domainfx.ErrRatesUnavailable,
+	domainfx.ErrInvalidRate,
 }
 
 func sanitizedMessage(err error) (string, bool) {
-	for sentinel, message := range sanitizedDomainMessages {
+	for _, sentinel := range sanitizedDomainErrors {
 		if errors.Is(err, sentinel) {
-			return message, true
+			return ratesUnavailableMessage, true
 		}
 	}
 

@@ -954,11 +954,11 @@ so a standard MCP client discovers the server, registers and signs the person in
 Tools call the same services as REST. Amounts are decimal strings. People, groups and categories
 accept an id or a name; a name resolves only on a unique case-insensitive match, an ambiguous name
 fails listing the candidates, and a missing name fails listing the closest matches. `me` means the
-caller. A person name resolves against the same set as `GET /v1/people`: friends and current
-co-members, without that search's 20-row cap, so a co-member stays resolvable after the
-friendship is removed and anyone past the twentieth match still resolves. `create_group`
-omits `default_currency` to the caller's own default currency (REST `POST /v1/groups` still
-requires the field). `get_group_balances`' sentence writes each debt as "<from> owes <to>
+caller. A person name resolves against the same set as `GET /v1/people` (no 20-row cap), and
+an id also resolves to a deleted friend, so a payment still reaches them and a co-member
+stays resolvable after the friendship is removed. `create_group` with `default_currency`
+omitted uses the caller's own default currency (REST `POST /v1/groups` still requires the
+field). `get_group_balances`' sentence writes each debt as "<from> owes <to>
 <amount> <currency>". An unexpected service or database failure answers the tool with the
 generic text `internal error` and is logged server-side with the underlying cause; a bad
 argument or a domain rule keeps its own message, except exchange rates being unavailable,

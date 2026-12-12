@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"io"
 	"net/http"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	expensetransport "github.com/pl3lee/chipin/api/internal/api/expensetransport"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 	csvexchangeservice "github.com/pl3lee/chipin/api/internal/service/csvexchange"
 )
 

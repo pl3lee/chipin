@@ -40,8 +40,6 @@ func TestResolverPerson(t *testing.T) {
 
 			people := NewPeopleServiceMock(t)
 			if test.friends != nil {
-				people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-					Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 				people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 					Return(peopleservice.ListKnownPeopleOutput{People: test.friends}, nil)
 			}
@@ -110,10 +108,10 @@ func TestResolverPersonErrors(t *testing.T) {
 
 			people := NewPeopleServiceMock(t)
 			if test.ref != " " {
-				people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-					Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 				people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 					Return(peopleservice.ListKnownPeopleOutput{People: test.friends}, nil).Maybe()
+				people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
+					Return(peopleservice.ListFriendsOutput{Friends: test.friends}, nil).Maybe()
 			}
 			resolver := newResolver(testActor(), people, nil)
 
@@ -127,8 +125,6 @@ func TestResolverPersonCachesPool(t *testing.T) {
 	t.Parallel()
 
 	people := NewPeopleServiceMock(t)
-	people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam(), testJo()}}, nil).Once()
 	resolver := newResolver(testActor(), people, nil)
@@ -308,8 +304,6 @@ func TestResolverPersonResolvesBeyondSearchLimit(t *testing.T) {
 		})
 	}
 	people := NewPeopleServiceMock(t)
-	people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: pool}, nil)
 	resolver := newResolver(testActor(), people, nil)

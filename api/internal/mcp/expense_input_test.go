@@ -243,8 +243,6 @@ func TestBuildNewExpenseDirectDefaultsAndExplicitPayer(t *testing.T) {
 	t.Parallel()
 
 	m := newMocks(t)
-	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, mock.Anything).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam(), testJo()}}, nil)
 
@@ -274,8 +272,6 @@ func TestBuildNewExpensePercentValuesPassThrough(t *testing.T) {
 	t.Parallel()
 
 	m := newMocks(t)
-	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, mock.Anything).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 

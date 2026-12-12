@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
 
 	"github.com/danielgtaylor/huma/v2"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 const internalErrorDetail = "Internal Server Error"

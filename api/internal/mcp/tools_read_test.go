@@ -186,8 +186,6 @@ func TestExplainBalance(t *testing.T) {
 	t.Parallel()
 
 	m := newMocks(t)
-	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	m.balances.EXPECT().GetFriendBalance(mock.Anything, balanceservice.FriendBalanceInput{Me: testActorID, Other: testSamID, DefaultCurrency: "USD"}).
@@ -250,8 +248,6 @@ func TestSettleUpSuggestions(t *testing.T) {
 	m := newMocks(t)
 	m.groups.EXPECT().ListGroups(mock.Anything, groupservice.ListGroupsInput{UserID: testActorID, IncludeArchived: true}).
 		Return(groupservice.ListGroupsOutput{Groups: []domaingroup.Group{testGroup()}}, nil)
-	m.people.EXPECT().ListFriends(mock.Anything, peopleservice.ListFriendsInput{UserID: testActorID}).
-		Return(peopleservice.ListFriendsOutput{Friends: []domainuser.User{}}, nil).Maybe()
 	m.people.EXPECT().ListKnownPeople(mock.Anything, peopleservice.ListKnownPeopleInput{UserID: testActorID}).
 		Return(peopleservice.ListKnownPeopleOutput{People: []domainuser.User{testSam()}}, nil)
 	groupID := testGroupID

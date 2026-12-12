@@ -214,7 +214,8 @@ type SearchPeopleRow struct {
 }
 
 // Friends and current co-members, members before placeholders, then by name.
-// A deleted person is never offered for a new expense, group or invite.
+// A deleted person is never offered for a new expense, group or invite. An empty query
+// matches every known person; ListKnownPeople relies on that (row_limit null = no cap).
 func (q *Queries) SearchPeople(ctx context.Context, arg SearchPeopleParams) ([]SearchPeopleRow, error) {
 	rows, err := q.db.Query(ctx, searchPeople, arg.UserID, arg.Query, arg.RowLimit)
 	if err != nil {

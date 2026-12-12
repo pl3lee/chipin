@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 	oauthservice "github.com/pl3lee/chipin/api/internal/service/oauth"
 )
 

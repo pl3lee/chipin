@@ -37,14 +37,16 @@ func (c candidate) String() string {
 // for one tool call, so a tool that resolves several names queries each source
 // once.
 type resolver struct {
-	actor        domainuser.User
-	people       PeopleService
-	groups       GroupService
-	known        map[uuid.UUID]domainuser.User
-	pool         []domainuser.User
-	loaded       bool
-	groupsByUser []domaingroup.Group
-	groupsLoaded bool
+	actor         domainuser.User
+	people        PeopleService
+	groups        GroupService
+	known         map[uuid.UUID]domainuser.User
+	pool          []domainuser.User
+	loaded        bool
+	friends       []domainuser.User
+	friendsLoaded bool
+	groupsByUser  []domaingroup.Group
+	groupsLoaded  bool
 }
 
 func newResolver(actor domainuser.User, people PeopleService, groups GroupService) *resolver {
@@ -72,11 +74,9 @@ func (r *resolver) knownPerson(id uuid.UUID) (domainuser.User, bool) {
 	return user, ok
 }
 
-// personPool is everyone the caller can name: the same set the REST person
-// search returns, their friends plus their current co-members, without the
-// search's row cap, plus deleted friends (still in the friend list) so a
-// payment to one keeps working. A co-member stays resolvable after the
-// friendship is removed, as on REST.
+// personPool is everyone the caller can name by name or email: the same set
+// the REST person search returns, their friends plus their current
+// co-members, without the search's row cap.
 func (r *resolver) personPool(ctx context.Context) ([]domainuser.User, error) {
 	if r.loaded {
 		return r.pool, nil
@@ -84,29 +84,37 @@ func (r *resolver) personPool(ctx context.Context) ([]domainuser.User, error) {
 	if r.people == nil {
 		return nil, fmt.Errorf("resolve person: people service is not configured")
 	}
-	known, err := r.people.ListKnownPeople(ctx, peopleservice.ListKnownPeopleInput{UserID: r.actor.ID})
+	result, err := r.people.ListKnownPeople(ctx, peopleservice.ListKnownPeopleInput{UserID: r.actor.ID})
 	if err != nil {
 		return nil, err
 	}
-	friends, err := r.people.ListFriends(ctx, peopleservice.ListFriendsInput{UserID: r.actor.ID})
-	if err != nil {
-		return nil, err
-	}
-	pool := known.People
-	seen := make(map[uuid.UUID]struct{}, len(pool))
-	for _, person := range pool {
-		seen[person.ID] = struct{}{}
-	}
-	for _, friend := range friends.Friends {
-		if _, ok := seen[friend.ID]; !ok {
-			pool = append(pool, friend)
-		}
-	}
-	r.pool = pool
+	r.pool = result.People
 	r.loaded = true
-	r.remember(pool...)
+	r.remember(result.People...)
 
 	return r.pool, nil
+}
+
+// deletedFriend looks an id up in the friend list, loaded lazily once: a
+// deleted friend is outside the known-people pool, but a payment to them
+// still works.
+func (r *resolver) deletedFriend(ctx context.Context, id uuid.UUID) (domainuser.User, bool, error) {
+	if !r.friendsLoaded {
+		result, err := r.people.ListFriends(ctx, peopleservice.ListFriendsInput{UserID: r.actor.ID})
+		if err != nil {
+			return domainuser.User{}, false, err
+		}
+		r.friends = result.Friends
+		r.friendsLoaded = true
+		r.remember(result.Friends...)
+	}
+	for _, friend := range r.friends {
+		if friend.ID == id && friend.IsDeleted() {
+			return friend, true, nil
+		}
+	}
+
+	return domainuser.User{}, false, nil
 }
 
 func (r *resolver) person(ctx context.Context, ref string) (domainuser.User, error) {
@@ -129,6 +137,13 @@ func (r *resolver) person(ctx context.Context, ref string) (domainuser.User, err
 			if friend.ID == id {
 				return friend, nil
 			}
+		}
+		deleted, found, fallbackErr := r.deletedFriend(ctx, id)
+		if fallbackErr != nil {
+			return domainuser.User{}, fallbackErr
+		}
+		if found {
+			return deleted, nil
 		}
 		candidates := make([]string, 0, len(pool))
 		for _, friend := range pool {

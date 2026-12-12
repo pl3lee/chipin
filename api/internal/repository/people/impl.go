@@ -14,6 +14,8 @@ import (
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
 
+const searchPeopleLimit = 20
+
 type PeopleRepositoryImpl struct {
 	queries    *sqlc.Queries
 	transactor repositorydb.Transactor
@@ -41,7 +43,7 @@ func (r *PeopleRepositoryImpl) SearchPeople(ctx context.Context, userID uuid.UUI
 	rows, err := r.queries.SearchPeople(ctx, sqlc.SearchPeopleParams{
 		UserID:   pgtypeUUID(userID),
 		Query:    query,
-		RowLimit: pgtype.Int4{Int32: 20, Valid: true},
+		RowLimit: pgtype.Int4{Int32: searchPeopleLimit, Valid: true},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("search people: %w", err)

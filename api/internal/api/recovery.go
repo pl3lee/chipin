@@ -2,11 +2,11 @@ package api
 
 import (
 	"encoding/json"
-	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"net/http"
 
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 // analyticsMiddleware attaches the server's recorder to every request, so the

@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	errlog "github.com/pl3lee/chipin/api/internal/errlog"
 	"log/slog"
 	"net/http"
 
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 )
 
 // The RFC 6749 error vocabulary of the /oauth2 endpoints. Agents parse
