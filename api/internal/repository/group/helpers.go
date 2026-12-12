@@ -83,25 +83,6 @@ func int32PtrFromPgtype(value pgtype.Int4) *int32 {
 	return &converted
 }
 
-func smallestDefaultWeight(members []domaingroup.Member) *int32 {
-	var smallest int32
-	found := false
-	for _, member := range members {
-		if member.DefaultWeight == nil {
-			continue
-		}
-		if !found || *member.DefaultWeight < smallest {
-			smallest = *member.DefaultWeight
-			found = true
-		}
-	}
-	if !found {
-		return nil
-	}
-
-	return &smallest
-}
-
 func toDomainGroup(row sqlc.Group) domaingroup.Group {
 	return domaingroup.Group{
 		ID:              uuidFromPgtype(row.ID),

@@ -79,12 +79,25 @@ describe("weightsFromMembers", () => {
   it("falls back to one when a member has no default weight", () => {
     expect(
       weightsFromMembers([
-        { default_weight: 4, id: "a" },
-        { default_weight: null, id: "b" },
+        { default_weight: 4, id: "a", is_deleted: false },
+        { default_weight: null, id: "b", is_deleted: false },
       ])
     ).toEqual([
       { personId: "a", weight: 4 },
       { personId: "b", weight: 1 },
+    ])
+  })
+
+  it("leaves a deleted member out", () => {
+    expect(
+      weightsFromMembers([
+        { default_weight: 4, id: "a", is_deleted: false },
+        { default_weight: null, id: "gone", is_deleted: true },
+        { default_weight: 2, id: "b", is_deleted: false },
+      ])
+    ).toEqual([
+      { personId: "a", weight: 4 },
+      { personId: "b", weight: 2 },
     ])
   })
 })

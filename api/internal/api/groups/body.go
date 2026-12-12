@@ -33,7 +33,7 @@ type GroupBody struct {
 func NewGroupBody(group domaingroup.Group, publicAppOrigin string) GroupBody {
 	members := make([]GroupMemberBody, 0, len(group.Members))
 	for _, member := range group.Members {
-		members = append(members, newGroupMemberBody(member))
+		members = append(members, newGroupMemberBody(group, member))
 	}
 
 	return GroupBody{
@@ -49,10 +49,10 @@ func NewGroupBody(group domaingroup.Group, publicAppOrigin string) GroupBody {
 	}
 }
 
-func newGroupMemberBody(member domaingroup.Member) GroupMemberBody {
+func newGroupMemberBody(group domaingroup.Group, member domaingroup.Member) GroupMemberBody {
 	return GroupMemberBody{
 		Person:        persontransport.New(member.User),
-		DefaultWeight: member.DefaultWeight,
+		DefaultWeight: group.EffectiveWeight(member.User.ID),
 	}
 }
 

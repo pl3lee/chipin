@@ -320,7 +320,7 @@ func (r *GroupRepositoryImpl) AddMember(ctx context.Context, input domaingroup.M
 			return domaingroup.ErrAlreadyMember
 		}
 
-		newWeight := smallestDefaultWeight(current.Members)
+		newWeight := current.NewMemberWeight()
 		if _, err := queries.AddGroupMember(ctx, sqlc.AddGroupMemberParams{
 			GroupID:       pgtypeUUID(input.GroupID),
 			UserID:        pgtypeUUID(input.Person.ID),
@@ -425,9 +425,10 @@ func (r *GroupRepositoryImpl) Join(ctx context.Context, input domaingroup.Join) 
 		}
 
 		if _, err := queries.AddGroupMember(ctx, sqlc.AddGroupMemberParams{
-			GroupID:  pgtypeUUID(input.GroupID),
-			UserID:   pgtypeUUID(input.Person.ID),
-			JoinedAt: pgtypeTimestamptz(input.JoinedAt),
+			GroupID:       pgtypeUUID(input.GroupID),
+			UserID:        pgtypeUUID(input.Person.ID),
+			DefaultWeight: pgtypeInt4Ptr(current.NewMemberWeight()),
+			JoinedAt:      pgtypeTimestamptz(input.JoinedAt),
 		}); err != nil {
 			return err
 		}

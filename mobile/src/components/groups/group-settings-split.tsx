@@ -75,11 +75,15 @@ export function GroupSettingsSplit({
   const [simplifyMessage, setSimplifyMessage] = useState<Message | null>(null)
   const [weightsMessage, setWeightsMessage] = useState<Message | null>(null)
 
-  const weights = members.map((member) => ({
-    personId: member.id,
-    weight: parseWeight(
-      draft?.[member.id] ?? String(member.default_weight ?? 1)
-    ),
+  const savedWeights = weightsFromMembers(members)
+  const memberById = new Map(
+    members
+      .filter((member) => !member.is_deleted)
+      .map((member) => [member.id, member])
+  )
+  const weights = savedWeights.map((entry) => ({
+    personId: entry.personId,
+    weight: parseWeight(draft?.[entry.personId] ?? String(entry.weight)),
   }))
   const invalid = weights.some((entry) => entry.weight === null)
   const parsed: MemberWeight[] = weights.map((entry) => ({
@@ -89,7 +93,6 @@ export function GroupSettingsSplit({
   const preview = new Map(
     weightPreview(parsed).map((entry) => [entry.personId, entry.percent])
   )
-  const savedWeights = weightsFromMembers(members)
   const isDirty = weightsDiffer(parsed, savedWeights)
 
   const toggleSimplified = async (checked: boolean) => {
@@ -178,7 +181,9 @@ export function GroupSettingsSplit({
             hitSlop={8}
             onPress={() => {
               setDraft(
-                Object.fromEntries(members.map((member) => [member.id, "1"]))
+                Object.fromEntries(
+                  savedWeights.map((entry) => [entry.personId, "1"])
+                )
               )
               setWeightsMessage(null)
             }}
@@ -195,57 +200,63 @@ export function GroupSettingsSplit({
         description="New expenses in this group start with these shares. Everyone at 1 is an equal split."
         title="Default split"
       >
-        {members.map((member, index) => (
-          <View key={member.id}>
-            {index > 0 ? <Divider /> : null}
-            <View style={WEIGHT_ROW}>
-              <Avatar
-                id={member.id}
-                isPlaceholder={member.is_placeholder}
-                name={member.name}
-                size={WEIGHT_AVATAR_SIZE}
-              />
-              <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
-                {displayName(member, meId)}
-              </AppText>
-              <AppText tone="muted" variant="caption">
-                {formatPercent(preview.get(member.id) ?? 0)}
-              </AppText>
-              <TextInput
-                accessibilityLabel={`Default weight for ${displayName(member, meId)}`}
-                keyboardType="number-pad"
-                maxLength={3}
-                onChangeText={(value) =>
-                  setDraft((current) => ({
-                    ...(current ??
-                      Object.fromEntries(
-                        members.map((entry) => [
-                          entry.id,
-                          String(entry.default_weight ?? 1),
-                        ])
-                      )),
-                    [member.id]: value,
-                  }))
-                }
-                selectionColor={colors.accent}
-                style={{
-                  backgroundColor: colors.cardAlt,
-                  borderColor: colors.border,
-                  borderRadius: radii.control,
-                  borderWidth: 1,
-                  color: colors.ink,
-                  fontFamily: "GeistMono_400Regular",
-                  fontSize: 14,
-                  height: WEIGHT_INPUT_HEIGHT,
-                  paddingHorizontal: 8,
-                  textAlign: "right",
-                  width: WEIGHT_INPUT_WIDTH,
-                }}
-                value={draft?.[member.id] ?? String(member.default_weight ?? 1)}
-              />
+        {savedWeights.map((entry, index) => {
+          const member = memberById.get(entry.personId)
+          if (!member) {
+            return null
+          }
+          return (
+            <View key={member.id}>
+              {index > 0 ? <Divider /> : null}
+              <View style={WEIGHT_ROW}>
+                <Avatar
+                  id={member.id}
+                  isPlaceholder={member.is_placeholder}
+                  name={member.name}
+                  size={WEIGHT_AVATAR_SIZE}
+                />
+                <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
+                  {displayName(member, meId)}
+                </AppText>
+                <AppText tone="muted" variant="caption">
+                  {formatPercent(preview.get(member.id) ?? 0)}
+                </AppText>
+                <TextInput
+                  accessibilityLabel={`Default weight for ${displayName(member, meId)}`}
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  onChangeText={(value) =>
+                    setDraft((current) => ({
+                      ...(current ??
+                        Object.fromEntries(
+                          savedWeights.map((saved) => [
+                            saved.personId,
+                            String(saved.weight),
+                          ])
+                        )),
+                      [member.id]: value,
+                    }))
+                  }
+                  selectionColor={colors.accent}
+                  style={{
+                    backgroundColor: colors.cardAlt,
+                    borderColor: colors.border,
+                    borderRadius: radii.control,
+                    borderWidth: 1,
+                    color: colors.ink,
+                    fontFamily: "GeistMono_400Regular",
+                    fontSize: 14,
+                    height: WEIGHT_INPUT_HEIGHT,
+                    paddingHorizontal: 8,
+                    textAlign: "right",
+                    width: WEIGHT_INPUT_WIDTH,
+                  }}
+                  value={draft?.[member.id] ?? String(entry.weight)}
+                />
+              </View>
             </View>
-          </View>
-        ))}
+          )
+        })}
 
         {invalid ? (
           <AppText tone="owe" variant="small">

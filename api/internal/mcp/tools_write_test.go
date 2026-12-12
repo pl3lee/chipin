@@ -98,7 +98,7 @@ func TestAddGroupMember(t *testing.T) {
 		GroupID:  testGroupID,
 		PersonID: testSamID,
 		ViaAgent: true,
-	}).Return(groupservice.AddMemberOutput{Member: domaingroup.Member{User: testSam()}}, nil)
+	}).Return(groupservice.AddMemberOutput{Group: testGroup(), Member: domaingroup.Member{User: testSam()}}, nil)
 
 	result, out, err := m.toolset().addGroupMember(m.ctx(), m.call(t), addGroupMemberArgs{Group: "Lisbon trip", Person: "Sam Chen"})
 	require.NoError(t, err)
@@ -108,7 +108,7 @@ func TestAddGroupMember(t *testing.T) {
 	if diff := cmp.Diff(newGroupRefView(testGroup()), out.Group); diff != "" {
 		t.Errorf("group mismatch (-want +got):\n%s", diff)
 	}
-	if diff := cmp.Diff(newGroupMemberView(domaingroup.Member{User: testSam()}), out.Member); diff != "" {
+	if diff := cmp.Diff(newGroupMemberView(testGroup(), domaingroup.Member{User: testSam()}), out.Member); diff != "" {
 		t.Errorf("member mismatch (-want +got):\n%s", diff)
 	}
 }

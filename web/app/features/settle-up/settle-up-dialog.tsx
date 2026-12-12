@@ -4,6 +4,11 @@ import { todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
 import type { Person, SuggestionBody } from "@chipin/core/generated/model"
 import { formatMoney, fromMinor } from "@chipin/core/money"
+import {
+  paymentPeople,
+  suggestionPhrase,
+  validatePaymentDraft,
+} from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Loader2 } from "lucide-react"
@@ -35,7 +40,6 @@ import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { cn } from "~/lib/utils"
 import type { SettleUpOpenOptions } from "./settle-up-context"
-import { suggestionPhrase } from "./settle-up-suggestion"
 
 export type SettleUpDialogProps = {
   onClose: () => void
@@ -141,20 +145,15 @@ export function SettleUpDialog({
   const updatePayment = usePutV1PaymentsByExpenseId()
 
   const contextGroup = groups.find((group) => group.id === paymentGroupId)
-  const manualPeople = useMemo(() => {
-    const map = new Map<string, Person>()
-    if (me) {
-      map.set(me.id, me)
-    }
-    for (const person of contextGroup
-      ? (contextGroup.members ?? [])
-      : friends) {
-      map.set(person.id, person)
-    }
-    return [...map.values()].sort((left, right) =>
-      left.name.localeCompare(right.name)
-    )
-  }, [contextGroup, friends, me])
+  const manualPeople = useMemo(
+    () =>
+      paymentPeople({
+        me: me ?? null,
+        payment: editing,
+        people: contextGroup ? (contextGroup.members ?? []) : friends,
+      }),
+    [contextGroup, editing, friends, me]
+  )
 
   const effectiveCurrency = currency
   const amountResult = evaluateAmountExpression(amount, effectiveCurrency)
@@ -199,32 +198,25 @@ export function SettleUpDialog({
     fromId !== toId
 
   const save = async () => {
-    if (!fromId || !toId) {
-      setError("Choose who paid and who received the payment.")
-      return
-    }
-    if (fromId === toId) {
-      setError("A payment needs two different people.")
-      return
-    }
-    if (amountMinor === null) {
-      setError(
-        amountResult.ok ? "Enter an amount." : amountResult.error.message
-      )
+    const check = validatePaymentDraft(
+      {
+        amount,
+        currency: effectiveCurrency,
+        date,
+        fromId,
+        notes,
+        toId,
+      },
+      paymentGroupId
+    )
+    if (!check.ok) {
+      setError(check.message)
       return
     }
 
     setSaving(true)
     setError(null)
-    const body = {
-      amount_minor: amountMinor,
-      currency: effectiveCurrency,
-      date,
-      from_person_id: fromId,
-      group_id: paymentGroupId ?? undefined,
-      notes: notes.trim(),
-      to_person_id: toId,
-    }
+    const body = check.body
 
     try {
       const response = editing

@@ -1,10 +1,18 @@
+import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { todayISO } from "@chipin/core/date"
+import { offsetDateISO } from "@chipin/core/expense-editor"
 import type {
   Expense,
   Person,
   SuggestionBody,
 } from "@chipin/core/generated/model"
-import { DEFAULT_CURRENCY, fromMinor, parseAmount } from "@chipin/core/money"
+import { DEFAULT_CURRENCY, fromMinor } from "@chipin/core/money"
+import {
+  type PaymentDraft,
+  paymentPeople,
+  suggestionPhrase,
+  validatePaymentDraft,
+} from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
@@ -46,13 +54,6 @@ import {
 import { successData } from "@/lib/api-response"
 import { dateToISO, formatLongDate, parseISODate } from "@/lib/date"
 import { describeError } from "@/lib/errors"
-import {
-  offsetDateISO,
-  type PaymentDraft,
-  paymentPeople,
-  suggestionPhrase,
-  validatePaymentDraft,
-} from "@/lib/settle-up"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useStackedRows } from "@/theme/layout"
@@ -358,21 +359,18 @@ function SettleUpForm({
     () =>
       paymentPeople({
         me,
-        people: [
-          ...(contextGroup ? (contextGroup.members ?? []) : friends),
-          ...(payer ? [payer] : []),
-          ...(receiver ? [receiver] : []),
-        ],
+        payment,
+        people: contextGroup ? (contextGroup.members ?? []) : friends,
       }),
-    [contextGroup, friends, me, payer, receiver]
+    [contextGroup, friends, me, payment]
   )
-  const amountResult = parseAmount(amount, currency)
-  const amountMinor = amountResult.ok ? amountResult.minor : null
+  const amountResult = evaluateAmountExpression(amount, currency)
+  const amountMinor = amountResult.ok ? amountResult.amountMinor : null
   const fullAmountPending =
     selected !== null &&
     !(
       amountResult.ok &&
-      amountResult.minor === selected.amount_minor &&
+      amountResult.amountMinor === selected.amount_minor &&
       currency === selected.currency
     )
   const formVisible = payment !== null || manual || selected !== null

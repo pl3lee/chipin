@@ -1,6 +1,5 @@
-import { todayISO } from "@chipin/core/date"
-import type { PaymentBody, Person } from "@chipin/core/generated/model"
-import { parseAmount } from "@chipin/core/money"
+import { evaluateAmountExpression } from "./amount-expression"
+import type { PaymentBody, Person } from "./generated/model"
 
 export type SuggestionPhrase = {
   afterName: string
@@ -19,33 +18,28 @@ export const suggestionPhrase = (
   return { afterName: "owes you", beforeName: "", iOwe: false }
 }
 
-export const suggestionSentence = (input: {
-  fromId: string
-  meId: string
-  otherName: string
-}): string => {
-  const phrase = suggestionPhrase(input.fromId, input.meId)
-  return [phrase.beforeName, input.otherName, phrase.afterName]
-    .filter((part) => part !== "")
-    .join(" ")
-}
-
-export const offsetDateISO = (days: number, now: Date = new Date()): string => {
-  const shifted = new Date(now)
-  shifted.setDate(shifted.getDate() + days)
-  return todayISO(shifted)
-}
-
-export const paymentPeople = (input: {
+export type PaymentPeopleInput = {
   me: Person | null
+  payment?: {
+    payers?: readonly { person: Person }[] | null
+    shares?: readonly { person: Person }[] | null
+  } | null
   people: readonly Person[] | null | undefined
-}): Person[] => {
+}
+
+export const paymentPeople = (input: PaymentPeopleInput): Person[] => {
   const byId = new Map<string, Person>()
   if (input.me) {
     byId.set(input.me.id, input.me)
   }
   for (const person of input.people ?? []) {
     byId.set(person.id, person)
+  }
+  for (const payer of input.payment?.payers ?? []) {
+    byId.set(payer.person.id, payer.person)
+  }
+  for (const share of input.payment?.shares ?? []) {
+    byId.set(share.person.id, share.person)
   }
 
   return [...byId.values()].sort((left, right) =>
@@ -81,15 +75,23 @@ export const validatePaymentDraft = (
     return { ok: false, message: "A payment needs two different people." }
   }
 
-  const amount = parseAmount(draft.amount, draft.currency)
+  const amount = evaluateAmountExpression(draft.amount, draft.currency)
   if (!amount.ok) {
-    return { ok: false, message: amount.message }
+    return {
+      ok: false,
+      message:
+        amount.error.code === "empty"
+          ? "Enter an amount such as 12.40."
+          : amount.error.code === "not_positive"
+            ? "Enter an amount greater than zero."
+            : amount.error.message,
+    }
   }
 
   return {
     ok: true,
     body: {
-      amount_minor: amount.minor,
+      amount_minor: amount.amountMinor,
       currency: draft.currency,
       date: draft.date,
       from_person_id: draft.fromId,

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import type { Expense, Person } from "./generated/model"
-import { displayName, expensePeople, midSentenceName } from "./person"
+import {
+  canRemind,
+  displayName,
+  expensePeople,
+  midSentenceName,
+} from "./person"
 
 const meId = "01a21730-18ca-7bbb-8b16-a1190458f744"
 
@@ -74,6 +79,13 @@ const expense = (overrides: Partial<Expense> = {}): Expense => ({
   updated_at: "2026-11-20T10:00:00Z",
   updated_by: me,
   ...overrides,
+})
+
+describe("canRemind", () => {
+  it("is false for a deleted person and true for a live one", () => {
+    expect(canRemind({ is_deleted: true })).toBe(false)
+    expect(canRemind({ is_deleted: false })).toBe(true)
+  })
 })
 
 describe("expensePeople", () => {
