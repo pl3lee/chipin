@@ -48,6 +48,19 @@ sha_is_valid "$sha" || usage
   exit 1
 }
 
+public_app_origin="$(sed -n 's/^PUBLIC_APP_ORIGIN=//p' .env.api 2>/dev/null | tail -n 1 || true)"
+public_app_origin="${public_app_origin%$'\r'}"
+if (( ${#public_app_origin} >= 2 )); then
+  case "$public_app_origin" in
+    \"*\") public_app_origin="${public_app_origin:1:-1}" ;;
+    \'*\') public_app_origin="${public_app_origin:1:-1}" ;;
+  esac
+fi
+if ! [[ "$public_app_origin" =~ ^https?://[^/]+/?$ ]]; then
+  echo "failed: PUBLIC_APP_ORIGIN in .env.api is missing or not an origin: [$public_app_origin]" >&2
+  exit 1
+fi
+
 mkdir -p logs rollback
 
 current_sha="$(cat "$current_file" 2>/dev/null || true)"
@@ -145,20 +158,7 @@ check_origin_action() {
   return 1
 }
 
-public_app_origin="$(sed -n 's/^PUBLIC_APP_ORIGIN=//p' .env.api 2>/dev/null | tail -n 1)"
-public_app_origin="${public_app_origin%$'\r'}"
-if (( ${#public_app_origin} >= 2 )); then
-  case "$public_app_origin" in
-    \"*\") public_app_origin="${public_app_origin:1:-1}" ;;
-    \'*\') public_app_origin="${public_app_origin:1:-1}" ;;
-  esac
-fi
-
-failure_reason=
-if [[ -z "$public_app_origin" ]]; then
-  failure_reason="has no PUBLIC_APP_ORIGIN in .env.api"
-  echo "failed: $failure_reason" >&2
-elif ! check_url api "$api_health_url" || ! check_url web "$web_url"; then
+if ! check_url api "$api_health_url" || ! check_url web "$web_url"; then
   failure_reason="failed the health check"
 elif ! check_origin_action web "$web_url" "$public_app_origin"; then
   failure_reason="failed the form-post origin check"

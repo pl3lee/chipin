@@ -7,14 +7,14 @@
 :80 {
 	encode zstd gzip
 
-	# Caddy trusts X-Forwarded-Proto from private addresses (cloudflared on
-	# the Compose network, and any client of the published port) and pins
-	# Host and X-Forwarded-Host to the request host.
+	# Caddy trusts X-Forwarded-Proto from private addresses so cloudflared's
+	# https reaches the web app; it pins Host and X-Forwarded-Host
+	# to the request host.
 	@mcp path /mcp /mcp/*
 	handle @mcp {
 		reverse_proxy api:8080 {
 			header_up Host {host}
-			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Host {http.request.hostport}
 			# MCP speaks Streamable HTTP over server-sent events, so never buffer.
 			flush_interval -1
 		}
@@ -28,7 +28,7 @@
 		rewrite * /v1/auth/google/callback
 		reverse_proxy api:8080 {
 			header_up Host {host}
-			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Host {http.request.hostport}
 		}
 	}
 
@@ -39,7 +39,7 @@
 		rewrite * /v1/auth/apple/callback
 		reverse_proxy api:8080 {
 			header_up Host {host}
-			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Host {http.request.hostport}
 		}
 	}
 
@@ -48,7 +48,7 @@
 	handle {
 		reverse_proxy web:3000 {
 			header_up Host {host}
-			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Host {http.request.hostport}
 		}
 	}
 }
