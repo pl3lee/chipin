@@ -158,7 +158,6 @@ export function SettleUpDialog({
 
   const effectiveCurrency = currency
   const amountResult = evaluateAmountExpression(amount, effectiveCurrency)
-  const amountMinor = amountResult.ok ? amountResult.amountMinor : null
   const showEvaluated = EXPRESSION_PATTERN.test(amount)
   const fullAmountPending =
     selected !== null &&
@@ -190,34 +189,25 @@ export function SettleUpDialog({
   }
 
   const formVisible = Boolean(editing) || manual || selected !== null
-  const canSubmit =
-    formVisible &&
-    amountMinor !== null &&
-    amountMinor > 0 &&
-    fromId !== "" &&
-    toId !== "" &&
-    fromId !== toId
-
-  const save = async () => {
+  const validationMessage = (() => {
     if (!fromId || !toId) {
-      setError("Choose who paid and who received the payment.")
-      return
+      return "Choose who paid and who received the payment."
     }
     if (fromId === toId) {
-      setError("A payment needs two different people.")
-      return
+      return "A payment needs two different people."
     }
-    if (amountMinor === null) {
-      setError(
-        amountResult.ok ? "Enter an amount." : amountResult.error.message
-      )
+    return amountResult.ok ? null : amountResult.error.message
+  })()
+
+  const save = async () => {
+    if (!formVisible || validationMessage || !amountResult.ok) {
       return
     }
 
     setSaving(true)
     setError(null)
     const body = {
-      amount_minor: amountMinor,
+      amount_minor: amountResult.amountMinor,
       currency: effectiveCurrency,
       date,
       from_person_id: fromId,
@@ -489,11 +479,29 @@ export function SettleUpDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="shrink-0 flex-row justify-end border-border border-t px-5 py-3">
+        <DialogFooter className="shrink-0 flex-row flex-wrap justify-end border-border border-t px-5 py-3">
+          {formVisible && validationMessage ? (
+            <p
+              className="w-full text-muted-foreground text-sm"
+              id="settle-up-validation"
+              role="status"
+            >
+              {validationMessage}
+            </p>
+          ) : null}
           <Button onClick={onClose} type="button" variant="outline">
             Cancel
           </Button>
-          <Button disabled={saving || !canSubmit} onClick={save} type="button">
+          <Button
+            aria-describedby={
+              formVisible && validationMessage
+                ? "settle-up-validation"
+                : undefined
+            }
+            disabled={saving || !formVisible || validationMessage !== null}
+            onClick={save}
+            type="button"
+          >
             {saving ? <Loader2 className="animate-spin" /> : null}
             {editing ? "Save payment" : "Record payment"}
           </Button>
