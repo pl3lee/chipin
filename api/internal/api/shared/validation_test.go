@@ -53,5 +53,6 @@ func TestValidateVar(t *testing.T) {
 	t.Parallel()
 
 	require.NoError(t, sharedapi.ValidateVar("currency", "USD", "currency"))
-	require.Error(t, sharedapi.ValidateVar("currency", "usd", "currency"))
+	require.NoError(t, sharedapi.ValidateVar("currency", "usd", "currency"))
+	require.Error(t, sharedapi.ValidateVar("currency", " dollars ", "currency"))
 }

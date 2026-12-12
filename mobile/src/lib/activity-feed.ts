@@ -1,45 +1,38 @@
 import type { ActivityBody } from "@/generated/api/model"
+import { dayKey, formatDayLabel } from "./date"
 
-const CONVERSION_KINDS = new Set([
-  "conversion_deleted",
-  "conversion_restored",
-  "currency_converted",
-])
-
-export type ActivityTarget =
-  | { id: string; kind: "conversion" }
-  | { id: string; kind: "expense" }
-  | { id: string; kind: "friend" }
-  | { id: string; kind: "group" }
+export type ActivityDay = {
+  activities: ActivityBody[]
+  key: string
+  label: string
+}
 
 export const unreadActivityIds = (
   activities: readonly ActivityBody[]
 ): string[] =>
   activities.filter((activity) => !activity.read).map((activity) => activity.id)
 
-export const activityTarget = (
-  activity: ActivityBody,
-  meId: string
-): ActivityTarget | null => {
-  if (CONVERSION_KINDS.has(activity.kind) && activity.expense_id) {
-    return { id: activity.expense_id, kind: "conversion" }
-  }
-  if (activity.expense_id) {
-    return { id: activity.expense_id, kind: "expense" }
-  }
-  if (activity.group_id) {
-    return { id: activity.group_id, kind: "group" }
+export const groupActivitiesByDay = (
+  activities: readonly ActivityBody[],
+  now: Date
+): ActivityDay[] => {
+  const days: ActivityDay[] = []
+  const byKey = new Map<string, ActivityDay>()
+
+  for (const activity of activities) {
+    const key = dayKey(activity.created_at)
+    let day = byKey.get(key)
+    if (!day) {
+      day = {
+        activities: [],
+        key,
+        label: formatDayLabel(activity.created_at, now),
+      }
+      byKey.set(key, day)
+      days.push(day)
+    }
+    day.activities.push(activity)
   }
 
-  const subject = activity.payload.subject_person
-  if (subject && subject.id !== meId) {
-    return { id: subject.id, kind: "friend" }
-  }
-
-  const actor = activity.actor
-  if (actor && actor.id !== meId) {
-    return { id: actor.id, kind: "friend" }
-  }
-
-  return null
+  return days
 }

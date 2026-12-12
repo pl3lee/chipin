@@ -2,8 +2,8 @@ import { File, UploadType } from "expo-file-system"
 
 import { ApiError } from "@/api/api-error"
 import { getPutV1ExpensesByExpenseIdReceiptUrl } from "@/generated/api/client"
-import type { EditorReceipt } from "@/lib/expense-editor-state"
 import { getSessionOrigin, getSessionToken } from "@/session/store"
+import type { EditorReceipt } from "./receipt-field"
 
 const parseBody = (body: string): unknown => {
   try {

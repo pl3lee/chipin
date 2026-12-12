@@ -1,8 +1,9 @@
+import { toConvertedAmount } from "@chipin/core/conversion"
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
@@ -23,7 +24,6 @@ import type {
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
-import { displayName } from "@/lib/person"
 import { askPushPermission } from "@/notifications/push-devices"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -97,7 +97,7 @@ function MemberBalances({
           </AppText>
         )
       })}
-      <ConvertedAmount converted={converted} />
+      <ConvertedAmount converted={toConvertedAmount(converted)} />
     </View>
   )
 }

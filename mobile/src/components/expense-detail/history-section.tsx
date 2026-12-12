@@ -1,12 +1,12 @@
+import { describeActivity } from "@chipin/core/activity"
 import { Ionicons } from "@expo/vector-icons"
 import { useState } from "react"
 import { Pressable, View, type ViewStyle } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import type { ActivityBody } from "@/generated/api/model"
-import { expenseHistorySentence, formatDetailTime } from "@/lib/expense-detail"
+import { formatDetailTime } from "@/lib/expense-detail"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -72,7 +72,21 @@ export function HistorySection({
                   }}
                 >
                   <AppText style={{ flexShrink: 1 }} variant="small">
-                    {expenseHistorySentence(activity, meId)}
+                    {describeActivity(activity, meId, "expenseHistory").map(
+                      (segment) => (
+                        <AppText
+                          key={segment.id}
+                          style={
+                            segment.emphasis
+                              ? { fontFamily: "Geist_500Medium" }
+                              : null
+                          }
+                          variant="small"
+                        >
+                          {segment.text}
+                        </AppText>
+                      )
+                    )}
                   </AppText>
                   {activity.via_agent ? (
                     <View

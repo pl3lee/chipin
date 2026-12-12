@@ -1,8 +1,8 @@
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
 import { Alert, Pressable, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
@@ -19,7 +19,6 @@ import {
 } from "@/generated/api/client"
 import type { GroupBody, GroupMemberBody } from "@/generated/api/model"
 import { describeError } from "@/lib/errors"
-import { displayName } from "@/lib/person"
 import { pluralize } from "@/lib/plural"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"

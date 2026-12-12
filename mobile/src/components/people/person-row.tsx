@@ -1,6 +1,6 @@
+import { toConvertedAmount } from "@chipin/core/conversion"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
@@ -65,7 +65,7 @@ export function PersonRow({
           />
         ))
       )}
-      <ConvertedAmount converted={converted} />
+      <ConvertedAmount converted={toConvertedAmount(converted)} />
     </View>
   )
 

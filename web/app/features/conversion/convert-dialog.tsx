@@ -1,8 +1,9 @@
+import { todayISO } from "@chipin/core/date"
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
@@ -15,7 +16,6 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
-import { todayISO } from "~/features/expense-editor/editor-state"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { errorMessage } from "~/features/shell/error-message"
 import {
@@ -25,7 +25,6 @@ import {
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
-import { displayName } from "~/lib/person-name"
 
 import {
   type ConversionScope,

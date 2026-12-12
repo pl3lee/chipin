@@ -1,21 +1,20 @@
+import {
+  type ConvertedAmount,
+  toConvertedAmount,
+} from "@chipin/core/conversion"
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, Bell, HandCoins } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
-import {
-  type ConvertedAmount,
-  holdsConvertibleBalance,
-  toConvertedAmount,
-} from "~/features/conversion/conversion"
+import { holdsConvertibleBalance } from "~/features/conversion/conversion"
 import { ConvertDialog } from "~/features/conversion/convert-dialog"
 import { usePostV1Reminders } from "~/generated/api/client"
 import type { GroupBalancesResponseBody } from "~/generated/api/model"
-import { displayName } from "~/lib/person-name"
 
 import {
   type CurrencyTotal,

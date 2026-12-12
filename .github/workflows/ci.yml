@@ -159,6 +159,28 @@ jobs:
           make openapi
           git diff --exit-code -- internal/repository/db/sqlc openapi
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        working-directory: ${{ github.workspace }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the generated core API types are current
+        working-directory: ${{ github.workspace }}
+        run: |
+          pnpm --filter @chipin/core api:generate
+          if ! git diff --exit-code -- packages/core/src/generated || [ -n "$(git status --porcelain -- packages/core/src/generated)" ]; then
+            echo "::error::packages/core/src/generated is stale; run pnpm --filter @chipin/core api:generate and commit the result"
+            exit 1
+          fi
+
       - name: Save the Go module and build caches
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

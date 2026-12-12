@@ -137,7 +137,7 @@ func (h Handler) updateMe(ctx context.Context, input *UpdateMeInput) (*UpdateMeO
 	if updateErr != nil {
 		switch {
 		case errors.Is(updateErr, domainuser.ErrInvalidCurrency):
-			return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "default_currency must be three uppercase letters")
+			return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "default_currency must be a three-letter ISO 4217 currency code")
 		case errors.Is(updateErr, domainuser.ErrInvalidName):
 			return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidName, "name must be between 1 and 80 characters")
 		default:

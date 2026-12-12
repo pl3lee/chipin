@@ -1,17 +1,3 @@
-import { Plus, X } from "lucide-react"
-import type { Dispatch } from "react"
-import { Link } from "react-router"
-
-import { Money } from "~/components/money"
-import { PersonAvatar } from "~/components/person-avatar"
-import { Button } from "~/components/ui/button"
-import { Checkbox } from "~/components/ui/checkbox"
-import { Input } from "~/components/ui/input"
-import { Skeleton } from "~/components/ui/skeleton"
-import { displayName } from "~/lib/person-name"
-import { pluralize } from "~/lib/plural"
-import { cn } from "~/lib/utils"
-
 import {
   canCollectItemClaims,
   type ExpenseEditorAction,
@@ -23,22 +9,34 @@ import {
   SPLIT_METHOD_CONTROL_LABELS,
   SPLIT_METHODS,
   type SplitMethod,
-} from "./editor-state"
-import type { EditorPerson } from "./use-editor-data"
+} from "@chipin/core/expense-editor"
+import type { EditorPerson } from "@chipin/core/person"
+import { displayName } from "@chipin/core/person"
+import { Plus, X } from "lucide-react"
+import type { Dispatch } from "react"
+import { Link } from "react-router"
+import { Money } from "~/components/money"
+import { PersonAvatar } from "~/components/person-avatar"
+import { Button } from "~/components/ui/button"
+import { Checkbox } from "~/components/ui/checkbox"
+import { Input } from "~/components/ui/input"
+import { Skeleton } from "~/components/ui/skeleton"
+import { pluralize } from "~/lib/plural"
+import { cn } from "~/lib/utils"
 
 export type SplitPanelProps = {
   currency: string
   defaultSplitGroup?: { id: string; name: string } | null
   directory: Record<string, EditorPerson>
-  dispatch: Dispatch<ExpenseEditorAction>
+  dispatch: Dispatch<ExpenseEditorAction<File>>
   error?: string | null
   meId: string
   pending: boolean
   preview: Record<string, number> | null
-  state: ExpenseEditorState
+  state: ExpenseEditorState<File>
 }
 
-const remainingLabel = (state: ExpenseEditorState) => {
+const remainingLabel = (state: ExpenseEditorState<File>) => {
   const remaining = remainingToAssign(state)
 
   switch (remaining.kind) {
@@ -132,7 +130,7 @@ const remainingLabel = (state: ExpenseEditorState) => {
   }
 }
 
-const methodValue = (state: ExpenseEditorState, personId: string) =>
+const methodValue = (state: ExpenseEditorState<File>, personId: string) =>
   state.participants.find((participant) => participant.personId === personId)
 
 export function SplitPanel({

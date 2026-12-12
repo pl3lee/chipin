@@ -1,8 +1,8 @@
+import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, ArrowRight, RotateCcw, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import {
@@ -30,7 +30,6 @@ import {
   usePostV1ConversionsByConversionIdRestore,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
-import { displayName, midSentenceName } from "~/lib/person-name"
 
 import { conversionTitle, convertedOnLabel, ratesDateLabel } from "./conversion"
 

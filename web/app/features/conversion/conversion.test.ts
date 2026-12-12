@@ -10,7 +10,6 @@ import {
   expenseConvertedAmount,
   holdsConvertibleBalance,
   ratesDateLabel,
-  toConvertedAmount,
 } from "./conversion"
 
 describe("ratesDateLabel", () => {
@@ -118,18 +117,7 @@ describe("holdsConvertibleBalance", () => {
   })
 })
 
-describe("converted amounts", () => {
-  it("drops the API's snake case for a row label", () => {
-    expect(
-      toConvertedAmount({
-        amount_minor: 16187,
-        currency: "USD",
-        rates_date: "2026-11-27",
-      })
-    ).toEqual({ amountMinor: 16187, currency: "USD", ratesDate: "2026-11-27" })
-    expect(toConvertedAmount(null)).toBeNull()
-  })
-
+describe("expenseConvertedAmount", () => {
   it("uses an expense's total, which is what a row shows", () => {
     expect(
       expenseConvertedAmount({

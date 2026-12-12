@@ -1,22 +1,21 @@
-import { Ionicons } from "@expo/vector-icons"
-import type { Dispatch } from "react"
-import { Pressable, StyleSheet, TextInput, View } from "react-native"
-
-import { Avatar } from "@/components/avatar"
-import { Money } from "@/components/money"
-import { AppText } from "@/components/text"
 import {
   type ExpenseEditorAction,
   type ExpenseEditorState,
   editorTotalMinor,
   paidMinor,
   payerRemainingMinor,
-} from "@/lib/expense-editor-state"
+} from "@chipin/core/expense-editor"
+import type { EditorPerson } from "@chipin/core/person"
+import { Ionicons } from "@expo/vector-icons"
+import type { Dispatch } from "react"
+import { Pressable, StyleSheet, TextInput, View } from "react-native"
+import { Avatar } from "@/components/avatar"
+import { Money } from "@/components/money"
+import { AppText } from "@/components/text"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
-
+import type { EditorReceipt } from "./receipt-field"
 import { Segmented } from "./segmented"
-import type { EditorPerson } from "./use-editor-data"
 
 export function PaidByPanel({
   currency,
@@ -28,10 +27,10 @@ export function PaidByPanel({
 }: {
   currency: string
   directory: Record<string, EditorPerson>
-  dispatch: Dispatch<ExpenseEditorAction>
+  dispatch: Dispatch<ExpenseEditorAction<EditorReceipt>>
   error?: string | null
   meId: string
-  state: ExpenseEditorState
+  state: ExpenseEditorState<EditorReceipt>
 }) {
   const { colors, fonts } = useTheme()
   const total = editorTotalMinor(state)

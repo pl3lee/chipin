@@ -1,4 +1,7 @@
-import { SPLIT_METHOD_SENTENCE, type SplitMethod } from "./editor-state"
+import {
+  SPLIT_METHOD_SENTENCE,
+  type SplitMethod,
+} from "@chipin/core/expense-editor"
 
 export type SentenceSummaryProps = {
   activePanel: "paid" | "split" | null

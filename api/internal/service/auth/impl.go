@@ -13,6 +13,7 @@ import (
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
+	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -182,11 +183,11 @@ func (s *AuthServiceImpl) UpdateMe(ctx context.Context, input UpdateMeInput) (Up
 	}
 
 	if input.DefaultCurrency != nil {
-		currency := strings.TrimSpace(*input.DefaultCurrency)
-		if !domainuser.IsValidCurrency(currency) {
+		currency, err := money.ParseCurrency(*input.DefaultCurrency)
+		if err != nil {
 			return UpdateMeOutput{}, fmt.Errorf("validate default currency: %w", domainuser.ErrInvalidCurrency)
 		}
-		update.DefaultCurrency = currency
+		update.DefaultCurrency = currency.String()
 	}
 
 	updatedUser, err := s.userRepository.UpdateUser(ctx, update)

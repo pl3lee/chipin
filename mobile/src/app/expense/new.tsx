@@ -1,3 +1,8 @@
+import { todayISO } from "@chipin/core/date"
+import {
+  type ExpenseEditorState,
+  initialState,
+} from "@chipin/core/expense-editor"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { useQueryClient } from "@tanstack/react-query"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
@@ -6,6 +11,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { toEditorCategories } from "@/components/expense-editor/category-picker"
 import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-form"
 import { ExpenseEditorSkeleton } from "@/components/expense-editor/expense-editor-skeleton"
+import type { EditorReceipt } from "@/components/expense-editor/receipt-field"
 import {
   getGetV1GroupsQueryKey,
   getGetV1MeQueryKey,
@@ -15,16 +21,8 @@ import {
   useGetV1Me,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { todayISO } from "@/lib/date"
 import { seedReady } from "@/lib/editor-seed"
 import { describeError } from "@/lib/errors"
-import {
-  createEditorState,
-  type ExpenseEditorState,
-  expenseEditorReducer,
-  groupDefaultSplit,
-  stateFromExpense,
-} from "@/lib/expense-editor-state"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 const single = (value: string | string[] | undefined): string | null => {
@@ -89,50 +87,25 @@ export default function NewExpenseScreen() {
     if (!sourcesReady || !body || groupsQuery.isLoading) {
       return null
     }
-    if (duplicateOfId !== null) {
-      const source = successData(duplicateQuery.data?.data)
-      return source
-        ? stateFromExpense(source, { date: today, mode: "duplicate" })
-        : null
-    }
     const groups = successData(groupsQuery.data?.data)?.groups ?? []
-
-    const group = groupId
-      ? groups.find((candidate) => candidate.id === groupId)
-      : undefined
-    const members = (group?.members ?? []).filter(
-      (member) => !member.is_deleted
-    )
-    const seed = createEditorState({
-      currency:
-        group?.default_currency ?? body.default_currency ?? DEFAULT_CURRENCY,
+    return initialState<EditorReceipt>({
       date: today,
-      groupId: group?.id ?? groupId ?? undefined,
+      defaultCurrency: body.default_currency ?? DEFAULT_CURRENCY,
+      duplicateOfId: duplicateOfId ?? undefined,
+      expense: successData(duplicateQuery.data?.data) ?? null,
+      groupId: groupId ?? undefined,
+      groups: groups.map((group) => ({
+        currency: group.default_currency,
+        id: group.id,
+        members: (group.members ?? []).map((member) => ({
+          id: member.id,
+          isDeleted: member.is_deleted,
+          weight: member.default_weight ?? null,
+        })),
+      })),
       meId: body.id,
-      personIds: group
-        ? members.map((member) => member.id)
-        : friendId
-          ? [friendId]
-          : [],
+      personIds: friendId ? [friendId] : [],
     })
-    if (!group) {
-      return seed
-    }
-
-    const defaults = groupDefaultSplit(
-      members.map((member) => ({
-        personId: member.id,
-        weight: member.default_weight ?? null,
-      }))
-    )
-    return {
-      ...expenseEditorReducer(seed, {
-        method: defaults.method,
-        type: "setSplitMethod",
-        weights: defaults.weights,
-      }),
-      dirty: false,
-    }
   }, [
     duplicateOfId,
     duplicateQuery.data,
@@ -147,14 +120,13 @@ export default function NewExpenseScreen() {
     today,
   ])
 
-  const [initialState, setInitialState] = useState<ExpenseEditorState | null>(
-    null
-  )
+  const [readyState, setReadyState] =
+    useState<ExpenseEditorState<EditorReceipt> | null>(null)
   useEffect(() => {
-    if (initialState === null && seedState !== null) {
-      setInitialState(seedState)
+    if (readyState === null && seedState !== null) {
+      setReadyState(seedState)
     }
-  }, [initialState, seedState])
+  }, [readyState, seedState])
 
   const me = meBody
     ? {
@@ -182,10 +154,10 @@ export default function NewExpenseScreen() {
           title: duplicateOfId === null ? "Add expense" : "Duplicate expense",
         }}
       />
-      {me && initialState ? (
+      {me && readyState ? (
         <ExpenseEditorForm
           categories={categories}
-          initialState={initialState}
+          initialState={readyState}
           me={me}
           onClose={() => router.back()}
         />

@@ -133,12 +133,16 @@ func (b PaymentBody) toDomain() (domainexpense.PaymentInput, error) {
 	if err != nil {
 		return domainexpense.PaymentInput{}, fmt.Errorf("date must be a date in YYYY-MM-DD")
 	}
+	currency, err := domainmoney.ParseCurrency(b.Currency)
+	if err != nil {
+		return domainexpense.PaymentInput{}, fmt.Errorf("currency must be a three-letter currency code")
+	}
 
 	return domainexpense.PaymentInput{
 		GroupID:      groupID,
 		FromPersonID: fromPersonID,
 		ToPersonID:   toPersonID,
-		Currency:     domainmoney.Currency(b.Currency),
+		Currency:     currency,
 		AmountMinor:  b.AmountMinor,
 		Date:         date,
 		Notes:        b.Notes,

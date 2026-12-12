@@ -86,13 +86,13 @@ func TestCreatePayment(t *testing.T) {
 
 	handler := newHandler(t, service, authService)
 
-	request := map[string]any{
-		"from_person_id": alex.ID.String(),
-		"to_person_id":   sam.ID.String(),
-		"currency":       "USD",
-		"amount_minor":   4210,
-		"date":           "2026-11-20",
-		"notes":          "Lisbon",
+	request := paymentsapi.PaymentBody{
+		FromPersonID: alex.ID.String(),
+		ToPersonID:   sam.ID.String(),
+		Currency:     "usd",
+		AmountMinor:  4210,
+		Date:         "2026-11-20",
+		Notes:        "Lisbon",
 	}
 	var body expensetransport.Expense
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/payments", request, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))

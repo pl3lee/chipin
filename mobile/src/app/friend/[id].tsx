@@ -1,3 +1,9 @@
+import { toConvertedAmount } from "@chipin/core/conversion"
+import {
+  friendBalanceClaims,
+  friendBalanceLines,
+  friendShortName,
+} from "@chipin/core/friend"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
@@ -32,8 +38,6 @@ import {
 import { successData } from "@/lib/api-response"
 import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
-import { friendBalanceClaims, friendBalanceLines } from "@/lib/friend-balance"
-import { shortName } from "@/lib/person"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { askPushPermission } from "@/notifications/push-devices"
@@ -157,7 +161,7 @@ export default function FriendScreen() {
   )
   const claims = friendBalanceClaims(body?.balances)
   const lines = body ? friendBalanceLines(body) : []
-  const firstName = person ? shortName(person) : ""
+  const firstName = person ? friendShortName(person) : ""
   const settled = claims.length === 0
 
   return (
@@ -239,7 +243,7 @@ export default function FriendScreen() {
                       </AppText>
                     ))}
               </AppText>
-              <ConvertedAmount converted={body?.converted} />
+              <ConvertedAmount converted={toConvertedAmount(body?.converted)} />
               {person.is_deleted ? (
                 <AppText tone="muted" variant="caption">
                   This person deleted their account. The shared records and the

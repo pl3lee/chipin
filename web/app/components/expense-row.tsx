@@ -1,4 +1,5 @@
 import { formatMoney } from "@chipin/core/money"
+import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, HandCoins, Repeat, RotateCcw } from "lucide-react"
 import type { ReactNode } from "react"
@@ -17,7 +18,6 @@ import {
   usePostV1ExpensesByExpenseIdRestore,
 } from "~/generated/api/client"
 import type { Expense } from "~/generated/api/model"
-import { displayName, midSentenceName } from "~/lib/person-name"
 import { cn } from "~/lib/utils"
 
 export type ExpenseRowProps = {

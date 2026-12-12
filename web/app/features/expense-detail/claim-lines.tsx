@@ -1,7 +1,7 @@
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { MoreHorizontal, UsersRound } from "lucide-react"
 import { toast } from "sonner"
-
 import { AvatarStack } from "~/components/avatar-stack"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -27,7 +27,6 @@ import {
 } from "~/generated/api/client"
 import type { Expense, Item, Person } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
-import { displayName } from "~/lib/person-name"
 
 import { type ItemClaimChange, useItemClaim } from "./use-item-claim"
 

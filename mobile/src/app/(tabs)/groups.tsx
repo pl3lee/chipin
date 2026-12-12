@@ -1,3 +1,4 @@
+import { toConvertedAmount } from "@chipin/core/conversion"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
@@ -83,7 +84,7 @@ const GroupRow = ({
           />
         ))
       )}
-      <ConvertedAmount converted={converted} />
+      <ConvertedAmount converted={toConvertedAmount(converted)} />
     </View>
   )
 

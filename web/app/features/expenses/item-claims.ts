@@ -1,5 +1,5 @@
+import { midSentenceName } from "@chipin/core/person"
 import type { Expense, Item } from "~/generated/api/model"
-import { midSentenceName } from "~/lib/person-name"
 import { pluralize } from "~/lib/plural"
 
 const itemsOf = (expense: Expense): Item[] => expense.items ?? []

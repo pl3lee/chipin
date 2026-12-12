@@ -1,3 +1,12 @@
+import {
+  formatPercent,
+  isEqualSplit,
+  parseWeight,
+  weightPreview,
+  weightsDiffer,
+  weightsFromMembers,
+} from "@chipin/core/default-split"
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   Archive,
@@ -10,7 +19,6 @@ import {
 import { type ReactNode, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
-
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import {
@@ -47,16 +55,6 @@ import {
   usePostV1GroupsByGroupIdInviteRotate,
 } from "~/generated/api/client"
 import type { GroupBody } from "~/generated/api/model"
-import { displayName } from "~/lib/person-name"
-
-import {
-  formatPercent,
-  isEqualSplit,
-  parseWeight,
-  weightPreview,
-  weightsDiffer,
-  weightsFromMembers,
-} from "./default-split"
 import { groupErrorMessage } from "./group-error"
 import { GROUP_KINDS, type GroupKind } from "./group-kind"
 import { copyToClipboard } from "./group-links"

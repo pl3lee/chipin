@@ -1,3 +1,4 @@
+import { activityEffect, describeActivity } from "@chipin/core/activity"
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -23,18 +24,10 @@ import { successData } from "~/lib/api-response"
 import type { AppShellContext } from "~/routes/app-layout"
 
 import {
-  type ActivityEffect,
-  activityEffect,
   activityTimeLabel,
-  describeActivity,
   groupActivitiesByDay,
   unreadActivityIds,
 } from "./activity"
-
-const effectTone = (effect: ActivityEffect) =>
-  effect.label === "you lent" || effect.label === "you received"
-    ? ("owed" as const)
-    : ("owe" as const)
 
 function ActorAvatar({ activity }: { activity: ActivityBody }) {
   if (!activity.actor) {
@@ -93,7 +86,7 @@ function ActivityRow({
               <Money
                 amountMinor={effect.amountMinor}
                 currency={effect.currency}
-                tone={effectTone(effect)}
+                tone={effect.tone}
               />
             </span>
           )}

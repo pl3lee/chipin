@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"unicode"
 
 	"github.com/go-playground/validator/v10"
 	nonstandard "github.com/go-playground/validator/v10/non-standard/validators"
+	"github.com/pl3lee/chipin/api/internal/domain/money"
 )
 
 const maxListLimit = 100
@@ -100,17 +100,8 @@ func validateCurrency(fl validator.FieldLevel) bool {
 		return false
 	}
 
-	normalized := strings.TrimSpace(value)
-	if len(normalized) != 3 {
-		return false
-	}
-	for _, r := range normalized {
-		if r > unicode.MaxASCII || !unicode.IsUpper(r) {
-			return false
-		}
-	}
-
-	return true
+	_, err := money.ParseCurrency(value)
+	return err == nil
 }
 
 func validateListLimit(fl validator.FieldLevel) bool {

@@ -6,9 +6,16 @@ import { useState } from "react"
 import { Pressable, View } from "react-native"
 
 import { AppText } from "@/components/text"
-import type { EditorReceipt } from "@/lib/expense-editor-state"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+/** A receipt picked on the device and not uploaded yet. */
+export type EditorReceipt = {
+  mimeType: string
+  name: string
+  sizeBytes: number | null
+  uri: string
+}
 
 const fromImagePicker = (
   asset: ImagePicker.ImagePickerAsset

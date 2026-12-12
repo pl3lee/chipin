@@ -1,5 +1,25 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
+import { todayISO } from "@chipin/core/date"
+import {
+  buildExpenseInput,
+  canPreview,
+  type ExpenseEditorMode,
+  type ExpenseEditorState,
+  expenseEditorReducer,
+  type FieldError,
+  itemTotalMinor,
+  liveMembers,
+  nextExpenseState,
+  REPEAT_LABELS,
+  REPEAT_OPTIONS,
+  validateExpenseEditor,
+} from "@chipin/core/expense-editor"
 import { fromMinor } from "@chipin/core/money"
+import {
+  displayName,
+  type EditorPerson,
+  toEditorPerson,
+} from "@chipin/core/person"
 import { rateHintTarget } from "@chipin/core/rate-hint"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
@@ -34,25 +54,7 @@ import {
 import type { PreviewShareBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { guessCategory } from "@/lib/category-guess"
-import { todayISO } from "@/lib/date"
 import { describeError } from "@/lib/errors"
-import {
-  buildExpenseInput,
-  type EditorReceipt,
-  type ExpenseEditorMode,
-  type ExpenseEditorState,
-  editorTotalMinor,
-  expenseEditorReducer,
-  type FieldError,
-  groupDefaultSplit,
-  itemTotalMinor,
-  liveMembers,
-  nextExpenseState,
-  REPEAT_LABELS,
-  REPEAT_OPTIONS,
-  validateExpenseEditor,
-} from "@/lib/expense-editor-state"
-import { displayName } from "@/lib/person"
 import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 import { AmountField } from "./amount-field"
@@ -61,15 +63,11 @@ import { DateRow } from "./date-row"
 import { errorField } from "./editor-errors"
 import { ExpenseEditorSkeleton } from "./expense-editor-skeleton"
 import { PaidByPanel } from "./paid-by-panel"
-import { ReceiptField } from "./receipt-field"
+import { type EditorReceipt, ReceiptField } from "./receipt-field"
 import { uploadReceiptFile } from "./receipt-upload"
 import { SentenceSummary } from "./sentence-summary"
 import { SplitPanel } from "./split-panel"
-import {
-  type EditorPerson,
-  toEditorPerson,
-  useEditorDirectory,
-} from "./use-editor-data"
+import { useEditorDirectory } from "./use-editor-data"
 import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
 
@@ -115,7 +113,7 @@ export function ExpenseEditorForm({
   seedPeople = [],
 }: {
   categories: readonly EditorCategory[]
-  initialState: ExpenseEditorState
+  initialState: ExpenseEditorState<EditorReceipt>
   me: EditorPerson
   onClose: () => void
   seedPeople?: EditorPerson[]
@@ -213,16 +211,11 @@ export function ExpenseEditorForm({
     })
   }
 
-  const total = editorTotalMinor(state)
-  const canPreview =
-    state.description.trim() !== "" &&
-    state.peopleIds.length > 0 &&
-    total !== null &&
-    !(state.splitMethod === "itemized" && state.items.length === 0)
+  const previewable = canPreview(state)
 
   useEffect(() => {
     let cancelled = false
-    if (!canPreview) {
+    if (!previewable) {
       setPreviewShares(null)
       setPreviewError(null)
       return
@@ -253,7 +246,7 @@ export function ExpenseEditorForm({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [canPreview, state])
+  }, [previewable, state])
 
   const previewByPerson = useMemo(() => {
     if (!previewShares) {
@@ -402,14 +395,7 @@ export function ExpenseEditorForm({
           state: nextExpenseState(state, {
             date: today,
             meId: me.id,
-            weights: activeGroup
-              ? groupDefaultSplit(
-                  activeGroup.members.map((member) => ({
-                    personId: member.id,
-                    weight: member.weight,
-                  }))
-                ).weights
-              : undefined,
+            members: activeGroup ? liveMembers(activeGroup.members) : undefined,
           }),
         })
         setSaveError(null)
@@ -476,14 +462,17 @@ export function ExpenseEditorForm({
               onAddPerson={(name) => void addPerson(name)}
               onChange={(personIds, groupId) => {
                 if (groupId !== state.groupId) {
+                  const group = groupId
+                    ? directoryQuery.groups.find(
+                        (group) => group.id === groupId
+                      )
+                    : undefined
                   dispatch({
-                    currency: groupId
-                      ? directoryQuery.groups.find(
-                          (group) => group.id === groupId
-                        )?.currency
-                      : undefined,
+                    currency: group?.currency,
                     groupId,
-                    memberIds: personIds,
+                    members: group
+                      ? liveMembers(group.members)
+                      : personIds.map((id) => ({ id, weight: null })),
                     type: "setGroup",
                   })
                 } else {
@@ -492,19 +481,11 @@ export function ExpenseEditorForm({
               }}
               onQueryChange={setWithQuery}
               onSelectGroup={(group) => {
-                const members = liveMembers(group.members)
-                const defaults = groupDefaultSplit(
-                  members.map((member) => ({
-                    personId: member.id,
-                    weight: member.weight,
-                  }))
-                )
                 dispatch({
                   currency: group.currency,
                   groupId: group.id,
-                  memberIds: members.map((member) => member.id),
+                  members: liveMembers(group.members),
                   type: "setGroup",
-                  weights: defaults.weights,
                 })
                 setWithQuery("")
               }}
@@ -618,7 +599,7 @@ export function ExpenseEditorForm({
                   error={previewError ?? errorFor("split")}
                   meId={me.id}
                   pending={
-                    canPreview &&
+                    previewable &&
                     previewByPerson === null &&
                     previewError === null
                   }

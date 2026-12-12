@@ -1,3 +1,11 @@
+import { toConvertedAmount } from "@chipin/core/conversion"
+import {
+  type FriendBalanceClaim,
+  type FriendBalanceLine,
+  friendBalanceClaims,
+  friendBalanceLines,
+  friendShortName,
+} from "@chipin/core/friend"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   ArrowLeft,
@@ -13,7 +21,6 @@ import {
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
-
 import { EmptyState } from "~/components/empty-state"
 import { ExpenseList } from "~/components/expense-list"
 import { Money } from "~/components/money"
@@ -38,10 +45,7 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
-import {
-  holdsConvertibleBalance,
-  toConvertedAmount,
-} from "~/features/conversion/conversion"
+import { holdsConvertibleBalance } from "~/features/conversion/conversion"
 import { ConvertDialog } from "~/features/conversion/convert-dialog"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
@@ -53,15 +57,7 @@ import {
   usePostV1Reminders,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
-
 import { EditPersonDialog } from "./edit-person-dialog"
-import {
-  type FriendBalanceClaim,
-  type FriendBalanceLine,
-  friendBalanceClaims,
-  friendBalanceLines,
-  friendShortName,
-} from "./friend"
 
 function BalanceSentence({
   claims,

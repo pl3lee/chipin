@@ -1,20 +1,14 @@
+import {
+  isSplitMethod,
+  SPLIT_METHOD_SENTENCE,
+} from "@chipin/core/expense-editor"
+import { midSentenceName } from "@chipin/core/person"
 import type { ActivityBody, Expense, Item, Person } from "@/generated/api/model"
-
 import { formatLongISODate, formatShortDateTime } from "./date"
-import { displayName, midSentenceName } from "./person"
 import { pluralize } from "./plural"
 
-const SPLIT_METHOD_LABELS: Readonly<Record<string, string>> = {
-  adjustment: "by adjustment",
-  equal: "equally",
-  exact: "by exact amounts",
-  itemized: "by item",
-  percent: "by percent",
-  shares: "by shares",
-}
-
 export const splitMethodLabel = (method: string): string =>
-  SPLIT_METHOD_LABELS[method] ?? method
+  isSplitMethod(method) ? SPLIT_METHOD_SENTENCE[method] : method
 
 const REPEAT_LABELS: Readonly<Record<string, string>> = {
   biweekly: "every two weeks",
@@ -146,57 +140,6 @@ export const withItemClaim = (
 
       return { ...line, person_ids: personIds }
     }),
-  }
-}
-
-const claimSentence = (
-  activity: ActivityBody,
-  meId: string,
-  verb: "claimed" | "unclaimed"
-): string => {
-  const actor = activity.actor
-  const subject = activity.payload.subject_person
-  const name = activity.payload.item_name?.trim() || "a line"
-  const forSomeone =
-    subject && subject.id !== actor?.id
-      ? ` for ${midSentenceName(subject, meId)}`
-      : ""
-
-  return `${displayName(actor, meId, "Someone")} ${verb} ${name}${forSomeone}`
-}
-
-export const expenseHistorySentence = (
-  activity: ActivityBody,
-  meId: string
-): string => {
-  const actor = displayName(activity.actor, meId, "Someone")
-  const description = activity.payload.expense_description ?? "this expense"
-
-  switch (activity.kind) {
-    case "expense_created":
-      return `${actor} added ${description}`
-    case "expense_updated": {
-      const fields = activity.payload.changed_fields ?? []
-      return fields.length > 0
-        ? `${actor} changed ${fields.join(", ")}`
-        : `${actor} edited ${description}`
-    }
-    case "expense_deleted":
-      return `${actor} deleted ${description}`
-    case "expense_restored":
-      return `${actor} restored ${description}`
-    case "comment_added":
-      return `${actor} commented`
-    case "payment_recorded":
-      return `${actor} recorded a payment`
-    case "payment_updated":
-      return `${actor} edited a payment`
-    case "item_claimed":
-      return claimSentence(activity, meId, "claimed")
-    case "item_unclaimed":
-      return claimSentence(activity, meId, "unclaimed")
-    default:
-      return `${actor} updated this entry`
   }
 }
 

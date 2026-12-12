@@ -1,30 +1,13 @@
+import type { ConvertedAmount } from "@chipin/core/conversion"
 import type {
-  ConvertedBalancesBody,
   ConvertedExpense,
   GetV1ConversionsPreviewParams,
   MoneyBody,
 } from "~/generated/api/model"
 
-export type ConvertedAmount = {
-  amountMinor: number
-  currency: string
-  ratesDate: string
-}
-
 export type ConversionScope =
   | { groupId: string; name: string }
   | { name: string; personId: string }
-
-export const toConvertedAmount = (
-  converted: ConvertedBalancesBody | null | undefined
-): ConvertedAmount | null =>
-  converted
-    ? {
-        amountMinor: converted.amount_minor,
-        currency: converted.currency,
-        ratesDate: converted.rates_date,
-      }
-    : null
 
 export const expenseConvertedAmount = (
   converted: ConvertedExpense | undefined

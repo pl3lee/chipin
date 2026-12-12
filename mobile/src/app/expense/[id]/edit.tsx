@@ -1,9 +1,12 @@
+import { stateFromExpense } from "@chipin/core/expense-editor"
+import { expensePeople } from "@chipin/core/person"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
 import { useMemo } from "react"
 import { ErrorNotice } from "@/components/error-notice"
 import { toEditorCategories } from "@/components/expense-editor/category-picker"
 import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-form"
 import { ExpenseEditorSkeleton } from "@/components/expense-editor/expense-editor-skeleton"
+import type { EditorReceipt } from "@/components/expense-editor/receipt-field"
 import {
   useGetV1Categories,
   useGetV1ExpensesByExpenseId,
@@ -11,7 +14,6 @@ import {
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import { expensePeople, stateFromExpense } from "@/lib/expense-editor-state"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function EditExpenseScreen() {
@@ -36,7 +38,9 @@ export default function EditExpenseScreen() {
     if (expenseQuery.isLoading) {
       return null
     }
-    return expense ? stateFromExpense(expense, { mode: "edit" }) : null
+    return expense
+      ? stateFromExpense<EditorReceipt>(expense, { mode: "edit" })
+      : null
   }, [expense, expenseQuery.isLoading])
 
   const me = meBody

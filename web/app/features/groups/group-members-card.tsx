@@ -1,9 +1,9 @@
+import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { LogOut, Plus, TriangleAlert, UserMinus } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
-
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import {
@@ -36,7 +36,6 @@ import {
   usePostV1GroupsByGroupIdMembers,
 } from "~/generated/api/client"
 import type { GroupBody, GroupMemberBody } from "~/generated/api/model"
-import { displayName } from "~/lib/person-name"
 import { pluralize } from "~/lib/plural"
 
 import { groupErrorMessage } from "./group-error"

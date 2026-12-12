@@ -1,8 +1,8 @@
+import { displayName } from "@chipin/core/person"
 import { useRouter } from "expo-router"
 import type { ReactNode } from "react"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
-
 import { CategoryIcon } from "@/components/category-icon"
 import { ApproximateMoney } from "@/components/conversion/converted-amount"
 import { Money, type MoneyTone } from "@/components/money"
@@ -13,7 +13,6 @@ import { approximateMoneyLabel, expenseConvertedAmount } from "@/lib/conversion"
 import { formatShortDate } from "@/lib/date"
 import { claimPillLabel } from "@/lib/expense-detail"
 import { expenseEffect } from "@/lib/expense-effect"
-import { displayName } from "@/lib/person"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -121,7 +120,6 @@ export function ExpenseRow({
   const conversion = expense.kind === "conversion"
   const ledger = conversion || expense.kind === "payment"
   const effect = ledger ? null : expenseEffect(expense, meId)
-  const converted = ledger ? undefined : expense.converted
   const convertedAmount = expenseConvertedAmount(expense)
   const title = conversion
     ? expense.description
@@ -241,7 +239,7 @@ export function ExpenseRow({
               label={approximateMoneyLabel(
                 convertedAmount.amountMinor,
                 convertedAmount.currency,
-                converted?.rates_date ?? ""
+                convertedAmount.ratesDate
               )}
             />
           ) : null}

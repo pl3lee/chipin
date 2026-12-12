@@ -7,7 +7,7 @@ API contract, and [`docs/UX.md`](docs/UX.md) for the screen rules before you cha
 
 ChipIn has two clients on one API: the web app in `web/` and the Expo app in `mobile/`. A
 user-facing feature ships on both in the same change: the API and `docs/SPEC.md` first, then
-each client after it regenerates its Orval client with `pnpm --filter <web|mobile> api:generate`.
+each client after it regenerates its Orval client with `pnpm --filter <web|mobile> api:generate` (core regenerates its schema types with `pnpm --filter @chipin/core api:generate`).
 Build the mobile version natively (stacks, sheets, share sheet, pickers), not as a copy of the web
 layout.
 Shared domain rules live in `packages/core` (`@chipin/core`, plain TypeScript with no React or platform code); both clients import them from there.

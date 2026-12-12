@@ -1,10 +1,9 @@
-import { View } from "react-native"
-
-import { AppText } from "@/components/text"
 import {
   SPLIT_METHOD_SENTENCE,
   type SplitMethod,
-} from "@/lib/expense-editor-state"
+} from "@chipin/core/expense-editor"
+import { View } from "react-native"
+import { AppText } from "@/components/text"
 
 const nameList = (names: string[]) => {
   if (names.length === 0) {

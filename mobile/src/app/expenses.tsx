@@ -1,3 +1,4 @@
+import { todayISO } from "@chipin/core/date"
 import {
   type InfiniteData,
   keepPreviousData,
@@ -28,7 +29,6 @@ import {
 } from "@/generated/api/client"
 import type { ListExpensesResponseBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
-import { todayISO } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import {
   EMPTY_EXPENSE_SEARCH_FILTERS,

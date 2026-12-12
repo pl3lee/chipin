@@ -1,15 +1,14 @@
+import { liveMembers } from "@chipin/core/expense-editor"
+import type { EditorPerson } from "@chipin/core/person"
+import { displayName } from "@chipin/core/person"
 import { Plus, Search, UsersRound, X } from "lucide-react"
 import { useMemo, useState } from "react"
-
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
-import { displayName } from "~/lib/person-name"
 import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
-
-import { liveMembers } from "./editor-state"
-import type { EditorGroup, EditorPerson } from "./use-editor-data"
+import type { EditorGroup } from "./use-editor-data"
 
 export type WithPickerProps = {
   directory: Record<string, EditorPerson>

@@ -1,3 +1,6 @@
+import { describeActivity } from "@chipin/core/activity"
+import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
+import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   ChevronDown,
@@ -12,7 +15,6 @@ import {
 import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
-
 import { CategoryIcon } from "~/components/category-icon"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -27,14 +29,12 @@ import {
   SheetTitle,
 } from "~/components/ui/sheet"
 import { Skeleton } from "~/components/ui/skeleton"
-import { describeActivity } from "~/features/activity/activity"
 import {
   convertedAtRates,
   ratesDateLabel,
 } from "~/features/conversion/conversion"
 import { ConversionDetail } from "~/features/conversion/conversion-detail"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
-import { SPLIT_METHOD_SENTENCE } from "~/features/expense-editor/editor-state"
 import { isClaimChecklist } from "~/features/expenses/item-claims"
 import { useOptionalSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
@@ -53,7 +53,6 @@ import {
 import type { CommentBody, Expense, Person } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
-import { displayName, midSentenceName } from "~/lib/person-name"
 import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
 

@@ -1,7 +1,11 @@
+import {
+  type FriendFormErrors,
+  type FriendInput,
+  validateFriendInput,
+} from "@chipin/core/friend-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -18,11 +22,6 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import {
-  type FriendFormErrors,
-  type FriendInput,
-  validateFriendInput,
-} from "~/features/people/friend-form"
 import { errorMessage } from "~/features/shell/error-message"
 import { usePatchV1PeopleByPersonId } from "~/generated/api/client"
 import type { Person } from "~/generated/api/model"

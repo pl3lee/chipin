@@ -6,7 +6,7 @@ This file is the contract between the API, the web app and the MCP server. The s
 ## Principles
 
 - No paywall, no daily limits. Every feature is on for every person.
-- Money is `int64` minor units plus an ISO 4217 currency code. Never floats. Minor-unit exponent
+- Money is `int64` minor units plus an ISO 4217 currency code. Currency codes in requests are case-insensitive and stored upper case. Never floats. Minor-unit exponent
   comes from `internal/domain/money` (JPY 0, KWD/BHD/JOD/OMR/TND 3, everything else 2).
 - REST JSON is snake_case. Amounts on REST are `*_minor` integers. MCP accepts and returns
   decimal strings (`"12.34"`) and converts at its edge.

@@ -1,15 +1,12 @@
+import { type EditorPerson, toEditorPerson } from "@chipin/core/person"
 import { useMemo } from "react"
-
 import {
   useGetV1Groups,
   useGetV1Me,
   useGetV1People,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { type EditorPerson, toEditorPerson } from "@/lib/person"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-
-export { type EditorPerson, toEditorPerson } from "@/lib/person"
 
 export type EditorGroupMember = EditorPerson & {
   weight: number | null

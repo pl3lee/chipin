@@ -1,3 +1,11 @@
+import {
+  buildExpenseInput,
+  type ExpenseEditorAction,
+  type ExpenseEditorState,
+  type FieldError,
+  nextExpenseState,
+  validateExpenseEditor,
+} from "@chipin/core/expense-editor"
 import { useQueryClient } from "@tanstack/react-query"
 import { type Dispatch, useState } from "react"
 import { toast } from "sonner"
@@ -9,27 +17,18 @@ import {
   usePutV1ExpensesByExpenseIdReceipt,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
-
 import { errorField } from "./editor-errors"
-import {
-  buildExpenseInput,
-  type ExpenseEditorAction,
-  type ExpenseEditorState,
-  editorTotalMinor,
-  type FieldError,
-  nextExpenseState,
-  validateForSave,
-} from "./editor-state"
 
 export type SaveMode = "another" | "close"
 
 export type UseExpenseSaveOptions = {
-  dispatch: Dispatch<ExpenseEditorAction>
+  dispatch: Dispatch<ExpenseEditorAction<File>>
   meId: string
   onAddAnother: () => void
   onClose: () => void
-  state: ExpenseEditorState
+  state: ExpenseEditorState<File>
   today: string
+  members?: readonly { id: string; weight: number | null }[]
 }
 
 export type UseExpenseSaveResult = {
@@ -45,6 +44,7 @@ export function useExpenseSave({
   onClose,
   state,
   today,
+  members,
 }: UseExpenseSaveOptions): UseExpenseSaveResult {
   const queryClient = useQueryClient()
   const createExpense = usePostV1Expenses()
@@ -55,8 +55,7 @@ export function useExpenseSave({
   const [saving, setSaving] = useState(false)
 
   const save = async (mode: SaveMode) => {
-    const total = editorTotalMinor(state)
-    const localError = validateForSave(state, total)
+    const localError = validateExpenseEditor(state)
     if (localError) {
       setSaveError(localError)
       return
@@ -110,7 +109,7 @@ export function useExpenseSave({
       if (mode === "another") {
         dispatch({
           type: "load",
-          state: nextExpenseState(state, { date: today, meId }),
+          state: nextExpenseState(state, { date: today, meId, members }),
         })
         setSaveError(null)
         onAddAnother()

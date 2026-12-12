@@ -1,5 +1,27 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
+import { todayISO } from "@chipin/core/date"
+import {
+  buildExpenseInput,
+  canPreview,
+  type ExpenseEditorState,
+  expenseEditorReducer,
+  type FieldError,
+  initialState,
+  itemTotalMinor,
+  liveMembers,
+  offsetDateISO,
+  payerNames,
+  REPEAT_LABELS,
+  REPEAT_OPTIONS,
+  type RepeatOption,
+} from "@chipin/core/expense-editor"
 import { fromMinor } from "@chipin/core/money"
+import {
+  displayName,
+  type EditorPerson,
+  expensePeople,
+  toEditorPerson,
+} from "@chipin/core/person"
 import { rateHintTarget } from "@chipin/core/rate-hint"
 import { useQueryClient } from "@tanstack/react-query"
 import { ChevronDown } from "lucide-react"
@@ -30,7 +52,6 @@ import type {
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
-import { displayName } from "~/lib/person-name"
 import { cn } from "~/lib/utils"
 import { AmountField } from "./amount-field"
 import { guessCategory } from "./category-guess"
@@ -41,34 +62,11 @@ import {
 } from "./category-picker"
 import type { ExpenseEditorOpenOptions } from "./editor-context"
 import { EditorFooter } from "./editor-footer"
-import {
-  buildExpenseInput,
-  canPreview,
-  type ExpenseEditorState,
-  editorTotalMinor,
-  expenseEditorReducer,
-  type FieldError,
-  groupDefaultSplit,
-  initialState,
-  itemTotalMinor,
-  liveMembers,
-  offsetDateISO,
-  payerNames,
-  REPEAT_LABELS,
-  REPEAT_OPTIONS,
-  type RepeatOption,
-  todayISO,
-} from "./editor-state"
 import { PaidByPanel } from "./paid-by-panel"
 import { ReceiptField } from "./receipt-field"
 import { SentenceSummary } from "./sentence-summary"
 import { SplitPanel } from "./split-panel"
-import {
-  type EditorPerson,
-  expensePeople,
-  toEditorPerson,
-  useEditorDirectory,
-} from "./use-editor-data"
+import { useEditorDirectory } from "./use-editor-data"
 import { useExpenseSave } from "./use-expense-save"
 import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
@@ -136,7 +134,7 @@ export function ExpenseEditorDialog({
   const seedState = useMemo(
     () =>
       ready && me
-        ? initialState({
+        ? initialState<File>({
             date: today,
             defaultCurrency: meBody?.default_currency ?? "USD",
             duplicateOfId: options.duplicateOfId,
@@ -200,7 +198,7 @@ function EditorSkeleton() {
 
 type ExpenseEditorFormProps = {
   categories: readonly EditorCategory[]
-  initialState: ExpenseEditorState
+  initialState: ExpenseEditorState<File>
   me: EditorPerson
   onClose: () => void
   seedPeople: EditorPerson[]
@@ -279,8 +277,7 @@ function ExpenseEditorForm({
   }, [state.receipt])
 
   const input = buildExpenseInput(state)
-  const total = editorTotalMinor(state)
-  const previewable = canPreview(state, total)
+  const previewable = canPreview(state)
   const previewKey = JSON.stringify(input)
   const editingExpenseId = state.expenseId
 
@@ -393,7 +390,7 @@ function ExpenseEditorForm({
 
   const removeReceipt = () => {
     if (state.receipt) {
-      dispatch({ type: "setReceipt", file: null })
+      dispatch({ type: "setReceipt", receipt: null })
       return
     }
     dispatch({ type: "removeReceipt" })
@@ -407,7 +404,7 @@ function ExpenseEditorForm({
       toast.error("That receipt is larger than 10 MB.")
       return
     }
-    dispatch({ type: "setReceipt", file })
+    dispatch({ type: "setReceipt", receipt: file })
   }
 
   const { save, saveError, saving } = useExpenseSave({
@@ -421,6 +418,7 @@ function ExpenseEditorForm({
     onClose,
     state,
     today,
+    members: activeGroup ? liveMembers(activeGroup.members) : undefined,
   })
 
   const errorFor = (field: FieldError["field"]) =>
@@ -454,15 +452,16 @@ function ExpenseEditorForm({
             onAddPerson={addPerson}
             onChange={(personIds, groupId) => {
               if (groupId !== state.groupId) {
+                const group = groupId
+                  ? directoryQuery.groups.find((group) => group.id === groupId)
+                  : undefined
                 dispatch({
                   type: "setGroup",
-                  currency: groupId
-                    ? directoryQuery.groups.find(
-                        (group) => group.id === groupId
-                      )?.currency
-                    : undefined,
+                  currency: group?.currency,
                   groupId,
-                  memberIds: personIds,
+                  members: group
+                    ? liveMembers(group.members)
+                    : personIds.map((id) => ({ id, weight: null })),
                 })
               } else {
                 dispatch({ type: "setPeople", personIds })
@@ -470,19 +469,11 @@ function ExpenseEditorForm({
             }}
             onQueryChange={setWithQuery}
             onSelectGroup={(group) => {
-              const members = liveMembers(group.members)
-              const defaults = groupDefaultSplit(
-                members.map((member) => ({
-                  personId: member.id,
-                  weight: member.weight,
-                }))
-              )
               dispatch({
                 type: "setGroup",
                 currency: group.currency,
                 groupId: group.id,
-                memberIds: members.map((member) => member.id),
-                weights: defaults.weights,
+                members: liveMembers(group.members),
               })
               setWithQuery("")
             }}

@@ -1,8 +1,8 @@
+import { todayISO } from "@chipin/core/date"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, View } from "react-native"
-
 import { Button } from "@/components/button"
 import {
   ConversionLegs,
@@ -26,7 +26,6 @@ import {
 import type { ConvertBody } from "@/generated/api/model"
 import { successData } from "@/lib/api-response"
 import { ratesNote } from "@/lib/conversion"
-import { todayISO } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 

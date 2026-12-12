@@ -1,3 +1,4 @@
+import { type EditorPerson, toEditorPerson } from "@chipin/core/person"
 import { useMemo } from "react"
 
 import {
@@ -5,16 +6,7 @@ import {
   useGetV1Me,
   useGetV1People,
 } from "~/generated/api/client"
-import type { Expense, Person } from "~/generated/api/model"
 import { successData } from "~/lib/api-response"
-
-export type EditorPerson = {
-  id: string
-  name: string
-  email: string | null
-  isDeleted: boolean
-  isPlaceholder: boolean
-}
 
 export type EditorGroupMember = EditorPerson & {
   weight: number | null
@@ -26,14 +18,6 @@ export type EditorGroup = {
   currency: string
   members: EditorGroupMember[]
 }
-
-export const toEditorPerson = (person: Person): EditorPerson => ({
-  email: person.email ?? null,
-  id: person.id,
-  isDeleted: person.is_deleted,
-  isPlaceholder: person.is_placeholder,
-  name: person.name,
-})
 
 export function useEditorDirectory(query: string) {
   const meQuery = useGetV1Me()
@@ -104,23 +88,4 @@ export function useEditorDirectory(query: string) {
     people,
     peopleLoading: peopleQuery.isFetching,
   }
-}
-
-// expensePeople is the directory an edit needs: a deleted person can still be on
-// an expense that shares no group with the viewer, and search leaves them out.
-export const expensePeople = (expense: Expense): EditorPerson[] => {
-  const map: Record<string, EditorPerson> = {}
-  const add = (person: Person) => {
-    map[person.id] = toEditorPerson(person)
-  }
-  for (const payer of expense.payers ?? []) {
-    add(payer.person)
-  }
-  for (const share of expense.shares ?? []) {
-    add(share.person)
-  }
-  add(expense.created_by)
-  add(expense.updated_by)
-
-  return Object.values(map)
 }

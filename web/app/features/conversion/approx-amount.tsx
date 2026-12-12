@@ -1,11 +1,8 @@
+import type { ConvertedAmount } from "@chipin/core/conversion"
 import { Money } from "~/components/money"
 import { cn } from "~/lib/utils"
 
-import {
-  type ConvertedAmount,
-  convertedAtRates,
-  ratesDateLabel,
-} from "./conversion"
+import { convertedAtRates, ratesDateLabel } from "./conversion"
 
 export type ApproxAmountProps = {
   className?: string
