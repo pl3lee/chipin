@@ -474,6 +474,57 @@ func TestDeleteAndRestoreExpense(t *testing.T) {
 	require.Len(t, page.Expenses, 1)
 }
 
+func TestGroupExpenseRecreatesFriendship(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	first := f.groupExpense(t, f.now, 8420, f.alex)
+	_, err := f.repository.CreateExpense(ctx, first, nil, f.createActivity(t, domainactivity.KindExpenseCreated, first, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	_, err = f.queries.DeleteFriend(ctx, sqlc.DeleteFriendParams{UserAID: pgtypeUUID(f.alex.ID), UserBID: pgtypeUUID(f.sam.ID)})
+	require.NoError(t, err)
+	friends, err := f.queries.IsFriend(ctx, sqlc.IsFriendParams{UserAID: pgtypeUUID(f.alex.ID), UserBID: pgtypeUUID(f.sam.ID)})
+	require.NoError(t, err)
+	require.False(t, friends)
+
+	second := f.groupExpense(t, f.now, 1000, f.sam)
+	_, err = f.repository.CreateExpense(ctx, second, nil, f.createActivity(t, domainactivity.KindExpenseCreated, second, f.sam, f.groupID, []uuid.UUID{f.alex.ID}))
+	require.NoError(t, err)
+
+	friends, err = f.queries.IsFriend(ctx, sqlc.IsFriendParams{UserAID: pgtypeUUID(f.alex.ID), UserBID: pgtypeUUID(f.sam.ID)})
+	require.NoError(t, err)
+	require.True(t, friends)
+}
+
+func TestRestoringExpenseRecreatesFriendship(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	_, err = f.queries.DeleteFriend(ctx, sqlc.DeleteFriendParams{UserAID: pgtypeUUID(f.alex.ID), UserBID: pgtypeUUID(f.sam.ID)})
+	require.NoError(t, err)
+
+	_, err = f.repository.SetExpenseDeleted(ctx, domainexpense.Deletion{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, Deleted: true, DeletedAt: f.now.Add(time.Hour), UpdatedAt: f.now.Add(time.Hour),
+	}, f.createActivity(t, domainactivity.KindExpenseDeleted, created, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	_, err = f.repository.SetExpenseDeleted(ctx, domainexpense.Deletion{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, Deleted: false, UpdatedAt: f.now.Add(2 * time.Hour),
+	}, f.createActivity(t, domainactivity.KindExpenseRestored, created, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	friends, err := f.queries.IsFriend(ctx, sqlc.IsFriendParams{UserAID: pgtypeUUID(f.alex.ID), UserBID: pgtypeUUID(f.sam.ID)})
+	require.NoError(t, err)
+	require.True(t, friends)
+}
+
 func TestUpdateExpenseStartsAndStopsSchedule(t *testing.T) {
 	t.Parallel()
 

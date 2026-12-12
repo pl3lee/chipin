@@ -203,7 +203,16 @@ func (r *ExpenseRepositoryImpl) SetExpenseDeleted(ctx context.Context, input dom
 		updated, readErr = r.getExpense(ctx, queries, domainexpense.GetInput{
 			ActorUserID: input.ActorUserID, ExpenseID: input.ExpenseID, IncludeDeleted: true,
 		})
-		return readErr
+		if readErr != nil {
+			return readErr
+		}
+		if !input.Deleted {
+			if err := ensureFriendPairs(ctx, queries, updated.InvolvedPersonIDs()); err != nil {
+				return err
+			}
+		}
+
+		return nil
 	})
 	if txErr != nil {
 		return domainexpense.Expense{}, fmt.Errorf("set expense deleted: %w", txErr)
@@ -1054,10 +1063,8 @@ func insertExpense(ctx context.Context, queries *sqlc.Queries, input domainexpen
 	if err := insertExpenseRows(ctx, queries, input); err != nil {
 		return err
 	}
-	if input.GroupID == uuid.Nil {
-		if err := ensureFriendPairs(ctx, queries, input.InvolvedPersonIDs()); err != nil {
-			return err
-		}
+	if err := ensureFriendPairs(ctx, queries, input.InvolvedPersonIDs()); err != nil {
+		return err
 	}
 
 	return nil
@@ -1142,10 +1149,8 @@ func replaceExpenseRows(ctx context.Context, queries *sqlc.Queries, input domain
 	if err := insertExpenseRows(ctx, queries, input); err != nil {
 		return err
 	}
-	if input.GroupID == uuid.Nil {
-		if err := ensureFriendPairs(ctx, queries, input.InvolvedPersonIDs()); err != nil {
-			return err
-		}
+	if err := ensureFriendPairs(ctx, queries, input.InvolvedPersonIDs()); err != nil {
+		return err
 	}
 
 	return nil
