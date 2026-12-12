@@ -1,5 +1,8 @@
 name: e2e-mobile
 
+permissions:
+  contents: read
+
 on:
   pull_request:
     paths:
@@ -51,8 +54,7 @@ on:
         default: false
         type: boolean
 
-# Runs queue instead of cancelling on push to main: a cancelled run is a wasted build.
-# A newer pull-request run cancels the older one.
+# Pull-request runs cancel older ones; other runs wait, because a cancelled run is a wasted build.
 concurrency:
   group: e2e-mobile-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -12,7 +12,8 @@ e2e/down.sh    # stop everything
 
 `e2e/up.sh` is idempotent: when a stack from an earlier run is up, it stops that stack first. Both
 scripts run in bash on Linux with Docker and on macos-15, which has no Docker and gets PostgreSQL
-and Redis from Homebrew instead.
+and Redis from Homebrew instead. `up.sh` also needs `openssl` (preinstalled on ubuntu-latest and
+macOS runners) to generate the throwaway Apple key.
 
 ## What it starts
 
@@ -42,6 +43,7 @@ PIDs, logs and build output live in `e2e/.run/` (git-ignored):
 ```
 e2e/.run/api.pid, api-invited.pid, web.pid, fx.pid, redis.pid
 e2e/.run/bin/           built api, seed, review-account, goose and fx-stub binaries
+e2e/.run/apple-private-key  throwaway P-256 key `up.sh` generates once
 e2e/.run/logs/          api.log, api-invited.log, web.log, fx.log, build.log, migrate.log, seed.log,
                         web-build.log, ...
 ```
@@ -78,6 +80,7 @@ wants the same names.
 | `E2E_INVITED_EMAIL` | `invited@example.com` | the one email `SIGNUP_ALLOWED_EMAILS` lets through on that API |
 | `E2E_REVIEW_EMAIL` | `review@example.com` | the App Review account's address (`REVIEW_ACCOUNT_EMAIL`) |
 | `E2E_REVIEW_PASSWORD` | `app-review-password` | the App Review account's password; `up.sh` hashes it, so no hash is in the repository |
+| `E2E_APPLE_PRIVATE_KEY` | a throwaway P-256 key `up.sh` generates into `e2e/.run/apple-private-key` | the Apple .p8 key, so the server lists Apple |
 
 `e2e/lib.sh` also exports the URLs a suite needs: `E2E_WEB_URL`, `E2E_API_URL`,
 `E2E_INVITED_API_URL`, `E2E_FX_URL` and `E2E_ANDROID_WEB_URL`.
@@ -119,7 +122,7 @@ the browser projects it runs and the flows it leaves out on purpose.
 screen. Both clients validate the server with `GET <origin>/auth/mobile/discovery`, which answers:
 
 ```json
-{"authProviders":["google","review"],"service":"chipin","signIn":"local-bypass","signup":"open"}
+{"authProviders":["google","apple","review"],"service":"chipin","signIn":"local-bypass","signup":"open"}
 ```
 
 The mobile app then takes its session from an anonymous `/v1/me` and stores it. Suites that need
