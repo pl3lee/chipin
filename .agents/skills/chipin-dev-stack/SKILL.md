@@ -44,7 +44,7 @@ to keep them apart. Redis is shared. `e2e/up.sh` is still the fully isolated sta
 containers.
 
 The script needs `docker`, `go`, `pnpm`, `node` and `curl`, and it checks the versions: Go at
-least the one in `api/go.mod`, Node 22.13 or newer, and the pnpm major version `package.json`
+least the one in `api/go.mod`, Node 22.18 or newer, and the pnpm major version `package.json`
 pins. It stops with the fix when one is missing or does not match. `mise install` installs the
 versions in `mise.toml`, but not on your PATH: activate mise with `mise activate` or prefix
 commands with `mise exec --`, as in `mise exec -- pnpm dev:phone` (see the

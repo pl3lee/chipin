@@ -13,7 +13,7 @@ app remembers the address. It covers the same product as the web app in `web/`.
 ## Quick start
 
 Install [mise](https://mise.jdx.dev) and run `mise install`, which installs the versions `mise.toml`
-pins: Go 1.26, Node 22.13 or newer and pnpm 10.32.1. Install Docker with Compose too, or install
+pins: Go 1.26, Node 22.18 or newer and pnpm 10.32.1. Install Docker with Compose too, or install
 all four by hand. `mise install` does not put the tools on your PATH: activate mise in your shell
 with `mise activate` (see the [mise docs](https://mise.jdx.dev/getting-started.html)) or prefix
 commands with `mise exec --`, as in `mise exec -- pnpm dev:phone`.
@@ -141,9 +141,9 @@ nobody has checked the layouts on an iPad, and Apple lets an app add iPad later 
 
 ## Requirements
 
-- Go 1.26, Node 22.13 or newer and pnpm 10.32.1, the versions `mise.toml` pins and `mise install`
+- Go 1.26, Node 22.18 or newer and pnpm 10.32.1, the versions `mise.toml` pins and `mise install`
   installs. `pnpm dev:phone` checks them and stops with the fix when one is missing or does not
-  match: Go older than `api/go.mod`, Node older than 22.13, pnpm not major 10.
+  match: Go older than `api/go.mod`, Node older than 22.18, pnpm not major 10.
 - Docker with Compose
 - The Android emulator from Android Studio, or a phone with Expo Go. A development build
   (`--android`) needs Android Studio and its SDK, in `ANDROID_HOME`.
@@ -182,7 +182,7 @@ the app takes the session from an anonymous `/v1/me` response. No Google credent
 
 `pnpm dev:phone` starts the whole stack for a phone in one command. It:
 
-1. checks Go against `api/go.mod`, Node against 22.13 and the pnpm major version against
+1. checks Go against `api/go.mod`, Node against 22.18 and the pnpm major version against
    `package.json`, and stops with the fix when one is missing or does not match;
 2. installs the JavaScript dependencies with `pnpm install --frozen-lockfile`;
 3. starts PostgreSQL and Redis from `api/docker-compose.yml` on ports 54329 and 63799;
