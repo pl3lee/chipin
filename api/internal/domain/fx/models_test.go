@@ -120,7 +120,12 @@ func TestRatesMerged(t *testing.T) {
 		{
 			name:  "keeps the primary quote and takes the missing one",
 			other: fallback,
-			want:  fx.Rates{Base: "CAD", Date: "2026-11-29", Quotes: map[money.Currency]string{"THB": "23.819", "TWD": "23.14351508"}},
+			want: fx.Rates{
+				Base:       "CAD",
+				Date:       "2026-11-29",
+				Quotes:     map[money.Currency]string{"THB": "23.819", "TWD": "23.14351508"},
+				QuoteDates: map[money.Currency]string{"THB": "2026-11-27", "TWD": "2026-11-29"},
+			},
 		},
 		{
 			name:  "ignores a table on another base",
@@ -137,6 +142,24 @@ func TestRatesMerged(t *testing.T) {
 				t.Fatalf("Rates.Merged() mismatch (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+func TestRatesMergedCarriesEachQuotesOwnDate(t *testing.T) {
+	t.Parallel()
+
+	primary, err := fx.NewRates("CAD", "2026-11-27", map[money.Currency]string{"THB": "23.819"})
+	if err != nil {
+		t.Fatalf("NewRates() error = %v", err)
+	}
+	fallback, err := fx.NewRates("CAD", "2026-11-29", map[money.Currency]string{"THB": "23.8415713", "TWD": "23.14351508"})
+	if err != nil {
+		t.Fatalf("NewRates() error = %v", err)
+	}
+
+	merged := primary.Merged(fallback)
+	if diff := cmp.Diff(map[money.Currency]string{"THB": "2026-11-27", "TWD": "2026-11-29"}, merged.QuoteDates); diff != "" {
+		t.Fatalf("Merged() quote dates mismatch (-want +got):\n%s", diff)
 	}
 }
 

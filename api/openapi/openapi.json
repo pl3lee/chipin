@@ -520,8 +520,7 @@
         },
         "required": [
           "currency",
-          "rate",
-          "date"
+          "rate"
         ],
         "type": "object"
       },

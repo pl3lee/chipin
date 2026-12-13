@@ -1,7 +1,7 @@
 import {
   type ConversionLegAmount,
   type ConversionLegScope,
-  conversionDirectionLabel,
+  conversionDirectionLabels,
   conversionLegText,
   visibleConversionLegs,
 } from "@chipin/core/conversion"
@@ -100,7 +100,7 @@ export function ConversionLegs({
                     style={{ flexDirection: "row", gap: 6 }}
                   >
                     <AppText tone="muted" variant="small">
-                      {conversionDirectionLabel(part.direction)}
+                      {conversionDirectionLabels[part.direction]}
                     </AppText>
                     <LegAmount mine={mine} part={part} />
                   </View>

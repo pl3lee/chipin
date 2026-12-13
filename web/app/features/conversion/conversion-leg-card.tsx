@@ -1,7 +1,7 @@
 import {
   type ConversionLegAmount,
   type ConversionLegScope,
-  conversionDirectionLabel,
+  conversionDirectionLabels,
   conversionLegText,
 } from "@chipin/core/conversion"
 import type { LegBody } from "@chipin/core/generated/model"
@@ -60,7 +60,7 @@ export function ConversionLegCard({
           {text.now.map((part) => (
             <span className="block text-sm" key={part.currency}>
               <span className="text-muted-foreground">
-                {conversionDirectionLabel(part.direction)}{" "}
+                {conversionDirectionLabels[part.direction]}{" "}
               </span>
               <LegAmount mine={mine} part={part} />
             </span>

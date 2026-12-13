@@ -14,7 +14,11 @@ export const conversionRateText = (
   if (!Number.isFinite(value) || value <= 0) {
     return null
   }
-  const trimmed = value.toFixed(6).replace(/\.?0+$/, "")
+  let text = value.toPrecision(6)
+  if (text.includes("e")) {
+    text = value.toFixed(20)
+  }
+  const trimmed = text.replace(/\.?0+$/, "")
   return `1 ${source} = ${trimmed} ${target}`
 }
 
@@ -63,9 +67,12 @@ export type ConversionLegAmount = {
   direction: ConversionLegDirection
 }
 
-export const conversionDirectionLabel = (
-  direction: ConversionLegDirection
-): string => direction
+export const conversionDirectionLabels: Record<ConversionLegDirection, string> =
+  {
+    owe: "owe",
+    owed: "owed",
+    settled: "settled up",
+  }
 
 export const visibleConversionLegs = (
   legs: readonly LegBody[],
@@ -201,11 +208,18 @@ export const conversionLegText = (
   ])
   const target = currencyPluralName(after.currency)
   const insteadOf = sources === "" ? "" : ` instead of ${sources}`
-  const mixedDirections = now.some((part) => part.direction !== after.direction)
+  const mixedDirections =
+    now.some((part) => part.direction === "owe") &&
+    now.some((part) => part.direction === "owed")
+  const neutralSubject = mine
+    ? direct
+      ? `Your balances with ${direct}`
+      : "Your balances"
+    : direct
+      ? `${name}'s balances with you`
+      : `${name}'s balances`
   const explanation = mixedDirections
-    ? `${mine ? "Your" : `${name}'s`} balances in ${joinNames([
-        ...new Set(now.map((part) => currencyPluralName(part.currency))),
-      ])} become one balance in ${target}.`
+    ? `${neutralSubject} in ${sources} become one balance in ${target}.`
     : `${phrase.subject} ${phrase.futureVerb}${phrase.object === "" ? "" : ` ${phrase.object}`} in ${target}${insteadOf}.`
 
   return { after, explanation, now, title }

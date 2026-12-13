@@ -19,6 +19,7 @@ INSERT INTO currency_conversions (
     person_high_id,
     currency,
     rates,
+    rate_dates,
     rates_date,
     legs,
     created_by_user_id,
@@ -33,9 +34,10 @@ INSERT INTO currency_conversions (
     $7,
     $8,
     $9,
-    $10
+    $10,
+    $11
 )
-RETURNING id, group_id, person_low_id, person_high_id, currency, rates, rates_date, legs, primary_expense_id, created_by_user_id, created_at, deleted_at
+RETURNING id, group_id, person_low_id, person_high_id, currency, rates, rates_date, legs, primary_expense_id, created_by_user_id, created_at, deleted_at, rate_dates
 `
 
 type CreateConversionParams struct {
@@ -45,6 +47,7 @@ type CreateConversionParams struct {
 	PersonHighID    pgtype.UUID        `json:"person_high_id"`
 	Currency        string             `json:"currency"`
 	Rates           []byte             `json:"rates"`
+	RateDates       []byte             `json:"rate_dates"`
 	RatesDate       string             `json:"rates_date"`
 	Legs            []byte             `json:"legs"`
 	CreatedByUserID pgtype.UUID        `json:"created_by_user_id"`
@@ -59,6 +62,7 @@ func (q *Queries) CreateConversion(ctx context.Context, arg CreateConversionPara
 		arg.PersonHighID,
 		arg.Currency,
 		arg.Rates,
+		arg.RateDates,
 		arg.RatesDate,
 		arg.Legs,
 		arg.CreatedByUserID,
@@ -78,6 +82,7 @@ func (q *Queries) CreateConversion(ctx context.Context, arg CreateConversionPara
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.RateDates,
 	)
 	return i, err
 }
@@ -103,7 +108,7 @@ func (q *Queries) DeleteClaimedConversions(ctx context.Context, arg DeleteClaime
 }
 
 const getConversion = `-- name: GetConversion :one
-SELECT id, group_id, person_low_id, person_high_id, currency, rates, rates_date, legs, primary_expense_id, created_by_user_id, created_at, deleted_at FROM currency_conversions WHERE id = $1
+SELECT id, group_id, person_low_id, person_high_id, currency, rates, rates_date, legs, primary_expense_id, created_by_user_id, created_at, deleted_at, rate_dates FROM currency_conversions WHERE id = $1
 `
 
 func (q *Queries) GetConversion(ctx context.Context, id pgtype.UUID) (CurrencyConversion, error) {
@@ -122,6 +127,7 @@ func (q *Queries) GetConversion(ctx context.Context, id pgtype.UUID) (CurrencyCo
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.RateDates,
 	)
 	return i, err
 }
@@ -205,7 +211,7 @@ const setConversionDeleted = `-- name: SetConversionDeleted :one
 UPDATE currency_conversions
 SET deleted_at = $1
 WHERE id = $2
-RETURNING id, group_id, person_low_id, person_high_id, currency, rates, rates_date, legs, primary_expense_id, created_by_user_id, created_at, deleted_at
+RETURNING id, group_id, person_low_id, person_high_id, currency, rates, rates_date, legs, primary_expense_id, created_by_user_id, created_at, deleted_at, rate_dates
 `
 
 type SetConversionDeletedParams struct {
@@ -229,6 +235,7 @@ func (q *Queries) SetConversionDeleted(ctx context.Context, arg SetConversionDel
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.RateDates,
 	)
 	return i, err
 }

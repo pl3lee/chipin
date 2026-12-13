@@ -4,7 +4,7 @@ import {
   type ConversionLegAmount,
   type ConversionLegScope,
   conversionActivityLine,
-  conversionDirectionLabel,
+  conversionDirectionLabels,
   conversionHeading,
   conversionLegText,
   conversionRateText,
@@ -194,10 +194,18 @@ describe("conversionLegText", () => {
     )
     expect(mixed.title).toBe("You are owed")
     expect(
-      mixed.now.map((part) => conversionDirectionLabel(part.direction))
+      mixed.now.map((part) => conversionDirectionLabels[part.direction])
     ).toEqual(["owe", "owed"])
     expect(mixed.explanation).toBe(
-      "Your balances in Canadian dollars and US dollars become one balance in US dollars."
+      "Your balances in Canadian dollars become one balance in US dollars."
+    )
+    const directMixed = conversionLegText(
+      leg(me, [money("CAD", -5000), money("USD", 9000)], money("USD", 5000)),
+      meId,
+      directWithZoe
+    )
+    expect(directMixed.explanation).toBe(
+      "Your balances with Zoe in Canadian dollars become one balance in US dollars."
     )
   })
 
@@ -209,7 +217,7 @@ describe("conversionLegText", () => {
     )
     expect(settled.after).toEqual(amount("USD", 0, "settled"))
     expect(settled.explanation).toBe(
-      "Zoe's balances in euros become one balance in US dollars."
+      "Zoe will be settled up in US dollars instead of euros."
     )
     expect(settled.title).toBe("Zoe is settled up")
   })
@@ -222,6 +230,12 @@ describe("conversionRateText", () => {
       "1 CAD = 0.735 USD"
     )
     expect(conversionRateText("GBP", "USD", "nope")).toBeNull()
+    expect(conversionRateText("EUR", "USD", "0.0000004")).toBe(
+      "1 EUR = 0.0000004 USD"
+    )
+    expect(conversionRateText("EUR", "USD", "1.3542")).toBe(
+      "1 EUR = 1.3542 USD"
+    )
   })
 })
 

@@ -10,7 +10,7 @@ import { shortDateLabel, todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
 import type { ConvertBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
-import { useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
@@ -40,6 +40,14 @@ import {
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+
+const forgetConsumedPreview = async (
+  queryClient: QueryClient,
+  previewPrefix: string
+) => {
+  queryClient.removeQueries({ queryKey: [previewPrefix] })
+  await queryClient.invalidateQueries()
+}
 
 function ConversionPreviewSkeleton() {
   return (
@@ -92,7 +100,9 @@ export default function ConvertScreen() {
   const rateLines = preview
     ? (preview.rates ?? []).flatMap((rate) => {
         const text = conversionRateText(rate.currency, currency, rate.rate)
-        return text ? [`${text} · ${shortDateLabel(rate.date)}`] : []
+        return text
+          ? [`${text}${rate.date ? ` · ${shortDateLabel(rate.date)}` : ""}`]
+          : []
       })
     : []
   const friend =
@@ -145,9 +155,7 @@ export default function ConvertScreen() {
         group_id: groupId === "" ? undefined : groupId,
         person_id: personId === "" ? undefined : personId,
       })[0]
-      // A refetch of the closed preview would 422: nothing is left to convert.
-      queryClient.removeQueries({ queryKey: [previewPrefix] })
-      await queryClient.invalidateQueries()
+      await forgetConsumedPreview(queryClient, previewPrefix)
       toast.show({
         actions: created
           ? [

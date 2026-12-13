@@ -9,7 +9,7 @@ import {
 } from "@chipin/core/conversion"
 import { shortDateLabel, todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
-import { useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { Info, Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
@@ -52,6 +52,14 @@ export type ConvertDialogProps = {
 
 type Step = "currency" | "preview"
 
+const forgetConsumedPreview = async (
+  queryClient: QueryClient,
+  previewPrefix: string
+) => {
+  queryClient.removeQueries({ queryKey: [previewPrefix] })
+  await queryClient.invalidateQueries()
+}
+
 export function ConvertDialog({
   defaultCurrency,
   meId,
@@ -65,7 +73,9 @@ export function ConvertDialog({
   const [step, setStep] = useState<Step>("currency")
   const [target, setTarget] = useState(defaultCurrency)
   const [error, setError] = useState<string | null>(null)
-  const convert = usePostV1Conversions()
+  const convert = usePostV1Conversions({
+    mutation: { networkMode: "always" },
+  })
 
   useEffect(() => {
     if (open) {
@@ -77,7 +87,13 @@ export function ConvertDialog({
 
   const preview = useGetV1ConversionsPreview(
     conversionScopeParams(scope, target),
-    { query: { enabled: open && step === "preview", retry: false } }
+    {
+      query: {
+        enabled: open && step === "preview",
+        networkMode: "always",
+        retry: false,
+      },
+    }
   )
   const previewBody = successData(preview.data?.data)
   const previewError = preview.isError ? errorMessage(preview.error) : null
@@ -88,7 +104,9 @@ export function ConvertDialog({
   const rateLines = previewBody
     ? (previewBody.rates ?? []).flatMap((rate) => {
         const text = conversionRateText(rate.currency, target, rate.rate)
-        return text ? [`${text} · ${shortDateLabel(rate.date)}`] : []
+        return text
+          ? [`${text}${rate.date ? ` · ${shortDateLabel(rate.date)}` : ""}`]
+          : []
       })
     : []
 
@@ -107,9 +125,7 @@ export function ConvertDialog({
       const previewPrefix = getGetV1ConversionsPreviewQueryKey(
         conversionScopeParams(scope, target)
       )[0]
-      // A refetch of the closed preview would 422: nothing is left to convert.
-      queryClient.removeQueries({ queryKey: [previewPrefix] })
-      await queryClient.invalidateQueries()
+      await forgetConsumedPreview(queryClient, previewPrefix)
       if (!created) {
         return
       }
@@ -270,7 +286,8 @@ export function ConvertDialog({
                   preview.isLoading ||
                   previewError !== null ||
                   !preview.isSuccess ||
-                  preview.isFetching
+                  preview.isFetching ||
+                  preview.fetchStatus !== "idle"
                 }
                 onClick={() => void confirm()}
                 type="button"

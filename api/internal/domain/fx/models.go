@@ -20,10 +20,11 @@ const RateDateLayout = "2006-01-02"
 // them. Partial reports a rate source that could not be reached, so a currency
 // missing from Quotes may still be one that source publishes.
 type Rates struct {
-	Base    money.Currency
-	Date    string
-	Quotes  map[money.Currency]string
-	Partial bool
+	Base       money.Currency
+	Date       string
+	Quotes     map[money.Currency]string
+	QuoteDates map[money.Currency]string
+	Partial    bool
 }
 
 // NewRates validates a base currency, quote date and decimal quotes.
@@ -35,6 +36,7 @@ func NewRates(base money.Currency, date string, quotes map[money.Currency]string
 		return Rates{}, fmt.Errorf("%w: %q", ErrInvalidDate, date)
 	}
 	validated := make(map[money.Currency]string, len(quotes))
+	quoteDates := make(map[money.Currency]string, len(quotes))
 	for currency, quote := range quotes {
 		if !currency.Valid() {
 			return Rates{}, fmt.Errorf("%w: %q", ErrInvalidRate, currency)
@@ -47,8 +49,9 @@ func NewRates(base money.Currency, date string, quotes map[money.Currency]string
 			return Rates{}, fmt.Errorf("%w: %s %q", ErrInvalidRate, currency, quote)
 		}
 		validated[currency] = quote
+		quoteDates[currency] = date
 	}
-	return Rates{Base: base, Date: date, Quotes: validated}, nil
+	return Rates{Base: base, Date: date, Quotes: validated, QuoteDates: quoteDates}, nil
 }
 
 // Merged returns the table with every quote of other that r lacks, so the
@@ -60,19 +63,26 @@ func (r Rates) Merged(other Rates) Rates {
 		return r
 	}
 	merged := Rates{
-		Base:    r.Base,
-		Date:    r.Date,
-		Quotes:  make(map[money.Currency]string, len(r.Quotes)+len(other.Quotes)),
-		Partial: r.Partial || other.Partial,
+		Base:       r.Base,
+		Date:       r.Date,
+		Quotes:     make(map[money.Currency]string, len(r.Quotes)+len(other.Quotes)),
+		QuoteDates: make(map[money.Currency]string, len(r.Quotes)+len(other.Quotes)),
+		Partial:    r.Partial || other.Partial,
 	}
 	for currency, quote := range r.Quotes {
 		merged.Quotes[currency] = quote
+		if date := r.QuoteDates[currency]; date != "" {
+			merged.QuoteDates[currency] = date
+		}
 	}
 	for currency, quote := range other.Quotes {
 		if _, ok := merged.Quotes[currency]; ok {
 			continue
 		}
 		merged.Quotes[currency] = quote
+		if date := other.QuoteDates[currency]; date != "" {
+			merged.QuoteDates[currency] = date
+		}
 	}
 	if other.Date > merged.Date {
 		merged.Date = other.Date

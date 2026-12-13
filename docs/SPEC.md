@@ -797,7 +797,8 @@ lines is read from its items. Rules:
   rates: [{ currency, rate, date }], legs: [{ person, from: [Money], to: Money }] }`: what each
   person's balance becomes, without writing. `rates` is the plan's rate table: one exact
   decimal quote per converted currency into the target, each with the date of the table it came
-  from; `rates_date` is the latest of those dates. `from` lists every balance
+  from (absent on conversions recorded before per-quote dates were stored); `rates_date` is
+  the latest of those dates. `from` lists every balance
   before the conversion — their net in each converted currency, then their existing balance in
   the target currency last when it is not zero — and `to` is their resulting balance in the
   target. Conversions recorded before 2026-12-13 have no target-currency part in `from`. 422

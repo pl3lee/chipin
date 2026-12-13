@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test"
 
-import { expectToast, groupPath, openApp, seededGroup } from "./support/app"
+import {
+  clickToastAction,
+  closeDialog,
+  expectToast,
+  groupPath,
+  openApp,
+  seededGroup,
+} from "./support/app"
 import { todayIso } from "./support/dates"
 import { apiFetch, apiJson, devApi, resetSeed } from "./support/harness"
 
@@ -65,6 +72,10 @@ test.describe("conversions", () => {
     await dialog.getByRole("button", { name: "Convert to USD" }).click()
 
     await expectToast(page, "Balances are in USD.")
+    await clickToastAction(page, "View")
+    const viewed = page.getByRole("dialog", { name: "Converted to USD" })
+    await expect(viewed).toBeVisible()
+    await closeDialog(page)
     const rows = await conversionRows()
     const conversion = rows.expenses.find((row) => row.deleted_at === null)
     expect(conversion?.description).toBe("Converted to USD")
@@ -185,5 +196,34 @@ test.describe("conversions", () => {
         "You will owe in US dollars instead of Canadian dollars."
       )
     ).toBeVisible()
+  })
+
+  test("an offline preview cannot queue a conversion", async ({ page }) => {
+    await addForeignBalance()
+    await openApp(page, `${await groupPath("Maple Street")}/balances`)
+    await page.getByRole("button", { name: "Convert balances" }).click()
+    const dialog = page.getByRole("dialog", {
+      name: "Convert balances to USD",
+    })
+    await dialog.getByRole("button", { name: "Preview" }).click()
+    await expect(
+      dialog.getByText(
+        "You will owe in US dollars instead of Canadian dollars."
+      )
+    ).toBeVisible()
+
+    const liveBefore = (await conversionRows()).expenses.filter(
+      (row) => row.deleted_at === null
+    ).length
+    await page.context().setOffline(true)
+    await dialog.getByRole("button", { name: "Convert to USD" }).click()
+    await expect(dialog.getByRole("alert")).toBeVisible()
+    await page.context().setOffline(false)
+    await page.waitForTimeout(2000)
+    await expect(dialog).toBeVisible()
+    const liveAfter = (await conversionRows()).expenses.filter(
+      (row) => row.deleted_at === null
+    ).length
+    expect(liveAfter).toBe(liveBefore)
   })
 })

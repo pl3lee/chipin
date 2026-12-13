@@ -371,11 +371,7 @@ func ratesOf(table domainconversion.Table) []Rate {
 	})
 	rates := make([]Rate, 0, len(currencies))
 	for _, currency := range currencies {
-		date := table.QuoteDates[currency]
-		if date == "" {
-			date = table.Date
-		}
-		rates = append(rates, Rate{Currency: currency, Rate: table.Quotes[currency], Date: date})
+		rates = append(rates, Rate{Currency: currency, Rate: table.Quotes[currency], Date: table.QuoteDates[currency]})
 	}
 
 	return rates

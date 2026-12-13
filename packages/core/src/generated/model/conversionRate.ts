@@ -7,6 +7,6 @@
 
 export interface ConversionRate {
   currency: string;
-  date: string;
+  date?: string;
   rate: string;
 }

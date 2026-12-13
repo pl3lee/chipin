@@ -354,21 +354,26 @@ Each leg is a card, built by one shared function in `packages/core` that returns
   "Alex Chen is owed", "You are owed". A direct leg names both people; a group leg is that
   person's net position, so no one else is named.
 - Two columns, **Now** and **After converting**, with an arrow between them. Now lists every
-  balance before the conversion \u2014 each converted currency, then any existing target-currency
-  balance last \u2014 so the Now parts add up to After converting, which is the resulting balance.
+  balance before the conversion — each converted currency, then any existing target-currency
+  balance last — so the Now parts add up to After converting, which is the resulting balance.
   Each Now amount carries its own word ("owe" or "owed"), so one person can owe in one
   currency and be owed in another.
-  Amounts are in the money font, coloured by direction (owe / owed), with no signs. The
-  explanation line and the rate lines name only the converted currencies, never the target.
+  Amounts are in the money font with no signs. On my leg they are coloured by direction
+  (owe / owed); on other people's legs they are ink, and the words carry the direction. The
+  rate lines name only the converted currencies.
 - Under a divider, one line: "You will owe Zoe Park in US dollars instead of euros." Several
-  source currencies are listed ("instead of euros and pounds").
+  source currencies are listed ("instead of euros and pounds"). When the Now parts mix owe
+  and owed, the line is neutral instead: "Your balances in Canadian dollars become one
+  balance in US dollars." A leg that lands on zero keeps the phrase form: "Zoe will be
+  settled up in US dollars instead of euros." On the conversion detail (history) the columns
+  read Before and After instead of Now and After converting.
 
-Under the cards, one mono line per source currency gives its rate: "1 EUR = 1.25 USD \u00b7 Dec 12".
+Under the cards, one mono line per source currency gives its rate: "1 EUR = 1.25 USD · Dec 12".
 The primary button is "Convert to USD", with a line under it saying the conversion is listed in
 the group's activity (for a friend, in your activity with them) and can be undone there.
 
-A failed preview shows the error. **Retry** appears only when a retry can help \u2014 a network
-failure or a 5xx answer (one shared `isRetryableError` rule in `packages/core`) \u2014 and refetches
+A failed preview shows the error. **Retry** appears only when a retry can help — a network
+failure or a 5xx answer (one shared `isRetryableError` rule in `packages/core`) — and refetches
 the preview; a 4xx such as a missing exchange rate shows the error alone. After converting, the
 screen closes and a toast says "Balances are in USD." with **Undo** (which then shows "Conversion
 undone." or the error) and **View** (which opens the same conversion detail as Activity).

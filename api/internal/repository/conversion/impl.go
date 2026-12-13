@@ -23,50 +23,6 @@ import (
 	"github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
 )
 
-type storedRates struct {
-	Quotes map[string]string `json:"quotes"`
-	Dates  map[string]string `json:"dates,omitempty"`
-}
-
-func marshalRates(table domainconversion.Table) ([]byte, error) {
-	quotes := make(map[string]string, len(table.Quotes))
-	for currency, quote := range table.Quotes {
-		quotes[currency.String()] = quote
-	}
-	dates := make(map[string]string, len(table.QuoteDates))
-	for currency, date := range table.QuoteDates {
-		dates[currency.String()] = date
-	}
-
-	return json.Marshal(storedRates{Quotes: quotes, Dates: dates})
-}
-
-func unmarshalRates(payload []byte) (map[money.Currency]string, map[money.Currency]string, error) {
-	stored := storedRates{}
-	if err := json.Unmarshal(payload, &stored); err == nil && len(stored.Quotes) > 0 {
-		quotes := make(map[money.Currency]string, len(stored.Quotes))
-		for currency, quote := range stored.Quotes {
-			quotes[money.Currency(currency)] = quote
-		}
-		dates := make(map[money.Currency]string, len(stored.Dates))
-		for currency, date := range stored.Dates {
-			dates[money.Currency(currency)] = date
-		}
-
-		return quotes, dates, nil
-	}
-	legacy := make(map[string]string)
-	if err := json.Unmarshal(payload, &legacy); err != nil {
-		return nil, nil, fmt.Errorf("unmarshal conversion rates: %w", err)
-	}
-	quotes := make(map[money.Currency]string, len(legacy))
-	for currency, quote := range legacy {
-		quotes[money.Currency(currency)] = quote
-	}
-
-	return quotes, nil, nil
-}
-
 type ConversionRepositoryImpl struct {
 	queries    *sqlc.Queries
 	transactor repositorydb.Transactor
@@ -102,7 +58,14 @@ func (r *ConversionRepositoryImpl) CreateConversion(
 			return buildErr
 		}
 		conversion := record.Conversion
-		rates, marshalErr := marshalRates(conversion.Table)
+		rates, marshalErr := json.Marshal(conversion.Table.Quotes)
+		var rateDates []byte
+		if len(conversion.Table.QuoteDates) > 0 {
+			rateDates, marshalErr = json.Marshal(conversion.Table.QuoteDates)
+			if marshalErr != nil {
+				return fmt.Errorf("marshal conversion rate dates: %w", marshalErr)
+			}
+		}
 		if marshalErr != nil {
 			return fmt.Errorf("marshal conversion rates: %w", marshalErr)
 		}
@@ -117,6 +80,7 @@ func (r *ConversionRepositoryImpl) CreateConversion(
 			PersonHighID:    pgtypeUUID(highPerson(conversion)),
 			Currency:        conversion.Target.String(),
 			Rates:           rates,
+			RateDates:       rateDates,
 			RatesDate:       conversion.Table.Date,
 			Legs:            snapshot,
 			CreatedByUserID: pgtypeUUID(conversion.CreatedBy.ID),
@@ -293,12 +257,15 @@ func toDomain(row sqlc.CurrencyConversion) (domainconversion.Conversion, error) 
 		return domainconversion.Conversion{}, err
 	}
 	rates := make(map[money.Currency]string)
-	quoteDates := make(map[money.Currency]string)
 	if len(row.Rates) > 0 {
-		var err error
-		rates, quoteDates, err = unmarshalRates(row.Rates)
-		if err != nil {
-			return domainconversion.Conversion{}, err
+		if err := json.Unmarshal(row.Rates, &rates); err != nil {
+			return domainconversion.Conversion{}, fmt.Errorf("unmarshal conversion rates: %w", err)
+		}
+	}
+	quoteDates := make(map[money.Currency]string)
+	if len(row.RateDates) > 0 {
+		if err := json.Unmarshal(row.RateDates, &quoteDates); err != nil {
+			return domainconversion.Conversion{}, fmt.Errorf("unmarshal conversion rate dates: %w", err)
 		}
 	}
 	personIDs := make([]uuid.UUID, 0, 2)

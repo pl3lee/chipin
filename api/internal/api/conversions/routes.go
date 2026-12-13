@@ -47,7 +47,7 @@ type LegBody struct {
 type ConversionRate struct {
 	Currency string `json:"currency"`
 	Rate     string `json:"rate"`
-	Date     string `json:"date"`
+	Date     string `json:"date,omitempty"`
 }
 
 type PreviewResponseBody struct {

@@ -72,7 +72,11 @@ func Plan(
 			return Result{}, fmt.Errorf("%w: %s to %s", domainfx.ErrRateNotFound, currency, target)
 		}
 		result.Table.Quotes[currency] = quote
-		result.Table.QuoteDates[currency] = table.Date
+		if date := table.QuoteDates[currency]; date != "" {
+			result.Table.QuoteDates[currency] = date
+		} else {
+			result.Table.QuoteDates[currency] = table.Date
+		}
 		if table.Date > result.Table.Date {
 			result.Table.Date = table.Date
 		}
