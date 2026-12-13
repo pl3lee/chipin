@@ -1,5 +1,8 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { formatMoney } from "@chipin/core/money"
+import { rateHintSwitchLabel } from "@chipin/core/rate-hint"
+import { Ionicons } from "@expo/vector-icons"
+import type { ComponentRef, RefObject } from "react"
 import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { Money } from "@/components/money"
@@ -29,6 +32,7 @@ export function AmountField({
   onCurrencyChange,
   onFocus,
   onUseRateHint,
+  inputRef,
   rateHint,
 }: {
   amount: string
@@ -41,6 +45,7 @@ export function AmountField({
   onCurrencyChange: (currency: string) => void
   onFocus?: () => void
   onUseRateHint: () => void
+  inputRef?: RefObject<ComponentRef<typeof TextInput> | null>
   rateHint: RateHint | null
 }) {
   const { colors, fonts } = useTheme()
@@ -74,6 +79,7 @@ export function AmountField({
             onBlur={onBlur}
             onChangeText={onAmountChange}
             onFocus={onFocus}
+            ref={inputRef}
             placeholder="0.00"
             placeholderTextColor={colors.muted}
             selectionColor={colors.accent}
@@ -92,9 +98,12 @@ export function AmountField({
         <CurrencyPicker compact onChange={onCurrencyChange} value={currency} />
       </View>
       {error ? (
-        <AppText tone="owe" variant="caption">
-          {error}
-        </AppText>
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
+          <Ionicons color={colors.owe} name="alert-circle" size={14} />
+          <AppText tone="owe" variant="caption">
+            {error}
+          </AppText>
+        </View>
       ) : null}
       {!error && evaluated ? (
         <AppText tone="muted" variant="caption">
@@ -103,7 +112,10 @@ export function AmountField({
       ) : null}
       {rateHint ? (
         <Pressable
-          accessibilityLabel={`Use ${formatMoney(rateHint.convertedMinor, rateHint.targetCurrency)} at today's rate`}
+          accessibilityLabel={rateHintSwitchLabel(
+            rateHint.convertedMinor,
+            rateHint.targetCurrency
+          )}
           accessibilityRole="button"
           hitSlop={8}
           onPress={onUseRateHint}
@@ -114,14 +126,14 @@ export function AmountField({
           })}
         >
           <AppText tone="muted" variant="caption">
-            {"≈ "}
+            {"Use "}
             <Money
               amountMinor={rateHint.convertedMinor}
               currency={rateHint.targetCurrency}
               tone="muted"
               variant="caption"
             />
-            {" at today's rate"}
+            {` in ${rateHint.targetCurrency}`}
           </AppText>
         </Pressable>
       ) : null}

@@ -104,6 +104,7 @@ export type ExpenseEditorState<R = unknown> = {
   removeReceipt: boolean
   activePanel: EditorPanel | null
   dirty: boolean
+  submitError: FieldError | null
 }
 
 export type EditorSeed = {
@@ -169,6 +170,7 @@ export const createEditorState = <R>(
     receiptUrl: null,
     removeReceipt: false,
     repeat: "none",
+    submitError: null,
     splitMethod: "equal",
   }
 }
@@ -263,6 +265,7 @@ export const stateFromExpense = <R>(
     receiptUrl: mode === "edit" ? (expense.receipt_url ?? null) : null,
     removeReceipt: false,
     repeat: isRepeatOption(expense.repeat) ? expense.repeat : "none",
+    submitError: null,
     splitMethod: method,
   }
 }
@@ -367,6 +370,7 @@ export type ExpenseEditorAction<R> =
   | { type: "setExtras"; value: string }
   | { type: "setReceipt"; receipt: R | null }
   | { type: "removeReceipt" }
+  | { type: "setSubmitError"; error: FieldError | null }
 
 const markDirty = <R>(state: ExpenseEditorState<R>): ExpenseEditorState<R> => ({
   ...state,
@@ -529,7 +533,7 @@ const prefillValues = (
     return value === undefined ? participant : { ...participant, value }
   })
 }
-export const expenseEditorReducer = <R>(
+const reduceExpenseEditor = <R>(
   state: ExpenseEditorState<R>,
   action: ExpenseEditorAction<R>
 ): ExpenseEditorState<R> => {
@@ -638,7 +642,17 @@ export const expenseEditorReducer = <R>(
       })
     }
     case "setSplitMethod": {
-      const next = { ...state, splitMethod: action.method }
+      const cleared =
+        action.method === state.splitMethod
+          ? state
+          : {
+              ...state,
+              participants: state.participants.map((participant) => ({
+                ...participant,
+                value: "",
+              })),
+            }
+      const next = { ...cleared, splitMethod: action.method }
       return markDirty({
         ...next,
         participants: prefillValues(next, action.method, action.weights),
@@ -742,9 +756,22 @@ export const expenseEditorReducer = <R>(
           ? { ...state, receipt: null }
           : { ...state, receiptUrl: null, removeReceipt: true }
       )
+    case "setSubmitError":
+      return { ...state, submitError: action.error }
     default:
       return state
   }
+}
+
+export const expenseEditorReducer = <R>(
+  state: ExpenseEditorState<R>,
+  action: ExpenseEditorAction<R>
+): ExpenseEditorState<R> => {
+  const next = reduceExpenseEditor(state, action)
+  if (action.type === "setPanel" || action.type === "setSubmitError") {
+    return next
+  }
+  return next.submitError === null ? next : { ...next, submitError: null }
 }
 export const parseDecimalScaled = (
   value: string,
@@ -975,24 +1002,13 @@ export const nextExpenseState = <R>(
     meId: options.meId,
     personIds: state.peopleIds,
   })
-  const payers = state.multiplePayers
-    ? state.peopleIds.map((personId) => ({ amount: "", personId }))
-    : [
-        {
-          amount: "",
-          personId: state.payers[0]?.personId ?? base.payers[0]?.personId ?? "",
-        },
-      ]
-  const carried = expenseEditorReducer(
-    { ...base, multiplePayers: state.multiplePayers, payers },
-    {
-      type: "setSplitMethod",
-      method: state.splitMethod,
-      weights: options.members
-        ? groupDefaultSplit(options.members).weights
-        : undefined,
-    }
-  )
+  const carried = expenseEditorReducer(base, {
+    type: "setSplitMethod",
+    method: state.splitMethod,
+    weights: options.members
+      ? groupDefaultSplit(options.members).weights
+      : undefined,
+  })
   return {
     ...carried,
     activePanel: null,
@@ -1045,9 +1061,20 @@ const namedItems = (state: ExpenseEditorState) =>
     (item) => item.name.trim() !== "" || item.amount.trim() !== ""
   )
 
+export type UnclaimedLinesError = {
+  /** The control that owns the rule the line breaks. */
+  field: Extract<EditorField, "repeat" | "split">
+  message: string
+}
+
+/**
+ * The local refusals an itemized draft can make on its own. An open line in a
+ * direct expense is the split; the same line in a repeating expense is the
+ * repeat choice, which forbids claims waiting.
+ */
 export const unclaimedLinesError = (
   state: ExpenseEditorState
-): string | null => {
+): UnclaimedLinesError | null => {
   if (state.splitMethod !== "itemized") {
     return null
   }
@@ -1057,10 +1084,16 @@ export const unclaimedLinesError = (
     return null
   }
   if (state.groupId === null) {
-    return `item "${open[0]?.name.trim() || "Item"}" has no people`
+    return {
+      field: "split",
+      message: `item "${open[0]?.name.trim() || "Item"}" has no people`,
+    }
   }
   if (state.repeat !== "none") {
-    return "a repeating expense cannot have unclaimed lines"
+    return {
+      field: "repeat",
+      message: "a repeating expense cannot have unclaimed lines",
+    }
   }
 
   return null
@@ -1092,6 +1125,7 @@ export type EditorField =
   | "description"
   | "general"
   | "payer"
+  | "repeat"
   | "split"
   | "with"
 
@@ -1135,9 +1169,11 @@ const payerError = (
   ) {
     return null
   }
+  const paid = paidMinor(state)
+  const difference = total - paid
   return {
     field: "payer",
-    message: `Payers paid ${formatMoney(paidMinor(state), state.currency)}, total is ${formatMoney(total, state.currency)}.`,
+    message: `Payers paid ${formatMoney(paid, state.currency)}, ${formatMoney(Math.abs(difference), state.currency)} ${difference < 0 ? "over" : "short"} of the ${formatMoney(total, state.currency)} total.`,
   }
 }
 
@@ -1145,6 +1181,164 @@ const itemizedEmptyError = (state: ExpenseEditorState): FieldError | null =>
   state.splitMethod === "itemized" && state.items.length === 0
     ? { field: "split", message: "Add at least one item." }
     : null
+
+export const splitMismatchError = (
+  state: ExpenseEditorState
+): FieldError | null => {
+  const total = editorTotalMinor(state)
+  if (total === null) {
+    return null
+  }
+  const remaining = remainingToAssign(state)
+  if (state.splitMethod === "exact" && remaining.kind === "minor") {
+    if (remaining.remainingMinor === 0) {
+      return null
+    }
+    const assigned = total - remaining.remainingMinor
+    return {
+      field: "split",
+      message: `Amounts add up to ${formatMoney(assigned, state.currency)}, ${formatMoney(Math.abs(remaining.remainingMinor), state.currency)} ${remaining.remainingMinor < 0 ? "over" : "short"}`,
+    }
+  }
+  if (state.splitMethod === "percent" && remaining.kind === "percent") {
+    if (remaining.remainingPercent === 0) {
+      return null
+    }
+    const assignedBasis = Math.round(
+      (100 - remaining.remainingPercent) * 10_000
+    )
+    const differenceBasis = Math.round(
+      Math.abs(remaining.remainingPercent) * 10_000
+    )
+    return {
+      field: "split",
+      message: `Percents add up to ${formatPercentBasis(assignedBasis)}%, ${formatPercentBasis(differenceBasis)}% ${remaining.remainingPercent < 0 ? "over" : "short"}`,
+    }
+  }
+  if (state.splitMethod === "adjustment" && remaining.kind === "minor") {
+    if (remaining.remainingMinor >= 0) {
+      return null
+    }
+    const assigned = total - remaining.remainingMinor
+    return {
+      field: "split",
+      message: `Adjustments add up to ${formatMoney(assigned, state.currency)}, ${formatMoney(-remaining.remainingMinor, state.currency)} over the total`,
+    }
+  }
+  return null
+}
+
+export type SavedExpenseKind = "added" | "saved"
+
+export type SavedExpenseText = {
+  /** The money, rendered in the money face. */
+  amount: string
+  /** The sentence before the amount, ending in its separator. */
+  lead: string
+}
+
+export const savedExpenseText = (
+  kind: SavedExpenseKind,
+  description: string,
+  totalMinor: number,
+  currency: string
+): SavedExpenseText => ({
+  amount: formatMoney(totalMinor, currency),
+  lead: `${kind === "added" ? "Added" : "Saved"} ${description.trim() || "expense"} · `,
+})
+
+export const UNDO_CONFLICT_MESSAGE =
+  "Couldn't undo: this expense changed after you saved it."
+
+export const editorFieldForMessage = (message: string): EditorField => {
+  const lower = message.toLowerCase()
+  if (lower.includes("payer") || lower.includes("paid")) {
+    return "payer"
+  }
+  if (
+    lower.includes("split") ||
+    lower.includes("exact") ||
+    lower.includes("percent") ||
+    lower.includes("share") ||
+    lower.includes("adjust") ||
+    lower.includes("item") ||
+    lower.includes("owed") ||
+    lower.includes("assign")
+  ) {
+    return "split"
+  }
+  if (lower.includes("description")) {
+    return "description"
+  }
+  if (lower.includes("categor")) {
+    return "category"
+  }
+  if (
+    lower.includes("member") ||
+    lower.includes("person") ||
+    lower.includes("people")
+  ) {
+    return "with"
+  }
+  if (lower.includes("repeat")) {
+    return "repeat"
+  }
+  if (lower.includes("date")) {
+    return "date"
+  }
+  if (
+    lower.includes("currency") ||
+    lower.includes("amount") ||
+    lower.includes("total")
+  ) {
+    return "amount"
+  }
+  return "general"
+}
+
+export type SavedExpenseNotice = {
+  amountMinor: number
+  currency: string
+  description: string
+  expenseId: string
+  kind: SavedExpenseKind
+}
+
+export type EditorErrorAnchor = Exclude<EditorField, "general">
+
+export type SavedExpenseUndo =
+  | { kind: "delete" }
+  | { expectedUpdatedAt: string; input: Input; kind: "restore" }
+
+/** The PUT payload an edit of this expense sends, claims flag included. */
+export const editableExpenseInput = (expense: Expense): Input => {
+  const input = buildExpenseInput(stateFromExpense(expense, { mode: "edit" }))
+  input.let_people_claim_items = expense.let_people_claim_items ?? false
+  return input
+}
+
+export const savedExpenseUndo = (
+  previous: Expense | null,
+  saved: Expense
+): SavedExpenseUndo => {
+  if (previous === null || previous.id !== saved.id) {
+    return { kind: "delete" }
+  }
+  const input = editableExpenseInput(previous)
+  const savedItemIds = new Set((saved.items ?? []).map((item) => item.id))
+  if (input.split.items) {
+    input.split.items = input.split.items.map((item) =>
+      item.id !== undefined && savedItemIds.has(item.id)
+        ? item
+        : { ...item, id: undefined }
+    )
+  }
+  return {
+    expectedUpdatedAt: saved.updated_at,
+    input,
+    kind: "restore",
+  }
+}
 
 /** The checks the editor can make without the server; the API still validates the split. */
 export const validateExpenseEditor = (
@@ -1157,8 +1351,9 @@ export const validateExpenseEditor = (
     peopleError(state) ??
     amountError(state, total) ??
     payerError(state, total) ??
+    splitMismatchError(state) ??
     itemizedEmptyError(state) ??
-    (unclaimed === null ? null : { field: "split", message: unclaimed })
+    unclaimed
   )
 }
 
@@ -1166,6 +1361,7 @@ export const canPreview = (state: ExpenseEditorState): boolean =>
   descriptionError(state) === null &&
   peopleError(state) === null &&
   amountError(state, editorTotalMinor(state)) === null &&
+  splitMismatchError(state) === null &&
   itemizedEmptyError(state) === null
 
 export const payerNames = (

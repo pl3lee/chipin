@@ -152,8 +152,11 @@ export function WithPicker({
         <span className="flex min-w-24 flex-1 items-center gap-1.5">
           <Search className="ml-1 size-3.5 shrink-0 text-muted-foreground" />
           <Input
+            aria-describedby={error ? "expense-with-error" : undefined}
+            aria-invalid={error ? true : undefined}
             aria-label="With people or groups"
             className="h-7 flex-1 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
+            id="expense-with-input"
             onBlur={() => {
               window.setTimeout(() => setFocused(false), 120)
             }}
@@ -168,7 +171,11 @@ export function WithPicker({
           />
         </span>
       </div>
-      {error ? <p className="text-destructive text-xs">{error}</p> : null}
+      {error ? (
+        <p className="text-destructive text-xs" id="expense-with-error">
+          {error}
+        </p>
+      ) : null}
 
       {showSuggestions ? (
         <div className="max-h-64 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-[0_18px_45px_-24px_oklch(0.22_0.01_75/0.45)]">

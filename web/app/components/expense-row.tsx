@@ -12,6 +12,7 @@ import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { expenseConvertedAmount } from "~/features/conversion/conversion"
+import { useExpenseHighlight } from "~/features/expense-editor/use-expense-highlight"
 import { expenseEffect } from "~/features/expenses/expense-effect"
 import { claimPillLabel, unclaimedCount } from "~/features/expenses/item-claims"
 import {
@@ -112,6 +113,9 @@ export function ExpenseRow({
   meId,
   showGroup = false,
 }: ExpenseRowProps) {
+  const highlight = useExpenseHighlight()
+  const highlightKind =
+    highlight?.expenseId === expense.id ? highlight.kind : null
   const location = useLocation()
   const params = new URLSearchParams(location.search)
   params.set("expense", expense.id)
@@ -197,6 +201,7 @@ export function ExpenseRow({
   return (
     <RowFrame
       deleted={deleted}
+      highlighted={highlightKind !== null}
       href={href}
       restore={<Restore target={{ expenseId: expense.id, kind: "expense" }} />}
     >
@@ -209,6 +214,9 @@ export function ExpenseRow({
           )}
         >
           <span className="truncate">{expense.description}</span>
+          {highlightKind === "new" ? (
+            <Badge className="shrink-0 text-[10px]">New</Badge>
+          ) : null}
           {expense.repeat && expense.repeat !== "none" ? (
             <Repeat
               aria-label={`repeats ${expense.repeat}`}
@@ -255,17 +263,26 @@ export function ExpenseRow({
 function RowFrame({
   children,
   deleted,
+  highlighted = false,
   href,
   restore,
 }: {
   children: ReactNode
   deleted: boolean
+  highlighted?: boolean
   href: string
   restore: ReactNode
 }) {
   if (!deleted) {
     return (
-      <Link className={rowClassName} to={href}>
+      <Link
+        className={cn(
+          rowClassName,
+          highlighted &&
+            "border border-primary/40 bg-primary/10 hover:bg-primary/15"
+        )}
+        to={href}
+      >
         {children}
       </Link>
     )

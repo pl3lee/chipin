@@ -89,17 +89,26 @@ Mobile conventions, applied on every screen:
 - **Feedback.** A saved change and a failure use the same notice card (icon, soft background,
   sentence). An alert is only for a decision the person has to make, such as confirming a
   delete. A confirmation that must survive leaving the screen (a conversion, for one) uses the
-  toast instead: one message and up to two actions, shown above the bottom safe area for about
-  six seconds and announced to screen readers. The toast is one shared component (a provider in
-  the root layout and a `useToast()` hook showing `{ message, actions }`), not a per-screen
+  toast instead: one message and up to two actions, shown above the bottom safe area for five
+  seconds and announced to screen readers. The toast is one shared component (a provider in
+  the root layout and a `useToast()` hook showing `{ message, actions }`, plus the amount
+  that ends the message when it has one, which it sets in the money face), not a per-screen
   shape. It shows over the app's screens, so a screen shows it after its modal closes.
+  Saving an expense uses it too: after **Save** the editor closes and a toast says
+  "Added Taxi home · $40.00" (or "Saved …" for an edit) with **Undo** and **View** for
+  five seconds. Undo of an add deletes the expense (to the bin, as Delete does); Undo of an
+  edit saves the previous version back, unless the expense changed again after the save, in
+  which case Undo says so and changes nothing. Undo does not restore a receipt change. The
+  row the expense lands on stays tinted for about the toast's lifetime, with a "New" pill
+  for an add and tint only for an edit.
 - **Touch targets.** Every chip, pill, row action and icon button is at least 44dp tall.
 - **Headers.** Every screen header row is at least 44dp tall, whatever it holds, so the title and
   the content under it start at the same height on every tab. A pushed screen puts the back
   chevron before the title, and its subtitle lines up under the title text. Header actions are
   ink icons at 24pt in a 44dp target; a "⋯" menu uses the same icon action.
 - **Modal forms.** New group, Join a group, Add expense and Edit expense share one header: the
-  display title on the left gutter and **Cancel** as a 44dp text action on the right. Settle up is
+  display title on the left gutter and **Cancel** as a 44dp text action on the right, in every
+  editor state including loading and load failure, so there is always a way out. Settle up is
   a pushed screen with a back chevron; its form pins **Record payment** in a footer bar.
 - **Money.** Every amount is Geist Mono, at any size, also inside a sentence ("You paid
   $2,400.00"); only the big balance figures use Bricolage Grotesque. Amount input fields use the
@@ -302,18 +311,23 @@ common case and nothing else until asked.
 1. **With**: chip input. Choosing a group shows one chip for the group ("Maple Street · 2
    people"), not a chip per member; individual people appear as chips only for direct
    expenses. Prefilled from context; the dialog title is just "Add expense" (no subtitle).
+   Adding someone creates the friend first: while that request runs the two save actions are
+   unavailable, Save shows no progress of its own, Cancel stays available, and the person joins
+   the list in hand, so the expense that follows includes them. A membership refusal lands on
+   the With input itself, never on a chip's remove button.
 2. **Description** with the guessed category icon at its left (clickable to change). No
    "guessing …" helper line.
 3. **Amount** with a compact currency select. Arithmetic still works; the evaluated result appears
    inside the field's right edge only when the text is an expression. Under it is the **rate hint**:
-   "≈ CA$108.40 at today's rate", muted, the amount in mono. Its target currency is the group's
+   "Use $108.40 in USD", muted, the amount in mono. The hint names the currency switch, so
+   tapping it never changes the currency silently. Its target currency is the group's
    default currency for a group expense and my default currency otherwise; for a group whose
    currency the editor does not have, no hint shows. It shows only when the
    expense currency differs from the target, the amount evaluates to more than zero, the expense is
    not itemized, and today's rate is known; while the rates load or when they fail, nothing shows
    and nothing blocks saving. The rate is the target's quote in `GET /v1/fx/rates?base=<expense
    currency>`; the amount is converted with exact decimal arithmetic and rounded half away from zero
-   to the target's minor unit. Tapping the hint (a button, label "Use CA$108.40 at today's rate")
+   to the target's minor unit. Tapping the hint (a button, label "Use $108.40 in USD")
    switches the currency to the target and sets the amount to that figure, exactly as if the person
    had picked the currency and typed it; the hint then hides. The person can still correct it to
    their bank's amount. Saved expenses keep showing their `converted` figure in my default currency,
@@ -329,7 +343,29 @@ common case and nothing else until asked.
    panel automatically and retains each existing line's `id` and claims.
 7. Footer: **Save** (primary) and a text button "Save & add another" — "Save & new" on mobile, so
    it stays on one line at the largest text size. No shortcut hint text in
-   the footer (the shortcut still works; it's listed in the `?` dialog).
+   the footer (the shortcut still works; it's listed in the `?` dialog). **Save** closes the
+   editor, returns to where the person came from, and shows the toast above. While a save is in
+   flight the draft is frozen — the fields and the panels take no input, Save shows its progress,
+   and Cancel (the X on web) stays available — so the request carries the draft that was
+   submitted. Closing during a save does not cancel it: the expense still lands and its toast
+   still confirms it, or its failure shows; a Save & new whose editor is gone confirms with that
+   toast in place of the banner. **Save & new**
+   keeps the group, the people, the split method and the chosen date, always resets the payer
+   to "Paid by you" (the signed-in person as the only payer, even after a multi-payer expense),
+   and shows a green success banner at the top of the fresh form ("Saved Taxi home · $40.00")
+   with **Undo**, which deletes the just-added expense. Changing the split method starts the
+   new method's numbers fresh; no Shares or Adjust numbers carry over from the previous method.
+8. **Errors.** A server error clears as soon as the draft changes. Each error shows at its
+   field — a red border on the field and the message under it with an error icon — and a
+   general error with no field shows at the top of the form, not the bottom. The control the
+   error is about is marked invalid for assistive tech and points at its own message there, and
+   the failure is announced once while the field it belongs to takes focus. Submitting with an
+   error opens that error's panel or section, scrolls to it and focuses its field — the With
+   search input rather than a chip's remove button, the date input rather than Today; the
+   category and the repeat choice mark and hold their own errors, never the description or the
+   date. A repeating expense refuses a line nobody claimed at its repeat choice under More; a
+   direct expense refuses the same line at the split. A total mismatch names its cause and size:
+   "Amounts add up to $65.00, $5.00 over" or "$5.00 short".
 
 ### Settle up (dialog)
 

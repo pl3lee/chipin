@@ -43,10 +43,11 @@ type CreateExpenseInput struct {
 }
 
 type UpdateExpenseInput struct {
-	Actor     domainuser.User
-	ViaAgent  bool
-	ExpenseID uuid.UUID
-	Expense   domainexpense.Input
+	Actor             domainuser.User
+	ViaAgent          bool
+	ExpenseID         uuid.UUID
+	Expense           domainexpense.Input
+	ExpectedUpdatedAt *time.Time
 }
 
 type GetExpenseInput struct {
@@ -152,7 +153,7 @@ type preparedExpense struct {
 }
 
 func (s *ExpenseServiceImpl) CreateExpense(ctx context.Context, input CreateExpenseInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, nil)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -180,10 +181,13 @@ func (s *ExpenseServiceImpl) CreateExpense(ctx context.Context, input CreateExpe
 }
 
 func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpenseInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	existing, err := s.loadEditableExpense(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
+	}
+	if input.ExpectedUpdatedAt != nil && !existing.UpdatedAt.Equal(*input.ExpectedUpdatedAt) {
+		return domainexpense.Expense{}, domainexpense.ErrExpenseChanged
 	}
 	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, &existing)
 	if err != nil {
@@ -198,7 +202,7 @@ func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpe
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
-	updated, err := s.repository.UpdateExpense(ctx, prepared.expense, record)
+	updated, err := s.repository.UpdateExpense(ctx, prepared.expense, input.ExpectedUpdatedAt, record)
 	if err != nil {
 		return domainexpense.Expense{}, fmt.Errorf("update expense: %w", err)
 	}
@@ -239,7 +243,7 @@ func (s *ExpenseServiceImpl) ListExpenses(ctx context.Context, input ListExpense
 }
 
 func (s *ExpenseServiceImpl) DeleteExpense(ctx context.Context, input DeleteExpenseInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	existing, err := s.loadMutable(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -274,7 +278,7 @@ func (s *ExpenseServiceImpl) DeleteExpense(ctx context.Context, input DeleteExpe
 }
 
 func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreExpenseInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	existing, err := s.load(ctx, input.Actor.ID, input.ExpenseID, true)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -320,7 +324,7 @@ func (s *ExpenseServiceImpl) PreviewExpense(ctx context.Context, input PreviewEx
 		}
 		existing = &loaded
 	}
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, existing)
 	if err != nil {
 		return PreviewExpenseOutput{}, err
@@ -333,7 +337,7 @@ func (s *ExpenseServiceImpl) PreviewExpense(ctx context.Context, input PreviewEx
 }
 
 func (s *ExpenseServiceImpl) CreatePayment(ctx context.Context, input CreatePaymentInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	paymentInput, err := input.Payment.PaymentValidated()
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -358,7 +362,7 @@ func (s *ExpenseServiceImpl) CreatePayment(ctx context.Context, input CreatePaym
 }
 
 func (s *ExpenseServiceImpl) UpdatePayment(ctx context.Context, input UpdatePaymentInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	existing, err := s.loadMutable(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -383,7 +387,7 @@ func (s *ExpenseServiceImpl) UpdatePayment(ctx context.Context, input UpdatePaym
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
-	updated, err := s.repository.UpdateExpense(ctx, prepared.expense, record)
+	updated, err := s.repository.UpdateExpense(ctx, prepared.expense, nil, record)
 	if err != nil {
 		return domainexpense.Expense{}, fmt.Errorf("update payment: %w", err)
 	}
@@ -404,7 +408,7 @@ func (s *ExpenseServiceImpl) ListComments(ctx context.Context, input ListComment
 }
 
 func (s *ExpenseServiceImpl) AddComment(ctx context.Context, input AddCommentInput) (domainexpense.Comment, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	body := strings.TrimSpace(input.Body)
 	if body == "" || utf8.RuneCountInString(body) > domainexpense.MaxCommentLength {
 		return domainexpense.Comment{}, fmt.Errorf("%w must be between 1 and %d characters", domainexpense.ErrInvalidComment, domainexpense.MaxCommentLength)
@@ -454,7 +458,7 @@ func (s *ExpenseServiceImpl) DeleteComment(ctx context.Context, input DeleteComm
 		ActorUserID: input.Actor.ID,
 		ExpenseID:   input.ExpenseID,
 		CommentID:   input.CommentID,
-		DeletedAt:   time.Now().UTC(),
+		DeletedAt:   time.Now().UTC().Truncate(time.Microsecond),
 	}); err != nil {
 		return fmt.Errorf("delete comment: %w", err)
 	}
@@ -479,7 +483,6 @@ func (s *ExpenseServiceImpl) SetReceipt(ctx context.Context, input SetReceiptInp
 		ExpenseID:   existing.ID,
 		Path:        saved.Path,
 		ContentType: saved.ContentType,
-		UpdatedAt:   time.Now().UTC(),
 	})
 	if updateErr != nil {
 		_ = s.receipts.Delete(ctx, saved.Path)
@@ -522,7 +525,6 @@ func (s *ExpenseServiceImpl) DeleteReceipt(ctx context.Context, input DeleteRece
 	updated, err := s.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
 		ActorUserID: input.Actor.ID,
 		ExpenseID:   existing.ID,
-		UpdatedAt:   time.Now().UTC(),
 	})
 	if err != nil {
 		return domainexpense.Expense{}, fmt.Errorf("delete expense receipt: %w", err)
@@ -538,7 +540,7 @@ func (s *ExpenseServiceImpl) DeleteReceipt(ctx context.Context, input DeleteRece
 // already has, or an unclaim of one they do not, changes nothing and records
 // nothing.
 func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	subjectID := input.PersonID
 	if subjectID == uuid.Nil {
 		subjectID = input.Actor.ID

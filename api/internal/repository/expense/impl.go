@@ -88,7 +88,7 @@ func (r *ExpenseRepositoryImpl) CreateExpenses(ctx context.Context, inputs []dom
 // schedule in that transaction: none stops it, a frequency with no active
 // schedule creates one, and a changed date or frequency moves it to the first
 // occurrence it has not created yet.
-func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domainexpense.Expense, record domainactivity.NewActivity) (domainexpense.Expense, error) {
+func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domainexpense.Expense, expectedUpdatedAt *time.Time, record domainactivity.NewActivity) (domainexpense.Expense, error) {
 	var updated domainexpense.Expense
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
@@ -101,6 +101,9 @@ func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domaine
 		}
 		if locked.DeletedAt.Valid {
 			return domainexpense.ErrExpenseDeleted
+		}
+		if expectedUpdatedAt != nil && !locked.UpdatedAt.Time.Equal(*expectedUpdatedAt) {
+			return domainexpense.ErrExpenseChanged
 		}
 		previousDate := locked.ExpenseDate
 		_, err := queries.UpdateExpense(ctx, sqlc.UpdateExpenseParams{
@@ -424,26 +427,39 @@ func (r *ExpenseRepositoryImpl) recalculateItemClaims(ctx context.Context, queri
 	return nil
 }
 
+// SetExpenseReceipt writes the receipt columns and answers the expense the way
+// an edit of it reads, the two in one transaction: a receipt the actor cannot
+// read back leaves the stored reference as it was.
 func (r *ExpenseRepositoryImpl) SetExpenseReceipt(ctx context.Context, input domainexpense.ReceiptUpdate) (domainexpense.Expense, error) {
-	row, err := r.queries.SetExpenseReceipt(ctx, sqlc.SetExpenseReceiptParams{
-		ReceiptPath:        pgtypeText(input.Path),
-		ReceiptContentType: pgtypeText(input.ContentType),
-		UpdatedByUserID:    pgtypeUUID(input.ActorUserID),
-		UpdatedAt:          pgtypeTimestamptz(input.UpdatedAt),
-		ID:                 pgtypeUUID(input.ExpenseID),
+	var updated domainexpense.Expense
+
+	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		_, err := queries.SetExpenseReceipt(ctx, sqlc.SetExpenseReceiptParams{
+			ReceiptPath:        pgtypeText(input.Path),
+			ReceiptContentType: pgtypeText(input.ContentType),
+			ID:                 pgtypeUUID(input.ExpenseID),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domainexpense.ErrExpenseNotFound
+		}
+		if err != nil {
+			return err
+		}
+		read, readErr := r.getExpense(ctx, queries, domainexpense.GetInput{
+			ActorUserID: input.ActorUserID, ExpenseID: input.ExpenseID,
+		})
+		if readErr != nil {
+			return readErr
+		}
+		updated = read
+
+		return nil
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domainexpense.Expense{}, fmt.Errorf("set expense receipt: %w", domainexpense.ErrExpenseNotFound)
-	}
-	if err != nil {
-		return domainexpense.Expense{}, fmt.Errorf("set expense receipt: %w", err)
-	}
-	hydrated, hydrateErr := r.hydrate(ctx, r.queries, []expenseRecord{recordFromExpenseRow(row)})
-	if hydrateErr != nil {
-		return domainexpense.Expense{}, fmt.Errorf("set expense receipt: %w", hydrateErr)
+	if txErr != nil {
+		return domainexpense.Expense{}, fmt.Errorf("set expense receipt: %w", txErr)
 	}
 
-	return hydrated[0], nil
+	return updated, nil
 }
 
 func (r *ExpenseRepositoryImpl) GetExpense(ctx context.Context, input domainexpense.GetInput) (domainexpense.Expense, error) {

@@ -1,4 +1,6 @@
-import type { ReactNode } from "react"
+import { TOAST_MS } from "@chipin/core/toast"
+import { Ionicons } from "@expo/vector-icons"
+import type { ComponentProps, ReactNode } from "react"
 import {
   createContext,
   useCallback,
@@ -16,12 +18,15 @@ import { useTheme } from "@/theme/use-theme"
 import { AppText } from "./text"
 
 export type ToastAction = {
+  icon?: ComponentProps<typeof Ionicons>["name"]
   label: string
   onPress: () => void
 }
 
 export type ToastOptions = {
   actions?: readonly ToastAction[]
+  /** The money that ends the message, shown in the money face. */
+  amount?: string
   message: string
 }
 
@@ -34,7 +39,7 @@ type VisibleToast = ToastOptions & { id: number }
 
 const ToastContext = createContext<ToastApi | null>(null)
 
-const AUTO_HIDE_MS = 6000
+const AUTO_HIDE_MS = TOAST_MS
 
 export function useToast(): ToastApi {
   const toast = useContext(ToastContext)
@@ -66,7 +71,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = nextId.current
     nextId.current += 1
     setVisible({ ...options, id })
-    AccessibilityInfo.announceForAccessibility(options.message)
+    AccessibilityInfo.announceForAccessibility(
+      options.amount === undefined
+        ? options.message
+        : options.message + options.amount
+    )
     timer.current = setTimeout(() => {
       timer.current = null
       setVisible((current) => (current?.id === id ? null : current))
@@ -122,6 +131,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 variant="small"
               >
                 {visible.message}
+                {visible.amount ? (
+                  <AppText tone="inverse" variant="money">
+                    {visible.amount}
+                  </AppText>
+                ) : null}
               </AppText>
               {(visible.actions ?? []).map((action) => (
                 <Pressable
@@ -137,9 +151,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     paddingHorizontal: 8,
                   })}
                 >
-                  <AppText tone="inverse" variant="heading">
-                    {action.label}
-                  </AppText>
+                  <View
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: 6,
+                    }}
+                  >
+                    {action.icon ? (
+                      <Ionicons
+                        color={colors.inverse}
+                        name={action.icon}
+                        size={18}
+                      />
+                    ) : null}
+                    <AppText tone="inverse" variant="heading">
+                      {action.label}
+                    </AppText>
+                  </View>
                 </Pressable>
               ))}
             </View>

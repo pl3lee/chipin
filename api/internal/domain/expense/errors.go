@@ -10,6 +10,7 @@ var (
 	ErrClaimConfirmationUnavailable = errors.New("claim confirmation is only available for a group expense with item claiming enabled")
 	ErrExpenseNotFound              = errors.New("expense not found")
 	ErrExpenseDeleted               = errors.New("expense is deleted")
+	ErrExpenseChanged               = errors.New("this expense changed after you saved it")
 	ErrCommentNotFound              = errors.New("comment not found")
 	ErrScheduleNotFound             = errors.New("recurring schedule not found")
 	ErrExpenseForbidden             = errors.New("not allowed to see this expense")

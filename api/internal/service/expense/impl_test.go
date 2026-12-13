@@ -217,6 +217,41 @@ func TestCreateExpenseStartsRecurringSchedule(t *testing.T) {
 	require.Equal(t, gotSchedule.ID, returned.RecurringScheduleID)
 }
 
+func TestUpdateExpenseRejectsStaleExpectedUpdatedAt(t *testing.T) {
+	t.Parallel()
+
+	repository := expenseservice.NewExpenseRepositoryMock(t)
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+
+	existing := domainexpense.Expense{
+		ID:          uuid.MustParse("0195df03-b401-7000-8000-000000008021"),
+		Kind:        domainexpense.KindExpense,
+		GroupID:     groupID,
+		Description: "Dinner at Lupa",
+		Category:    domaincategory.Dining,
+		Currency:    "USD",
+		TotalMinor:  8420,
+		SplitMethod: domainsplit.MethodEqual,
+		Date:        date,
+		Payers:      []domainexpense.Payer{{Person: alex, PaidMinor: 8420}},
+		Shares:      []domainexpense.Share{{Person: alex, OwedMinor: 8420}},
+		CreatedBy:   alex,
+		UpdatedBy:   alex,
+		CreatedAt:   date,
+		UpdatedAt:   date,
+	}
+	repository.EXPECT().GetExpense(mock.Anything, domainexpense.GetInput{ActorUserID: alex.ID, ExpenseID: existing.ID, IncludeDeleted: true}).Return(existing, nil)
+
+	stale := date.Add(time.Hour)
+	_, err := service.UpdateExpense(context.Background(), expenseservice.UpdateExpenseInput{
+		Actor:             alex,
+		ExpenseID:         existing.ID,
+		ExpectedUpdatedAt: &stale,
+		Expense:           domainexpense.Input{Kind: domainexpense.KindExpense},
+	})
+	require.ErrorIs(t, err, domainexpense.ErrExpenseChanged)
+}
+
 func TestUpdateExpenseRecordsChangedFields(t *testing.T) {
 	t.Parallel()
 
@@ -245,8 +280,8 @@ func TestUpdateExpenseRecordsChangedFields(t *testing.T) {
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
 
 	var gotActivity domainactivity.NewActivity
-	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(ctx context.Context, input domainexpense.Expense, record domainactivity.NewActivity) (domainexpense.Expense, error) {
+	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(ctx context.Context, input domainexpense.Expense, _ *time.Time, record domainactivity.NewActivity) (domainexpense.Expense, error) {
 			gotActivity = record
 			return input, nil
 		})
@@ -734,8 +769,8 @@ func TestUpdateExpenseChangesRepeat(t *testing.T) {
 	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex}, nil)
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID}, nil)
 	var gotRepeat domainexpense.Repeat
-	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(ctx context.Context, input domainexpense.Expense, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
+	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(ctx context.Context, input domainexpense.Expense, _ *time.Time, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
 			gotRepeat = input.Repeat
 			return input, nil
 		})
@@ -1168,8 +1203,8 @@ func TestUpdateExpenseItemIDs(t *testing.T) {
 
 			var gotExpense domainexpense.Expense
 			if test.wantErr == "" {
-				repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything).
-					RunAndReturn(func(_ context.Context, input domainexpense.Expense, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
+				repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+					RunAndReturn(func(_ context.Context, input domainexpense.Expense, _ *time.Time, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
 						gotExpense = input
 						return input, nil
 					})

@@ -53,7 +53,7 @@ SET group_id = sqlc.arg(group_id),
     expense_date = sqlc.arg(expense_date),
     notes = sqlc.arg(notes),
     updated_by_user_id = sqlc.arg(updated_by_user_id),
-    updated_at = sqlc.arg(updated_at)
+    updated_at = GREATEST(sqlc.arg(updated_at)::timestamptz, updated_at + interval '1 microsecond')
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
@@ -66,16 +66,16 @@ WHERE id = sqlc.arg(id);
 UPDATE expenses
 SET deleted_at = sqlc.arg(deleted_at),
     updated_by_user_id = sqlc.arg(updated_by_user_id),
-    updated_at = sqlc.arg(updated_at)
+    updated_at = GREATEST(sqlc.arg(updated_at)::timestamptz, updated_at + interval '1 microsecond')
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
 -- name: SetExpenseReceipt :one
+-- The attachment is not part of the editable ledger state, so a receipt write
+-- leaves updated_by_user_id and updated_at, the version Undo compares, alone.
 UPDATE expenses
 SET receipt_path = sqlc.arg(receipt_path),
-    receipt_content_type = sqlc.arg(receipt_content_type),
-    updated_by_user_id = sqlc.arg(updated_by_user_id),
-    updated_at = sqlc.arg(updated_at)
+    receipt_content_type = sqlc.arg(receipt_content_type)
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
@@ -97,9 +97,12 @@ FROM expenses
 WHERE expenses.id = sqlc.arg(expense_id);
 
 -- name: TouchExpense :exec
+-- Every ledger write moves updated_at strictly past the value it replaces, so
+-- one stored timestamp names one committed state: a write that proposes an
+-- earlier or equal time still lands one microsecond later.
 UPDATE expenses
 SET updated_by_user_id = sqlc.arg(updated_by_user_id),
-    updated_at = sqlc.arg(updated_at)
+    updated_at = GREATEST(sqlc.arg(updated_at)::timestamptz, updated_at + interval '1 microsecond')
 WHERE id = sqlc.arg(id);
 
 -- name: DeleteExpensePayers :exec

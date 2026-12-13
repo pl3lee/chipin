@@ -199,7 +199,7 @@ export const addExpenseInGroup = async (
   page: Page,
   groupName: string,
   draft: ExpenseDraft,
-  expectedToast = "Expense added"
+  expectedToast = "Added"
 ) => {
   await openEditorInGroup(page, groupName)
   await fillExpense(page, draft)

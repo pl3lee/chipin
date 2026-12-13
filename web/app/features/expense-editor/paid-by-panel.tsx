@@ -5,7 +5,7 @@ import {
   payerRemainingMinor,
 } from "@chipin/core/expense-editor"
 import type { EditorPerson } from "@chipin/core/person"
-import { Check } from "lucide-react"
+import { Check, CircleAlert } from "lucide-react"
 import type { Dispatch } from "react"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -33,7 +33,10 @@ export function PaidByPanel({
   const remaining = payerRemainingMinor(state)
 
   return (
-    <div className="space-y-3 rounded-[10px] bg-muted/40 p-3">
+    <div
+      className="space-y-3 rounded-[10px] bg-muted/40 p-3"
+      id="expense-payer-panel"
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex rounded-md bg-muted p-0.5">
           <button
@@ -98,8 +101,13 @@ export function PaidByPanel({
                   {personId === meId ? "You" : (person?.name ?? "Unknown")}
                 </span>
                 <Input
+                  aria-describedby={error ? "expense-payer-error" : undefined}
+                  aria-invalid={error ? true : undefined}
                   aria-label={`${person?.name ?? "Person"} paid`}
-                  className="h-8 w-24 text-right font-mono text-sm"
+                  className={cn(
+                    "h-8 w-24 text-right font-mono text-sm",
+                    error && "border-destructive"
+                  )}
                   inputMode="decimal"
                   onChange={(event) =>
                     dispatch({
@@ -133,7 +141,16 @@ export function PaidByPanel({
               <span className="text-owed">All assigned</span>
             )}
           </div>
-          {error ? <p className="text-destructive text-xs">{error}</p> : null}
+          {error ? (
+            <p
+              className="flex items-center gap-1.5 text-destructive text-xs"
+              id="expense-payer-error"
+              tabIndex={-1}
+            >
+              <CircleAlert className="size-3.5 shrink-0" />
+              {error}
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-1">
@@ -167,6 +184,16 @@ export function PaidByPanel({
           })}
           {state.peopleIds.length === 0 ? (
             <p className="text-muted-foreground text-xs">Add someone first.</p>
+          ) : null}
+          {error ? (
+            <p
+              className="flex items-center gap-1.5 text-destructive text-xs"
+              id="expense-payer-error"
+              tabIndex={-1}
+            >
+              <CircleAlert className="size-3.5 shrink-0" />
+              {error}
+            </p>
           ) : null}
         </div>
       )}

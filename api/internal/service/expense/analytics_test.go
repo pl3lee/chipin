@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
@@ -48,7 +49,7 @@ func TestUpdateExpenseRecordsExpenseEditedOnce(t *testing.T) {
 	repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
 	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{sam, grandma}, nil)
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
-	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainexpense.Expense, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
+	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainexpense.Expense, _ *time.Time, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
 		return input, nil
 	})
 	input := domainexpense.Input{

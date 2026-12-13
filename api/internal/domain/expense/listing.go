@@ -57,11 +57,12 @@ type Deletion struct {
 	UpdatedAt   time.Time
 }
 
-// ReceiptUpdate attaches or clears (empty Path) the receipt of one expense.
+// ReceiptUpdate attaches or clears (empty Path) the receipt of one expense. It
+// writes the receipt columns only, so it leaves the version the expense's
+// updated_at carries untouched.
 type ReceiptUpdate struct {
 	ActorUserID uuid.UUID
 	ExpenseID   uuid.UUID
 	Path        string
 	ContentType string
-	UpdatedAt   time.Time
 }

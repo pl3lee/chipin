@@ -4,6 +4,7 @@ import {
   canPreview,
   createEditorState,
   type ExpenseEditorState,
+  editorFieldForMessage,
   editorTotalMinor,
   expenseEditorReducer,
   groupDefaultSplit,
@@ -17,6 +18,8 @@ import {
   payerNames,
   payerRemainingMinor,
   remainingToAssign,
+  savedExpenseText,
+  savedExpenseUndo,
   splitValuePlaceholder,
   stateFromExpense,
   unclaimedLinesError,
@@ -490,7 +493,7 @@ describe("switching split methods", () => {
     ])
   })
 
-  it("keeps existing values when switching back and forth", () => {
+  it("starts fresh when switching split methods", () => {
     let state = expenseEditorReducer(
       { ...stateFor(), amount: "84.20", description: "Dinner" },
       { type: "setSplitMethod", method: "exact" }
@@ -509,7 +512,25 @@ describe("switching split methods", () => {
       method: "exact",
     })
 
-    expect(state.participants[1]?.value).toBe("20.00")
+    expect(state.participants.map((p) => p.value)).toEqual(["42.10", "42.10"])
+  })
+
+  it("does not carry shares numbers into an adjustment split", () => {
+    let state = expenseEditorReducer(stateFor(), {
+      type: "setSplitMethod",
+      method: "shares",
+    })
+    state = expenseEditorReducer(state, {
+      type: "setParticipantValue",
+      personId: sam.id,
+      value: "3",
+    })
+    state = expenseEditorReducer(state, {
+      type: "setSplitMethod",
+      method: "adjustment",
+    })
+
+    expect(state.participants.map((p) => p.value)).toEqual(["0.00", "0.00"])
   })
 })
 
@@ -753,7 +774,7 @@ describe("groupDefaultSplit", () => {
 })
 
 describe("nextExpenseState", () => {
-  it("keeps the group, people and payer but clears the fields", () => {
+  it("keeps the group and people but resets the payer to me and clears the fields", () => {
     const saved = {
       ...stateFor(),
       amount: "84.20",
@@ -771,10 +792,33 @@ describe("nextExpenseState", () => {
     expect(next.expenseId).toBeNull()
     expect(next.groupId).toBe("g-1")
     expect(next.peopleIds).toEqual([me.id, sam.id])
-    expect(next.payers).toEqual([{ amount: "", personId: sam.id }])
+    expect(next.payers).toEqual([{ amount: "", personId: me.id }])
+    expect(next.multiplePayers).toBe(false)
     expect(next.description).toBe("")
     expect(next.amount).toBe("")
     expect(next.notes).toBe("")
+  })
+
+  it("defaults to the signed-in payer after a multi-payer expense", () => {
+    const next = nextExpenseState(
+      {
+        ...stateFor(),
+        amount: "90",
+        description: "Dinner",
+        multiplePayers: true,
+        payers: [
+          { amount: "60", personId: sam.id },
+          { amount: "30", personId: me.id },
+        ],
+      },
+      { date: "2026-11-20", meId: me.id }
+    )
+
+    expect(next.multiplePayers).toBe(false)
+    expect(next.payers).toEqual([{ amount: "", personId: me.id }])
+    expect(
+      buildExpenseInput({ ...next, amount: "5", description: "Coffee" }).payers
+    ).toEqual([{ paid_minor: 500, person_id: me.id }])
   })
 
   it("prefills split values for the carried method", () => {
@@ -813,6 +857,181 @@ describe("nextExpenseState", () => {
   })
 })
 
+describe("savedExpenseText", () => {
+  it("splits the sentence so the amount can be set in the money face", () => {
+    expect(savedExpenseText("added", "Taxi home", 4000, "USD")).toEqual({
+      amount: "$40.00",
+      lead: "Added Taxi home \u00b7 ",
+    })
+    expect(savedExpenseText("saved", "Taxi home", 4000, "USD")).toEqual({
+      amount: "$40.00",
+      lead: "Saved Taxi home \u00b7 ",
+    })
+  })
+})
+
+describe("editorFieldForMessage", () => {
+  it("puts an exact-split refusal on the split, not on the amount", () => {
+    expect(
+      editorFieldForMessage("exact amounts add up to 80.00, total is 84.20")
+    ).toBe("split")
+  })
+
+  it("puts a membership refusal on the people, not at the top", () => {
+    expect(
+      editorFieldForMessage("Ada is not a current member of this group")
+    ).toBe("with")
+  })
+
+  it("puts repeat refusals on the repeat choice, not on the date", () => {
+    expect(editorFieldForMessage('repeat: "daily"')).toBe("repeat")
+    expect(
+      editorFieldForMessage("a repeating expense cannot have unclaimed lines")
+    ).toBe("repeat")
+  })
+
+  it("puts a category refusal on the category, not on the description", () => {
+    expect(editorFieldForMessage("category: nope")).toBe("category")
+  })
+
+  it("keeps the payer, amount, description and date sentences where they were", () => {
+    expect(
+      editorFieldForMessage(
+        "Payers paid 90.00, 10.00 short of the 100.00 total."
+      )
+    ).toBe("payer")
+    expect(editorFieldForMessage("Enter an amount.")).toBe("amount")
+    expect(editorFieldForMessage("Add a description.")).toBe("description")
+    expect(editorFieldForMessage("date is before the group")).toBe("date")
+  })
+})
+
+describe("savedExpenseUndo", () => {
+  const itemized = (overrides: Partial<Expense> = {}): Expense =>
+    expense({
+      extras_minor: 200,
+      items: [
+        { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+        { amount_minor: 1200, id: "i-2", name: "Wine", person_ids: [sam.id] },
+      ],
+      shares: [],
+      split_method: "itemized",
+      total_minor: 3800,
+      ...overrides,
+    })
+
+  it("deletes when there is no previous version of the expense", () => {
+    expect(savedExpenseUndo(null, itemized())).toEqual({ kind: "delete" })
+    expect(savedExpenseUndo(itemized({ id: "e-other" }), itemized())).toEqual({
+      kind: "delete",
+    })
+  })
+
+  it("restores the previous version, dropping ids of lines the edit removed", () => {
+    const saved = itemized({
+      items: [
+        { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+      ],
+      total_minor: 2600,
+      updated_at: "2026-11-20T12:00:00Z",
+    })
+
+    const undo = savedExpenseUndo(itemized(), saved)
+
+    expect(undo.kind).toBe("restore")
+    if (undo.kind !== "restore") {
+      return
+    }
+    expect(undo.expectedUpdatedAt).toBe("2026-11-20T12:00:00Z")
+    expect(undo.input.split.items).toEqual([
+      { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+      { amount_minor: 1200, name: "Wine", person_ids: [sam.id] },
+    ])
+    expect(undo.input.total_minor).toBe(3800)
+    expect(undo.input.description).toBe("Dinner at Lupa")
+  })
+
+  it("restores the previous claim setting", () => {
+    const previous = itemized({ let_people_claim_items: true })
+    const saved = expense({
+      let_people_claim_items: false,
+      split_method: "equal",
+      shares: [
+        { owed_minor: 1900, person: me, value: "" },
+        { owed_minor: 1900, person: sam, value: "" },
+      ],
+      items: [],
+      total_minor: 3800,
+      updated_at: "2026-11-20T12:00:00Z",
+    })
+
+    const undo = savedExpenseUndo(previous, saved)
+
+    expect(undo.kind).toBe("restore")
+    if (undo.kind !== "restore") {
+      return
+    }
+    expect(undo.input.let_people_claim_items).toBe(true)
+    expect(undo.input.split.method).toBe("itemized")
+  })
+
+  it("restores an equal expense from the server version", () => {
+    const previous = expense({ description: "Old lunch", total_minor: 3000 })
+    const saved = expense({
+      description: "New lunch",
+      total_minor: 4000,
+      updated_at: "2026-11-20T12:00:00Z",
+    })
+
+    const undo = savedExpenseUndo(previous, saved)
+
+    expect(undo.kind).toBe("restore")
+    if (undo.kind !== "restore") {
+      return
+    }
+    expect(undo.input).toMatchObject({
+      description: "Old lunch",
+      payers: [{ paid_minor: 3000, person_id: me.id }],
+      split: {
+        method: "equal",
+        participants: [{ person_id: me.id }, { person_id: sam.id }],
+      },
+      total_minor: 3000,
+    })
+  })
+})
+
+describe("submitError", () => {
+  it("starts clear, is set by setSubmitError, survives setPanel and clears on a draft change", () => {
+    const start = stateFor()
+    expect(start.submitError).toBeNull()
+
+    const failed = expenseEditorReducer(start, {
+      type: "setSubmitError",
+      error: {
+        field: "split",
+        message: "Amounts add up to $65.00, $5.00 over",
+      },
+    })
+    expect(failed.submitError).toEqual({
+      field: "split",
+      message: "Amounts add up to $65.00, $5.00 over",
+    })
+
+    const panel = expenseEditorReducer(failed, {
+      type: "setPanel",
+      panel: "split",
+    })
+    expect(panel.submitError).toEqual(failed.submitError)
+
+    const edited = expenseEditorReducer(panel, {
+      type: "setDescription",
+      value: "Taxi home",
+    })
+    expect(edited.submitError).toBeNull()
+  })
+})
+
 describe("unclaimedLinesError", () => {
   const stateWithOpenLine = (patch: Partial<ExpenseEditorState> = {}) => {
     let state = expenseEditorReducer(
@@ -835,16 +1054,22 @@ describe("unclaimedLinesError", () => {
     expect(hasUnclaimedLines(state)).toBe(true)
   })
 
-  it("refuses an unclaimed line in a direct expense", () => {
-    expect(unclaimedLinesError(stateWithOpenLine({ groupId: null }))).toBe(
-      'item "Pasta" has no people'
+  it("refuses an unclaimed line in a direct expense at the split", () => {
+    expect(validateExpenseEditor(stateWithOpenLine({ groupId: null }))).toEqual(
+      {
+        field: "split",
+        message: 'item "Pasta" has no people',
+      }
     )
   })
 
-  it("blocks saving a repeating expense with unclaimed lines", () => {
-    expect(unclaimedLinesError(stateWithOpenLine({ repeat: "monthly" }))).toBe(
-      "a repeating expense cannot have unclaimed lines"
-    )
+  it("blocks a repeating expense with unclaimed lines at the repeat choice", () => {
+    expect(
+      validateExpenseEditor(stateWithOpenLine({ repeat: "monthly" }))
+    ).toEqual({
+      field: "repeat",
+      message: "a repeating expense cannot have unclaimed lines",
+    })
   })
 
   it("accepts a line once somebody is on it", () => {
@@ -1085,7 +1310,7 @@ describe("validateExpenseEditor", () => {
 
     expect(validateExpenseEditor(state)).toEqual({
       field: "payer",
-      message: "Payers paid $90.00, total is $100.00.",
+      message: "Payers paid $90.00, $10.00 short of the $100.00 total.",
     })
   })
 
@@ -1111,7 +1336,7 @@ describe("validateExpenseEditor", () => {
     })
   })
 
-  it("leaves split math the server owns to the preview", () => {
+  it("names a percent split that does not add up to 100", () => {
     const state = expenseEditorReducer(
       { ...stateFor(), amount: "90", description: "Dinner" },
       { type: "setSplitMethod", method: "percent" }
@@ -1122,10 +1347,52 @@ describe("validateExpenseEditor", () => {
       value: "40",
     })
 
-    expect(validateExpenseEditor(short)).toBeNull()
+    expect(validateExpenseEditor(short)).toEqual({
+      field: "split",
+      message: "Percents add up to 90%, 10% short",
+    })
     expect(remainingToAssign(short)).toEqual({
       kind: "percent",
       remainingPercent: 10,
+    })
+  })
+
+  it("names exact amounts that add up over the total", () => {
+    let state = expenseEditorReducer(
+      { ...stateFor(), amount: "60.00", description: "Taxi home" },
+      { type: "setSplitMethod", method: "exact" }
+    )
+    state = expenseEditorReducer(state, {
+      type: "setParticipantValue",
+      personId: me.id,
+      value: "35.00",
+    })
+    state = expenseEditorReducer(state, {
+      type: "setParticipantValue",
+      personId: sam.id,
+      value: "30.00",
+    })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Amounts add up to $65.00, $5.00 over",
+    })
+  })
+
+  it("names exact amounts that add up short of the total", () => {
+    let state = expenseEditorReducer(
+      { ...stateFor(), amount: "60.00", description: "Taxi home" },
+      { type: "setSplitMethod", method: "exact" }
+    )
+    state = expenseEditorReducer(state, {
+      type: "setParticipantValue",
+      personId: sam.id,
+      value: "25.00",
+    })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Amounts add up to $55.00, $5.00 short",
     })
   })
 
@@ -1146,6 +1413,24 @@ describe("canPreview", () => {
     description: "Dinner",
   })
 
+  const splitBy = (
+    method: "adjustment" | "exact" | "percent",
+    values: Record<string, string>
+  ) => {
+    let state = expenseEditorReducer(valid(), {
+      type: "setSplitMethod",
+      method,
+    })
+    for (const [personId, value] of Object.entries(values)) {
+      state = expenseEditorReducer(state, {
+        type: "setParticipantValue",
+        personId,
+        value,
+      })
+    }
+    return state
+  }
+
   it("still previews when the payers do not match the total", () => {
     const state = {
       ...valid(),
@@ -1156,6 +1441,57 @@ describe("canPreview", () => {
       ],
     }
 
+    expect(canPreview(state)).toBe(true)
+  })
+
+  it("waits for an exact split to be fully assigned", () => {
+    const state = splitBy("exact", { [me.id]: "0.00", [sam.id]: "90.00" })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Amounts add up to $90.00, $10.00 short",
+    })
+    expect(canPreview(state)).toBe(false)
+  })
+
+  it("previews an exact split once it is fully assigned", () => {
+    const state = splitBy("exact", { [me.id]: "0.00", [sam.id]: "100.00" })
+
+    expect(validateExpenseEditor(state)).toBeNull()
+    expect(canPreview(state)).toBe(true)
+  })
+
+  it("waits for a percent split to reach one hundred", () => {
+    const state = splitBy("percent", { [me.id]: "0", [sam.id]: "90" })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Percents add up to 90%, 10% short",
+    })
+    expect(canPreview(state)).toBe(false)
+  })
+
+  it("previews a percent split at exactly one hundred", () => {
+    const state = splitBy("percent", { [me.id]: "0", [sam.id]: "100" })
+
+    expect(validateExpenseEditor(state)).toBeNull()
+    expect(canPreview(state)).toBe(true)
+  })
+
+  it("waits when the adjustments go over the total", () => {
+    const state = splitBy("adjustment", { [me.id]: "100", [sam.id]: "10" })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Adjustments add up to $110.00, $10.00 over the total",
+    })
+    expect(canPreview(state)).toBe(false)
+  })
+
+  it("previews adjustments that stay within the total", () => {
+    const state = splitBy("adjustment", { [me.id]: "10" })
+
+    expect(validateExpenseEditor(state)).toBeNull()
     expect(canPreview(state)).toBe(true)
   })
 })

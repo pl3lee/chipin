@@ -4,6 +4,7 @@ import {
   convertMinorUnits,
   leftOutCurrenciesNote,
   rateHintAmount,
+  rateHintSwitchLabel,
   rateHintTarget,
 } from "./rate-hint"
 
@@ -211,6 +212,12 @@ describe("rateHintAmount", () => {
         targetCurrency: "CAD",
       })
     ).toBe(10840)
+  })
+})
+
+describe("rateHintSwitchLabel", () => {
+  it("names the currency the tap switches to", () => {
+    expect(rateHintSwitchLabel(938, "USD")).toBe("Use $9.38 in USD")
   })
 })
 
