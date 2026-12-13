@@ -271,7 +271,6 @@ export const retainClientFor = (config: Telemetry): void => {
     return
   }
   stopBrowserTelemetry()
-  activeConfig = config
 }
 
 export const stopBrowserTelemetry = (): void => {
@@ -288,7 +287,13 @@ export const identifyBrowserTelemetry = (personId: string): void => {
   }
 }
 
-export const resetBrowserTelemetry = (): void => {
+export const resetBrowserTelemetry = (owner?: Telemetry): void => {
+  if (
+    owner !== undefined &&
+    (activeConfig === null || configKey(activeConfig) !== configKey(owner))
+  ) {
+    return
+  }
   const remembered = activeConfig
   stopBrowserTelemetry()
   lastFingerprint = ""

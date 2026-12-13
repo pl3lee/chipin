@@ -170,7 +170,7 @@ export function AnalyticsIdentify({ personId }: { personId: string }) {
       window.removeEventListener(REPLAY_CONSENT_EVENT, maybeIdentify)
       if (identified) {
         void loadClient().then((client) => {
-          client.resetBrowserTelemetry()
+          client.resetBrowserTelemetry(telemetry)
         })
       }
     }

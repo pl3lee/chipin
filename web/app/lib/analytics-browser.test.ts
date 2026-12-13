@@ -318,6 +318,23 @@ describe("resetBrowserTelemetry", () => {
     )
   })
 
+  it("ignores a reset owned by a replaced config", async () => {
+    const client = await loadClient()
+    const a = config()
+    const replayOnly = config({
+      errors: false,
+      events: false,
+      replay_rate: 0.5,
+    })
+    client.startBrowserTelemetry(a)
+    client.setSessionReplayForConfig(replayOnly, true)
+    expect(sdk.init).toHaveBeenCalledTimes(2)
+    instance.opt_out_capturing.mockClear()
+    client.resetBrowserTelemetry(a)
+    expect(instance.opt_out_capturing).not.toHaveBeenCalled()
+    expect(sdk.init).toHaveBeenCalledTimes(2)
+  })
+
   it("does not restart a replay-only client on reset", async () => {
     const client = await loadClient()
     const replayOnly = config({
