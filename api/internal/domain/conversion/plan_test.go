@@ -114,6 +114,48 @@ func TestPlanKeepsTheExistingTargetBalance(t *testing.T) {
 	require.Len(t, planned.Entries, 2)
 	require.Equal(t, money.Money{Currency: "CAD", AmountMinor: -850}, planned.Legs[0].To)
 	require.Equal(t, money.Money{Currency: "CAD", AmountMinor: 850}, planned.Legs[1].To)
+	require.Equal(t, []money.Money{
+		{Currency: "USD", AmountMinor: -1000},
+		{Currency: "CAD", AmountMinor: 500},
+	}, planned.Legs[0].From, "from lists the existing target balance last")
+	require.Equal(t, []money.Money{
+		{Currency: "USD", AmountMinor: 1000},
+		{Currency: "CAD", AmountMinor: -500},
+	}, planned.Legs[1].From)
+}
+
+func TestPlanLegFromPartsShareTheToSign(t *testing.T) {
+	t.Parallel()
+
+	// Alex owes Bea in both currencies: CAD 50.00 of debt and an existing
+	// USD balance of -780.31, so every part of his leg is negative, like To.
+	planned, err := Plan(
+		[]ledger.Debt{debt(alexID, beaID, "CAD", 5000)},
+		map[uuid.UUID]int64{alexID: -78031, beaID: 78031},
+		"USD",
+		map[money.Currency]fx.Rates{"CAD": {Base: "CAD", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "0.8"}}},
+	)
+	require.NoError(t, err)
+	require.Len(t, planned.Legs, 2)
+
+	for _, leg := range planned.Legs {
+		for _, part := range leg.From {
+			require.Equal(
+				t, leg.To.AmountMinor < 0, part.AmountMinor < 0,
+				"%s part of leg %s shares the sign of to %d", part.Currency, leg.PersonID, leg.To.AmountMinor,
+			)
+		}
+	}
+
+	alex := planned.Legs[0]
+	require.Equal(t, alexID, alex.PersonID)
+	require.Equal(t, []money.Money{
+		{Currency: "CAD", AmountMinor: -5000},
+		{Currency: "USD", AmountMinor: -78031},
+	}, alex.From)
+	// The source part converted at the plan rate (0.8) plus the target part
+	// is the resulting balance.
+	require.Equal(t, int64(-4000-78031), alex.To.AmountMinor)
 }
 
 func TestPlanConvertsEverySourceCurrency(t *testing.T) {

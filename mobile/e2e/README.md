@@ -48,7 +48,7 @@ arrived, so it is a picture of the app rather than a test. Only a
 | All six split methods on one expense each | `06-expense-splits.yaml` | ✅ | ✅ |
 | Expense detail: lines, notes, comments, history, edit, delete, undo | `07-expense-detail.yaml` | ✅ | ✅ |
 | Search and every expense filter | `08-expense-search.yaml` | ✅ | ✅ |
-| Convert a group balances, the undo alert, the conversion row and detail | `09-currency-group.yaml` | ✅ | ✅ |
+| Convert a group balances, the undo toast, the conversion row and detail | `09-currency-group.yaml` | ✅ | ✅ |
 | Convert a friend direct balance | `10-currency-friend.yaml` | ✅ | ✅ |
 | A currency the first rates provider skips converts through the fallback | `11-currency-fallback.yaml` | ✅ | ✅ |
 | Friends: add, detail, settle up, remind, remove | `12-people.yaml` | ✅ | ✅ |

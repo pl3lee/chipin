@@ -87,8 +87,12 @@ Mobile conventions, applied on every screen:
   above the keyboard pads its scroll by the bar and the keyboard, and brings a field that takes
   focus to the top of the scroll, so the field being typed into is never behind either.
 - **Feedback.** A saved change and a failure use the same notice card (icon, soft background,
-  sentence). An alert is only for a decision the person has to make, such as **Undo** or
-  confirming a delete.
+  sentence). An alert is only for a decision the person has to make, such as confirming a
+  delete. A confirmation that must survive leaving the screen (a conversion, for one) uses the
+  toast instead: one message and up to two actions, shown above the bottom safe area for about
+  six seconds and announced to screen readers. The toast is one shared component (a provider in
+  the root layout and a `useToast()` hook showing `{ message, actions }`), not a per-screen
+  shape.
 - **Touch targets.** Every chip, pill, row action and icon button is at least 44dp tall.
 - **Headers.** Every screen header row is at least 44dp tall, whatever it holds, so the title and
   the content under it start at the same height on every tab. A pushed screen puts the back
@@ -332,6 +336,41 @@ common case and nothing else until asked.
 Shows my suggestions in context (group/friend/all). Pick one → amount prefilled (editable,
 partial payments allowed), currency, date, note; "Record payment" creates it. Also a manual mode
 (any payer → any receiver).
+
+### Convert balances (web and mobile)
+
+Every entry point says **Convert balances** (group balances; the friend menu on web and the
+friend sheet on mobile). The dialog and screen title name the target: "Convert balances to USD".
+
+The preview is the confirmation step: there is no second dialog. Its heading says what will
+hold the target currency ("After converting, this group holds USD"; for a friend, "After
+converting, your balance with Zoe is in USD"). Under it, a tinted info callout carries one line:
+"No money moves. Past expenses keep their currency. You can undo this." Totals keep showing each
+currency with no label of their own; this line is the explanation.
+
+Each leg is a card, built by one shared function in `packages/core` that returns its parts:
+
+- A title in words from the signed-in person's view: "You owe Zoe Park", "Zoe owes you",
+  "Alex Chen is owed", "You are owed". A direct leg names both people; a group leg is that
+  person's net position, so no one else is named.
+- Two columns, **Now** and **After converting**, with an arrow between them. Now lists every
+  balance before the conversion \u2014 each converted currency, then any existing target-currency
+  balance last \u2014 so the Now parts add up to After converting, which is the resulting balance.
+  Amounts are in the money font, coloured by direction (owe / owed), with no signs. The
+  explanation line and the rate lines name only the converted currencies, never the target.
+- Under a divider, one line: "You will owe Zoe Park in US dollars instead of euros." Several
+  source currencies are listed ("instead of euros and pounds").
+
+Under the cards, one mono line per source currency gives its rate: "1 EUR = 1.25 USD \u00b7 Dec 12".
+The primary button is "Convert to USD", with a line under it saying the conversion is listed in
+the group's activity (for a friend, in your activity with them) and can be undone there.
+
+A failed preview shows the error. **Retry** appears only when a retry can help \u2014 a network
+failure or a 5xx answer (one shared `isRetryableError` rule in `packages/core`) \u2014 and refetches
+the preview; a 4xx such as a missing exchange rate shows the error alone. After converting, the
+screen closes and a toast says "Balances are in USD." with **Undo** (which then shows "Conversion
+undone." or the error) and **View** (which opens the same conversion detail as Activity).
+**Undo conversion** also stays on the conversion detail page.
 
 ### Settings `/app/settings`
 

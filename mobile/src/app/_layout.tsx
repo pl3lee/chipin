@@ -16,6 +16,7 @@ import { startQueryEnvironment } from "@/api/query-environment"
 import "@/lib/build-commit"
 import { FirstRunGate } from "@/components/onboarding/first-run-gate"
 import { LoadingScreen } from "@/components/skeleton"
+import { ToastProvider } from "@/components/toast"
 import { PushNotifications } from "@/notifications/push-provider"
 import { SessionProvider } from "@/session/provider"
 import { useSession } from "@/session/use-session"
@@ -48,7 +49,9 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <RootNavigator />
+        <ToastProvider>
+          <RootNavigator />
+        </ToastProvider>
       </SessionProvider>
     </QueryClientProvider>
   )

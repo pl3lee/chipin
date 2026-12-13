@@ -1,12 +1,14 @@
-import { conversionPreviewNote } from "@chipin/core/conversion"
+import {
+  conversionPreviewNote,
+  conversionRateText,
+} from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
-import { displayName } from "@chipin/core/person"
-import { useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Loader2 } from "lucide-react"
+import { isRetryableError } from "@chipin/core/errors"
+import { useQueries, useQueryClient } from "@tanstack/react-query"
+import { Info, Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
+import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
-import { Money } from "~/components/money"
-import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -21,6 +23,9 @@ import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   deleteV1ConversionsByConversionId,
+  getGetV1ConversionsPreviewQueryKey,
+  getGetV1FxRatesQueryOptions,
+  getV1Expenses,
   useGetV1ConversionsPreview,
   usePostV1Conversions,
 } from "~/generated/api/client"
@@ -29,10 +34,11 @@ import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 
 import {
   type ConversionScope,
-  conversionRatesSentence,
   conversionScopeParams,
   conversionScopeTitle,
+  ratesDayLabel,
 } from "./conversion"
+import { ConversionLegCard } from "./conversion-leg-card"
 
 export type ConvertDialogProps = {
   defaultCurrency: string
@@ -52,6 +58,8 @@ export function ConvertDialog({
   scope,
 }: ConvertDialogProps) {
   const queryClient = useQueryClient()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [step, setStep] = useState<Step>("currency")
   const [target, setTarget] = useState(defaultCurrency)
   const [error, setError] = useState<string | null>(null)
@@ -71,6 +79,37 @@ export function ConvertDialog({
   )
   const previewBody = successData(preview.data?.data)
   const previewError = preview.isError ? errorMessage(preview.error) : null
+  const sourceCurrencies = [
+    ...new Set(
+      (previewBody?.legs ?? [])
+        .flatMap((leg) => (leg.from ?? []).map((part) => part.currency))
+        .filter((code) => code !== target)
+    ),
+  ]
+  const rateQueries = useQueries({
+    queries: sourceCurrencies.map((base) =>
+      getGetV1FxRatesQueryOptions(
+        { base },
+        {
+          query: {
+            enabled: previewBody !== null,
+            staleTime: 12 * 60 * 60 * 1000,
+          },
+        }
+      )
+    ),
+  })
+  const rateLines = previewBody
+    ? sourceCurrencies.flatMap((source, index) => {
+        const rate = successData(rateQueries[index]?.data?.data)?.rates?.[
+          target
+        ]
+        const text = rate ? conversionRateText(source, target, rate) : null
+        return text
+          ? [`${text} · ${ratesDayLabel(previewBody.rates_date)}`]
+          : []
+      })
+    : []
 
   const confirm = async () => {
     setError(null)
@@ -84,21 +123,56 @@ export function ConvertDialog({
       })
       const created = successData(response.data)
       onClose()
-      await queryClient.invalidateQueries()
+      const previewKey = getGetV1ConversionsPreviewQueryKey(
+        conversionScopeParams(scope, target)
+      )[0]
+      await queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== previewKey,
+      })
       if (!created) {
         return
       }
 
-      toast.success(`Balances converted to ${created.currency}.`, {
+      toast.success(`Balances are in ${created.currency}.`, {
         action: {
           label: "Undo",
           onClick: () => {
             void undo(created.id)
           },
         },
+        cancel: {
+          label: "View",
+          onClick: () => {
+            void view(created.id)
+          },
+        },
       })
     } catch (caught) {
       setError(errorMessage(caught))
+    }
+  }
+
+  const view = async (conversionId: string) => {
+    try {
+      const response = await getV1Expenses({
+        kind: "conversion",
+        ...("personId" in scope
+          ? { person_id: scope.personId }
+          : { group_id: scope.groupId }),
+      })
+      const expense = (successData(response.data)?.expenses ?? []).find(
+        (row) => row.conversion_id === conversionId
+      )
+      if (!expense) {
+        throw new Error("Conversion not found.")
+      }
+      const params = new URLSearchParams(location.search)
+      params.set("expense", expense.id)
+      navigate(`${location.pathname}?${params.toString()}`, {
+        preventScrollReset: true,
+      })
+    } catch (caught) {
+      toast.error(errorMessage(caught))
     }
   }
 
@@ -119,7 +193,7 @@ export function ConvertDialog({
         onKeyDown={stopHotkeyPropagation}
       >
         <DialogHeader className="shrink-0 border-border border-b px-5 py-4">
-          <DialogTitle>{conversionScopeTitle(scope)}</DialogTitle>
+          <DialogTitle>{conversionScopeTitle(target)}</DialogTitle>
           <DialogDescription className="truncate">
             {scope.name}
           </DialogDescription>
@@ -144,58 +218,55 @@ export function ConvertDialog({
               <Skeleton className="h-12 w-full rounded-md" />
             </div>
           ) : previewError ? (
-            <p className="text-destructive text-sm" role="alert">
-              {previewError}
-            </p>
+            <div className="space-y-3">
+              <p className="text-destructive text-sm" role="alert">
+                {previewError}
+              </p>
+              {isRetryableError(preview.error) ? (
+                <Button
+                  onClick={() => void preview.refetch()}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              ) : null}
+            </div>
           ) : previewBody ? (
             <>
-              <p className="text-muted-foreground text-sm">
-                {conversionPreviewNote}
+              <p className="font-medium text-base">
+                {"personId" in scope
+                  ? `After converting, your balance with ${scope.name} is in ${target}`
+                  : `After converting, this group holds ${target}`}
               </p>
-              <ul className="divide-y divide-border/70">
+              <div className="flex items-start gap-2 rounded-md border border-owed/30 bg-accent px-3 py-2 text-accent-foreground text-sm">
+                <Info className="mt-0.5 size-4 shrink-0" />
+                <span>{conversionPreviewNote}</span>
+              </div>
+              <div className="space-y-3">
                 {(previewBody.legs ?? []).map((leg) => (
-                  <li
-                    className="flex items-center gap-3 py-2.5"
+                  <ConversionLegCard
                     key={leg.person.id}
-                  >
-                    <PersonAvatar
-                      id={leg.person.id}
-                      isPlaceholder={leg.person.is_placeholder}
-                      name={leg.person.name}
-                      size="sm"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-sm">
-                        {displayName(leg.person, meId)}
-                      </span>
-                      <span className="block truncate text-xs">
-                        {(leg.from ?? []).map((amount, index) => (
-                          <span key={amount.currency}>
-                            {index > 0 ? (
-                              <span className="text-muted-foreground">
-                                {" · "}
-                              </span>
-                            ) : null}
-                            <Money
-                              amountMinor={amount.amount_minor}
-                              currency={amount.currency}
-                              tone="muted"
-                            />
-                          </span>
-                        ))}
-                      </span>
-                    </span>
-                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-                    <Money
-                      amountMinor={leg.to.amount_minor}
-                      className="shrink-0 font-medium text-sm"
-                      currency={leg.to.currency}
-                    />
-                  </li>
+                    leg={leg}
+                    meId={meId}
+                    scope={
+                      "personId" in scope
+                        ? { friendName: scope.name, kind: "direct" }
+                        : { kind: "group" }
+                    }
+                  />
                 ))}
-              </ul>
+              </div>
+              {rateLines.map((line) => (
+                <p className="font-mono text-xs" key={line}>
+                  {line}
+                </p>
+              ))}
               <p className="text-muted-foreground text-xs">
-                {conversionRatesSentence(target, previewBody.rates_date)}
+                {"personId" in scope
+                  ? `The conversion is listed in your activity with ${scope.name}, and it can be undone there.`
+                  : "The conversion is listed in the group's activity, and it can be undone there."}
               </p>
             </>
           ) : null}
