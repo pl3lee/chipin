@@ -26,25 +26,19 @@ import (
 
 var testUserID = uuid.MustParse("0195df03-b401-7000-8000-00000000c0aa")
 
-type recordedEvent struct {
-	DistinctID string
-	Event      domainanalytics.Event
-	Platform   string
-	RequestID  string
+type recorderMock struct {
+	*domainanalytics.RecorderMock
+	*domainanalytics.ExtendedRecorderMock
+	*domainanalytics.ClientErrorRecorderMock
 }
 
-type fakeRecorder struct {
-	domainanalytics.Noop
-	events       []recordedEvent
-	clientErrors []domainanalytics.ClientError
-}
-
-func (r *fakeRecorder) RecordEvent(ctx context.Context, distinctID string, event domainanalytics.Event, platform string, _ domainanalytics.EventProperties) {
-	r.events = append(r.events, recordedEvent{DistinctID: distinctID, Event: event, Platform: platform, RequestID: observability.RequestID(ctx)})
-}
-
-func (r *fakeRecorder) ReportClientError(_ context.Context, report domainanalytics.ClientError) {
-	r.clientErrors = append(r.clientErrors, report)
+func newRecorderMock(t *testing.T) *recorderMock {
+	t.Helper()
+	return &recorderMock{
+		RecorderMock:            domainanalytics.NewRecorderMock(t),
+		ExtendedRecorderMock:    domainanalytics.NewExtendedRecorderMock(t),
+		ClientErrorRecorderMock: domainanalytics.NewClientErrorRecorderMock(t),
+	}
 }
 
 type capturedSignal struct {
@@ -119,50 +113,60 @@ func sessionHeader() apitest.RequestOption {
 }
 
 func TestTelemetryRelayPostHogProductEventUsesSessionPrincipal(t *testing.T) {
-	recorder := &fakeRecorder{}
+	recorder := newRecorderMock(t)
 	handler := newHandler(t, config.Config{
 		TelemetryProvider: "posthog", TelemetryEvents: true, TelemetryErrors: true,
 	}, recorder)
 
 	requestID := "0195df03-b401-7000-8000-00000000c0ee"
+	gotRequestID := ""
+	recorder.ExtendedRecorderMock.EXPECT().RecordEvent(mock.Anything, testUserID.String(), domainanalytics.EventOnboardingCompleted, "ios", domainanalytics.EventProperties{}).Run(func(ctx context.Context, _ string, _ domainanalytics.Event, _ string, _ domainanalytics.EventProperties) {
+		gotRequestID = observability.RequestID(ctx)
+	}).Once()
 	body := map[string]any{
 		"platform": "ios", "event": "onboarding_completed", "request_id": requestID,
 	}
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", body, nil, sessionHeader())
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Equal(t, []recordedEvent{{DistinctID: testUserID.String(), Event: domainanalytics.Event("onboarding_completed"), Platform: "ios", RequestID: requestID}}, recorder.events)
+	require.Equal(t, requestID, gotRequestID)
 
 	forged := map[string]any{"platform": "ios", "event": "onboarding_completed", "user_id": "forged-id", "distinct_id": "also-forged"}
 	resp = apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", forged, nil, sessionHeader())
 	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
-	require.Len(t, recorder.events, 1)
 }
 
 func TestTelemetryRelayPostHogAllClientProductEvents(t *testing.T) {
-	recorder := &fakeRecorder{}
+	recorder := newRecorderMock(t)
 	handler := newHandler(t, config.Config{
 		TelemetryProvider: "posthog", TelemetryEvents: true,
 	}, recorder)
-	for _, event := range []string{"onboarding_completed", "settle_up_started", "expense_submission_failed", "receipt_upload_failed"} {
-		resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": event}, nil, sessionHeader())
-		require.Equal(t, http.StatusNoContent, resp.StatusCode, event)
+	events := []domainanalytics.Event{
+		domainanalytics.EventOnboardingCompleted,
+		domainanalytics.EventSettleUpStarted,
+		domainanalytics.EventExpenseSubmissionFailed,
+		domainanalytics.EventReceiptUploadFailed,
 	}
-	require.Len(t, recorder.events, 4)
+	for _, event := range events {
+		recorder.ExtendedRecorderMock.EXPECT().RecordEvent(mock.Anything, testUserID.String(), event, "web", domainanalytics.EventProperties{}).Once()
+	}
+	for _, event := range events {
+		resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": string(event)}, nil, sessionHeader())
+		require.Equal(t, http.StatusNoContent, resp.StatusCode, string(event))
+	}
 }
 
 func TestTelemetryRelayDropsProductEventsWhenEventsGateOff(t *testing.T) {
-	recorder := &fakeRecorder{}
+	recorder := newRecorderMock(t)
 	handler := newHandler(t, config.Config{
 		TelemetryProvider: "posthog", TelemetryEvents: false, TelemetryErrors: true,
 	}, recorder)
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "settle_up_started"}, nil, sessionHeader())
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Empty(t, recorder.events)
 }
 
 func TestTelemetryRelayOperationalDiagnosticLogsWhenLogsEnabled(t *testing.T) {
 	capture := captureLogs(t)
-	recorder := &fakeRecorder{}
+	recorder := newRecorderMock(t)
 	handler := newHandler(t, config.Config{
 		TelemetryProvider: "off", TelemetryLogs: true,
 	}, recorder)
@@ -180,19 +184,18 @@ func TestTelemetryRelayOperationalDiagnosticLogsWhenLogsEnabled(t *testing.T) {
 	require.Equal(t, int64(42), attrs["duration_ms"])
 	require.Equal(t, requestID, attrs["request_id"])
 	require.Equal(t, testUserID.String(), attrs["user_id"])
-	require.Empty(t, recorder.events)
 }
 
 func TestTelemetryRelayOperationalDiagnosticDroppedWhenLogsOff(t *testing.T) {
 	capture := captureLogs(t)
-	handler := newHandler(t, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, &fakeRecorder{})
+	handler := newHandler(t, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, newRecorderMock(t))
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "slow_request", "duration_ms": 1500}, nil, sessionHeader())
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 	require.Empty(t, capture.messages)
 }
 
 func TestTelemetryRelayRequiresASession(t *testing.T) {
-	handler := newHandler(t, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, &fakeRecorder{})
+	handler := newHandler(t, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, newRecorderMock(t))
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "onboarding_completed"}, nil)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 }
@@ -205,7 +208,7 @@ func TestTelemetryRelayRefusesAnAgentToken(t *testing.T) {
 		Grant: domainoauth.Grant{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c0dd"), UserID: testUserID, Scopes: domainoauth.AllScopes()},
 	}, nil)
 	handler := apitest.NewHumaHandler(func(api huma.API) {
-		telemetryapi.RegisterRoutes(api, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, authSvc, &fakeRecorder{})
+		telemetryapi.RegisterRoutes(api, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, authSvc, newRecorderMock(t))
 	})
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "onboarding_completed"}, nil, apitest.WithHeader("Authorization", "Bearer "+accessToken))
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
@@ -226,18 +229,17 @@ func TestTelemetryRelayRejectsForgedAndInvalidReports(t *testing.T) {
 		{"platform": "web", "event": "api_failed", "request_id": "not-a-uuid"},
 	}
 	for _, body := range bodies {
-		recorder := &fakeRecorder{}
+		recorder := newRecorderMock(t)
 		handler := newHandler(t, config.Config{
 			TelemetryProvider: "posthog", TelemetryEvents: true, TelemetryErrors: true, TelemetryLogs: true,
 		}, recorder)
 		resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", body, nil, sessionHeader())
 		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode, "%v", body)
-		require.Empty(t, recorder.events, "%v", body)
 	}
 }
 
 func TestTelemetryRelayRejectsOversizedBodies(t *testing.T) {
-	handler := newHandler(t, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, &fakeRecorder{})
+	handler := newHandler(t, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, newRecorderMock(t))
 	payload := `{"platform":"web","event":"onboarding_completed","padding":"` + strings.Repeat("x", 8192) + `"}`
 	resp := apitest.DoRaw(t, handler, http.MethodPost, "/v1/telemetry", strings.NewReader(payload), sessionHeader())
 	require.Equal(t, http.StatusRequestEntityTooLarge, resp.StatusCode)
@@ -245,7 +247,7 @@ func TestTelemetryRelayRejectsOversizedBodies(t *testing.T) {
 
 func TestTelemetryRelayDropsUnexpectedErrorForPostHog(t *testing.T) {
 	capture := captureLogs(t)
-	downstream := &fakeRecorder{}
+	downstream := newRecorderMock(t)
 	recorder := telemetrygateway.New(telemetrygateway.Config{
 		Provider: "posthog", Events: true, Errors: true, PostHog: downstream,
 	})
@@ -254,8 +256,6 @@ func TestTelemetryRelayDropsUnexpectedErrorForPostHog(t *testing.T) {
 	}, recorder)
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "unexpected_error", "status": 500}, nil, sessionHeader())
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Empty(t, downstream.events)
-	require.Empty(t, downstream.clientErrors)
 	for _, message := range capture.messages {
 		require.NotContains(t, message, "unexpected_error")
 	}
@@ -263,7 +263,7 @@ func TestTelemetryRelayDropsUnexpectedErrorForPostHog(t *testing.T) {
 
 func TestTelemetryRelayLimitsVolumePerPerson(t *testing.T) {
 	capture := captureLogs(t)
-	handler := newHandler(t, config.Config{TelemetryLogs: true}, &fakeRecorder{})
+	handler := newHandler(t, config.Config{TelemetryLogs: true}, newRecorderMock(t))
 	for i := 0; i < 130; i++ {
 		resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "api_failed"}, nil, sessionHeader())
 		require.Equal(t, http.StatusNoContent, resp.StatusCode)
@@ -323,9 +323,11 @@ func TestTelemetryRelayUnexpectedErrorDroppedWhenErrorsGateOff(t *testing.T) {
 
 func TestTelemetryRelayOTLPUnexpectedErrorIsNotAnOperationalLog(t *testing.T) {
 	capture := captureLogs(t)
+	recorder := newRecorderMock(t)
+	recorder.ClientErrorRecorderMock.EXPECT().ReportClientError(mock.Anything, domainanalytics.ClientError{DistinctID: testUserID.String(), Platform: "web"}).Once()
 	handler := newHandler(t, config.Config{
 		TelemetryProvider: "otlp", TelemetryErrors: true, TelemetryLogs: true,
-	}, &fakeRecorder{})
+	}, recorder)
 	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "unexpected_error"}, nil, sessionHeader())
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 	for _, message := range capture.messages {

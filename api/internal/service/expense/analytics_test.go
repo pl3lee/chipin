@@ -18,33 +18,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type expenseAnalyticsCall struct {
-	distinctID string
-	event      domainanalytics.Event
-	properties domainanalytics.EventProperties
+type analyticsRecorderMock struct {
+	*domainanalytics.RecorderMock
+	*domainanalytics.ExtendedRecorderMock
 }
 
-type fakeExpenseRecorder struct {
-	events []expenseAnalyticsCall
-}
-
-func (r *fakeExpenseRecorder) SignedUp(context.Context, string, domainanalytics.SignedUpProperties) {}
-func (r *fakeExpenseRecorder) GroupCreated(context.Context, string, domainanalytics.GroupCreatedProperties) {
-}
-func (r *fakeExpenseRecorder) ExpenseAdded(context.Context, string, domainanalytics.ExpenseAddedProperties) {
-}
-func (r *fakeExpenseRecorder) SettleUpRecorded(context.Context, string)                      {}
-func (r *fakeExpenseRecorder) CaptureException(context.Context, domainanalytics.ServerError) {}
-func (r *fakeExpenseRecorder) Close(context.Context) error                                   { return nil }
-func (r *fakeExpenseRecorder) RecordEvent(_ context.Context, distinctID string, event domainanalytics.Event, _ string, properties domainanalytics.EventProperties) {
-	r.events = append(r.events, expenseAnalyticsCall{distinctID: distinctID, event: event, properties: properties})
+func newAnalyticsRecorderMock(t *testing.T) *analyticsRecorderMock {
+	t.Helper()
+	return &analyticsRecorderMock{
+		RecorderMock:         domainanalytics.NewRecorderMock(t),
+		ExtendedRecorderMock: domainanalytics.NewExtendedRecorderMock(t),
+	}
 }
 
 func TestUpdateExpenseRecordsExpenseEditedOnce(t *testing.T) {
 	t.Parallel()
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
-	recorder := &fakeExpenseRecorder{}
+	recorder := newAnalyticsRecorderMock(t)
 	service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, recorder)
 	existing := domainexpense.Expense{
 		ID: uuid.MustParse("0195df03-b401-7000-8000-000000008020"), Kind: domainexpense.KindExpense, GroupID: groupID,
@@ -68,14 +59,11 @@ func TestUpdateExpenseRecordsExpenseEditedOnce(t *testing.T) {
 		Notes:  "split more",
 	}
 
+	inGroup := false
+	recorder.ExtendedRecorderMock.EXPECT().RecordEvent(mock.Anything, sam.ID.String(), domainanalytics.EventExpenseEdited, "", domainanalytics.EventProperties{InGroup: &inGroup, SplitMethod: "exact"}).Once()
+
 	_, err := service.UpdateExpense(context.Background(), expenseservice.UpdateExpenseInput{Actor: sam, ExpenseID: existing.ID, Expense: input})
 	require.NoError(t, err)
-	require.Len(t, recorder.events, 1)
-	require.Equal(t, domainanalytics.EventExpenseEdited, recorder.events[0].event)
-	require.Equal(t, sam.ID.String(), recorder.events[0].distinctID)
-	require.NotNil(t, recorder.events[0].properties.InGroup)
-	require.False(t, *recorder.events[0].properties.InGroup)
-	require.Equal(t, "exact", recorder.events[0].properties.SplitMethod)
 }
 
 func TestDeleteExpenseRecordsExpenseDeletedOnlyOnSuccess(t *testing.T) {
@@ -91,25 +79,24 @@ func TestDeleteExpenseRecordsExpenseDeletedOnlyOnSuccess(t *testing.T) {
 		t.Parallel()
 
 		repository := expenseservice.NewExpenseRepositoryMock(t)
-		recorder := &fakeExpenseRecorder{}
+		recorder := newAnalyticsRecorderMock(t)
 		service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, recorder)
 		repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
 		repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
 		repository.EXPECT().SetExpenseDeleted(mock.Anything, mock.Anything, mock.Anything).Return(existing, nil)
 
+		inGroup := true
+		recorder.ExtendedRecorderMock.EXPECT().RecordEvent(mock.Anything, alex.ID.String(), domainanalytics.EventExpenseDeleted, "", domainanalytics.EventProperties{InGroup: &inGroup, SplitMethod: "equal"}).Once()
+
 		_, err := service.DeleteExpense(context.Background(), expenseservice.DeleteExpenseInput{Actor: alex, ExpenseID: existing.ID})
 		require.NoError(t, err)
-		require.Len(t, recorder.events, 1)
-		require.Equal(t, domainanalytics.EventExpenseDeleted, recorder.events[0].event)
-		require.Equal(t, alex.ID.String(), recorder.events[0].distinctID)
-		require.Equal(t, "equal", recorder.events[0].properties.SplitMethod)
 	})
 
 	t.Run("failure records nothing", func(t *testing.T) {
 		t.Parallel()
 
 		repository := expenseservice.NewExpenseRepositoryMock(t)
-		recorder := &fakeExpenseRecorder{}
+		recorder := newAnalyticsRecorderMock(t)
 		service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, recorder)
 		repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
 		repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
@@ -117,7 +104,6 @@ func TestDeleteExpenseRecordsExpenseDeletedOnlyOnSuccess(t *testing.T) {
 
 		_, err := service.DeleteExpense(context.Background(), expenseservice.DeleteExpenseInput{Actor: alex, ExpenseID: existing.ID})
 		require.Error(t, err)
-		require.Empty(t, recorder.events)
 	})
 }
 
@@ -131,17 +117,16 @@ func TestSetReceiptRecordsReceiptUploadedOnlyOnSuccess(t *testing.T) {
 
 		repository := expenseservice.NewExpenseRepositoryMock(t)
 		receipts := expenseservice.NewReceiptStoreMock(t)
-		recorder := &fakeExpenseRecorder{}
+		recorder := newAnalyticsRecorderMock(t)
 		service := expenseservice.NewExpenseService(repository, receipts, nil, recorder)
 		repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID}, nil)
 		receipts.EXPECT().Save(mock.Anything, mock.Anything).Return(receiptstore.Saved{Path: expenseID.String() + "-new.png", ContentType: "image/png"}, nil)
 		repository.EXPECT().SetExpenseReceipt(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID, ReceiptPath: expenseID.String() + "-new.png"}, nil)
 
+		recorder.ExtendedRecorderMock.EXPECT().RecordEvent(mock.Anything, alex.ID.String(), domainanalytics.EventReceiptUploaded, "", domainanalytics.EventProperties{}).Once()
+
 		_, err := service.SetReceipt(context.Background(), expenseservice.SetReceiptInput{Actor: alex, ExpenseID: expenseID, Data: []byte("png")})
 		require.NoError(t, err)
-		require.Len(t, recorder.events, 1)
-		require.Equal(t, domainanalytics.EventReceiptUploaded, recorder.events[0].event)
-		require.Equal(t, alex.ID.String(), recorder.events[0].distinctID)
 	})
 
 	t.Run("failure records nothing", func(t *testing.T) {
@@ -149,7 +134,7 @@ func TestSetReceiptRecordsReceiptUploadedOnlyOnSuccess(t *testing.T) {
 
 		repository := expenseservice.NewExpenseRepositoryMock(t)
 		receipts := expenseservice.NewReceiptStoreMock(t)
-		recorder := &fakeExpenseRecorder{}
+		recorder := newAnalyticsRecorderMock(t)
 		service := expenseservice.NewExpenseService(repository, receipts, nil, recorder)
 		repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID}, nil)
 		receipts.EXPECT().Save(mock.Anything, mock.Anything).Return(receiptstore.Saved{Path: expenseID.String() + "-new.png", ContentType: "image/png"}, nil)
@@ -158,6 +143,5 @@ func TestSetReceiptRecordsReceiptUploadedOnlyOnSuccess(t *testing.T) {
 
 		_, err := service.SetReceipt(context.Background(), expenseservice.SetReceiptInput{Actor: alex, ExpenseID: expenseID, Data: []byte("png")})
 		require.Error(t, err)
-		require.Empty(t, recorder.events)
 	})
 }

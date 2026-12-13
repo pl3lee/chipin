@@ -14,12 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type serverInfoTelemetryFields struct {
-	Analytics json.RawMessage         `json:"analytics"`
-	Telemetry serverapi.TelemetryBody `json:"telemetry"`
-	Service   string                  `json:"service"`
-}
-
 func postHogConfig() config.Config {
 	return config.Config{
 		PostHogProjectToken:  "phc_example",
@@ -80,36 +74,56 @@ func TestServerRoutes_InfoTelemetryOTLPNeverLeaksCollectorOrSecrets(t *testing.T
 		serverapi.RegisterRoutes(api, cfg, nil)
 	})
 
-	var body serverInfoTelemetryFields
+	var body serverapi.ServerInfoBody
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/server", nil, &body)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, "null", string(body.Analytics))
-	require.Empty(t, cmp.Diff(serverapi.TelemetryBody{
-		Provider:    "otlp",
-		Events:      true,
-		Errors:      false,
-		Logs:        true,
-		ReplayRate:  0,
-		Environment: "production",
-		Release:     "sha123",
-	}, body.Telemetry))
+	require.Empty(t, cmp.Diff(serverapi.ServerInfoBody{
+		Service:       "chipin",
+		APIVersion:    1,
+		SignupMode:    "open",
+		AuthProviders: []string{"google"},
+		Telemetry: serverapi.TelemetryBody{
+			Provider:    "otlp",
+			Events:      true,
+			Errors:      false,
+			Logs:        true,
+			ReplayRate:  0,
+			Environment: "production",
+			Release:     "sha123",
+		},
+	}, body))
 }
 
 func TestServerRoutes_InfoTelemetryLegacyOnlyWhenBothPostHogGatesOn(t *testing.T) {
 	t.Parallel()
 
+	legacy := &serverapi.AnalyticsBody{PostHogToken: "phc_example", PostHogHost: "https://us.i.posthog.com"}
 	tests := []struct {
-		name       string
-		mutate     func(*config.Config)
-		wantLegacy bool
-		wantToken  string
-		wantReplay float64
+		name      string
+		mutate    func(*config.Config)
+		analytics *serverapi.AnalyticsBody
+		telemetry serverapi.TelemetryBody
 	}{
-		{name: "both on", wantLegacy: true, wantToken: "phc_example", wantReplay: 0.1},
-		{name: "events off", mutate: func(c *config.Config) { c.TelemetryEvents = false }, wantToken: "phc_example", wantReplay: 0.1},
-		{name: "errors off", mutate: func(c *config.Config) { c.TelemetryErrors = false }, wantToken: "phc_example", wantReplay: 0.1},
-		{name: "both off but replay on", mutate: func(c *config.Config) { c.TelemetryEvents, c.TelemetryErrors = false, false }, wantToken: "phc_example", wantReplay: 0.1},
-		{name: "provider off", mutate: func(c *config.Config) { c.TelemetryProvider = "off" }},
+		{
+			name: "both on", analytics: legacy,
+			telemetry: serverapi.TelemetryBody{Provider: "posthog", Events: true, Errors: true, ReplayRate: 0.1, Environment: "production", Release: "sha123", PostHogToken: "phc_example", PostHogHost: "https://us.i.posthog.com"},
+		},
+		{
+			name: "events off", mutate: func(c *config.Config) { c.TelemetryEvents = false },
+			telemetry: serverapi.TelemetryBody{Provider: "posthog", Errors: true, ReplayRate: 0.1, Environment: "production", Release: "sha123", PostHogToken: "phc_example", PostHogHost: "https://us.i.posthog.com"},
+		},
+		{
+			name: "errors off", mutate: func(c *config.Config) { c.TelemetryErrors = false },
+			telemetry: serverapi.TelemetryBody{Provider: "posthog", Events: true, ReplayRate: 0.1, Environment: "production", Release: "sha123", PostHogToken: "phc_example", PostHogHost: "https://us.i.posthog.com"},
+		},
+		{
+			name: "both off but replay on", mutate: func(c *config.Config) { c.TelemetryEvents, c.TelemetryErrors = false, false },
+			telemetry: serverapi.TelemetryBody{Provider: "posthog", ReplayRate: 0.1, Environment: "production", Release: "sha123", PostHogToken: "phc_example", PostHogHost: "https://us.i.posthog.com"},
+		},
+		{
+			name: "provider off", mutate: func(c *config.Config) { c.TelemetryProvider = "off" },
+			telemetry: serverapi.TelemetryBody{Provider: "off", Events: true, Errors: true, Environment: "production", Release: "sha123"},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -124,18 +138,14 @@ func TestServerRoutes_InfoTelemetryLegacyOnlyWhenBothPostHogGatesOn(t *testing.T
 			var body serverapi.ServerInfoBody
 			resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/server", nil, &body)
 			require.Equal(t, http.StatusOK, resp.StatusCode)
-			if test.wantLegacy {
-				require.NotNil(t, body.Analytics)
-			} else {
-				require.Nil(t, body.Analytics)
-			}
-			require.Equal(t, test.wantToken, body.Telemetry.PostHogToken)
-			if test.wantToken != "" {
-				require.Equal(t, "https://us.i.posthog.com", body.Telemetry.PostHogHost)
-			} else {
-				require.Empty(t, body.Telemetry.PostHogHost)
-			}
-			require.Equal(t, test.wantReplay, body.Telemetry.ReplayRate)
+			require.Empty(t, cmp.Diff(serverapi.ServerInfoBody{
+				Service:       "chipin",
+				APIVersion:    1,
+				SignupMode:    "open",
+				AuthProviders: []string{"google"},
+				Analytics:     test.analytics,
+				Telemetry:     test.telemetry,
+			}, body))
 		})
 	}
 }
@@ -147,15 +157,20 @@ func TestServerRoutes_InfoTelemetryAlwaysPresentWhenOff(t *testing.T) {
 		serverapi.RegisterRoutes(api, config.Config{TelemetryProvider: "off", TelemetryEnvironment: "local", TelemetryRelease: "unknown"}, nil)
 	})
 
-	var body serverInfoTelemetryFields
+	var body serverapi.ServerInfoBody
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/server", nil, &body)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, "null", string(body.Analytics))
-	require.Empty(t, cmp.Diff(serverapi.TelemetryBody{
-		Provider:    "off",
-		Environment: "local",
-		Release:     "unknown",
-	}, body.Telemetry))
+	require.Empty(t, cmp.Diff(serverapi.ServerInfoBody{
+		Service:       "chipin",
+		APIVersion:    1,
+		SignupMode:    "open",
+		AuthProviders: []string{"google"},
+		Telemetry: serverapi.TelemetryBody{
+			Provider:    "off",
+			Environment: "local",
+			Release:     "unknown",
+		},
+	}, body))
 }
 
 func TestServerRoutes_InfoTelemetryNeverExposesAnUnsafePostHogHost(t *testing.T) {

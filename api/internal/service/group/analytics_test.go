@@ -13,30 +13,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type fakeAnalyticsRecorder struct {
-	events []analyticsEventCall
+type analyticsRecorderMock struct {
+	*domainanalytics.RecorderMock
+	*domainanalytics.ExtendedRecorderMock
 }
 
-type analyticsEventCall struct {
-	distinctID string
-	event      domainanalytics.Event
-	platform   string
+func newAnalyticsRecorderMock(t *testing.T) *analyticsRecorderMock {
+	t.Helper()
+	return &analyticsRecorderMock{
+		RecorderMock:         domainanalytics.NewRecorderMock(t),
+		ExtendedRecorderMock: domainanalytics.NewExtendedRecorderMock(t),
+	}
 }
 
-func (r *fakeAnalyticsRecorder) SignedUp(context.Context, string, domainanalytics.SignedUpProperties) {
-}
-func (r *fakeAnalyticsRecorder) GroupCreated(context.Context, string, domainanalytics.GroupCreatedProperties) {
-}
-func (r *fakeAnalyticsRecorder) ExpenseAdded(context.Context, string, domainanalytics.ExpenseAddedProperties) {
-}
-func (r *fakeAnalyticsRecorder) SettleUpRecorded(context.Context, string)                      {}
-func (r *fakeAnalyticsRecorder) CaptureException(context.Context, domainanalytics.ServerError) {}
-func (r *fakeAnalyticsRecorder) Close(context.Context) error                                   { return nil }
-func (r *fakeAnalyticsRecorder) RecordEvent(_ context.Context, distinctID string, event domainanalytics.Event, platform string, _ domainanalytics.EventProperties) {
-	r.events = append(r.events, analyticsEventCall{distinctID: distinctID, event: event, platform: platform})
+func (r *analyticsRecorderMock) expectRecordEvent(distinctID string, event domainanalytics.Event) {
+	r.ExtendedRecorderMock.EXPECT().RecordEvent(mock.Anything, distinctID, event, "", domainanalytics.EventProperties{}).Once()
 }
 
-func newAnalyticsTestService(t *testing.T, recorder *fakeAnalyticsRecorder) (*GroupServiceImpl, *GroupRepositoryMock) {
+func newAnalyticsTestService(t *testing.T, recorder *analyticsRecorderMock) (*GroupServiceImpl, *GroupRepositoryMock) {
 	t.Helper()
 
 	groupRepo := NewGroupRepositoryMock(t)
@@ -49,81 +43,76 @@ func newAnalyticsTestService(t *testing.T, recorder *fakeAnalyticsRecorder) (*Gr
 func TestAcceptInviteRecordsInviteAcceptedAndGroupJoinedOnce(t *testing.T) {
 	t.Parallel()
 
-	recorder := &fakeAnalyticsRecorder{}
+	recorder := newAnalyticsRecorderMock(t)
 	service, groupRepo := newAnalyticsTestService(t, recorder)
 	groupRepo.EXPECT().GetGroupByInviteToken(mock.Anything, "token").Return(groupWithMembers(friend()), nil)
 	groupRepo.EXPECT().Join(mock.Anything, mock.Anything).Return(groupWithMembers(friend(), me()), true, nil)
+	recorder.expectRecordEvent(meID.String(), domainanalytics.EventInviteAccepted)
+	recorder.expectRecordEvent(meID.String(), domainanalytics.EventGroupJoined)
 
-	_, err := service.AcceptInvite(ctx, AcceptInviteInput{User: me(), Token: "token"})
+	_, err := service.AcceptInvite(context.Background(), AcceptInviteInput{User: me(), Token: "token"})
 	require.NoError(t, err)
-	require.Equal(t, []analyticsEventCall{
-		{distinctID: meID.String(), event: domainanalytics.EventInviteAccepted},
-		{distinctID: meID.String(), event: domainanalytics.EventGroupJoined},
-	}, recorder.events)
 }
 
 func TestClaimPlaceholderRecordsInviteAcceptedAndGroupJoinedOnce(t *testing.T) {
 	t.Parallel()
 
-	recorder := &fakeAnalyticsRecorder{}
+	recorder := newAnalyticsRecorderMock(t)
 	service, groupRepo := newAnalyticsTestService(t, recorder)
 	groupRepo.EXPECT().GetGroupByInviteToken(mock.Anything, "token").Return(groupWithMembers(friend(), domainuser.User{ID: newPersonID, Name: "Grandma"}), nil)
 	groupRepo.EXPECT().ClaimPlaceholder(mock.Anything, mock.Anything).Return(groupWithMembers(friend(), me()), nil)
+	recorder.expectRecordEvent(meID.String(), domainanalytics.EventInviteAccepted)
+	recorder.expectRecordEvent(meID.String(), domainanalytics.EventGroupJoined)
 
-	_, err := service.AcceptInvite(ctx, AcceptInviteInput{User: me(), Token: "token", ClaimPersonID: newPersonID})
+	_, err := service.AcceptInvite(context.Background(), AcceptInviteInput{User: me(), Token: "token", ClaimPersonID: newPersonID})
 	require.NoError(t, err)
-	require.Equal(t, []analyticsEventCall{
-		{distinctID: meID.String(), event: domainanalytics.EventInviteAccepted},
-		{distinctID: meID.String(), event: domainanalytics.EventGroupJoined},
-	}, recorder.events)
 }
 
 func TestRotateInviteRecordsInviteCreatedOnce(t *testing.T) {
 	t.Parallel()
 
-	recorder := &fakeAnalyticsRecorder{}
+	recorder := newAnalyticsRecorderMock(t)
 	service, groupRepo := newAnalyticsTestService(t, recorder)
 	groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(groupWithMembers(me()), nil)
 	groupRepo.EXPECT().RotateInvite(mock.Anything, mock.Anything).Return(groupWithMembers(me()), nil)
+	recorder.expectRecordEvent(meID.String(), domainanalytics.EventInviteCreated)
 
-	_, err := service.RotateInvite(ctx, RotateInviteInput{UserID: meID, GroupID: groupID})
+	_, err := service.RotateInvite(context.Background(), RotateInviteInput{UserID: meID, GroupID: groupID})
 	require.NoError(t, err)
-	require.Equal(t, []analyticsEventCall{{distinctID: meID.String(), event: domainanalytics.EventInviteCreated}}, recorder.events)
 }
 
 func TestFailedAcceptInviteRecordsNothing(t *testing.T) {
 	t.Parallel()
 
-	recorder := &fakeAnalyticsRecorder{}
+	recorder := newAnalyticsRecorderMock(t)
 	service, groupRepo := newAnalyticsTestService(t, recorder)
 	groupRepo.EXPECT().GetGroupByInviteToken(mock.Anything, "token").Return(domaingroup.Group{}, errors.New("database is down"))
 
-	_, err := service.AcceptInvite(ctx, AcceptInviteInput{User: me(), Token: "token"})
+	_, err := service.AcceptInvite(context.Background(), AcceptInviteInput{User: me(), Token: "token"})
 	require.Error(t, err)
-	require.Empty(t, recorder.events)
 }
 
 func TestCreateGroupRecordsInviteCreated(t *testing.T) {
 	t.Parallel()
 
-	recorder := &fakeAnalyticsRecorder{}
+	recorder := newAnalyticsRecorderMock(t)
 	service, groupRepo := newAnalyticsTestService(t, recorder)
 	groupRepo.EXPECT().CreateGroup(mock.Anything, mock.Anything, false).Return(domaingroup.Group{ID: groupID, Kind: domaingroup.KindTrip}, nil)
+	recorder.RecorderMock.EXPECT().GroupCreated(mock.Anything, meID.String(), domainanalytics.GroupCreatedProperties{Kind: "trip"}).Once()
+	recorder.expectRecordEvent(meID.String(), domainanalytics.EventInviteCreated)
 
-	_, err := service.CreateGroup(ctx, CreateGroupInput{User: me(), Name: "Lisbon trip", Kind: "trip", DefaultCurrency: "EUR"})
+	_, err := service.CreateGroup(context.Background(), CreateGroupInput{User: me(), Name: "Lisbon trip", Kind: "trip", DefaultCurrency: "EUR"})
 	require.NoError(t, err)
-	require.Equal(t, []analyticsEventCall{{distinctID: meID.String(), event: domainanalytics.EventInviteCreated}}, recorder.events)
 }
 
 func TestAcceptInviteForExistingMemberRecordsNothing(t *testing.T) {
 	t.Parallel()
 
-	recorder := &fakeAnalyticsRecorder{}
+	recorder := newAnalyticsRecorderMock(t)
 	service, groupRepo := newAnalyticsTestService(t, recorder)
 	groupRepo.EXPECT().GetGroupByInviteToken(mock.Anything, "token").Return(groupWithMembers(friend()), nil)
 	groupRepo.EXPECT().Join(mock.Anything, mock.Anything).Return(groupWithMembers(friend(), me()), false, nil)
 
-	_, err := service.AcceptInvite(ctx, AcceptInviteInput{User: me(), Token: "token"})
+	_, err := service.AcceptInvite(context.Background(), AcceptInviteInput{User: me(), Token: "token"})
 	require.NoError(t, err)
-	require.Empty(t, recorder.events)
 }

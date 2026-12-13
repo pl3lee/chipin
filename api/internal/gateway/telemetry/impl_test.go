@@ -7,33 +7,21 @@ import (
 
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	telemetrygateway "github.com/pl3lee/chipin/api/internal/gateway/telemetry"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
-type fakeRecorder struct {
-	events     []string
-	exceptions []domainanalytics.ServerError
-	closed     bool
+type downstreamRecorderMock struct {
+	*domainanalytics.RecorderMock
+	*domainanalytics.ExtendedRecorderMock
 }
 
-func (r *fakeRecorder) SignedUp(_ context.Context, distinctID string, _ domainanalytics.SignedUpProperties) {
-	r.events = append(r.events, "signed_up:"+distinctID)
-}
-func (r *fakeRecorder) GroupCreated(context.Context, string, domainanalytics.GroupCreatedProperties) {
-	r.events = append(r.events, "group_created")
-}
-func (r *fakeRecorder) ExpenseAdded(context.Context, string, domainanalytics.ExpenseAddedProperties) {
-	r.events = append(r.events, "expense_added")
-}
-func (r *fakeRecorder) SettleUpRecorded(context.Context, string) {
-	r.events = append(r.events, "settle_up_recorded")
-}
-func (r *fakeRecorder) CaptureException(_ context.Context, exception domainanalytics.ServerError) {
-	r.exceptions = append(r.exceptions, exception)
-}
-func (r *fakeRecorder) Close(context.Context) error { r.closed = true; return nil }
-func (r *fakeRecorder) RecordEvent(_ context.Context, distinctID string, event domainanalytics.Event, platform string, _ domainanalytics.EventProperties) {
-	r.events = append(r.events, "record:"+string(event)+":"+distinctID+":"+platform)
+func newDownstreamRecorderMock(t *testing.T) *downstreamRecorderMock {
+	t.Helper()
+	return &downstreamRecorderMock{
+		RecorderMock:         domainanalytics.NewRecorderMock(t),
+		ExtendedRecorderMock: domainanalytics.NewExtendedRecorderMock(t),
+	}
 }
 
 type capturedSignal struct {
@@ -60,22 +48,27 @@ func TestPosthogRoutingRespectsIndependentGates(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name       string
-		events     bool
-		errors     bool
-		wantEvents int
-		wantErrors int
+		name   string
+		events bool
+		errors bool
 	}{
-		{name: "both on", events: true, errors: true, wantEvents: 1, wantErrors: 1},
-		{name: "events off", events: false, errors: true, wantErrors: 1},
-		{name: "errors off", events: true, errors: false, wantEvents: 1},
+		{name: "both on", events: true, errors: true},
+		{name: "events off", events: false, errors: true},
+		{name: "errors off", events: true, errors: false},
 		{name: "both off"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			downstream := &fakeRecorder{}
+			downstream := newDownstreamRecorderMock(t)
+			if tt.events {
+				downstream.ExtendedRecorderMock.EXPECT().RecordEvent(mock.Anything, "person-1", domainanalytics.EventSignedUp, "", domainanalytics.EventProperties{Provider: "google"}).Once()
+				downstream.ExtendedRecorderMock.EXPECT().RecordEvent(mock.Anything, "person-1", domainanalytics.EventSignInCompleted, "web", domainanalytics.EventProperties{}).Once()
+			}
+			if tt.errors {
+				downstream.RecorderMock.EXPECT().CaptureException(mock.Anything, domainanalytics.ServerError{Kind: domainanalytics.ServerErrorKindInternal, Message: rawMessage}).Once()
+			}
 			recorder := telemetrygateway.New(telemetrygateway.Config{
 				Provider: "posthog",
 				Events:   tt.events,
@@ -86,13 +79,6 @@ func TestPosthogRoutingRespectsIndependentGates(t *testing.T) {
 			recorder.SignedUp(context.Background(), "person-1", domainanalytics.SignedUpProperties{Provider: "google"})
 			domainanalytics.Record(context.Background(), recorder, "person-1", domainanalytics.EventSignInCompleted, "web")
 			recorder.CaptureException(context.Background(), domainanalytics.ServerError{Kind: domainanalytics.ServerErrorKindInternal, Message: rawMessage})
-
-			if tt.wantEvents == 1 {
-				require.Len(t, downstream.events, 2)
-			} else {
-				require.Empty(t, downstream.events)
-			}
-			require.Len(t, downstream.exceptions, tt.wantErrors)
 		})
 	}
 }
@@ -170,11 +156,11 @@ func TestOffProviderDropsEverythingAndCloses(t *testing.T) {
 func TestPosthogProviderCloseDelegatesDownstream(t *testing.T) {
 	t.Parallel()
 
-	downstream := &fakeRecorder{}
+	downstream := newDownstreamRecorderMock(t)
+	downstream.RecorderMock.EXPECT().Close(mock.Anything).Return(nil).Once()
 	recorder := telemetrygateway.New(telemetrygateway.Config{Provider: "posthog", Events: true, Errors: true, PostHog: downstream})
 
 	require.NoError(t, recorder.Close(context.Background()))
-	require.True(t, downstream.closed)
 }
 
 func TestReportClientErrorSignalsOnlyForOTLPWithErrorsOn(t *testing.T) {
@@ -205,26 +191,27 @@ func TestReportClientErrorDropsForPostHogOffAndErrorsOff(t *testing.T) {
 	t.Parallel()
 
 	for _, tt := range []struct {
-		name string
-		cfg  telemetrygateway.Config
+		name     string
+		provider string
+		errors   bool
+		testDown bool
 	}{
-		{name: "posthog", cfg: telemetrygateway.Config{Provider: "posthog", Errors: true, PostHog: &fakeRecorder{}}},
-		{name: "off", cfg: telemetrygateway.Config{Provider: "off", Errors: true}},
-		{name: "otlp errors off", cfg: telemetrygateway.Config{Provider: "otlp", Errors: false}},
+		{name: "posthog", provider: "posthog", errors: true, testDown: true},
+		{name: "off", provider: "off", errors: true},
+		{name: "otlp errors off", provider: "otlp", errors: false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			sink := &signalSink{}
-			tt.cfg.Signal = sink.signal
-			recorder := telemetrygateway.New(tt.cfg)
+			cfg := telemetrygateway.Config{Provider: tt.provider, Errors: tt.errors, Signal: sink.signal}
+			if tt.testDown {
+				cfg.PostHog = newDownstreamRecorderMock(t)
+			}
+			recorder := telemetrygateway.New(cfg)
 			clientErrors, ok := recorder.(domainanalytics.ClientErrorRecorder)
 			require.True(t, ok)
 			clientErrors.ReportClientError(context.Background(), domainanalytics.ClientError{DistinctID: "person-8", Platform: "web"})
 			require.Empty(t, sink.signals)
-			if downstream, isFake := tt.cfg.PostHog.(*fakeRecorder); isFake {
-				require.Empty(t, downstream.events)
-				require.Empty(t, downstream.exceptions)
-			}
 		})
 	}
 }

@@ -19,6 +19,7 @@ import (
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"github.com/pl3lee/chipin/api/internal/errlog"
 	"github.com/pl3lee/chipin/api/internal/observability"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -132,7 +133,8 @@ func TestInternalErrorDoesNotLogOrReportRawCause(t *testing.T) {
 	previousDefault := slog.Default()
 	slog.SetDefault(slog.New(handler))
 	t.Cleanup(func() { slog.SetDefault(previousDefault) })
-	recorder := &fakeRecorder{}
+	recorder := domainanalytics.NewRecorderMock(t)
+	recorder.EXPECT().CaptureException(mock.Anything, domainanalytics.ServerError{Kind: domainanalytics.ServerErrorKindInternal, Message: "internal_error"}).Once()
 	ctx := errlog.WithAnalytics(observability.WithRequestID(context.Background(), "0195df03-b401-7000-8000-000000000001"), recorder)
 	err := InternalError(ctx, errors.New("dial postgres://user:hunter2-secret@db/expenses?token=x"))
 	require.Equal(t, "internal_error", string(err.(*ErrorModel).Key))
@@ -146,8 +148,6 @@ func TestInternalErrorDoesNotLogOrReportRawCause(t *testing.T) {
 			"request_id":  "0195df03-b401-7000-8000-000000000001",
 		},
 	}, records[0]))
-	require.Len(t, recorder.exceptions, 1)
-	require.Equal(t, domainanalytics.ServerError{Kind: domainanalytics.ServerErrorKindInternal, Message: "internal_error"}, recorder.exceptions[0])
 }
 
 func TestLogPanicDoesNotLogOrReportRawMessage(t *testing.T) {
@@ -155,7 +155,8 @@ func TestLogPanicDoesNotLogOrReportRawMessage(t *testing.T) {
 	previousDefault := slog.Default()
 	slog.SetDefault(slog.New(handler))
 	t.Cleanup(func() { slog.SetDefault(previousDefault) })
-	recorder := &fakeRecorder{}
+	recorder := domainanalytics.NewRecorderMock(t)
+	recorder.EXPECT().CaptureException(mock.Anything, domainanalytics.ServerError{Kind: domainanalytics.ServerErrorKindPanic, Message: "panic"}).Once()
 	ctx := errlog.WithAnalytics(context.Background(), recorder)
 	LogPanic(ctx, "boom hunter2-secret from postgres://user:hunter2-secret@db")
 	records := handler.Records()
@@ -174,24 +175,9 @@ func TestLogPanicDoesNotLogOrReportRawMessage(t *testing.T) {
 		require.Len(t, fields, 2, line)
 		require.NotContains(t, fields[1], "/")
 	}
-	require.Len(t, recorder.exceptions, 1)
-	require.Equal(t, domainanalytics.ServerError{Kind: domainanalytics.ServerErrorKindPanic, Message: "panic"}, recorder.exceptions[0])
 }
 
 func loggedRecordMessage(record capturedRecord) string { return record.Message }
-
-type fakeRecorder struct{ exceptions []domainanalytics.ServerError }
-
-func (f *fakeRecorder) SignedUp(context.Context, string, domainanalytics.SignedUpProperties) {}
-func (f *fakeRecorder) GroupCreated(context.Context, string, domainanalytics.GroupCreatedProperties) {
-}
-func (f *fakeRecorder) ExpenseAdded(context.Context, string, domainanalytics.ExpenseAddedProperties) {
-}
-func (f *fakeRecorder) SettleUpRecorded(context.Context, string) {}
-func (f *fakeRecorder) CaptureException(_ context.Context, exception domainanalytics.ServerError) {
-	f.exceptions = append(f.exceptions, exception)
-}
-func (f *fakeRecorder) Close(context.Context) error { return nil }
 
 type capturedRecord struct {
 	Level   slog.Level
