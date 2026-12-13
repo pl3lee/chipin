@@ -91,7 +91,8 @@ Mobile conventions, applied on every screen:
   delete. A confirmation that must survive leaving the screen (a conversion, for one) uses the
   toast instead: one message and up to two actions, shown above the bottom safe area for five
   seconds and announced to screen readers. The toast is one shared component (a provider in
-  the root layout and a `useToast()` hook showing `{ message, actions }`), not a per-screen
+  the root layout and a `useToast()` hook showing `{ message, actions }`, plus the amount
+  that ends the message when it has one, which it sets in the money face), not a per-screen
   shape. It shows over the app's screens, so a screen shows it after its modal closes.
   Saving an expense uses it too: after **Save** the editor closes and a toast says
   "Added Taxi home · $40.00" (or "Saved …" for an edit) with **Undo** and **View** for
@@ -348,7 +349,11 @@ common case and nothing else until asked.
 8. **Errors.** A server error clears as soon as the draft changes. Each error shows at its
    field — a red border on the field and the message under it with an error icon — and a
    general error with no field shows at the top of the form, not the bottom. Submitting with
-   an error scrolls to and focuses the first one. A total mismatch names its cause and size:
+   an error opens that error's panel or section, scrolls to it and focuses it; the category
+   and the repeat choice mark and hold their own errors, never the description or the date. A
+   failure that lands after the draft has changed shows a notice at the top instead — "Couldn't
+   save the previous changes. Review your draft and try again." — and leaves the viewport where
+   it is; editing or saving again clears it. A total mismatch names its cause and size:
    "Amounts add up to $65.00, $5.00 over" or "$5.00 short".
 
 ### Settle up (dialog)

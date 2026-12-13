@@ -77,11 +77,13 @@ export const toEditorCategories = (
 
 export function CategoryPicker({
   categories,
+  invalid = false,
   onChange,
   picked,
   value,
 }: {
   categories: readonly EditorCategory[]
+  invalid?: boolean
   onChange: (categoryId: string | null) => void
   picked: boolean
   value: string
@@ -129,7 +131,7 @@ export function CategoryPicker({
         style={({ pressed }) => ({
           alignItems: "center",
           backgroundColor: colors.card,
-          borderColor: colors.border,
+          borderColor: invalid ? colors.owe : colors.border,
           borderRadius: 10,
           borderWidth: 1,
           height: CATEGORY_TILE_SIZE,

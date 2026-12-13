@@ -25,6 +25,8 @@ export type ToastAction = {
 
 export type ToastOptions = {
   actions?: readonly ToastAction[]
+  /** The money that ends the message, shown in the money face. */
+  amount?: string
   message: string
 }
 
@@ -69,7 +71,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = nextId.current
     nextId.current += 1
     setVisible({ ...options, id })
-    AccessibilityInfo.announceForAccessibility(options.message)
+    AccessibilityInfo.announceForAccessibility(
+      options.amount === undefined
+        ? options.message
+        : options.message + options.amount
+    )
     timer.current = setTimeout(() => {
       timer.current = null
       setVisible((current) => (current?.id === id ? null : current))
@@ -125,6 +131,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 variant="small"
               >
                 {visible.message}
+                {visible.amount ? (
+                  <AppText tone="inverse" variant="money">
+                    {visible.amount}
+                  </AppText>
+                ) : null}
               </AppText>
               {(visible.actions ?? []).map((action) => (
                 <Pressable

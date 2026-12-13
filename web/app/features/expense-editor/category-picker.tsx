@@ -34,6 +34,7 @@ export const fallbackCategories: readonly EditorCategory[] = expenseCategories(
 
 export type CategoryPickerProps = {
   categories: readonly EditorCategory[]
+  categoriesInvalid?: boolean
   onChange: (categoryId: string | null) => void
   picked: boolean
   value: string
@@ -41,6 +42,7 @@ export type CategoryPickerProps = {
 
 export function CategoryPicker({
   categories,
+  categoriesInvalid = false,
   onChange,
   picked,
   value,
@@ -81,7 +83,8 @@ export function CategoryPicker({
             aria-label={`Category: ${selected?.label ?? "General"}`}
             className={cn(
               "size-11 shrink-0 rounded-[10px] border-border p-0",
-              !picked && "border-dashed"
+              !picked && "border-dashed",
+              categoriesInvalid && "border-destructive"
             )}
             title={
               picked

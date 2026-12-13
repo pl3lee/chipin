@@ -6,7 +6,6 @@ import {
   canPreview,
   type EditorErrorAnchor,
   type ExpenseEditorState,
-  editorErrorAnchor,
   expenseEditorReducer,
   type FieldError,
   initialState,
@@ -18,7 +17,7 @@ import {
   REPEAT_OPTIONS,
   type RepeatOption,
   type SavedExpenseNotice,
-  savedExpenseMessage,
+  savedExpenseText,
 } from "@chipin/core/expense-editor"
 import type {
   Expense,
@@ -72,11 +71,7 @@ import { ReceiptField } from "./receipt-field"
 import { SentenceSummary } from "./sentence-summary"
 import { SplitPanel } from "./split-panel"
 import { useEditorDirectory } from "./use-editor-data"
-import {
-  runExpenseUndo,
-  type SaveMode,
-  useExpenseSave,
-} from "./use-expense-save"
+import { runExpenseUndo, useExpenseSave } from "./use-expense-save"
 import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
 
@@ -102,10 +97,11 @@ const newCategoryList = (
 
 const ERROR_REGION_IDS: Record<EditorErrorAnchor, string> = {
   amount: "expense-amount",
+  category: "expense-category",
   date: "expense-date",
   description: "expense-description",
-  general: "expense-form-top",
   payer: "expense-payer-error",
+  repeat: "expense-repeat",
   split: "expense-split-error",
   with: "expense-with",
 }
@@ -291,7 +287,8 @@ function ExpenseEditorForm({
   seedPeople,
 }: ExpenseEditorFormProps) {
   const queryClient = useQueryClient()
-  const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
+  const [seed] = useState(() => ({ previousExpense, state: initialState }))
+  const [state, dispatch] = useReducer(expenseEditorReducer, seed.state)
   const [withQuery, setWithQuery] = useState("")
   const debouncedQuery = useDebouncedValue(withQuery, 180)
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
@@ -504,7 +501,7 @@ function ExpenseEditorForm({
     }
   }
 
-  const { save, saveError, saving } = useExpenseSave({
+  const { save, saveError, saving, staleNotice } = useExpenseSave({
     dispatch,
     meId: me.id,
     onAddAnother: (notice) => {
@@ -515,43 +512,61 @@ function ExpenseEditorForm({
       requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
     },
     onClose,
-    previousExpense,
+    previousExpense: seed.previousExpense,
     state,
     members: activeGroup ? liveMembers(activeGroup.members) : undefined,
   })
 
-  const focusFirstError = (error: FieldError) => {
-    const anchor = editorErrorAnchor(error.field)
-    if (anchor === "general") {
+  const revealedRef = useRef<FieldError | null>(null)
+
+  // The error's owner is opened first when it is collapsed, so the reveal runs
+  // against the render that holds the message. It is spent for this error, and
+  // a draft change clears the error, which cancels a reveal that has not run.
+  useEffect(() => {
+    if (saveError === null) {
+      revealedRef.current = null
+      return
+    }
+    if (revealedRef.current === saveError) {
+      return
+    }
+    if (saveError.field === "general") {
+      revealedRef.current = saveError
       scrollRef.current?.scrollTo({ top: 0 })
+      return
+    }
+    const anchor = saveError.field
+    if (anchor === "repeat" && !moreOpen) {
+      setMoreOpen(true)
       return
     }
     const panel =
       anchor === "payer" ? "paid" : anchor === "split" ? "split" : null
     if (panel !== null && state.activePanel !== panel) {
       dispatch({ type: "setPanel", panel })
-      requestAnimationFrame(() => focusErrorTarget(anchor))
       return
     }
-    focusErrorTarget(anchor)
-  }
-
-  const handleSave = async (mode: SaveMode) => {
-    const error = await save(mode)
-    if (error) {
-      focusFirstError(error)
-    }
-  }
+    revealedRef.current = saveError
+    const frame = requestAnimationFrame(() => focusErrorTarget(anchor))
+    return () => cancelAnimationFrame(frame)
+  }, [saveError, state.activePanel, moreOpen])
 
   const errorFor = (field: FieldError["field"]) =>
     saveError?.field === field ? saveError.message : null
 
   const itemizedTotal = itemTotalMinor(state)
+  const savedNoticeText = savedNotice
+    ? savedExpenseText(
+        "saved",
+        savedNotice.description,
+        savedNotice.amountMinor,
+        savedNotice.currency
+      )
+    : null
 
   return (
     <div
       className="flex min-h-0 flex-1 flex-col"
-      id="expense-form-top"
       onPaste={(event) => {
         const file = [...event.clipboardData.files].find((candidate) =>
           candidate.type.startsWith("image/")
@@ -570,13 +585,11 @@ function ExpenseEditorForm({
         {savedNotice ? (
           <div className="flex items-center gap-2 rounded-[10px] border border-primary/30 bg-accent px-3 py-2.5 text-sm">
             <Check className="size-4 shrink-0 text-primary" />
-            <span className="min-w-0 flex-1 truncate font-medium">
-              {savedExpenseMessage(
-                "saved",
-                savedNotice.description,
-                savedNotice.amountMinor,
-                savedNotice.currency
-              )}
+            <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
+              {savedNoticeText?.lead}
+              <span className="font-mono tabular-nums">
+                {savedNoticeText?.amount}
+              </span>
             </span>
             <Button
               onClick={() => void undoSavedNotice()}
@@ -593,6 +606,15 @@ function ExpenseEditorForm({
           <p className="flex items-start gap-2 rounded-[10px] border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-destructive text-sm">
             <CircleAlert className="mt-0.5 size-4 shrink-0" />
             {saveError.message}
+          </p>
+        ) : null}
+        {staleNotice ? (
+          <p
+            className="flex items-start gap-2 rounded-[10px] border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-destructive text-sm"
+            role="status"
+          >
+            <CircleAlert className="mt-0.5 size-4 shrink-0" />
+            {staleNotice}
           </p>
         ) : null}
         <div id="expense-with">
@@ -640,22 +662,24 @@ function ExpenseEditorForm({
 
         <div className="space-y-1.5" id="expense-description">
           <div className="flex items-center gap-2">
-            <CategoryPicker
-              categories={categories}
-              onChange={(categoryId) =>
-                dispatch({ type: "setCategory", categoryId })
-              }
-              picked={state.categoryId !== null}
-              value={effectiveCategory}
-            />
+            <div id="expense-category">
+              <CategoryPicker
+                categories={categories}
+                categoriesInvalid={errorFor("category") !== null}
+                onChange={(categoryId) =>
+                  dispatch({ type: "setCategory", categoryId })
+                }
+                picked={state.categoryId !== null}
+                value={effectiveCategory}
+              />
+            </div>
             <Input
               aria-label="Description"
               id="expense-description-input"
               autoFocus
               className={cn(
                 "h-11 flex-1 text-base",
-                (errorFor("description") || errorFor("category")) &&
-                  "border-destructive"
+                errorFor("description") && "border-destructive"
               )}
               onChange={(event) =>
                 dispatch({ type: "setDescription", value: event.target.value })
@@ -664,16 +688,16 @@ function ExpenseEditorForm({
               value={state.description}
             />
           </div>
-          {errorFor("description") ? (
-            <p className="flex items-center gap-1.5 text-destructive text-xs">
-              <CircleAlert className="size-3.5 shrink-0" />
-              {errorFor("description")}
-            </p>
-          ) : null}
           {errorFor("category") ? (
             <p className="flex items-center gap-1.5 text-destructive text-xs">
               <CircleAlert className="size-3.5 shrink-0" />
               {errorFor("category")}
+            </p>
+          ) : null}
+          {errorFor("description") ? (
+            <p className="flex items-center gap-1.5 text-destructive text-xs">
+              <CircleAlert className="size-3.5 shrink-0" />
+              {errorFor("description")}
             </p>
           ) : null}
         </div>
@@ -692,7 +716,7 @@ function ExpenseEditorForm({
           rateHint={rateHint}
         />
 
-        <div className="space-y-2" id="expense-payer-split">
+        <div className="space-y-2">
           <SentenceSummary
             activePanel={
               state.activePanel === "paid" || state.activePanel === "split"
@@ -806,25 +830,36 @@ function ExpenseEditorForm({
               placeholder="Notes (optional)"
               value={state.notes}
             />
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Repeats</span>
-              <select
-                className="h-9 rounded-md border border-input bg-card px-2 text-sm"
-                onChange={(event) =>
-                  dispatch({
-                    type: "setRepeat",
-                    repeat: event.target.value as RepeatOption,
-                  })
-                }
-                value={state.repeat}
-              >
-                {REPEAT_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {REPEAT_LABELS[option]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="space-y-1.5" id="expense-repeat">
+              <label className="flex items-center gap-2 text-sm">
+                <span className="text-muted-foreground">Repeats</span>
+                <select
+                  className={cn(
+                    "h-9 rounded-md border border-input bg-card px-2 text-sm",
+                    errorFor("repeat") && "border-destructive"
+                  )}
+                  onChange={(event) =>
+                    dispatch({
+                      type: "setRepeat",
+                      repeat: event.target.value as RepeatOption,
+                    })
+                  }
+                  value={state.repeat}
+                >
+                  {REPEAT_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {REPEAT_LABELS[option]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {errorFor("repeat") ? (
+                <p className="flex items-center gap-1.5 text-destructive text-xs">
+                  <CircleAlert className="size-3.5 shrink-0" />
+                  {errorFor("repeat")}
+                </p>
+              ) : null}
+            </div>
             <ReceiptField
               file={state.receipt}
               onFile={acceptFile}
@@ -839,7 +874,7 @@ function ExpenseEditorForm({
 
       <EditorFooter
         editing={state.expenseId !== null}
-        onSave={(mode) => void handleSave(mode)}
+        onSave={(mode) => void save(mode)}
         saving={saving}
       />
     </div>

@@ -4,10 +4,10 @@ import {
   type ExpenseEditorState,
   type FieldError,
   nextExpenseState,
-  receiptVersionForUndo,
   type SavedExpenseNotice,
   type SavedExpenseUndo,
-  savedExpenseMessage,
+  STALE_SAVE_MESSAGE,
+  savedExpenseText,
   savedExpenseUndo,
   UNDO_CONFLICT_MESSAGE,
   validateExpenseEditor,
@@ -21,7 +21,6 @@ import { toast } from "sonner"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   deleteV1ExpensesByExpenseId,
-  getV1ExpensesByExpenseId,
   putV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdReceipt,
   usePostV1Expenses,
@@ -48,17 +47,10 @@ export type UseExpenseSaveOptions = {
 }
 
 export type UseExpenseSaveResult = {
-  save: (mode: SaveMode) => Promise<FieldError | null>
+  save: (mode: SaveMode) => Promise<void>
   saveError: FieldError | null
   saving: boolean
-}
-
-const readBack = async (expenseId: string): Promise<Expense | null> => {
-  try {
-    return successData((await getV1ExpensesByExpenseId(expenseId)).data)
-  } catch {
-    return null
-  }
+  staleNotice: string | null
 }
 
 export const runExpenseUndo = async (
@@ -108,22 +100,29 @@ export function useExpenseSave({
   const savingRef = useRef(false)
   const stateRef = useRef(state)
   stateRef.current = state
+  const [staleFailure, setStaleFailure] = useState<number | null>(null)
+  const staleNotice =
+    staleFailure !== null && staleFailure === state.draftRevision
+      ? STALE_SAVE_MESSAGE
+      : null
 
-  const save = async (mode: SaveMode): Promise<FieldError | null> => {
+  const save = async (mode: SaveMode): Promise<void> => {
     if (savingRef.current) {
-      return null
+      return
     }
     const revision = state.draftRevision
-    const fail = (error: FieldError): FieldError | null => {
+    setStaleFailure(null)
+    const fail = (error: FieldError) => {
       if (stateRef.current.draftRevision !== revision) {
-        return null
+        setStaleFailure(stateRef.current.draftRevision)
+        return
       }
       dispatch({ type: "setSubmitError", error })
-      return error
     }
     const localError = validateExpenseEditor(state)
     if (localError) {
-      return fail(localError)
+      fail(localError)
+      return
     }
 
     savingRef.current = true
@@ -141,35 +140,24 @@ export function useExpenseSave({
       if (!saved) {
         throw new Error("ChipIn couldn't save that expense.")
       }
-      let savedForUndo = saved
-
       if (state.receipt) {
         try {
-          const receiptResponse = await uploadReceipt.mutateAsync({
+          await uploadReceipt.mutateAsync({
             data: { file: state.receipt },
             expenseId: saved.id,
           })
-          savedForUndo = receiptVersionForUndo(
-            saved,
-            successData(receiptResponse.data)
-          )
         } catch (error) {
           toast.error(
             `Expense saved, but the receipt didn't upload: ${errorMessage(error)}`
           )
         }
       } else if (state.removeReceipt && state.expenseId) {
-        let removed = true
         try {
           await deleteReceipt.mutateAsync({ expenseId: saved.id })
         } catch (error) {
-          removed = false
           toast.error(
             `Expense saved, but the receipt wasn't removed: ${errorMessage(error)}`
           )
-        }
-        if (removed) {
-          savedForUndo = receiptVersionForUndo(saved, await readBack(saved.id))
         }
       }
 
@@ -181,16 +169,13 @@ export function useExpenseSave({
         expenseId: saved.id,
         kind: editing ? "saved" : "added",
       }
-      const message = savedExpenseMessage(
+      const text = savedExpenseText(
         notice.kind,
         saved.description,
         saved.total_minor,
         saved.currency
       )
-      const undoPlan = savedExpenseUndo(
-        editing ? previousExpense : null,
-        savedForUndo
-      )
+      const undoPlan = savedExpenseUndo(editing ? previousExpense : null, saved)
       const view = () => {
         const params = new URLSearchParams(location.search)
         params.set("expense", saved.id)
@@ -212,19 +197,18 @@ export function useExpenseSave({
         })
         onClose()
         showExpenseSaveToast({
-          message,
           onUndo: () => void runExpenseUndo(queryClient, saved.id, undoPlan),
           onView: view,
+          text,
         })
       }
-      return null
     } catch (error) {
-      return fail(errorField(error))
+      fail(errorField(error))
     } finally {
       savingRef.current = false
       setSaving(false)
     }
   }
 
-  return { save, saveError: state.submitError, saving }
+  return { save, saveError: state.submitError, saving, staleNotice }
 }

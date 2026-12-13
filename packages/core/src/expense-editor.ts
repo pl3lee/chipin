@@ -1115,6 +1115,7 @@ export type EditorField =
   | "description"
   | "general"
   | "payer"
+  | "repeat"
   | "split"
   | "with"
 
@@ -1219,16 +1220,28 @@ export const splitMismatchError = (
 
 export type SavedExpenseKind = "added" | "saved"
 
-export const savedExpenseMessage = (
+export type SavedExpenseText = {
+  /** The money, rendered in the money face. */
+  amount: string
+  /** The sentence before the amount, ending in its separator. */
+  lead: string
+}
+
+export const savedExpenseText = (
   kind: SavedExpenseKind,
   description: string,
   totalMinor: number,
   currency: string
-): string =>
-  `${kind === "added" ? "Added" : "Saved"} ${description.trim() || "expense"} · ${formatMoney(totalMinor, currency)}`
+): SavedExpenseText => ({
+  amount: formatMoney(totalMinor, currency),
+  lead: `${kind === "added" ? "Added" : "Saved"} ${description.trim() || "expense"} · `,
+})
 
 export const UNDO_CONFLICT_MESSAGE =
   "Couldn't undo: this expense changed after you saved it."
+
+export const STALE_SAVE_MESSAGE =
+  "Couldn't save the previous changes. Review your draft and try again."
 
 export const editorFieldForMessage = (message: string): EditorField => {
   const lower = message.toLowerCase()
@@ -1237,6 +1250,7 @@ export const editorFieldForMessage = (message: string): EditorField => {
   }
   if (
     lower.includes("split") ||
+    lower.includes("exact") ||
     lower.includes("percent") ||
     lower.includes("share") ||
     lower.includes("adjust") ||
@@ -1252,7 +1266,17 @@ export const editorFieldForMessage = (message: string): EditorField => {
   if (lower.includes("categor")) {
     return "category"
   }
-  if (lower.includes("date") || lower.includes("repeat")) {
+  if (
+    lower.includes("member") ||
+    lower.includes("person") ||
+    lower.includes("people")
+  ) {
+    return "with"
+  }
+  if (lower.includes("repeat")) {
+    return "repeat"
+  }
+  if (lower.includes("date")) {
     return "date"
   }
   if (
@@ -1273,60 +1297,17 @@ export type SavedExpenseNotice = {
   kind: SavedExpenseKind
 }
 
-export type EditorErrorAnchor =
-  | "amount"
-  | "date"
-  | "description"
-  | "general"
-  | "payer"
-  | "split"
-  | "with"
-
-export const editorErrorAnchor = (field: EditorField): EditorErrorAnchor =>
-  field === "category" ? "description" : field
+export type EditorErrorAnchor = Exclude<EditorField, "general">
 
 export type SavedExpenseUndo =
   | { kind: "delete" }
   | { expectedUpdatedAt: string; input: Input; kind: "restore" }
-
-const sortedValue = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.map(sortedValue)
-  }
-  if (value === null || typeof value !== "object") {
-    return value
-  }
-  return Object.fromEntries(
-    Object.entries(value)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, entry]) => [key, sortedValue(entry)])
-  )
-}
 
 /** The PUT payload an edit of this expense sends, claims flag included. */
 export const editableExpenseInput = (expense: Expense): Input => {
   const input = buildExpenseInput(stateFromExpense(expense, { mode: "edit" }))
   input.let_people_claim_items = expense.let_people_claim_items ?? false
   return input
-}
-
-/**
- * The version read back after a receipt change stands in for the saved one in
- * Undo only while it still carries the edit just written; a concurrent edit
- * leaves the saved version in place, so the locked-row check refuses Undo
- * instead of reverting someone else's change.
- */
-export const receiptVersionForUndo = (
-  saved: Expense,
-  readBack: Expense | null
-): Expense => {
-  if (readBack === null || readBack.id !== saved.id) {
-    return saved
-  }
-  const unchanged =
-    JSON.stringify(sortedValue(editableExpenseInput(saved))) ===
-    JSON.stringify(sortedValue(editableExpenseInput(readBack)))
-  return unchanged ? readBack : saved
 }
 
 export const savedExpenseUndo = (

@@ -4,6 +4,7 @@ import {
   canPreview,
   createEditorState,
   type ExpenseEditorState,
+  editorFieldForMessage,
   editorTotalMinor,
   expenseEditorReducer,
   groupDefaultSplit,
@@ -16,9 +17,8 @@ import {
   offsetDateISO,
   payerNames,
   payerRemainingMinor,
-  receiptVersionForUndo,
   remainingToAssign,
-  savedExpenseMessage,
+  savedExpenseText,
   savedExpenseUndo,
   splitValuePlaceholder,
   stateFromExpense,
@@ -857,14 +857,52 @@ describe("nextExpenseState", () => {
   })
 })
 
-describe("savedExpenseMessage", () => {
-  it("names an added expense with its amount", () => {
-    expect(savedExpenseMessage("added", "Taxi home", 4000, "USD")).toBe(
-      "Added Taxi home \u00b7 $40.00"
-    )
-    expect(savedExpenseMessage("saved", "Taxi home", 4000, "USD")).toBe(
-      "Saved Taxi home \u00b7 $40.00"
-    )
+describe("savedExpenseText", () => {
+  it("splits the sentence so the amount can be set in the money face", () => {
+    expect(savedExpenseText("added", "Taxi home", 4000, "USD")).toEqual({
+      amount: "$40.00",
+      lead: "Added Taxi home \u00b7 ",
+    })
+    expect(savedExpenseText("saved", "Taxi home", 4000, "USD")).toEqual({
+      amount: "$40.00",
+      lead: "Saved Taxi home \u00b7 ",
+    })
+  })
+})
+
+describe("editorFieldForMessage", () => {
+  it("puts an exact-split refusal on the split, not on the amount", () => {
+    expect(
+      editorFieldForMessage("exact amounts add up to 80.00, total is 84.20")
+    ).toBe("split")
+  })
+
+  it("puts a membership refusal on the people, not at the top", () => {
+    expect(
+      editorFieldForMessage("Ada is not a current member of this group")
+    ).toBe("with")
+  })
+
+  it("puts repeat refusals on the repeat choice, not on the date", () => {
+    expect(editorFieldForMessage('repeat: "daily"')).toBe("repeat")
+    expect(
+      editorFieldForMessage("a repeating expense cannot have unclaimed lines")
+    ).toBe("repeat")
+  })
+
+  it("puts a category refusal on the category, not on the description", () => {
+    expect(editorFieldForMessage("category: nope")).toBe("category")
+  })
+
+  it("keeps the payer, amount, description and date sentences where they were", () => {
+    expect(
+      editorFieldForMessage(
+        "Payers paid 90.00, 10.00 short of the 100.00 total."
+      )
+    ).toBe("payer")
+    expect(editorFieldForMessage("Enter an amount.")).toBe("amount")
+    expect(editorFieldForMessage("Add a description.")).toBe("description")
+    expect(editorFieldForMessage("date is before the group")).toBe("date")
   })
 })
 
@@ -960,101 +998,6 @@ describe("savedExpenseUndo", () => {
       },
       total_minor: 3000,
     })
-  })
-})
-
-describe("receiptVersionForUndo", () => {
-  const saved = expense({
-    receipt_url: null,
-    updated_at: "2026-11-20T12:00:00Z",
-  })
-  const withReceipt = expense({
-    receipt_url: "https://cdn.chipin.test/r-1.jpg",
-    updated_at: "2026-11-20T12:00:05Z",
-  })
-
-  it("keeps the saved version when the read-back expense is missing or another expense", () => {
-    expect(receiptVersionForUndo(saved, null)).toBe(saved)
-    expect(receiptVersionForUndo(saved, expense({ id: "e-other" }))).toBe(saved)
-  })
-
-  it("adopts the upload response and the refreshed version when the edit still matches", () => {
-    for (const readBack of [withReceipt, { ...withReceipt }]) {
-      const undo = savedExpenseUndo(
-        expense({ description: "Old lunch" }),
-        receiptVersionForUndo(saved, readBack)
-      )
-      expect(undo).toMatchObject({
-        expectedUpdatedAt: "2026-11-20T12:00:05Z",
-      })
-    }
-  })
-
-  it("keeps the saved version when the read-back expense carries a later edit", () => {
-    const total = 9000
-    const edited = expense({
-      my_effect_minor: total / 2,
-      receipt_url: "https://cdn.chipin.test/r-1.jpg",
-      shares: [
-        { owed_minor: total / 2, person: me, value: "" },
-        { owed_minor: total / 2, person: sam, value: "" },
-      ],
-      total_minor: total,
-      updated_at: "2026-11-20T12:00:05Z",
-    })
-
-    const undo = savedExpenseUndo(saved, receiptVersionForUndo(saved, edited))
-
-    expect(undo).toMatchObject({ expectedUpdatedAt: "2026-11-20T12:00:00Z" })
-  })
-
-  it("keeps the saved version when a payer, a claim or an item id changed", () => {
-    const itemized = expense({
-      extras_minor: 0,
-      items: [
-        { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
-      ],
-      let_people_claim_items: true,
-      shares: [],
-      split_method: "itemized",
-      total_minor: 2400,
-      updated_at: "2026-11-20T12:00:00Z",
-    })
-    const readBack = (overrides: Partial<Expense>) =>
-      receiptVersionForUndo(
-        itemized,
-        expense({
-          ...itemized,
-          receipt_url: "https://cdn.chipin.test/r-1.jpg",
-          updated_at: "2026-11-20T12:00:05Z",
-          ...overrides,
-        })
-      )
-
-    expect(
-      readBack({
-        items: [
-          {
-            amount_minor: 2400,
-            id: "i-1",
-            name: "Pasta",
-            person_ids: [sam.id],
-          },
-        ],
-      })
-    ).toBe(itemized)
-    expect(
-      readBack({
-        items: [
-          { amount_minor: 2400, id: "i-9", name: "Pasta", person_ids: [me.id] },
-        ],
-      })
-    ).toBe(itemized)
-    expect(readBack({ payers: [{ paid_minor: 2400, person: sam }] })).toBe(
-      itemized
-    )
-    expect(readBack({ let_people_claim_items: false })).toBe(itemized)
-    expect(readBack({})).not.toBe(itemized)
   })
 })
 
