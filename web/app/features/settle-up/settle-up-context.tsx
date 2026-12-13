@@ -49,7 +49,7 @@ export function SettleUpProvider({ children }: { children: ReactNode }) {
   const startedRef = useRef(false)
 
   const open = useCallback((options?: SettleUpOpenOptions) => {
-    if (!startedRef.current) {
+    if (!startedRef.current && options?.payment === undefined) {
       startedRef.current = true
       void reportProductEvent("settle_up_started")
     }
