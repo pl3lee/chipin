@@ -1,5 +1,10 @@
 import { CURRENCY_OPTIONS } from "./currencies"
-import { minorExponent, normalizeCurrency, roundHalfUp } from "./money"
+import {
+  formatMoney,
+  minorExponent,
+  normalizeCurrency,
+  roundHalfUp,
+} from "./money"
 
 export type RateConversionInput = {
   amountMinor: number
@@ -103,6 +108,12 @@ export const rateHintAmount = (input: RateConversionInput): number | null => {
   const converted = convertMinorUnits(input)
   return converted === null || converted <= 0 ? null : converted
 }
+
+export const rateHintSwitchLabel = (
+  convertedMinor: number,
+  targetCurrency: string
+): string =>
+  `Use ${formatMoney(convertedMinor, targetCurrency)} in ${targetCurrency}`
 
 export const leftOutCurrenciesNote = (
   codes: readonly string[] | null | undefined

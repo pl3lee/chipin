@@ -638,7 +638,17 @@ export const expenseEditorReducer = <R>(
       })
     }
     case "setSplitMethod": {
-      const next = { ...state, splitMethod: action.method }
+      const cleared =
+        action.method === state.splitMethod
+          ? state
+          : {
+              ...state,
+              participants: state.participants.map((participant) => ({
+                ...participant,
+                value: "",
+              })),
+            }
+      const next = { ...cleared, splitMethod: action.method }
       return markDirty({
         ...next,
         participants: prefillValues(next, action.method, action.weights),
@@ -975,19 +985,13 @@ export const nextExpenseState = <R>(
     meId: options.meId,
     personIds: state.peopleIds,
   })
-  const previousPayer = state.multiplePayers ? undefined : state.payers[0]
-  const carried = expenseEditorReducer(
-    previousPayer
-      ? { ...base, payers: [{ amount: "", personId: previousPayer.personId }] }
-      : base,
-    {
-      type: "setSplitMethod",
-      method: state.splitMethod,
-      weights: options.members
-        ? groupDefaultSplit(options.members).weights
-        : undefined,
-    }
-  )
+  const carried = expenseEditorReducer(base, {
+    type: "setSplitMethod",
+    method: state.splitMethod,
+    weights: options.members
+      ? groupDefaultSplit(options.members).weights
+      : undefined,
+  })
   return {
     ...carried,
     activePanel: null,
@@ -1130,9 +1134,11 @@ const payerError = (
   ) {
     return null
   }
+  const paid = paidMinor(state)
+  const difference = total - paid
   return {
     field: "payer",
-    message: `Payers paid ${formatMoney(paidMinor(state), state.currency)}, total is ${formatMoney(total, state.currency)}.`,
+    message: `Payers paid ${formatMoney(paid, state.currency)}, ${formatMoney(Math.abs(difference), state.currency)} ${difference < 0 ? "over" : "short"} of the ${formatMoney(total, state.currency)} total.`,
   }
 }
 
@@ -1140,6 +1146,71 @@ const itemizedEmptyError = (state: ExpenseEditorState): FieldError | null =>
   state.splitMethod === "itemized" && state.items.length === 0
     ? { field: "split", message: "Add at least one item." }
     : null
+
+export const splitMismatchError = (
+  state: ExpenseEditorState
+): FieldError | null => {
+  const total = editorTotalMinor(state)
+  if (total === null) {
+    return null
+  }
+  const included = participantValues(state)
+  if (state.splitMethod === "exact") {
+    const assigned = included.reduce(
+      (sum, participant) =>
+        sum + (parseMinor(participant.value, state.currency) ?? 0),
+      0
+    )
+    if (assigned === total) {
+      return null
+    }
+    return {
+      field: "split",
+      message: `Amounts add up to ${formatMoney(assigned, state.currency)}, ${formatMoney(Math.abs(total - assigned), state.currency)} ${assigned > total ? "over" : "short"}`,
+    }
+  }
+  if (state.splitMethod === "percent") {
+    const assigned = included.reduce(
+      (sum, participant) =>
+        sum + (parseDecimalScaled(participant.value, 4) ?? 0),
+      0
+    )
+    if (assigned === 1_000_000) {
+      return null
+    }
+    return {
+      field: "split",
+      message: `Percents add up to ${formatPercentBasis(assigned)}%, ${formatPercentBasis(Math.abs(1_000_000 - assigned))}% ${assigned > 1_000_000 ? "over" : "short"}`,
+    }
+  }
+  if (state.splitMethod === "adjustment") {
+    const assigned = included.reduce(
+      (sum, participant) =>
+        sum + (parseMinor(participant.value, state.currency) ?? 0),
+      0
+    )
+    if (assigned <= total) {
+      return null
+    }
+    return {
+      field: "split",
+      message: `Adjustments add up to ${formatMoney(assigned, state.currency)}, ${formatMoney(assigned - total, state.currency)} over the total`,
+    }
+  }
+  return null
+}
+
+export type SavedExpenseKind = "added" | "saved"
+
+export const savedExpenseMessage = (
+  kind: SavedExpenseKind,
+  description: string,
+  totalMinor: number,
+  currency: string
+): string =>
+  `${kind === "added" ? "Added" : "Saved"} ${description.trim() || "expense"} · ${formatMoney(totalMinor, currency)}`
+
+export const SAVED_EXPENSE_TOAST_MS = 5000
 
 /** The checks the editor can make without the server; the API still validates the split. */
 export const validateExpenseEditor = (
@@ -1152,6 +1223,7 @@ export const validateExpenseEditor = (
     peopleError(state) ??
     amountError(state, total) ??
     payerError(state, total) ??
+    splitMismatchError(state) ??
     itemizedEmptyError(state) ??
     (unclaimed === null ? null : { field: "split", message: unclaimed })
   )

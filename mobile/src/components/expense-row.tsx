@@ -1,3 +1,4 @@
+import type { ExpenseHighlightKind } from "@chipin/core/expense-highlight"
 import type { Expense } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useRouter } from "expo-router"
@@ -108,10 +109,12 @@ const paymentLine = (
 
 export function ExpenseRow({
   expense,
+  highlightKind = null,
   meId,
   showGroup = false,
 }: {
   expense: Expense
+  highlightKind?: ExpenseHighlightKind | null
   meId: string
   showGroup?: boolean
 }) {
@@ -149,7 +152,20 @@ export function ExpenseRow({
       }
       accessibilityRole="button"
       onPress={open}
-      style={({ pressed }) => ({ ...ROW_FRAME, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({
+        ...ROW_FRAME,
+        opacity: pressed ? 0.6 : 1,
+        ...(highlightKind !== null
+          ? {
+              backgroundColor: colors.accentSoft,
+              borderColor: colors.accent,
+              borderRadius: radii.control,
+              borderWidth: 1,
+              marginHorizontal: -8,
+              paddingHorizontal: 8,
+            }
+          : null),
+      })}
       testID="expense-row"
     >
       <CategoryIcon category={icon} size={ICON_SIZE} />
@@ -169,6 +185,21 @@ export function ExpenseRow({
           >
             {title}
           </AppText>
+          {highlightKind === "new" ? (
+            <View
+              style={{
+                backgroundColor: colors.accent,
+                borderRadius: radii.pill,
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+              }}
+              testID="new-pill"
+            >
+              <AppText tone="inverse" variant="caption">
+                New
+              </AppText>
+            </View>
+          ) : null}
           {claimPill ? (
             <View
               style={{

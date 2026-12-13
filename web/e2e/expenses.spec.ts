@@ -238,7 +238,7 @@ test.describe("expenses", () => {
     await expect(
       dialog.getByRole("button", { name: "Category: Taxi" })
     ).toBeVisible()
-    await saveExpense(page, "Expense added")
+    await saveExpense(page, "Added Uber ride home · $24.00")
 
     await expect(
       page
@@ -309,7 +309,7 @@ test.describe("expenses", () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByLabel("Description")).toHaveValue("E2E edit me")
     await dialog.getByRole("textbox", { name: /^Amount in/ }).fill("40")
-    await saveExpense(page, "Expense updated", "Edit expense")
+    await saveExpense(page, "Saved E2E edit me · $40.00", "Edit expense")
 
     await expect(
       page.getByRole("link", { name: /E2E edit me/ }).first()
@@ -326,7 +326,7 @@ test.describe("expenses", () => {
     await expect(dialog.getByLabel("Description")).toHaveValue(
       "Household supplies"
     )
-    await saveExpense(page, "Expense added", "Duplicate expense")
+    await saveExpense(page, "Added Household supplies", "Duplicate expense")
 
     await expect(
       page.getByRole("link", { name: /Household supplies/ })
@@ -380,7 +380,7 @@ test.describe("expenses", () => {
       amount: "50",
       description: "E2E direct cinema",
     })
-    await saveExpense(page, "Expense added")
+    await saveExpense(page, "Added E2E direct cinema · $50.00")
 
     await openApp(page, "/app/expenses")
     const directRow = page
@@ -412,7 +412,7 @@ test.describe("expenses", () => {
         amount: "11",
         description: "E2E mobile snack",
       })
-      await saveExpense(page, "Expense added")
+      await saveExpense(page, "Added E2E mobile snack · $11.00")
     } else {
       await addExpenseInGroup(page, "Maple Street", {
         amount: "11",
@@ -420,6 +420,6 @@ test.describe("expenses", () => {
       })
     }
 
-    await expectToast(page, "Expense added")
+    await expectToast(page, "Added E2E mobile snack · $11.00")
   })
 })

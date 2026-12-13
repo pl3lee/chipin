@@ -34,7 +34,7 @@ type VisibleToast = ToastOptions & { id: number }
 
 const ToastContext = createContext<ToastApi | null>(null)
 
-const AUTO_HIDE_MS = 6000
+const AUTO_HIDE_MS = 5000
 
 export function useToast(): ToastApi {
   const toast = useContext(ToastContext)

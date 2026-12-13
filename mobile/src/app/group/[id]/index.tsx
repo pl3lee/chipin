@@ -48,6 +48,7 @@ import { describeError, isNotFoundError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
 import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
+import { useExpenseHighlight } from "@/lib/use-expense-highlight"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
@@ -61,6 +62,7 @@ export default function GroupDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
 
+  const highlight = useExpenseHighlight()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const groupQuery = useGetV1GroupsByGroupId(groupId, {
@@ -409,7 +411,13 @@ export default function GroupDetailScreen() {
         renderItem={({ item, index }) => (
           <View>
             {index > 0 ? <Divider /> : null}
-            <ExpenseRow expense={item} meId={meId} />
+            <ExpenseRow
+              expense={item}
+              highlightKind={
+                highlight?.expenseId === item.id ? highlight.kind : null
+              }
+              meId={meId}
+            />
           </View>
         )}
       />

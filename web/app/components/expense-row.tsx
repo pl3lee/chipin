@@ -1,3 +1,4 @@
+import type { ExpenseHighlightKind } from "@chipin/core/expense-highlight"
 import type { Expense } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName, midSentenceName } from "@chipin/core/person"
@@ -22,6 +23,7 @@ import { cn } from "~/lib/utils"
 
 export type ExpenseRowProps = {
   expense: Expense
+  highlightKind?: ExpenseHighlightKind | null
   meId: string
   showGroup?: boolean
 }
@@ -109,6 +111,7 @@ const rowClassName =
 
 export function ExpenseRow({
   expense,
+  highlightKind = null,
   meId,
   showGroup = false,
 }: ExpenseRowProps) {
@@ -197,6 +200,7 @@ export function ExpenseRow({
   return (
     <RowFrame
       deleted={deleted}
+      highlighted={highlightKind !== null}
       href={href}
       restore={<Restore target={{ expenseId: expense.id, kind: "expense" }} />}
     >
@@ -209,6 +213,9 @@ export function ExpenseRow({
           )}
         >
           <span className="truncate">{expense.description}</span>
+          {highlightKind === "new" ? (
+            <Badge className="shrink-0 text-[10px]">New</Badge>
+          ) : null}
           {expense.repeat && expense.repeat !== "none" ? (
             <Repeat
               aria-label={`repeats ${expense.repeat}`}
@@ -255,17 +262,26 @@ export function ExpenseRow({
 function RowFrame({
   children,
   deleted,
+  highlighted = false,
   href,
   restore,
 }: {
   children: ReactNode
   deleted: boolean
+  highlighted?: boolean
   href: string
   restore: ReactNode
 }) {
   if (!deleted) {
     return (
-      <Link className={rowClassName} to={href}>
+      <Link
+        className={cn(
+          rowClassName,
+          highlighted &&
+            "border border-primary/40 bg-primary/10 hover:bg-primary/15"
+        )}
+        to={href}
+      >
         {children}
       </Link>
     )

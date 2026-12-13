@@ -2,10 +2,10 @@ import { stateFromExpense } from "@chipin/core/expense-editor"
 import { expensePeople } from "@chipin/core/person"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
 import { useMemo } from "react"
-import { ErrorNotice } from "@/components/error-notice"
 import { toEditorCategories } from "@/components/expense-editor/category-picker"
 import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-form"
 import { ExpenseEditorSkeleton } from "@/components/expense-editor/expense-editor-skeleton"
+import { EditorLoadFailure } from "@/components/expense-editor/load-failure"
 import type { EditorReceipt } from "@/components/expense-editor/receipt-field"
 import {
   useGetV1Categories,
@@ -13,7 +13,6 @@ import {
   useGetV1Me,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function EditExpenseScreen() {
@@ -54,6 +53,8 @@ export default function EditExpenseScreen() {
     : null
 
   const error = meQuery.error ?? expenseQuery.error
+  const expenseMissing =
+    !expenseQuery.isLoading && expenseQuery.error === null && !expense
   const retry = () => {
     void Promise.all([meQuery.refetch(), expenseQuery.refetch()])
   }
@@ -75,7 +76,19 @@ export default function EditExpenseScreen() {
           seedPeople={expense ? expensePeople(expense) : []}
         />
       ) : error ? (
-        <ErrorNotice message={describeError(error)} onRetry={retry} />
+        <EditorLoadFailure
+          message="Couldn't load this expense."
+          onCancel={() => router.back()}
+          onRetry={retry}
+          title="Edit expense"
+        />
+      ) : expenseMissing ? (
+        <EditorLoadFailure
+          message="That expense is not available any more."
+          onCancel={() => router.back()}
+          onRetry={retry}
+          title="Edit expense"
+        />
       ) : (
         <ExpenseEditorSkeleton mode="edit" onCancel={() => router.back()} />
       )}

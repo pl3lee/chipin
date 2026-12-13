@@ -153,7 +153,7 @@ test.describe("item claims", () => {
     ).toBeVisible()
 
     await dialog.getByRole("button", { name: "Save", exact: true }).click()
-    await expectToast(page, "Expense updated")
+    await expectToast(page, "Saved E2E keep the claim")
 
     const reopened = await openExpenseDetail(page, "E2E keep the claim")
     await expect(

@@ -7,10 +7,10 @@ import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { useQueryClient } from "@tanstack/react-query"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
-import { ErrorNotice } from "@/components/error-notice"
 import { toEditorCategories } from "@/components/expense-editor/category-picker"
 import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-form"
 import { ExpenseEditorSkeleton } from "@/components/expense-editor/expense-editor-skeleton"
+import { EditorLoadFailure } from "@/components/expense-editor/load-failure"
 import type { EditorReceipt } from "@/components/expense-editor/receipt-field"
 import {
   getGetV1GroupsQueryKey,
@@ -22,7 +22,6 @@ import {
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { seedReady } from "@/lib/editor-seed"
-import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 const single = (value: string | string[] | undefined): string | null => {
@@ -162,11 +161,18 @@ export default function NewExpenseScreen() {
           onClose={() => router.back()}
         />
       ) : error ? (
-        <ErrorNotice message={describeError(error)} onRetry={retry} />
-      ) : duplicateMissing ? (
-        <ErrorNotice
-          message="That expense is not available any more."
+        <EditorLoadFailure
+          message="Couldn't load the form."
+          onCancel={() => router.back()}
           onRetry={retry}
+          title={duplicateOfId === null ? "Add expense" : "Duplicate expense"}
+        />
+      ) : duplicateMissing ? (
+        <EditorLoadFailure
+          message="That expense is not available any more."
+          onCancel={() => router.back()}
+          onRetry={retry}
+          title="Duplicate expense"
         />
       ) : (
         <ExpenseEditorSkeleton

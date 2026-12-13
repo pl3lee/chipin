@@ -100,7 +100,7 @@ export function PaidByPanel({
                     styles.amount,
                     {
                       backgroundColor: colors.card,
-                      borderColor: colors.border,
+                      borderColor: error ? colors.owe : colors.border,
                       color: colors.ink,
                       fontFamily: fonts.mono,
                     },
@@ -148,9 +148,14 @@ export function PaidByPanel({
             ) : null}
           </View>
           {error ? (
-            <AppText tone="owe" variant="caption">
-              {error}
-            </AppText>
+            <View
+              style={{ alignItems: "center", flexDirection: "row", gap: 6 }}
+            >
+              <Ionicons color={colors.owe} name="alert-circle" size={14} />
+              <AppText tone="owe" variant="caption">
+                {error}
+              </AppText>
+            </View>
           ) : null}
         </View>
       ) : (

@@ -12,7 +12,7 @@ import {
 } from "@chipin/core/expense-editor"
 import type { EditorPerson } from "@chipin/core/person"
 import { displayName } from "@chipin/core/person"
-import { Plus, X } from "lucide-react"
+import { CircleAlert, Plus, X } from "lucide-react"
 import type { Dispatch } from "react"
 import { Link } from "react-router"
 import { Money } from "~/components/money"
@@ -180,12 +180,6 @@ export function SplitPanel({
         ))}
       </div>
 
-      {error ? (
-        <p className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-destructive text-xs">
-          {error}
-        </p>
-      ) : null}
-
       {settingsGroup ? (
         <p className="text-muted-foreground text-xs">
           Default split from group settings ·{" "}
@@ -236,7 +230,10 @@ export function SplitPanel({
                   <span className="flex items-center gap-1">
                     <Input
                       aria-label={`${displayName(person, meId, "Person")} split value`}
-                      className="h-8 w-24 text-right font-mono text-sm"
+                      className={cn(
+                        "h-8 w-24 text-right font-mono text-sm",
+                        error && "border-destructive"
+                      )}
                       inputMode="decimal"
                       onChange={(event) =>
                         dispatch({
@@ -290,7 +287,7 @@ export function SplitPanel({
               <div className="flex items-center gap-2">
                 <Input
                   aria-label="Item name"
-                  className="h-8 flex-1"
+                  className={cn("h-8 flex-1", error && "border-destructive")}
                   onChange={(event) =>
                     dispatch({
                       type: "setItem",
@@ -303,7 +300,10 @@ export function SplitPanel({
                 />
                 <Input
                   aria-label={`${item.name || "Item"} amount`}
-                  className="h-8 w-24 text-right font-mono text-sm"
+                  className={cn(
+                    "h-8 w-24 text-right font-mono text-sm",
+                    error && "border-destructive"
+                  )}
                   inputMode="decimal"
                   onChange={(event) =>
                     dispatch({
@@ -385,7 +385,10 @@ export function SplitPanel({
                 Tax, tip &amp; fees
               </label>
               <Input
-                className="h-8 w-24 text-right font-mono text-sm"
+                className={cn(
+                  "h-8 w-24 text-right font-mono text-sm",
+                  error && "border-destructive"
+                )}
                 id="expense-extras"
                 inputMode="decimal"
                 onChange={(event) =>
@@ -407,8 +410,15 @@ export function SplitPanel({
         </div>
       ) : null}
 
+      {error ? (
+        <p className="flex items-center gap-1.5 text-destructive text-xs">
+          <CircleAlert className="size-3.5 shrink-0" />
+          {error}
+        </p>
+      ) : null}
+
       <div className="flex items-center justify-between gap-2 border-border border-t pt-2 text-xs">
-        <span>{remainingLabel(state)}</span>
+        <span>{error ? null : remainingLabel(state)}</span>
         {total !== null ? (
           <span className="text-muted-foreground">
             Total{" "}
