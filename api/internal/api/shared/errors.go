@@ -33,6 +33,7 @@ const (
 	ErrorKeyInvalidClientMetadata        ErrorKey = "invalid_client_metadata"
 	ErrorKeyInvalidRedirectURI           ErrorKey = "invalid_redirect_uri"
 
+	ErrorKeyRatesUnavailable  ErrorKey = "rates_unavailable"
 	ErrorKeyBalanceNotSettled ErrorKey = "balance_not_settled"
 	ErrorKeyInvalidName       ErrorKey = "invalid_name"
 	ErrorKeyInvalidConfirm    ErrorKey = "invalid_confirm"
@@ -119,6 +120,10 @@ func Gone(key ErrorKey, detail string) huma.StatusError {
 
 func UnprocessableEntity(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusUnprocessableEntity, key, detail)
+}
+
+func ServiceUnavailable(key ErrorKey, detail string) huma.StatusError {
+	return newError(http.StatusServiceUnavailable, key, detail)
 }
 
 func InternalError(ctx context.Context, err error) huma.StatusError {

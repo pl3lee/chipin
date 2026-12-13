@@ -163,9 +163,11 @@ gateway's rates (base = each converted currency, quoted into the target) drive t
   units) is rounded half away from zero, then single minor units move so the entry is zero-sum
   again: units leave the most over-rounded people first and reach the most under-rounded people
   first, ties to the lower person id. If every converted value rounds to zero the entry is skipped.
-- Every person in the scope with a non-zero converted-currency net appears once with their balance
-  per converted currency (`from`) and their resulting balance in the target currency (`to`), which
-  includes any balance they already had in that currency.
+- Every person in the scope with a non-zero converted-currency net appears once with every balance
+  they held before the conversion (`from`): their net in each converted currency, then their
+  existing balance in the target currency last, when it is not zero. Their resulting balance in
+  the target currency (`to`) is that existing target balance plus the converted parts of `from`
+  at the rates, so the parts of `from` add up to `to`.
 
 The write reads the scope's balances and plans inside one transaction that holds an advisory lock on
 the scope (the group id, or the two people of a friendship, in either order), so two conversions of
@@ -792,25 +794,35 @@ lines is read from its items. Rules:
 ### Currency conversion endpoints
 
 - `GET /v1/conversions/preview?group_id|person_id&currency=CAD` → `{ currency, rates_date,
-  legs: [{ person, from: [Money], to: Money }] }`: what each person's balance becomes, without
-  writing. `from` is their net in each converted currency, `to` their resulting balance in the
-  target. 422 when the scope has no balance in a currency other than the target, 404 for a group I
+  rates: [{ currency, rate, date }], legs: [{ person, from: [Money], to: Money }] }`: what each
+  person's balance becomes, without writing. `rates` is the plan's rate table: one exact
+  decimal quote per converted currency into the target, each with the date of the table it came
+  from; `rates_date` is the latest of those dates. `from` lists every balance
+  before the conversion — their net in each converted currency, then their existing balance in
+  the target currency last when it is not zero — and `to` is their resulting balance in the
+  target. 422
+  when the scope has no balance in a currency other than the target, 404 for a group I
   am not in or a person I am not friends with. A rate no source publishes is a 422 whose detail
   names the currency, because retrying never helps:
   `"ChipIn has no exchange rate for TWD, so it cannot convert these balances."` A gateway that
-  cannot be reached is also a 422, with `"Exchange rates are unavailable right now. Try again
-  later."` That second message also covers a quote only the fallback publishes while the fallback
-  itself is down: the rate may exist, so the currency is not reported as unpublishable, and a
+  cannot be reached, or rates that arrive invalid, is a temporary failure and answers 503
+  (`rates_unavailable`) with `"Exchange rates are unavailable right now. Try again later."`
+  That second message also covers a quote only the fallback publishes while the fallback itself
+  is down: the rate may exist, so the currency is not reported as unpublishable, and a
   conversion that needs only Frankfurter's quotes still succeeds. A balance read never fails
   because of either: the rows held in a currency without a rate lose their `converted` figure and
   every other row keeps theirs.
 - `POST /v1/conversions` `{ group_id? , person_id?, currency, date? }` (exactly one of group_id and
-  person_id) → `{ id, scope, group_id, currency, rates_date, created_by: Person, created_at,
-  deleted_at, legs }` (201). Access follows recording a payment: a current group member, or one of
-  the two people of a direct friendship. `date` (`YYYY-MM-DD`) is the date the conversion's ledger
-  rows carry, so lists show it on the day the person converted: both clients send the device's
-  local date. It must be within one day of the server's UTC date, the span every time zone covers;
-  a malformed date or any other date is a 422 `invalid_request`. Without `date` the rows carry the
+  person_id) → `{ id, scope, group_id, currency, rates_date, rates: [{ currency, rate, date }],
+  created_by: Person, created_at, deleted_at, legs }` (201), where `rates` is the stored
+  conversion's rate table, as on the preview. Conversions recorded before 2026-12-13 have no
+  target-currency part in `from`, and their rates carry no date. Access follows recording a
+  payment: a current
+  group member, or one of the two people of a direct friendship. `date` (`YYYY-MM-DD`) is the
+  date the conversion's ledger rows carry, so lists show it on the day the person converted:
+  both clients send the device's local date. It must be within one day of the server's UTC
+  date, the span every time zone covers; a malformed date or any other date is a 422
+  `invalid_request`. Without `date` the rows carry the
   UTC date, which is what an agent's `convert_balances` gets. Clients show `created_at` in the
   viewer's time zone.
 - `GET /v1/conversions/{id}` → the same body. `DELETE /v1/conversions/{id}` soft deletes every

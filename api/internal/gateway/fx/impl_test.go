@@ -117,9 +117,10 @@ func TestFXGatewayGetRatesFetchesAndParsesDecimalStrings(t *testing.T) {
 	rates, err := gateway.GetRates(context.Background(), "USD")
 	require.NoError(t, err)
 	require.Empty(t, cmp.Diff(domainfx.Rates{
-		Base:   "USD",
-		Date:   "2026-11-19",
-		Quotes: map[money.Currency]string{"EUR": "0.9213", "JPY": "170.12"},
+		Base:       "USD",
+		Date:       "2026-11-19",
+		Quotes:     map[money.Currency]string{"EUR": "0.9213", "JPY": "170.12"},
+		QuoteDates: map[money.Currency]string{"EUR": "2026-11-19", "JPY": "2026-11-19"},
 	}, rates))
 	require.Equal(t, []string{providerPath}, primaryStub.hits())
 }
@@ -179,9 +180,10 @@ func TestFXGatewayGetRatesFallsBackWhenThePrimaryDoesNotPublishTheBase(t *testin
 	rates, err := gateway.GetRates(context.Background(), "TWD")
 	require.NoError(t, err)
 	require.Empty(t, cmp.Diff(domainfx.Rates{
-		Base:   "TWD",
-		Date:   "2026-11-28",
-		Quotes: map[money.Currency]string{"CAD": "0.042500000000000001", "EUR": "0.0271"},
+		Base:       "TWD",
+		Date:       "2026-11-28",
+		Quotes:     map[money.Currency]string{"CAD": "0.042500000000000001", "EUR": "0.0271"},
+		QuoteDates: map[money.Currency]string{"CAD": "2026-11-28", "EUR": "2026-11-28"},
 	}, rates))
 	require.Equal(t, []string{providerPath}, primaryStub.hits())
 	require.True(t, miniRedis.Exists("fx:fallback:latest:TWD"))
@@ -202,9 +204,10 @@ func TestFXGatewayGetRatesFillsOnlyTheQuotesThePrimaryLacks(t *testing.T) {
 	rates, err := gateway.GetRates(context.Background(), "CAD")
 	require.NoError(t, err)
 	require.Empty(t, cmp.Diff(domainfx.Rates{
-		Base:   "CAD",
-		Date:   "2026-11-29",
-		Quotes: map[money.Currency]string{"EUR": "0.6407", "THB": "23.819", "TWD": "23.14351508"},
+		Base:       "CAD",
+		Date:       "2026-11-29",
+		Quotes:     map[money.Currency]string{"EUR": "0.6407", "THB": "23.819", "TWD": "23.14351508"},
+		QuoteDates: map[money.Currency]string{"EUR": "2026-11-27", "THB": "2026-11-27", "TWD": "2026-11-29"},
 	}, rates))
 	require.Equal(t, []string{fallbackCADPath}, fallbackStub.hits())
 }
@@ -223,9 +226,10 @@ func TestFXGatewayGetRatesKeepsThePrimaryTableWhenTheFallbackFails(t *testing.T)
 	rates, err := gateway.GetRates(context.Background(), "USD")
 	require.NoError(t, err)
 	require.Empty(t, cmp.Diff(domainfx.Rates{
-		Base:   "USD",
-		Date:   "2026-11-19",
-		Quotes: map[money.Currency]string{"EUR": "0.9213", "JPY": "170.12"},
+		Base:       "USD",
+		Date:       "2026-11-19",
+		Quotes:     map[money.Currency]string{"EUR": "0.9213", "JPY": "170.12"},
+		QuoteDates: map[money.Currency]string{"EUR": "2026-11-19", "JPY": "2026-11-19"},
 	}, rates))
 }
 
@@ -243,10 +247,11 @@ func TestFXGatewayGetRatesMarksATablePartialWhenTheFallbackFails(t *testing.T) {
 	rates, err := gateway.GetRates(context.Background(), "CAD")
 	require.NoError(t, err)
 	require.Empty(t, cmp.Diff(domainfx.Rates{
-		Base:    "CAD",
-		Date:    "2026-11-27",
-		Quotes:  map[money.Currency]string{"EUR": "0.6407", "THB": "23.819"},
-		Partial: true,
+		Base:       "CAD",
+		Date:       "2026-11-27",
+		Quotes:     map[money.Currency]string{"EUR": "0.6407", "THB": "23.819"},
+		QuoteDates: map[money.Currency]string{"EUR": "2026-11-27", "THB": "2026-11-27"},
+		Partial:    true,
 	}, rates))
 	require.Equal(t, []string{fallbackCADPath}, fallbackStub.hits())
 }

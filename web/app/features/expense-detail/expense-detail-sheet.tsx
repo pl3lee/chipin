@@ -62,18 +62,21 @@ import { ClaimLines } from "./claim-lines"
 export function ExpenseDetailSheetHost() {
   const [searchParams, setSearchParams] = useSearchParams()
   const expenseId = searchParams.get("expense")
+  const conversionId = searchParams.get("conversion")
 
   const close = () => {
     const next = new URLSearchParams(searchParams)
     next.delete("expense")
+    next.delete("conversion")
     setSearchParams(next, { preventScrollReset: true, replace: true })
   }
 
   return (
     <ExpenseDetailSheet
+      conversionId={conversionId}
       expenseId={expenseId}
       onClose={close}
-      open={expenseId !== null}
+      open={expenseId !== null || conversionId !== null}
     />
   )
 }
@@ -111,12 +114,14 @@ const repeatLabel: Record<string, string> = {
 }
 
 export type ExpenseDetailSheetProps = {
+  conversionId?: string | null
   expenseId: string | null
   onClose: () => void
   open: boolean
 }
 
 export function ExpenseDetailSheet({
+  conversionId,
   expenseId,
   onClose,
   open,
@@ -137,7 +142,13 @@ export function ExpenseDetailSheet({
         onKeyDown={stopHotkeyPropagation}
         side="right"
       >
-        {isLoading ? (
+        {conversionId ? (
+          <ConversionDetail
+            conversionId={conversionId}
+            meId={me?.id ?? ""}
+            onClose={onClose}
+          />
+        ) : isLoading ? (
           <div className="space-y-4 p-5">
             <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-10 w-40" />

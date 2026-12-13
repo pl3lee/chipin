@@ -361,6 +361,19 @@ components:
         - currency
         - amount_minor
       type: object
+    ConversionRate:
+      additionalProperties: false
+      properties:
+        currency:
+          type: string
+        date:
+          type: string
+        rate:
+          type: string
+      required:
+        - currency
+        - rate
+      type: object
     ConversionResponseBody:
       additionalProperties: false
       properties:
@@ -393,6 +406,12 @@ components:
           type:
             - array
             - "null"
+        rates:
+          items:
+            $ref: "#/components/schemas/ConversionRate"
+          type:
+            - array
+            - "null"
         rates_date:
           type: string
         scope:
@@ -406,6 +425,7 @@ components:
         - created_by
         - created_at
         - deleted_at
+        - rates
         - legs
       type: object
     ConvertBody:
@@ -1914,11 +1934,18 @@ components:
           type:
             - array
             - "null"
+        rates:
+          items:
+            $ref: "#/components/schemas/ConversionRate"
+          type:
+            - array
+            - "null"
         rates_date:
           type: string
       required:
         - currency
         - rates_date
+        - rates
         - legs
       type: object
     PreviewShareBody:
@@ -3031,6 +3058,10 @@ paths:
                         to:
                           amount_minor: 5684
                           currency: CAD
+                    rates:
+                      - currency: USD
+                        date: "2026-11-19"
+                        rate: "1.35"
                     rates_date: "2026-11-19"
               schema:
                 $ref: "#/components/schemas/PreviewResponseBody"

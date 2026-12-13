@@ -505,6 +505,25 @@
         ],
         "type": "object"
       },
+      "ConversionRate": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "rate"
+        ],
+        "type": "object"
+      },
       "ConversionResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -550,6 +569,15 @@
               "null"
             ]
           },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/ConversionRate"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "rates_date": {
             "type": "string"
           },
@@ -566,6 +594,7 @@
           "created_by",
           "created_at",
           "deleted_at",
+          "rates",
           "legs"
         ],
         "type": "object"
@@ -2675,6 +2704,15 @@
               "null"
             ]
           },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/ConversionRate"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "rates_date": {
             "type": "string"
           }
@@ -2682,6 +2720,7 @@
         "required": [
           "currency",
           "rates_date",
+          "rates",
           "legs"
         ],
         "type": "object"
@@ -4339,6 +4378,13 @@
                             "amount_minor": 5684,
                             "currency": "CAD"
                           }
+                        }
+                      ],
+                      "rates": [
+                        {
+                          "currency": "USD",
+                          "date": "2026-11-19",
+                          "rate": "1.35"
                         }
                       ],
                       "rates_date": "2026-11-19"
