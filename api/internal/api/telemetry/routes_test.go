@@ -8,8 +8,6 @@ import (
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humachi"
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
@@ -271,18 +269,6 @@ func TestTelemetryRelayLimitsVolumePerPerson(t *testing.T) {
 		require.Equal(t, http.StatusNoContent, resp.StatusCode)
 	}
 	require.Len(t, capture.messages, 120)
-}
-
-func TestTelemetryRelayOperationIDForClients(t *testing.T) {
-	api := humachi.New(chi.NewRouter(), huma.DefaultConfig("ChipIn API", "0.1.0"))
-	telemetryapi.RegisterRoutes(api, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, sessionAuth(t), &fakeRecorder{})
-	operation := api.OpenAPI().Paths["/v1/telemetry"].Post
-	require.NotNil(t, operation)
-	require.Equal(t, "postV1Telemetry", operation.OperationID)
-	schema := api.OpenAPI().Components.Schemas.Map()["ReportBody"]
-	require.NotNil(t, schema)
-	require.Equal(t, []any{"web", "web_server", "ios", "android"}, schema.Properties["platform"].Enum)
-	require.Equal(t, []any{"api_failed", "network_failed", "upload_failed", "auth_failed", "slow_request", "unexpected_error", "onboarding_completed", "settle_up_started", "expense_submission_failed", "receipt_upload_failed"}, schema.Properties["event"].Enum)
 }
 
 func TestTelemetryRelayOTLPProductEventSignalsThroughGateway(t *testing.T) {

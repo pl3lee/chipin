@@ -341,7 +341,7 @@ func TestSafeOperationalRecordSamplingAndFiltering(t *testing.T) {
 	})
 
 	t.Run("internal error drops raw message", func(t *testing.T) {
-		record := slog.NewRecord(time.Now(), slog.LevelError, "internal error", 0)
+		record := slog.NewRecord(time.Now(), slog.LevelError, InternalErrorMessage, 0)
 		record.AddAttrs(slog.String("error", "hunter2-secret"))
 		out, ok := safeOperationalRecord(context.Background(), record)
 		require.True(t, ok)
@@ -443,11 +443,6 @@ func TestStackFramesAreFunctionBasenameLineOnly(t *testing.T) {
 		require.NotContains(t, fields[1], "/")
 		require.Contains(t, fields[1], ".go:")
 	}
-}
-
-func TestMessageConstants(t *testing.T) {
-	require.Equal(t, HTTPRequestMessage, HTTPRequestMessage)
-	require.Equal(t, ClientDiagnosticMessage, ClientDiagnosticMessage)
 }
 
 func TestLogExporterUsesOnlyLogsHeaders(t *testing.T) {

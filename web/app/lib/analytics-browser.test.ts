@@ -17,6 +17,8 @@ const instance = vi.hoisted(() => {
     _retryQueue: retryQueue,
     captureException: vi.fn(),
     identify: vi.fn(),
+    has_opted_out_capturing: vi.fn(() => true),
+    opt_in_capturing: vi.fn(),
     opt_out_capturing: vi.fn(),
     register: vi.fn(),
     reset: vi.fn(),
@@ -77,6 +79,7 @@ beforeEach(() => {
   instance.stopSessionRecording.mockClear()
   instance.sessionRecordingStarted.mockReturnValue(false)
   instance.opt_out_capturing.mockClear()
+  instance.opt_in_capturing.mockClear()
   instance.register.mockClear()
   instance.sessionRecording.dispose.mockClear()
   instance._requestQueue._queue = [{ data: "pending-a" }]
@@ -258,6 +261,7 @@ describe("startBrowserTelemetry", () => {
     client.startBrowserTelemetry(config())
     client.startBrowserTelemetry(config({ posthog_token: "phc_other" }))
     expect(instance.opt_out_capturing).toHaveBeenCalled()
+    expect(instance.opt_in_capturing).toHaveBeenCalled()
     expect(instance.sessionRecording.dispose).toHaveBeenCalledWith({
       discardBufferedEvents: true,
     })
@@ -269,6 +273,38 @@ describe("startBrowserTelemetry", () => {
     client.startBrowserTelemetry(null)
     client.identifyBrowserTelemetry("019d37b7-0001-7aaa-8aaa-000000000001")
     expect(instance.identify).not.toHaveBeenCalled()
+  })
+})
+
+describe("resetBrowserTelemetry", () => {
+  it("discards the stale client and restarts an anonymous one for the same config", async () => {
+    const client = await loadClient()
+    client.startBrowserTelemetry(config())
+    client.resetBrowserTelemetry()
+    expect(instance.opt_out_capturing).toHaveBeenCalled()
+    expect(instance.shutdown).not.toHaveBeenCalled()
+    expect(sdk.init).toHaveBeenCalledTimes(2)
+    client.captureBrowserError(new TypeError("after reset"))
+    expect(instance.captureException).toHaveBeenCalledTimes(1)
+    client.identifyBrowserTelemetry("019d37b7-0001-7aaa-8aaa-000000000001")
+    expect(instance.identify).toHaveBeenCalledWith(
+      "019d37b7-0001-7aaa-8aaa-000000000001"
+    )
+  })
+
+  it("does not restart a replay-only client on reset", async () => {
+    const client = await loadClient()
+    const replayOnly = config({
+      errors: false,
+      events: false,
+      replay_rate: 0.5,
+    })
+    client.setSessionReplayForConfig(replayOnly, true)
+    expect(sdk.init).toHaveBeenCalledTimes(1)
+    client.resetBrowserTelemetry()
+    expect(sdk.init).toHaveBeenCalledTimes(1)
+    client.captureBrowserError(new Error("dropped"))
+    expect(instance.captureException).not.toHaveBeenCalled()
   })
 })
 

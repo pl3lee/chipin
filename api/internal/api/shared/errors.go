@@ -133,7 +133,7 @@ func LogPanic(ctx context.Context, recovered any) {
 	if id := observability.RequestID(ctx); id != "" {
 		attrs = append(attrs, "request_id", id)
 	}
-	slog.ErrorContext(ctx, "panic", attrs...)
+	slog.ErrorContext(ctx, observability.PanicMessage, attrs...)
 	errlog.ReportException(ctx, domainanalytics.ServerError{
 		Kind:    domainanalytics.ServerErrorKindPanic,
 		Message: "panic",

@@ -159,12 +159,12 @@ func safeOperationalRecord(ctx context.Context, record slog.Record) (slog.Record
 		}
 		return out, true
 
-	case "internal error":
+	case InternalErrorMessage:
 		out.AddAttrs(slog.String("error_class", "internal_error"))
 		addRequestID()
 		return out, true
 
-	case "panic":
+	case PanicMessage:
 		out.AddAttrs(slog.String("error_class", "panic"))
 		addRequestID()
 		if stackAttr, ok := attrs["stack"]; ok && stackAttr.Value.Kind() == slog.KindString && isSafeStack(stackAttr.Value.String()) {

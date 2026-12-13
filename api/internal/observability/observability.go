@@ -26,6 +26,11 @@ import (
 
 const defaultServiceName = "chipin-api"
 
+const (
+	InternalErrorMessage = "internal error"
+	PanicMessage         = "panic"
+)
+
 type Shutdown func(context.Context) error
 
 func Setup(ctx context.Context, cfg config.Config) (Shutdown, error) {

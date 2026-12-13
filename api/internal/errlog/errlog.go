@@ -43,7 +43,7 @@ func LogInternalError(ctx context.Context, err error) {
 	if id := observability.RequestID(ctx); id != "" {
 		attrs = append(attrs, "request_id", id)
 	}
-	slog.ErrorContext(ctx, "internal error", attrs...)
+	slog.ErrorContext(ctx, observability.InternalErrorMessage, attrs...)
 	ReportException(ctx, domainanalytics.ServerError{
 		Kind:    domainanalytics.ServerErrorKindInternal,
 		Message: class,

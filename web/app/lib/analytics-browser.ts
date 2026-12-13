@@ -14,6 +14,8 @@ type BrowserClient = {
   _retryQueue?: unknown
   captureException: (error: Error, properties?: Record<string, unknown>) => void
   identify: (personId: string) => void
+  has_opted_out_capturing?: () => boolean
+  opt_in_capturing?: () => void
   opt_out_capturing?: () => void
   register?: (properties: Record<string, unknown>) => void
   sessionRecording?: {
@@ -225,6 +227,15 @@ const startClient = (config: Telemetry): void => {
   ) as unknown as BrowserClient
   client = started
   clientKey = key
+  try {
+    // Reused instances (same project token) come back opted out after a
+    // discard; a fresh start must explicitly opt back in.
+    if (client.has_opted_out_capturing?.()) {
+      client.opt_in_capturing?.()
+    }
+  } catch {
+    // The SDK fails closed on its own if this is unavailable.
+  }
   setExceptionSink((error) => {
     if (activeConfig?.provider !== "posthog" || !activeConfig.errors) {
       return false
@@ -263,10 +274,16 @@ export const identifyBrowserTelemetry = (personId: string): void => {
 }
 
 export const resetBrowserTelemetry = (): void => {
-  // Sign-out and shell teardown discard queued reports rather than flushing
-  // them under a stale identity or destination.
+  const remembered = activeConfig
   stopBrowserTelemetry()
   lastFingerprint = ""
+  if (
+    remembered !== null &&
+    remembered.provider === "posthog" &&
+    (remembered.events || remembered.errors)
+  ) {
+    startClient(remembered)
+  }
 }
 
 export const setSessionReplayForConfig = (
