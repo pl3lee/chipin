@@ -1,6 +1,7 @@
 import {
   type ConversionLegAmount,
   type ConversionLegScope,
+  conversionDirectionLabel,
   conversionLegText,
 } from "@chipin/core/conversion"
 import type { LegBody } from "@chipin/core/generated/model"
@@ -8,26 +9,37 @@ import { ArrowRight } from "lucide-react"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 
-function LegAmount({ part }: { part: ConversionLegAmount }) {
+function LegAmount({
+  mine,
+  part,
+}: {
+  mine: boolean
+  part: ConversionLegAmount
+}) {
   return (
     <Money
       amountMinor={part.amountMinor}
       currency={part.currency}
-      tone={part.direction === "settled" ? "muted" : part.direction}
+      tone={
+        part.direction === "settled" ? "muted" : mine ? part.direction : "ink"
+      }
     />
   )
 }
 
 export function ConversionLegCard({
+  detail = false,
   leg,
   meId,
   scope,
 }: {
+  detail?: boolean
   leg: LegBody
   meId: string
   scope: ConversionLegScope
 }) {
   const text = conversionLegText(leg, meId, scope)
+  const mine = leg.person.id === meId
 
   return (
     <div className="space-y-3 rounded-lg border border-border px-4 py-3">
@@ -42,21 +54,25 @@ export function ConversionLegCard({
       </div>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1 space-y-1">
-          <span className="block text-muted-foreground text-xs">Now</span>
+          <span className="block text-muted-foreground text-xs">
+            {detail ? "Before" : "Now"}
+          </span>
           {text.now.map((part) => (
             <span className="block text-sm" key={part.currency}>
-              <span className="text-muted-foreground">{part.word} </span>
-              <LegAmount part={part} />
+              <span className="text-muted-foreground">
+                {conversionDirectionLabel(part.direction)}{" "}
+              </span>
+              <LegAmount mine={mine} part={part} />
             </span>
           ))}
         </div>
         <ArrowRight className="mt-5 size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1 space-y-1">
           <span className="block text-muted-foreground text-xs">
-            After converting
+            {detail ? "After" : "After converting"}
           </span>
           <span className="block text-sm">
-            <LegAmount part={text.after} />
+            <LegAmount mine={mine} part={text.after} />
           </span>
         </div>
       </div>

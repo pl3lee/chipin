@@ -1,7 +1,9 @@
 import {
   type ConversionLegAmount,
   type ConversionLegScope,
+  conversionDirectionLabel,
   conversionLegText,
+  visibleConversionLegs,
 } from "@chipin/core/conversion"
 import type { LegBody } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
@@ -17,37 +19,45 @@ const AVATAR_SIZE = 30
 const CARD_GAP = 12
 const TEXT_GAP = 2
 
-const toneFor = (part: ConversionLegAmount) =>
-  part.direction === "settled" ? "muted" : part.direction
+const toneFor = (mine: boolean, part: ConversionLegAmount) =>
+  part.direction === "settled" ? "muted" : mine ? part.direction : "ink"
 
-function LegAmount({ part }: { part: ConversionLegAmount }) {
+function LegAmount({
+  mine,
+  part,
+}: {
+  mine: boolean
+  part: ConversionLegAmount
+}) {
   return (
     <Money
       amountMinor={part.amountMinor}
       currency={part.currency}
-      tone={toneFor(part)}
+      tone={toneFor(mine, part)}
       variant="small"
     />
   )
 }
 
 export function ConversionLegs({
+  detail = false,
   legs,
   meId,
   scope,
 }: {
+  detail?: boolean
   legs: readonly LegBody[]
   meId: string
   scope: ConversionLegScope
 }) {
   const { colors } = useTheme()
-  const visibleLegs =
-    scope.kind === "group" ? legs : legs.filter((leg) => leg.person.id === meId)
+  const visibleLegs = visibleConversionLegs(legs, meId, scope)
 
   return (
     <View style={{ gap: CARD_GAP }}>
       {visibleLegs.map((leg) => {
         const text = conversionLegText(leg, meId, scope)
+        const mine = leg.person.id === meId
         return (
           <View
             key={leg.person.id}
@@ -82,7 +92,7 @@ export function ConversionLegs({
             >
               <View style={{ flex: 1, gap: TEXT_GAP }}>
                 <AppText tone="muted" variant="caption">
-                  Now
+                  {detail ? "Before" : "Now"}
                 </AppText>
                 {text.now.map((part) => (
                   <View
@@ -90,9 +100,9 @@ export function ConversionLegs({
                     style={{ flexDirection: "row", gap: 6 }}
                   >
                     <AppText tone="muted" variant="small">
-                      {part.word}
+                      {conversionDirectionLabel(part.direction)}
                     </AppText>
-                    <LegAmount part={part} />
+                    <LegAmount mine={mine} part={part} />
                   </View>
                 ))}
               </View>
@@ -104,9 +114,9 @@ export function ConversionLegs({
               />
               <View style={{ flex: 1, gap: TEXT_GAP }}>
                 <AppText tone="muted" variant="caption">
-                  After converting
+                  {detail ? "After" : "After converting"}
                 </AppText>
-                <LegAmount part={text.after} />
+                <LegAmount mine={mine} part={text.after} />
               </View>
             </View>
             <View

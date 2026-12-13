@@ -114,7 +114,7 @@ func TestConversionsRoutes_PreviewReportsATemporaryOutage(t *testing.T) {
 		Status: http.StatusServiceUnavailable,
 		Title:  "Service Unavailable",
 		Detail: "Exchange rates are unavailable right now. Try again later.",
-		Key:    sharedapi.ErrorKeyInvalidRequest,
+		Key:    sharedapi.ErrorKeyRatesUnavailable,
 	}, body))
 }
 

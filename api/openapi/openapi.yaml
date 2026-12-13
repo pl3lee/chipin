@@ -366,11 +366,14 @@ components:
       properties:
         currency:
           type: string
+        date:
+          type: string
         rate:
           type: string
       required:
         - currency
         - rate
+        - date
       type: object
     ConversionResponseBody:
       additionalProperties: false
@@ -2978,6 +2981,10 @@ paths:
                         to:
                           amount_minor: 5684
                           currency: CAD
+                    rates:
+                      - currency: USD
+                        date: "2026-11-19"
+                        rate: "1.35"
                     rates_date: "2026-11-19"
               schema:
                 $ref: "#/components/schemas/PreviewResponseBody"

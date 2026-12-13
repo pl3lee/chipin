@@ -511,13 +511,17 @@
           "currency": {
             "type": "string"
           },
+          "date": {
+            "type": "string"
+          },
           "rate": {
             "type": "string"
           }
         },
         "required": [
           "currency",
-          "rate"
+          "rate",
+          "date"
         ],
         "type": "object"
       },
@@ -4272,6 +4276,13 @@
                             "amount_minor": 5684,
                             "currency": "CAD"
                           }
+                        }
+                      ],
+                      "rates": [
+                        {
+                          "currency": "USD",
+                          "date": "2026-11-19",
+                          "rate": "1.35"
                         }
                       ],
                       "rates_date": "2026-11-19"

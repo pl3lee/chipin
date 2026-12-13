@@ -4,10 +4,12 @@ import {
   type ConversionLegAmount,
   type ConversionLegScope,
   conversionActivityLine,
+  conversionDirectionLabel,
   conversionHeading,
   conversionLegText,
   conversionRateText,
   conversionToastMessage,
+  visibleConversionLegs,
 } from "./conversion"
 import type { ConversionMoney, LegBody, Person } from "./generated/model"
 
@@ -49,7 +51,6 @@ const amount = (
   amountMinor,
   currency,
   direction,
-  word: direction,
 })
 
 describe("conversionLegText", () => {
@@ -160,7 +161,7 @@ describe("conversionLegText", () => {
     ).toEqual({
       after: amount("USD", 1500, "owe"),
       explanation:
-        "You will owe in US dollars instead of euros and Canadian dollars.",
+        "Your balances in euros and Canadian dollars become one balance in US dollars.",
       now: [amount("EUR", 2000, "owe"), amount("CAD", 1000, "owed")],
       title: "You owe",
     })
@@ -192,12 +193,11 @@ describe("conversionLegText", () => {
       group
     )
     expect(mixed.title).toBe("You are owed")
-    expect(mixed.now.map((part) => `${part.word} ${part.currency}`)).toEqual([
-      "owe CAD",
-      "owed USD",
-    ])
+    expect(
+      mixed.now.map((part) => conversionDirectionLabel(part.direction))
+    ).toEqual(["owe", "owed"])
     expect(mixed.explanation).toBe(
-      "You will be owed in US dollars instead of Canadian dollars."
+      "Your balances in Canadian dollars and US dollars become one balance in US dollars."
     )
   })
 
@@ -209,7 +209,7 @@ describe("conversionLegText", () => {
     )
     expect(settled.after).toEqual(amount("USD", 0, "settled"))
     expect(settled.explanation).toBe(
-      "Zoe will be settled up in US dollars instead of euros."
+      "Zoe's balances in euros become one balance in US dollars."
     )
     expect(settled.title).toBe("Zoe is settled up")
   })
@@ -240,5 +240,33 @@ describe("conversion copy", () => {
       "The conversion is listed in your activity with Zoe, and it can be undone there."
     )
     expect(conversionToastMessage("USD")).toBe("Balances are in USD.")
+  })
+})
+
+describe("visibleConversionLegs", () => {
+  it("shows only my leg for a direct scope", () => {
+    const mine = leg(me, [money("EUR", -2000)], money("USD", -2500))
+    const hers = leg(zoe, [money("EUR", 2000)], money("USD", 2500))
+    expect(visibleConversionLegs([mine, hers], meId, directWithZoe)).toEqual([
+      mine,
+    ])
+    expect(visibleConversionLegs([mine, hers], meId, group)).toEqual([
+      mine,
+      hers,
+    ])
+    expect(visibleConversionLegs([mine, hers], "", directWithZoe)).toEqual([
+      mine,
+      hers,
+    ])
+  })
+
+  it("falls back to the unnamed copy when the friend is not named", () => {
+    const unnamed: ConversionLegScope = { friendName: "", kind: "direct" }
+    expect(conversionHeading(unnamed, "USD")).toBe(
+      "After converting, your balance is in USD"
+    )
+    expect(conversionActivityLine(unnamed)).toBe(
+      "The conversion is listed in your activity, and it can be undone there."
+    )
   })
 })

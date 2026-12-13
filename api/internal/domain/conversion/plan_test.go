@@ -42,7 +42,12 @@ func TestPlanMovesEveryNetIntoTheTargetCurrency(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, money.Currency("CAD"), planned.Target)
-	require.Equal(t, Table{Base: "CAD", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "1.35"}}, planned.Table)
+	require.Equal(t, Table{
+		Base:       "CAD",
+		Date:       "2026-11-19",
+		Quotes:     map[money.Currency]string{"USD": "1.35"},
+		QuoteDates: map[money.Currency]string{"USD": "2026-11-19"},
+	}, planned.Table)
 	require.Len(t, planned.Entries, 2)
 
 	source := planned.Entries[0]
@@ -122,27 +127,7 @@ func TestPlanKeepsTheExistingTargetBalance(t *testing.T) {
 		{Currency: "USD", AmountMinor: 1000},
 		{Currency: "CAD", AmountMinor: -500},
 	}, planned.Legs[1].From)
-}
-
-func TestPlanLegFromListsTargetBalanceLastAndPartsAddUpToTo(t *testing.T) {
-	t.Parallel()
-
-	planned, err := Plan(
-		[]ledger.Debt{debt(alexID, beaID, "CAD", 5000)},
-		map[uuid.UUID]int64{alexID: -78031, beaID: 78031},
-		"USD",
-		map[money.Currency]fx.Rates{"CAD": {Base: "CAD", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "0.8"}}},
-	)
-	require.NoError(t, err)
-	require.Len(t, planned.Legs, 2)
-
-	alex := planned.Legs[0]
-	require.Equal(t, alexID, alex.PersonID)
-	require.Equal(t, []money.Money{
-		{Currency: "CAD", AmountMinor: -5000},
-		{Currency: "USD", AmountMinor: -78031},
-	}, alex.From)
-	require.Equal(t, int64(-4000-78031), alex.To.AmountMinor)
+	require.Equal(t, int64(-1350+500), planned.Legs[0].To.AmountMinor)
 }
 
 func TestPlanConvertsEverySourceCurrency(t *testing.T) {

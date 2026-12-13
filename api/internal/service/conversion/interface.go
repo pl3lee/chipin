@@ -64,6 +64,7 @@ type Leg struct {
 type Rate struct {
 	Currency money.Currency
 	Rate     string
+	Date     string
 }
 
 type PreviewOutput struct {

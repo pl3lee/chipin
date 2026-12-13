@@ -34,15 +34,23 @@ export type ConversionLegScope =
 export const conversionHeading = (
   scope: ConversionLegScope,
   currency: string
-): string =>
-  scope.kind === "direct"
-    ? `After converting, your balance with ${scope.friendName} is in ${currency}`
-    : `After converting, this group holds ${currency}`
+): string => {
+  if (scope.kind === "direct") {
+    return scope.friendName.trim() === ""
+      ? `After converting, your balance is in ${currency}`
+      : `After converting, your balance with ${scope.friendName} is in ${currency}`
+  }
+  return `After converting, this group holds ${currency}`
+}
 
-export const conversionActivityLine = (scope: ConversionLegScope): string =>
-  scope.kind === "direct"
-    ? `The conversion is listed in your activity with ${scope.friendName}, and it can be undone there.`
-    : "The conversion is listed in the group's activity, and it can be undone there."
+export const conversionActivityLine = (scope: ConversionLegScope): string => {
+  if (scope.kind === "direct") {
+    return scope.friendName.trim() === ""
+      ? "The conversion is listed in your activity, and it can be undone there."
+      : `The conversion is listed in your activity with ${scope.friendName}, and it can be undone there.`
+  }
+  return "The conversion is listed in the group's activity, and it can be undone there."
+}
 
 export const conversionToastMessage = (currency: string): string =>
   `Balances are in ${currency}.`
@@ -53,8 +61,20 @@ export type ConversionLegAmount = {
   amountMinor: number
   currency: string
   direction: ConversionLegDirection
-  word: ConversionLegDirection
 }
+
+export const conversionDirectionLabel = (
+  direction: ConversionLegDirection
+): string => direction
+
+export const visibleConversionLegs = (
+  legs: readonly LegBody[],
+  meId: string,
+  scope: ConversionLegScope
+): LegBody[] =>
+  scope.kind === "direct" && meId !== ""
+    ? legs.filter((leg) => leg.person.id === meId)
+    : [...legs]
 
 export type ConversionLegText = {
   after: ConversionLegAmount
@@ -70,7 +90,6 @@ const legAmount = (money: ConversionMoney): ConversionLegAmount => ({
   amountMinor: Math.abs(money.amount_minor),
   currency: money.currency,
   direction: legDirection(money.amount_minor),
-  word: legDirection(money.amount_minor),
 })
 
 const joinNames = (names: readonly string[]): string =>
@@ -182,7 +201,12 @@ export const conversionLegText = (
   ])
   const target = currencyPluralName(after.currency)
   const insteadOf = sources === "" ? "" : ` instead of ${sources}`
-  const explanation = `${phrase.subject} ${phrase.futureVerb}${phrase.object === "" ? "" : ` ${phrase.object}`} in ${target}${insteadOf}.`
+  const mixedDirections = now.some((part) => part.direction !== after.direction)
+  const explanation = mixedDirections
+    ? `${mine ? "Your" : `${name}'s`} balances in ${joinNames([
+        ...new Set(now.map((part) => currencyPluralName(part.currency))),
+      ])} become one balance in ${target}.`
+    : `${phrase.subject} ${phrase.futureVerb}${phrase.object === "" ? "" : ` ${phrase.object}`} in ${target}${insteadOf}.`
 
   return { after, explanation, now, title }
 }

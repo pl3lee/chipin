@@ -92,13 +92,13 @@ export default function ConvertScreen() {
   const rateLines = preview
     ? (preview.rates ?? []).flatMap((rate) => {
         const text = conversionRateText(rate.currency, currency, rate.rate)
-        return text ? [`${text} · ${shortDateLabel(preview.rates_date)}`] : []
+        return text ? [`${text} · ${shortDateLabel(rate.date)}`] : []
       })
     : []
   const friend =
     personId === ""
       ? undefined
-      : legs.find((leg) => leg.person.id !== (me?.id ?? ""))?.person
+      : legs.find((leg) => leg.person.id === personId)?.person
   const friendName = friend ? displayName(friend, me?.id ?? "") : null
   const legScope: ConversionLegScope =
     personId !== ""
@@ -145,15 +145,9 @@ export default function ConvertScreen() {
         group_id: groupId === "" ? undefined : groupId,
         person_id: personId === "" ? undefined : personId,
       })[0]
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: [previewPrefix],
-          refetchType: "none",
-        }),
-        queryClient.invalidateQueries({
-          predicate: (query) => query.queryKey[0] !== previewPrefix,
-        }),
-      ])
+      // A refetch of the closed preview would 422: nothing is left to convert.
+      queryClient.removeQueries({ queryKey: [previewPrefix] })
+      await queryClient.invalidateQueries()
       toast.show({
         actions: created
           ? [
@@ -212,7 +206,7 @@ export default function ConvertScreen() {
         />
       ) : null}
 
-      {preview ? (
+      {preview && !previewQuery.isError ? (
         <View style={{ gap: 12 }}>
           <AppText variant="heading">
             {conversionHeading(legScope, preview.currency)}
@@ -230,7 +224,12 @@ export default function ConvertScreen() {
       {failure ? <Notice message={failure} tone="error" /> : null}
 
       <Button
-        disabled={preview === null || legs.length === 0}
+        disabled={
+          preview === null ||
+          legs.length === 0 ||
+          !previewQuery.isSuccess ||
+          previewQuery.isFetching
+        }
         label={`Convert to ${currency}`}
         loading={create.isPending}
         onPress={() => void confirm()}
