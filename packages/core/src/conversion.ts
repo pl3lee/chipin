@@ -7,7 +7,7 @@ import type {
   LegBody,
 } from "./generated/model"
 
-const DECIMAL_PATTERN = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/
+const DECIMAL_PATTERN = /^([+-]?)(\d*)(?:\.(\d+))?$/
 
 export const conversionRateText = (
   source: string,
@@ -20,12 +20,11 @@ export const conversionRateText = (
   }
   const intPart = match[2] ?? ""
   const fracPart = match[3] ?? ""
-  const exponent = match[4] ? Number.parseInt(match[4], 10) : 0
   if (intPart === "" && fracPart === "") {
     return null
   }
   let digits = intPart + fracPart
-  let point = intPart.length + exponent
+  let point = intPart.length
   while (digits.startsWith("0")) {
     digits = digits.slice(1)
     point -= 1

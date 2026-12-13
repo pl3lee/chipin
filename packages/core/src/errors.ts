@@ -23,8 +23,8 @@ export const isRetryableError = (error: unknown): boolean => {
 
   const { status } = error as { status?: unknown }
   if (typeof status === "number") {
-    return status >= 500
+    return status >= 500 && status <= 599
   }
 
-  return error instanceof Error
+  return isNetworkError(error)
 }

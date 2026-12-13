@@ -52,12 +52,12 @@ export type ConvertDialogProps = {
 
 type Step = "currency" | "preview"
 
-const forgetConsumedPreview = async (
+const forgetConsumedPreview = (
   queryClient: QueryClient,
   previewPrefix: string
 ) => {
   queryClient.removeQueries({ queryKey: [previewPrefix] })
-  await queryClient.invalidateQueries()
+  void queryClient.invalidateQueries()
 }
 
 export function ConvertDialog({
@@ -123,7 +123,7 @@ export function ConvertDialog({
       const previewPrefix = getGetV1ConversionsPreviewQueryKey(
         conversionScopeParams(scope, target)
       )[0]
-      await forgetConsumedPreview(queryClient, previewPrefix)
+      forgetConsumedPreview(queryClient, previewPrefix)
       if (!created) {
         return
       }
@@ -157,7 +157,7 @@ export function ConvertDialog({
   const undo = async (conversionId: string) => {
     try {
       await deleteV1ConversionsByConversionId(conversionId)
-      await queryClient.invalidateQueries()
+      void queryClient.invalidateQueries()
       toast.success("Conversion undone.")
     } catch (caught) {
       toast.error(`Could not undo the conversion. ${errorMessage(caught)}`)

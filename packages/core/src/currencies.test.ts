@@ -52,10 +52,11 @@ describe("currencyPluralName", () => {
     expect(currencyPluralName("CHF")).toBe("Swiss francs")
     expect(currencyPluralName("SEK")).toBe("Swedish kronor")
     expect(currencyPluralName("NOK")).toBe("Norwegian kroner")
+    expect(currencyPluralName("TWD")).toBe("New Taiwan dollars")
     expect(currencyPluralName("XXX")).toBe("XXX")
   })
 
-  it("falls back to the code for a code Intl rejects", () => {
+  it("falls back to the code it does not know", () => {
     expect(currencyPluralName("US")).toBe("US")
   })
 })

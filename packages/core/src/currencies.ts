@@ -52,6 +52,12 @@ export const CURRENCY_OPTIONS: readonly CurrencyOption[] = [
   { code: "TND", label: "Tunisian Dinar", plural: "Tunisian dinars" },
 ]
 
+// Balances can sit in a currency the picker does not offer, such as the
+// Taiwan dollar the seed adds for the fallback rates provider.
+const PLURALS_OUTSIDE_THE_PICKER: Readonly<Record<string, string>> = {
+  TWD: "New Taiwan dollars",
+}
+
 export const currencyOption = (code: string): CurrencyOption =>
   CURRENCY_OPTIONS.find((option) => option.code === code) ?? {
     code,
@@ -60,7 +66,9 @@ export const currencyOption = (code: string): CurrencyOption =>
   }
 
 export const currencyPluralName = (code: string): string =>
-  CURRENCY_OPTIONS.find((option) => option.code === code)?.plural ?? code
+  CURRENCY_OPTIONS.find((option) => option.code === code)?.plural ??
+  PLURALS_OUTSIDE_THE_PICKER[code] ??
+  code
 
 export const searchCurrencies = (query: string): readonly CurrencyOption[] => {
   const needle = query.trim().toLowerCase()

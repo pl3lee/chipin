@@ -60,6 +60,7 @@ export function ConversionLegs({
         const mine = leg.person.id === meId
         return (
           <View
+            collapsable={false}
             key={leg.person.id}
             style={{
               borderColor: colors.border,

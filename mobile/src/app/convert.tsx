@@ -41,12 +41,12 @@ import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
-const forgetConsumedPreview = async (
+const forgetConsumedPreview = (
   queryClient: QueryClient,
   previewPrefix: string
 ) => {
   queryClient.removeQueries({ queryKey: [previewPrefix] })
-  await queryClient.invalidateQueries()
+  void queryClient.invalidateQueries()
 }
 
 function ConversionPreviewSkeleton() {
@@ -126,7 +126,7 @@ export default function ConvertScreen() {
   const undo = async (conversionId: string) => {
     try {
       await remove.mutateAsync({ conversionId })
-      await queryClient.invalidateQueries()
+      void queryClient.invalidateQueries()
       toast.show({ message: "Conversion undone." })
     } catch (caught) {
       toast.show({
@@ -153,7 +153,7 @@ export default function ConvertScreen() {
         group_id: groupId === "" ? undefined : groupId,
         person_id: personId === "" ? undefined : personId,
       })[0]
-      await forgetConsumedPreview(queryClient, previewPrefix)
+      forgetConsumedPreview(queryClient, previewPrefix)
       toast.show({
         actions: created
           ? [
@@ -176,7 +176,14 @@ export default function ConvertScreen() {
 
   return (
     <Screen>
-      <ScreenHeader onBack={close} title={`Convert balances to ${currency}`} />
+      <ScreenHeader
+        onBack={close}
+        title={
+          currency === ""
+            ? "Convert balances"
+            : `Convert balances to ${currency}`
+        }
+      />
 
       {loading ? (
         <>
@@ -236,7 +243,7 @@ export default function ConvertScreen() {
           !previewQuery.isSuccess ||
           previewQuery.isFetching
         }
-        label={`Convert to ${currency}`}
+        label={currency === "" ? "Convert balances" : `Convert to ${currency}`}
         loading={create.isPending}
         onPress={() => void confirm()}
       />

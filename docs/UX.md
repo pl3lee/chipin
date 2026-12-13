@@ -341,6 +341,7 @@ partial payments allowed), currency, date, note; "Record payment" creates it. Al
 
 Every entry point says **Convert balances** (group balances; the friend menu on web and the
 friend sheet on mobile). The dialog and screen title name the target: "Convert balances to USD".
+Until the mobile screen knows the target it reads "Convert balances" and its button stays disabled.
 
 The preview is the confirmation step: there is no second dialog. Its heading says what will
 hold the target currency ("After converting, this group holds USD"; for a friend, "After
@@ -369,6 +370,8 @@ Each leg is a card, built by one shared function in `packages/core` that returns
   read Before and After instead of Now and After converting.
 
 Under the cards, one mono line per source currency gives its rate: "1 EUR = 1.25 USD · Dec 12".
+The line says "=" when it writes the rate exactly and "≈" when it rounds. A rate keeps six
+significant digits, or all of its integer places when it has more, and drops trailing zeros.
 The primary button is "Convert to USD", with a line under it saying the conversion is listed in
 the group's activity (for a friend, in your activity with them) and can be undone there.
 

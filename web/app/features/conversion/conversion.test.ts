@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   conversionScopeParams,
-  conversionScopeTitle,
   conversionTitle,
   convertedAtRates,
   convertedOnLabel,
@@ -39,10 +38,6 @@ describe("convertedOnLabel", () => {
 describe("conversion copy", () => {
   it("names the target currency in the row", () => {
     expect(conversionTitle("CAD")).toBe("Converted to CAD")
-  })
-
-  it("names the target currency in the dialog title", () => {
-    expect(conversionScopeTitle("USD")).toBe("Convert balances to USD")
   })
 
   it("asks the preview for the scope the dialog was opened on", () => {

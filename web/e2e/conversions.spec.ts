@@ -69,9 +69,29 @@ test.describe("conversions", () => {
     await expect(dialog).toBeVisible()
     await dialog.getByRole("button", { name: "Preview" }).click()
     await expect(dialog.getByText(/CA\$50\.00/).first()).toBeVisible()
-    await dialog.getByRole("button", { name: "Convert to USD" }).click()
 
-    await expectToast(page, "Balances are in USD.")
+    let heldBalances = 0
+    let continuedBalances = 0
+    let releaseBalances = () => {}
+    const balancesGate = new Promise<void>((resolve) => {
+      releaseBalances = resolve
+    })
+    await page.route("**/v1/groups/*/balances", async (route) => {
+      heldBalances += 1
+      await balancesGate
+      await route.continue()
+      continuedBalances += 1
+    })
+    try {
+      await dialog.getByRole("button", { name: "Convert to USD" }).click()
+      await expect.poll(() => heldBalances).toBeGreaterThan(0)
+      await expectToast(page, "Balances are in USD.")
+    } finally {
+      releaseBalances()
+      await expect.poll(() => continuedBalances).toBeGreaterThan(0)
+      await page.unroute("**/v1/groups/*/balances")
+    }
+
     await clickToastAction(page, "View")
     const viewed = page.getByRole("dialog", { name: "Converted to USD" })
     await expect(viewed).toBeVisible()

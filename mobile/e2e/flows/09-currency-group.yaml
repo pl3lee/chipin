@@ -59,9 +59,6 @@ tags: [currency]
     visible: "After converting"
     timeout: 20000
 - assertVisible: "Convert to: USD US Dollar"
-- extendedWaitUntil:
-    visible: "1 EUR = .* USD · Jan 15(, [0-9]{4})?"
-    timeout: 20000
 - assertVisible: "You owe"
 - assertVisible: "€16[.]00"
 - runFlow:
@@ -76,6 +73,15 @@ tags: [currency]
       ROW: "conversion-leg"
       NAME: "Alex Chen is owed"
       VALUE: "[$]760[.]31"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "1 EUR = .* USD · Jan 15(, [0-9]{4})?"
+- assertVisible: "1 EUR = .* USD · Jan 15(, [0-9]{4})?"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Convert to USD"
 - tapOn: "Convert to USD"
 
 # The confirmation offers an undo, which puts the balances back.
@@ -102,6 +108,10 @@ tags: [currency]
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Convert to USD"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
     visible: "Balances are in USD[.]"
