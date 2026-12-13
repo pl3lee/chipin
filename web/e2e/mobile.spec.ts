@@ -39,15 +39,14 @@ test.describe("mobile", () => {
     await page.getByRole("button", { name: "Settle up" }).click()
 
     const dialog = page.getByRole("dialog", { name: "Settle up" })
-    await dialog
-      .getByRole("button", { name: "Record a manual payment" })
-      .click()
-    await dialog.getByLabel("From").selectOption({ label: "You" })
-    await dialog.getByLabel("To").selectOption({ label: "Alex Chen" })
+    await dialog.getByRole("button", { name: "Other payment" }).click()
+    await dialog.getByLabel("Who you paid").selectOption({ label: "Alex Chen" })
     await dialog.getByLabel("Amount").fill("10.00")
-    await dialog.getByRole("button", { name: "Record payment" }).click()
+    await dialog.getByRole("button", { name: "Record $10.00 payment" }).click()
 
-    await expectToast(page, "Payment recorded")
-    await expect(page.getByText("You owe Alex Chen $770.31")).toBeVisible()
+    await expectToast(page, "Recorded \u00b7 You owe Alex Chen $770.31 now")
+    await expect(
+      page.getByText("You owe Alex Chen $770.31", { exact: true })
+    ).toBeVisible()
   })
 })

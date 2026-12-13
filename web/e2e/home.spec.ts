@@ -81,8 +81,8 @@ test.describe("home", () => {
       .click()
 
     await expect(
-      dialog.getByRole("combobox", { name: "To" }).locator("option:checked")
-    ).toHaveText("Alex Chen")
+      dialog.getByRole("button", { name: "I paid Alex Chen" })
+    ).toHaveAttribute("aria-pressed", "true")
     await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue(
       "780.31"
     )

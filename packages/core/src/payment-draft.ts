@@ -1,5 +1,6 @@
 import { evaluateAmountExpression } from "./amount-expression"
-import type { PaymentBody, Person } from "./generated/model"
+import type { PaymentBody, Person, SuggestionBody } from "./generated/model"
+import { formatMoney } from "./money"
 
 export type SuggestionPhrase = {
   afterName: string
@@ -69,17 +70,27 @@ export type PaymentDraftCheck =
 
 export const validatePaymentDraft = (
   draft: PaymentDraft,
-  groupId: string | null
+  groupId: string | null,
+  meId?: string
 ): PaymentDraftCheck => {
   if (draft.fromId === "" || draft.toId === "") {
+    const paidByMe =
+      meId !== undefined && draft.fromId === meId && draft.toId === ""
+    const paidToMe =
+      meId !== undefined && draft.toId === meId && draft.fromId === ""
     return {
       ok: false,
-      message: "Choose who paid and who received the payment.",
+      message:
+        paidToMe && !paidByMe
+          ? "Pick who paid you"
+          : paidByMe
+            ? "Pick who you paid"
+            : "Choose who paid and who received the payment",
     }
   }
 
   if (draft.fromId === draft.toId) {
-    return { ok: false, message: "A payment needs two different people." }
+    return { ok: false, message: "A payment needs two different people" }
   }
 
   const amount = evaluateAmountExpression(draft.amount, draft.currency)
@@ -88,9 +99,9 @@ export const validatePaymentDraft = (
       ok: false,
       message:
         amount.error.code === "empty"
-          ? "Enter an amount such as 12.40."
+          ? "Enter an amount to continue"
           : amount.error.code === "not_positive"
-            ? "Enter an amount greater than zero."
+            ? "Enter an amount greater than zero"
             : amount.error.message,
     }
   }
@@ -107,4 +118,87 @@ export const validatePaymentDraft = (
       ...(groupId ? { group_id: groupId } : {}),
     },
   }
+}
+
+export const pairBalanceMinor = (
+  suggestion: SuggestionBody,
+  meId: string
+): number | null => {
+  if (suggestion.to.id === meId) {
+    return suggestion.amount_minor
+  }
+  if (suggestion.from.id === meId) {
+    return -suggestion.amount_minor
+  }
+  return null
+}
+
+export const debtForPair = (
+  suggestions: readonly SuggestionBody[],
+  meId: string,
+  otherId: string,
+  currency: string
+): SuggestionBody | null =>
+  suggestions.find(
+    (suggestion) =>
+      suggestion.currency === currency &&
+      ((suggestion.from.id === meId && suggestion.to.id === otherId) ||
+        (suggestion.from.id === otherId && suggestion.to.id === meId))
+  ) ?? null
+
+export type PaymentWarningsInput = {
+  amountMinor: number | null
+  currency: string
+  date: string
+  expectedMinor: number | null
+  otherName: string
+  owedByMe: boolean
+  today: string
+}
+
+export const paymentWarnings = (input: PaymentWarningsInput): string[] => {
+  const warnings: string[] = []
+  if (
+    input.expectedMinor !== null &&
+    input.amountMinor !== null &&
+    input.amountMinor > input.expectedMinor
+  ) {
+    const extra = formatMoney(
+      input.amountMinor - input.expectedMinor,
+      input.currency
+    )
+    warnings.push(
+      input.owedByMe
+        ? `That is ${extra} more than you owe ${input.otherName}`
+        : `That is ${extra} more than ${input.otherName} owes`
+    )
+  }
+  if (input.date > input.today) {
+    warnings.push("This date is in the future.")
+  }
+  return warnings
+}
+
+export type RecordedPaymentInput = {
+  balanceMinor: number | null
+  currency: string
+  iPaid: boolean
+  otherName: string
+  paymentMinor: number
+}
+
+export const recordedPaymentMessage = (input: RecordedPaymentInput): string => {
+  if (input.balanceMinor === null) {
+    return "Recorded"
+  }
+  const after = input.iPaid
+    ? input.balanceMinor + input.paymentMinor
+    : input.balanceMinor - input.paymentMinor
+  if (after > 0) {
+    return `Recorded \u00b7 ${input.otherName} owes you ${formatMoney(after, input.currency)} now`
+  }
+  if (after < 0) {
+    return `Recorded \u00b7 You owe ${input.otherName} ${formatMoney(-after, input.currency)} now`
+  }
+  return `Recorded \u00b7 You and ${input.otherName} are settled up`
 }

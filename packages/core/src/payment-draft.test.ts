@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import type { Person } from "./generated/model"
 import {
+  debtForPair,
   paymentPeople,
+  paymentWarnings,
+  recordedPaymentMessage,
   suggestionLine,
   validatePaymentDraft,
 } from "./payment-draft"
@@ -104,14 +107,24 @@ describe("validatePaymentDraft", () => {
     expect(result.ok && "group_id" in result.body).toBe(false)
   })
 
-  it("needs two people", () => {
-    expect(validatePaymentDraft({ ...draft, toId: "" }, null)).toEqual({
+  it("needs two people, named for the direction", () => {
+    expect(validatePaymentDraft({ ...draft, toId: "" }, null, "me")).toEqual({
       ok: false,
-      message: "Choose who paid and who received the payment.",
+      message: "Pick who you paid",
     })
-    expect(validatePaymentDraft({ ...draft, toId: "me" }, null)).toEqual({
+    expect(
+      validatePaymentDraft({ ...draft, fromId: "", toId: "me" }, null, "me")
+    ).toEqual({ ok: false, message: "Pick who paid you" })
+    expect(validatePaymentDraft({ ...draft, toId: "me" }, null, "me")).toEqual({
       ok: false,
-      message: "A payment needs two different people.",
+      message: "A payment needs two different people",
+    })
+  })
+
+  it("asks for an amount in short words", () => {
+    expect(validatePaymentDraft({ ...draft, amount: "" }, null, "me")).toEqual({
+      ok: false,
+      message: "Enter an amount to continue",
     })
   })
 
@@ -124,7 +137,7 @@ describe("validatePaymentDraft", () => {
   it("rejects an amount that is not positive", () => {
     expect(validatePaymentDraft({ ...draft, amount: "0" }, null)).toEqual({
       ok: false,
-      message: "Enter an amount greater than zero.",
+      message: "Enter an amount greater than zero",
     })
     expect(validatePaymentDraft({ ...draft, amount: "twelve" }, null)).toEqual({
       ok: false,
@@ -139,5 +152,109 @@ describe("validatePaymentDraft", () => {
     )
 
     expect(result.ok && result.body.amount_minor).toBe(500)
+  })
+})
+describe("paymentWarnings", () => {
+  const base = {
+    amountMinor: 20000,
+    currency: "USD",
+    date: "2026-11-20",
+    expectedMinor: 17334,
+    otherName: "Avery",
+    owedByMe: false,
+    today: "2026-11-20",
+  }
+
+  it("warns by the extra over what the other person owes", () => {
+    expect(paymentWarnings(base)).toEqual([
+      "That is $26.66 more than Avery owes",
+    ])
+    expect(paymentWarnings({ ...base, owedByMe: true })).toEqual([
+      "That is $26.66 more than you owe Avery",
+    ])
+  })
+
+  it("stays quiet at or under the owed amount, and without one", () => {
+    expect(paymentWarnings({ ...base, amountMinor: 17334 })).toEqual([])
+    expect(paymentWarnings({ ...base, amountMinor: null })).toEqual([])
+    expect(paymentWarnings({ ...base, expectedMinor: null })).toEqual([])
+  })
+
+  it("warns about a future date without blocking", () => {
+    expect(
+      paymentWarnings({ ...base, amountMinor: 17334, date: "2026-11-21" })
+    ).toEqual(["This date is in the future."])
+  })
+})
+
+describe("recordedPaymentMessage", () => {
+  const base = {
+    balanceMinor: 17334,
+    currency: "USD",
+    otherName: "Avery",
+    paymentMinor: 20000,
+  }
+
+  it("names the new balance after an overpayment", () => {
+    expect(recordedPaymentMessage({ ...base, iPaid: false })).toBe(
+      "Recorded \u00b7 You owe Avery $26.66 now"
+    )
+  })
+
+  it("names the new balance after paying what I owe", () => {
+    expect(
+      recordedPaymentMessage({
+        balanceMinor: -17334,
+        currency: "USD",
+        iPaid: true,
+        otherName: "Avery",
+        paymentMinor: 10000,
+      })
+    ).toBe("Recorded \u00b7 You owe Avery $73.34 now")
+  })
+
+  it("says settled up when the payment clears the balance", () => {
+    expect(
+      recordedPaymentMessage({ ...base, iPaid: false, paymentMinor: 17334 })
+    ).toBe("Recorded \u00b7 You and Avery are settled up")
+    expect(
+      recordedPaymentMessage({
+        balanceMinor: -17334,
+        currency: "USD",
+        iPaid: true,
+        otherName: "Avery",
+        paymentMinor: 17334,
+      })
+    ).toBe("Recorded \u00b7 You and Avery are settled up")
+  })
+
+  it("says the other person owes me after I pay them more", () => {
+    expect(recordedPaymentMessage({ ...base, iPaid: true })).toBe(
+      "Recorded \u00b7 Avery owes you $373.34 now"
+    )
+  })
+
+  it("falls back to a plain recorded message without a known balance", () => {
+    expect(
+      recordedPaymentMessage({ ...base, balanceMinor: null, iPaid: true })
+    ).toBe("Recorded")
+  })
+})
+
+describe("debtForPair", () => {
+  const me = person("me", "Dev User")
+  const avery = person("avery", "Avery")
+  const suggestion = {
+    amount_minor: 17334,
+    currency: "USD",
+    from: avery,
+    group_id: null,
+    to: me,
+  }
+
+  it("finds the debt between two people in one currency", () => {
+    expect(debtForPair([suggestion], "me", "avery", "USD")).toBe(suggestion)
+    expect(debtForPair([suggestion], "me", "sam", "USD")).toBeNull()
+    expect(debtForPair([suggestion], "me", "avery", "EUR")).toBeNull()
   })
 })

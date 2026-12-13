@@ -367,12 +367,21 @@ common case and nothing else until asked.
    direct expense refuses the same line at the split. A total mismatch names its cause and size:
    "Amounts add up to $65.00, $5.00 over" or "$5.00 short".
 
-### Settle up (dialog)
+### Settle up (dialog on web, pushed screen on mobile)
 
-Shows my suggestions in context (group/friend/all). Pick one → amount prefilled (editable,
-partial payments allowed), currency, date, note; "Record payment" creates it. Also a manual mode
-(any payer → any receiver).
+Shows my suggestions in context (group/friend/all), with an **Other payment** action for a manual payment. The manual form starts without the previous suggestion's group. Pick a suggestion and the amount is prefilled (editable, partial payments allowed), with currency, date and note.
 
+The form's first control is a two-segment switch, "I paid {name}" / "{name} paid me", with "I paid them" / "They paid me" before a person is picked. One tap flips who paid; the direction starts on the side that settles the current balance. When the form has no person yet (the manual form in a group), one picker chooses the other person. Editing a payment I am not part of keeps two From/To pickers.
+
+When the other person's balance in the payment currency is known, one line with their avatar names it ("Avery owes you $173.34" in the owed colour, "You owe Avery $173.34" in the owe colour), with a text action "Use $173.34" at the right that fills the amount.
+
+One validation in packages/core returns the reason both clients show under the disabled button, with the button's accessible description on web and its accessibility hint on iOS: "Enter an amount to continue", "Pick who you paid", "Pick who paid you", and the amount errors in the same short style. When the amount is valid the button names it ("Record $200.00 payment"; "Record payment" while empty and disabled, "Save payment" when editing).
+
+Warnings never block, both from packages/core: paying more than the settling amount shows an amber box with a warning icon ("That is $26.66 more than Avery owes", or "more than you owe Avery"); a future date shows "This date is in the future." under the date.
+
+After recording, the form closes and a toast with a check says the new balance in the payment currency, computed in core: "Recorded \u00b7 Avery owes you $0.00 now", "Recorded \u00b7 You owe Avery $26.66 now", or "Recorded \u00b7 You and Avery are settled up". With no known balance in that currency it is just "Recorded". Web uses its toast, mobile the shared toast.
+
+Cancelling, Back, the iOS swipe (mobile) and dialog close (web) ask before discarding a changed form: "Discard this payment?" with **Discard** (destructive) and **Keep editing**. An unchanged form closes at once. The screen is "Settle up" everywhere.
 ### Convert balances (web and mobile)
 
 Every entry point says **Convert balances** (group balances; the friend menu on web and the
