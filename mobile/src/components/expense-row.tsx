@@ -1,4 +1,3 @@
-import type { ExpenseHighlightKind } from "@chipin/core/expense-highlight"
 import type { Expense } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useRouter } from "expo-router"
@@ -14,6 +13,7 @@ import { approximateMoneyLabel, expenseConvertedAmount } from "@/lib/conversion"
 import { formatShortDate } from "@/lib/date"
 import { claimPillLabel } from "@/lib/expense-detail"
 import { expenseEffect } from "@/lib/expense-effect"
+import { useExpenseHighlight } from "@/lib/use-expense-highlight"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -109,15 +109,16 @@ const paymentLine = (
 
 export function ExpenseRow({
   expense,
-  highlightKind = null,
   meId,
   showGroup = false,
 }: {
   expense: Expense
-  highlightKind?: ExpenseHighlightKind | null
   meId: string
   showGroup?: boolean
 }) {
+  const highlight = useExpenseHighlight()
+  const highlightKind =
+    highlight?.expenseId === expense.id ? highlight.kind : null
   const router = useRouter()
   const { colors } = useTheme()
   const conversion = expense.kind === "conversion"

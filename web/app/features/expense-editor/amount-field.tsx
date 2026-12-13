@@ -3,6 +3,7 @@ import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
 import { formatMoney } from "@chipin/core/money"
 import { rateHintSwitchLabel } from "@chipin/core/rate-hint"
 import { CircleAlert } from "lucide-react"
+import { Money } from "~/components/money"
 import { Input } from "~/components/ui/input"
 import { cn } from "~/lib/utils"
 import type { RateHint } from "./use-rate-hint"
@@ -81,14 +82,21 @@ export function AmountField({
       </div>
       {rateHint ? (
         <button
+          aria-label={rateHintSwitchLabel(
+            rateHint.convertedMinor,
+            rateHint.targetCurrency
+          )}
           className="text-left text-muted-foreground text-xs hover:underline"
           onClick={onUseRateHint}
           type="button"
         >
-          {rateHintSwitchLabel(
-            rateHint.convertedMinor,
-            rateHint.targetCurrency
-          )}
+          Use{" "}
+          <Money
+            amountMinor={rateHint.convertedMinor}
+            currency={rateHint.targetCurrency}
+            tone="muted"
+          />{" "}
+          in {rateHint.targetCurrency}
         </button>
       ) : null}
       {error ? (

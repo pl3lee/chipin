@@ -657,6 +657,38 @@ func TestUpdateDeletedExpenseConflict(t *testing.T) {
 	}, body))
 }
 
+func TestUpdateStaleExpenseConflict(t *testing.T) {
+	t.Parallel()
+
+	authService := sharedapi.NewAuthServiceMock(t)
+	service := expensesapi.NewExpenseServiceMock(t)
+	expectAuthenticated(authService, alex)
+	service.EXPECT().UpdateExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{}, fmt.Errorf("update expense: %w", domainexpense.ErrExpenseChanged))
+
+	handler := newHandler(t, service, authService)
+
+	request := map[string]any{
+		"group_id":            uid(2).String(),
+		"description":         "Dinner at Lupa",
+		"category":            "dining",
+		"currency":            "USD",
+		"total_minor":         8420,
+		"date":                "2026-11-20",
+		"expected_updated_at": "2026-11-20T12:00:00Z",
+		"payers":              []map[string]any{{"person_id": alex.ID.String(), "paid_minor": 8420}},
+		"split":               map[string]any{"method": "equal", "participants": []map[string]any{{"person_id": alex.ID.String()}}},
+	}
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodPut, "/v1/expenses/"+uid(1).String(), request, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusConflict, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusConflict,
+		Title:  "Conflict",
+		Detail: "this expense changed after you saved it",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, body))
+}
+
 func TestDeleteDeletedExpenseConflict(t *testing.T) {
 	t.Parallel()
 

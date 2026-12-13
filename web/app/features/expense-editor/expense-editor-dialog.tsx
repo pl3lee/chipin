@@ -4,7 +4,9 @@ import { todayISO } from "@chipin/core/date"
 import {
   buildExpenseInput,
   canPreview,
+  type EditorErrorAnchor,
   type ExpenseEditorState,
+  editorErrorAnchor,
   expenseEditorReducer,
   type FieldError,
   initialState,
@@ -15,10 +17,11 @@ import {
   REPEAT_LABELS,
   REPEAT_OPTIONS,
   type RepeatOption,
+  type SavedExpenseNotice,
   savedExpenseMessage,
-  splitMismatchError,
 } from "@chipin/core/expense-editor"
 import type {
+  Expense,
   Input as ExpenseInput,
   PreviewShareBody,
 } from "@chipin/core/generated/model"
@@ -70,7 +73,7 @@ import { ReceiptField } from "./receipt-field"
 import { SentenceSummary } from "./sentence-summary"
 import { SplitPanel } from "./split-panel"
 import { useEditorDirectory } from "./use-editor-data"
-import { type SavedExpenseNotice, useExpenseSave } from "./use-expense-save"
+import { type SaveMode, useExpenseSave } from "./use-expense-save"
 import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
 
@@ -132,6 +135,12 @@ export function ExpenseEditorDialog({
   const loadMessage = expenseQuery.error
     ? "Couldn't load this expense."
     : "Couldn't load the form."
+  const groupsLoaded = successData(groupsQuery.data?.data) !== null
+  const blockingError =
+    loadError !== null &&
+    ((meQuery.error !== null && me === null) ||
+      (groupsQuery.error !== null && !groupsLoaded) ||
+      (expenseQuery.error !== null && targetId !== "" && !expense))
   const ready =
     open &&
     me !== null &&
@@ -175,24 +184,22 @@ export function ExpenseEditorDialog({
                 : "Add expense"}
           </DialogTitle>
         </DialogHeader>
-        {ready && seedState && me ? (
+        {ready && seedState && me && !blockingError ? (
           <ExpenseEditorForm
             categories={categories}
             initialState={seedState}
             me={me}
             onClose={onClose}
+            previousExpense={options.expenseId ? (expense ?? null) : null}
             seedPeople={expense ? expensePeople(expense) : []}
           />
-        ) : loadError ? (
+        ) : blockingError ? (
           <div className="space-y-4 px-5 py-6 sm:px-6">
             <p className="flex items-start gap-2 text-destructive text-sm">
               <CircleAlert className="mt-0.5 size-4 shrink-0" />
               {loadMessage}
             </p>
             <div className="flex justify-end gap-2">
-              <Button onClick={onClose} type="button" variant="ghost">
-                Cancel
-              </Button>
               <Button
                 onClick={() => {
                   void meQuery.refetch()
@@ -231,6 +238,7 @@ type ExpenseEditorFormProps = {
   initialState: ExpenseEditorState<File>
   me: EditorPerson
   onClose: () => void
+  previousExpense: Expense | null
   seedPeople: EditorPerson[]
 }
 
@@ -239,6 +247,7 @@ function ExpenseEditorForm({
   initialState,
   me,
   onClose,
+  previousExpense,
   seedPeople,
 }: ExpenseEditorFormProps) {
   const queryClient = useQueryClient()
@@ -313,6 +322,7 @@ function ExpenseEditorForm({
 
   useEffect(() => {
     let cancelled = false
+    setPreviewError(null)
     if (!previewable) {
       setPreviewShares(null)
       setPreviewError(null)
@@ -464,43 +474,52 @@ function ExpenseEditorForm({
       setMoreOpen(false)
       setPreviewShares(null)
       setWithQuery("")
+      requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
     },
     onClose,
-    previousState: initialState,
+    previousExpense,
     state,
     members: activeGroup ? liveMembers(activeGroup.members) : undefined,
   })
 
-  useEffect(() => {
-    if (!saveError) {
+  const focusFirstError = (error: FieldError) => {
+    const anchor = editorErrorAnchor(error.field)
+    if (anchor === "general") {
+      scrollRef.current?.scrollTo({ top: 0 })
       return
     }
-    if (saveError.field === "payer" && state.activePanel !== "paid") {
-      dispatch({ type: "setPanel", panel: "paid" })
+    const panel =
+      anchor === "payer" ? "paid" : anchor === "split" ? "split" : null
+    if (panel !== null && state.activePanel !== panel) {
+      dispatch({ type: "setPanel", panel })
+      setTimeout(() => focusFirstError(error), 0)
       return
     }
-    if (saveError.field === "split" && state.activePanel !== "split") {
-      dispatch({ type: "setPanel", panel: "split" })
-      return
-    }
-    const targetId: Record<FieldError["field"], string> = {
+    const ids: Record<EditorErrorAnchor, string> = {
       amount: "expense-amount",
-      category: "expense-description",
       date: "expense-date",
       description: "expense-description",
       general: "expense-form-top",
-      payer: "expense-payer-split",
-      split: "expense-payer-split",
+      payer: "expense-payer-error",
+      split: "expense-split-error",
       with: "expense-with",
     }
-    const element = document.getElementById(targetId[saveError.field])
+    const element = document.getElementById(ids[anchor])
     element?.scrollIntoView({ block: "start" })
+    const searchRoot = element ?? document.getElementById("expense-payer-split")
     const focusable =
-      element?.querySelector<HTMLElement>(
+      searchRoot?.querySelector<HTMLElement>(
         "textarea:not([disabled]), input:not([disabled]), select:not([disabled]), button:not([disabled])"
       ) ?? null
     focusable?.focus({ preventScroll: true })
-  }, [saveError, state.activePanel])
+  }
+
+  const handleSave = async (mode: SaveMode) => {
+    const error = await save(mode)
+    if (error) {
+      focusFirstError(error)
+    }
+  }
 
   const errorFor = (field: FieldError["field"]) =>
     saveError?.field === field ? saveError.message : null
@@ -677,11 +696,7 @@ function ExpenseEditorForm({
               defaultSplitGroup={defaultSplitGroup}
               directory={directory}
               dispatch={dispatch}
-              error={
-                splitMismatchError(state)?.message ??
-                previewError ??
-                errorFor("split")
-              }
+              error={errorFor("split")}
               meId={me.id}
               pending={
                 previewable && previewByPerson === null && previewError === null
@@ -800,8 +815,7 @@ function ExpenseEditorForm({
 
       <EditorFooter
         editing={state.expenseId !== null}
-        error={null}
-        onSave={(mode) => void save(mode)}
+        onSave={(mode) => void handleSave(mode)}
         saving={saving}
       />
     </div>

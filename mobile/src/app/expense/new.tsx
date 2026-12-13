@@ -159,6 +159,7 @@ export default function NewExpenseScreen() {
           initialState={readyState}
           me={me}
           onClose={() => router.back()}
+          previousExpense={null}
         />
       ) : error ? (
         <EditorLoadFailure

@@ -18,7 +18,7 @@ import {
   payerRemainingMinor,
   remainingToAssign,
   savedExpenseMessage,
-  splitMismatchError,
+  savedExpenseUndo,
   splitValuePlaceholder,
   stateFromExpense,
   unclaimedLinesError,
@@ -865,22 +865,107 @@ describe("savedExpenseMessage", () => {
       "Saved Taxi home \u00b7 $40.00"
     )
   })
+})
 
-  it("exposes the split mismatch on its own for the split field", () => {
-    const state = {
-      ...stateFor(),
-      amount: "60.00",
-      description: "Taxi home",
-      participants: [
-        { included: true, personId: me.id, value: "35.00" },
-        { included: true, personId: sam.id, value: "30.00" },
+describe("savedExpenseUndo", () => {
+  const itemized = (overrides: Partial<Expense> = {}): Expense =>
+    expense({
+      extras_minor: 200,
+      items: [
+        { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+        { amount_minor: 1200, id: "i-2", name: "Wine", person_ids: [sam.id] },
       ],
-      splitMethod: "exact" as const,
+      shares: [],
+      split_method: "itemized",
+      total_minor: 3800,
+      ...overrides,
+    })
+
+  it("deletes when there is no previous version of the expense", () => {
+    expect(savedExpenseUndo(null, itemized())).toEqual({ kind: "delete" })
+    expect(savedExpenseUndo(itemized({ id: "e-other" }), itemized())).toEqual({
+      kind: "delete",
+    })
+  })
+
+  it("restores the previous version, dropping ids of lines the edit removed", () => {
+    const saved = itemized({
+      items: [
+        { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+      ],
+      total_minor: 2600,
+      updated_at: "2026-11-20T12:00:00Z",
+    })
+
+    const undo = savedExpenseUndo(itemized(), saved)
+
+    expect(undo.kind).toBe("restore")
+    if (undo.kind !== "restore") {
+      return
     }
-    expect(splitMismatchError(state)).toEqual({
+    expect(undo.expectedUpdatedAt).toBe("2026-11-20T12:00:00Z")
+    expect(undo.input.split.items).toEqual([
+      { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+      { amount_minor: 1200, name: "Wine", person_ids: [sam.id] },
+    ])
+    expect(undo.input.total_minor).toBe(3800)
+    expect(undo.input.description).toBe("Dinner at Lupa")
+  })
+
+  it("restores an equal expense from the server version", () => {
+    const previous = expense({ description: "Old lunch", total_minor: 3000 })
+    const saved = expense({
+      description: "New lunch",
+      total_minor: 4000,
+      updated_at: "2026-11-20T12:00:00Z",
+    })
+
+    const undo = savedExpenseUndo(previous, saved)
+
+    expect(undo.kind).toBe("restore")
+    if (undo.kind !== "restore") {
+      return
+    }
+    expect(undo.input).toMatchObject({
+      description: "Old lunch",
+      payers: [{ paid_minor: 3000, person_id: me.id }],
+      split: {
+        method: "equal",
+        participants: [{ person_id: me.id }, { person_id: sam.id }],
+      },
+      total_minor: 3000,
+    })
+  })
+})
+
+describe("serverError", () => {
+  it("starts clear, is set by setServerError, survives setPanel and clears on a draft change", () => {
+    const start = stateFor()
+    expect(start.serverError).toBeNull()
+
+    const failed = expenseEditorReducer(start, {
+      type: "setServerError",
+      error: {
+        field: "split",
+        message: "Amounts add up to $65.00, $5.00 over",
+      },
+    })
+    expect(failed.serverError).toEqual({
       field: "split",
       message: "Amounts add up to $65.00, $5.00 over",
     })
+
+    const panel = expenseEditorReducer(failed, {
+      type: "setPanel",
+      panel: "split",
+    })
+    expect(panel.serverError).toEqual(failed.serverError)
+
+    const edited = expenseEditorReducer(panel, {
+      type: "setDescription",
+      value: "Taxi home",
+    })
+    expect(edited.serverError).toBeNull()
   })
 })
 

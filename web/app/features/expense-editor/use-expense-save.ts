@@ -5,13 +5,15 @@ import {
   type FieldError,
   nextExpenseState,
   SAVED_EXPENSE_TOAST_MS,
-  type SavedExpenseKind,
+  type SavedExpenseNotice,
   savedExpenseMessage,
+  savedExpenseUndo,
   validateExpenseEditor,
 } from "@chipin/core/expense-editor"
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
+import type { Expense } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
-import { type Dispatch, useEffect, useRef, useState } from "react"
+import { type Dispatch, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { errorMessage } from "~/features/shell/error-message"
@@ -24,40 +26,38 @@ import {
   usePutV1ExpensesByExpenseIdReceipt,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
+import { ApiError } from "~/lib/orval-fetch"
 import { errorField } from "./editor-errors"
 
 export type SaveMode = "another" | "close"
 
-export type SavedExpenseNotice = {
-  amountMinor: number
-  currency: string
-  description: string
-  expenseId: string
-  kind: SavedExpenseKind
-}
+export type { SavedExpenseNotice }
 
 export type UseExpenseSaveOptions = {
   dispatch: Dispatch<ExpenseEditorAction<File>>
   meId: string
   onAddAnother: (notice: SavedExpenseNotice) => void
   onClose: () => void
-  previousState?: ExpenseEditorState<File>
+  previousExpense: Expense | null
   state: ExpenseEditorState<File>
   members?: readonly { id: string; weight: number | null }[]
 }
 
 export type UseExpenseSaveResult = {
-  save: (mode: SaveMode) => Promise<void>
+  save: (mode: SaveMode) => Promise<FieldError | null>
   saveError: FieldError | null
   saving: boolean
 }
+
+const undoConflictMessage =
+  "Couldn't undo: this expense changed after you saved it."
 
 export function useExpenseSave({
   dispatch,
   meId,
   onAddAnother,
   onClose,
-  previousState,
+  previousExpense,
   state,
   members,
 }: UseExpenseSaveOptions): UseExpenseSaveResult {
@@ -68,33 +68,26 @@ export function useExpenseSave({
   const updateExpense = usePutV1ExpensesByExpenseId()
   const uploadReceipt = usePutV1ExpensesByExpenseIdReceipt()
   const deleteReceipt = useDeleteV1ExpensesByExpenseIdReceipt()
-  const [saveError, setSaveError] = useState<FieldError | null>(null)
   const [saving, setSaving] = useState(false)
-  const previousDraftKey = useRef(
-    JSON.stringify({ ...state, activePanel: null })
-  )
+  const savingRef = useRef(false)
 
-  useEffect(() => {
-    const draftKey = JSON.stringify({ ...state, activePanel: null })
-    if (previousDraftKey.current !== draftKey) {
-      previousDraftKey.current = draftKey
-      setSaveError(null)
+  const fail = (error: FieldError): FieldError => {
+    dispatch({ type: "setServerError", error })
+    return error
+  }
+
+  const save = async (mode: SaveMode): Promise<FieldError | null> => {
+    if (savingRef.current) {
+      return null
     }
-  }, [state])
-
-  const save = async (mode: SaveMode) => {
     const localError = validateExpenseEditor(state)
     if (localError) {
-      setSaveError(localError)
-      return
+      return fail(localError)
     }
 
-    setSaveError(null)
+    savingRef.current = true
     setSaving(true)
     const editing = state.expenseId !== null
-    const kind: SavedExpenseKind = editing ? "saved" : "added"
-    const previousInput =
-      editing && previousState ? buildExpenseInput(previousState) : null
     const data = buildExpenseInput(state)
     try {
       const response = state.expenseId
@@ -129,32 +122,40 @@ export function useExpenseSave({
         }
       }
 
-      await queryClient.invalidateQueries()
+      void queryClient.invalidateQueries()
       const notice: SavedExpenseNotice = {
         amountMinor: saved.total_minor,
         currency: saved.currency,
         description: saved.description,
         expenseId: saved.id,
-        kind,
+        kind: editing ? "saved" : "added",
       }
       const message = savedExpenseMessage(
-        kind,
+        notice.kind,
         saved.description,
         saved.total_minor,
         saved.currency
       )
+      const undoPlan = savedExpenseUndo(editing ? previousExpense : null, saved)
 
       const undo = async () => {
         try {
-          if (previousInput) {
-            await putV1ExpensesByExpenseId(saved.id, previousInput)
+          if (undoPlan.kind === "restore") {
+            await putV1ExpensesByExpenseId(saved.id, {
+              ...undoPlan.input,
+              expected_updated_at: undoPlan.expectedUpdatedAt,
+            })
           } else {
             await deleteV1ExpensesByExpenseId(saved.id)
           }
-          await queryClient.invalidateQueries()
+          void queryClient.invalidateQueries()
           toast.success("Undone.")
         } catch (error) {
-          toast.error(errorMessage(error))
+          toast.error(
+            error instanceof ApiError && error.status === 409
+              ? undoConflictMessage
+              : errorMessage(error)
+          )
         }
       }
       const view = () => {
@@ -170,7 +171,6 @@ export function useExpenseSave({
           type: "load",
           state: nextExpenseState(state, { date: state.date, meId, members }),
         })
-        setSaveError(null)
         onAddAnother(notice)
       } else {
         setExpenseHighlight({
@@ -184,12 +184,14 @@ export function useExpenseSave({
           duration: SAVED_EXPENSE_TOAST_MS,
         })
       }
+      return null
     } catch (error) {
-      setSaveError(errorField(error))
+      return fail(errorField(error))
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
 
-  return { save, saveError, saving }
+  return { save, saveError: state.serverError, saving }
 }

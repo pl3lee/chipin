@@ -1732,6 +1732,9 @@
           "description": {
             "type": "string"
           },
+          "expected_updated_at": {
+            "type": "string"
+          },
           "group_id": {
             "type": "string"
           },

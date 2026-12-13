@@ -11,7 +11,6 @@ import { ExpenseRow } from "~/components/expense-row"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
-import { useExpenseHighlight } from "~/features/expense-editor/use-expense-highlight"
 import { useMe } from "~/features/shell/use-me"
 import { getGetV1ExpensesQueryKey, getV1Expenses } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
@@ -73,7 +72,6 @@ export function ExpenseList({
   showGroup = false,
 }: ExpenseListProps) {
   const editor = useOptionalExpenseEditor()
-  const highlight = useExpenseHighlight()
   const me = useMe()
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const query = useInfiniteQuery<
@@ -214,9 +212,6 @@ export function ExpenseList({
             {pendingClaims.map((expense) => (
               <ExpenseRow
                 expense={expense}
-                highlightKind={
-                  highlight?.expenseId === expense.id ? highlight.kind : null
-                }
                 key={expense.id}
                 meId={me.id}
                 showGroup={showGroup}
@@ -234,9 +229,6 @@ export function ExpenseList({
             {month.expenses.map((expense) => (
               <ExpenseRow
                 expense={expense}
-                highlightKind={
-                  highlight?.expenseId === expense.id ? highlight.kind : null
-                }
                 key={expense.id}
                 meId={me.id}
                 showGroup={showGroup}

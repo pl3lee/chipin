@@ -665,7 +665,7 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   conversion matches when the person is in any of its legs, not only the target leg the list
   collapses to. `q` matches description and notes (ILIKE).
 - `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
-- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (changing `repeat` updates or
+- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (an update may carry `expected_updated_at`, an RFC3339 timestamp: when set and different from the expense's current `updated_at`, the update answers 409 "this expense changed after you saved it" and writes nothing; only the editor's Undo sends it. Changing `repeat` updates or
   stops the schedule; turning repeat on, or changing the date or frequency of a repeating
   expense, continues at the first occurrence after the latest copy that is on or after today;
   missed periods are not backfilled. Creating an expense with a past date and repeat on does

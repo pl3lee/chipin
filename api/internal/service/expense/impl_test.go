@@ -217,6 +217,41 @@ func TestCreateExpenseStartsRecurringSchedule(t *testing.T) {
 	require.Equal(t, gotSchedule.ID, returned.RecurringScheduleID)
 }
 
+func TestUpdateExpenseRejectsStaleExpectedUpdatedAt(t *testing.T) {
+	t.Parallel()
+
+	repository := expenseservice.NewExpenseRepositoryMock(t)
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, newRecorder(t))
+
+	existing := domainexpense.Expense{
+		ID:          uuid.MustParse("0195df03-b401-7000-8000-000000008021"),
+		Kind:        domainexpense.KindExpense,
+		GroupID:     groupID,
+		Description: "Dinner at Lupa",
+		Category:    domaincategory.Dining,
+		Currency:    "USD",
+		TotalMinor:  8420,
+		SplitMethod: domainsplit.MethodEqual,
+		Date:        date,
+		Payers:      []domainexpense.Payer{{Person: alex, PaidMinor: 8420}},
+		Shares:      []domainexpense.Share{{Person: alex, OwedMinor: 8420}},
+		CreatedBy:   alex,
+		UpdatedBy:   alex,
+		CreatedAt:   date,
+		UpdatedAt:   date,
+	}
+	repository.EXPECT().GetExpense(mock.Anything, domainexpense.GetInput{ActorUserID: alex.ID, ExpenseID: existing.ID, IncludeDeleted: true}).Return(existing, nil)
+
+	stale := date.Add(time.Hour)
+	_, err := service.UpdateExpense(context.Background(), expenseservice.UpdateExpenseInput{
+		Actor:             alex,
+		ExpenseID:         existing.ID,
+		ExpectedUpdatedAt: &stale,
+		Expense:           domainexpense.Input{Kind: domainexpense.KindExpense},
+	})
+	require.ErrorIs(t, err, domainexpense.ErrExpenseChanged)
+}
+
 func TestUpdateExpenseRecordsChangedFields(t *testing.T) {
 	t.Parallel()
 

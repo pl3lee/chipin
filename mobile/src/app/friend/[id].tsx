@@ -39,7 +39,6 @@ import {
 import { successData } from "@/lib/api-response"
 import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
-import { useExpenseHighlight } from "@/lib/use-expense-highlight"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { askPushPermission } from "@/notifications/push-devices"
@@ -55,8 +54,6 @@ export default function FriendScreen() {
   const stacked = useStackedRows()
   const params = useLocalSearchParams<{ id: string }>()
   const personId = typeof params.id === "string" ? params.id : ""
-
-  const highlight = useExpenseHighlight()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const balanceQuery = useGetV1FriendsByPersonIdBalance(personId, {
@@ -325,14 +322,7 @@ export default function FriendScreen() {
         {expenses.map((expense, index) => (
           <View key={expense.id}>
             {index > 0 ? <Divider /> : null}
-            <ExpenseRow
-              expense={expense}
-              highlightKind={
-                highlight?.expenseId === expense.id ? highlight.kind : null
-              }
-              meId={meId}
-              showGroup
-            />
+            <ExpenseRow expense={expense} meId={meId} showGroup />
           </View>
         ))}
       </View>

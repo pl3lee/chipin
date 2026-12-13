@@ -96,9 +96,10 @@ Mobile conventions, applied on every screen:
   Saving an expense uses it too: after **Save** the editor closes and a toast says
   "Added Taxi home · $40.00" (or "Saved …" for an edit) with **Undo** and **View** for
   five seconds. Undo of an add deletes the expense (to the bin, as Delete does); Undo of an
-  edit saves the previous version back. The row the expense lands on in the group or friend
-  list it returns to stays tinted for about the toast's lifetime, with a "New" pill for an
-  add and tint only for an edit.
+  edit saves the previous version back, unless the expense changed again after the save, in
+  which case Undo says so and changes nothing. Undo does not restore a receipt change. The
+  row the expense lands on stays tinted for about the toast's lifetime, with a "New" pill
+  for an add and tint only for an edit.
 - **Touch targets.** Every chip, pill, row action and icon button is at least 44dp tall.
 - **Headers.** Every screen header row is at least 44dp tall, whatever it holds, so the title and
   the content under it start at the same height on every tab. A pushed screen puts the back
@@ -313,7 +314,7 @@ common case and nothing else until asked.
    "guessing …" helper line.
 3. **Amount** with a compact currency select. Arithmetic still works; the evaluated result appears
    inside the field's right edge only when the text is an expression. Under it is the **rate hint**:
-   "Use CA$108.40 in USD", muted, the amount in mono. The hint names the currency switch, so
+   "Use $108.40 in USD", muted, the amount in mono. The hint names the currency switch, so
    tapping it never changes the currency silently. Its target currency is the group's
    default currency for a group expense and my default currency otherwise; for a group whose
    currency the editor does not have, no hint shows. It shows only when the
@@ -321,7 +322,7 @@ common case and nothing else until asked.
    not itemized, and today's rate is known; while the rates load or when they fail, nothing shows
    and nothing blocks saving. The rate is the target's quote in `GET /v1/fx/rates?base=<expense
    currency>`; the amount is converted with exact decimal arithmetic and rounded half away from zero
-   to the target's minor unit. Tapping the hint (a button, label "Use CA$108.40 in USD")
+   to the target's minor unit. Tapping the hint (a button, label "Use $108.40 in USD")
    switches the currency to the target and sets the amount to that figure, exactly as if the person
    had picked the currency and typed it; the hint then hides. The person can still correct it to
    their bank's amount. Saved expenses keep showing their `converted` figure in my default currency,
