@@ -1,0 +1,217 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  type ConversionLegAmount,
+  type ConversionLegScope,
+  conversionLegText,
+  conversionRateText,
+} from "./conversion"
+import { currencyPluralName } from "./currencies"
+import type { ConversionMoney, LegBody, Person } from "./generated/model"
+
+const meId = "me"
+const group: ConversionLegScope = { kind: "group" }
+const directWithZoe: ConversionLegScope = {
+  friendName: "Zoe",
+  kind: "direct",
+}
+
+const person = (id: string, name: string): Person => ({
+  avatar_url: "",
+  email: null,
+  id,
+  is_deleted: false,
+  is_placeholder: false,
+  name,
+})
+
+const money = (currency: string, amountMinor: number): ConversionMoney => ({
+  amount_minor: amountMinor,
+  currency,
+})
+
+const leg = (
+  legPerson: Person,
+  from: ConversionMoney[],
+  to: ConversionMoney
+): LegBody => ({ from, person: legPerson, to })
+
+const me = person(meId, "Me Myself")
+const zoe = person("zoe", "Zoe")
+
+const amount = (
+  currency: string,
+  amountMinor: number,
+  direction: ConversionLegAmount["direction"]
+): ConversionLegAmount => ({ amountMinor, currency, direction })
+
+describe("conversionLegText", () => {
+  it("writes my leg in a group as card parts", () => {
+    expect(
+      conversionLegText(
+        leg(me, [money("EUR", -2000)], money("USD", -2500)),
+        meId,
+        group
+      )
+    ).toEqual({
+      after: amount("USD", 2500, "owe"),
+      explanation: "You will owe in US dollars instead of euros.",
+      now: [amount("EUR", 2000, "owe")],
+      title: "You owe",
+    })
+    expect(
+      conversionLegText(
+        leg(me, [money("EUR", 2000)], money("USD", 2500)),
+        meId,
+        group
+      )
+    ).toEqual({
+      after: amount("USD", 2500, "owed"),
+      explanation: "You will be owed in US dollars instead of euros.",
+      now: [amount("EUR", 2000, "owed")],
+      title: "You are owed",
+    })
+  })
+
+  it("writes another person's leg in a group without naming who they owe", () => {
+    expect(
+      conversionLegText(
+        leg(zoe, [money("EUR", -2000)], money("USD", -2500)),
+        meId,
+        group
+      )
+    ).toEqual({
+      after: amount("USD", 2500, "owe"),
+      explanation: "Zoe will owe in US dollars instead of euros.",
+      now: [amount("EUR", 2000, "owe")],
+      title: "Zoe owes",
+    })
+    expect(
+      conversionLegText(
+        leg(zoe, [money("EUR", 2000)], money("USD", 2500)),
+        meId,
+        group
+      )
+    ).toEqual({
+      after: amount("USD", 2500, "owed"),
+      explanation: "Zoe will be owed in US dollars instead of euros.",
+      now: [amount("EUR", 2000, "owed")],
+      title: "Zoe is owed",
+    })
+  })
+
+  it("names both people on a direct leg", () => {
+    expect(
+      conversionLegText(
+        leg(me, [money("EUR", -2000)], money("USD", -2500)),
+        meId,
+        directWithZoe
+      )
+    ).toMatchObject({
+      explanation: "You will owe Zoe in US dollars instead of euros.",
+      title: "You owe Zoe",
+    })
+    expect(
+      conversionLegText(
+        leg(me, [money("EUR", 2000)], money("USD", 2500)),
+        meId,
+        directWithZoe
+      )
+    ).toMatchObject({
+      explanation: "Zoe will owe you in US dollars instead of euros.",
+      title: "Zoe owes you",
+    })
+    expect(
+      conversionLegText(
+        leg(zoe, [money("EUR", -2000)], money("USD", -2500)),
+        meId,
+        directWithZoe
+      )
+    ).toMatchObject({
+      explanation: "Zoe will owe you in US dollars instead of euros.",
+      title: "Zoe owes you",
+    })
+    expect(
+      conversionLegText(
+        leg(zoe, [money("EUR", 2000)], money("USD", 2500)),
+        meId,
+        directWithZoe
+      )
+    ).toMatchObject({
+      explanation: "You will owe Zoe in US dollars instead of euros.",
+      title: "You owe Zoe",
+    })
+  })
+
+  it("lists every converted currency on its own now part", () => {
+    expect(
+      conversionLegText(
+        leg(me, [money("EUR", -2000), money("CAD", 1000)], money("USD", -1500)),
+        meId,
+        group
+      )
+    ).toEqual({
+      after: amount("USD", 1500, "owe"),
+      explanation:
+        "You will owe in US dollars instead of euros and Canadian dollars.",
+      now: [amount("EUR", 2000, "owe"), amount("CAD", 1000, "owed")],
+      title: "You owe",
+    })
+  })
+
+  it("lists an existing target balance last in now and keeps it out of the explanation", () => {
+    expect(
+      conversionLegText(
+        leg(
+          me,
+          [money("EUR", -2000), money("USD", -78031)],
+          money("USD", -82031)
+        ),
+        meId,
+        group
+      )
+    ).toEqual({
+      after: amount("USD", 82031, "owe"),
+      explanation: "You will owe in US dollars instead of euros.",
+      now: [amount("EUR", 2000, "owe"), amount("USD", 78031, "owe")],
+      title: "You owe",
+    })
+  })
+
+  it("says settled up when the leg lands on zero", () => {
+    const settled = conversionLegText(
+      leg(zoe, [money("EUR", -1)], money("USD", 0)),
+      meId,
+      group
+    )
+    expect(settled.after).toEqual(amount("USD", 0, "settled"))
+    expect(settled.explanation).toBe(
+      "Zoe will be settled up in US dollars instead of euros."
+    )
+    expect(settled.title).toBe("Zoe owes")
+  })
+})
+
+describe("conversionRateText", () => {
+  it("writes one source currency against the target", () => {
+    expect(conversionRateText("EUR", "USD", "1.2500")).toBe("1 EUR = 1.25 USD")
+    expect(conversionRateText("CAD", "USD", "0.7350000001")).toBe(
+      "1 CAD = 0.735 USD"
+    )
+    expect(conversionRateText("GBP", "USD", "nope")).toBeNull()
+  })
+})
+
+describe("currencyPluralName", () => {
+  it("pluralizes currency names for the explanation line", () => {
+    expect(currencyPluralName("USD")).toBe("US dollars")
+    expect(currencyPluralName("EUR")).toBe("euros")
+    expect(currencyPluralName("GBP")).toBe("British pounds")
+    expect(currencyPluralName("CAD")).toBe("Canadian dollars")
+    expect(currencyPluralName("JPY")).toBe("Japanese yen")
+  })
+
+  it("falls back to the code for a code Intl rejects", () => {
+    expect(currencyPluralName("US")).toBe("US")
+  })
+})

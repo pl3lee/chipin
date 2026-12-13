@@ -253,6 +253,9 @@ func buildLegs(
 		if len(from) == 0 {
 			continue
 		}
+		if amount := targetBalances[person]; amount != 0 {
+			from = append(from, money.Money{Currency: target, AmountMinor: amount})
+		}
 		legs = append(legs, Leg{
 			PersonID: person,
 			From:     from,

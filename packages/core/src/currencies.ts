@@ -57,6 +57,20 @@ export const currencyOption = (code: string): CurrencyOption =>
     label: code,
   }
 
+export const currencyPluralName = (code: string): string => {
+  try {
+    const formatted = new Intl.NumberFormat("en", {
+      currency: code,
+      currencyDisplay: "name",
+      style: "currency",
+    }).format(2)
+    const name = formatted.replace(/^[0-9][0-9.,\s]*/, "").trim()
+    return name === "" ? code : name
+  } catch {
+    return code
+  }
+}
+
 export const searchCurrencies = (query: string): readonly CurrencyOption[] => {
   const needle = query.trim().toLowerCase()
   if (needle === "") {

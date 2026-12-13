@@ -199,7 +199,7 @@ export function GroupBalances({
               variant="outline"
             >
               <ArrowLeftRight />
-              Convert balances to one currency
+              Convert balances
             </Button>
           ) : null}
         </div>

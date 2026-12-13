@@ -42,6 +42,22 @@ export const ratesDateLabel = (value: string): string => {
   )
 }
 
+const MONTH_DAY = {
+  day: "numeric",
+  month: "short",
+} as const
+
+export const ratesDayLabel = (value: string): string => {
+  const match = RATES_DATE_PATTERN.exec(value)
+  if (!match) {
+    return value
+  }
+
+  return new Intl.DateTimeFormat("en-US", MONTH_DAY).format(
+    new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  )
+}
+
 export const convertedOnLabel = (value: string, timeZone?: string): string => {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) {
@@ -59,8 +75,8 @@ export const conversionTitle = (currency: string) => `Converted to ${currency}`
 export const conversionRatesSentence = (target: string, ratesDate: string) =>
   `Rates of ${ratesDateLabel(ratesDate)}. Balances in other currencies become ${target}.`
 
-export const conversionScopeTitle = (scope: ConversionScope): string =>
-  "personId" in scope ? "Convert direct balance" : "Convert balances"
+export const conversionScopeTitle = (currency: string): string =>
+  `Convert balances to ${currency}`
 
 export const conversionScopeParams = (
   scope: ConversionScope,

@@ -163,9 +163,11 @@ gateway's rates (base = each converted currency, quoted into the target) drive t
   units) is rounded half away from zero, then single minor units move so the entry is zero-sum
   again: units leave the most over-rounded people first and reach the most under-rounded people
   first, ties to the lower person id. If every converted value rounds to zero the entry is skipped.
-- Every person in the scope with a non-zero converted-currency net appears once with their balance
-  per converted currency (`from`) and their resulting balance in the target currency (`to`), which
-  includes any balance they already had in that currency.
+- Every person in the scope with a non-zero converted-currency net appears once with every balance
+  they held before the conversion (`from`): their net in each converted currency, then their
+  existing balance in the target currency last, when it is not zero. Their resulting balance in
+  the target currency (`to`) is that existing target balance plus the converted parts of `from`
+  at the rates, so the parts of `from` add up to `to`.
 
 The write reads the scope's balances and plans inside one transaction that holds an advisory lock on
 the scope (the group id, or the two people of a friendship, in either order), so two conversions of
@@ -793,8 +795,10 @@ lines is read from its items. Rules:
 
 - `GET /v1/conversions/preview?group_id|person_id&currency=CAD` → `{ currency, rates_date,
   legs: [{ person, from: [Money], to: Money }] }`: what each person's balance becomes, without
-  writing. `from` is their net in each converted currency, `to` their resulting balance in the
-  target. 422 when the scope has no balance in a currency other than the target, 404 for a group I
+  writing. `from` lists every balance before the conversion — their net in each converted
+  currency, then their existing balance in the target currency last when it is not zero — and
+  `to` is their resulting balance in the target. 422 when the scope has no balance in a currency
+  other than the target, 404 for a group I
   am not in or a person I am not friends with. A rate no source publishes is a 422 whose detail
   names the currency, because retrying never helps:
   `"ChipIn has no exchange rate for TWD, so it cannot convert these balances."` A gateway that

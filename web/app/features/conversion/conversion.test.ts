@@ -45,13 +45,8 @@ describe("conversion copy", () => {
     )
   })
 
-  it("titles the dialog by scope", () => {
-    expect(conversionScopeTitle({ groupId: "g1", name: "Lisbon trip" })).toBe(
-      "Convert balances"
-    )
-    expect(conversionScopeTitle({ name: "Alex Chen", personId: "p1" })).toBe(
-      "Convert direct balance"
-    )
+  it("names the target currency in the dialog title", () => {
+    expect(conversionScopeTitle("USD")).toBe("Convert balances to USD")
   })
 
   it("asks the preview for the scope the dialog was opened on", () => {

@@ -348,7 +348,7 @@ export default function FriendScreen() {
             {canConvertDirect ? (
               <FriendSheetRow
                 icon="swap-horizontal-outline"
-                label="Convert direct balance to one currency"
+                label="Convert balances"
                 onPress={() =>
                   router.push({
                     pathname: "/convert",

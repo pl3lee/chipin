@@ -1,10 +1,15 @@
-import { conversionPreviewNote } from "@chipin/core/conversion"
+import {
+  conversionPreviewNote,
+  conversionRateText,
+} from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
+import { isRetryableError } from "@chipin/core/errors"
 import type { ConvertBody } from "@chipin/core/generated/model"
-import { useQueryClient } from "@tanstack/react-query"
+import { displayName } from "@chipin/core/person"
+import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { Alert, View } from "react-native"
+import { View } from "react-native"
 import { Button } from "@/components/button"
 import {
   ConversionLegs,
@@ -15,10 +20,13 @@ import {
   CurrencyPickerSkeleton,
 } from "@/components/currency-picker"
 import { ScreenHeader } from "@/components/header"
+import { Notice } from "@/components/notice"
 import { Screen } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
+  getGetV1FxRatesQueryOptions,
   useDeleteV1ConversionsByConversionId,
   useGetV1ConversionsPreview,
   useGetV1GroupsByGroupId,
@@ -26,7 +34,7 @@ import {
   usePostV1Conversions,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { ratesNote } from "@/lib/conversion"
+import { formatShortDate } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
@@ -78,6 +86,35 @@ export default function ConvertScreen() {
   const preview = successData(previewQuery.data?.data)
   const legs = preview?.legs ?? []
   const loading = meQuery.isLoading || groupQuery.isLoading
+  const sourceCurrencies = [
+    ...new Set(
+      legs
+        .flatMap((leg) => (leg.from ?? []).map((part) => part.currency))
+        .filter((code) => code !== currency)
+    ),
+  ]
+  const rateQueries = useQueries({
+    queries: sourceCurrencies.map((base) =>
+      getGetV1FxRatesQueryOptions(
+        { base },
+        { query: { enabled: preview !== null, staleTime: 12 * 60 * 60 * 1000 } }
+      )
+    ),
+  })
+  const rateLines = preview
+    ? sourceCurrencies.flatMap((source, index) => {
+        const rate = successData(rateQueries[index]?.data?.data)?.rates?.[
+          currency
+        ]
+        const text = rate ? conversionRateText(source, currency, rate) : null
+        return text ? [`${text} · ${formatShortDate(preview.rates_date)}`] : []
+      })
+    : []
+  const friend =
+    personId === ""
+      ? undefined
+      : legs.find((leg) => leg.person.id !== (me?.id ?? ""))?.person
+  const friendName = friend ? displayName(friend, me?.id ?? "") : null
 
   const close = () => {
     if (router.canGoBack()) {
@@ -87,12 +124,15 @@ export default function ConvertScreen() {
     router.replace("/(tabs)")
   }
 
+  const toast = useToast()
+
   const undo = async (conversionId: string) => {
     try {
       await remove.mutateAsync({ conversionId })
       await queryClient.invalidateQueries()
+      toast.show({ message: "Conversion undone." })
     } catch (caught) {
-      Alert.alert("Could not undo the conversion", describeError(caught))
+      toast.show({ message: describeError(caught) })
     }
   }
 
@@ -108,23 +148,23 @@ export default function ConvertScreen() {
     try {
       const response = await create.mutateAsync({ data: body })
       const created = successData(response.data)
-      await queryClient.invalidateQueries()
       close()
-      Alert.alert(
-        `Balances are in ${currency}`,
-        `Every balance in this ${groupId === "" ? "friendship" : "group"} now reads in ${currency}.`,
-        [
-          ...(created
-            ? [
-                {
-                  text: "Undo",
-                  onPress: () => void undo(created.id),
-                },
-              ]
-            : []),
-          { style: "cancel" as const, text: "Done" },
-        ]
-      )
+      await queryClient.invalidateQueries()
+      toast.show({
+        actions: created
+          ? [
+              {
+                label: "Undo",
+                onPress: () => void undo(created.id),
+              },
+              {
+                label: "View",
+                onPress: () => router.push(`/conversion/${created.id}`),
+              },
+            ]
+          : undefined,
+        message: `Balances are in ${created?.currency ?? currency}.`,
+      })
     } catch (caught) {
       setFailure(describeError(caught))
     }
@@ -132,7 +172,7 @@ export default function ConvertScreen() {
 
   return (
     <Screen>
-      <ScreenHeader onBack={close} title="Convert balances" />
+      <ScreenHeader onBack={close} title={`Convert balances to ${currency}`} />
 
       {loading ? (
         <>
@@ -156,21 +196,38 @@ export default function ConvertScreen() {
       ) : null}
 
       {previewQuery.error ? (
-        <AppText tone="owe" variant="small">
-          {describeError(previewQuery.error)}
-        </AppText>
+        <Notice
+          message={describeError(previewQuery.error)}
+          onRetry={
+            isRetryableError(previewQuery.error)
+              ? () => void previewQuery.refetch()
+              : undefined
+          }
+          retryLabel="Retry"
+          tone="error"
+        />
       ) : null}
 
       {preview ? (
-        <View style={{ gap: 8 }}>
-          <AppText variant="heading">After converting</AppText>
-          <AppText tone="muted" variant="small">
-            {conversionPreviewNote}
+        <View style={{ gap: 12 }}>
+          <AppText variant="heading">
+            {groupId !== ""
+              ? `After converting, this group holds ${preview.currency}`
+              : friendName
+                ? `After converting, your balance with ${friendName} is in ${preview.currency}`
+                : `After converting, your balance is in ${preview.currency}`}
           </AppText>
-          <ConversionLegs legs={legs} meId={me?.id ?? ""} />
-          <AppText tone="muted" variant="small">
-            {ratesNote(preview.currency, preview.rates_date)}
-          </AppText>
+          <Notice message={conversionPreviewNote} tone="info" />
+          <ConversionLegs
+            direct={personId !== ""}
+            legs={legs}
+            meId={me?.id ?? ""}
+          />
+          {rateLines.map((line) => (
+            <AppText key={line} variant="mono">
+              {line}
+            </AppText>
+          ))}
         </View>
       ) : null}
 
@@ -186,6 +243,13 @@ export default function ConvertScreen() {
         loading={create.isPending}
         onPress={() => void confirm()}
       />
+      <AppText tone="muted" variant="small">
+        {groupId !== ""
+          ? "The conversion is listed in the group's activity, and it can be undone there."
+          : friendName
+            ? `The conversion is listed in your activity with ${friendName}, and it can be undone there.`
+            : "The conversion is listed in your activity, and it can be undone there."}
+      </AppText>
     </Screen>
   )
 }
