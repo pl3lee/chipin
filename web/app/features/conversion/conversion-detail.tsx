@@ -1,10 +1,12 @@
+import {
+  type ConversionLegScope,
+  visibleConversionLegs,
+} from "@chipin/core/conversion"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowLeftRight, ArrowRight, RotateCcw, Trash2 } from "lucide-react"
+import { ArrowLeftRight, RotateCcw, Undo2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { Money } from "~/components/money"
-import { PersonAvatar } from "~/components/person-avatar"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,6 +34,7 @@ import {
 import { successData } from "~/lib/api-response"
 
 import { conversionTitle, convertedOnLabel, ratesDateLabel } from "./conversion"
+import { ConversionLegCard } from "./conversion-leg-card"
 
 export type ConversionDetailProps = {
   conversionId: string
@@ -83,6 +86,10 @@ export function ConversionDetail({
       (group) => group.id === conversion.group_id
     )?.name ?? null
   const deleted = conversion.deleted_at !== null
+  const legScope: ConversionLegScope =
+    conversion.group_id === null && other
+      ? { friendName: displayName(other, meId), kind: "direct" }
+      : { kind: "group" }
   const scopeLabel = conversion.group_id
     ? (groupName ?? "Group")
     : other
@@ -103,7 +110,7 @@ export function ConversionDetail({
         },
       })
     } catch (caught) {
-      toast.error(errorMessage(caught))
+      toast.error(`Could not undo the conversion. ${errorMessage(caught)}`)
     }
   }
 
@@ -142,43 +149,17 @@ export function ConversionDetail({
           </div>
         ) : null}
 
-        <ul className="divide-y divide-border/70">
-          {legs.map((leg) => (
-            <li className="flex items-center gap-3 py-2.5" key={leg.person.id}>
-              <PersonAvatar
-                id={leg.person.id}
-                isPlaceholder={leg.person.is_placeholder}
-                name={leg.person.name}
-                size="sm"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-sm">
-                  {displayName(leg.person, meId)}
-                </span>
-                <span className="block truncate text-xs">
-                  {(leg.from ?? []).map((amount, index) => (
-                    <span key={amount.currency}>
-                      {index > 0 ? (
-                        <span className="text-muted-foreground">{" · "}</span>
-                      ) : null}
-                      <Money
-                        amountMinor={amount.amount_minor}
-                        currency={amount.currency}
-                        tone="muted"
-                      />
-                    </span>
-                  ))}
-                </span>
-              </span>
-              <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-              <Money
-                amountMinor={leg.to.amount_minor}
-                className="shrink-0 font-medium text-sm"
-                currency={leg.to.currency}
-              />
-            </li>
+        <div className="space-y-3">
+          {visibleConversionLegs(legs, meId, legScope).map((leg) => (
+            <ConversionLegCard
+              detail
+              key={leg.person.id}
+              leg={leg}
+              meId={meId}
+              scope={legScope}
+            />
           ))}
-        </ul>
+        </div>
 
         <p className="text-muted-foreground text-xs">
           Rates of {ratesDateLabel(conversion.rates_date)}. Converted by{" "}
@@ -204,8 +185,8 @@ export function ConversionDetail({
             size="sm"
             variant="destructive"
           >
-            <Trash2 />
-            Delete
+            <Undo2 />
+            Undo conversion
           </Button>
         )}
       </div>

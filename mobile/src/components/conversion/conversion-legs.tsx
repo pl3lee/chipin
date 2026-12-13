@@ -1,90 +1,134 @@
+import {
+  type ConversionLegAmount,
+  type ConversionLegScope,
+  conversionDirectionLabels,
+  conversionLegText,
+  visibleConversionLegs,
+} from "@chipin/core/conversion"
 import type { LegBody } from "@chipin/core/generated/model"
-import { displayName } from "@chipin/core/person"
-import type { ViewStyle } from "react-native"
+import { Ionicons } from "@expo/vector-icons"
 import { View } from "react-native"
 import { Avatar } from "@/components/avatar"
-import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
-import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
+import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { conversionSourceText } from "@/lib/conversion"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
 
-const LEG_ROW: ViewStyle = {
-  alignItems: "center",
-  flexDirection: "row",
-  gap: 12,
-  paddingVertical: 10,
-}
 const AVATAR_SIZE = 30
+const CARD_GAP = 12
 const TEXT_GAP = 2
 
-export function ConversionLegs({
-  legs,
-  meId,
+const toneFor = (mine: boolean, part: ConversionLegAmount) =>
+  part.direction === "settled" ? "muted" : mine ? part.direction : "ink"
+
+function LegAmount({
+  mine,
+  part,
 }: {
-  legs: readonly LegBody[]
-  meId: string
+  mine: boolean
+  part: ConversionLegAmount
 }) {
   return (
-    <View>
-      {legs.map((leg, index) => {
-        const mine = leg.person.id === meId
-        const sign =
-          leg.to.amount_minor > 0
-            ? "owed"
-            : leg.to.amount_minor < 0
-              ? "owe"
-              : "muted"
+    <Money
+      amountMinor={part.amountMinor}
+      currency={part.currency}
+      tone={toneFor(mine, part)}
+      variant="small"
+    />
+  )
+}
 
+export function ConversionLegs({
+  detail = false,
+  legs,
+  meId,
+  scope,
+}: {
+  detail?: boolean
+  legs: readonly LegBody[]
+  meId: string
+  scope: ConversionLegScope
+}) {
+  const { colors } = useTheme()
+  const visibleLegs = visibleConversionLegs(legs, meId, scope)
+
+  return (
+    <View style={{ gap: CARD_GAP }}>
+      {visibleLegs.map((leg) => {
+        const text = conversionLegText(leg, meId, scope)
+        const mine = leg.person.id === meId
         return (
-          <View key={leg.person.id}>
-            {index > 0 ? <Divider /> : null}
-            <View collapsable={false} style={LEG_ROW} testID="conversion-leg">
+          <View
+            collapsable={false}
+            key={leg.person.id}
+            style={{
+              borderColor: colors.border,
+              borderRadius: radii.card,
+              borderWidth: 1,
+              gap: 10,
+              padding: 14,
+            }}
+            testID="conversion-leg"
+          >
+            <View
+              style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+            >
               <Avatar
                 id={leg.person.id}
                 isPlaceholder={leg.person.is_placeholder}
                 name={leg.person.name}
                 size={AVATAR_SIZE}
               />
+              <AppText numberOfLines={1} variant="heading">
+                {text.title}
+              </AppText>
+            </View>
+            <View
+              style={{
+                alignItems: "flex-start",
+                flexDirection: "row",
+                gap: 10,
+              }}
+            >
               <View style={{ flex: 1, gap: TEXT_GAP }}>
-                <AppText numberOfLines={1} variant="small">
-                  {displayName(leg.person, meId)}
-                </AppText>
-                <AppText
-                  accessibilityLabel={conversionSourceText(leg)}
-                  numberOfLines={1}
-                  tone="muted"
-                  variant="caption"
-                >
-                  {(leg.from ?? []).map((money, position) => (
-                    <AppText
-                      key={money.currency}
-                      tone="muted"
-                      variant="caption"
-                    >
-                      {position > 0 ? " · " : ""}
-                      <Money
-                        amountMinor={money.amount_minor}
-                        currency={money.currency}
-                        tone="muted"
-                        variant="caption"
-                      />
-                    </AppText>
-                  ))}
-                </AppText>
-              </View>
-              <View style={{ alignItems: "flex-end", gap: TEXT_GAP }}>
                 <AppText tone="muted" variant="caption">
-                  becomes
+                  {detail ? "Before" : "Now"}
                 </AppText>
-                <Money
-                  amountMinor={leg.to.amount_minor}
-                  currency={leg.to.currency}
-                  tone={mine ? sign : "ink"}
-                  variant="small"
-                />
+                {text.now.map((part) => (
+                  <View
+                    key={part.currency}
+                    style={{ flexDirection: "row", gap: 6 }}
+                  >
+                    <AppText tone="muted" variant="small">
+                      {conversionDirectionLabels[part.direction]}
+                    </AppText>
+                    <LegAmount mine={mine} part={part} />
+                  </View>
+                ))}
+              </View>
+              <Ionicons
+                color={colors.muted}
+                name="arrow-forward"
+                size={18}
+                style={{ marginTop: 18 }}
+              />
+              <View style={{ flex: 1, gap: TEXT_GAP }}>
+                <AppText tone="muted" variant="caption">
+                  {detail ? "After" : "After converting"}
+                </AppText>
+                <LegAmount mine={mine} part={text.after} />
               </View>
             </View>
+            <View
+              style={{
+                backgroundColor: colors.border,
+                height: 1,
+              }}
+            />
+            <AppText tone="muted" variant="small">
+              {text.explanation}
+            </AppText>
           </View>
         )
       })}
@@ -94,23 +138,15 @@ export function ConversionLegs({
 
 export function ConversionLegsSkeleton({ legs = 2 }: { legs?: number }) {
   return (
-    <View>
+    <View style={{ gap: CARD_GAP }}>
       {Array.from({ length: legs }, (_, line) => line).map((line) => (
-        <View key={`conversion-leg-skeleton-${line}`}>
-          {line > 0 ? <Divider /> : null}
-          <View style={LEG_ROW}>
-            <SkeletonCircle size={AVATAR_SIZE} />
-            <View style={{ flex: 1, gap: TEXT_GAP }}>
-              <SkeletonText variant="small" width="45%" />
-              <SkeletonText variant="caption" width="60%" />
-            </View>
-            <View style={{ alignItems: "flex-end", gap: TEXT_GAP }}>
-              <SkeletonText variant="caption" width={52} />
-              <SkeletonText variant="small" width={64} />
-            </View>
-          </View>
-        </View>
+        <SkeletonBlock
+          height={118}
+          key={"conversion-leg-skeleton-" + String(line)}
+          radius={radii.card}
+        />
       ))}
+      <SkeletonText variant="small" width="60%" />
     </View>
   )
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -25,6 +26,8 @@ import (
 	posthoggateway "github.com/pl3lee/chipin/api/internal/gateway/posthog"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
+	telemetrygateway "github.com/pl3lee/chipin/api/internal/gateway/telemetry"
+	"github.com/pl3lee/chipin/api/internal/observability"
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
 	connectgrantrepo "github.com/pl3lee/chipin/api/internal/repository/connectgrant"
@@ -105,6 +108,22 @@ func (w Workers) All() []Runner {
 	return runners
 }
 
+// posthogRecorder builds the PostHog recorder only when the resolved
+// telemetry settings route events or errors to PostHog; every other server
+// gets the no-op recorder and constructs no client.
+func posthogRecorder(cfg config.Config) domainanalytics.Recorder {
+	if !strings.EqualFold(strings.TrimSpace(cfg.TelemetryProvider), "posthog") || (!cfg.TelemetryEvents && !cfg.TelemetryErrors) {
+		return domainanalytics.Noop{}
+	}
+
+	return posthoggateway.New(posthoggateway.Config{
+		ProjectToken: cfg.PostHogProjectToken,
+		Host:         cfg.PostHogHost,
+		Environment:  cfg.TelemetryEnvironment,
+		Release:      cfg.TelemetryRelease,
+	})
+}
+
 // Build wires the repositories, services, gateways and HTTP handler over the
 // pool and Redis client. It opens nothing and starts nothing: the caller owns
 // both connections, serves the handler and runs the workers.
@@ -118,9 +137,14 @@ func Build(
 	queries := sqlc.New(pool)
 	analytics := options.Analytics
 	if analytics == nil {
-		analytics = posthoggateway.New(posthoggateway.Config{
-			ProjectToken: cfg.PostHogProjectToken,
-			Host:         cfg.PostHogHost,
+		analytics = telemetrygateway.New(telemetrygateway.Config{
+			Provider:    cfg.TelemetryProvider,
+			Events:      cfg.TelemetryEvents,
+			Errors:      cfg.TelemetryErrors,
+			Environment: cfg.TelemetryEnvironment,
+			Release:     cfg.TelemetryRelease,
+			PostHog:     posthogRecorder(cfg),
+			Signal:      observability.Signal,
 		})
 	}
 
@@ -242,6 +266,7 @@ func Build(
 		OAuthService:        oauthSvc,
 		PeopleService:       peopleService,
 		FriendsService:      peopleService,
+		MCPPeople:           peopleService,
 		GroupService:        groupService,
 		InviteService:       groupService,
 		ActivityService:     activityService,

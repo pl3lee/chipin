@@ -56,11 +56,8 @@ export const convertedAtRates = (ratesDate: string) =>
 
 export const conversionTitle = (currency: string) => `Converted to ${currency}`
 
-export const conversionRatesSentence = (target: string, ratesDate: string) =>
-  `Rates of ${ratesDateLabel(ratesDate)}. Balances in other currencies become ${target}.`
-
-export const conversionScopeTitle = (scope: ConversionScope): string =>
-  "personId" in scope ? "Convert direct balance" : "Convert balances"
+export const conversionScopeTitle = (currency: string): string =>
+  `Convert balances to ${currency}`
 
 export const conversionScopeParams = (
   scope: ConversionScope,

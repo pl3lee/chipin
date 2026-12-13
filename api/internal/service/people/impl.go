@@ -48,6 +48,15 @@ func (s *PeopleServiceImpl) Search(ctx context.Context, input SearchPeopleInput)
 	return SearchPeopleOutput{People: people}, nil
 }
 
+func (s *PeopleServiceImpl) ListKnownPeople(ctx context.Context, input ListKnownPeopleInput) (ListKnownPeopleOutput, error) {
+	people, err := s.personRepository.ListKnownPeople(ctx, input.UserID)
+	if err != nil {
+		return ListKnownPeopleOutput{}, fmt.Errorf("list known people: %w", err)
+	}
+
+	return ListKnownPeopleOutput{People: people}, nil
+}
+
 func (s *PeopleServiceImpl) ListFriends(ctx context.Context, input ListFriendsInput) (ListFriendsOutput, error) {
 	friends, err := s.personRepository.ListFriends(ctx, input.UserID)
 	if err != nil {

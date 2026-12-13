@@ -13,6 +13,7 @@ import (
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 	"github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 )
@@ -313,11 +314,20 @@ func (h Handler) updateExpense(ctx context.Context, input *UpdateExpenseInput) (
 	if bodyErr != nil {
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, bodyErr.Error())
 	}
+	var expectedUpdatedAt *time.Time
+	if input.Body.ExpectedUpdatedAt != nil {
+		parsed, parseErr := time.Parse(time.RFC3339Nano, *input.Body.ExpectedUpdatedAt)
+		if parseErr != nil {
+			return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "expected_updated_at must be an RFC3339 timestamp")
+		}
+		expectedUpdatedAt = &parsed
+	}
 	updated, updateErr := h.expenseService.UpdateExpense(ctx, expenseservice.UpdateExpenseInput{
-		Actor:     authenticated.User,
-		ViaAgent:  authenticated.ViaAgent(),
-		ExpenseID: expenseID,
-		Expense:   domainInput,
+		Actor:             authenticated.User,
+		ViaAgent:          authenticated.ViaAgent(),
+		ExpenseID:         expenseID,
+		Expense:           domainInput,
+		ExpectedUpdatedAt: expectedUpdatedAt,
 	})
 	if updateErr != nil {
 		return nil, expenseError(ctx, updateErr)
@@ -632,7 +642,7 @@ func (h Handler) getReceipt(ctx context.Context, input *GetReceiptInput) (*huma.
 		humaContext.SetHeader("Content-Type", file.ContentType)
 		humaContext.SetHeader("Cache-Control", "private, max-age=60")
 		if _, copyErr := io.Copy(humaContext.BodyWriter(), file.Reader); copyErr != nil {
-			sharedapi.LogInternalError(humaContext.Context(), copyErr)
+			errlog.LogInternalError(humaContext.Context(), copyErr)
 		}
 	}}, nil
 }

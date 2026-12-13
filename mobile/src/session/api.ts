@@ -1,8 +1,7 @@
 // React Native keeps cookies, and a local-bypass server sets a session cookie
 // on any anonymous request.
 
-import type { AnalyticsTarget } from "@/analytics/target"
-import { parseAnalyticsTarget } from "@/analytics/target"
+import { parseTelemetry, type Telemetry } from "@chipin/core/telemetry"
 import type { SignupMode } from "@/lib/server-check"
 
 import type { AppleSignInRequest } from "./apple"
@@ -16,7 +15,7 @@ export const SIGNUP_CLOSED_MESSAGE =
   "This server is invite-only. Ask someone who uses it to add you by your email, or to send you an invite link."
 
 export type Discovery = {
-  analytics: AnalyticsTarget | null
+  telemetry: Telemetry | null
   authProviders: string[]
   service: "chipin"
   signIn: DiscoveryMode
@@ -83,7 +82,7 @@ const parseDiscovery = (data: unknown): Discovery | null => {
   }
 
   const record = data as {
-    analytics?: unknown
+    telemetry?: unknown
     authProviders?: unknown
     service?: unknown
     signIn?: unknown
@@ -97,7 +96,7 @@ const parseDiscovery = (data: unknown): Discovery | null => {
   }
 
   return {
-    analytics: parseAnalyticsTarget(record.analytics),
+    telemetry: parseTelemetry(record.telemetry),
     authProviders: readAuthProviders(record.authProviders),
     service: "chipin",
     signIn: record.signIn,

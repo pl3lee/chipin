@@ -4,6 +4,11 @@ import { todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
 import type { Person, SuggestionBody } from "@chipin/core/generated/model"
 import { formatMoney, fromMinor } from "@chipin/core/money"
+import {
+  paymentPeople,
+  suggestionLine,
+  validatePaymentDraft,
+} from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Loader2 } from "lucide-react"
@@ -35,7 +40,6 @@ import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { cn } from "~/lib/utils"
 import type { SettleUpOpenOptions } from "./settle-up-context"
-import { suggestionPhrase } from "./settle-up-suggestion"
 
 export type SettleUpDialogProps = {
   onClose: () => void
@@ -103,7 +107,7 @@ export function SettleUpDialog({
   const meQuery = useGetV1Me({ query: { enabled: open } })
   const friendsQuery = useGetV1Friends({ query: { enabled: open } })
   const groupsQuery = useGetV1Groups(
-    { include_archived: false },
+    { include_archived: true },
     { query: { enabled: open } }
   )
   const editing = options.payment ?? null
@@ -141,20 +145,15 @@ export function SettleUpDialog({
   const updatePayment = usePutV1PaymentsByExpenseId()
 
   const contextGroup = groups.find((group) => group.id === paymentGroupId)
-  const manualPeople = useMemo(() => {
-    const map = new Map<string, Person>()
-    if (me) {
-      map.set(me.id, me)
-    }
-    for (const person of contextGroup
-      ? (contextGroup.members ?? [])
-      : friends) {
-      map.set(person.id, person)
-    }
-    return [...map.values()].sort((left, right) =>
-      left.name.localeCompare(right.name)
-    )
-  }, [contextGroup, friends, me])
+  const manualPeople = useMemo(
+    () =>
+      paymentPeople({
+        me: me ?? null,
+        payment: editing,
+        people: contextGroup ? (contextGroup.members ?? []) : friends,
+      }),
+    [contextGroup, editing, friends, me]
+  )
 
   const effectiveCurrency = currency
   const amountResult = evaluateAmountExpression(amount, effectiveCurrency)
@@ -188,33 +187,22 @@ export function SettleUpDialog({
     setError(null)
   }
 
+  const check = validatePaymentDraft(
+    { amount, currency: effectiveCurrency, date, fromId, notes, toId },
+    paymentGroupId
+  )
   const formVisible = Boolean(editing) || manual || selected !== null
-  const validationMessage = (() => {
-    if (!fromId || !toId) {
-      return "Choose who paid and who received the payment."
-    }
-    if (fromId === toId) {
-      return "A payment needs two different people."
-    }
-    return amountResult.ok ? null : amountResult.error.message
-  })()
+  const canSubmit = formVisible && check.ok
 
   const save = async () => {
-    if (!formVisible || validationMessage || !amountResult.ok) {
+    if (!check.ok) {
+      setError(check.message)
       return
     }
 
     setSaving(true)
     setError(null)
-    const body = {
-      amount_minor: amountResult.amountMinor,
-      currency: effectiveCurrency,
-      date,
-      from_person_id: fromId,
-      group_id: paymentGroupId ?? undefined,
-      notes: notes.trim(),
-      to_person_id: toId,
-    }
+    const body = check.body
 
     try {
       const response = editing
@@ -237,19 +225,10 @@ export function SettleUpDialog({
     }
   }
 
-  const suggestionLine = (suggestion: SuggestionBody) => {
-    const phrase = suggestionPhrase(suggestion.from.id, me?.id ?? "")
-    const other = phrase.iOwe ? suggestion.to : suggestion.from
-    return {
-      ...phrase,
-      other,
-    }
-  }
-
   return (
     <Dialog onOpenChange={(next) => !next && onClose()} open={open}>
       <DialogContent
-        className="flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
+        className="ph-no-capture flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
         onKeyDown={stopHotkeyPropagation}
       >
         <DialogHeader className="shrink-0 border-border border-b px-5 py-4">
@@ -275,7 +254,7 @@ export function SettleUpDialog({
                 </p>
               ) : (
                 suggestions.map((suggestion) => {
-                  const line = suggestionLine(suggestion)
+                  const line = suggestionLine(suggestion, me?.id ?? "")
                   const active =
                     selected?.from.id === suggestion.from.id &&
                     selected?.to.id === suggestion.to.id &&
@@ -480,13 +459,13 @@ export function SettleUpDialog({
         </div>
 
         <DialogFooter className="shrink-0 flex-row flex-wrap justify-end border-border border-t px-5 py-3">
-          {formVisible && validationMessage ? (
+          {formVisible && !check.ok ? (
             <p
               className="w-full text-muted-foreground text-sm"
               id="settle-up-validation"
               role="status"
             >
-              {validationMessage}
+              {check.message}
             </p>
           ) : null}
           <Button onClick={onClose} type="button" variant="outline">
@@ -494,11 +473,9 @@ export function SettleUpDialog({
           </Button>
           <Button
             aria-describedby={
-              formVisible && validationMessage
-                ? "settle-up-validation"
-                : undefined
+              formVisible && !check.ok ? "settle-up-validation" : undefined
             }
-            disabled={saving || !formVisible || validationMessage !== null}
+            disabled={saving || !canSubmit}
             onClick={save}
             type="button"
           >

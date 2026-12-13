@@ -50,6 +50,8 @@ This file is the contract between the API, the web app and the MCP server. The s
 - A member can be removed from a group (or leave) only when their net balance in that group is
   zero in every currency. A friend can be removed only when the direct and group balances with
   them are zero; removing a friend removes only the explicit friendship, not shared groups.
+  Any later write that puts both on one live expense or payment (a new one, an edit, a claimed
+  line or a restore) makes them friends again.
 - A group can be deleted only by a current member when every member's balance is zero.
 
 ## Deleted persons
@@ -84,7 +86,9 @@ balance with them as described above, and an expense they are already on can sti
 survivors as long as they are not added to a different one. A recurring schedule whose template names
 a deleted person is stopped on its next run instead of charging them again (the same rule that
 stops it when someone left the group). Every surface shows them as "Deleted user" (web, mobile, MCP,
-CSV export), and `Person.is_deleted` is true so a client can hide actions that need a live person.
+CSV export, which writes deleted people as "Deleted user" and adds a numbered suffix when two
+people would share a column name), and `Person.is_deleted` is true so a client can hide actions
+that need a live person.
 
 ## Split math (`internal/domain/split`)
 
@@ -159,9 +163,11 @@ gateway's rates (base = each converted currency, quoted into the target) drive t
   units) is rounded half away from zero, then single minor units move so the entry is zero-sum
   again: units leave the most over-rounded people first and reach the most under-rounded people
   first, ties to the lower person id. If every converted value rounds to zero the entry is skipped.
-- Every person in the scope with a non-zero converted-currency net appears once with their balance
-  per converted currency (`from`) and their resulting balance in the target currency (`to`), which
-  includes any balance they already had in that currency.
+- Every person in the scope with a non-zero converted-currency net appears once with every balance
+  they held before the conversion (`from`): their net in each converted currency, then their
+  existing balance in the target currency last, when it is not zero. Their resulting balance in
+  the target currency (`to`) is that existing target balance plus the converted parts of `from`
+  at the rates, so the parts of `from` add up to `to`.
 
 The write reads the scope's balances and plans inside one transaction that holds an advisory lock on
 the scope (the group id, or the two people of a friendship, in either order), so two conversions of
@@ -186,7 +192,8 @@ Fixed list, each with `id`, `label`, `section` (section id), `section_label`, `i
 - Travel: `lodging` (bed-double), `activities` (ticket)
 - Life: `medical` (stethoscope), `insurance` (shield), `clothing` (shirt), `gifts` (gift), `education` (graduation-cap), `childcare` (baby), `subscriptions` (repeat)
 - Entertainment: `entertainment` (clapperboard), `games` (gamepad-2), `sports` (dumbbell), `music` (music)
-- Other: `general` (receipt), `payment` (hand-coins, payments only)
+- Other: `general` (receipt), `payment` (hand-coins, payments only). An expense (kind `expense`)
+  with category `payment` is refused with 422 naming the rule; `payment` is never guessed
 
 `Guess(description string) ID` maps keywords (case-insensitive, word match) to a category,
 for example uber/lyft/taxi→taxi, airbnb/hotel/hostel→lodging, costco/groceries/supermarket→groceries,
@@ -220,41 +227,146 @@ member's badge. The actor is a recipient with
 `via_agent` is true when the request authenticated with an OAuth access token (see "Agent
 authorization (OAuth 2.1)").
 
-## Product analytics and error tracking
+## Product analytics, errors, logs and replay
 
-A server reports to PostHog only when it sets `POSTHOG_PROJECT_TOKEN` (and optionally
-`POSTHOG_HOST`, default `https://us.i.posthog.com`). Unset means fully off: the API records
-nothing, `/v1/server` announces `analytics: null`, and both clients start nothing, so a
-self-hosted server and a local development run send nothing anywhere. The project token is a
-public client key: it can only ingest events, and it is what `/v1/server` hands to the web app
-and the mobile app so all three report to the same project.
+Telemetry is controlled by the connected server, never by a key shipped in code, a build,
+a workflow or an example, and never with a fallback to the official instance. A fresh
+install has no external destinations: it sends nothing until its operator configures one.
+Each installation supplies its own destination through the settings below. A client uses
+only the active origin, stops reporting before switching servers, discards the previous
+server's queues and identities, and requires fresh discovery from the new origin before
+it starts again. If discovery fails or the settings are missing, the client fails closed
+and sends nothing. An operator can choose a PostHog-compatible endpoint, any OTLP/HTTP
+log collector, both or neither, and the two gates below are independent: events and errors
+follow `TELEMETRY_PROVIDER`, while operational logs follow `TELEMETRY_LOGS` on their own.
+Alternative providers consume the same safe events and failures as OTLP log records through
+`observability.Signal`. Native session replay needs a compatible (PostHog) recorder; an
+arbitrary SDK payload is never forwarded to an unknown protocol.
 
-A report names a person only by their internal user id (`distinct_id`) and carries no email
-address, name, expense amount, currency, note, receipt or other free text. The whole product
-event list:
+Configuration (`config.Config`, resolved in `Load`):
+
+- `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` stay the public PostHog ingest key and base
+  URL (host default `https://us.i.posthog.com`). The token can only ingest, never read.
+  An active PostHog provider (events, errors or replay on) requires a project token.
+  `POSTHOG_HOST` must then be an absolute HTTPS public URL, with HTTP allowed only on
+  loopback, and no embedded credentials, query, fragment or whitespace; a URL with
+  credentials or a query is rejected at startup, and validation errors name the setting
+  only, never its value. When PostHog is inactive its host is never exposed in discovery.
+  A known personal PostHog key format (`phx_...`, in any case or with whitespace
+  variants) in the project-token setting is rejected before startup and is omitted from
+  discovery even for a directly constructed config, with errors that never echo the token;
+  public project keys from PostHog-compatible providers are unaffected.
+- `TELEMETRY_PROVIDER` is `off`, `posthog` or `otlp`, for events and errors. It defaults to
+  `posthog` only when a project token is set (backwards compatibility), otherwise `off`.
+- `TELEMETRY_EVENTS` and `TELEMETRY_ERRORS` independently default true with a provider. With
+  the provider off both are off. `Config.AnalyticsConfigured()` means events or errors active.
+- `TELEMETRY_LOGS` defaults false and enables operational OTLP logs independently of the
+  provider. An explicit `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is required for these logs and
+  for the `otlp` provider, and must be an absolute HTTP(S) URL with no embedded
+  credentials, fragment or whitespace (again, errors never echo the value);
+  `OTEL_EXPORTER_OTLP_LOGS_HEADERS` is standard, server-only, and never appears in
+  discovery. The existing `OTEL_ENABLED` switch for traces and metrics is
+  independent and unchanged.
+- `TELEMETRY_REPLAY_RATE` defaults 0, is a fraction 0..1, and is PostHog only.
+  `TELEMETRY_ENVIRONMENT` defaults `local`; `TELEMETRY_RELEASE` defaults `unknown`
+  (deployments set it to the image SHA).
+
+A report names a person only by their internal person id and carries no email address,
+name, amount, currency, note, receipt, free text or other business data. The whole server
+product event list, each recorded only at its successful transition and only when the
+events gate is on:
 
 | Event | Recorded when | Properties |
 | --- | --- | --- |
 | `signed_up` | a sign-in creates a person (not a returning person, a claimed placeholder or a local bypass sign-in) | `provider` (`google`, `apple`) |
+| `sign_in_completed` | a sign-in completes (a local bypass sign-in and the App Review sign-in do not count) | `provider` as applicable |
 | `group_created` | a group is created over REST or MCP | `kind` |
+| `group_joined` | a person freshly joins a group through an invite or claims a placeholder into it (a returning member does not count) | none beyond the tracked person |
+| `invite_created` | a group invite is created or rotated, including the invite created with a new group | none beyond the tracked person |
+| `invite_accepted` | a group invite is accepted | none beyond the tracked person |
 | `expense_added` | an expense is added over REST or MCP | `in_group`, `split_method` |
+| `expense_edited` | an expense is edited | `in_group`, `split_method` as applicable |
+| `expense_deleted` | an expense is deleted | `in_group`, `split_method` as applicable |
 | `settle_up_recorded` | a payment is recorded over REST or MCP | none |
+| `receipt_uploaded` | a receipt upload succeeds | none beyond the tracked person |
 
-Unexpected server errors are reported as PostHog exceptions against the server's own id
-`chipin-server`: every internal error (the generic 500 path) and every panic the recovery
-middleware catches, with the message and a stack trace. The recorder is a port in
-`internal/domain/analytics`; the API uses `internal/gateway/posthog` and flushes its queue on
-shutdown. The web app reports browser errors with `posthog-js` (no autocapture, no
-pageviews, no session recording, no dead clicks, no web vitals, no heatmaps, no surveys,
-product tours or chat integrations, no PostHog extension scripts, all text masked, page
-addresses and search terms removed before sending) and real server faults with `posthog-node`
-— a route error the app answered with a 4xx, a route miss included, is not a fault and is
-neither logged nor reported; the mobile app reports unhandled JS errors
-and promise rejections with `posthog-react-native` (no session replay, no touch autocapture, no
-app lifecycle events).
-Both clients identify with the internal user id after sign-in and reset on sign-out. Analytics is
-never used for advertising, never shared with a data broker and never linked to an advertising
-id; the privacy policy at `/privacy` and `docs/store-privacy.md` say the same.
+Clients additionally report four product events through the relay below, only when the
+events gate is on: `onboarding_completed`, `settle_up_started`,
+`expense_submission_failed` and `receipt_upload_failed`.
+
+Unexpected server errors are reported as exceptions carrying a stable error class
+(`internal_error` for the generic 500 path, `panic` for a panic the recovery middleware
+caught) against the API server's own id `chipin-server` on PostHog (the web app's
+server-side rendering reports its exceptions under the distinct id `chipin-web`, so the
+two are never conflated), or as an OTLP error signal
+named `internal_error`/`panic` on the `otlp` provider, only when the errors gate is on.
+Client-side `unexpected_error` reports reach only the OTLP error path (below); on PostHog
+the clients and the web server-side rendering instead send sanitized SDK exceptions
+directly, never a raw forwarded exception or console output. Only the internal person id,
+fixed event names, platform, service, environment, release, request id, method, route
+template, status, duration, severity, stable error class and sanitized stack frames may
+accompany a diagnostic: never free text, dynamic paths, URLs, query strings, bodies,
+credentials, names, financial data or images. JSON stdout and bounded asynchronous export
+stay. Ordinary successful traffic is sampled to control volume; slow requests
+(>= 1000ms), failures and worker warnings are retained. Feature flags stay dormant until
+there is a feature to gate.
+
+Both clients identify with the internal person id after sign-in and reset on sign-out.
+Analytics is never used for advertising, never shared with a data broker and never linked
+to an advertising id; the privacy policy at `/privacy` and `docs/store-privacy.md` say the
+same. Dashboards and alerts for health, growth, errors, failures and latency are operator
+setup over these signals, with no automatic spend; source-map uploads and provisioning use
+explicit operator credentials only and never publish maps with public assets.
+
+### Session replay
+
+Both clients offer a Settings switch for masked session replay only when `/v1/server`
+advertises a non-zero `replay_rate` for the PostHog provider. It defaults off and needs
+explicit consent scoped to the server, the account and the device, after an explanation of
+the destination, the sampling and how to revoke it. Recording stops on opt-out, sign-out,
+a server change or entering a sensitive screen; it samples once per session and never
+exceeds the operator's rate. It is restricted to demonstrably safe signed-in screens with
+text, inputs and images masked, network payloads, console capture, third-party plugins
+and automatic interaction analytics disabled, and it excludes authentication, invite and
+claim, receipt and editor flows. Where masking or isolation cannot be verified it fails
+closed. On mobile, native replay additionally requires a build with
+`EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true`, set only after native masking and
+screen transitions have been verified against a test collector; until then the native
+recorder and its consent control stay off in standard builds. The privacy and store
+disclosures are updated before any rollout enables it.
+
+### Telemetry relay (`POST /v1/telemetry`)
+
+Clients never talk to a collector directly for these reports (except the PostHog SDK paths
+above); they relay small diagnostics through their own server:
+
+- `POST /v1/telemetry` (a signed-in **session**; agent tokens are refused) accepts a small
+  bounded JSON body and answers `204`. Required: `platform` (`web`, `web_server`, `ios`,
+  `android`) and `event` (operational: `api_failed`, `network_failed`, `upload_failed`,
+  `auth_failed`, `slow_request`; `unexpected_error`; product: `onboarding_completed`,
+  `settle_up_started`, `expense_submission_failed`, `receipt_upload_failed`). Optional:
+  `status` (100..599), `duration_ms` (0..600000) and `request_id` (a UUID). Anything else
+  (an unknown platform or event, an out-of-range value, a non-UUID `request_id`, a body
+  over the bound, or a client-supplied identity) is refused or ignored: the server uses
+  the session principal's person id, never a client-supplied one, and records only the
+  fixed names and validated numbers above. Gates are enforced server-side, volume per
+  person is limited, excess reports are dropped, and the relay never reports itself (no
+  recursive retries).
+- Routing: when logs are enabled, the operational events are logged as a `slog` warning
+  `client diagnostic` with `platform`, `event`, `status`, `duration_ms`, `request_id` and
+  `user_id` attributes. When events are enabled, the four product events go through the
+  same telemetry gateway as server events (`domainanalytics.Record` into the gateway,
+  which routes to PostHog or an OTLP `event` signal); the handler itself does no provider
+  switching. `unexpected_error` is reported only through the gateway's separate client
+  error capability, and only on the `otlp` provider with errors enabled, as an OTLP
+  `error` signal named `unexpected_error` carrying the person id, platform and any
+  validated status/duration; on PostHog it is dropped here because the clients send
+  sanitized SDK exceptions themselves. `auth_failed` is best effort and session-only: a
+  401 can invalidate the very session a client would report through, so the server's own
+  retained 401 status is authoritative for auth-failure counts, and a client
+  `auth_failed` report is never required for an auth failure to be counted.
+- Correlation: the server issues an `X-Request-ID` UUID on all API responses, and the web
+  app preserves it, so a client diagnostic's `request_id` joins the server's own logs.
 
 ## REST API
 
@@ -266,16 +378,26 @@ Auth and agent authorization:
 
 ### Server information
 
-- `GET /v1/server` (public, no auth, cacheable: `Cache-Control: public, max-age=300`) →
+- `GET /v1/server` (public, no auth, `Cache-Control: no-store` so discovery settings are
+  never served stale) →
   `{ "service": "chipin", "api_version": 1, "signup_mode": "open" | "invited",
-  "auth_providers": ["google"], "analytics": { "posthog_token", "posthog_host" } | null }`.
+  "auth_providers": ["google"], "analytics": { "posthog_token", "posthog_host" } | null,
+  "telemetry": { "provider", "events", "errors", "logs", "replay_rate", "environment",
+  "release", "posthog_token", "posthog_host" } }`.
+  `telemetry` is always present with every field: the resolved provider and gates, the
+  replay sampling rate, the environment and release, and the public PostHog destination in
+  `posthog_token`/`posthog_host` only when the active PostHog provider actually needs it
+  and the host passes the validation above (empty strings otherwise, so a raw unsafe host
+  is never exposed). No collector address, header or private key ever appears here.
+  Updated clients use `telemetry` exclusively and fail closed (send nothing) when discovery
+  fails or the settings are missing; the web and mobile discovery mirrors it unchanged.
   A client calls it before it trusts an address: a 200 whose
   body parses with `service` `chipin` is a ChipIn server (a captive portal or a proxy also
   answers 200, so the body decides), an `api_version` below the client's minimum means the
   server is too old for it, and `signup_mode` says before sign-in whether a new account can be
-  created there. `analytics` is where the client sends product analytics and error reports, and
-  it is `null` when the server has none: a client then starts nothing (see "Product analytics and
-  error tracking"). `api_version` is an integer that moves only when a client written for the
+  created there. `analytics` is the legacy PostHog destination, advertised only when both
+events and errors use PostHog, and `null` otherwise; a legacy client then starts nothing
+(see "Product analytics, errors, logs and replay"). `api_version` is an integer that moves only when a client written for the
   previous version can no longer work; a client accepts a server that reports a newer one.
   `auth_providers` lists the sign-in methods the server offers, in display order. Every server
   offers `google`; a server that can run Sign in with Apple — its credentials present and its
@@ -448,16 +570,24 @@ identity on the same person is a success that changes nothing.
 ### Groups
 
 `Group`: `{ id, name, kind, default_currency, simplify_debts, archived_at, created_at,
-members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight` (nullable).
+members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight`
+(nullable, the member's effective weight: null in an equal-split group and for a deleted
+member, otherwise the stored weight or, when none is stored, the smallest live weight). A
+person added to a group or joining by invite starts with the smallest live weight in a
+weighted group, and no weight in an equal-split group.
 
 - `GET /v1/groups?include_archived=false` → `{ groups: [Group] }`, most recently active first
   (latest expense date, else created_at).
 - `POST /v1/groups` `{ name, kind, default_currency, members: [{ person_id } | { name, email? }] }`.
   The creator is always a member. New people become placeholders and friends.
 - `GET /v1/groups/{id}`, `PATCH /v1/groups/{id}` `{ name?, kind?, default_currency?,
-  simplify_debts?, default_weights?: [{ person_id, weight }] | [] }` (empty list = equal).
+  simplify_debts?, default_weights?: [{ person_id, weight }] | [] }` (empty list = equal; a
+  non-empty list must include every live member, a deleted member may be listed or left out,
+  and a deleted member left out has its stored weight cleared).
 - `DELETE /v1/groups/{id}` → 409 `balance_not_settled` unless all zero.
-- `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`.
+- `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`. Archiving only hides a
+  group from the default group lists; its expenses and balances keep working and new expenses
+  can still be added.
 - `POST /v1/groups/{id}/members` `{ person_id } | { name, email? }` → `GroupMember`.
 - `DELETE /v1/groups/{id}/members/{person_id}` → 409 `balance_not_settled`. Me = leave.
 - `POST /v1/groups/{id}/invite/rotate` → new `invite_url`.
@@ -502,7 +632,8 @@ of this expense keeps that line's id, so links and claims to it stay valid; an i
 line of this expense is 422 `"item <id> is not on this expense"`; a line without an id gets a new
 one; one id on two lines is 422 `"item <id> appears twice"`. `POST` and `preview` ignore item ids. `category` omitted → `Guess(description)`. For a group expense
 every payer and participant must be a current member. For a direct expense the creator must be a
-payer or participant, and all people become friends of each other.
+payer or participant. All people on an expense or payment, including people who claim one of
+its lines, become friends of each other.
 
 `Expense`: `{ id, kind, group_id, group_name, description, category, currency, total_minor,
 date, notes, split_method, extras_minor, payers: [{ person: Person, paid_minor }],
@@ -511,6 +642,9 @@ repeat, recurring_schedule_id, receipt_url, comment_count, my_effect_minor, conv
 rates_date, converted, created_by: Person, updated_by: Person, created_at, updated_at, deleted_at }`.
 `recurring_schedule_id` is the expense's own schedule while `repeat` is not `none`; otherwise the
 schedule that generated it, if any. Stop a schedule only when `repeat` is not `none`.
+`created_at` and `updated_at` are RFC3339 timestamps that keep the microseconds they were stored
+with, so two stamps of the same instant serialize identically and a reader can compare them as
+strings.
 `my_effect_minor` = my paid − my owed (positive: I lent; negative: I borrowed; 0: not involved).
 
 `converted` = `{ currency, total_minor, my_share_minor, my_effect_minor, rates_date }`: the total,
@@ -534,11 +668,22 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   conversion matches when the person is in any of its legs, not only the target leg the list
   collapses to. `q` matches description and notes (ILIKE).
 - `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
-- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (changing `repeat` updates or
+- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (an update may carry
+  `expected_updated_at`, an RFC3339 timestamp: when set and different from the expense's current
+  `updated_at`, the update answers 409 "this expense changed after you saved it" and writes
+  nothing; only the editor's Undo sends it. `updated_at` and `updated_by` version the whole
+  editable ledger state — description, category, amount, split and payers, group, items and their
+  claims, and the repeat choice — so every write to it moves the pair, including a direct stop of
+  the expense's schedule; the receipt attachment is not part of that version. A write always sets
+  `updated_at` strictly later than the value it replaces — at least one microsecond, even when the
+  writer proposes an earlier or equal timestamp — so one stored timestamp names one committed
+  state and `expected_updated_at` never matches a later write. Changing `repeat` updates or
   stops the schedule; turning repeat on, or changing the date or frequency of a repeating
   expense, continues at the first occurrence after the latest copy that is on or after today;
   missed periods are not backfilled. Creating an expense with a past date and repeat on does
-  backfill), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore`.
+  backfill), `DELETE /v1/expenses/{id}` (soft), `POST /v1/expenses/{id}/restore` (a group
+  expense, payment included, whose payer or participant is no longer a current member cannot
+  be restored: 422 naming that person).
   Restoring a recurring expense resumes its schedule from the first occurrence on or after
   the restore day, without the missed ones.
 - `POST /v1/expenses/preview?expense_id=<uuid>` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the
@@ -550,15 +695,28 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   web and mobile editors (with `expense_id` when editing) and the MCP dry-run use it.
 - `GET /v1/expenses/{id}/history` → `{ activities: [Activity] }`.
 - `GET|POST /v1/expenses/{id}/comments` `{ body }`, `DELETE /v1/expenses/{id}/comments/{comment_id}`
-  (author only).
+  (author only). Deleting a comment removes its text from the activity feed, expense history,
+  agent views and pending notifications.
 - `PUT /v1/expenses/{id}/receipt` multipart field `file` (image/jpeg, png, webp, heic, pdf;
-  max 10 MB), `GET /v1/expenses/{id}/receipt` streams it, `DELETE` removes it. Stored under
-  `UPLOAD_DIR`.
+  max 10 MB) → the complete `Expense`, `repeat` and `let_people_claim_items` included;
+  `GET /v1/expenses/{id}/receipt` streams it; `DELETE` removes it and answers 204 with no body.
+  A receipt write changes the receipt columns only: it leaves `updated_at` and `updated_by`
+  alone, so a receipt replaced during an edit does not stop that edit's Undo, and Undo never
+  restores or removes a receipt. `receipt_url` carries its own
+  version, an opaque SHA256 digest of the stored file reference (a fresh reference per write), so
+  a replaced receipt gets a new URL while an unchanged one keeps it; clients use it as given and
+  the stored path is never exposed. Stored under `UPLOAD_DIR`.
 - `POST /v1/payments` `{ group_id?, from_person_id, to_person_id, currency, amount_minor, date,
   notes? }` → `Expense` (kind `payment`). `PUT /v1/payments/{id}` same body.
 - Item claims (below).
 - `GET /v1/recurring` → `{ schedules: [{ id, frequency, next_date, template: Expense }] }`.
-  `DELETE /v1/recurring/{id}` stops it. A background loop in the API (every 15 minutes, and at
+  `DELETE /v1/recurring/{id}` stops it and moves the template expense's `updated_at` and
+  `updated_by` in the same transaction, under the expense row's lock, so an editor's Undo that
+  still carries the older version conflicts instead of restarting a schedule somebody stopped.
+  That stop is metadata on the template only: it moves `updated_at` and `updated_by`, adds no
+  expense history activity of its own and sends no notification. The runner's own stops and its
+  advancement of `next_date` leave the version alone: they do not change the person's repeat
+  choice. A background loop in the API (every 15 minutes, and at
   start) creates due expenses by copying the template with the due date and advances `next_date`
   until it is in the future.
 - `GET /v1/categories` → `{ categories: [{ id, label, section, section_label, icon }] }`.
@@ -638,8 +796,11 @@ lines is read from its items. Rules:
 - `POST /v1/reminders` `{ person_id, group_id? }` → 204, records `reminder_sent`.
 - `GET /v1/insights?group_id&date_from&date_to` → my share in my default currency (other
   currencies converted, `approximate: true` when any were): `{ currency, approximate,
-  my_share_minor, paid_minor, by_category: [{ category, amount_minor }],
-  by_month: [{ month: "2026-11", my_share_minor, paid_minor }], top_expenses: [Expense] }`.
+  left_out_currencies: [string], my_share_minor, paid_minor, by_category: [{ category,
+  amount_minor }], by_month: [{ month: "2026-11", my_share_minor, paid_minor }],
+  top_expenses: [Expense] }`. Amounts in a currency that has no rate, or all foreign amounts
+  while rates are unavailable, are left out of every figure instead of failing the read, and their
+  codes are listed in `left_out_currencies` (empty when nothing was left out).
 - `GET /v1/groups/{id}/totals?date_from&date_to` → `{ totals: [{ currency, spent_minor,
   members: [{ person, paid_minor, share_minor }] }] }` (payments excluded).
 - `GET /v1/fx/rates?base=USD` → `{ base, date, rates: { "EUR": "0.9213" } }`. Gateway uses
@@ -656,25 +817,35 @@ lines is read from its items. Rules:
 ### Currency conversion endpoints
 
 - `GET /v1/conversions/preview?group_id|person_id&currency=CAD` → `{ currency, rates_date,
-  legs: [{ person, from: [Money], to: Money }] }`: what each person's balance becomes, without
-  writing. `from` is their net in each converted currency, `to` their resulting balance in the
-  target. 422 when the scope has no balance in a currency other than the target, 404 for a group I
+  rates: [{ currency, rate, date }], legs: [{ person, from: [Money], to: Money }] }`: what each
+  person's balance becomes, without writing. `rates` is the plan's rate table: one exact
+  decimal quote per converted currency into the target, each with the date of the table it came
+  from; `rates_date` is the latest of those dates. `from` lists every balance
+  before the conversion — their net in each converted currency, then their existing balance in
+  the target currency last when it is not zero — and `to` is their resulting balance in the
+  target. 422
+  when the scope has no balance in a currency other than the target, 404 for a group I
   am not in or a person I am not friends with. A rate no source publishes is a 422 whose detail
   names the currency, because retrying never helps:
   `"ChipIn has no exchange rate for TWD, so it cannot convert these balances."` A gateway that
-  cannot be reached is also a 422, with `"Exchange rates are unavailable right now. Try again
-  later."` That second message also covers a quote only the fallback publishes while the fallback
-  itself is down: the rate may exist, so the currency is not reported as unpublishable, and a
+  cannot be reached, or rates that arrive invalid, is a temporary failure and answers 503
+  (`rates_unavailable`) with `"Exchange rates are unavailable right now. Try again later."`
+  That second message also covers a quote only the fallback publishes while the fallback itself
+  is down: the rate may exist, so the currency is not reported as unpublishable, and a
   conversion that needs only Frankfurter's quotes still succeeds. A balance read never fails
   because of either: the rows held in a currency without a rate lose their `converted` figure and
   every other row keeps theirs.
 - `POST /v1/conversions` `{ group_id? , person_id?, currency, date? }` (exactly one of group_id and
-  person_id) → `{ id, scope, group_id, currency, rates_date, created_by: Person, created_at,
-  deleted_at, legs }` (201). Access follows recording a payment: a current group member, or one of
-  the two people of a direct friendship. `date` (`YYYY-MM-DD`) is the date the conversion's ledger
-  rows carry, so lists show it on the day the person converted: both clients send the device's
-  local date. It must be within one day of the server's UTC date, the span every time zone covers;
-  a malformed date or any other date is a 422 `invalid_request`. Without `date` the rows carry the
+  person_id) → `{ id, scope, group_id, currency, rates_date, rates: [{ currency, rate, date }],
+  created_by: Person, created_at, deleted_at, legs }` (201), where `rates` is the stored
+  conversion's rate table, as on the preview. Conversions recorded before 2026-12-13 have no
+  target-currency part in `from`, and their rates carry no date. Access follows recording a
+  payment: a current
+  group member, or one of the two people of a direct friendship. `date` (`YYYY-MM-DD`) is the
+  date the conversion's ledger rows carry, so lists show it on the day the person converted:
+  both clients send the device's local date. It must be within one day of the server's UTC
+  date, the span every time zone covers; a malformed date or any other date is a 422
+  `invalid_request`. Without `date` the rows carry the
   UTC date, which is what an agent's `convert_balances` gets. Clients show `created_at` in the
   viewer's time zone.
 - `GET /v1/conversions/{id}` → the same body. `DELETE /v1/conversions/{id}` soft deletes every
@@ -787,7 +958,8 @@ app's APNs key.
 - `GET /v1/export/expenses.csv?group_id` → CSV with header
   `Date,Description,Category,Cost,Currency,<Person name>...` where each person column is that
   person's net effect (paid − owed) as a decimal. Same layout as the Splitwise export so it
-  imports elsewhere.
+  imports elsewhere. A person column whose name is already taken gets ' (2)', ' (3)' and so
+  on; a real name always keeps its own column, so the numbers can skip.
 - `POST /v1/groups/{id}/import/preview` multipart `file` (a Splitwise CSV export) →
   `{ people_columns: [string], row_count, payment_count, currencies: [string],
   suggested_mapping: [{ column, person_id | null }] }`. Rows with an empty date (the trailing
@@ -953,7 +1125,16 @@ so a standard MCP client discovers the server, registers and signs the person in
 Tools call the same services as REST. Amounts are decimal strings. People, groups and categories
 accept an id or a name; a name resolves only on a unique case-insensitive match, an ambiguous name
 fails listing the candidates, and a missing name fails listing the closest matches. `me` means the
-caller.
+caller. A person name resolves against the same set as `GET /v1/people` (no 20-row cap), and
+an id also resolves to a deleted friend, so a payment still reaches them and a co-member
+stays resolvable after the friendship is removed. `create_group` with `default_currency`
+omitted uses the caller's own default currency (REST `POST /v1/groups` still requires the
+field). `get_group_balances`' sentence writes each debt as "<from> owes <to>
+<amount> <currency>". An unexpected service or database failure answers the tool with the
+generic text `internal error` and is logged server-side with the underlying cause; a bad
+argument or a domain rule keeps its own message, except exchange rates being unavailable,
+which answers "Exchange rates are unavailable right now. Try again later." (the cause is
+logged, never shown).
 
 `whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`, `list_friends`,
 `add_friend`, `get_balances`, `explain_balance` (friend), `get_group_balances`,

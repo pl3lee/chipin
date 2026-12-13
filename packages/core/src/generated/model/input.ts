@@ -14,6 +14,7 @@ export interface Input {
   currency: string;
   date: string;
   description: string;
+  expected_updated_at?: string;
   group_id?: string;
   let_people_claim_items?: boolean;
   notes?: string;

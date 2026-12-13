@@ -97,7 +97,7 @@ export function ProfileForm({ me }: { me: MeResponseBody }) {
             {me.email ?? "No email on this account"}
           </AppText>
           <AppText tone="muted" variant="caption">
-            Verified through Google sign-in. It cannot be changed here.
+            Verified when you signed in. It cannot be changed here.
           </AppText>
         </SettingsBlock>
       </SettingsGroup>

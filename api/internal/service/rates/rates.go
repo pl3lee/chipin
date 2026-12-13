@@ -25,6 +25,11 @@ type Cache struct {
 	failed  bool
 }
 
+// LeftOut reports whether err leaves an amount out of a converted figure instead of failing the read: rates are unavailable, or no source publishes the currency.
+func LeftOut(err error) bool {
+	return errors.Is(err, domainfx.ErrRatesUnavailable) || errors.Is(err, domainfx.ErrRateNotFound)
+}
+
 func NewCache(gateway Gateway) *Cache {
 	return &Cache{
 		gateway: gateway,

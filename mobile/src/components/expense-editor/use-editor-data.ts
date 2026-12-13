@@ -13,6 +13,7 @@ export type EditorGroupMember = EditorPerson & {
 }
 
 export type EditorGroup = {
+  archivedAt: string | null
   currency: string
   id: string
   members: EditorGroupMember[]
@@ -23,7 +24,7 @@ export const useEditorDirectory = (query: string) => {
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const groupsQuery = useGetV1Groups(
-    { include_archived: false },
+    { include_archived: true },
     { query: { subscribed } }
   )
   const peopleQuery = useGetV1People(
@@ -47,6 +48,7 @@ export const useEditorDirectory = (query: string) => {
   const groups = useMemo<EditorGroup[]>(
     () =>
       (successData(groupsQuery.data?.data)?.groups ?? []).map((group) => ({
+        archivedAt: group.archived_at,
         currency: group.default_currency,
         id: group.id,
         members: (group.members ?? []).map((member) => ({

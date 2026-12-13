@@ -57,6 +57,18 @@ export type WelcomeStep = "about" | "start"
 export const welcomeStep = (value: unknown): WelcomeStep =>
   value === "start" ? "start" : "about"
 
+export const profileErrorMessage = (key: string | undefined): string => {
+  if (key === "invalid_currency") {
+    return "Choose a currency from the list."
+  }
+
+  if (key === "invalid_name") {
+    return "Enter a name between 1 and 80 characters."
+  }
+
+  return "Your details were not saved. Try again."
+}
+
 export const welcomeNameError = (name: string): string | null => {
   const trimmed = name.trim()
   if (trimmed.length === 0) {

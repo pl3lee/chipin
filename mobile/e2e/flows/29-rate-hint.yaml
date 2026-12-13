@@ -24,15 +24,15 @@ tags: [currency]
 - inputText: "50"
 - pressKey: Enter
 - extendedWaitUntil:
-    visible: "Use €32[.]00 at today's rate"
+    visible: "Use €32[.]00 in EUR"
     timeout: 30000
 - assertVisible: "Currency: CAD Canadian Dollar"
 
 # Tapping the hint switches the currency and sets the converted amount.
-- tapOn: "Use €32[.]00 at today's rate"
+- tapOn: "Use €32[.]00 in EUR"
 - extendedWaitUntil:
     visible: "Currency: EUR Euro"
     timeout: 20000
 - assertVisible: "Amount in EUR"
 - assertVisible: "32[.]00"
-- assertNotVisible: "at today's rate"
+- assertNotVisible: "Use €32[.]00 in EUR"

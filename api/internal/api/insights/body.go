@@ -18,13 +18,14 @@ type MonthAmountBody struct {
 }
 
 type InsightsResponseBody struct {
-	Currency     string                     `json:"currency"`
-	Approximate  bool                       `json:"approximate"`
-	MyShareMinor int64                      `json:"my_share_minor"`
-	PaidMinor    int64                      `json:"paid_minor"`
-	ByCategory   []CategoryAmountBody       `json:"by_category"`
-	ByMonth      []MonthAmountBody          `json:"by_month"`
-	TopExpenses  []expensetransport.Expense `json:"top_expenses"`
+	Currency          string                     `json:"currency"`
+	Approximate       bool                       `json:"approximate"`
+	LeftOutCurrencies []string                   `json:"left_out_currencies"`
+	MyShareMinor      int64                      `json:"my_share_minor"`
+	PaidMinor         int64                      `json:"paid_minor"`
+	ByCategory        []CategoryAmountBody       `json:"by_category"`
+	ByMonth           []MonthAmountBody          `json:"by_month"`
+	TopExpenses       []expensetransport.Expense `json:"top_expenses"`
 }
 
 type GroupTotalsMemberBody struct {
@@ -60,14 +61,20 @@ func newInsightsResponseBody(output insightservice.InsightsOutput) InsightsRespo
 		})
 	}
 
+	leftOutCurrencies := make([]string, 0, len(output.LeftOutCurrencies))
+	for _, currency := range output.LeftOutCurrencies {
+		leftOutCurrencies = append(leftOutCurrencies, currency.String())
+	}
+
 	return InsightsResponseBody{
-		Currency:     output.Currency.String(),
-		Approximate:  output.Approximate,
-		MyShareMinor: output.MyShareMinor,
-		PaidMinor:    output.PaidMinor,
-		ByCategory:   byCategory,
-		ByMonth:      byMonth,
-		TopExpenses:  expensetransport.NewExpenses(output.TopExpenses),
+		Currency:          output.Currency.String(),
+		Approximate:       output.Approximate,
+		LeftOutCurrencies: leftOutCurrencies,
+		MyShareMinor:      output.MyShareMinor,
+		PaidMinor:         output.PaidMinor,
+		ByCategory:        byCategory,
+		ByMonth:           byMonth,
+		TopExpenses:       expensetransport.NewExpenses(output.TopExpenses),
 	}
 }
 

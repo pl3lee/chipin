@@ -237,6 +237,57 @@ func TestGroupServiceUpdateGroupRejectsIncompleteDefaultWeights(t *testing.T) {
 	require.Equal(t, "default_weights must include every current member: missing Sam Chen", missingErr.Error())
 }
 
+func TestGroupServiceUpdateGroupDefaultWeightsSkipsDeletedMember(t *testing.T) {
+	t.Parallel()
+
+	deleted := friend()
+	deleted.ID = newPersonID
+	deleted.Name = "Deleted user"
+	deleted.DeletedAt = now
+	service, groupRepo, _, _ := newTestService(t)
+	current := groupWithMembers(me(), friend(), deleted)
+	groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(current, nil)
+	groupRepo.EXPECT().UpdateGroup(mock.Anything, mock.MatchedBy(func(update domaingroup.Update) bool {
+		return update.DefaultWeights != nil && cmp.Equal([]domaingroup.MemberWeight{
+			{PersonID: meID, Weight: 2},
+			{PersonID: friendID, Weight: 3},
+		}, *update.DefaultWeights)
+	})).Return(current, nil)
+
+	_, err := service.UpdateGroup(ctx, UpdateGroupInput{
+		UserID:  meID,
+		GroupID: groupID,
+		DefaultWeights: &[]domaingroup.MemberWeight{
+			{PersonID: meID, Weight: 2},
+			{PersonID: friendID, Weight: 3},
+		},
+	})
+	require.NoError(t, err)
+}
+
+func TestGroupServiceUpdateGroupDefaultWeightsNamesOnlyLiveMembers(t *testing.T) {
+	t.Parallel()
+
+	deleted := friend()
+	deleted.ID = newPersonID
+	deleted.Name = "Deleted user"
+	deleted.DeletedAt = now
+	service, groupRepo, _, _ := newTestService(t)
+	groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(groupWithMembers(me(), friend(), deleted), nil)
+
+	_, err := service.UpdateGroup(ctx, UpdateGroupInput{
+		UserID:  meID,
+		GroupID: groupID,
+		DefaultWeights: &[]domaingroup.MemberWeight{
+			{PersonID: meID, Weight: 2},
+		},
+	})
+	require.ErrorIs(t, err, domaingroup.ErrInvalidMember)
+	var missingErr *MissingDefaultWeightMembersError
+	require.ErrorAs(t, err, &missingErr)
+	require.Equal(t, []string{"Sam Chen"}, missingErr.Names)
+}
+
 func TestGroupServiceUpdateGroupClearsDefaultWeights(t *testing.T) {
 	t.Parallel()
 
@@ -441,7 +492,7 @@ func TestGroupServiceAcceptInvite(t *testing.T) {
 		groupRepo.EXPECT().GetGroupByInviteToken(mock.Anything, "token").Return(groupWithMembers(friend()), nil)
 		groupRepo.EXPECT().Join(mock.Anything, mock.MatchedBy(func(input domaingroup.Join) bool {
 			return input.GroupID == groupID && input.Person.ID == meID && input.JoinedAt.Equal(now)
-		})).Return(groupWithMembers(friend(), me()), nil)
+		})).Return(groupWithMembers(friend(), me()), true, nil)
 
 		out, err := service.AcceptInvite(ctx, AcceptInviteInput{User: me(), Token: "token"})
 		require.NoError(t, err)
@@ -510,4 +561,22 @@ func stringPtr(value string) *string {
 
 func boolPtr(value bool) *bool {
 	return &value
+}
+
+func TestGroupServiceCreateGroupDefaultsCurrencyToUsers(t *testing.T) {
+	t.Parallel()
+
+	service, groupRepo, _, _, recorder := newTestServiceWithRecorder(t)
+	recorder.EXPECT().GroupCreated(mock.Anything, meID.String(), domainanalytics.GroupCreatedProperties{Kind: "other"}).Once()
+	user := me()
+	user.DefaultCurrency = "eur"
+	groupRepo.EXPECT().CreateGroup(mock.Anything, mock.MatchedBy(func(group domaingroup.Group) bool {
+		return group.DefaultCurrency == "EUR" && cmp.Equal([]uuid.UUID{meID}, group.MemberIDs())
+	}), false).RunAndReturn(func(_ context.Context, group domaingroup.Group, _ bool) (domaingroup.Group, error) {
+		return group, nil
+	})
+
+	result, err := service.CreateGroup(ctx, CreateGroupInput{User: user, Name: "Flat"})
+	require.NoError(t, err)
+	require.Equal(t, "EUR", string(result.Group.DefaultCurrency))
 }

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { convertMinorUnits, rateHintAmount, rateHintTarget } from "./rate-hint"
+import {
+  convertMinorUnits,
+  leftOutCurrenciesNote,
+  rateHintAmount,
+  rateHintSwitchLabel,
+  rateHintTarget,
+} from "./rate-hint"
 
 describe("rateHintTarget", () => {
   it("uses my currency for a direct expense", () => {
@@ -206,5 +212,25 @@ describe("rateHintAmount", () => {
         targetCurrency: "CAD",
       })
     ).toBe(10840)
+  })
+})
+
+describe("rateHintSwitchLabel", () => {
+  it("names the currency the tap switches to", () => {
+    expect(rateHintSwitchLabel(938, "USD")).toBe("Use $9.38 in USD")
+  })
+})
+
+describe("leftOutCurrenciesNote", () => {
+  it("is null when nothing was left out", () => {
+    expect(leftOutCurrenciesNote(null)).toBeNull()
+    expect(leftOutCurrenciesNote(undefined)).toBeNull()
+    expect(leftOutCurrenciesNote([])).toBeNull()
+  })
+
+  it("lists the currencies left out", () => {
+    expect(leftOutCurrenciesNote(["JPY", "XYZ"])).toBe(
+      "Leaves out amounts in JPY, XYZ: no exchange rate."
+    )
   })
 })

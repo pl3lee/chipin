@@ -207,3 +207,64 @@ func TestGroupDefaultSplit(t *testing.T) {
 		})
 	}
 }
+
+func TestGroupNewMemberWeight(t *testing.T) {
+	t.Parallel()
+
+	weight := func(value int32) *int32 { return &value }
+	live := func(id uuid.UUID) domainuser.User { return domainuser.User{ID: id} }
+	deleted := func(id uuid.UUID) domainuser.User {
+		return domainuser.User{ID: id, DeletedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
+	}
+	ids := []uuid.UUID{
+		uuid.MustParse("0195df03-b401-7000-8000-000000000001"),
+		uuid.MustParse("0195df03-b401-7000-8000-000000000002"),
+		uuid.MustParse("0195df03-b401-7000-8000-000000000003"),
+		uuid.MustParse("0195df03-b401-7000-8000-000000000004"),
+	}
+	tests := []struct {
+		name    string
+		members []Member
+		want    *int32
+	}{
+		{name: "no members", want: nil},
+		{
+			name:    "no weights is equal",
+			members: []Member{{User: live(ids[0])}, {User: live(ids[1])}},
+		},
+		{
+			name: "smallest positive live weight, ignoring nulls and deleted",
+			members: []Member{
+				{User: live(ids[0]), DefaultWeight: weight(3)},
+				{User: live(ids[1])},
+				{User: live(ids[2]), DefaultWeight: weight(2)},
+				{User: deleted(ids[3]), DefaultWeight: weight(1)},
+			},
+			want: weight(2),
+		},
+		{
+			name: "only a deleted member has a weight",
+			members: []Member{
+				{User: live(ids[0])},
+				{User: deleted(ids[3]), DefaultWeight: weight(1)},
+			},
+		},
+		{
+			name: "zero and negative weights do not count",
+			members: []Member{
+				{User: live(ids[0]), DefaultWeight: weight(0)},
+				{User: live(ids[1]), DefaultWeight: weight(-2)},
+				{User: live(ids[2]), DefaultWeight: weight(4)},
+			},
+			want: weight(4),
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			if diff := cmp.Diff(test.want, Group{Members: test.members}.NewMemberWeight()); diff != "" {
+				t.Fatalf("NewMemberWeight() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}

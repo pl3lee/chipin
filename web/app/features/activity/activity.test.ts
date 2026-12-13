@@ -6,6 +6,7 @@ import {
   activityDayLabel,
   activityTimeLabel,
   groupActivitiesByDay,
+  targetPath,
   unreadActivityIds,
 } from "./activity"
 
@@ -81,6 +82,24 @@ describe("activity days", () => {
 
   it("formats a time of day", () => {
     expect(activityTimeLabel(at(2026, 11, 26, 15))).toMatch(/3:00/)
+  })
+})
+
+describe("targetPath", () => {
+  it("routes a group target to the group page", () => {
+    expect(targetPath({ id: "g1", kind: "group" })).toBe("/app/groups/g1")
+  })
+
+  it("routes a friend target to the friend page", () => {
+    expect(targetPath({ id: "p1", kind: "friend" })).toBe("/app/friends/p1")
+  })
+
+  it("routes an expense target to the expense sheet", () => {
+    expect(targetPath({ id: "e1", kind: "expense" })).toBe("?expense=e1")
+  })
+
+  it("routes a conversion target to the expense sheet", () => {
+    expect(targetPath({ id: "e1", kind: "conversion" })).toBe("?expense=e1")
   })
 })
 

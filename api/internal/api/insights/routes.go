@@ -62,13 +62,14 @@ func RegisterRoutes(api huma.API, service Service, authService sharedapi.AuthSer
 	huma.Get(api, "/v1/insights", h.getInsights, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Parameters: map[string]any{"date_from": "2025-12-01", "date_to": "2026-11-19"},
 		Response: map[string]any{
-			"currency":       "USD",
-			"approximate":    true,
-			"my_share_minor": 4210,
-			"paid_minor":     8420,
-			"by_category":    []any{map[string]any{"category": "dining", "amount_minor": 4210}},
-			"by_month":       []any{map[string]any{"month": "2026-11", "my_share_minor": 4210, "paid_minor": 8420}},
-			"top_expenses":   []any{},
+			"currency":            "USD",
+			"approximate":         true,
+			"left_out_currencies": []any{},
+			"my_share_minor":      4210,
+			"paid_minor":          8420,
+			"by_category":         []any{map[string]any{"category": "dining", "amount_minor": 4210}},
+			"by_month":            []any{map[string]any{"month": "2026-11", "my_share_minor": 4210, "paid_minor": 8420}},
+			"top_expenses":        []any{},
 		},
 	}))
 	huma.Get(api, "/v1/groups/{groupId}/totals", h.groupTotals, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{

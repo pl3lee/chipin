@@ -273,7 +273,7 @@ func newGroupView(group domaingroup.Group) GroupView {
 	for _, member := range group.Members {
 		members = append(members, GroupMemberView{
 			PersonView:    newPersonView(member.User),
-			DefaultWeight: member.DefaultWeight,
+			DefaultWeight: group.EffectiveWeight(member.User.ID),
 		})
 	}
 
@@ -289,10 +289,10 @@ func newGroupView(group domaingroup.Group) GroupView {
 	}
 }
 
-func newGroupMemberView(member domaingroup.Member) GroupMemberView {
+func newGroupMemberView(group domaingroup.Group, member domaingroup.Member) GroupMemberView {
 	return GroupMemberView{
 		PersonView:    newPersonView(member.User),
-		DefaultWeight: member.DefaultWeight,
+		DefaultWeight: group.EffectiveWeight(member.User.ID),
 	}
 }
 

@@ -49,6 +49,9 @@ func TestServerRoutes_InfoAnnouncesAnalyticsWithAProjectToken(t *testing.T) {
 		serverapi.RegisterRoutes(api, config.Config{
 			PostHogProjectToken: "phc_example",
 			PostHogHost:         "https://us.i.posthog.com/",
+			TelemetryProvider:   "posthog",
+			TelemetryEvents:     true,
+			TelemetryErrors:     true,
 		}, nil)
 	})
 
@@ -61,6 +64,13 @@ func TestServerRoutes_InfoAnnouncesAnalyticsWithAProjectToken(t *testing.T) {
 		SignupMode:    "open",
 		AuthProviders: []string{"google"},
 		Analytics: &serverapi.AnalyticsBody{
+			PostHogToken: "phc_example",
+			PostHogHost:  "https://us.i.posthog.com",
+		},
+		Telemetry: serverapi.TelemetryBody{
+			Provider:     "posthog",
+			Events:       true,
+			Errors:       true,
 			PostHogToken: "phc_example",
 			PostHogHost:  "https://us.i.posthog.com",
 		},

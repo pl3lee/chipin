@@ -71,9 +71,13 @@ type ScheduleUpdate struct {
 	Frequency Repeat
 }
 
+// ScheduleStop stops one active schedule of a template expense and moves that
+// template's version, so the two commit together.
 type ScheduleStop struct {
-	ID        uuid.UUID
-	StoppedAt time.Time
+	ID                uuid.UUID
+	TemplateExpenseID uuid.UUID
+	ActorUserID       uuid.UUID
+	StoppedAt         time.Time
 }
 
 type Instance struct {

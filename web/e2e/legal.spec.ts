@@ -28,7 +28,7 @@ test.describe("legal pages", () => {
         page.getByRole("heading", { level: 1, name: legal.heading })
       ).toBeVisible()
       await expect(
-        page.getByText("Last updated: December 3, 2026")
+        page.getByText("Last updated: December 12, 2026")
       ).toBeVisible()
       await expect(page.getByRole("button", { name: /^Account:/ })).toHaveCount(
         0
@@ -49,9 +49,13 @@ test.describe("legal pages", () => {
       page.getByRole("heading", { name: "Analytics and crash reports" })
     ).toBeVisible()
     await expect(page.getByText(/We use PostHog/)).toBeVisible()
+    await expect(page.getByText(/hosted in the United States/)).toBeVisible()
     await expect(
-      page.getByText(/self-hosted servers send\s+nothing/)
+      page.getByText(/sends nothing until its operator configures one/)
     ).toBeVisible()
+    await expect(page.getByText(/Share masked session replays/)).toBeVisible()
+    await expect(page.getByText(/off by default/)).toBeVisible()
+    await expect(page.getByText(/are not recorded/)).toBeVisible()
   })
 
   test("links each policy page from the footer and from Settings", async ({

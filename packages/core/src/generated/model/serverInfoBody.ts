@@ -6,6 +6,7 @@
  */
 import type { AnalyticsBody } from './analyticsBody';
 import type { ServerInfoBodySignupMode } from './serverInfoBodySignupMode';
+import type { TelemetryBody } from './telemetryBody';
 
 export interface ServerInfoBody {
   /** A URL to the JSON Schema for this object. */
@@ -16,4 +17,5 @@ export interface ServerInfoBody {
   auth_providers: string[] | null;
   service: string;
   signup_mode: ServerInfoBodySignupMode;
+  telemetry: TelemetryBody;
 }

@@ -75,9 +75,15 @@ func TestStopSchedule(t *testing.T) {
 	service := recurringservice.NewRecurringService(repository)
 	actorID := uuid.MustParse("0195df03-b401-7000-8000-000000009010")
 	scheduleID := uuid.MustParse("0195df03-b401-7000-8000-000000009011")
-	repository.EXPECT().GetScheduleForActor(mock.Anything, actorID, scheduleID).Return(domainexpense.Schedule{ID: scheduleID}, nil)
+	templateID := uuid.MustParse("0195df03-b401-7000-8000-000000009012")
+	repository.EXPECT().GetScheduleForActor(mock.Anything, actorID, scheduleID).
+		Return(domainexpense.Schedule{ID: scheduleID, Template: domainexpense.Expense{ID: templateID}}, nil)
 	repository.EXPECT().StopSchedule(mock.Anything, mock.MatchedBy(func(input domainexpense.ScheduleStop) bool {
-		return input.ID == scheduleID && !input.StoppedAt.IsZero()
+		return input.ID == scheduleID &&
+			input.TemplateExpenseID == templateID &&
+			input.ActorUserID == actorID &&
+			!input.StoppedAt.IsZero() &&
+			input.StoppedAt.Equal(input.StoppedAt.Truncate(time.Microsecond))
 	})).Return(domainexpense.Schedule{ID: scheduleID}, nil)
 
 	stopped, err := service.StopSchedule(context.Background(), recurringservice.StopScheduleInput{ActorID: actorID, ScheduleID: scheduleID})

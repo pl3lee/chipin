@@ -31,6 +31,7 @@ import (
 	remindersapi "github.com/pl3lee/chipin/api/internal/api/reminders"
 	serverapi "github.com/pl3lee/chipin/api/internal/api/server"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
+	telemetryapi "github.com/pl3lee/chipin/api/internal/api/telemetry"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	mcpserver "github.com/pl3lee/chipin/api/internal/mcp"
@@ -47,6 +48,7 @@ type Dependencies struct {
 	OAuthService        oauthapi.Service
 	PeopleService       peopleapi.Service
 	FriendsService      friendsapi.Service
+	MCPPeople           mcpserver.PeopleService
 	GroupService        groupsapi.Service
 	InviteService       invitesapi.Service
 	ActivityService     activityapi.Service
@@ -71,6 +73,7 @@ type Dependencies struct {
 func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	healthapi.RegisterRoutes(api)
 	serverapi.RegisterRoutes(api, cfg, deps.AppleSignIn)
+	telemetryapi.RegisterRoutes(api, cfg, deps.AuthService, deps.Analytics)
 	authapi.RegisterRoutesWithConfig(api, cfg, deps.AppleSignIn, deps.AuthService, deps.ReviewSignInService, deps.SignInMethodService)
 	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService)
 	oauthapi.RegisterRoutes(api, deps.AuthService, deps.OAuthService)
@@ -129,7 +132,7 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 	RegisterRoutes(humaAPI, cfg, deps)
 	oauthapi.RegisterRawRoutes(router, oauthapi.NewAgentHandler(deps.OAuthService, cfg.PublicAppOrigin, oauthapi.SupportedScopes))
 	mcpapi.RegisterRoutes(router, deps.AuthService, mcpserver.Services{
-		People:      deps.FriendsService,
+		People:      deps.MCPPeople,
 		Groups:      deps.GroupService,
 		Balances:    deps.BalanceService,
 		Expenses:    deps.ExpenseService,
