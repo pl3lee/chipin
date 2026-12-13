@@ -232,6 +232,12 @@ describe("startBrowserTelemetry", () => {
         properties: { $snapshot_data: { nope: true } },
       } as never)
     ).toBeNull()
+    expect(
+      options.before_send({ event: "$opt_in", properties: {} } as never)
+    ).toBeNull()
+    expect(
+      options.before_send({ event: "$opt_out", properties: {} } as never)
+    ).toBeNull()
     const recording = options as unknown as {
       session_recording?: {
         maskCapturedNetworkRequestFn?: (
@@ -256,12 +262,29 @@ describe("startBrowserTelemetry", () => {
     ).toBeNull()
   })
 
+  it("discards a running client when the config becomes logs-only", async () => {
+    const client = await loadClient()
+    client.startBrowserTelemetry(config())
+    expect(sdk.init).toHaveBeenCalledTimes(1)
+    client.startBrowserTelemetry(
+      config({ errors: false, events: false, logs: true })
+    )
+    expect(instance.opt_out_capturing).toHaveBeenCalled()
+    expect(instance.shutdown).not.toHaveBeenCalled()
+    client.captureBrowserError(new Error("dropped"))
+    expect(instance.captureException).not.toHaveBeenCalled()
+    client.identifyBrowserTelemetry("019d37b7-0001-7aaa-8aaa-000000000001")
+    expect(instance.identify).not.toHaveBeenCalled()
+  })
+
   it("stops and discards the client on a server change", async () => {
     const client = await loadClient()
     client.startBrowserTelemetry(config())
     client.startBrowserTelemetry(config({ posthog_token: "phc_other" }))
     expect(instance.opt_out_capturing).toHaveBeenCalled()
-    expect(instance.opt_in_capturing).toHaveBeenCalled()
+    expect(instance.opt_in_capturing).toHaveBeenCalledWith({
+      captureEventName: false,
+    })
     expect(instance.sessionRecording.dispose).toHaveBeenCalledWith({
       discardBufferedEvents: true,
     })

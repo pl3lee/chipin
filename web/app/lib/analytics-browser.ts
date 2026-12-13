@@ -15,7 +15,7 @@ type BrowserClient = {
   captureException: (error: Error, properties?: Record<string, unknown>) => void
   identify: (personId: string) => void
   has_opted_out_capturing?: () => boolean
-  opt_in_capturing?: () => void
+  opt_in_capturing?: (options?: { captureEventName?: boolean }) => void
   opt_out_capturing?: () => void
   register?: (properties: Record<string, unknown>) => void
   sessionRecording?: {
@@ -143,6 +143,9 @@ const startClient = (config: Telemetry): void => {
       api_host: config.posthog_host,
       autocapture: false,
       before_send: (event) => {
+        if (event.event === "$opt_in" || event.event === "$opt_out") {
+          return null
+        }
         const snapshot = event.properties?.$snapshot_data
         if (event.event === "$snapshot" && !Array.isArray(snapshot)) {
           return null
@@ -228,10 +231,11 @@ const startClient = (config: Telemetry): void => {
   client = started
   clientKey = key
   try {
-    // Reused instances (same project token) come back opted out after a
-    // discard; a fresh start must explicitly opt back in.
+    // posthog-js stores opt-out per token in localStorage
+    // (__ph_opt_in_out_<token>), so the next init for that token starts
+    // opted out; opt back in without capturing an $opt_in event.
     if (client.has_opted_out_capturing?.()) {
-      client.opt_in_capturing?.()
+      client.opt_in_capturing?.({ captureEventName: false })
     }
   } catch {
     // The SDK fails closed on its own if this is unavailable.

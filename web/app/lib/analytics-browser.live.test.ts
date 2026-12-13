@@ -176,4 +176,23 @@ describe("real PostHog SDK against a local mock", () => {
     await new Promise((resolve) => setTimeout(resolve, 6000))
     expect(a.posts.length).toBe(postsAtSwitch)
   }, 45000)
+
+  it("re-starts on the same token after stop without an $opt_in event", async () => {
+    const collector = await mock()
+    const cfg = { ...configFor(collector.host, "phc_reopt"), events: false }
+    startBrowserTelemetry(cfg)
+    stopBrowserTelemetry()
+    startBrowserTelemetry(cfg)
+    const error = new TypeError("after reopt")
+    error.stack = "TypeError: after\n at go (https://x.example/app.js:1:1)"
+    captureBrowserError(error)
+    const arrived = await waitFor(
+      () => collector.bodies.some((body) => body.includes("$exception")),
+      12000
+    )
+    const received = collector.bodies.join("\n")
+    expect(arrived).toBe(true)
+    expect(received).not.toContain("$opt_in")
+    expect(received).not.toContain("$opt_out")
+  }, 20000)
 })

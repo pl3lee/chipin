@@ -86,7 +86,8 @@ export function AnalyticsBoot({ telemetry }: { telemetry: Telemetry | null }) {
     }
     if (
       loadedClient &&
-      (stableTelemetry === null || stableTelemetry.provider !== "posthog")
+      !needsPosthog(stableTelemetry) &&
+      !needsReplay(stableTelemetry)
     ) {
       void loadClient().then((client) => {
         if (latest.current === wanted) {
