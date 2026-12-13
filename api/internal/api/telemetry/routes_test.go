@@ -2,12 +2,15 @@ package telemetry_test
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
@@ -131,8 +134,15 @@ func TestTelemetryRelayPostHogProductEventUsesSessionPrincipal(t *testing.T) {
 	require.Equal(t, requestID, gotRequestID)
 
 	forged := map[string]any{"platform": "ios", "event": "onboarding_completed", "user_id": "forged-id", "distinct_id": "also-forged"}
-	resp = apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", forged, nil, sessionHeader())
+	var forgedBody sharedapi.ErrorModel
+	resp = apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", forged, &forgedBody, sessionHeader())
 	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "validation failed",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, forgedBody))
 }
 
 func TestTelemetryRelayPostHogAllClientProductEvents(t *testing.T) {
@@ -196,8 +206,15 @@ func TestTelemetryRelayOperationalDiagnosticDroppedWhenLogsOff(t *testing.T) {
 
 func TestTelemetryRelayRequiresASession(t *testing.T) {
 	handler := newHandler(t, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, newRecorderMock(t))
-	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "onboarding_completed"}, nil)
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "onboarding_completed"}, &body)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnauthorized,
+		Title:  "Unauthorized",
+		Detail: "missing credentials",
+		Key:    sharedapi.ErrorKeyMissingCredentials,
+	}, body))
 }
 
 func TestTelemetryRelayRefusesAnAgentToken(t *testing.T) {
@@ -210,31 +227,66 @@ func TestTelemetryRelayRefusesAnAgentToken(t *testing.T) {
 	handler := apitest.NewHumaHandler(func(api huma.API) {
 		telemetryapi.RegisterRoutes(api, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, authSvc, newRecorderMock(t))
 	})
-	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "onboarding_completed"}, nil, apitest.WithHeader("Authorization", "Bearer "+accessToken))
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", map[string]any{"platform": "web", "event": "onboarding_completed"}, &body, apitest.WithHeader("Authorization", "Bearer "+accessToken))
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusForbidden,
+		Title:  "Forbidden",
+		Detail: "this needs a browser session, not an agent token",
+		Key:    sharedapi.ErrorKeySessionRequired,
+	}, body))
 }
 
 func TestTelemetryRelayRejectsForgedAndInvalidReports(t *testing.T) {
-	bodies := []map[string]any{
-		{"platform": "web", "event": "signed_up"},
-		{"platform": "web", "event": "expense_added"},
-		{"platform": "web", "event": "totally_made_up"},
-		{"platform": "windows", "event": "api_failed"},
-		{"event": "api_failed"},
-		{"platform": "web"},
-		{"platform": "web", "event": "api_failed", "status": 99},
-		{"platform": "web", "event": "api_failed", "status": 600},
-		{"platform": "web", "event": "slow_request", "duration_ms": -1},
-		{"platform": "web", "event": "slow_request", "duration_ms": 600001},
-		{"platform": "web", "event": "api_failed", "request_id": "not-a-uuid"},
+	validationFailed := sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "validation failed",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
 	}
-	for _, body := range bodies {
+	invalidStatus := sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "status must be between 100 and 599",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}
+	invalidDuration := sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "duration_ms must be between 0 and 600000",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}
+	tests := []struct {
+		body map[string]any
+		want sharedapi.ErrorModel
+	}{
+		{body: map[string]any{"platform": "web", "event": "signed_up"}, want: validationFailed},
+		{body: map[string]any{"platform": "web", "event": "expense_added"}, want: validationFailed},
+		{body: map[string]any{"platform": "web", "event": "totally_made_up"}, want: validationFailed},
+		{body: map[string]any{"platform": "windows", "event": "api_failed"}, want: validationFailed},
+		{body: map[string]any{"event": "api_failed"}, want: validationFailed},
+		{body: map[string]any{"platform": "web"}, want: validationFailed},
+		{body: map[string]any{"platform": "web", "event": "api_failed", "status": 99}, want: invalidStatus},
+		{body: map[string]any{"platform": "web", "event": "api_failed", "status": 600}, want: invalidStatus},
+		{body: map[string]any{"platform": "web", "event": "slow_request", "duration_ms": -1}, want: invalidDuration},
+		{body: map[string]any{"platform": "web", "event": "slow_request", "duration_ms": 600001}, want: invalidDuration},
+		{body: map[string]any{"platform": "web", "event": "api_failed", "request_id": "not-a-uuid"}, want: sharedapi.ErrorModel{
+			Status: http.StatusUnprocessableEntity,
+			Title:  "Unprocessable Entity",
+			Detail: "request_id must be a UUID",
+			Key:    sharedapi.ErrorKeyInvalidRequest,
+		}},
+	}
+	for _, test := range tests {
 		recorder := newRecorderMock(t)
 		handler := newHandler(t, config.Config{
 			TelemetryProvider: "posthog", TelemetryEvents: true, TelemetryErrors: true, TelemetryLogs: true,
 		}, recorder)
-		resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", body, nil, sessionHeader())
-		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode, "%v", body)
+		var body sharedapi.ErrorModel
+		resp := apitest.DoJSON(t, handler, http.MethodPost, "/v1/telemetry", test.body, &body, sessionHeader())
+		require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode, "%v", test.body)
+		require.Empty(t, cmp.Diff(test.want, body), "%v", test.body)
 	}
 }
 
@@ -242,7 +294,18 @@ func TestTelemetryRelayRejectsOversizedBodies(t *testing.T) {
 	handler := newHandler(t, config.Config{TelemetryProvider: "posthog", TelemetryEvents: true}, newRecorderMock(t))
 	payload := `{"platform":"web","event":"onboarding_completed","padding":"` + strings.Repeat("x", 8192) + `"}`
 	resp := apitest.DoRaw(t, handler, http.MethodPost, "/v1/telemetry", strings.NewReader(payload), sessionHeader())
+	raw, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
 	require.Equal(t, http.StatusRequestEntityTooLarge, resp.StatusCode)
+	var body sharedapi.ErrorModel
+	require.NoError(t, json.Unmarshal(raw, &body))
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusRequestEntityTooLarge,
+		Title:  "Request Entity Too Large",
+		Detail: "request body is too large limit=4096 bytes",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, body))
 }
 
 func TestTelemetryRelayDropsUnexpectedErrorForPostHog(t *testing.T) {
