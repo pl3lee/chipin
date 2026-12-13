@@ -44,6 +44,7 @@ export function AmountField({
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Input
+            aria-invalid={error ? true : undefined}
             aria-label={`Amount in ${currency}`}
             className={cn(
               "h-12 font-mono text-lg",
@@ -65,6 +66,7 @@ export function AmountField({
           ) : null}
         </div>
         <select
+          aria-invalid={error ? true : undefined}
           aria-label="Currency"
           className={cn(
             "h-12 w-28 rounded-md border bg-card px-2 font-mono text-sm",

@@ -56,17 +56,26 @@ export function ExpenseEditorProvider({ children }: { children: ReactNode }) {
     }))
   }, [])
 
+  // Only the request that is still open may be closed: a save that finishes
+  // after its editor was replaced must not close the newer one.
+  const close = useCallback((key: number) => {
+    setRequest((current) =>
+      current !== null && current.key === key ? null : current
+    )
+  }, [])
+
   const value = useMemo<ExpenseEditorContextValue>(
     () => ({ open, openExpenseEditor: open }),
     [open]
   )
+  const requestKey = request?.key ?? 0
 
   return (
     <ExpenseEditorContext.Provider value={value}>
       {children}
       <ExpenseEditorDialog
         key={request?.key ?? "closed"}
-        onClose={() => setRequest(null)}
+        onClose={() => close(requestKey)}
         open={request !== null}
         options={request?.options ?? {}}
       />

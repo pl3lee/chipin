@@ -4,6 +4,7 @@ import {
   buildExpenseInput,
   canPreview,
   type EditorErrorAnchor,
+  type ExpenseEditorAction,
   type ExpenseEditorMode,
   type ExpenseEditorState,
   expenseEditorReducer,
@@ -15,7 +16,6 @@ import {
   REPEAT_OPTIONS,
   type SavedExpenseNotice,
   type SavedExpenseUndo,
-  STALE_SAVE_MESSAGE,
   savedExpenseText,
   savedExpenseUndo,
   UNDO_CONFLICT_MESSAGE,
@@ -35,6 +35,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import {
   type ComponentRef,
+  type Dispatch,
   useEffect,
   useMemo,
   useReducer,
@@ -45,6 +46,7 @@ import {
   AccessibilityInfo,
   Alert,
   BackHandler,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -158,13 +160,11 @@ export function ExpenseEditorForm({
     useScrollToFocused(keyboardHeight)
   const queryClient = useQueryClient()
   const [seed] = useState(() => ({ previousExpense, state: initialState }))
-  const [state, dispatch] = useReducer(expenseEditorReducer, seed.state)
+  const [state, dispatchRaw] = useReducer(expenseEditorReducer, seed.state)
   const [withQuery, setWithQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
   const saveError = state.submitError
-  const stateRef = useRef(state)
-  stateRef.current = state
   const [savedNotice, setSavedNotice] = useState<SavedExpenseNotice | null>(
     null
   )
@@ -174,22 +174,34 @@ export function ExpenseEditorForm({
   const amountRef = useRef<ComponentRef<typeof TextInput> | null>(null)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
+  const mountedRef = useRef(true)
   const [footerHeight, setFooterHeight] = useState(0)
   const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
     null
   )
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [errorScroll, setErrorScroll] = useState<{ key: string } | null>(null)
-  const [staleFailure, setStaleFailure] = useState<number | null>(null)
-  const staleNotice =
-    staleFailure !== null && staleFailure === state.draftRevision
-      ? STALE_SAVE_MESSAGE
-      : null
   const [moreOpen, setMoreOpen] = useState(
     initialState.notes.trim() !== "" ||
       initialState.receiptUrl !== null ||
       initialState.receipt !== null ||
       initialState.repeat !== "none"
+  )
+
+  // The draft and every panel control are frozen while a save runs, so what was
+  // submitted is what lands; a refused save thaws them and keeps its field error.
+  const dispatch: Dispatch<ExpenseEditorAction<EditorReceipt>> = (action) => {
+    if (saving) {
+      return
+    }
+    dispatchRaw(action)
+  }
+
+  useEffect(
+    () => () => {
+      mountedRef.current = false
+    },
+    []
   )
 
   const directoryQuery = useEditorDirectory(debouncedQuery)
@@ -363,7 +375,7 @@ export function ExpenseEditorForm({
     const panel =
       anchor === "payer" ? "paid" : anchor === "split" ? "split" : null
     if (panel !== null && state.activePanel !== panel) {
-      dispatch({ type: "setPanel", panel })
+      dispatchRaw({ type: "setPanel", panel })
       return
     }
     revealedRef.current = saveError
@@ -401,8 +413,10 @@ export function ExpenseEditorForm({
     </View>
   )
 
+  // Closing during a save closes the editor and nothing else: the request keeps
+  // running and its toast still confirms the expense.
   const close = () => {
-    if (state.dirty) {
+    if (!saving && state.dirty) {
       Alert.alert("Discard this expense?", "Your changes will be lost.", [
         { style: "cancel", text: "Keep editing" },
         { onPress: onClose, style: "destructive", text: "Discard" },
@@ -491,23 +505,15 @@ export function ExpenseEditorForm({
     if (savingRef.current) {
       return
     }
-    const revision = state.draftRevision
-    setStaleFailure(null)
-    const fail = (error: FieldError) => {
-      if (stateRef.current.draftRevision !== revision) {
-        setStaleFailure(stateRef.current.draftRevision)
-        return
-      }
-      dispatch({ type: "setSubmitError", error })
-    }
     const localError = validateExpenseEditor(state)
     if (localError) {
-      fail(localError)
+      dispatchRaw({ type: "setSubmitError", error: localError })
       return
     }
 
     savingRef.current = true
     setSaving(true)
+    Keyboard.dismiss()
     const editing = state.expenseId !== null
     try {
       const data = buildExpenseInput(state)
@@ -557,8 +563,8 @@ export function ExpenseEditorForm({
         editing ? seed.previousExpense : null,
         saved
       )
-      if (mode === "another") {
-        dispatch({
+      if (mode === "another" && mountedRef.current) {
+        dispatchRaw({
           type: "load",
           state: nextExpenseState(state, {
             date: state.date,
@@ -576,7 +582,9 @@ export function ExpenseEditorForm({
           expenseId: saved.id,
           kind: editing ? "edit" : "new",
         })
-        onClose()
+        if (mountedRef.current) {
+          onClose()
+        }
         const text = savedExpenseText(
           notice.kind,
           saved.description,
@@ -600,7 +608,12 @@ export function ExpenseEditorForm({
         })
       }
     } catch (error) {
-      fail(errorField(error))
+      const field = errorField(error)
+      if (mountedRef.current) {
+        dispatchRaw({ type: "setSubmitError", error: field })
+      } else {
+        toast.show({ message: field.message })
+      }
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -651,7 +664,11 @@ export function ExpenseEditorForm({
         </View>
 
         <View style={{ flex: 1 }}>
+          {/* Frozen while a save runs: touches and assistive edits cannot reach
+              the draft, so what was submitted is what lands. The header's
+              Cancel and the Save row stay usable. */}
           <ScrollView
+            accessibilityElementsHidden={saving}
             contentContainerStyle={[
               EDITOR_CONTENT_FRAME,
               {
@@ -661,8 +678,11 @@ export function ExpenseEditorForm({
                 paddingBottom: 32 + footerHeight + keyboardHeight,
               },
             ]}
+            importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
             keyboardShouldPersistTaps="handled"
+            pointerEvents={saving ? "none" : "auto"}
             ref={scrollRef}
+            scrollEnabled={!saving}
             style={{ flex: 1 }}
           >
             {savedNotice ? (
@@ -711,8 +731,6 @@ export function ExpenseEditorForm({
             {saveError?.field === "general" ? (
               <ErrorNotice message={saveError.message} />
             ) : null}
-
-            {staleNotice ? <ErrorNotice message={staleNotice} /> : null}
 
             <View onLayout={remember("with")}>
               <WithPicker
@@ -945,7 +963,7 @@ export function ExpenseEditorForm({
                   value={state.notes}
                 />
 
-                <View onLayout={remember("repeat")}>
+                <View onLayout={remember("repeat", "notes")}>
                   <SectionLabel>Repeats</SectionLabel>
                   <View
                     style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}

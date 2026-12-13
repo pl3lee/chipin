@@ -1032,32 +1032,6 @@ describe("submitError", () => {
   })
 })
 
-describe("draftRevision", () => {
-  it("bumps on draft changes but not on panel or submit-error actions", () => {
-    const start = stateFor()
-    const revision = start.draftRevision
-
-    const panel = expenseEditorReducer(start, {
-      type: "setPanel",
-      panel: "split",
-    })
-    expect(panel.draftRevision).toBe(revision)
-
-    const failed = expenseEditorReducer(panel, {
-      type: "setSubmitError",
-      error: { field: "split", message: "x" },
-    })
-    expect(failed.draftRevision).toBe(revision)
-
-    const edited = expenseEditorReducer(failed, {
-      type: "setAmount",
-      value: "42.00",
-    })
-    expect(edited.draftRevision).toBe(revision + 1)
-    expect(edited.submitError).toBeNull()
-  })
-})
-
 describe("unclaimedLinesError", () => {
   const stateWithOpenLine = (patch: Partial<ExpenseEditorState> = {}) => {
     let state = expenseEditorReducer(
@@ -1080,16 +1054,24 @@ describe("unclaimedLinesError", () => {
     expect(hasUnclaimedLines(state)).toBe(true)
   })
 
-  it("refuses an unclaimed line in a direct expense", () => {
-    expect(unclaimedLinesError(stateWithOpenLine({ groupId: null }))).toBe(
-      'item "Pasta" has no people'
-    )
+  it("refuses an unclaimed line in a direct expense at the split", () => {
+    const state = stateWithOpenLine({ groupId: null })
+
+    expect(unclaimedLinesError(state)).toEqual({
+      field: "split",
+      message: 'item "Pasta" has no people',
+    })
+    expect(validateExpenseEditor(state)?.field).toBe("split")
   })
 
-  it("blocks saving a repeating expense with unclaimed lines", () => {
-    expect(unclaimedLinesError(stateWithOpenLine({ repeat: "monthly" }))).toBe(
-      "a repeating expense cannot have unclaimed lines"
-    )
+  it("blocks a repeating expense with unclaimed lines at the repeat choice", () => {
+    const state = stateWithOpenLine({ repeat: "monthly" })
+
+    expect(unclaimedLinesError(state)).toEqual({
+      field: "repeat",
+      message: "a repeating expense cannot have unclaimed lines",
+    })
+    expect(validateExpenseEditor(state)?.field).toBe("repeat")
   })
 
   it("accepts a line once somebody is on it", () => {

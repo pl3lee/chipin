@@ -60,6 +60,7 @@ export default function GroupDetailScreen() {
   const queryClient = useQueryClient()
   const params = useLocalSearchParams<{ id: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
+
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const groupQuery = useGetV1GroupsByGroupId(groupId, {

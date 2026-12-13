@@ -428,6 +428,95 @@ func TestUpdateExpenseAcceptsCurrentExpectedUpdatedAt(t *testing.T) {
 	require.Equal(t, "Written with the current stamp", result.Description)
 }
 
+func TestUpdateExpenseAdvancesTheVersionPastAProposedTimestamp(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	proposed := f.now.Add(time.Hour)
+	first := created
+	first.Description = "First write"
+	first.UpdatedAt = proposed
+	firstSaved, err := f.repository.UpdateExpense(ctx, first, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, first, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.True(t, firstSaved.UpdatedAt.Equal(proposed), "%v != %v", firstSaved.UpdatedAt, proposed)
+
+	second := firstSaved
+	second.Description = "Second write"
+	second.UpdatedAt = proposed
+	secondSaved, err := f.repository.UpdateExpense(ctx, second, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, second, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	undo := created
+	undo.UpdatedAt = f.now.Add(3 * time.Hour)
+	_, err = f.repository.UpdateExpense(ctx, undo, &firstSaved.UpdatedAt, f.createActivity(t, domainactivity.KindExpenseUpdated, undo, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.ErrorIs(t, err, domainexpense.ErrExpenseChanged)
+	require.True(t, secondSaved.UpdatedAt.After(firstSaved.UpdatedAt), "%v is not after %v", secondSaved.UpdatedAt, firstSaved.UpdatedAt)
+
+	reloaded, err := f.repository.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: created.ID, IncludeDeleted: true})
+	require.NoError(t, err)
+	require.Equal(t, "Second write", reloaded.Description)
+}
+
+func TestRestoreExpenseAdvancesTheVersionPastAProposedTimestamp(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	proposed := f.now.Add(time.Hour)
+	deleted, err := f.repository.SetExpenseDeleted(ctx, domainexpense.Deletion{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, Deleted: true, DeletedAt: proposed, UpdatedAt: proposed,
+	}, f.createActivity(t, domainactivity.KindExpenseDeleted, created, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.True(t, deleted.UpdatedAt.Equal(proposed), "%v != %v", deleted.UpdatedAt, proposed)
+
+	restored, err := f.repository.SetExpenseDeleted(ctx, domainexpense.Deletion{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, Deleted: false, UpdatedAt: proposed,
+	}, f.createActivity(t, domainactivity.KindExpenseRestored, created, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.True(t, restored.UpdatedAt.After(deleted.UpdatedAt), "%v is not after %v", restored.UpdatedAt, deleted.UpdatedAt)
+}
+
+func TestItemClaimAdvancesTheVersionPastAProposedTimestamp(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	itemID := mustV7(t)
+	input := domainexpense.Expense{
+		ID: mustV7(t), Kind: domainexpense.KindExpense, GroupID: f.groupID, Description: "Dinner",
+		Category: domaincategory.Dining, Currency: domainmoney.Currency("USD"), TotalMinor: 100,
+		SplitMethod: domainsplit.MethodItemized, Date: f.now,
+		Payers:    []domainexpense.Payer{{Person: f.alex, PaidMinor: 100}},
+		Shares:    []domainexpense.Share{{Person: f.alex, OwedMinor: 100}},
+		Items:     []domainexpense.Item{{ID: itemID, Name: "Wine", AmountMinor: 100}},
+		CreatedBy: f.alex, UpdatedBy: f.alex, CreatedAt: f.now, UpdatedAt: f.now,
+	}
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	proposed := f.now.Add(time.Hour)
+	claimed, err := f.repository.SetItemClaim(ctx, domainexpense.ItemClaim{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, ItemID: itemID, PersonID: f.alex.ID, Claim: true, UpdatedAt: proposed,
+	}, f.createActivity(t, domainactivity.KindItemClaimed, created, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.True(t, claimed.UpdatedAt.Equal(proposed), "%v != %v", claimed.UpdatedAt, proposed)
+
+	unclaimed, err := f.repository.SetItemClaim(ctx, domainexpense.ItemClaim{
+		ActorUserID: f.alex.ID, ExpenseID: created.ID, ItemID: itemID, PersonID: f.alex.ID, Claim: false, UpdatedAt: proposed,
+	}, f.createActivity(t, domainactivity.KindItemUnclaimed, claimed, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.True(t, unclaimed.UpdatedAt.After(claimed.UpdatedAt), "%v is not after %v", unclaimed.UpdatedAt, claimed.UpdatedAt)
+}
+
 func TestSetExpenseReceiptKeepsTheVersionAndLeavesTheEditUndoable(t *testing.T) {
 	t.Parallel()
 
@@ -437,25 +526,31 @@ func TestSetExpenseReceiptKeepsTheVersionAndLeavesTheEditUndoable(t *testing.T) 
 	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 
+	edited := created
+	edited.Description = "Dinner at Lupa, edited"
+	edited.UpdatedAt = f.now.Add(time.Hour)
+	editedSaved, err := f.repository.UpdateExpense(ctx, edited, &created.UpdatedAt, f.createActivity(t, domainactivity.KindExpenseUpdated, edited, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.Equal(t, "Dinner at Lupa, edited", editedSaved.Description)
+
 	first, err := f.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
 		ActorUserID: f.sam.ID, ExpenseID: created.ID, Path: created.ID.String() + "-a.png", ContentType: "image/png",
 	})
 	require.NoError(t, err)
 	require.Equal(t, created.ID.String()+"-a.png", first.ReceiptPath)
-	require.True(t, first.UpdatedAt.Equal(created.UpdatedAt), "%v != %v", first.UpdatedAt, created.UpdatedAt)
-	require.Equal(t, created.UpdatedBy.ID, first.UpdatedBy.ID)
+	require.True(t, first.UpdatedAt.Equal(editedSaved.UpdatedAt), "%v != %v", first.UpdatedAt, editedSaved.UpdatedAt)
+	require.Equal(t, editedSaved.UpdatedBy.ID, first.UpdatedBy.ID)
 
 	replaced, err := f.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
 		ActorUserID: f.sam.ID, ExpenseID: created.ID, Path: created.ID.String() + "-b.png", ContentType: "image/png",
 	})
 	require.NoError(t, err)
 	require.NotEqual(t, first.ReceiptPath, replaced.ReceiptPath)
-	require.True(t, replaced.UpdatedAt.Equal(created.UpdatedAt), "%v != %v", replaced.UpdatedAt, created.UpdatedAt)
+	require.True(t, replaced.UpdatedAt.Equal(editedSaved.UpdatedAt), "%v != %v", replaced.UpdatedAt, editedSaved.UpdatedAt)
 
 	revert := created
-	revert.UpdatedAt = f.now.Add(time.Hour)
-	record := f.createActivity(t, domainactivity.KindExpenseUpdated, revert, f.alex, f.groupID, []uuid.UUID{f.sam.ID})
-	undone, err := f.repository.UpdateExpense(ctx, revert, &created.UpdatedAt, record)
+	revert.UpdatedAt = f.now.Add(2 * time.Hour)
+	undone, err := f.repository.UpdateExpense(ctx, revert, &editedSaved.UpdatedAt, f.createActivity(t, domainactivity.KindExpenseUpdated, revert, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, created.Description, undone.Description)
 	require.Equal(t, replaced.ReceiptPath, undone.ReceiptPath)

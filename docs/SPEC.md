@@ -668,7 +668,16 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   conversion matches when the person is in any of its legs, not only the target leg the list
   collapses to. `q` matches description and notes (ILIKE).
 - `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
-- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (an update may carry `expected_updated_at`, an RFC3339 timestamp: when set and different from the expense's current `updated_at`, the update answers 409 "this expense changed after you saved it" and writes nothing; only the editor's Undo sends it. `updated_at` and `updated_by` version the whole editable ledger state — description, category, amount, split and payers, group, items and their claims, and the repeat choice — so every write to it moves the pair, including a direct stop of the expense's schedule; the receipt attachment is not part of that version. Changing `repeat` updates or
+- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (an update may carry
+  `expected_updated_at`, an RFC3339 timestamp: when set and different from the expense's current
+  `updated_at`, the update answers 409 "this expense changed after you saved it" and writes
+  nothing; only the editor's Undo sends it. `updated_at` and `updated_by` version the whole
+  editable ledger state — description, category, amount, split and payers, group, items and their
+  claims, and the repeat choice — so every write to it moves the pair, including a direct stop of
+  the expense's schedule; the receipt attachment is not part of that version. A write always sets
+  `updated_at` strictly later than the value it replaces — at least one microsecond, even when the
+  writer proposes an earlier or equal timestamp — so one stored timestamp names one committed
+  state and `expected_updated_at` never matches a later write. Changing `repeat` updates or
   stops the schedule; turning repeat on, or changing the date or frequency of a repeating
   expense, continues at the first occurrence after the latest copy that is on or after today;
   missed periods are not backfilled. Creating an expense with a past date and repeat on does
@@ -704,8 +713,10 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   `DELETE /v1/recurring/{id}` stops it and moves the template expense's `updated_at` and
   `updated_by` in the same transaction, under the expense row's lock, so an editor's Undo that
   still carries the older version conflicts instead of restarting a schedule somebody stopped.
-  The runner's own stops and its advancement of `next_date` leave the version alone: they do not
-  change the person's repeat choice. A background loop in the API (every 15 minutes, and at
+  That stop is metadata on the template only: it moves `updated_at` and `updated_by`, adds no
+  expense history activity of its own and sends no notification. The runner's own stops and its
+  advancement of `next_date` leave the version alone: they do not change the person's repeat
+  choice. A background loop in the API (every 15 minutes, and at
   start) creates due expenses by copying the template with the due date and advances `next_date`
   until it is in the future.
 - `GET /v1/categories` → `{ categories: [{ id, label, section, section_label, icon }] }`.

@@ -6,7 +6,6 @@ import {
   nextExpenseState,
   type SavedExpenseNotice,
   type SavedExpenseUndo,
-  STALE_SAVE_MESSAGE,
   savedExpenseText,
   savedExpenseUndo,
   UNDO_CONFLICT_MESSAGE,
@@ -15,7 +14,7 @@ import {
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
 import type { Expense } from "@chipin/core/generated/model"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
-import { type Dispatch, useRef, useState } from "react"
+import { type Dispatch, useEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { errorMessage } from "~/features/shell/error-message"
@@ -50,7 +49,6 @@ export type UseExpenseSaveResult = {
   save: (mode: SaveMode) => Promise<void>
   saveError: FieldError | null
   saving: boolean
-  staleNotice: string | null
 }
 
 export const runExpenseUndo = async (
@@ -80,6 +78,11 @@ export const runExpenseUndo = async (
   }
 }
 
+/**
+ * The editor freezes its draft while it saves, so the submitted state is the
+ * state that lands. A save that finishes after the editor closed still confirms
+ * itself through the global toast, and never closes or resets a newer editor.
+ */
 export function useExpenseSave({
   dispatch,
   meId,
@@ -98,30 +101,22 @@ export function useExpenseSave({
   const deleteReceipt = useDeleteV1ExpensesByExpenseIdReceipt()
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
-  const stateRef = useRef(state)
-  stateRef.current = state
-  const [staleFailure, setStaleFailure] = useState<number | null>(null)
-  const staleNotice =
-    staleFailure !== null && staleFailure === state.draftRevision
-      ? STALE_SAVE_MESSAGE
-      : null
+  const mountedRef = useRef(true)
+
+  useEffect(
+    () => () => {
+      mountedRef.current = false
+    },
+    []
+  )
 
   const save = async (mode: SaveMode): Promise<void> => {
     if (savingRef.current) {
       return
     }
-    const revision = state.draftRevision
-    setStaleFailure(null)
-    const fail = (error: FieldError) => {
-      if (stateRef.current.draftRevision !== revision) {
-        setStaleFailure(stateRef.current.draftRevision)
-        return
-      }
-      dispatch({ type: "setSubmitError", error })
-    }
     const localError = validateExpenseEditor(state)
     if (localError) {
-      fail(localError)
+      dispatch({ type: "setSubmitError", error: localError })
       return
     }
 
@@ -184,31 +179,38 @@ export function useExpenseSave({
         })
       }
 
-      if (mode === "another") {
+      if (mode === "another" && mountedRef.current) {
         dispatch({
           type: "load",
           state: nextExpenseState(state, { date: state.date, meId, members }),
         })
         onAddAnother(notice)
-      } else {
-        setExpenseHighlight({
-          expenseId: saved.id,
-          kind: editing ? "edit" : "new",
-        })
-        onClose()
-        showExpenseSaveToast({
-          onUndo: () => void runExpenseUndo(queryClient, saved.id, undoPlan),
-          onView: view,
-          text,
-        })
+        return
       }
+      setExpenseHighlight({
+        expenseId: saved.id,
+        kind: editing ? "edit" : "new",
+      })
+      if (mountedRef.current) {
+        onClose()
+      }
+      showExpenseSaveToast({
+        onUndo: () => void runExpenseUndo(queryClient, saved.id, undoPlan),
+        onView: view,
+        text,
+      })
     } catch (error) {
-      fail(errorField(error))
+      const field = errorField(error)
+      if (mountedRef.current) {
+        dispatch({ type: "setSubmitError", error: field })
+      } else {
+        toast.error(field.message)
+      }
     } finally {
       savingRef.current = false
       setSaving(false)
     }
   }
 
-  return { save, saveError: state.submitError, saving, staleNotice }
+  return { save, saveError: state.submitError, saving }
 }

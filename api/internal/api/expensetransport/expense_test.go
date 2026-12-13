@@ -48,8 +48,6 @@ func TestReceiptURLVersionsTheStoredFile(t *testing.T) {
 
 	version := receipt(id.String()+"-a.png", first)
 	require.Regexp(t, "^[0-9a-f]{64}$", version)
-	require.NotContains(t, version, "-a.png")
-	require.NotContains(t, version, id.String())
 	require.Equal(t, version, receipt(id.String()+"-a.png", first.Add(time.Hour)), "the expense version must not move the receipt URL")
 	require.NotEqual(t, version, receipt(id.String()+"-b.png", first))
 }

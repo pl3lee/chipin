@@ -232,6 +232,7 @@ export function SplitPanel({
                 state.splitMethod !== "itemized" ? (
                   <span className="flex items-center gap-1">
                     <Input
+                      aria-invalid={error ? true : undefined}
                       aria-label={`${displayName(person, meId, "Person")} split value`}
                       className={cn(
                         "h-8 w-24 text-right font-mono text-sm",
@@ -289,6 +290,7 @@ export function SplitPanel({
             <div className="space-y-2 rounded-md bg-card p-2" key={item.key}>
               <div className="flex items-center gap-2">
                 <Input
+                  aria-invalid={error ? true : undefined}
                   aria-label="Item name"
                   className={cn("h-8 flex-1", error && "border-destructive")}
                   onChange={(event) =>
@@ -302,6 +304,7 @@ export function SplitPanel({
                   value={item.name}
                 />
                 <Input
+                  aria-invalid={error ? true : undefined}
                   aria-label={`${item.name || "Item"} amount`}
                   className={cn(
                     "h-8 w-24 text-right font-mono text-sm",
@@ -388,6 +391,7 @@ export function SplitPanel({
                 Tax, tip &amp; fees
               </label>
               <Input
+                aria-invalid={error ? true : undefined}
                 className={cn(
                   "h-8 w-24 text-right font-mono text-sm",
                   error && "border-destructive"

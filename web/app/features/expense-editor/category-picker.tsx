@@ -80,6 +80,7 @@ export function CategoryPicker({
       <PopoverTrigger
         render={
           <Button
+            aria-invalid={categoriesInvalid || undefined}
             aria-label={`Category: ${selected?.label ?? "General"}`}
             className={cn(
               "size-11 shrink-0 rounded-[10px] border-border p-0",

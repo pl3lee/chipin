@@ -105,7 +105,6 @@ export type ExpenseEditorState<R = unknown> = {
   activePanel: EditorPanel | null
   dirty: boolean
   submitError: FieldError | null
-  draftRevision: number
 }
 
 export type EditorSeed = {
@@ -171,7 +170,6 @@ export const createEditorState = <R>(
     receiptUrl: null,
     removeReceipt: false,
     repeat: "none",
-    draftRevision: 0,
     submitError: null,
     splitMethod: "equal",
   }
@@ -267,7 +265,6 @@ export const stateFromExpense = <R>(
     receiptUrl: mode === "edit" ? (expense.receipt_url ?? null) : null,
     removeReceipt: false,
     repeat: isRepeatOption(expense.repeat) ? expense.repeat : "none",
-    draftRevision: 0,
     submitError: null,
     splitMethod: method,
   }
@@ -774,11 +771,7 @@ export const expenseEditorReducer = <R>(
   if (action.type === "setPanel" || action.type === "setSubmitError") {
     return next
   }
-  const cleared =
-    next.submitError === null ? next : { ...next, submitError: null }
-  return next === state
-    ? cleared
-    : { ...cleared, draftRevision: cleared.draftRevision + 1 }
+  return next.submitError === null ? next : { ...next, submitError: null }
 }
 export const parseDecimalScaled = (
   value: string,
@@ -1068,9 +1061,20 @@ const namedItems = (state: ExpenseEditorState) =>
     (item) => item.name.trim() !== "" || item.amount.trim() !== ""
   )
 
+export type UnclaimedLinesError = {
+  /** The control that owns the rule the line breaks. */
+  field: Extract<EditorField, "repeat" | "split">
+  message: string
+}
+
+/**
+ * The local refusals an itemized draft can make on its own. An open line in a
+ * direct expense is the split; the same line in a repeating expense is the
+ * repeat choice, which forbids claims waiting.
+ */
 export const unclaimedLinesError = (
   state: ExpenseEditorState
-): string | null => {
+): UnclaimedLinesError | null => {
   if (state.splitMethod !== "itemized") {
     return null
   }
@@ -1080,10 +1084,16 @@ export const unclaimedLinesError = (
     return null
   }
   if (state.groupId === null) {
-    return `item "${open[0]?.name.trim() || "Item"}" has no people`
+    return {
+      field: "split",
+      message: `item "${open[0]?.name.trim() || "Item"}" has no people`,
+    }
   }
   if (state.repeat !== "none") {
-    return "a repeating expense cannot have unclaimed lines"
+    return {
+      field: "repeat",
+      message: "a repeating expense cannot have unclaimed lines",
+    }
   }
 
   return null
@@ -1240,9 +1250,6 @@ export const savedExpenseText = (
 export const UNDO_CONFLICT_MESSAGE =
   "Couldn't undo: this expense changed after you saved it."
 
-export const STALE_SAVE_MESSAGE =
-  "Couldn't save the previous changes. Review your draft and try again."
-
 export const editorFieldForMessage = (message: string): EditorField => {
   const lower = message.toLowerCase()
   if (lower.includes("payer") || lower.includes("paid")) {
@@ -1346,7 +1353,7 @@ export const validateExpenseEditor = (
     payerError(state, total) ??
     splitMismatchError(state) ??
     itemizedEmptyError(state) ??
-    (unclaimed === null ? null : { field: "split", message: unclaimed })
+    unclaimed
   )
 }
 

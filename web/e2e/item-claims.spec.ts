@@ -180,9 +180,9 @@ test.describe("item claims", () => {
     await dialog.getByLabel("Repeats").selectOption({ label: "Monthly" })
     await dialog.getByRole("button", { name: "Save", exact: true }).click()
 
-    await expect(
-      dialog.getByText("a repeating expense cannot have unclaimed lines")
-    ).toBeVisible()
+    await expect(dialog.locator("#expense-repeat")).toContainText(
+      "a repeating expense cannot have unclaimed lines"
+    )
     await expect(dialog).toBeVisible()
   })
 

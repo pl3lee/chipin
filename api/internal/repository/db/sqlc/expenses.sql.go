@@ -1471,7 +1471,7 @@ const setExpenseDeleted = `-- name: SetExpenseDeleted :one
 UPDATE expenses
 SET deleted_at = $1,
     updated_by_user_id = $2,
-    updated_at = $3
+    updated_at = GREATEST($3::timestamptz, updated_at + interval '1 microsecond')
 WHERE id = $4
 RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id, let_people_claim_items
 `
@@ -1581,7 +1581,7 @@ func (q *Queries) SetExpenseRecurringSchedule(ctx context.Context, arg SetExpens
 const touchExpense = `-- name: TouchExpense :exec
 UPDATE expenses
 SET updated_by_user_id = $1,
-    updated_at = $2
+    updated_at = GREATEST($2::timestamptz, updated_at + interval '1 microsecond')
 WHERE id = $3
 `
 
@@ -1591,6 +1591,9 @@ type TouchExpenseParams struct {
 	ID              pgtype.UUID        `json:"id"`
 }
 
+// Every ledger write moves updated_at strictly past the value it replaces, so
+// one stored timestamp names one committed state: a write that proposes an
+// earlier or equal time still lands one microsecond later.
 func (q *Queries) TouchExpense(ctx context.Context, arg TouchExpenseParams) error {
 	_, err := q.db.Exec(ctx, touchExpense, arg.UpdatedByUserID, arg.UpdatedAt, arg.ID)
 	return err
@@ -1609,7 +1612,7 @@ SET group_id = $1,
     expense_date = $9,
     notes = $10,
     updated_by_user_id = $11,
-    updated_at = $12
+    updated_at = GREATEST($12::timestamptz, updated_at + interval '1 microsecond')
 WHERE id = $13
 RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id, let_people_claim_items
 `

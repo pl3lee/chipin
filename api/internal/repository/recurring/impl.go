@@ -31,11 +31,10 @@ func (r *RecurringRepositoryImpl) StopSchedule(ctx context.Context, input domain
 	var stopped domainexpense.Schedule
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
-		locked, lockErr := queries.LockExpenseRow(ctx, pgtypeUUID(input.TemplateExpenseID))
-		if errors.Is(lockErr, pgx.ErrNoRows) {
-			return domainexpense.ErrScheduleNotFound
-		}
-		if lockErr != nil {
+		if _, lockErr := queries.LockExpenseRow(ctx, pgtypeUUID(input.TemplateExpenseID)); lockErr != nil {
+			if errors.Is(lockErr, pgx.ErrNoRows) {
+				return domainexpense.ErrScheduleNotFound
+			}
 			return lockErr
 		}
 		row, stopErr := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
@@ -51,13 +50,9 @@ func (r *RecurringRepositoryImpl) StopSchedule(ctx context.Context, input domain
 		if uuidFromPgtype(row.TemplateExpenseID) != input.TemplateExpenseID {
 			return domainexpense.ErrScheduleNotFound
 		}
-		touchedAt := input.StoppedAt
-		if !touchedAt.After(locked.UpdatedAt.Time) {
-			touchedAt = locked.UpdatedAt.Time.Add(time.Microsecond)
-		}
 		if touchErr := queries.TouchExpense(ctx, sqlc.TouchExpenseParams{
 			UpdatedByUserID: pgtypeUUID(input.ActorUserID),
-			UpdatedAt:       pgtypeTimestamptz(touchedAt),
+			UpdatedAt:       pgtypeTimestamptz(input.StoppedAt),
 			ID:              pgtypeUUID(input.TemplateExpenseID),
 		}); touchErr != nil {
 			return touchErr

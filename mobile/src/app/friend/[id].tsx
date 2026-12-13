@@ -54,6 +54,7 @@ export default function FriendScreen() {
   const stacked = useStackedRows()
   const params = useLocalSearchParams<{ id: string }>()
   const personId = typeof params.id === "string" ? params.id : ""
+
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const balanceQuery = useGetV1FriendsByPersonIdBalance(personId, {

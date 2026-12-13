@@ -5,6 +5,7 @@ import {
   buildExpenseInput,
   canPreview,
   type EditorErrorAnchor,
+  type ExpenseEditorAction,
   type ExpenseEditorState,
   expenseEditorReducer,
   type FieldError,
@@ -34,7 +35,14 @@ import {
 import { rateHintTarget } from "@chipin/core/rate-hint"
 import { useQueryClient } from "@tanstack/react-query"
 import { Check, ChevronDown, CircleAlert, Undo2 } from "lucide-react"
-import { useEffect, useMemo, useReducer, useRef, useState } from "react"
+import {
+  type Dispatch,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react"
 import { toast } from "sonner"
 import { Button } from "~/components/ui/button"
 import {
@@ -288,7 +296,7 @@ function ExpenseEditorForm({
 }: ExpenseEditorFormProps) {
   const queryClient = useQueryClient()
   const [seed] = useState(() => ({ previousExpense, state: initialState }))
-  const [state, dispatch] = useReducer(expenseEditorReducer, seed.state)
+  const [state, dispatchRaw] = useReducer(expenseEditorReducer, seed.state)
   const [withQuery, setWithQuery] = useState("")
   const debouncedQuery = useDebouncedValue(withQuery, 180)
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
@@ -501,8 +509,8 @@ function ExpenseEditorForm({
     }
   }
 
-  const { save, saveError, saving, staleNotice } = useExpenseSave({
-    dispatch,
+  const { save, saveError, saving } = useExpenseSave({
+    dispatch: dispatchRaw,
     meId: me.id,
     onAddAnother: (notice) => {
       setSavedNotice(notice)
@@ -516,6 +524,33 @@ function ExpenseEditorForm({
     state,
     members: activeGroup ? liveMembers(activeGroup.members) : undefined,
   })
+
+  // The draft and every panel control are frozen while a save runs, so what was
+  // submitted is what lands; a refused save thaws them and keeps its field error.
+  const dispatch: Dispatch<ExpenseEditorAction<File>> = (action) => {
+    if (saving) {
+      return
+    }
+    dispatchRaw(action)
+  }
+  const formRef = useRef<HTMLDivElement | null>(null)
+
+  // The body is inert while saving, and this also swallows an Enter or Space
+  // that was already in flight for a control in the form. The close button sits
+  // outside the form, so closing stays available.
+  useEffect(() => {
+    const form = formRef.current
+    if (!saving || form === null) {
+      return
+    }
+    const block = (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault()
+      }
+    }
+    form.addEventListener("keydown", block, true)
+    return () => form.removeEventListener("keydown", block, true)
+  }, [saving])
 
   const revealedRef = useRef<FieldError | null>(null)
 
@@ -543,7 +578,7 @@ function ExpenseEditorForm({
     const panel =
       anchor === "payer" ? "paid" : anchor === "split" ? "split" : null
     if (panel !== null && state.activePanel !== panel) {
-      dispatch({ type: "setPanel", panel })
+      dispatchRaw({ type: "setPanel", panel })
       return
     }
     revealedRef.current = saveError
@@ -567,6 +602,7 @@ function ExpenseEditorForm({
   return (
     <div
       className="flex min-h-0 flex-1 flex-col"
+      ref={formRef}
       onPaste={(event) => {
         const file = [...event.clipboardData.files].find((candidate) =>
           candidate.type.startsWith("image/")
@@ -578,8 +614,15 @@ function ExpenseEditorForm({
         acceptFile(file)
       }}
     >
+      {/* One live region for the current failure, outside the frozen body, so a
+          refused save is announced once without moving focus. */}
+      <p className="sr-only" role="alert">
+        {saveError?.message ?? ""}
+      </p>
       <div
+        aria-busy={saving}
         className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6"
+        inert={saving}
         ref={scrollRef}
       >
         {savedNotice ? (
@@ -606,15 +649,6 @@ function ExpenseEditorForm({
           <p className="flex items-start gap-2 rounded-[10px] border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-destructive text-sm">
             <CircleAlert className="mt-0.5 size-4 shrink-0" />
             {saveError.message}
-          </p>
-        ) : null}
-        {staleNotice ? (
-          <p
-            className="flex items-start gap-2 rounded-[10px] border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-destructive text-sm"
-            role="status"
-          >
-            <CircleAlert className="mt-0.5 size-4 shrink-0" />
-            {staleNotice}
           </p>
         ) : null}
         <div id="expense-with">
@@ -674,6 +708,7 @@ function ExpenseEditorForm({
               />
             </div>
             <Input
+              aria-invalid={errorFor("description") ? true : undefined}
               aria-label="Description"
               id="expense-description-input"
               autoFocus
@@ -787,6 +822,7 @@ function ExpenseEditorForm({
             Yesterday
           </Button>
           <input
+            aria-invalid={errorFor("date") ? true : undefined}
             aria-label="Date"
             className="h-7 rounded-sm border border-input bg-card px-2 text-xs"
             onChange={(event) =>
@@ -834,6 +870,7 @@ function ExpenseEditorForm({
               <label className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">Repeats</span>
                 <select
+                  aria-invalid={errorFor("repeat") ? true : undefined}
                   className={cn(
                     "h-9 rounded-md border border-input bg-card px-2 text-sm",
                     errorFor("repeat") && "border-destructive"

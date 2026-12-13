@@ -340,7 +340,12 @@ common case and nothing else until asked.
 7. Footer: **Save** (primary) and a text button "Save & add another" — "Save & new" on mobile, so
    it stays on one line at the largest text size. No shortcut hint text in
    the footer (the shortcut still works; it's listed in the `?` dialog). **Save** closes the
-   editor, returns to where the person came from, and shows the toast above. **Save & new**
+   editor, returns to where the person came from, and shows the toast above. While a save is in
+   flight the draft is frozen — the fields and the panels take no input, Save shows its progress,
+   and Cancel (the X on web) stays available — so the request carries the draft that was
+   submitted. Closing during a save does not cancel it: the expense still lands and its toast
+   still confirms it, or its failure shows; a Save & new whose editor is gone confirms with that
+   toast in place of the banner. **Save & new**
    keeps the group, the people, the split method and the chosen date, always resets the payer
    to "Paid by you" (the signed-in person as the only payer, even after a multi-payer expense),
    and shows a green success banner at the top of the fresh form ("Saved Taxi home · $40.00")
@@ -348,13 +353,13 @@ common case and nothing else until asked.
    new method's numbers fresh; no Shares or Adjust numbers carry over from the previous method.
 8. **Errors.** A server error clears as soon as the draft changes. Each error shows at its
    field — a red border on the field and the message under it with an error icon — and a
-   general error with no field shows at the top of the form, not the bottom. Submitting with
-   an error opens that error's panel or section, scrolls to it and focuses it; the category
-   and the repeat choice mark and hold their own errors, never the description or the date. A
-   failure that lands after the draft has changed shows a notice at the top instead — "Couldn't
-   save the previous changes. Review your draft and try again." — and leaves the viewport where
-   it is; editing or saving again clears it. A total mismatch names its cause and size:
-   "Amounts add up to $65.00, $5.00 over" or "$5.00 short".
+   general error with no field shows at the top of the form, not the bottom. The control the
+   error is about is marked invalid for assistive tech, and the message is announced once,
+   without moving focus. Submitting with an error opens that error's panel or section, scrolls
+   to it and focuses it; the category and the repeat choice mark and hold their own errors,
+   never the description or the date. A repeating expense refuses a line nobody claimed at its
+   repeat choice under More; a direct expense refuses the same line at the split. A total
+   mismatch names its cause and size: "Amounts add up to $65.00, $5.00 over" or "$5.00 short".
 
 ### Settle up (dialog)
 
