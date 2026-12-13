@@ -165,7 +165,7 @@ write_index() {
 24-expense-edit|mobile/src/app/expense/[id]/edit.tsx|The same expense in the editor
 25-expenses-search|mobile/src/app/expenses.tsx|Search results for "Tasting"
 26-settle-up|mobile/src/app/settle-up.tsx|Settle up with Avery Brooks
-27-settle-up-form|mobile/src/app/settle-up.tsx|The manual payment form: people, amount, one date
+27-settle-up-form|mobile/src/app/settle-up.tsx|The manual payment form: who paid, amount, one date
 28-friend-detail|mobile/src/app/friend/[id].tsx|Avery Brooks: balances and shared expenses
 29-join-index|mobile/src/app/join/index.tsx|The paste-an-invite screen
 30-join-token|mobile/src/app/join/[token].tsx|An invite link for Sunday suppers

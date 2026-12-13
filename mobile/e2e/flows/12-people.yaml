@@ -131,7 +131,7 @@ tags: [people]
 # Settling the suggestion clears the group debt and leaves the direct one.
 - tapOn: "Settle up"
 - extendedWaitUntil:
-    visible: "Record a manual payment"
+    visible: "Other payment"
     timeout: 20000
 - runFlow:
     file: ../subflows/open-row.yaml
@@ -141,12 +141,12 @@ tags: [people]
       VALUE: "Sunday suppers"
 # The form's footer is pinned, so its button is on screen without a scroll.
 - extendedWaitUntil:
-    visible: "Record payment"
+    visible: "Record [$]386[.]21 payment"
     timeout: 20000
 - assertVisible:
     id: "Amount"
     text: "386[.]21"
-- tapOn: "Record payment"
+- tapOn: "Record [$]386[.]21 payment"
 - extendedWaitUntil:
     visible: "Sam owes you THB.600[.]00"
     timeout: 20000
@@ -154,9 +154,9 @@ tags: [people]
 # A manual payment of $15 makes the person it was paid to owe it back.
 - tapOn: "Settle up"
 - extendedWaitUntil:
-    visible: "Record a manual payment"
+    visible: "Other payment"
     timeout: 20000
-- tapOn: "Record a manual payment"
+- tapOn: "Other payment"
 - scrollUntilVisible:
     element:
       id: "Amount"
@@ -166,9 +166,9 @@ tags: [people]
 - inputText: "15"
 - pressKey: Enter
 - extendedWaitUntil:
-    visible: "Record payment"
+    visible: "Record [$]15[.]00 payment"
     timeout: 20000
-- tapOn: "Record payment"
+- tapOn: "Record [$]15[.]00 payment"
 - extendedWaitUntil:
     visible: "Sam owes you (THB.600[.]00 and Sam owes you [$]15[.]00|[$]15[.]00 and Sam owes you THB.600[.]00)"
     timeout: 20000
