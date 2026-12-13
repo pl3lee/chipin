@@ -68,13 +68,13 @@ tags: [currency]
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "You"
+      NAME: "You owe"
       VALUE: "[$]760[.]31"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "Alex Chen"
+      NAME: "Alex Chen is owed"
       VALUE: "[$]760[.]31"
 - tapOn: "Convert to USD"
 
@@ -135,17 +135,19 @@ tags: [currency]
 - assertVisible: "Converted to USD"
 - assertVisible: "Maple Street"
 - assertVisible: "Rates of January 15, 2026"
+- assertVisible: "Before"
+- assertVisible: "After"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "You"
+      NAME: "You owe"
       VALUE: "[$]760[.]31"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "Alex Chen"
+      NAME: "Alex Chen is owed"
       VALUE: "[$]760[.]31"
 - tapOn: "Undo conversion"
 - tapOn:

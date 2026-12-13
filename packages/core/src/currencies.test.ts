@@ -29,8 +29,16 @@ describe("searchCurrencies", () => {
 
 describe("currencyOption", () => {
   it("falls back to the code when the currency is unknown", () => {
-    expect(currencyOption("EUR")).toEqual({ code: "EUR", label: "Euro" })
-    expect(currencyOption("XYZ")).toEqual({ code: "XYZ", label: "XYZ" })
+    expect(currencyOption("EUR")).toEqual({
+      code: "EUR",
+      label: "Euro",
+      plural: "euros",
+    })
+    expect(currencyOption("XYZ")).toEqual({
+      code: "XYZ",
+      label: "XYZ",
+      plural: "XYZ",
+    })
   })
 })
 
@@ -41,6 +49,10 @@ describe("currencyPluralName", () => {
     expect(currencyPluralName("GBP")).toBe("British pounds")
     expect(currencyPluralName("CAD")).toBe("Canadian dollars")
     expect(currencyPluralName("JPY")).toBe("Japanese yen")
+    expect(currencyPluralName("CHF")).toBe("Swiss francs")
+    expect(currencyPluralName("SEK")).toBe("Swedish kronor")
+    expect(currencyPluralName("NOK")).toBe("Norwegian kroner")
+    expect(currencyPluralName("XXX")).toBe("XXX")
   })
 
   it("falls back to the code for a code Intl rejects", () => {

@@ -26,13 +26,13 @@ tags: [currency]
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "owes you"
+      NAME: "Alex Chen owes you"
       VALUE: "CA[$]200[.]00"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "owes you"
+      NAME: "Alex Chen owes you"
       VALUE: "[$]160[.]00"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
@@ -56,3 +56,5 @@ tags: [currency]
 - assertVisible: "Converted to USD"
 - assertVisible: "Direct with Alex Chen"
 - assertVisible: "Rates of January 15, 2026"
+- assertVisible: "Before"
+- assertVisible: "After"

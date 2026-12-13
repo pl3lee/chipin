@@ -1,75 +1,66 @@
 export type CurrencyOption = {
   code: string
   label: string
+  plural: string
 }
 
 export const CURRENCY_OPTIONS: readonly CurrencyOption[] = [
-  { code: "USD", label: "US Dollar" },
-  { code: "EUR", label: "Euro" },
-  { code: "GBP", label: "British Pound" },
-  { code: "CAD", label: "Canadian Dollar" },
-  { code: "AUD", label: "Australian Dollar" },
-  { code: "NZD", label: "New Zealand Dollar" },
-  { code: "JPY", label: "Japanese Yen" },
-  { code: "CHF", label: "Swiss Franc" },
-  { code: "SEK", label: "Swedish Krona" },
-  { code: "NOK", label: "Norwegian Krone" },
-  { code: "DKK", label: "Danish Krone" },
-  { code: "PLN", label: "Polish Zloty" },
-  { code: "CZK", label: "Czech Koruna" },
-  { code: "HUF", label: "Hungarian Forint" },
-  { code: "RON", label: "Romanian Leu" },
-  { code: "BGN", label: "Bulgarian Lev" },
-  { code: "TRY", label: "Turkish Lira" },
-  { code: "ZAR", label: "South African Rand" },
-  { code: "MXN", label: "Mexican Peso" },
-  { code: "BRL", label: "Brazilian Real" },
-  { code: "ARS", label: "Argentine Peso" },
-  { code: "CLP", label: "Chilean Peso" },
-  { code: "COP", label: "Colombian Peso" },
-  { code: "PEN", label: "Peruvian Sol" },
-  { code: "INR", label: "Indian Rupee" },
-  { code: "SGD", label: "Singapore Dollar" },
-  { code: "HKD", label: "Hong Kong Dollar" },
-  { code: "CNY", label: "Chinese Yuan" },
-  { code: "KRW", label: "South Korean Won" },
-  { code: "THB", label: "Thai Baht" },
-  { code: "VND", label: "Vietnamese Dong" },
-  { code: "IDR", label: "Indonesian Rupiah" },
-  { code: "MYR", label: "Malaysian Ringgit" },
-  { code: "PHP", label: "Philippine Peso" },
-  { code: "AED", label: "UAE Dirham" },
-  { code: "SAR", label: "Saudi Riyal" },
-  { code: "ILS", label: "Israeli New Shekel" },
-  { code: "EGP", label: "Egyptian Pound" },
-  { code: "KES", label: "Kenyan Shilling" },
-  { code: "NGN", label: "Nigerian Naira" },
-  { code: "KWD", label: "Kuwaiti Dinar" },
-  { code: "BHD", label: "Bahraini Dinar" },
-  { code: "JOD", label: "Jordanian Dinar" },
-  { code: "OMR", label: "Omani Rial" },
-  { code: "TND", label: "Tunisian Dinar" },
+  { code: "USD", label: "US Dollar", plural: "US dollars" },
+  { code: "EUR", label: "Euro", plural: "euros" },
+  { code: "GBP", label: "British Pound", plural: "British pounds" },
+  { code: "CAD", label: "Canadian Dollar", plural: "Canadian dollars" },
+  { code: "AUD", label: "Australian Dollar", plural: "Australian dollars" },
+  { code: "NZD", label: "New Zealand Dollar", plural: "New Zealand dollars" },
+  { code: "JPY", label: "Japanese Yen", plural: "Japanese yen" },
+  { code: "CHF", label: "Swiss Franc", plural: "Swiss francs" },
+  { code: "SEK", label: "Swedish Krona", plural: "Swedish kronor" },
+  { code: "NOK", label: "Norwegian Krone", plural: "Norwegian kroner" },
+  { code: "DKK", label: "Danish Krone", plural: "Danish kroner" },
+  { code: "PLN", label: "Polish Zloty", plural: "Polish zlotys" },
+  { code: "CZK", label: "Czech Koruna", plural: "Czech korunas" },
+  { code: "HUF", label: "Hungarian Forint", plural: "Hungarian forints" },
+  { code: "RON", label: "Romanian Leu", plural: "Romanian lei" },
+  { code: "BGN", label: "Bulgarian Lev", plural: "Bulgarian leva" },
+  { code: "TRY", label: "Turkish Lira", plural: "Turkish lira" },
+  { code: "ZAR", label: "South African Rand", plural: "South African rand" },
+  { code: "MXN", label: "Mexican Peso", plural: "Mexican pesos" },
+  { code: "BRL", label: "Brazilian Real", plural: "Brazilian reals" },
+  { code: "ARS", label: "Argentine Peso", plural: "Argentine pesos" },
+  { code: "CLP", label: "Chilean Peso", plural: "Chilean pesos" },
+  { code: "COP", label: "Colombian Peso", plural: "Colombian pesos" },
+  { code: "PEN", label: "Peruvian Sol", plural: "Peruvian soles" },
+  { code: "INR", label: "Indian Rupee", plural: "Indian rupees" },
+  { code: "SGD", label: "Singapore Dollar", plural: "Singapore dollars" },
+  { code: "HKD", label: "Hong Kong Dollar", plural: "Hong Kong dollars" },
+  { code: "CNY", label: "Chinese Yuan", plural: "Chinese yuan" },
+  { code: "KRW", label: "South Korean Won", plural: "South Korean won" },
+  { code: "THB", label: "Thai Baht", plural: "Thai baht" },
+  { code: "VND", label: "Vietnamese Dong", plural: "Vietnamese dong" },
+  { code: "IDR", label: "Indonesian Rupiah", plural: "Indonesian rupiah" },
+  { code: "MYR", label: "Malaysian Ringgit", plural: "Malaysian ringgit" },
+  { code: "PHP", label: "Philippine Peso", plural: "Philippine pesos" },
+  { code: "AED", label: "UAE Dirham", plural: "UAE dirhams" },
+  { code: "SAR", label: "Saudi Riyal", plural: "Saudi riyals" },
+  { code: "ILS", label: "Israeli New Shekel", plural: "Israeli new shekels" },
+  { code: "EGP", label: "Egyptian Pound", plural: "Egyptian pounds" },
+  { code: "KES", label: "Kenyan Shilling", plural: "Kenyan shillings" },
+  { code: "NGN", label: "Nigerian Naira", plural: "Nigerian naira" },
+  { code: "KWD", label: "Kuwaiti Dinar", plural: "Kuwaiti dinars" },
+  { code: "BHD", label: "Bahraini Dinar", plural: "Bahraini dinars" },
+  { code: "JOD", label: "Jordanian Dinar", plural: "Jordanian dinars" },
+  { code: "OMR", label: "Omani Rial", plural: "Omani rials" },
+  { code: "TND", label: "Tunisian Dinar", plural: "Tunisian dinars" },
 ]
 
 export const currencyOption = (code: string): CurrencyOption =>
   CURRENCY_OPTIONS.find((option) => option.code === code) ?? {
     code,
     label: code,
+    plural: code,
   }
 
-export const currencyPluralName = (code: string): string => {
-  try {
-    const formatted = new Intl.NumberFormat("en", {
-      currency: code,
-      currencyDisplay: "name",
-      style: "currency",
-    }).format(2)
-    const name = formatted.replace(/^[0-9][0-9.,\s]*/, "").trim()
-    return name === "" ? code : name
-  } catch {
-    return code
-  }
-}
+export const currencyPluralName = (code: string): string =>
+  CURRENCY_OPTIONS.find((option) => option.code === code)?.plural ?? code
 
 export const searchCurrencies = (query: string): readonly CurrencyOption[] => {
   const needle = query.trim().toLowerCase()

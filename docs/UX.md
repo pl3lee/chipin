@@ -362,7 +362,7 @@ Each leg is a card, built by one shared function in `packages/core` that returns
   (owe / owed); on other people's legs they are ink, and the words carry the direction. The
   rate lines name only the converted currencies.
 - Under a divider, one line: "You will owe Zoe Park in US dollars instead of euros." Several
-  source currencies are listed ("instead of euros and pounds"). When the Now parts mix owe
+  source currencies are listed ("instead of euros and British pounds"). When the Now parts mix owe
   and owed, the line is neutral instead: "Your balances in Canadian dollars become one
   balance in US dollars." A leg that lands on zero keeps the phrase form: "Zoe will be
   settled up in US dollars instead of euros." On the conversion detail (history) the columns

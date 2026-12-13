@@ -122,17 +122,18 @@ tags: [currency]
     visible: "Undo conversion"
     timeout: 20000
 - assertVisible: "Direct with Alex Chen"
+- assertVisible: "Before"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "owes you"
+      NAME: "Alex Chen owes you"
       VALUE: "CA[$]200[.]00"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "owes you"
+      NAME: "Alex Chen owes you"
       VALUE: "[$]160[.]00"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:

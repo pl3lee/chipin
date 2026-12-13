@@ -29,7 +29,7 @@ tags: [currency]
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "owes you"
+      NAME: "Priya Nair owes you"
       VALUE: "[$]30[.]00"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:

@@ -239,9 +239,6 @@ export function ConvertDialog({
                   {line}
                 </p>
               ))}
-              <p className="text-muted-foreground text-xs">
-                {conversionActivityLine(legScope)}
-              </p>
             </>
           ) : null}
 
@@ -252,50 +249,57 @@ export function ConvertDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="shrink-0 flex-row justify-end border-border border-t px-5 py-3">
-          {step === "currency" ? (
-            <>
-              <Button onClick={onClose} type="button" variant="outline">
-                Cancel
-              </Button>
-              <Button
-                onClick={() => setStep("preview")}
-                type="button"
-                variant="default"
-              >
-                Preview
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                onClick={() => {
-                  setStep("currency")
-                  setError(null)
-                }}
-                type="button"
-                variant="outline"
-              >
-                Change currency
-              </Button>
-              <Button
-                disabled={
-                  convert.isPending ||
-                  preview.isLoading ||
-                  previewError !== null ||
-                  !preview.isSuccess ||
-                  preview.fetchStatus !== "idle"
-                }
-                onClick={() => void confirm()}
-                type="button"
-              >
-                {convert.isPending ? (
-                  <Loader2 className="animate-spin" />
-                ) : null}
-                Convert to {target}
-              </Button>
-            </>
-          )}
+        <DialogFooter className="shrink-0 flex-col border-border border-t px-5 py-3 sm:flex-col">
+          <div className="flex flex-row flex-wrap justify-end gap-2">
+            {step === "currency" ? (
+              <>
+                <Button onClick={onClose} type="button" variant="outline">
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => setStep("preview")}
+                  type="button"
+                  variant="default"
+                >
+                  Preview
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  onClick={() => {
+                    setStep("currency")
+                    setError(null)
+                  }}
+                  type="button"
+                  variant="outline"
+                >
+                  Change currency
+                </Button>
+                <Button
+                  disabled={
+                    convert.isPending ||
+                    preview.isLoading ||
+                    previewError !== null ||
+                    !preview.isSuccess ||
+                    preview.fetchStatus !== "idle"
+                  }
+                  onClick={() => void confirm()}
+                  type="button"
+                >
+                  {convert.isPending ? (
+                    <Loader2 className="animate-spin" />
+                  ) : null}
+                  Convert to {target}
+                </Button>
+              </>
+            )}
+          </div>
+          {step === "preview" && previewBody ? (
+            <p className="text-muted-foreground text-xs">
+              {conversionActivityLine(legScope)}
+            </p>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>
