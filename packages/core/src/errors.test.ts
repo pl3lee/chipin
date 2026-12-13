@@ -1,6 +1,26 @@
 import { describe, expect, it } from "vitest"
 
-import { isRetryableError } from "./errors"
+import {
+  isNetworkError,
+  isRetryableError,
+  networkFailureMessage,
+} from "./errors"
+
+describe("isNetworkError", () => {
+  it("recognizes fetch failures with no answer", () => {
+    expect(isNetworkError(new TypeError("Failed to fetch"))).toBe(true)
+    expect(isNetworkError(new Error("Network request failed"))).toBe(true)
+    expect(isNetworkError(new Error("Load failed"))).toBe(true)
+  })
+
+  it("does not call answered errors network failures", () => {
+    expect(isNetworkError({ status: 503 })).toBe(false)
+    expect(isNetworkError(new Error("offline"))).toBe(false)
+    expect(networkFailureMessage).toBe(
+      "Can't reach your server. Check that it is running."
+    )
+  })
+})
 
 describe("isRetryableError", () => {
   it("retries server errors", () => {

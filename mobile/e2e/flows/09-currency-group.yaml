@@ -60,7 +60,7 @@ tags: [currency]
     timeout: 20000
 - assertVisible: "Convert to: USD US Dollar"
 - extendedWaitUntil:
-    visible: "1 EUR = .* USD · Jan 15"
+    visible: "1 EUR = .* USD · Jan 15(, [0-9]{4})?"
     timeout: 20000
 - assertVisible: "You owe"
 - assertVisible: "€16[.]00"
