@@ -152,18 +152,120 @@ func TestGetInsightsConvertsForeignCurrencies(t *testing.T) {
 	require.Empty(t, cmp.Diff([]domainexpense.Expense{{ID: euroID}, {ID: dollarID}}, output.TopExpenses))
 }
 
-func TestGetInsightsReportsFXFailures(t *testing.T) {
+func TestGetInsightsLeavesOutUnconvertibleCurrencies(t *testing.T) {
 	t.Parallel()
 
-	service, repository, gateway := newTestService(t)
-	repository.EXPECT().ListEntriesForPerson(mock.Anything, meID).Return([]domainbalance.Entry{
-		testEntry("0195df03-b401-7000-8000-000000030021", flatID, domainexpense.KindExpense, category.Lodging, "EUR", november,
-			[]split.Payer{payer(beaID, 5000)}, []split.Share{share(meID, 5000)}),
-	}, nil)
-	gateway.EXPECT().GetRates(mock.Anything, money.Currency("EUR")).Return(domainfx.Rates{}, domainfx.ErrRatesUnavailable)
+	usdID := uuid.MustParse("0195df03-b401-7000-8000-000000030041")
+	failingID := uuid.MustParse("0195df03-b401-7000-8000-000000030042")
+	gbpID := uuid.MustParse("0195df03-b401-7000-8000-000000030043")
 
-	_, err := service.GetInsights(context.Background(), InsightsInput{Me: meID, DefaultCurrency: "USD"})
-	require.ErrorIs(t, err, domainfx.ErrRatesUnavailable)
+	emptyMonths := func() []MonthAmount {
+		months := make([]MonthAmount, 0, 12)
+		for _, month := range []string{"2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"} {
+			months = append(months, MonthAmount{Month: month})
+		}
+		return months
+	}
+
+	tests := []struct {
+		name            string
+		failingCurrency money.Currency
+		gatewayErr      error
+		convertible     bool
+		octShare        int64
+		novShare        int64
+		novPaid         int64
+		want            InsightsOutput
+	}{
+		{
+			name:            "no rate for a currency leaves it out",
+			failingCurrency: "XXX",
+			gatewayErr:      domainfx.NoRateError{Currency: "XXX"},
+			convertible:     true,
+			octShare:        2000,
+			novShare:        4000,
+			novPaid:         10000,
+			want: InsightsOutput{
+				Currency:          "USD",
+				Approximate:       true,
+				LeftOutCurrencies: []money.Currency{"XXX"},
+				MyShareMinor:      6000,
+				PaidMinor:         10000,
+				ByCategory: []CategoryAmount{
+					{Category: category.Dining, AmountMinor: 4000},
+					{Category: category.General, AmountMinor: 2000},
+				},
+				TopExpenses: []domainexpense.Expense{
+					{
+						ID: usdID, Payers: []domainexpense.Payer{{Person: testUser(meID, "Alex"), PaidMinor: 10000}},
+						Shares: []domainexpense.Share{{Person: testUser(meID, "Alex"), OwedMinor: 4000}}, MyEffectMinor: 6000,
+					},
+					{
+						ID: gbpID, Payers: []domainexpense.Payer{{Person: testUser(beaID, "Bea"), PaidMinor: 1000}},
+						Shares: []domainexpense.Share{{Person: testUser(meID, "Alex"), OwedMinor: 1000}}, MyEffectMinor: -1000,
+					},
+				},
+			},
+		},
+		{
+			name:            "rates unavailable leaves the currency out",
+			failingCurrency: "EUR",
+			gatewayErr:      domainfx.ErrRatesUnavailable,
+			novShare:        4000,
+			novPaid:         10000,
+			want: InsightsOutput{
+				Currency:          "USD",
+				LeftOutCurrencies: []money.Currency{"EUR"},
+				MyShareMinor:      4000,
+				PaidMinor:         10000,
+				ByCategory:        []CategoryAmount{{Category: category.Dining, AmountMinor: 4000}},
+				TopExpenses: []domainexpense.Expense{
+					{
+						ID: usdID, Payers: []domainexpense.Payer{{Person: testUser(meID, "Alex"), PaidMinor: 10000}},
+						Shares: []domainexpense.Share{{Person: testUser(meID, "Alex"), OwedMinor: 4000}}, MyEffectMinor: 6000,
+					},
+				},
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			service, repository, gateway := newTestService(t)
+			entries := []domainbalance.Entry{
+				testEntry(usdID.String(), flatID, domainexpense.KindExpense, category.Dining, "USD", november,
+					[]split.Payer{payer(meID, 10000)}, []split.Share{share(meID, 4000), share(beaID, 6000)}),
+				testEntry(failingID.String(), flatID, domainexpense.KindExpense, category.General, test.failingCurrency, november,
+					[]split.Payer{payer(meID, 5000)}, []split.Share{share(meID, 5000)}),
+			}
+			if test.convertible {
+				entries = append(entries, testEntry(gbpID.String(), flatID, domainexpense.KindExpense, category.General, "GBP", october,
+					[]split.Payer{payer(beaID, 1000)}, []split.Share{share(meID, 1000)}))
+				gateway.EXPECT().GetRates(mock.Anything, money.Currency("GBP")).Return(domainfx.Rates{
+					Base: "GBP", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "2"},
+				}, nil)
+			}
+			repository.EXPECT().ListEntriesForPerson(mock.Anything, meID).Return(entries, nil)
+			gateway.EXPECT().GetRates(mock.Anything, test.failingCurrency).Return(domainfx.Rates{}, test.gatewayErr)
+			topIDs := make([]uuid.UUID, 0, len(test.want.TopExpenses))
+			for _, expense := range test.want.TopExpenses {
+				topIDs = append(topIDs, expense.ID)
+			}
+			repository.EXPECT().ListExpenseRecords(mock.Anything, topIDs).Return(test.want.TopExpenses, nil)
+
+			months := emptyMonths()
+			months[10] = MonthAmount{Month: "2026-10", MyShareMinor: test.octShare}
+			months[11] = MonthAmount{Month: "2026-11", MyShareMinor: test.novShare, PaidMinor: test.novPaid}
+			want := test.want
+			want.ByMonth = months
+
+			output, err := service.GetInsights(context.Background(), InsightsInput{Me: meID, DefaultCurrency: "USD"})
+			require.NoError(t, err)
+			require.Empty(t, cmp.Diff(want, output))
+		})
+	}
 }
 
 func TestGetInsightsFiltersByExplicitRange(t *testing.T) {

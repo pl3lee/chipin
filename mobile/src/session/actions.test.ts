@@ -12,6 +12,19 @@ const removePushDevice = vi.hoisted(() => vi.fn())
 const requestLogout = vi.hoisted(() => vi.fn())
 const fetchLocalBypassToken = vi.hoisted(() => vi.fn())
 
+vi.mock("posthog-react-native", () => ({
+  default: class {
+    captureException = () => undefined
+    identify = () => undefined
+    optIn = async () => undefined
+    optOut = async () => undefined
+    register = async () => undefined
+    reset = () => undefined
+    startSessionRecording = async () => undefined
+    stopSessionRecording = async () => undefined
+  },
+}))
+
 vi.mock("expo-secure-store", () => ({
   deleteItemAsync: async (key: string) => {
     secure.delete(key)
@@ -74,7 +87,7 @@ const loadActions = async () => {
 const currentOrigin = "https://chipin.example.com"
 const targetOrigin = "https://other.example.com"
 const discovery: Discovery = {
-  analytics: null,
+  telemetry: null,
   authProviders: ["google"],
   service: "chipin",
   signIn: "google",
@@ -108,7 +121,17 @@ const startSession = async (
 }
 
 const retried: Discovery = {
-  analytics: { host: "https://us.i.posthog.com", token: "phc_example" },
+  telemetry: {
+    environment: "production",
+    errors: true,
+    events: true,
+    logs: true,
+    posthog_host: "https://us.i.posthog.com",
+    posthog_token: "phc_example",
+    provider: "posthog",
+    release: "abc123",
+    replay_rate: 0,
+  },
   authProviders: ["google", "apple"],
   service: "chipin",
   signIn: "local-bypass",
@@ -135,7 +158,8 @@ describe("retry", () => {
     expect(store.getSession().authProviders).toEqual(["google", "apple"])
     expect(store.getSession().signIn).toBe("local-bypass")
     expect(store.getSession().signup).toBe("invited")
-    expect(store.getSession().analytics).toEqual(retried.analytics)
+    expect(store.getSession().telemetry).toEqual(retried.telemetry)
+    expect(secure.has("chipin.analytics")).toBe(false)
     expect(JSON.parse(secure.get("chipin.authProviders") ?? "null")).toEqual([
       "google",
       "apple",

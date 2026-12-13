@@ -12,6 +12,7 @@ import (
 
 type PersonRepository interface {
 	SearchPeople(ctx context.Context, userID uuid.UUID, query string) ([]domainuser.User, error)
+	ListKnownPeople(ctx context.Context, userID uuid.UUID) ([]domainuser.User, error)
 	ListFriends(ctx context.Context, userID uuid.UUID) ([]domainuser.User, error)
 	AddFriend(ctx context.Context, userAID, userBID uuid.UUID) error
 	DeleteFriend(ctx context.Context, userAID, userBID uuid.UUID) error
@@ -47,6 +48,14 @@ type SearchPeopleInput struct {
 }
 
 type SearchPeopleOutput struct {
+	People []domainuser.User
+}
+
+type ListKnownPeopleInput struct {
+	UserID uuid.UUID
+}
+
+type ListKnownPeopleOutput struct {
 	People []domainuser.User
 }
 

@@ -5,6 +5,7 @@ import {
   friendShortName,
 } from "@chipin/core/friend"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
+import { canRemind } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -347,7 +348,7 @@ export default function FriendScreen() {
             {canConvertDirect ? (
               <FriendSheetRow
                 icon="swap-horizontal-outline"
-                label="Convert direct balance to one currency"
+                label="Convert balances"
                 onPress={() =>
                   router.push({
                     pathname: "/convert",
@@ -356,14 +357,14 @@ export default function FriendScreen() {
                 }
               />
             ) : null}
-            {person.is_deleted ? null : (
+            {canRemind(person) ? (
               <FriendSheetRow
                 disabled={remindMutation.isPending}
                 icon="notifications-outline"
                 label={remindMutation.isPending ? "Sending…" : "Remind"}
                 onPress={() => void remind()}
               />
-            )}
+            ) : null}
             {person.is_placeholder ? (
               <FriendSheetRow
                 icon="create-outline"

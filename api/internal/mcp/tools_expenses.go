@@ -261,7 +261,7 @@ func (t *toolset) changeItemClaims(ctx context.Context, c *call, in claimItemsAr
 // expense: an id, or a name that matches exactly one line.
 func resolveLines(expense domainexpense.Expense, refs []string) ([]domainexpense.Item, error) {
 	if len(refs) == 0 {
-		return nil, fmt.Errorf("items is required: pass the line ids or exact line names to change, from get_expense")
+		return nil, badArgErrorf("items is required: pass the line ids or exact line names to change, from get_expense")
 	}
 	lines := make([]domainexpense.Item, 0, len(refs))
 	seen := make(map[uuid.UUID]struct{}, len(refs))
@@ -282,14 +282,14 @@ func resolveLines(expense domainexpense.Expense, refs []string) ([]domainexpense
 
 func resolveLine(expense domainexpense.Expense, ref string) (domainexpense.Item, error) {
 	if ref == "" {
-		return domainexpense.Item{}, fmt.Errorf("each item is required: pass a line id or an exact line name, from get_expense")
+		return domainexpense.Item{}, badArgErrorf("each item is required: pass a line id or an exact line name, from get_expense")
 	}
 	if id, err := uuid.Parse(ref); err == nil {
 		if line, ok := expense.Item(id); ok {
 			return line, nil
 		}
 
-		return domainexpense.Item{}, fmt.Errorf("line %q is not on that expense: read the line ids with get_expense", ref)
+		return domainexpense.Item{}, badArgErrorf("line %q is not on that expense: read the line ids with get_expense", ref)
 	}
 	matches := make([]domainexpense.Item, 0, 1)
 	for _, line := range expense.Items {
@@ -299,7 +299,7 @@ func resolveLine(expense domainexpense.Expense, ref string) (domainexpense.Item,
 	}
 	switch len(matches) {
 	case 0:
-		return domainexpense.Item{}, fmt.Errorf("line %q is not on that expense: read the line names with get_expense", ref)
+		return domainexpense.Item{}, badArgErrorf("line %q is not on that expense: read the line names with get_expense", ref)
 	case 1:
 		return matches[0], nil
 	default:
@@ -308,7 +308,7 @@ func resolveLine(expense domainexpense.Expense, ref string) (domainexpense.Item,
 			candidates = append(candidates, candidate{id: line.ID, name: line.Name}.String())
 		}
 
-		return domainexpense.Item{}, fmt.Errorf("line %q matches %d lines: %s", ref, len(matches), strings.Join(candidates, ", "))
+		return domainexpense.Item{}, badArgErrorf("line %q matches %d lines: %s", ref, len(matches), strings.Join(candidates, ", "))
 	}
 }
 
@@ -391,10 +391,10 @@ func (t *toolset) listQuery(ctx context.Context, c *call, in listExpensesArgs) (
 func listQueryError(err error) error {
 	var dateErr *domainexpense.ListDateError
 	if errors.As(err, &dateErr) {
-		return fmt.Errorf("%s %q must be a date in YYYY-MM-DD", dateErr.Field, dateErr.Value)
+		return badArgErrorf("%s %q must be a date in YYYY-MM-DD", dateErr.Field, dateErr.Value)
 	}
 	if errors.Is(err, domainexpense.ErrListCursor) {
-		return fmt.Errorf("cursor is invalid: it is the next_cursor of a previous list_expenses result")
+		return badArgErrorf("cursor is invalid: it is the next_cursor of a previous list_expenses result")
 	}
 
 	return err

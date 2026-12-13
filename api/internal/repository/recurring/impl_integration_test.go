@@ -247,6 +247,45 @@ func TestProcessNextDueStopsScheduleWhenATemplatePersonLeft(t *testing.T) {
 	require.False(t, claimed)
 }
 
+func TestProcessNextDueStopsScheduleWhenAnItemAssigneeLeft(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	template := f.template(t)
+	template.SplitMethod = domainsplit.MethodItemized
+	template.TotalMinor = 1
+	template.Payers = []domainexpense.Payer{{Person: f.alex, PaidMinor: 1}}
+	template.Shares = []domainexpense.Share{{Person: f.alex, OwedMinor: 1}}
+	template.Items = []domainexpense.Item{
+		{ID: mustV7(t), Name: "Shared cent", AmountMinor: 1, People: []domainuser.User{f.alex, f.sam}},
+	}
+	stored := f.storeTemplate(t, template)
+	schedule := f.schedule(t, stored.ID, "monthly", time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC))
+
+	removed, err := f.queries.RemoveGroupMember(ctx, sqlc.RemoveGroupMemberParams{
+		RemovedAt: timestamp(f.now),
+		GroupID:   uuidValue(f.groupID),
+		UserID:    uuidValue(f.sam.ID),
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), removed)
+
+	claimed, err := f.repository.ProcessNextDue(ctx, time.Date(2026, time.December, 2, 9, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	require.True(t, claimed)
+
+	var instances int
+	require.NoError(t, f.pool.QueryRow(ctx,
+		"SELECT count(*) FROM expenses WHERE recurring_schedule_id = $1", uuidValue(schedule.ID)).Scan(&instances))
+	require.Zero(t, instances)
+
+	var stoppedAt pgtype.Timestamptz
+	require.NoError(t, f.pool.QueryRow(ctx,
+		"SELECT stopped_at FROM recurring_schedules WHERE id = $1", uuidValue(schedule.ID)).Scan(&stoppedAt))
+	require.True(t, stoppedAt.Valid)
+}
+
 func TestProcessNextDueStopsScheduleWhenATemplatePersonDeleted(t *testing.T) {
 	t.Parallel()
 

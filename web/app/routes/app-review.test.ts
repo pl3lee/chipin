@@ -25,6 +25,7 @@ const serverInfo = (authProviders: ("apple" | "google" | "review")[]) => ({
   authProviders,
   service: "chipin" as const,
   signupMode: "open" as const,
+  telemetry: null,
 })
 
 const actionRequest = (fields: Record<string, string>) => {

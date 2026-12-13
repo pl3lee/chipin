@@ -60,7 +60,8 @@ _Avoid_: removed user, anonymized account, tombstone
 
 **Friend**:
 A person you share a group or an expense with, or added directly. Friendship is symmetric and
-created automatically when two people first share an expense or a group.
+created automatically when two people share a group or a live expense or payment (as payer,
+participant or claimer), and again on any later such write after one removed the other.
 
 **Group**:
 A named set of people who share costs: a home, a trip, a couple, or other. It has a default

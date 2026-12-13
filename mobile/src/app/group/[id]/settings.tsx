@@ -96,8 +96,8 @@ export default function GroupSettingsScreen() {
             >
               <AppText variant="heading">This group is archived</AppText>
               <AppText tone="muted" variant="small">
-                Its expenses and balances are kept. Unarchive it to add new
-                expenses.
+                Its expenses and balances are kept, and you can still add
+                expenses. Unarchive it to show it in your groups again.
               </AppText>
             </View>
           ) : null}

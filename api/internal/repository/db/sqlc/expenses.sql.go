@@ -163,20 +163,17 @@ func (q *Queries) CreateExpenseComment(ctx context.Context, arg CreateExpenseCom
 	return err
 }
 
-const createExpenseFriendship = `-- name: CreateExpenseFriendship :exec
+const createExpenseFriendships = `-- name: CreateExpenseFriendships :exec
 INSERT INTO friendships (user_low_id, user_high_id)
-VALUES (LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid))
+SELECT LEAST(a, b), GREATEST(a, b)
+FROM unnest($1::uuid[]) a
+CROSS JOIN unnest($1::uuid[]) b
+WHERE a < b
 ON CONFLICT DO NOTHING
 `
 
-type CreateExpenseFriendshipParams struct {
-	Column1 pgtype.UUID `json:"column_1"`
-	Column2 pgtype.UUID `json:"column_2"`
-}
-
-// Friendships store the lower uuid first; the pair is unordered.
-func (q *Queries) CreateExpenseFriendship(ctx context.Context, arg CreateExpenseFriendshipParams) error {
-	_, err := q.db.Exec(ctx, createExpenseFriendship, arg.Column1, arg.Column2)
+func (q *Queries) CreateExpenseFriendships(ctx context.Context, personIds []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, createExpenseFriendships, personIds)
 	return err
 }
 

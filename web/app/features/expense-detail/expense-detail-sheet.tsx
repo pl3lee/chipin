@@ -1,4 +1,5 @@
 import { describeActivity } from "@chipin/core/activity"
+import { localDateISO } from "@chipin/core/date"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
 import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
 import { displayName, midSentenceName } from "@chipin/core/person"
@@ -61,18 +62,21 @@ import { ClaimLines } from "./claim-lines"
 export function ExpenseDetailSheetHost() {
   const [searchParams, setSearchParams] = useSearchParams()
   const expenseId = searchParams.get("expense")
+  const conversionId = searchParams.get("conversion")
 
   const close = () => {
     const next = new URLSearchParams(searchParams)
     next.delete("expense")
+    next.delete("conversion")
     setSearchParams(next, { preventScrollReset: true, replace: true })
   }
 
   return (
     <ExpenseDetailSheet
+      conversionId={conversionId}
       expenseId={expenseId}
       onClose={close}
-      open={expenseId !== null}
+      open={expenseId !== null || conversionId !== null}
     />
   )
 }
@@ -110,12 +114,14 @@ const repeatLabel: Record<string, string> = {
 }
 
 export type ExpenseDetailSheetProps = {
+  conversionId?: string | null
   expenseId: string | null
   onClose: () => void
   open: boolean
 }
 
 export function ExpenseDetailSheet({
+  conversionId,
   expenseId,
   onClose,
   open,
@@ -132,11 +138,17 @@ export function ExpenseDetailSheet({
   return (
     <Sheet onOpenChange={(next) => !next && onClose()} open={open}>
       <SheetContent
-        className="overflow-hidden p-0 data-[side=right]:w-full sm:data-[side=right]:max-w-lg"
+        className="ph-no-capture overflow-hidden p-0 data-[side=right]:w-full sm:data-[side=right]:max-w-lg"
         onKeyDown={stopHotkeyPropagation}
         side="right"
       >
-        {isLoading ? (
+        {conversionId ? (
+          <ConversionDetail
+            conversionId={conversionId}
+            meId={me?.id ?? ""}
+            onClose={onClose}
+          />
+        ) : isLoading ? (
           <div className="space-y-4 p-5">
             <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-10 w-40" />
@@ -380,7 +392,7 @@ function ExpenseDetail({
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
         <p className="truncate text-muted-foreground text-xs">
           Added by {midSentenceName(expense.created_by, meId)} on{" "}
-          {formatDate(expense.created_at.slice(0, 10))}
+          {formatDate(localDateISO(expense.created_at) ?? expense.created_at)}
           {deleted
             ? ""
             : expense.updated_by.id !== expense.created_by.id

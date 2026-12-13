@@ -1,4 +1,5 @@
 import type { SignupResponseBody } from "@chipin/core/generated/model"
+import type { Telemetry } from "@chipin/core/telemetry"
 import { env } from "~/lib/env.server"
 import { type AuthProvider, readServerInfo } from "~/lib/server-info.server"
 
@@ -10,6 +11,7 @@ type DiscoveryBody = {
   service: "chipin"
   signIn: "google" | "local-bypass"
   signup: SignupMode
+  telemetry: Telemetry | null
 }
 
 const readSignupMode = async (): Promise<SignupMode> => {
@@ -47,6 +49,7 @@ export const loader = async () => {
     service: "chipin",
     signIn: env.localAuthBypass ? "local-bypass" : "google",
     signup,
+    telemetry: serverInfo.telemetry,
   }
 
   return new Response(JSON.stringify(body), {

@@ -12,6 +12,7 @@ import (
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	"github.com/pl3lee/chipin/api/internal/errlog"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 )
 
@@ -156,7 +157,7 @@ func AgentScopeMiddleware(authService AuthService) func(http.Handler) http.Handl
 			result, authErr := authService.Authenticate(r.Context(), authservice.AuthenticateInput{AccessToken: credentials.AccessToken})
 			if authErr != nil {
 				if !errors.Is(authErr, domainoauth.ErrInvalidToken) {
-					LogInternalError(r.Context(), authErr)
+					errlog.LogInternalError(r.Context(), authErr)
 				}
 				WriteProblem(w, Unauthorized(ErrorKeyInvalidCredentials, "invalid or expired access token"))
 				return

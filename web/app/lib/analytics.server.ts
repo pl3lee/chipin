@@ -1,46 +1,90 @@
+import { buildReport, type TelemetryEvent } from "@chipin/core/telemetry"
 import { PostHog } from "posthog-node"
 
-import type { AnalyticsTarget } from "~/lib/analytics"
 import { SERVER_DISTINCT_ID } from "~/lib/analytics"
+import { env } from "~/lib/env.server"
 import { readServerInfo } from "~/lib/server-info.server"
+import { getSessionToken } from "~/lib/session.server"
+import { sanitizedError, stableErrorClass } from "~/lib/telemetry-redaction"
 
 const clients = new Map<string, PostHog>()
 
-// serverClient keeps one client per project: a client owns a queue and a flush
-// timer, and one per error would leak both.
-const serverClient = (target: AnalyticsTarget): PostHog => {
-  const key = `${target.posthogHost}:${target.posthogToken}`
+const serverClient = (host: string, token: string): PostHog => {
+  const key = `${host}:${token}`
   const existing = clients.get(key)
   if (existing !== undefined) {
     return existing
   }
-
-  const client = new PostHog(target.posthogToken, {
-    flushAt: 1,
-    host: target.posthogHost,
-  })
+  const client = new PostHog(token, { flushAt: 1, host })
   clients.set(key, client)
-
   return client
 }
 
-// captureServerError reports an error thrown while the server renders a loader,
-// an action or the document. It reads the target from the API each time, so a
-// server with analytics off reports nothing.
+const relay = async (
+  request: Request,
+  event: TelemetryEvent
+): Promise<void> => {
+  const { telemetry } = await readServerInfo()
+  const report = buildReport(telemetry, "web_server", event)
+  if (report === null) {
+    return
+  }
+  const sessionToken = await getSessionToken(request)
+  if (!sessionToken) {
+    return
+  }
+  await fetch(`${env.apiOrigin}/v1/telemetry`, {
+    body: JSON.stringify(report),
+    headers: {
+      Authorization: `Bearer ${sessionToken}`,
+      "Content-Type": "application/json",
+    },
+    method: "POST",
+    signal: AbortSignal.timeout(1500),
+  })
+}
+
+export const reportServerProductEvent = async (
+  request: Request,
+  event: TelemetryEvent
+): Promise<void> => {
+  try {
+    await relay(request, event)
+  } catch {
+    // Reporting must never replace the action it describes.
+  }
+}
+
 export const captureServerError = async (
   error: unknown,
   request: Request
 ): Promise<void> => {
   try {
-    const { analytics } = await readServerInfo()
-    if (analytics === null) {
+    const { telemetry } = await readServerInfo()
+    if (telemetry === null || !telemetry.errors) {
       return
     }
-
-    serverClient(analytics).captureException(error, {
+    if (telemetry.provider === "otlp") {
+      await relay(request, "unexpected_error")
+      return
+    }
+    if (telemetry.provider !== "posthog") {
+      return
+    }
+    const clean = sanitizedError(error)
+    serverClient(
+      telemetry.posthog_host,
+      telemetry.posthog_token
+    ).captureException(clean, {
       distinctId: SERVER_DISTINCT_ID,
-      // No path: an invite or claim link carries its credential in it.
-      properties: { http_method: request.method },
+      properties: {
+        application: "chipin",
+        environment: telemetry.environment,
+        error_class: stableErrorClass(error),
+        http_method: request.method,
+        platform: "web_server",
+        release: telemetry.release,
+      },
     })
   } catch {
     // Reporting an error must never replace it with another one.

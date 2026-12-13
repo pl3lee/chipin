@@ -22,6 +22,7 @@ import {
   unclaimedLinesNotice,
   withItemClaim,
 } from "./expense-detail"
+import { inZone } from "./test-zone"
 
 const person = (id: string, name: string): Person => ({
   avatar_url: "",
@@ -90,8 +91,10 @@ const activity = (overrides: Partial<ActivityBody> = {}): ActivityBody => ({
 
 describe("formatDetailDate", () => {
   it("formats a plain date and a timestamp", () => {
-    expect(formatDetailDate("2024-11-20")).toBe("November 20, 2024")
-    expect(formatDetailDate("2024-11-20T18:30:00Z")).toBe("November 20, 2024")
+    inZone("UTC", () => {
+      expect(formatDetailDate("2024-11-20")).toBe("November 20, 2024")
+      expect(formatDetailDate("2024-11-20T18:30:00Z")).toBe("November 20, 2024")
+    })
   })
 
   it("leaves unknown values alone", () => {
@@ -274,42 +277,52 @@ describe("createdViaAgent", () => {
 
 describe("addedByLine", () => {
   it("names the creator and the date", () => {
-    expect(addedByLine(expense(), "me", false)).toBe(
-      "Added by you on November 20, 2024"
-    )
-    expect(addedByLine(expense(), "alex", false)).toBe(
-      "Added by Sam Rivera on November 20, 2024"
-    )
+    inZone("UTC", () => {
+      expect(addedByLine(expense(), "me", false)).toBe(
+        "Added by you on November 20, 2024"
+      )
+      expect(addedByLine(expense(), "alex", false)).toBe(
+        "Added by Sam Rivera on November 20, 2024"
+      )
+    })
   })
 
   it("adds the editor, a bare edit, and the agent tag", () => {
-    expect(
-      addedByLine(
-        expense({ updated_at: "2024-11-21T09:00:00Z", updated_by: alex }),
-        "me",
-        false
+    inZone("UTC", () => {
+      expect(
+        addedByLine(
+          expense({ updated_at: "2024-11-21T09:00:00Z", updated_by: alex }),
+          "me",
+          false
+        )
+      ).toBe("Added by you on November 20, 2024 · edited by Alex Chen")
+      expect(
+        addedByLine(
+          expense({ updated_at: "2024-11-21T09:00:00Z" }),
+          "me",
+          false
+        )
+      ).toBe("Added by you on November 20, 2024 · edited")
+      expect(addedByLine(expense(), "me", true)).toBe(
+        "Added by you on November 20, 2024 · via agent"
       )
-    ).toBe("Added by you on November 20, 2024 · edited by Alex Chen")
-    expect(
-      addedByLine(expense({ updated_at: "2024-11-21T09:00:00Z" }), "me", false)
-    ).toBe("Added by you on November 20, 2024 · edited")
-    expect(addedByLine(expense(), "me", true)).toBe(
-      "Added by you on November 20, 2024 · via agent"
-    )
+    })
   })
 
   it("hides edit history once the expense is in the bin", () => {
-    expect(
-      addedByLine(
-        expense({
-          deleted_at: "2024-11-22T09:00:00Z",
-          updated_at: "2024-11-21T09:00:00Z",
-          updated_by: alex,
-        }),
-        "me",
-        false
-      )
-    ).toBe("Added by you on November 20, 2024")
+    inZone("UTC", () => {
+      expect(
+        addedByLine(
+          expense({
+            deleted_at: "2024-11-22T09:00:00Z",
+            updated_at: "2024-11-21T09:00:00Z",
+            updated_by: alex,
+          }),
+          "me",
+          false
+        )
+      ).toBe("Added by you on November 20, 2024")
+    })
   })
 })
 

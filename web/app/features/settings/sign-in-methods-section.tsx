@@ -1,9 +1,9 @@
+import { isSignInMethodsUnavailable } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { KeyRound } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
-
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -28,7 +28,6 @@ import {
   CONNECT_RESULT_PARAM,
   CONNECTED_MESSAGE,
   connectFailureMessage,
-  isSignInMethodsUnavailable,
   methodAddress,
   providerLabel,
   type SignInMethod,

@@ -2,7 +2,7 @@
 
 The answers App Store Connect and the Google Play Console need before ChipIn can be listed:
 Apple's **App Privacy** questionnaire and Google Play's **Data safety** form. Every answer below
-was read out of this repository on 2026-12-03 and names where it comes from. They must match the
+was read out of this repository on 2026-12-12 and names where it comes from. They must match the
 public policy at `/privacy` ([web/app/features/legal/privacy-policy.tsx](../web/app/features/legal/privacy-policy.tsx));
 change both in the same pull request.
 
@@ -10,9 +10,16 @@ Two answers are the same for every row:
 
 - **Used for tracking: no.** The web app uses `posthog-js` and `posthog-node`, and the mobile app
   uses `posthog-react-native` (`web/package.json`, `mobile/package.json`), but only for error
-  tracking and the four product events in [issue #51](https://github.com/pl3lee/chipin/issues/51):
-  no advertising identifier, no cross-app or cross-site tracking, no session replay and no
-  autocapture. Nothing is shared with a data broker.
+  tracking, the expanded product events in `docs/SPEC.md`, operational diagnostics sent as
+  structured logs, and masked session replay only in the web app or a verified mobile build
+  when a person turns it on under **Share masked session replays** in Settings. There is no advertising identifier, no cross-app
+  or cross-site tracking and no autocapture. Nothing is shared with a data broker. The
+  destination is chosen by the connected server's operator. The hosted service at
+  `getchipin.app` uses PostHog hosted in the United States. A self-hosted server operator
+  chooses one provider for events and errors, either a PostHog-compatible destination or an
+  OTLP collector, or turns them off, and structured logs follow a separate switch with their
+  own collector. A fresh install sends nothing until its operator configures one, with no
+  fallback to the official PostHog project.
 - **Not sold.**
 
 ## What the code writes down
@@ -34,10 +41,11 @@ Two answers are the same for every row:
 | Agent connections: the client id and name, the scopes the person approved, when it was approved and when it was last used | `oauth_grants` (`00009_oauth.sql`; written in `api/internal/service/oauth/impl.go`) | Until the person disconnects the agent or deletes the account; a disconnected grant keeps its row with `revoked_at` |
 | Agent tokens: hashed access and refresh tokens, the grant they belong to, expiry, and when a refresh token was rotated or revoked | `oauth_access_tokens`, `oauth_refresh_tokens` (`00009_oauth.sql`) | Expiry, or at once when the grant is revoked; a rotated refresh token keeps its hashed row until the grant goes |
 | OAuth clients the server registered, and cached client metadata documents (name, redirect URIs, website and logo URLs) | `oauth_clients` (`00009_oauth.sql`) | A dynamic registration stays until the database is reset: it records the app, not a person, and the person's connection is what goes with the account |
-| Pending consent and device requests: client id, requested scopes, redirect URI, hashed codes, the client's IP-derived polling interval | `oauth_authorization_requests`, `oauth_authorization_codes`, `oauth_device_authorizations` (`00009_oauth.sql`) | Ten minutes at most; a decided or exchanged row is marked used and its codes stop working |
+| Pending consent and device requests: client id, requested scopes, redirect URI, hashed codes, the polling interval the client must honour | `oauth_authorization_requests`, `oauth_authorization_codes`, `oauth_device_authorizations` (`00009_oauth.sql`) | Ten minutes at most; a decided or exchanged row is marked used and its codes stop working |
 | Sessions: hashed session token and expiry | Redis key `session:<token hash>` (`api/internal/repository/session/impl.go`) | Expiry or sign-out |
 | Push notifications: the Expo push token of each phone that turned them on, its platform (iOS or Android), and which kinds the person kept on | `push_devices` and the three `push_*` columns on `users` (`api/migrations/00012_push_notifications.sql`) | Until the app removes the token at Sign out or Delete account, until the account is deleted, or until Expo refuses it as no longer registered |
-| Server logs: method, path, status, duration, request and response bodies with secrets redacted and bodies cut at 16 KB | `api/internal/api/logging.go` | Log rotation of the host |
+| Server logs covering the method, templated route, status, duration and request ID for API requests apart from health checks and telemetry relay calls | `api/internal/api/logging.go` | Log rotation of the host |
+| Telemetry reports sent off the server when the operator has turned them on covering the internal person ID, fixed product and diagnostic event names, platform, service, environment, release, request ID, request method, route template, status, duration, severity, a stable error kind and cleaned stack frames | Sent to the destination the connected server's operator chose, through `POST /v1/telemetry` for client diagnostics and the product analytics and error paths in `docs/SPEC.md` | Kept by that destination for as long as its settings keep them. Ordinary successful traffic is sampled, while slow requests of at least one second, failures and worker warnings are retained in structured logs |
 
 ## Apple App Privacy
 
@@ -51,9 +59,9 @@ Answer "yes, we collect" only for these; everything else in the questionnaire is
 | User Content → Photos or Videos (receipt images) | Yes | Yes | No | App Functionality |
 | User Content → Other User Content (expenses, payments, notes, comments, PDF receipts, imported CSV) | Yes | Yes | No | App Functionality |
 | Identifiers → User ID (account ID, the Google or Apple subject in `sign_in_identities`, the client and connection ids of an approved agent) | Yes | Yes | No | App Functionality |
-| Usage Data → Product Interaction (the API request log, and the four PostHog events) | Yes | Yes | No | App Functionality, Analytics, Security |
-| Diagnostics → Crash Data (a server error, a failed page load, an unhandled error or promise rejection in the app, as a PostHog exception) | Yes | Yes | No | App Functionality, Analytics |
-| Diagnostics → Other Diagnostic Data (IP address, client and user-agent strings, timings, status codes; the app version, operating system and device type in a PostHog report) | Yes | Yes | No | App Functionality, Analytics, Security (rate limits and abuse) |
+| Usage Data → Product Interaction (the API request log, the expanded product events for signing in, groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the introduction and those failures, operational diagnostics sent as structured logs, and a masked recording of an eligible screen only when the person turns on Share masked session replays in Settings in the web app or a verified mobile build) | Yes | Yes | No | App Functionality, Analytics, Security |
+| Diagnostics → Crash Data (a server error, a failed page load, an unhandled error or promise rejection in the app, as a cleaned up exception sent to PostHog for the hosted service or to the operator chosen destination for a self-hosted server) | Yes | Yes | No | App Functionality, Analytics |
+| Diagnostics → Other Diagnostic Data (IP address, client and user-agent strings, timings, status codes; the platform, app version, operating system and device type, service, environment and release in a telemetry report) | Yes | Yes | No | App Functionality, Analytics, Security (rate limits and abuse) |
 
 Everything else is **not collected**: Health & Fitness, Financial Info (no card, bank account or
 purchase is ever asked for — `docs/UX.md` and `docs/SPEC.md` have no payment integration, and
@@ -76,6 +84,32 @@ Notes for the reviewer:
   Functionality, and the notification text it addresses (names, expense descriptions, amounts,
   comment text) reaches Apple only through Expo's push service, for a phone whose person turned
   notifications on.
+- Telemetry follows the connected server, not a key shipped in the app. The hosted service at
+  `getchipin.app` sends the reports below to PostHog hosted in the United States. An independent
+  self-hosted server sends them only to the destination its operator configured. Its operator
+  chooses one provider for events and errors, either a PostHog-compatible endpoint or an OTLP
+  collector, or turns them off, and operational structured logs follow a separate switch with
+  their own collector. A fresh install sends nothing until its operator
+  configures a destination, there is no fallback to the official PostHog project, and the app
+  sends nothing for these reports when discovery fails or the settings are missing. Reports carry
+  the internal person ID, fixed event and error names, platform, service, environment, release,
+  request ID, request method, route template, status, duration, severity, a stable error kind
+  and cleaned stack frames, and do not carry names, email addresses, amounts, currencies, notes,
+  receipts, free text, link addresses, query strings, dynamic path parts, bodies, credentials or
+  images. Masked session replay is off by default. It appears in Settings as
+  **Share masked session replays** in the web app only when the connected PostHog server
+  advertises a non-zero replay rate, which controls web replay independently. Standard mobile
+  builds keep the recorder and its switch off. Only a verified mobile build may show the
+  switch, and only with EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true after native collector
+  verification, when the server advertises a non-zero replay rate and the person opts in.
+  Turning it on is scoped to that server, that account and that device, a session
+  is sampled at most once and never above the server rate, and recording stops on turning it
+  off, sign-out, a server change or a sensitive screen. Sign-in, invite and claim, receipt and
+  expense editor screens are not recorded, text, inputs and images are masked on eligible
+  screens, network details, console output, third-party plugins and automatic interaction
+  tracking are turned off for replay, and replay does not start where masking or isolation
+  cannot be verified. Before any rollout turns a replay rate on, the account holder should
+  confirm how the current store guidance categorises a masked opt-in recording.
 - The API does not store an IP address: the OAuth server keeps no client IP for a registration,
   a device request or a connection, and the HTTP request log does not record it
   (`api/internal/api/logging.go`).
@@ -92,11 +126,11 @@ Notes for the reviewer:
 | Messages → Other in-app messages (comments on expenses) | Yes | No | No | Optional | App functionality |
 | Photos and videos → Photos (receipt images) | Yes | No | No | Optional | App functionality |
 | Files and docs (PDF receipts, imported CSV) | Yes | No | No | Optional | App functionality |
-| App activity → App interactions (the API request log, and the four PostHog events) | Yes | No | No | Required | App functionality, Analytics, Fraud prevention and security |
+| App activity → App interactions (the API request log, the expanded product events for signing in, groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the introduction and those failures, operational diagnostics sent as structured logs, and a masked recording of an eligible screen only when the person turns on Share masked session replays in Settings in the web app or a verified mobile build) | Yes | No | No | Required | App functionality, Analytics, Fraud prevention and security |
 | App activity → Other user-generated content (expenses, payments, notes, group names) | Yes | No | No | Required | App functionality |
-| App info and performance → Crash logs (a server error, a failed page load, an unhandled error or promise rejection in the app, as a PostHog exception) | Yes | No | No | Required | App functionality, Analytics |
-| App info and performance → Diagnostics (the app version, operating system and device type in a PostHog report) | Yes | No | No | Required | App functionality, Analytics |
-| Device or other IDs → Device or other IDs (the pseudonymous ChipIn user ID a PostHog report is linked to) | Yes | No | No | Required | App functionality, Analytics |
+| App info and performance → Crash logs (a server error, a failed page load, an unhandled error or promise rejection in the app, as a cleaned up exception sent to PostHog for the hosted service or to the operator chosen destination for a self-hosted server) | Yes | No | No | Required | App functionality, Analytics |
+| App info and performance → Diagnostics (the platform, app version, operating system and device type, service, environment and release in a telemetry report) | Yes | No | No | Required | App functionality, Analytics |
+| Device or other IDs → Device or other IDs (the pseudonymous ChipIn user ID a telemetry report is linked to) | Yes | No | No | Required | App functionality, Analytics |
 
 Everything else is **not collected**: Financial info, Health and fitness, Location, Contacts,
 Calendar, Web browsing, Advertising ID (no advertising identifier), Audio files, SMS.
@@ -107,20 +141,29 @@ sends it to the ChipIn server, and the server posts notification text (names, ex
 amounts, comment text) through Expo's push service, which hands it to Apple or Google for delivery.
 It is not an advertising identifier and is not used for tracking.
 
-The "App interactions" row exists because the API logs every request as part of running the
-service (`api/internal/api/logging.go`). The "Crash logs", "Diagnostics" and "Device or other
-IDs" rows are the PostHog reports ChipIn sends when the server it is connected to announces a
-PostHog project: four product events and error/crash reports, named by the internal user ID, with
-no name, email address, amount, currency, note, receipt or free text. PostHog is a service
-provider that processes them for us; it is not used for advertising or profiling, and a
-self-hosted server that sets no `POSTHOG_PROJECT_TOKEN` sends nothing.
+The "App interactions" row exists because the API logs requests as part of running the service
+apart from health checks and telemetry relay calls (`api/internal/api/logging.go`). The "Crash logs", "Diagnostics" and "Device or other
+IDs" rows are the telemetry reports ChipIn sends to the destination chosen by the connected
+server's operator. They cover the expanded product events in `docs/SPEC.md` for signing in,
+groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the
+introduction and those failures, operational diagnostics sent as structured logs, and cleaned
+error and crash reports, named by the internal user ID and carrying platform and app details
+with no name, email address, amount, currency, note, receipt or free text. For the hosted
+service that destination is PostHog in the United States, a service provider that processes
+them for us and is not used for advertising or profiling here. An independent self-hosted
+server operator chooses one provider for events and errors, either a PostHog-compatible
+destination or an OTLP collector, or turns them off, structured logs follow a separate switch,
+and a fresh install sends nothing until its operator configures one. Masked session replay
+is off by default behind **Share masked session replays** in Settings in the web app and in a
+verified mobile build only, with standard mobile builds keeping replay and its switch off, and
+is described in the reviewer note above.
 
 ### Form answers
 
 | Question | Answer |
 | --- | --- |
 | Does your app collect or share any of the required user data types? | Yes |
-| Is any collected data shared with third parties? | No. Google and Apple only authenticate the sign-in and deliver a push notification to the phone it was addressed to; Expo's push service relays that notification text to Apple or Google; the exchange-rate services receive currency codes and nothing else (`api/internal/config/config.go:141`, `:92`); PostHog (United States) processes the analytics and crash reports described above; DigitalOcean and Cloudflare process the data for us. None of them is allowed to use it for themselves. |
+| Is any collected data shared with third parties? | No. Google and Apple only authenticate the sign-in and deliver a push notification to the phone it was addressed to; Expo's push service relays that notification text to Apple or Google; the exchange-rate services receive currency codes and nothing else (`api/internal/config/config.go:141`, `:92`); for the hosted service PostHog (United States) processes the analytics, crash and structured log reports described above, while a self-hosted server sends them only to the destination its operator configured and a fresh install sends nothing until one is configured; DigitalOcean and Cloudflare process the hosted data for us. None of them is allowed to use it for themselves. |
 | Is all collected data encrypted in transit? | Yes. The site is HTTPS-only: `getchipin.app` is a `.app` domain, which is on the HSTS preload list; Cloudflare terminates TLS, Caddy serves the origin (`deploy/Caddyfile`), and the session cookie is `Secure` in production (`web/app/lib/env.server.ts:35`, `deploy/.env.web.example:10`). |
 | Do you provide a way for users to request that their data be deleted? | Yes, in the app (Settings → Delete account) and on the web at https://getchipin.app/delete-account |
 | Deletion request URL for the Play listing | `https://getchipin.app/delete-account` |
@@ -139,22 +182,38 @@ self-hosted server that sets no `POSTHOG_PROJECT_TOKEN` sends nothing.
 - Push tokens, their platform and the three preferences: `api/migrations/00012_push_notifications.sql`
   and `api/internal/repository/push/impl.go`; the dispatcher in `api/internal/service/push` posts
   through `api/internal/gateway/expopush` to `EXPO_PUSH_URL` (`api/internal/config/config.go:177`).
-- Request and response logging, with its redaction list: `api/internal/api/logging.go`.
+- Request logging in `api/internal/api/logging.go` records the method, templated route,
+  status, duration and request ID and skips health checks and telemetry relay calls. It
+  records no raw addresses or bodies.
 - Agent connections, tokens and pending requests: `api/internal/service/oauth/impl.go`,
   `api/internal/repository/oauth/impl.go`, `api/migrations/00009_oauth.sql`.
 - Exchange-rate providers: `FX_BASE_URL` and `FX_FALLBACK_BASE_URL` in
   `api/internal/config/config.go:141`, `:92`.
-- PostHog error tracking and product analytics, the only analytics SDKs: `api/internal/gateway/posthog`,
-  `api/internal/domain/analytics`, `web/app/lib/analytics-browser.ts`, `web/app/lib/analytics.server.ts`,
-  `web/app/entry.server.tsx` (`handleError`), `mobile/src/analytics`; the switch is
-  `POSTHOG_PROJECT_TOKEN` in `api/internal/config/config.go`, announced by `GET /v1/server` and
-  `/auth/mobile/discovery`, and `docs/SPEC.md` lists every event and property.
-- No advertising SDK, no session replay and no autocapture: `web/app/lib/analytics-browser.ts` sets
-  `autocapture: false`, `capture_pageview: false`, `disable_session_recording: true` and
-  `mask_all_text: true`, and its `before_send` deletes `$current_url`, `$referrer` and the other
-  page-address properties, so claim and invite tokens and search terms never leave the browser;
-  `mobile/src/analytics/client.ts` sets `enableSessionReplay: false`, `captureAppLifecycleEvents:
-  false` and the RN provider's touch autocapture stays off.
+- Telemetry destinations, gates and signals: `docs/TELEMETRY.md` is the contract and
+  `docs/SPEC.md` lists every product event and property. The resolved switches live in
+  `api/internal/config/config.go` and are announced by the `telemetry` object in
+  `GET /v1/server`, mirrored by mobile discovery. The legacy `analytics` object is advertised
+  only when both events and errors use PostHog. PostHog error tracking and product analytics
+  remain the only analytics SDKs in `web/package.json` and `mobile/package.json`, through
+  `api/internal/gateway/posthog`, `api/internal/domain/analytics`,
+  `web/app/lib/analytics-browser.ts`, `web/app/lib/analytics.server.ts`,
+  `web/app/entry.server.tsx` (`handleError`) and `mobile/src/telemetry/telemetry.tsx`.
+- No advertising SDK and no autocapture, and session replay off by default: masked replay is
+  offered only when the connected PostHog server advertises a non-zero replay rate, under
+  **Share masked session replays** in Settings, with consent scoped to that server, that
+  account and that device. Standard mobile builds keep the recorder and its switch off, and
+  only a verified mobile build with EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true after native
+  collector verification may offer it when the server advertises a non-zero replay rate and the
+  person opts in. The server rate controls web replay independently. A changed PostHog
+  destination needs fresh consent for the new
+destination before recording resumes. Eligible signed-in screens have text, inputs and images masked,
+  network payloads, console capture, third-party plugins and automatic interaction analytics
+  are off for replay, and sign-in, invite and claim, receipt and editor flows are excluded.
+  Recording stops on opt-out, sign-out, a server change or a sensitive screen, is sampled
+  once per session within the server rate, and fails closed where masking or isolation
+  cannot be verified. Diagnostics carry no link addresses, query strings, dynamic path
+  parts, bodies, credentials, names, financial data or images, so claim and invite tokens
+  and search terms stay out of them.
 - In-app links to the policy: `mobile/src/components/settings/about-section.tsx`,
   `mobile/src/lib/legal-links.ts`, `web/app/features/legal/legal-links.tsx`.
 - Deletion: issue #25; the policy and the support page describe it as it will behave, and both
@@ -164,8 +223,10 @@ self-hosted server that sets no `POSTHOG_PROJECT_TOKEN` sends nothing.
 
 Re-read this file when a migration adds a table or column, when a dependency is added to either
 client (an advertising SDK or cross-app tracking would change the "no tracking" answer), when
-the deletion flow from issue #25 lands, or when the database moves away from DigitalOcean Toronto
-or the proxy away from Cloudflare.
+the deletion flow from issue #25 lands, when the database moves away from DigitalOcean Toronto
+or the proxy away from Cloudflare, or when a connected server changes its telemetry provider,
+turns structured log export on, advertises a non-zero replay rate, or a mobile build becomes
+verified for replay.
 
 The store listing text lives beside this file, in [`mobile/store/listing.md`](../mobile/store/listing.md),
 and the age rating, content rights and export compliance facts in

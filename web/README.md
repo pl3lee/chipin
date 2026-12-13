@@ -104,36 +104,49 @@ the shell and Settings.
 
 ## Analytics and crash reports
 
-The web app reports to PostHog only when the API it proxies announces a project in
-`GET /v1/server` (`analytics`); a self-hosted server that announces nothing loads nothing.
-`app/lib/analytics-browser.ts` starts `posthog-js` in the browser with exception autocapture on,
-and everything else off: autocapture, pageviews, session recording, dead clicks, web vitals,
-heatmaps, surveys, product tours and chat integrations. It also turns external dependency
-loading off, so the SDK never fetches the scripts those features would need (`recorder.js`,
-`surveys.js`, `dead-clicks-autocapture.js` and the rest) from PostHog. All text is masked, page
-addresses and search terms are removed before sending, and person profiles are kept only for
-identified people; `app/components/analytics.tsx` starts it from the root loader's answer,
-identifies the signed-in person by their internal id in `/app` and resets before sign-out.
-`app/entry.server.tsx` is the custom server entry that also reports a real SSR fault — a thrown
-error, not a route error the app answered with a 4xx — through `app/lib/analytics.server.ts`
-(`posthog-node`). Nothing sent carries a name, an email address, an amount or a note;
-`docs/SPEC.md` lists the events and their properties.
+Telemetry is announced by the connected API in `GET /v1/server` (`telemetry`,
+validated with `parseTelemetry` from `@chipin/core/telemetry`); there is no
+embedded project key and no fallback destination. Updated clients use that
+object exclusively and fail closed when discovery fails or is absent. The
+legacy `analytics` destination is retained only so `/auth/mobile/discovery`
+can forward it verbatim to older mobile clients, alongside the validated
+`telemetry` object.
 
-## Commands
+`app/lib/analytics-browser.ts` starts `posthog-js/full/no-external` in the
+browser only for a PostHog provider with events, errors or replay on, with the
+recorder bundled locally and no external scripts loaded. Autocapture,
+pageviews, dead clicks, performance, console recording, surveys, tours and
+chat are off; recording starts disabled and only the masked replay gate in
+`app/components/analytics.tsx` can start it. Events and errors are gated
+independently. Product events and operational diagnostics go through the
+same-origin, session-authenticated `POST /v1/telemetry` relay (never through
+`customFetch`, so it cannot recurse); `app/lib/orval-fetch.ts` reports failed,
+slow and network-failing calls from `diagnosticEvents`, preserving
+`X-Request-ID` and dropping reports when the server changed mid-flight.
+Transport failures are swallowed.
 
-```bash
-pnpm --filter web dev          # dev server
-pnpm --filter web start        # serve the production build
-pnpm --filter web typecheck    # route typegen plus tsc
-pnpm --filter web lint         # typecheck plus Biome
-pnpm --filter web format       # Biome check with fixes
-pnpm --filter web test         # Vitest
-pnpm --filter web build        # production build
-pnpm --filter web api:generate # regenerate the OpenAPI client
-```
+Exceptions are sanitized before they leave: a fixed allowlist of stable error
+classes, stack frames reduced to a safe bundle filename with line and column,
+and a deep property scrub that removes URLs, pathnames, referrers and
+credentials, including nested SDK fields. The scrub restores only the trusted
+configured project token and sets `application: "chipin"` on every PostHog
+exception. Compressed `$snapshot_data` is passed through untouched; non-string
+snapshot data drops the event. SSR faults in `app/entry.server.tsx` go through
+`app/lib/analytics.server.ts`: sanitized PostHog exceptions with
+`application: "chipin"` for PostHog, or an authenticated `web_server` relay
+report for OTLP. Nothing sent carries a name, an email address, an amount or
+a note; `docs/TELEMETRY.md` is the contract.
 
-From the repository root, `pnpm dev:web` runs the dev server and `pnpm build:web` builds it.
-`api:generate` reads `../api/openapi/openapi.json`, first regenerates
-`packages/core/src/generated/model` (the only model folder), and then writes only
-`app/generated/api/client.ts`; app code imports the types from
-`@chipin/core/generated/model`.
+### Masked session replays
+
+Settings shows the **Share masked session replays** switch only when the
+server advertises a non-zero PostHog `replay_rate`. Turning it on explains the
+destination host, the sampling rate and how to revoke, and stores consent
+scoped to the web origin, destination host, project token and person on this
+device. Recording additionally requires a signed-in person, a once-per-session
+sample inside the rate, and a demonstrably safe surface: `/app` or the basic
+(profile) `/app/settings` tab only, with no query or hash beyond that tab, no
+open dialog and no modal. Text, inputs and media are masked or blocked, network
+payloads, console capture and canvas are off, and the expense editor, settle-up
+dialog and expense detail sheet carry `ph-no-capture`. Turning the switch off,
+signing out or switching server stops recording at once.

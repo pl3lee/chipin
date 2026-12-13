@@ -62,6 +62,13 @@ func (r *ConversionRepositoryImpl) CreateConversion(
 		if marshalErr != nil {
 			return fmt.Errorf("marshal conversion rates: %w", marshalErr)
 		}
+		var rateDates []byte
+		if len(conversion.Table.QuoteDates) > 0 {
+			rateDates, marshalErr = json.Marshal(conversion.Table.QuoteDates)
+			if marshalErr != nil {
+				return fmt.Errorf("marshal conversion rate dates: %w", marshalErr)
+			}
+		}
 		snapshot, marshalErr := domainconversion.MarshalLegs(conversion.Legs)
 		if marshalErr != nil {
 			return marshalErr
@@ -73,6 +80,7 @@ func (r *ConversionRepositoryImpl) CreateConversion(
 			PersonHighID:    pgtypeUUID(highPerson(conversion)),
 			Currency:        conversion.Target.String(),
 			Rates:           rates,
+			RateDates:       rateDates,
 			RatesDate:       conversion.Table.Date,
 			Legs:            snapshot,
 			CreatedByUserID: pgtypeUUID(conversion.CreatedBy.ID),
@@ -250,12 +258,14 @@ func toDomain(row sqlc.CurrencyConversion) (domainconversion.Conversion, error) 
 	}
 	rates := make(map[money.Currency]string)
 	if len(row.Rates) > 0 {
-		quotes := make(map[string]string)
-		if err := json.Unmarshal(row.Rates, &quotes); err != nil {
+		if err := json.Unmarshal(row.Rates, &rates); err != nil {
 			return domainconversion.Conversion{}, fmt.Errorf("unmarshal conversion rates: %w", err)
 		}
-		for currency, quote := range quotes {
-			rates[money.Currency(currency)] = quote
+	}
+	quoteDates := make(map[money.Currency]string)
+	if len(row.RateDates) > 0 {
+		if err := json.Unmarshal(row.RateDates, &quoteDates); err != nil {
+			return domainconversion.Conversion{}, fmt.Errorf("unmarshal conversion rate dates: %w", err)
 		}
 	}
 	personIDs := make([]uuid.UUID, 0, 2)
@@ -268,12 +278,17 @@ func toDomain(row sqlc.CurrencyConversion) (domainconversion.Conversion, error) 
 	}
 
 	return domainconversion.Conversion{
-		ID:               uuidFromPgtype(row.ID),
-		Scope:            scope,
-		GroupID:          uuidFromPgtype(row.GroupID),
-		PersonIDs:        personIDs,
-		Target:           money.Currency(row.Currency),
-		Table:            domainconversion.Table{Base: money.Currency(row.Currency), Date: row.RatesDate, Quotes: rates},
+		ID:        uuidFromPgtype(row.ID),
+		Scope:     scope,
+		GroupID:   uuidFromPgtype(row.GroupID),
+		PersonIDs: personIDs,
+		Target:    money.Currency(row.Currency),
+		Table: domainconversion.Table{
+			Base:       money.Currency(row.Currency),
+			Date:       row.RatesDate,
+			Quotes:     rates,
+			QuoteDates: quoteDates,
+		},
 		PrimaryExpenseID: uuidFromPgtype(row.PrimaryExpenseID),
 		Legs:             legs,
 		CreatedBy:        domainuserID(row.CreatedByUserID),

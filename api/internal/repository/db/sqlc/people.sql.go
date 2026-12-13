@@ -191,12 +191,13 @@ WHERE u.id <> $1::uuid
     OR u.email ILIKE '%' || $2::text || '%'
   )
 ORDER BY (NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)), lower(u.name), u.id
-LIMIT 20
+LIMIT $3::int
 `
 
 type SearchPeopleParams struct {
-	UserID pgtype.UUID `json:"user_id"`
-	Query  string      `json:"query"`
+	UserID   pgtype.UUID `json:"user_id"`
+	Query    string      `json:"query"`
+	RowLimit pgtype.Int4 `json:"row_limit"`
 }
 
 type SearchPeopleRow struct {
@@ -213,9 +214,10 @@ type SearchPeopleRow struct {
 }
 
 // Friends and current co-members, members before placeholders, then by name.
-// A deleted person is never offered for a new expense, group or invite.
+// A deleted person is never offered for a new expense, group or invite. An empty query
+// matches every known person; ListKnownPeople relies on that (row_limit null = no cap).
 func (q *Queries) SearchPeople(ctx context.Context, arg SearchPeopleParams) ([]SearchPeopleRow, error) {
-	rows, err := q.db.Query(ctx, searchPeople, arg.UserID, arg.Query)
+	rows, err := q.db.Query(ctx, searchPeople, arg.UserID, arg.Query, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}

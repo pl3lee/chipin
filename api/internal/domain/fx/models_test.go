@@ -120,7 +120,12 @@ func TestRatesMerged(t *testing.T) {
 		{
 			name:  "keeps the primary quote and takes the missing one",
 			other: fallback,
-			want:  fx.Rates{Base: "CAD", Date: "2026-11-29", Quotes: map[money.Currency]string{"THB": "23.819", "TWD": "23.14351508"}},
+			want: fx.Rates{
+				Base:       "CAD",
+				Date:       "2026-11-29",
+				Quotes:     map[money.Currency]string{"THB": "23.819", "TWD": "23.14351508"},
+				QuoteDates: map[money.Currency]string{"THB": "2026-11-27", "TWD": "2026-11-29"},
+			},
 		},
 		{
 			name:  "ignores a table on another base",

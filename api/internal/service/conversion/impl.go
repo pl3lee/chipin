@@ -56,7 +56,12 @@ func (s *ConversionServiceImpl) Preview(ctx context.Context, input Input) (Previ
 		return PreviewOutput{}, err
 	}
 
-	return PreviewOutput{Currency: planned.Target, RatesDate: planned.Table.Date, Legs: legs}, nil
+	return PreviewOutput{
+		Currency:  planned.Target,
+		RatesDate: planned.Table.Date,
+		Rates:     ratesOf(planned.Table),
+		Legs:      legs,
+	}, nil
 }
 
 func (s *ConversionServiceImpl) Create(ctx context.Context, input Input) (Conversion, error) {
@@ -348,11 +353,28 @@ func (s *ConversionServiceImpl) present(ctx context.Context, stored domainconver
 		GroupID:   stored.GroupID,
 		Currency:  stored.Target,
 		RatesDate: stored.Table.Date,
+		Rates:     ratesOf(stored.Table),
 		Legs:      legs,
 		CreatedBy: creator,
 		CreatedAt: stored.CreatedAt,
 		DeletedAt: stored.DeletedAt,
 	}, nil
+}
+
+func ratesOf(table domainconversion.Table) []Rate {
+	currencies := make([]money.Currency, 0, len(table.Quotes))
+	for currency := range table.Quotes {
+		currencies = append(currencies, currency)
+	}
+	slices.SortFunc(currencies, func(a, b money.Currency) int {
+		return strings.Compare(a.String(), b.String())
+	})
+	rates := make([]Rate, 0, len(currencies))
+	for _, currency := range currencies {
+		rates = append(rates, Rate{Currency: currency, Rate: table.Quotes[currency], Date: table.QuoteDates[currency]})
+	}
+
+	return rates
 }
 
 func (s *ConversionServiceImpl) legs(ctx context.Context, planned []domainconversion.Leg) ([]Leg, error) {

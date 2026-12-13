@@ -9,7 +9,7 @@ import (
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
-var errNoPrincipal = errors.New("this tool must be called over an authenticated MCP connection")
+var errNoPrincipal = agentError{errors.New("this tool must be called over an authenticated MCP connection")}
 
 type principalContextKey struct{}
 

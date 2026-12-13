@@ -1005,6 +1005,17 @@ export const liveMembers = <T extends { isDeleted: boolean }>(
   members: readonly T[]
 ): T[] => members.filter((member) => !member.isDeleted)
 
+/** Groups the expense picker suggests: active groups other than the selected one. */
+export const groupSuggestions = <
+  T extends { archivedAt: string | null; id: string },
+>(
+  groups: readonly T[],
+  selectedGroupId: string | null
+): T[] =>
+  groups.filter(
+    (group) => group.archivedAt === null && group.id !== selectedGroupId
+  )
+
 export const groupDefaultSplit = (
   members: readonly GroupMemberRef[]
 ): { method: SplitMethod; weights: Record<string, string | null> } => {

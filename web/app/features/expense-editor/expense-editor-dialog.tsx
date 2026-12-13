@@ -98,7 +98,7 @@ export function ExpenseEditorDialog({
 }: ExpenseEditorDialogProps) {
   const meQuery = useGetV1Me({ query: { enabled: open } })
   const groupsQuery = useGetV1Groups(
-    { include_archived: false },
+    { include_archived: true },
     { query: { enabled: open } }
   )
   const categoriesQuery = useGetV1Categories({ query: { enabled: open } })
@@ -156,7 +156,7 @@ export function ExpenseEditorDialog({
   return (
     <Dialog onOpenChange={(next) => !next && onClose()} open={open}>
       <DialogContent
-        className="flex max-h-[min(92svh,880px)] w-[calc(100vw-2rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 max-sm:top-0 max-sm:left-0 max-sm:h-svh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0"
+        className="ph-no-capture flex max-h-[min(92svh,880px)] w-[calc(100vw-2rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 max-sm:top-0 max-sm:left-0 max-sm:h-svh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0"
         onKeyDown={stopHotkeyPropagation}
       >
         <DialogHeader className="shrink-0 border-border border-b px-5 py-4 sm:px-6">

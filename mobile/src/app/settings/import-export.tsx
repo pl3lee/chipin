@@ -23,9 +23,12 @@ export default function ImportExportScreen() {
   const router = useRouter()
   const params = useLocalSearchParams<{ groupId?: string }>()
   const subscribed = useScreenSubscribed()
-  const groupsQuery = useGetV1Groups(undefined, {
-    query: { subscribed },
-  })
+  const groupsQuery = useGetV1Groups(
+    { include_archived: true },
+    {
+      query: { subscribed },
+    }
+  )
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
   const initialGroupId =
     typeof params.groupId === "string" ? params.groupId : ""

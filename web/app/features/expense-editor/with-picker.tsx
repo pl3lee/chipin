@@ -1,4 +1,4 @@
-import { liveMembers } from "@chipin/core/expense-editor"
+import { groupSuggestions, liveMembers } from "@chipin/core/expense-editor"
 import type { EditorPerson } from "@chipin/core/person"
 import { displayName } from "@chipin/core/person"
 import { Plus, Search, UsersRound, X } from "lucide-react"
@@ -68,8 +68,7 @@ export function WithPicker({
 
   const groupMatches = useMemo(
     () =>
-      groups
-        .filter((group) => group.id !== groupId)
+      groupSuggestions(groups, groupId)
         .filter(
           (group) => lower === "" || group.name.toLowerCase().includes(lower)
         )
