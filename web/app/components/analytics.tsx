@@ -185,6 +185,7 @@ export function AnalyticsIdentify({ personId }: { personId: string }) {
       return
     }
     let active = true
+    let latestSeq = 0
     const evaluate = () => {
       if (!active) {
         return
@@ -209,6 +210,7 @@ export function AnalyticsIdentify({ personId }: { personId: string }) {
         return
       }
       lastEligibleRef.current = eligible
+      const seq = ++latestSeq
       if (!eligible) {
         identifyOnceRef.current.reset()
         if (!loadedClient) {
@@ -216,7 +218,7 @@ export function AnalyticsIdentify({ personId }: { personId: string }) {
         }
       }
       void loadClient().then((client) => {
-        if (active) {
+        if (active && seq === latestSeq) {
           if (eligible && identifyOnceRef.current()) {
             client.setSessionReplayForConfig(telemetry, true)
             client.identifyBrowserTelemetry(personId)
