@@ -372,7 +372,7 @@ func TestUpdateExpenseReplacesRowsAndRecordsActivity(t *testing.T) {
 	record := f.createActivity(t, domainactivity.KindExpenseUpdated, updated, f.sam, f.groupID, []uuid.UUID{f.alex.ID})
 	record.Payload.ChangedFields = changed
 
-	result, err := f.repository.UpdateExpense(ctx, updated, record)
+	result, err := f.repository.UpdateExpense(ctx, updated, nil, record)
 	require.NoError(t, err)
 	require.Equal(t, updated.Description, result.Description)
 	require.Equal(t, []shareView{{f.alex.ID, 3000, "30"}, {f.sam.ID, 7000, "70"}}, viewShares(result.Shares))
@@ -385,6 +385,47 @@ func TestUpdateExpenseReplacesRowsAndRecordsActivity(t *testing.T) {
 	require.Equal(t, string(domainactivity.KindExpenseCreated), activities[0].Kind)
 	require.Equal(t, string(domainactivity.KindExpenseUpdated), activities[1].Kind)
 	require.Equal(t, []string{"description", "amount", "payers", "split"}, activities[1].ChangedFields)
+}
+
+func TestUpdateExpenseRejectsStaleExpectedUpdatedAt(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	stale := created.UpdatedAt.Add(time.Hour)
+	changed := created
+	changed.Description = "Should not be written"
+	changed.UpdatedAt = f.now.Add(2 * time.Hour)
+	record := f.createActivity(t, domainactivity.KindExpenseUpdated, changed, f.alex, f.groupID, []uuid.UUID{f.sam.ID})
+	_, err = f.repository.UpdateExpense(ctx, changed, &stale, record)
+	require.ErrorIs(t, err, domainexpense.ErrExpenseChanged)
+
+	reloaded, err := f.repository.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: created.ID, IncludeDeleted: true})
+	require.NoError(t, err)
+	require.Equal(t, created.Description, reloaded.Description)
+	require.True(t, reloaded.UpdatedAt.Equal(created.UpdatedAt))
+}
+
+func TestUpdateExpenseAcceptsCurrentExpectedUpdatedAt(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	changed := created
+	changed.Description = "Written with the current stamp"
+	changed.UpdatedAt = f.now.Add(2 * time.Hour)
+	record := f.createActivity(t, domainactivity.KindExpenseUpdated, changed, f.alex, f.groupID, []uuid.UUID{f.sam.ID})
+	result, err := f.repository.UpdateExpense(ctx, changed, &created.UpdatedAt, record)
+	require.NoError(t, err)
+	require.Equal(t, "Written with the current stamp", result.Description)
 }
 
 func TestUpdateExpenseReschedulesRecurringTemplate(t *testing.T) {
@@ -410,7 +451,7 @@ func TestUpdateExpenseReschedulesRecurringTemplate(t *testing.T) {
 	renamed.Repeat = domainexpense.RepeatMonthly
 	renamed.Description = "Rent"
 	renamed.UpdatedAt = f.now.Add(time.Hour)
-	_, err = f.repository.UpdateExpense(ctx, renamed, f.createActivity(t, domainactivity.KindExpenseUpdated, renamed, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	_, err = f.repository.UpdateExpense(ctx, renamed, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, renamed, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, schedule.NextDate, readNextDate(t, f.pool, schedule.ID))
 
@@ -418,14 +459,14 @@ func TestUpdateExpenseReschedulesRecurringTemplate(t *testing.T) {
 	movedDate.Repeat = domainexpense.RepeatMonthly
 	movedDate.Date = time.Date(2026, time.December, 5, 0, 0, 0, 0, time.UTC)
 	movedDate.UpdatedAt = f.now.Add(2 * time.Hour)
-	_, err = f.repository.UpdateExpense(ctx, movedDate, f.createActivity(t, domainactivity.KindExpenseUpdated, movedDate, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	_, err = f.repository.UpdateExpense(ctx, movedDate, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, movedDate, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, time.Date(2027, time.January, 5, 0, 0, 0, 0, time.UTC), readNextDate(t, f.pool, schedule.ID))
 
 	weekly := movedDate
 	weekly.Repeat = domainexpense.RepeatWeekly
 	weekly.UpdatedAt = f.now.Add(3 * time.Hour)
-	updated, err := f.repository.UpdateExpense(ctx, weekly, f.createActivity(t, domainactivity.KindExpenseUpdated, weekly, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	updated, err := f.repository.UpdateExpense(ctx, weekly, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, weekly, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, domainexpense.RepeatWeekly, updated.Repeat)
 	require.Equal(t, time.Date(2026, time.December, 12, 0, 0, 0, 0, time.UTC), readNextDate(t, f.pool, schedule.ID))
@@ -568,7 +609,7 @@ func TestUpdateExpenseStartsAndStopsSchedule(t *testing.T) {
 	weekly := created
 	weekly.Repeat = domainexpense.RepeatWeekly
 	weekly.UpdatedAt = f.now.Add(time.Hour)
-	updated, err := f.repository.UpdateExpense(ctx, weekly, f.createActivity(t, domainactivity.KindExpenseUpdated, weekly, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	updated, err := f.repository.UpdateExpense(ctx, weekly, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, weekly, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, domainexpense.RepeatWeekly, updated.Repeat)
 	require.NotEqual(t, uuid.Nil, updated.RecurringScheduleID)
@@ -578,7 +619,7 @@ func TestUpdateExpenseStartsAndStopsSchedule(t *testing.T) {
 	none := updated
 	none.Repeat = domainexpense.RepeatNone
 	none.UpdatedAt = f.now.Add(2 * time.Hour)
-	updated, err = f.repository.UpdateExpense(ctx, none, f.createActivity(t, domainactivity.KindExpenseUpdated, none, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	updated, err = f.repository.UpdateExpense(ctx, none, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, none, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, domainexpense.RepeatNone, updated.Repeat)
 
@@ -689,7 +730,7 @@ func TestSecondDeleteFailsAndRestoreStillResumesSchedule(t *testing.T) {
 
 	edited := hidden
 	edited.UpdatedAt = secondDeleteAt
-	_, err = f.repository.UpdateExpense(ctx, edited, f.createActivity(t, domainactivity.KindExpenseUpdated, edited, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	_, err = f.repository.UpdateExpense(ctx, edited, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, edited, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.ErrorIs(t, err, domainexpense.ErrExpenseDeleted)
 
 	restoredAt := time.Date(2026, time.December, 25, 10, 0, 0, 0, time.UTC)
@@ -736,7 +777,7 @@ func TestUpdateGeneratedInstanceKeepsParentScheduleProvenance(t *testing.T) {
 	madeRecurring := instance
 	madeRecurring.Repeat = domainexpense.RepeatWeekly
 	madeRecurring.UpdatedAt = f.now.Add(2 * time.Hour)
-	updated, err := f.repository.UpdateExpense(ctx, madeRecurring, f.createActivity(t, domainactivity.KindExpenseUpdated, madeRecurring, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	updated, err := f.repository.UpdateExpense(ctx, madeRecurring, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, madeRecurring, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, domainexpense.RepeatWeekly, updated.Repeat)
 
@@ -758,7 +799,7 @@ func TestUpdateGeneratedInstanceKeepsParentScheduleProvenance(t *testing.T) {
 	movedParent.Date = time.Date(2026, time.December, 5, 0, 0, 0, 0, time.UTC)
 	movedParent.Repeat = domainexpense.RepeatMonthly
 	movedParent.UpdatedAt = f.now.Add(3 * time.Hour)
-	_, err = f.repository.UpdateExpense(ctx, movedParent, f.createActivity(t, domainactivity.KindExpenseUpdated, movedParent, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	_, err = f.repository.UpdateExpense(ctx, movedParent, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, movedParent, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, time.Date(2027, time.February, 5, 0, 0, 0, 0, time.UTC), readNextDate(t, f.pool, pgtypeUUID(scheduleID)))
 }
@@ -800,14 +841,14 @@ func TestReenabledTemplateScheduleSkipsCopiedPeriodsAndMissedPeriods(t *testing.
 	stopped := created
 	stopped.Repeat = domainexpense.RepeatNone
 	stopped.UpdatedAt = time.Date(2026, time.March, 5, 10, 0, 0, 0, time.UTC)
-	_, err = f.repository.UpdateExpense(ctx, stopped, f.createActivity(t, domainactivity.KindExpenseUpdated, stopped, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	_, err = f.repository.UpdateExpense(ctx, stopped, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, stopped, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.True(t, readStoppedAt(t, f.pool, pgtypeUUID(oldSchedule.ID)).Valid)
 
 	reenabled := created
 	reenabled.Repeat = domainexpense.RepeatMonthly
 	reenabled.UpdatedAt = time.Date(2026, time.February, 15, 10, 0, 0, 0, time.UTC)
-	updated, err := f.repository.UpdateExpense(ctx, reenabled, f.createActivity(t, domainactivity.KindExpenseUpdated, reenabled, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	updated, err := f.repository.UpdateExpense(ctx, reenabled, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, reenabled, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, domainexpense.RepeatMonthly, updated.Repeat)
 	require.NotEqual(t, uuid.Nil, updated.RecurringScheduleID)
@@ -824,7 +865,7 @@ func TestReenabledTemplateScheduleSkipsCopiedPeriodsAndMissedPeriods(t *testing.
 	weekly := updated
 	weekly.Repeat = domainexpense.RepeatWeekly
 	weekly.UpdatedAt = time.Date(2026, time.February, 15, 12, 0, 0, 0, time.UTC)
-	changed, err := f.repository.UpdateExpense(ctx, weekly, f.createActivity(t, domainactivity.KindExpenseUpdated, weekly, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	changed, err := f.repository.UpdateExpense(ctx, weekly, nil, f.createActivity(t, domainactivity.KindExpenseUpdated, weekly, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
 	require.NoError(t, err)
 	require.Equal(t, domainexpense.RepeatWeekly, changed.Repeat)
 	require.Equal(t, updated.RecurringScheduleID, changed.RecurringScheduleID)

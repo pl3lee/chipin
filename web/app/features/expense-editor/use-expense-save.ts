@@ -4,21 +4,24 @@ import {
   type ExpenseEditorState,
   type FieldError,
   nextExpenseState,
-  SAVED_EXPENSE_TOAST_MS,
   type SavedExpenseNotice,
+  type SavedExpenseUndo,
   savedExpenseMessage,
   savedExpenseUndo,
+  UNDO_CONFLICT_MESSAGE,
   validateExpenseEditor,
 } from "@chipin/core/expense-editor"
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
 import type { Expense } from "@chipin/core/generated/model"
-import { useQueryClient } from "@tanstack/react-query"
+import { TOAST_MS } from "@chipin/core/toast"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { type Dispatch, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   deleteV1ExpensesByExpenseId,
+  getV1ExpensesByExpenseId,
   putV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdReceipt,
   usePostV1Expenses,
@@ -49,8 +52,32 @@ export type UseExpenseSaveResult = {
   saving: boolean
 }
 
-const undoConflictMessage =
-  "Couldn't undo: this expense changed after you saved it."
+export const runExpenseUndo = async (
+  queryClient: QueryClient,
+  expenseId: string,
+  plan: SavedExpenseUndo
+): Promise<boolean> => {
+  try {
+    if (plan.kind === "restore") {
+      await putV1ExpensesByExpenseId(expenseId, {
+        ...plan.input,
+        expected_updated_at: plan.expectedUpdatedAt,
+      })
+    } else {
+      await deleteV1ExpensesByExpenseId(expenseId)
+    }
+    void queryClient.invalidateQueries()
+    toast.success("Undone.")
+    return true
+  } catch (error) {
+    toast.error(
+      error instanceof ApiError && error.status === 409
+        ? UNDO_CONFLICT_MESSAGE
+        : errorMessage(error)
+    )
+    return false
+  }
+}
 
 export function useExpenseSave({
   dispatch,
@@ -70,15 +97,20 @@ export function useExpenseSave({
   const deleteReceipt = useDeleteV1ExpensesByExpenseIdReceipt()
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
-
-  const fail = (error: FieldError): FieldError => {
-    dispatch({ type: "setServerError", error })
-    return error
-  }
+  const stateRef = useRef(state)
+  stateRef.current = state
 
   const save = async (mode: SaveMode): Promise<FieldError | null> => {
     if (savingRef.current) {
       return null
+    }
+    const revision = state.draftRevision
+    const fail = (error: FieldError): FieldError | null => {
+      if (stateRef.current.draftRevision !== revision) {
+        return null
+      }
+      dispatch({ type: "setSubmitError", error })
+      return error
     }
     const localError = validateExpenseEditor(state)
     if (localError) {
@@ -100,13 +132,18 @@ export function useExpenseSave({
       if (!saved) {
         throw new Error("ChipIn couldn't save that expense.")
       }
+      let savedForUndo = saved
 
       if (state.receipt) {
         try {
-          await uploadReceipt.mutateAsync({
+          const receiptResponse = await uploadReceipt.mutateAsync({
             data: { file: state.receipt },
             expenseId: saved.id,
           })
+          const receiptExpense = successData(receiptResponse.data)
+          if (receiptExpense) {
+            savedForUndo = receiptExpense
+          }
         } catch (error) {
           toast.error(
             `Expense saved, but the receipt didn't upload: ${errorMessage(error)}`
@@ -115,6 +152,12 @@ export function useExpenseSave({
       } else if (state.removeReceipt && state.expenseId) {
         try {
           await deleteReceipt.mutateAsync({ expenseId: saved.id })
+          const fresh = successData(
+            (await getV1ExpensesByExpenseId(saved.id)).data
+          )
+          if (fresh) {
+            savedForUndo = fresh
+          }
         } catch (error) {
           toast.error(
             `Expense saved, but the receipt wasn't removed: ${errorMessage(error)}`
@@ -136,28 +179,10 @@ export function useExpenseSave({
         saved.total_minor,
         saved.currency
       )
-      const undoPlan = savedExpenseUndo(editing ? previousExpense : null, saved)
-
-      const undo = async () => {
-        try {
-          if (undoPlan.kind === "restore") {
-            await putV1ExpensesByExpenseId(saved.id, {
-              ...undoPlan.input,
-              expected_updated_at: undoPlan.expectedUpdatedAt,
-            })
-          } else {
-            await deleteV1ExpensesByExpenseId(saved.id)
-          }
-          void queryClient.invalidateQueries()
-          toast.success("Undone.")
-        } catch (error) {
-          toast.error(
-            error instanceof ApiError && error.status === 409
-              ? undoConflictMessage
-              : errorMessage(error)
-          )
-        }
-      }
+      const undoPlan = savedExpenseUndo(
+        editing ? previousExpense : null,
+        savedForUndo
+      )
       const view = () => {
         const params = new URLSearchParams(location.search)
         params.set("expense", saved.id)
@@ -179,9 +204,12 @@ export function useExpenseSave({
         })
         onClose()
         toast.success(message, {
-          action: { label: "Undo", onClick: () => void undo() },
+          action: {
+            label: "Undo",
+            onClick: () => void runExpenseUndo(queryClient, saved.id, undoPlan),
+          },
           cancel: { label: "View", onClick: view },
-          duration: SAVED_EXPENSE_TOAST_MS,
+          duration: TOAST_MS,
         })
       }
       return null
@@ -193,5 +221,5 @@ export function useExpenseSave({
     }
   }
 
-  return { save, saveError: state.serverError, saving }
+  return { save, saveError: state.submitError, saving }
 }

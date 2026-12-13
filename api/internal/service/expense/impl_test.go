@@ -280,8 +280,8 @@ func TestUpdateExpenseRecordsChangedFields(t *testing.T) {
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
 
 	var gotActivity domainactivity.NewActivity
-	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(ctx context.Context, input domainexpense.Expense, record domainactivity.NewActivity) (domainexpense.Expense, error) {
+	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(ctx context.Context, input domainexpense.Expense, _ *time.Time, record domainactivity.NewActivity) (domainexpense.Expense, error) {
 			gotActivity = record
 			return input, nil
 		})
@@ -769,8 +769,8 @@ func TestUpdateExpenseChangesRepeat(t *testing.T) {
 	repository.EXPECT().ListPeopleByIDs(mock.Anything, mock.Anything).Return([]domainuser.User{alex}, nil)
 	repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID}, nil)
 	var gotRepeat domainexpense.Repeat
-	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(ctx context.Context, input domainexpense.Expense, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
+	repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(ctx context.Context, input domainexpense.Expense, _ *time.Time, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
 			gotRepeat = input.Repeat
 			return input, nil
 		})
@@ -1203,8 +1203,8 @@ func TestUpdateExpenseItemIDs(t *testing.T) {
 
 			var gotExpense domainexpense.Expense
 			if test.wantErr == "" {
-				repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything).
-					RunAndReturn(func(_ context.Context, input domainexpense.Expense, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
+				repository.EXPECT().UpdateExpense(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+					RunAndReturn(func(_ context.Context, input domainexpense.Expense, _ *time.Time, _ domainactivity.NewActivity) (domainexpense.Expense, error) {
 						gotExpense = input
 						return input, nil
 					})

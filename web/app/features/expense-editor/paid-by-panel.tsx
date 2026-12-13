@@ -33,7 +33,10 @@ export function PaidByPanel({
   const remaining = payerRemainingMinor(state)
 
   return (
-    <div className="space-y-3 rounded-[10px] bg-muted/40 p-3">
+    <div
+      className="space-y-3 rounded-[10px] bg-muted/40 p-3"
+      id="expense-payer-panel"
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex rounded-md bg-muted p-0.5">
           <button
@@ -140,6 +143,7 @@ export function PaidByPanel({
             <p
               className="flex items-center gap-1.5 text-destructive text-xs"
               id="expense-payer-error"
+              tabIndex={-1}
             >
               <CircleAlert className="size-3.5 shrink-0" />
               {error}
@@ -183,6 +187,7 @@ export function PaidByPanel({
             <p
               className="flex items-center gap-1.5 text-destructive text-xs"
               id="expense-payer-error"
+              tabIndex={-1}
             >
               <CircleAlert className="size-3.5 shrink-0" />
               {error}

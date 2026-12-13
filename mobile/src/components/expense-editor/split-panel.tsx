@@ -14,7 +14,13 @@ import type { EditorPerson } from "@chipin/core/person"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import type { Dispatch } from "react"
-import { Pressable, StyleSheet, TextInput, View } from "react-native"
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
@@ -38,6 +44,8 @@ export function SplitPanel({
   meId,
   pending,
   preview,
+  previewError,
+  onErrorLayout,
   state,
 }: {
   currency: string
@@ -48,6 +56,8 @@ export function SplitPanel({
   meId: string
   pending: boolean
   preview: Record<string, number> | null
+  previewError?: string | null
+  onErrorLayout?: (event: LayoutChangeEvent) => void
   state: ExpenseEditorState<EditorReceipt>
 }) {
   const { colors, fonts } = useTheme()
@@ -79,7 +89,10 @@ export function SplitPanel({
       />
 
       {error ? (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
+        <View
+          onLayout={onErrorLayout}
+          style={{ alignItems: "center", flexDirection: "row", gap: 6 }}
+        >
           <Ionicons color={colors.owe} name="alert-circle" size={14} />
           <AppText tone="owe" variant="caption">
             {error}
@@ -426,7 +439,13 @@ export function SplitPanel({
           }}
         >
           <View style={{ flex: 1 }}>
-            {error ? null : remainingLabel(state)}
+            {error ? null : previewError ? (
+              <AppText tone="muted" variant="caption">
+                {previewError}
+              </AppText>
+            ) : (
+              remainingLabel(state)
+            )}
           </View>
           {total !== null ? (
             <AppText tone="muted" variant="caption">

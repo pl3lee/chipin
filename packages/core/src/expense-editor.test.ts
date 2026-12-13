@@ -912,6 +912,30 @@ describe("savedExpenseUndo", () => {
     expect(undo.input.description).toBe("Dinner at Lupa")
   })
 
+  it("restores the previous claim setting", () => {
+    const previous = itemized({ let_people_claim_items: true })
+    const saved = expense({
+      let_people_claim_items: false,
+      split_method: "equal",
+      shares: [
+        { owed_minor: 1900, person: me, value: "" },
+        { owed_minor: 1900, person: sam, value: "" },
+      ],
+      items: [],
+      total_minor: 3800,
+      updated_at: "2026-11-20T12:00:00Z",
+    })
+
+    const undo = savedExpenseUndo(previous, saved)
+
+    expect(undo.kind).toBe("restore")
+    if (undo.kind !== "restore") {
+      return
+    }
+    expect(undo.input.let_people_claim_items).toBe(true)
+    expect(undo.input.split.method).toBe("itemized")
+  })
+
   it("restores an equal expense from the server version", () => {
     const previous = expense({ description: "Old lunch", total_minor: 3000 })
     const saved = expense({
@@ -938,19 +962,19 @@ describe("savedExpenseUndo", () => {
   })
 })
 
-describe("serverError", () => {
-  it("starts clear, is set by setServerError, survives setPanel and clears on a draft change", () => {
+describe("submitError", () => {
+  it("starts clear, is set by setSubmitError, survives setPanel and clears on a draft change", () => {
     const start = stateFor()
-    expect(start.serverError).toBeNull()
+    expect(start.submitError).toBeNull()
 
     const failed = expenseEditorReducer(start, {
-      type: "setServerError",
+      type: "setSubmitError",
       error: {
         field: "split",
         message: "Amounts add up to $65.00, $5.00 over",
       },
     })
-    expect(failed.serverError).toEqual({
+    expect(failed.submitError).toEqual({
       field: "split",
       message: "Amounts add up to $65.00, $5.00 over",
     })
@@ -959,13 +983,39 @@ describe("serverError", () => {
       type: "setPanel",
       panel: "split",
     })
-    expect(panel.serverError).toEqual(failed.serverError)
+    expect(panel.submitError).toEqual(failed.submitError)
 
     const edited = expenseEditorReducer(panel, {
       type: "setDescription",
       value: "Taxi home",
     })
-    expect(edited.serverError).toBeNull()
+    expect(edited.submitError).toBeNull()
+  })
+})
+
+describe("draftRevision", () => {
+  it("bumps on draft changes but not on panel or submit-error actions", () => {
+    const start = stateFor()
+    const revision = start.draftRevision
+
+    const panel = expenseEditorReducer(start, {
+      type: "setPanel",
+      panel: "split",
+    })
+    expect(panel.draftRevision).toBe(revision)
+
+    const failed = expenseEditorReducer(panel, {
+      type: "setSubmitError",
+      error: { field: "split", message: "x" },
+    })
+    expect(failed.draftRevision).toBe(revision)
+
+    const edited = expenseEditorReducer(failed, {
+      type: "setAmount",
+      value: "42.00",
+    })
+    expect(edited.draftRevision).toBe(revision + 1)
+    expect(edited.submitError).toBeNull()
   })
 })
 

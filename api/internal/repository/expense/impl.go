@@ -88,7 +88,7 @@ func (r *ExpenseRepositoryImpl) CreateExpenses(ctx context.Context, inputs []dom
 // schedule in that transaction: none stops it, a frequency with no active
 // schedule creates one, and a changed date or frequency moves it to the first
 // occurrence it has not created yet.
-func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domainexpense.Expense, record domainactivity.NewActivity) (domainexpense.Expense, error) {
+func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domainexpense.Expense, expectedUpdatedAt *time.Time, record domainactivity.NewActivity) (domainexpense.Expense, error) {
 	var updated domainexpense.Expense
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
@@ -101,6 +101,9 @@ func (r *ExpenseRepositoryImpl) UpdateExpense(ctx context.Context, input domaine
 		}
 		if locked.DeletedAt.Valid {
 			return domainexpense.ErrExpenseDeleted
+		}
+		if expectedUpdatedAt != nil && !locked.UpdatedAt.Time.Equal(*expectedUpdatedAt) {
+			return domainexpense.ErrExpenseChanged
 		}
 		previousDate := locked.ExpenseDate
 		_, err := queries.UpdateExpense(ctx, sqlc.UpdateExpenseParams{

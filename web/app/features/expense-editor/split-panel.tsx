@@ -33,6 +33,7 @@ export type SplitPanelProps = {
   meId: string
   pending: boolean
   preview: Record<string, number> | null
+  previewError?: string | null
   state: ExpenseEditorState<File>
 }
 
@@ -140,6 +141,7 @@ export function SplitPanel({
   meId,
   pending,
   preview,
+  previewError,
   state,
 }: SplitPanelProps) {
   const total = editorTotalMinor(state)
@@ -153,7 +155,10 @@ export function SplitPanel({
       : null
 
   return (
-    <div className="space-y-3 rounded-[10px] bg-muted/40 p-3">
+    <div
+      className="space-y-3 rounded-[10px] bg-muted/40 p-3"
+      id="expense-split-panel"
+    >
       <div className="grid grid-cols-3 gap-1 rounded-md bg-muted p-0.5 sm:grid-cols-6">
         {SPLIT_METHODS.map((method) => (
           <button
@@ -182,6 +187,7 @@ export function SplitPanel({
         <p
           className="flex items-center gap-1.5 text-destructive text-xs"
           id="expense-split-error"
+          tabIndex={-1}
         >
           <CircleAlert className="size-3.5 shrink-0" />
           {error}
@@ -419,7 +425,13 @@ export function SplitPanel({
       ) : null}
 
       <div className="flex items-center justify-between gap-2 border-border border-t pt-2 text-xs">
-        <span>{error ? null : remainingLabel(state)}</span>
+        <span>
+          {error ? null : previewError ? (
+            <span className="text-muted-foreground">{previewError}</span>
+          ) : (
+            remainingLabel(state)
+          )}
+        </span>
         {total !== null ? (
           <span className="text-muted-foreground">
             Total{" "}

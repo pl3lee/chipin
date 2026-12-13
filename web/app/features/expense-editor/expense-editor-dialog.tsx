@@ -48,7 +48,6 @@ import { Input } from "~/components/ui/input"
 import { Textarea } from "~/components/ui/textarea"
 import { errorMessage } from "~/features/shell/error-message"
 import {
-  deleteV1ExpensesByExpenseId,
   useGetV1Categories,
   useGetV1ExpensesByExpenseId,
   useGetV1Groups,
@@ -73,7 +72,11 @@ import { ReceiptField } from "./receipt-field"
 import { SentenceSummary } from "./sentence-summary"
 import { SplitPanel } from "./split-panel"
 import { useEditorDirectory } from "./use-editor-data"
-import { type SaveMode, useExpenseSave } from "./use-expense-save"
+import {
+  runExpenseUndo,
+  type SaveMode,
+  useExpenseSave,
+} from "./use-expense-save"
 import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
 
@@ -96,6 +99,43 @@ const newCategoryList = (
         sectionLabel: category.section_label,
       }))
     : [...fallbackCategories]
+
+const ERROR_REGION_IDS: Record<EditorErrorAnchor, string> = {
+  amount: "expense-amount",
+  date: "expense-date",
+  description: "expense-description",
+  general: "expense-form-top",
+  payer: "expense-payer-error",
+  split: "expense-split-error",
+  with: "expense-with",
+}
+
+const PANEL_IDS: Partial<Record<EditorErrorAnchor, string>> = {
+  payer: "expense-payer-panel",
+  split: "expense-split-panel",
+}
+
+const controlSelector =
+  'input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), textarea:not([disabled]), select:not([disabled])'
+
+// A panel with no input to focus leaves its error region focusable through the
+// tabIndex the region carries.
+const focusErrorTarget = (anchor: EditorErrorAnchor) => {
+  const region = document.getElementById(ERROR_REGION_IDS[anchor])
+  region?.scrollIntoView({ block: "start" })
+  const panelId = PANEL_IDS[anchor]
+  const target =
+    anchor === "description"
+      ? (document.getElementById("expense-description-input") ?? region)
+      : panelId === undefined
+        ? (region?.querySelector<HTMLElement>(
+            `${controlSelector}, button:not([disabled]), a[href]`
+          ) ?? region)
+        : (document
+            .getElementById(panelId)
+            ?.querySelector<HTMLElement>(controlSelector) ?? region)
+  target?.focus({ preventScroll: true })
+}
 
 export function ExpenseEditorDialog({
   onClose,
@@ -456,13 +496,11 @@ function ExpenseEditorForm({
     if (!savedNotice) {
       return
     }
-    try {
-      await deleteV1ExpensesByExpenseId(savedNotice.expenseId)
+    const undone = await runExpenseUndo(queryClient, savedNotice.expenseId, {
+      kind: "delete",
+    })
+    if (undone) {
       setSavedNotice(null)
-      void queryClient.invalidateQueries()
-      toast.success("Undone.")
-    } catch (error) {
-      toast.error(errorMessage(error))
     }
   }
 
@@ -492,26 +530,10 @@ function ExpenseEditorForm({
       anchor === "payer" ? "paid" : anchor === "split" ? "split" : null
     if (panel !== null && state.activePanel !== panel) {
       dispatch({ type: "setPanel", panel })
-      setTimeout(() => focusFirstError(error), 0)
+      requestAnimationFrame(() => focusErrorTarget(anchor))
       return
     }
-    const ids: Record<EditorErrorAnchor, string> = {
-      amount: "expense-amount",
-      date: "expense-date",
-      description: "expense-description",
-      general: "expense-form-top",
-      payer: "expense-payer-error",
-      split: "expense-split-error",
-      with: "expense-with",
-    }
-    const element = document.getElementById(ids[anchor])
-    element?.scrollIntoView({ block: "start" })
-    const searchRoot = element ?? document.getElementById("expense-payer-split")
-    const focusable =
-      searchRoot?.querySelector<HTMLElement>(
-        "textarea:not([disabled]), input:not([disabled]), select:not([disabled]), button:not([disabled])"
-      ) ?? null
-    focusable?.focus({ preventScroll: true })
+    focusErrorTarget(anchor)
   }
 
   const handleSave = async (mode: SaveMode) => {
@@ -628,6 +650,7 @@ function ExpenseEditorForm({
             />
             <Input
               aria-label="Description"
+              id="expense-description-input"
               autoFocus
               className={cn(
                 "h-11 flex-1 text-base",
@@ -697,6 +720,7 @@ function ExpenseEditorForm({
               directory={directory}
               dispatch={dispatch}
               error={errorFor("split")}
+              previewError={previewError}
               meId={me.id}
               pending={
                 previewable && previewByPerson === null && previewError === null

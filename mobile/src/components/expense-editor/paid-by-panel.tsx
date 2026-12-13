@@ -8,7 +8,13 @@ import {
 import type { EditorPerson } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import type { Dispatch } from "react"
-import { Pressable, StyleSheet, TextInput, View } from "react-native"
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
@@ -23,6 +29,7 @@ export function PaidByPanel({
   dispatch,
   error,
   meId,
+  onErrorLayout,
   state,
 }: {
   currency: string
@@ -30,6 +37,7 @@ export function PaidByPanel({
   dispatch: Dispatch<ExpenseEditorAction<EditorReceipt>>
   error?: string | null
   meId: string
+  onErrorLayout?: (event: LayoutChangeEvent) => void
   state: ExpenseEditorState<EditorReceipt>
 }) {
   const { colors, fonts } = useTheme()
@@ -147,16 +155,6 @@ export function PaidByPanel({
               </AppText>
             ) : null}
           </View>
-          {error ? (
-            <View
-              style={{ alignItems: "center", flexDirection: "row", gap: 6 }}
-            >
-              <Ionicons color={colors.owe} name="alert-circle" size={14} />
-              <AppText tone="owe" variant="caption">
-                {error}
-              </AppText>
-            </View>
-          ) : null}
         </View>
       ) : (
         <View style={{ gap: 2 }}>
@@ -200,18 +198,20 @@ export function PaidByPanel({
               Add someone first.
             </AppText>
           ) : null}
-          {error ? (
-            <View
-              style={{ alignItems: "center", flexDirection: "row", gap: 6 }}
-            >
-              <Ionicons color={colors.owe} name="alert-circle" size={14} />
-              <AppText tone="owe" variant="caption">
-                {error}
-              </AppText>
-            </View>
-          ) : null}
         </View>
       )}
+
+      {error ? (
+        <View
+          onLayout={onErrorLayout}
+          style={{ alignItems: "center", flexDirection: "row", gap: 6 }}
+        >
+          <Ionicons color={colors.owe} name="alert-circle" size={14} />
+          <AppText tone="owe" variant="caption">
+            {error}
+          </AppText>
+        </View>
+      ) : null}
     </View>
   )
 }

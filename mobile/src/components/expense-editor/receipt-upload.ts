@@ -1,3 +1,4 @@
+import type { Expense } from "@chipin/core/generated/model"
 import { diagnosticEvents } from "@chipin/core/telemetry"
 import { File, UploadType } from "expo-file-system"
 
@@ -24,7 +25,7 @@ const parseBody = (body: string): unknown => {
 export const uploadReceiptFile = async (
   expenseId: string,
   receipt: EditorReceipt
-): Promise<void> => {
+): Promise<Expense | null> => {
   const origin = getSessionOrigin()
   if (!origin) {
     throw new ApiError({
@@ -91,4 +92,5 @@ export const uploadReceiptFile = async (
       statusText: "",
     })
   }
+  return parseBody(result.body) as Expense | null
 }

@@ -86,7 +86,11 @@ export default function NewExpenseScreen() {
     if (!sourcesReady || !body || groupsQuery.isLoading) {
       return null
     }
-    const groups = successData(groupsQuery.data?.data)?.groups ?? []
+    const groupsBody = successData(groupsQuery.data?.data)
+    if (groupId !== null && groupsQuery.error !== null && !groupsBody) {
+      return null
+    }
+    const groups = groupsBody?.groups ?? []
     return initialState<EditorReceipt>({
       date: today,
       defaultCurrency: body.default_currency ?? DEFAULT_CURRENCY,
@@ -111,6 +115,7 @@ export default function NewExpenseScreen() {
     friendId,
     groupId,
     groupsQuery.data,
+    groupsQuery.error,
     groupsQuery.isFetching,
     groupsQuery.isLoading,
     meQuery.data,

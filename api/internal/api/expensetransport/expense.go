@@ -147,7 +147,7 @@ func NewExpense(expense domainexpense.Expense) Expense {
 		CreatedBy:                  persontransport.New(expense.CreatedBy),
 		UpdatedBy:                  persontransport.New(expense.UpdatedBy),
 		CreatedAt:                  expense.CreatedAt.Format(time.RFC3339),
-		UpdatedAt:                  expense.UpdatedAt.Format(time.RFC3339),
+		UpdatedAt:                  expense.UpdatedAt.Format(time.RFC3339Nano),
 		DeletedAt:                  optionalTime(expense.DeletedAt),
 	}
 	if expense.HasReceipt() {

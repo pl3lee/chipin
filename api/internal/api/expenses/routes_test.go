@@ -663,7 +663,9 @@ func TestUpdateStaleExpenseConflict(t *testing.T) {
 	authService := sharedapi.NewAuthServiceMock(t)
 	service := expensesapi.NewExpenseServiceMock(t)
 	expectAuthenticated(authService, alex)
-	service.EXPECT().UpdateExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{}, fmt.Errorf("update expense: %w", domainexpense.ErrExpenseChanged))
+	service.EXPECT().UpdateExpense(mock.Anything, mock.MatchedBy(func(input expenseservice.UpdateExpenseInput) bool {
+		return input.ExpectedUpdatedAt != nil && input.ExpectedUpdatedAt.Equal(time.Date(2026, time.November, 20, 12, 0, 0, 123456000, time.UTC))
+	})).Return(domainexpense.Expense{}, fmt.Errorf("update expense: %w", domainexpense.ErrExpenseChanged))
 
 	handler := newHandler(t, service, authService)
 
@@ -674,7 +676,7 @@ func TestUpdateStaleExpenseConflict(t *testing.T) {
 		"currency":            "USD",
 		"total_minor":         8420,
 		"date":                "2026-11-20",
-		"expected_updated_at": "2026-11-20T12:00:00Z",
+		"expected_updated_at": "2026-11-20T12:00:00.123456Z",
 		"payers":              []map[string]any{{"person_id": alex.ID.String(), "paid_minor": 8420}},
 		"split":               map[string]any{"method": "equal", "participants": []map[string]any{{"person_id": alex.ID.String()}}},
 	}

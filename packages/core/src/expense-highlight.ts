@@ -1,4 +1,4 @@
-import { SAVED_EXPENSE_TOAST_MS } from "./expense-editor"
+import { TOAST_MS } from "./toast"
 
 export type ExpenseHighlightKind = "edit" | "new"
 
@@ -7,7 +7,7 @@ export type ExpenseHighlight = {
   kind: ExpenseHighlightKind
 }
 
-export const EXPENSE_HIGHLIGHT_MS = SAVED_EXPENSE_TOAST_MS
+export const EXPENSE_HIGHLIGHT_MS = TOAST_MS
 
 let current: ExpenseHighlight | null = null
 let timer: ReturnType<typeof setTimeout> | null = null

@@ -15,8 +15,10 @@ import {
   REPEAT_LABELS,
   REPEAT_OPTIONS,
   type SavedExpenseNotice,
+  type SavedExpenseUndo,
   savedExpenseMessage,
   savedExpenseUndo,
+  UNDO_CONFLICT_MESSAGE,
   validateExpenseEditor,
 } from "@chipin/core/expense-editor"
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
@@ -63,6 +65,7 @@ import { AppText } from "@/components/text"
 import { useToast } from "@/components/toast"
 import {
   deleteV1ExpensesByExpenseId,
+  getV1ExpensesByExpenseId,
   postV1ExpensesPreview,
   putV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdReceipt,
@@ -115,6 +118,18 @@ export const editorFooterFrame = (colors: ThemeColors): ViewStyle => ({
   right: 0,
 })
 
+const ERROR_SCROLL_KEYS: Record<
+  Exclude<EditorErrorAnchor, "general">,
+  string
+> = {
+  amount: "amount",
+  date: "date",
+  description: "description",
+  payer: "payer-error",
+  split: "split-error",
+  with: "with",
+}
+
 export const editorTitle = (mode: ExpenseEditorMode) =>
   mode === "edit"
     ? "Edit expense"
@@ -147,7 +162,9 @@ export function ExpenseEditorForm({
   const [withQuery, setWithQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
-  const saveError = state.serverError
+  const saveError = state.submitError
+  const stateRef = useRef(state)
+  stateRef.current = state
   const [savedNotice, setSavedNotice] = useState<SavedExpenseNotice | null>(
     null
   )
@@ -162,6 +179,7 @@ export function ExpenseEditorForm({
     null
   )
   const [previewError, setPreviewError] = useState<string | null>(null)
+  const [errorScroll, setErrorScroll] = useState<{ key: string } | null>(null)
   const [moreOpen, setMoreOpen] = useState(
     initialState.notes.trim() !== "" ||
       initialState.receiptUrl !== null ||
@@ -317,28 +335,34 @@ export function ExpenseEditorForm({
       scrollRef.current?.scrollTo({ animated: true, y: 0 })
       return
     }
-    const panel =
-      anchor === "payer" ? "paid" : anchor === "split" ? "split" : null
-    if (panel !== null && state.activePanel !== panel) {
-      dispatch({ type: "setPanel", panel })
-    }
-    const keys: Record<EditorErrorAnchor, string> = {
-      amount: "amount",
-      date: "date",
-      description: "description",
-      general: "top",
-      payer: "sentence",
-      split: "sentence",
-      with: "with",
-    }
-    scrollToKey(keys[anchor])
     if (anchor === "description") {
       descriptionRef.current?.focus()
     }
     if (anchor === "amount") {
       amountRef.current?.focus()
     }
+    setErrorScroll({ key: ERROR_SCROLL_KEYS[anchor] })
+    const panel =
+      anchor === "payer" ? "paid" : anchor === "split" ? "split" : null
+    if (panel !== null && state.activePanel !== panel) {
+      dispatch({ type: "setPanel", panel })
+    }
   }
+
+  useEffect(() => {
+    if (errorScroll === null) {
+      return
+    }
+    // The error region reports its offset only once the panel it sits in has
+    // laid out, so the scroll is tried on the next frame and again after that
+    // layout has settled.
+    const frame = requestAnimationFrame(() => scrollToKey(errorScroll.key))
+    const timer = setTimeout(() => scrollToKey(errorScroll.key), 120)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+    }
+  }, [errorScroll, scrollToKey])
 
   const fieldErrorText = (message: string) => (
     <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
@@ -408,16 +432,50 @@ export function ExpenseEditorForm({
     dispatch({ type: "removeReceipt" })
   }
 
+  const runUndo = async (
+    expenseId: string,
+    plan: SavedExpenseUndo
+  ): Promise<boolean> => {
+    try {
+      if (plan.kind === "restore") {
+        await putV1ExpensesByExpenseId(expenseId, {
+          ...plan.input,
+          expected_updated_at: plan.expectedUpdatedAt,
+        })
+      } else {
+        await deleteV1ExpensesByExpenseId(expenseId)
+      }
+      void queryClient.invalidateQueries()
+      toast.show({ message: "Undone." })
+      return true
+    } catch (caught) {
+      toast.show({
+        message:
+          caught instanceof ApiError && caught.status === 409
+            ? UNDO_CONFLICT_MESSAGE
+            : describeError(caught),
+      })
+      return false
+    }
+  }
+
   const save = async (
     mode: "close" | "another"
   ): Promise<FieldError | null> => {
     if (savingRef.current) {
       return null
     }
+    const revision = state.draftRevision
+    const fail = (error: FieldError): FieldError | null => {
+      if (stateRef.current.draftRevision !== revision) {
+        return null
+      }
+      dispatch({ type: "setSubmitError", error })
+      return error
+    }
     const localError = validateExpenseEditor(state)
     if (localError) {
-      dispatch({ type: "setServerError", error: localError })
-      return localError
+      return fail(localError)
     }
 
     savingRef.current = true
@@ -436,10 +494,14 @@ export function ExpenseEditorForm({
         throw new Error("ChipIn couldn't save that expense.")
       }
 
+      let savedForUndo = saved
       let receiptNote: string | null = null
       if (state.receipt) {
         try {
-          await uploadReceiptFile(saved.id, state.receipt)
+          const receiptBody = await uploadReceiptFile(saved.id, state.receipt)
+          if (receiptBody && receiptBody.id === saved.id) {
+            savedForUndo = receiptBody
+          }
         } catch (error) {
           receiptNote =
             "Expense saved, but the receipt didn't upload: " +
@@ -448,6 +510,12 @@ export function ExpenseEditorForm({
       } else if (state.removeReceipt && state.expenseId) {
         try {
           await deleteReceipt.mutateAsync({ expenseId: saved.id })
+          const fresh = successData(
+            (await getV1ExpensesByExpenseId(saved.id)).data
+          )
+          if (fresh) {
+            savedForUndo = fresh
+          }
         } catch (error) {
           receiptNote =
             "Expense saved, but the receipt wasn't removed: " +
@@ -467,29 +535,10 @@ export function ExpenseEditorForm({
         expenseId: saved.id,
         kind: editing ? "saved" : "added",
       }
-      const undoPlan = savedExpenseUndo(editing ? previousExpense : null, saved)
-      const undoSaved = async () => {
-        try {
-          if (undoPlan.kind === "restore") {
-            await putV1ExpensesByExpenseId(saved.id, {
-              ...undoPlan.input,
-              expected_updated_at: undoPlan.expectedUpdatedAt,
-            })
-          } else {
-            await deleteV1ExpensesByExpenseId(saved.id)
-          }
-          void queryClient.invalidateQueries()
-          toast.show({ message: "Undone." })
-        } catch (caught) {
-          toast.show({
-            message:
-              caught instanceof ApiError && caught.status === 409
-                ? "Couldn't undo: this expense changed after you saved it."
-                : describeError(caught),
-          })
-        }
-      }
-
+      const undoPlan = savedExpenseUndo(
+        editing ? previousExpense : null,
+        savedForUndo
+      )
       if (mode === "another") {
         dispatch({
           type: "load",
@@ -512,7 +561,7 @@ export function ExpenseEditorForm({
         onClose()
         toast.show({
           actions: [
-            { label: "Undo", onPress: () => void undoSaved() },
+            { label: "Undo", onPress: () => void runUndo(saved.id, undoPlan) },
             {
               label: "View",
               onPress: () => router.push(`/expense/${saved.id}`),
@@ -528,9 +577,7 @@ export function ExpenseEditorForm({
       }
       return null
     } catch (error) {
-      const failure = errorField(error)
-      dispatch({ type: "setServerError", error: failure })
-      return failure
+      return fail(errorField(error))
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -548,13 +595,9 @@ export function ExpenseEditorForm({
     if (!savedNotice) {
       return
     }
-    try {
-      await deleteV1ExpensesByExpenseId(savedNotice.expenseId)
+    const undone = await runUndo(savedNotice.expenseId, { kind: "delete" })
+    if (undone) {
       setSavedNotice(null)
-      void queryClient.invalidateQueries()
-      toast.show({ message: "Undone." })
-    } catch (caught) {
-      toast.show({ message: describeError(caught) })
     }
   }
 
@@ -781,31 +824,38 @@ export function ExpenseEditorForm({
                 splitMethod={state.splitMethod}
               />
               {state.activePanel === "paid" ? (
-                <PaidByPanel
-                  currency={state.currency}
-                  directory={directory}
-                  dispatch={dispatch}
-                  error={errorFor("payer")}
-                  meId={me.id}
-                  state={state}
-                />
+                <View onLayout={remember("paid-panel", "sentence")}>
+                  <PaidByPanel
+                    currency={state.currency}
+                    onErrorLayout={remember("payer-error", "paid-panel")}
+                    directory={directory}
+                    dispatch={dispatch}
+                    error={errorFor("payer")}
+                    meId={me.id}
+                    state={state}
+                  />
+                </View>
               ) : null}
               {state.activePanel === "split" ? (
-                <SplitPanel
-                  currency={state.currency}
-                  defaultSplitGroup={defaultSplitGroup}
-                  directory={directory}
-                  dispatch={dispatch}
-                  error={errorFor("split")}
-                  meId={me.id}
-                  pending={
-                    previewable &&
-                    previewByPerson === null &&
-                    previewError === null
-                  }
-                  preview={previewByPerson}
-                  state={state}
-                />
+                <View onLayout={remember("split-panel", "sentence")}>
+                  <SplitPanel
+                    currency={state.currency}
+                    onErrorLayout={remember("split-error", "split-panel")}
+                    defaultSplitGroup={defaultSplitGroup}
+                    directory={directory}
+                    dispatch={dispatch}
+                    error={errorFor("split")}
+                    previewError={previewError}
+                    meId={me.id}
+                    pending={
+                      previewable &&
+                      previewByPerson === null &&
+                      previewError === null
+                    }
+                    preview={previewByPerson}
+                    state={state}
+                  />
+                </View>
               ) : null}
               {errorFor("payer") && state.activePanel !== "paid"
                 ? fieldErrorText(errorFor("payer") ?? "")

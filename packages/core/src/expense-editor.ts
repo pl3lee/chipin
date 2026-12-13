@@ -104,7 +104,8 @@ export type ExpenseEditorState<R = unknown> = {
   removeReceipt: boolean
   activePanel: EditorPanel | null
   dirty: boolean
-  serverError: FieldError | null
+  submitError: FieldError | null
+  draftRevision: number
 }
 
 export type EditorSeed = {
@@ -170,7 +171,8 @@ export const createEditorState = <R>(
     receiptUrl: null,
     removeReceipt: false,
     repeat: "none",
-    serverError: null,
+    draftRevision: 0,
+    submitError: null,
     splitMethod: "equal",
   }
 }
@@ -265,7 +267,8 @@ export const stateFromExpense = <R>(
     receiptUrl: mode === "edit" ? (expense.receipt_url ?? null) : null,
     removeReceipt: false,
     repeat: isRepeatOption(expense.repeat) ? expense.repeat : "none",
-    serverError: null,
+    draftRevision: 0,
+    submitError: null,
     splitMethod: method,
   }
 }
@@ -370,7 +373,7 @@ export type ExpenseEditorAction<R> =
   | { type: "setExtras"; value: string }
   | { type: "setReceipt"; receipt: R | null }
   | { type: "removeReceipt" }
-  | { type: "setServerError"; error: FieldError | null }
+  | { type: "setSubmitError"; error: FieldError | null }
 
 const markDirty = <R>(state: ExpenseEditorState<R>): ExpenseEditorState<R> => ({
   ...state,
@@ -756,8 +759,8 @@ const reduceExpenseEditor = <R>(
           ? { ...state, receipt: null }
           : { ...state, receiptUrl: null, removeReceipt: true }
       )
-    case "setServerError":
-      return { ...state, serverError: action.error }
+    case "setSubmitError":
+      return { ...state, submitError: action.error }
     default:
       return state
   }
@@ -768,10 +771,14 @@ export const expenseEditorReducer = <R>(
   action: ExpenseEditorAction<R>
 ): ExpenseEditorState<R> => {
   const next = reduceExpenseEditor(state, action)
-  if (action.type === "setPanel" || action.type === "setServerError") {
+  if (action.type === "setPanel" || action.type === "setSubmitError") {
     return next
   }
-  return next.serverError === null ? next : { ...next, serverError: null }
+  const cleared =
+    next.submitError === null ? next : { ...next, submitError: null }
+  return next === state
+    ? cleared
+    : { ...cleared, draftRevision: cleared.draftRevision + 1 }
 }
 export const parseDecimalScaled = (
   value: string,
@@ -1220,7 +1227,43 @@ export const savedExpenseMessage = (
 ): string =>
   `${kind === "added" ? "Added" : "Saved"} ${description.trim() || "expense"} · ${formatMoney(totalMinor, currency)}`
 
-export const SAVED_EXPENSE_TOAST_MS = 5000
+export const UNDO_CONFLICT_MESSAGE =
+  "Couldn't undo: this expense changed after you saved it."
+
+export const editorFieldForMessage = (message: string): EditorField => {
+  const lower = message.toLowerCase()
+  if (lower.includes("payer") || lower.includes("paid")) {
+    return "payer"
+  }
+  if (
+    lower.includes("split") ||
+    lower.includes("percent") ||
+    lower.includes("share") ||
+    lower.includes("adjust") ||
+    lower.includes("item") ||
+    lower.includes("owed") ||
+    lower.includes("assign")
+  ) {
+    return "split"
+  }
+  if (lower.includes("description")) {
+    return "description"
+  }
+  if (lower.includes("categor")) {
+    return "category"
+  }
+  if (lower.includes("date") || lower.includes("repeat")) {
+    return "date"
+  }
+  if (
+    lower.includes("currency") ||
+    lower.includes("amount") ||
+    lower.includes("total")
+  ) {
+    return "amount"
+  }
+  return "general"
+}
 
 export type SavedExpenseNotice = {
   amountMinor: number
@@ -1254,6 +1297,7 @@ export const savedExpenseUndo = (
     return { kind: "delete" }
   }
   const input = buildExpenseInput(stateFromExpense(previous, { mode: "edit" }))
+  input.let_people_claim_items = previous.let_people_claim_items ?? false
   const savedItemIds = new Set((saved.items ?? []).map((item) => item.id))
   if (input.split.items) {
     input.split.items = input.split.items.map((item) =>

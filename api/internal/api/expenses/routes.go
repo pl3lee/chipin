@@ -316,7 +316,7 @@ func (h Handler) updateExpense(ctx context.Context, input *UpdateExpenseInput) (
 	}
 	var expectedUpdatedAt *time.Time
 	if input.Body.ExpectedUpdatedAt != nil {
-		parsed, parseErr := time.Parse(time.RFC3339, *input.Body.ExpectedUpdatedAt)
+		parsed, parseErr := time.Parse(time.RFC3339Nano, *input.Body.ExpectedUpdatedAt)
 		if parseErr != nil {
 			return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "expected_updated_at must be an RFC3339 timestamp")
 		}

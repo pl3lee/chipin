@@ -133,7 +133,7 @@ export function AmountField({
               tone="muted"
               variant="caption"
             />
-            {" in " + rateHint.targetCurrency}
+            {` in ${rateHint.targetCurrency}`}
           </AppText>
         </Pressable>
       ) : null}
