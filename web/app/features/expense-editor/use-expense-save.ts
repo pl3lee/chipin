@@ -103,12 +103,13 @@ export function useExpenseSave({
   const savingRef = useRef(false)
   const mountedRef = useRef(true)
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
       mountedRef.current = false
-    },
-    []
-  )
+    }
+  }, [])
 
   const save = async (mode: SaveMode): Promise<void> => {
     if (savingRef.current) {

@@ -197,12 +197,13 @@ export function ExpenseEditorForm({
     dispatchRaw(action)
   }
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
       mountedRef.current = false
-    },
-    []
-  )
+    }
+  }, [])
 
   const directoryQuery = useEditorDirectory(debouncedQuery)
   const directory = useMemo(() => {
