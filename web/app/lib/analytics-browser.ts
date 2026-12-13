@@ -263,6 +263,17 @@ export const startBrowserTelemetry = (config: Telemetry | null): void => {
   startClient(config)
 }
 
+export const retainClientFor = (config: Telemetry): void => {
+  if (client === null || activeConfig === null) {
+    return
+  }
+  if (configKey(activeConfig) === configKey(config)) {
+    return
+  }
+  stopBrowserTelemetry()
+  activeConfig = config
+}
+
 export const stopBrowserTelemetry = (): void => {
   activeConfig = null
   stopClient()

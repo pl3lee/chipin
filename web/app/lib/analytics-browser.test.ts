@@ -1,6 +1,8 @@
 import type { Telemetry } from "@chipin/core/telemetry"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { setExceptionSink } from "./telemetry-relay"
+
 const instance = vi.hoisted(() => {
   const requestQueue = {
     _clearFlushTimeout: vi.fn(),
@@ -80,6 +82,7 @@ beforeEach(() => {
   instance.sessionRecordingStarted.mockReturnValue(false)
   instance.opt_out_capturing.mockClear()
   instance.opt_in_capturing.mockClear()
+  vi.mocked(setExceptionSink).mockClear()
   instance.register.mockClear()
   instance.sessionRecording.dispose.mockClear()
   instance._requestQueue._queue = [{ data: "pending-a" }]
@@ -262,7 +265,7 @@ describe("startBrowserTelemetry", () => {
     ).toBeNull()
   })
 
-  it("discards a running client when the config becomes logs-only", async () => {
+  it("startBrowserTelemetry discards a running client for a logs-only config", async () => {
     const client = await loadClient()
     client.startBrowserTelemetry(config())
     expect(sdk.init).toHaveBeenCalledTimes(1)
@@ -328,6 +331,41 @@ describe("resetBrowserTelemetry", () => {
     expect(sdk.init).toHaveBeenCalledTimes(1)
     client.captureBrowserError(new Error("dropped"))
     expect(instance.captureException).not.toHaveBeenCalled()
+  })
+})
+
+describe("retainClientFor", () => {
+  it("discards a client started for another config with no flush", async () => {
+    const client = await loadClient()
+    client.startBrowserTelemetry(config())
+    const replayOnly = config({
+      errors: false,
+      events: false,
+      replay_rate: 0.5,
+    })
+    client.retainClientFor(replayOnly)
+    expect(instance.opt_out_capturing).toHaveBeenCalled()
+    expect(instance.shutdown).not.toHaveBeenCalled()
+    expect(instance.reset).not.toHaveBeenCalled()
+    expect(instance._requestQueue._queue).toEqual([])
+    expect(instance._retryQueue._queue).toEqual([])
+    expect(vi.mocked(setExceptionSink).mock.calls.at(-1)).toEqual([null])
+    client.captureBrowserError(new Error("dropped"))
+    expect(instance.captureException).not.toHaveBeenCalled()
+  })
+
+  it("keeps a client whose key matches the replay-only config", async () => {
+    const client = await loadClient()
+    const replayOnly = config({
+      errors: false,
+      events: false,
+      replay_rate: 0.5,
+    })
+    client.setSessionReplayForConfig(replayOnly, true)
+    expect(sdk.init).toHaveBeenCalledTimes(1)
+    client.retainClientFor(replayOnly)
+    expect(instance.opt_out_capturing).not.toHaveBeenCalled()
+    expect(sdk.init).toHaveBeenCalledTimes(1)
   })
 })
 

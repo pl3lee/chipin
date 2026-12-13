@@ -84,6 +84,14 @@ export function AnalyticsBoot({ telemetry }: { telemetry: Telemetry | null }) {
       })
       return
     }
+    if (loadedClient && needsReplay(stableTelemetry)) {
+      void loadClient().then((client) => {
+        if (latest.current === wanted && stableTelemetry !== null) {
+          client.retainClientFor(stableTelemetry)
+        }
+      })
+      return
+    }
     if (
       loadedClient &&
       !needsPosthog(stableTelemetry) &&
