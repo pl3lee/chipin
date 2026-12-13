@@ -44,6 +44,7 @@ export function AmountField({
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Input
+            aria-describedby={error ? "expense-amount-error" : undefined}
             aria-invalid={error ? true : undefined}
             aria-label={`Amount in ${currency}`}
             className={cn(
@@ -66,6 +67,7 @@ export function AmountField({
           ) : null}
         </div>
         <select
+          aria-describedby={error ? "expense-amount-error" : undefined}
           aria-invalid={error ? true : undefined}
           aria-label="Currency"
           className={cn(
@@ -102,7 +104,10 @@ export function AmountField({
         </button>
       ) : null}
       {error ? (
-        <p className="flex items-center gap-1.5 text-destructive text-xs">
+        <p
+          className="flex items-center gap-1.5 text-destructive text-xs"
+          id="expense-amount-error"
+        >
           <CircleAlert className="size-3.5 shrink-0" />
           {error}
         </p>

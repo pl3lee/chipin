@@ -36,6 +36,8 @@ export type SaveMode = "another" | "close"
 export type { SavedExpenseNotice }
 
 export type UseExpenseSaveOptions = {
+  /** A person being created now, read at submit time rather than at render. */
+  addingPerson?: { current: boolean }
   dispatch: Dispatch<ExpenseEditorAction<File>>
   meId: string
   onAddAnother: (notice: SavedExpenseNotice) => void
@@ -84,6 +86,7 @@ export const runExpenseUndo = async (
  * itself through the global toast, and never closes or resets a newer editor.
  */
 export function useExpenseSave({
+  addingPerson,
   dispatch,
   meId,
   onAddAnother,
@@ -112,7 +115,7 @@ export function useExpenseSave({
   }, [])
 
   const save = async (mode: SaveMode): Promise<void> => {
-    if (savingRef.current) {
+    if (savingRef.current || addingPerson?.current === true) {
       return
     }
     const localError = validateExpenseEditor(state)

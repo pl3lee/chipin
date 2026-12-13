@@ -174,6 +174,9 @@ export function ExpenseEditorForm({
   const amountRef = useRef<ComponentRef<typeof TextInput> | null>(null)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
+  const addingPersonRef = useRef(false)
+  const stateRef = useRef(state)
+  stateRef.current = state
   const mountedRef = useRef(true)
   const [footerHeight, setFooterHeight] = useState(0)
   const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
@@ -347,6 +350,13 @@ export function ExpenseEditorForm({
   const errorFor = (field: FieldError["field"]) =>
     saveError?.field === field ? saveError.message : null
 
+  // The preview's refusal is guidance until submitting shows the same sentence
+  // at its own control; saying it twice on one screen is a duplicate.
+  const shownPreviewError =
+    previewError !== null && previewError === saveError?.message
+      ? null
+      : previewError
+
   const revealedRef = useRef<FieldError | null>(null)
 
   // The error's owner is opened first when it is collapsed, so the measured
@@ -439,6 +449,7 @@ export function ExpenseEditorForm({
   })
 
   const addPerson = async (name: string) => {
+    addingPersonRef.current = true
     try {
       const response = await createFriend.mutateAsync({ data: { name } })
       const created = successData(response.data)
@@ -450,12 +461,14 @@ export function ExpenseEditorForm({
       setExtraPeople((current) => [...current, person])
       dispatch({
         type: "setPeople",
-        personIds: [...state.peopleIds, person.id],
+        personIds: [...stateRef.current.peopleIds, person.id],
       })
       setWithQuery("")
       void queryClient.invalidateQueries()
     } catch (error) {
       Alert.alert("Could not add that person", describeError(error))
+    } finally {
+      addingPersonRef.current = false
     }
   }
 
@@ -503,7 +516,7 @@ export function ExpenseEditorForm({
   }
 
   const save = async (mode: "close" | "another"): Promise<void> => {
-    if (savingRef.current) {
+    if (savingRef.current || addingPersonRef.current) {
       return
     }
     const localError = validateExpenseEditor(state)
@@ -888,7 +901,7 @@ export function ExpenseEditorForm({
                     directory={directory}
                     dispatch={dispatch}
                     error={errorFor("split")}
-                    previewError={previewError}
+                    previewError={shownPreviewError}
                     meId={me.id}
                     pending={
                       previewable &&
@@ -1017,13 +1030,14 @@ export function ExpenseEditorForm({
           >
             {state.mode === "create" ? (
               <Button
-                disabled={saving}
+                disabled={saving || createFriend.isPending}
                 label="Save & new"
                 onPress={() => void save("another")}
                 variant="ghost"
               />
             ) : null}
             <Button
+              disabled={createFriend.isPending}
               label="Save"
               loading={saving}
               onPress={() => void save("close")}

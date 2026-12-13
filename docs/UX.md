@@ -311,6 +311,10 @@ common case and nothing else until asked.
 1. **With**: chip input. Choosing a group shows one chip for the group ("Maple Street · 2
    people"), not a chip per member; individual people appear as chips only for direct
    expenses. Prefilled from context; the dialog title is just "Add expense" (no subtitle).
+   Adding someone creates the friend first: while that request runs the two save actions are
+   unavailable, Save shows no progress of its own, Cancel stays available, and the person joins
+   the list in hand, so the expense that follows includes them. A membership refusal lands on
+   the With input itself, never on a chip's remove button.
 2. **Description** with the guessed category icon at its left (clickable to change). No
    "guessing …" helper line.
 3. **Amount** with a compact currency select. Arithmetic still works; the evaluated result appears
@@ -354,12 +358,14 @@ common case and nothing else until asked.
 8. **Errors.** A server error clears as soon as the draft changes. Each error shows at its
    field — a red border on the field and the message under it with an error icon — and a
    general error with no field shows at the top of the form, not the bottom. The control the
-   error is about is marked invalid for assistive tech, and the message is announced once,
-   without moving focus. Submitting with an error opens that error's panel or section, scrolls
-   to it and focuses it; the category and the repeat choice mark and hold their own errors,
-   never the description or the date. A repeating expense refuses a line nobody claimed at its
-   repeat choice under More; a direct expense refuses the same line at the split. A total
-   mismatch names its cause and size: "Amounts add up to $65.00, $5.00 over" or "$5.00 short".
+   error is about is marked invalid for assistive tech and points at its own message there, and
+   the failure is announced once while the field it belongs to takes focus. Submitting with an
+   error opens that error's panel or section, scrolls to it and focuses its field — the With
+   search input rather than a chip's remove button, the date input rather than Today; the
+   category and the repeat choice mark and hold their own errors, never the description or the
+   date. A repeating expense refuses a line nobody claimed at its repeat choice under More; a
+   direct expense refuses the same line at the split. A total mismatch names its cause and size:
+   "Amounts add up to $65.00, $5.00 over" or "$5.00 short".
 
 ### Settle up (dialog)
 

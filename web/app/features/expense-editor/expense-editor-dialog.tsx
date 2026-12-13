@@ -122,15 +122,24 @@ const PANEL_IDS: Partial<Record<EditorErrorAnchor, string>> = {
 const controlSelector =
   'input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), textarea:not([disabled]), select:not([disabled])'
 
+// The control an error belongs to, where the region holds other controls that
+// would take focus first: With holds Remove group, Date holds Today.
+const FOCUS_IDS: Partial<Record<EditorErrorAnchor, string>> = {
+  date: "expense-date-input",
+  description: "expense-description-input",
+  with: "expense-with-input",
+}
+
 // A panel with no input to focus leaves its error region focusable through the
 // tabIndex the region carries.
 const focusErrorTarget = (anchor: EditorErrorAnchor) => {
   const region = document.getElementById(ERROR_REGION_IDS[anchor])
   region?.scrollIntoView({ block: "start" })
+  const focusId = FOCUS_IDS[anchor]
   const panelId = PANEL_IDS[anchor]
   const target =
-    anchor === "description"
-      ? (document.getElementById("expense-description-input") ?? region)
+    focusId !== undefined
+      ? (document.getElementById(focusId) ?? region)
       : panelId === undefined
         ? (region?.querySelector<HTMLElement>(
             `${controlSelector}, button:not([disabled]), a[href]`
@@ -449,11 +458,19 @@ function ExpenseEditorForm({
     })
   }
 
+  const addingPersonRef = useRef(false)
+  const stateRef = useRef(state)
+  stateRef.current = state
+
   const addPerson = (name: string) => {
+    addingPersonRef.current = true
     createFriend.mutate(
       { data: { name } },
       {
         onError: (error) => toast.error(errorMessage(error)),
+        onSettled: () => {
+          addingPersonRef.current = false
+        },
         onSuccess: (response) => {
           const created = successData(response.data)
           if (!created) {
@@ -464,7 +481,7 @@ function ExpenseEditorForm({
           setExtraPeople((current) => [...current, person])
           dispatch({
             type: "setPeople",
-            personIds: [...state.peopleIds, person.id],
+            personIds: [...stateRef.current.peopleIds, person.id],
           })
           setWithQuery("")
           void queryClient.invalidateQueries()
@@ -510,6 +527,7 @@ function ExpenseEditorForm({
   }
 
   const { save, saveError, saving } = useExpenseSave({
+    addingPerson: addingPersonRef,
     dispatch: dispatchRaw,
     meId: me.id,
     onAddAnother: (notice) => {
@@ -588,6 +606,13 @@ function ExpenseEditorForm({
 
   const errorFor = (field: FieldError["field"]) =>
     saveError?.field === field ? saveError.message : null
+
+  // The preview's refusal is guidance until submitting shows the same sentence
+  // at its own control; saying it twice on one screen is a duplicate.
+  const shownPreviewError =
+    previewError !== null && previewError === saveError?.message
+      ? null
+      : previewError
 
   const itemizedTotal = itemTotalMinor(state)
   const savedNoticeText = savedNotice
@@ -699,7 +724,9 @@ function ExpenseEditorForm({
             <div id="expense-category">
               <CategoryPicker
                 categories={categories}
-                categoriesInvalid={errorFor("category") !== null}
+                errorId={
+                  errorFor("category") ? "expense-category-error" : undefined
+                }
                 onChange={(categoryId) =>
                   dispatch({ type: "setCategory", categoryId })
                 }
@@ -708,6 +735,11 @@ function ExpenseEditorForm({
               />
             </div>
             <Input
+              aria-describedby={
+                errorFor("description")
+                  ? "expense-description-error"
+                  : undefined
+              }
               aria-invalid={errorFor("description") ? true : undefined}
               aria-label="Description"
               id="expense-description-input"
@@ -724,13 +756,19 @@ function ExpenseEditorForm({
             />
           </div>
           {errorFor("category") ? (
-            <p className="flex items-center gap-1.5 text-destructive text-xs">
+            <p
+              className="flex items-center gap-1.5 text-destructive text-xs"
+              id="expense-category-error"
+            >
               <CircleAlert className="size-3.5 shrink-0" />
               {errorFor("category")}
             </p>
           ) : null}
           {errorFor("description") ? (
-            <p className="flex items-center gap-1.5 text-destructive text-xs">
+            <p
+              className="flex items-center gap-1.5 text-destructive text-xs"
+              id="expense-description-error"
+            >
               <CircleAlert className="size-3.5 shrink-0" />
               {errorFor("description")}
             </p>
@@ -779,7 +817,7 @@ function ExpenseEditorForm({
               directory={directory}
               dispatch={dispatch}
               error={errorFor("split")}
-              previewError={previewError}
+              previewError={shownPreviewError}
               meId={me.id}
               pending={
                 previewable && previewByPerson === null && previewError === null
@@ -822,9 +860,13 @@ function ExpenseEditorForm({
             Yesterday
           </Button>
           <input
+            aria-describedby={
+              errorFor("date") ? "expense-date-error" : undefined
+            }
             aria-invalid={errorFor("date") ? true : undefined}
             aria-label="Date"
             className="h-7 rounded-sm border border-input bg-card px-2 text-xs"
+            id="expense-date-input"
             onChange={(event) =>
               dispatch({ type: "setDate", value: event.target.value })
             }
@@ -848,7 +890,10 @@ function ExpenseEditorForm({
             />
           </Button>
           {errorFor("date") ? (
-            <p className="flex w-full items-center gap-1.5 text-destructive text-xs">
+            <p
+              className="flex w-full items-center gap-1.5 text-destructive text-xs"
+              id="expense-date-error"
+            >
               <CircleAlert className="size-3.5 shrink-0" />
               {errorFor("date")}
             </p>
@@ -870,6 +915,9 @@ function ExpenseEditorForm({
               <label className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">Repeats</span>
                 <select
+                  aria-describedby={
+                    errorFor("repeat") ? "expense-repeat-error" : undefined
+                  }
                   aria-invalid={errorFor("repeat") ? true : undefined}
                   className={cn(
                     "h-9 rounded-md border border-input bg-card px-2 text-sm",
@@ -891,7 +939,10 @@ function ExpenseEditorForm({
                 </select>
               </label>
               {errorFor("repeat") ? (
-                <p className="flex items-center gap-1.5 text-destructive text-xs">
+                <p
+                  className="flex items-center gap-1.5 text-destructive text-xs"
+                  id="expense-repeat-error"
+                >
                   <CircleAlert className="size-3.5 shrink-0" />
                   {errorFor("repeat")}
                 </p>
@@ -910,6 +961,7 @@ function ExpenseEditorForm({
       </div>
 
       <EditorFooter
+        addPersonPending={createFriend.isPending}
         editing={state.expenseId !== null}
         onSave={(mode) => void save(mode)}
         saving={saving}

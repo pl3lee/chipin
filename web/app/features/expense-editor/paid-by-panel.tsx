@@ -101,6 +101,7 @@ export function PaidByPanel({
                   {personId === meId ? "You" : (person?.name ?? "Unknown")}
                 </span>
                 <Input
+                  aria-describedby={error ? "expense-payer-error" : undefined}
                   aria-invalid={error ? true : undefined}
                   aria-label={`${person?.name ?? "Person"} paid`}
                   className={cn(

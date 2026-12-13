@@ -1055,23 +1055,21 @@ describe("unclaimedLinesError", () => {
   })
 
   it("refuses an unclaimed line in a direct expense at the split", () => {
-    const state = stateWithOpenLine({ groupId: null })
-
-    expect(unclaimedLinesError(state)).toEqual({
-      field: "split",
-      message: 'item "Pasta" has no people',
-    })
-    expect(validateExpenseEditor(state)?.field).toBe("split")
+    expect(validateExpenseEditor(stateWithOpenLine({ groupId: null }))).toEqual(
+      {
+        field: "split",
+        message: 'item "Pasta" has no people',
+      }
+    )
   })
 
   it("blocks a repeating expense with unclaimed lines at the repeat choice", () => {
-    const state = stateWithOpenLine({ repeat: "monthly" })
-
-    expect(unclaimedLinesError(state)).toEqual({
+    expect(
+      validateExpenseEditor(stateWithOpenLine({ repeat: "monthly" }))
+    ).toEqual({
       field: "repeat",
       message: "a repeating expense cannot have unclaimed lines",
     })
-    expect(validateExpenseEditor(state)?.field).toBe("repeat")
   })
 
   it("accepts a line once somebody is on it", () => {
