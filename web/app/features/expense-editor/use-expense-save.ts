@@ -4,6 +4,7 @@ import {
   type ExpenseEditorState,
   type FieldError,
   nextExpenseState,
+  receiptVersionForUndo,
   type SavedExpenseNotice,
   type SavedExpenseUndo,
   savedExpenseMessage,
@@ -13,7 +14,6 @@ import {
 } from "@chipin/core/expense-editor"
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
 import type { Expense } from "@chipin/core/generated/model"
-import { TOAST_MS } from "@chipin/core/toast"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { type Dispatch, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
@@ -31,6 +31,7 @@ import {
 import { successData } from "~/lib/api-response"
 import { ApiError } from "~/lib/orval-fetch"
 import { errorField } from "./editor-errors"
+import { showExpenseSaveToast } from "./expense-save-toast"
 
 export type SaveMode = "another" | "close"
 
@@ -50,6 +51,14 @@ export type UseExpenseSaveResult = {
   save: (mode: SaveMode) => Promise<FieldError | null>
   saveError: FieldError | null
   saving: boolean
+}
+
+const readBack = async (expenseId: string): Promise<Expense | null> => {
+  try {
+    return successData((await getV1ExpensesByExpenseId(expenseId)).data)
+  } catch {
+    return null
+  }
 }
 
 export const runExpenseUndo = async (
@@ -140,28 +149,27 @@ export function useExpenseSave({
             data: { file: state.receipt },
             expenseId: saved.id,
           })
-          const receiptExpense = successData(receiptResponse.data)
-          if (receiptExpense) {
-            savedForUndo = receiptExpense
-          }
+          savedForUndo = receiptVersionForUndo(
+            saved,
+            successData(receiptResponse.data)
+          )
         } catch (error) {
           toast.error(
             `Expense saved, but the receipt didn't upload: ${errorMessage(error)}`
           )
         }
       } else if (state.removeReceipt && state.expenseId) {
+        let removed = true
         try {
           await deleteReceipt.mutateAsync({ expenseId: saved.id })
-          const fresh = successData(
-            (await getV1ExpensesByExpenseId(saved.id)).data
-          )
-          if (fresh) {
-            savedForUndo = fresh
-          }
         } catch (error) {
+          removed = false
           toast.error(
             `Expense saved, but the receipt wasn't removed: ${errorMessage(error)}`
           )
+        }
+        if (removed) {
+          savedForUndo = receiptVersionForUndo(saved, await readBack(saved.id))
         }
       }
 
@@ -203,13 +211,10 @@ export function useExpenseSave({
           kind: editing ? "edit" : "new",
         })
         onClose()
-        toast.success(message, {
-          action: {
-            label: "Undo",
-            onClick: () => void runExpenseUndo(queryClient, saved.id, undoPlan),
-          },
-          cancel: { label: "View", onClick: view },
-          duration: TOAST_MS,
+        showExpenseSaveToast({
+          message,
+          onUndo: () => void runExpenseUndo(queryClient, saved.id, undoPlan),
+          onView: view,
         })
       }
       return null

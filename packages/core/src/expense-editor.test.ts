@@ -16,6 +16,7 @@ import {
   offsetDateISO,
   payerNames,
   payerRemainingMinor,
+  receiptVersionForUndo,
   remainingToAssign,
   savedExpenseMessage,
   savedExpenseUndo,
@@ -959,6 +960,101 @@ describe("savedExpenseUndo", () => {
       },
       total_minor: 3000,
     })
+  })
+})
+
+describe("receiptVersionForUndo", () => {
+  const saved = expense({
+    receipt_url: null,
+    updated_at: "2026-11-20T12:00:00Z",
+  })
+  const withReceipt = expense({
+    receipt_url: "https://cdn.chipin.test/r-1.jpg",
+    updated_at: "2026-11-20T12:00:05Z",
+  })
+
+  it("keeps the saved version when the read-back expense is missing or another expense", () => {
+    expect(receiptVersionForUndo(saved, null)).toBe(saved)
+    expect(receiptVersionForUndo(saved, expense({ id: "e-other" }))).toBe(saved)
+  })
+
+  it("adopts the upload response and the refreshed version when the edit still matches", () => {
+    for (const readBack of [withReceipt, { ...withReceipt }]) {
+      const undo = savedExpenseUndo(
+        expense({ description: "Old lunch" }),
+        receiptVersionForUndo(saved, readBack)
+      )
+      expect(undo).toMatchObject({
+        expectedUpdatedAt: "2026-11-20T12:00:05Z",
+      })
+    }
+  })
+
+  it("keeps the saved version when the read-back expense carries a later edit", () => {
+    const total = 9000
+    const edited = expense({
+      my_effect_minor: total / 2,
+      receipt_url: "https://cdn.chipin.test/r-1.jpg",
+      shares: [
+        { owed_minor: total / 2, person: me, value: "" },
+        { owed_minor: total / 2, person: sam, value: "" },
+      ],
+      total_minor: total,
+      updated_at: "2026-11-20T12:00:05Z",
+    })
+
+    const undo = savedExpenseUndo(saved, receiptVersionForUndo(saved, edited))
+
+    expect(undo).toMatchObject({ expectedUpdatedAt: "2026-11-20T12:00:00Z" })
+  })
+
+  it("keeps the saved version when a payer, a claim or an item id changed", () => {
+    const itemized = expense({
+      extras_minor: 0,
+      items: [
+        { amount_minor: 2400, id: "i-1", name: "Pasta", person_ids: [me.id] },
+      ],
+      let_people_claim_items: true,
+      shares: [],
+      split_method: "itemized",
+      total_minor: 2400,
+      updated_at: "2026-11-20T12:00:00Z",
+    })
+    const readBack = (overrides: Partial<Expense>) =>
+      receiptVersionForUndo(
+        itemized,
+        expense({
+          ...itemized,
+          receipt_url: "https://cdn.chipin.test/r-1.jpg",
+          updated_at: "2026-11-20T12:00:05Z",
+          ...overrides,
+        })
+      )
+
+    expect(
+      readBack({
+        items: [
+          {
+            amount_minor: 2400,
+            id: "i-1",
+            name: "Pasta",
+            person_ids: [sam.id],
+          },
+        ],
+      })
+    ).toBe(itemized)
+    expect(
+      readBack({
+        items: [
+          { amount_minor: 2400, id: "i-9", name: "Pasta", person_ids: [me.id] },
+        ],
+      })
+    ).toBe(itemized)
+    expect(readBack({ payers: [{ paid_minor: 2400, person: sam }] })).toBe(
+      itemized
+    )
+    expect(readBack({ let_people_claim_items: false })).toBe(itemized)
+    expect(readBack({})).not.toBe(itemized)
   })
 })
 

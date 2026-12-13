@@ -88,18 +88,6 @@ export function SplitPanel({
         value={state.splitMethod}
       />
 
-      {error ? (
-        <View
-          onLayout={onErrorLayout}
-          style={{ alignItems: "center", flexDirection: "row", gap: 6 }}
-        >
-          <Ionicons color={colors.owe} name="alert-circle" size={14} />
-          <AppText tone="owe" variant="caption">
-            {error}
-          </AppText>
-        </View>
-      ) : null}
-
       {settingsGroup ? (
         <AppText tone="muted" variant="caption">
           Default split from {settingsGroup.name} settings.
@@ -419,6 +407,18 @@ export function SplitPanel({
               Unclaimed lines count toward the payer until someone claims them.
             </AppText>
           ) : null}
+        </View>
+      ) : null}
+
+      {error ? (
+        <View
+          onLayout={onErrorLayout}
+          style={{ alignItems: "center", flexDirection: "row", gap: 6 }}
+        >
+          <Ionicons color={colors.owe} name="alert-circle" size={14} />
+          <AppText tone="owe" variant="caption">
+            {error}
+          </AppText>
         </View>
       ) : null}
 

@@ -14,6 +14,7 @@ import {
   nextExpenseState,
   REPEAT_LABELS,
   REPEAT_OPTIONS,
+  receiptVersionForUndo,
   type SavedExpenseNotice,
   type SavedExpenseUndo,
   savedExpenseMessage,
@@ -92,6 +93,14 @@ import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024
+
+const readBack = async (expenseId: string): Promise<Expense | null> => {
+  try {
+    return successData((await getV1ExpensesByExpenseId(expenseId)).data)
+  } catch {
+    return null
+  }
+}
 
 export const EDITOR_HEADER_FRAME = {
   paddingHorizontal: 20,
@@ -498,28 +507,27 @@ export function ExpenseEditorForm({
       let receiptNote: string | null = null
       if (state.receipt) {
         try {
-          const receiptBody = await uploadReceiptFile(saved.id, state.receipt)
-          if (receiptBody && receiptBody.id === saved.id) {
-            savedForUndo = receiptBody
-          }
+          savedForUndo = receiptVersionForUndo(
+            saved,
+            await uploadReceiptFile(saved.id, state.receipt)
+          )
         } catch (error) {
           receiptNote =
             "Expense saved, but the receipt didn't upload: " +
             describeError(error)
         }
       } else if (state.removeReceipt && state.expenseId) {
+        let removed = true
         try {
           await deleteReceipt.mutateAsync({ expenseId: saved.id })
-          const fresh = successData(
-            (await getV1ExpensesByExpenseId(saved.id)).data
-          )
-          if (fresh) {
-            savedForUndo = fresh
-          }
         } catch (error) {
+          removed = false
           receiptNote =
             "Expense saved, but the receipt wasn't removed: " +
             describeError(error)
+        }
+        if (removed) {
+          savedForUndo = receiptVersionForUndo(saved, await readBack(saved.id))
         }
       }
 
@@ -561,7 +569,11 @@ export function ExpenseEditorForm({
         onClose()
         toast.show({
           actions: [
-            { label: "Undo", onPress: () => void runUndo(saved.id, undoPlan) },
+            {
+              icon: "arrow-undo",
+              label: "Undo",
+              onPress: () => void runUndo(saved.id, undoPlan),
+            },
             {
               label: "View",
               onPress: () => router.push(`/expense/${saved.id}`),

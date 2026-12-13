@@ -1289,6 +1289,46 @@ export type SavedExpenseUndo =
   | { kind: "delete" }
   | { expectedUpdatedAt: string; input: Input; kind: "restore" }
 
+const sortedValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(sortedValue)
+  }
+  if (value === null || typeof value !== "object") {
+    return value
+  }
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, entry]) => [key, sortedValue(entry)])
+  )
+}
+
+/** The PUT payload an edit of this expense sends, claims flag included. */
+export const editableExpenseInput = (expense: Expense): Input => {
+  const input = buildExpenseInput(stateFromExpense(expense, { mode: "edit" }))
+  input.let_people_claim_items = expense.let_people_claim_items ?? false
+  return input
+}
+
+/**
+ * The version read back after a receipt change stands in for the saved one in
+ * Undo only while it still carries the edit just written; a concurrent edit
+ * leaves the saved version in place, so the locked-row check refuses Undo
+ * instead of reverting someone else's change.
+ */
+export const receiptVersionForUndo = (
+  saved: Expense,
+  readBack: Expense | null
+): Expense => {
+  if (readBack === null || readBack.id !== saved.id) {
+    return saved
+  }
+  const unchanged =
+    JSON.stringify(sortedValue(editableExpenseInput(saved))) ===
+    JSON.stringify(sortedValue(editableExpenseInput(readBack)))
+  return unchanged ? readBack : saved
+}
+
 export const savedExpenseUndo = (
   previous: Expense | null,
   saved: Expense
@@ -1296,8 +1336,7 @@ export const savedExpenseUndo = (
   if (previous === null || previous.id !== saved.id) {
     return { kind: "delete" }
   }
-  const input = buildExpenseInput(stateFromExpense(previous, { mode: "edit" }))
-  input.let_people_claim_items = previous.let_people_claim_items ?? false
+  const input = editableExpenseInput(previous)
   const savedItemIds = new Set((saved.items ?? []).map((item) => item.id))
   if (input.split.items) {
     input.split.items = input.split.items.map((item) =>

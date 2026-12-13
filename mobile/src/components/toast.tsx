@@ -1,5 +1,6 @@
 import { TOAST_MS } from "@chipin/core/toast"
-import type { ReactNode } from "react"
+import { Ionicons } from "@expo/vector-icons"
+import type { ComponentProps, ReactNode } from "react"
 import {
   createContext,
   useCallback,
@@ -17,6 +18,7 @@ import { useTheme } from "@/theme/use-theme"
 import { AppText } from "./text"
 
 export type ToastAction = {
+  icon?: ComponentProps<typeof Ionicons>["name"]
   label: string
   onPress: () => void
 }
@@ -138,9 +140,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     paddingHorizontal: 8,
                   })}
                 >
-                  <AppText tone="inverse" variant="heading">
-                    {action.label}
-                  </AppText>
+                  <View
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: 6,
+                    }}
+                  >
+                    {action.icon ? (
+                      <Ionicons
+                        color={colors.inverse}
+                        name={action.icon}
+                        size={18}
+                      />
+                    ) : null}
+                    <AppText tone="inverse" variant="heading">
+                      {action.label}
+                    </AppText>
+                  </View>
                 </Pressable>
               ))}
             </View>

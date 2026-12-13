@@ -183,17 +183,6 @@ export function SplitPanel({
         ))}
       </div>
 
-      {error ? (
-        <p
-          className="flex items-center gap-1.5 text-destructive text-xs"
-          id="expense-split-error"
-          tabIndex={-1}
-        >
-          <CircleAlert className="size-3.5 shrink-0" />
-          {error}
-        </p>
-      ) : null}
-
       {settingsGroup ? (
         <p className="text-muted-foreground text-xs">
           Default split from group settings ·{" "}
@@ -422,6 +411,17 @@ export function SplitPanel({
             </p>
           ) : null}
         </div>
+      ) : null}
+
+      {error ? (
+        <p
+          className="flex items-center gap-1.5 text-destructive text-xs"
+          id="expense-split-error"
+          tabIndex={-1}
+        >
+          <CircleAlert className="size-3.5 shrink-0" />
+          {error}
+        </p>
       ) : null}
 
       <div className="flex items-center justify-between gap-2 border-border border-t pt-2 text-xs">
