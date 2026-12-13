@@ -7,6 +7,7 @@ import {
   editorTotalMinor,
   expenseEditorReducer,
   groupDefaultSplit,
+  groupSuggestions,
   hasUnclaimedLines,
   initialState,
   itemTotalMinor,
@@ -1194,6 +1195,28 @@ describe("payerNames", () => {
     }
 
     expect(payerNames(state, me.id, nameFor)).toEqual(["you", "Sam"])
+  })
+})
+
+describe("groupSuggestions", () => {
+  const groups = [
+    { archivedAt: null, id: "active-a" },
+    { archivedAt: "2026-12-01T00:00:00Z", id: "archived" },
+    { archivedAt: "2026-12-02T00:00:00Z", id: "other-archived" },
+    { archivedAt: null, id: "active-b" },
+  ]
+
+  it("suggests active groups other than the selected one", () => {
+    expect(
+      groupSuggestions(groups, "archived").map((group) => group.id)
+    ).toEqual(["active-a", "active-b"])
+    expect(
+      groupSuggestions(groups, "active-a").map((group) => group.id)
+    ).toEqual(["active-b"])
+    expect(groupSuggestions(groups, null).map((group) => group.id)).toEqual([
+      "active-a",
+      "active-b",
+    ])
   })
 })
 

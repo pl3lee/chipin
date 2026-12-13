@@ -126,7 +126,7 @@ export function ProfileTab({ me }: ProfileTabProps) {
               value={me.email ?? "No email on this account"}
             />
             <FieldDescription>
-              Verified through Google sign-in. It cannot be changed here.
+              Verified when you signed in. It cannot be changed here.
             </FieldDescription>
           </Field>
 

@@ -227,7 +227,9 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 - The page body is the expense list. A single search field sits above it, aligned right and
   compact; no category filter here.
 - **Balances & totals** (`/app/groups/:id/balances`): everyone's balance, the debts list with a
-  one-line note about simplified debts, and the spending charts. **Settings**
+  one-line note about simplified debts, and the spending charts (my share is never an invented
+  amount; when some currencies had no rate, one muted line under my share names them: "Leaves
+  out amounts in XYZ: no exchange rate."). **Settings**
   (`/app/groups/:id/settings`): as before. No tab bar on the group page.
 - Expense rows (shared with every list): category icon; description; muted second line "You
   paid $36.75" (plus "· Maple Street" outside a group page); on the right my effect as one
@@ -302,7 +304,7 @@ common case and nothing else until asked.
    inside the field's right edge only when the text is an expression. Under it is the **rate hint**:
    "≈ CA$108.40 at today's rate", muted, the amount in mono. Its target currency is the group's
    default currency for a group expense and my default currency otherwise; for a group whose
-   currency the editor does not have (an archived group), no hint shows. It shows only when the
+   currency the editor does not have, no hint shows. It shows only when the
    expense currency differs from the target, the amount evaluates to more than zero, the expense is
    not itemized, and today's rate is known; while the rates load or when they fail, nothing shows
    and nothing blocks saving. The rate is the target's quote in `GET /v1/fx/rates?base=<expense
@@ -351,7 +353,9 @@ account, so nothing changed." and one that is spent answers "That took too long,
 Try again." A rejected Apple credential in the app's own sheet answers "Apple did not accept that
 sign-in. Try again." and leaves the session alone. The App Review person has no section at all.
 
-On mobile, the Profile group holds a **Sign-in methods** row ("Google and Apple") that opens a
+On mobile, the Profile group holds a **Sign-in methods** row ("Google and Apple"; absent for the
+App Review person, whose pushed screen, if reached, says only "Sign-in methods are not available
+for this account.") that opens a
 pushed screen with the same list, a destructive-style confirmation alert before a disconnect, and
 Apple's own sheet on iOS. Settings ends with an **About** group above Sign out: Privacy policy,
 Terms of use, Support (the support row shows the address, all three open the official site's page

@@ -562,8 +562,10 @@ FROM users
 WHERE id = ANY(sqlc.arg(user_ids)::uuid[])
 ORDER BY id;
 
--- name: CreateExpenseFriendship :exec
--- Friendships store the lower uuid first; the pair is unordered.
+-- name: CreateExpenseFriendships :exec
 INSERT INTO friendships (user_low_id, user_high_id)
-VALUES (LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid))
+SELECT LEAST(a, b), GREATEST(a, b)
+FROM unnest(sqlc.arg(person_ids)::uuid[]) a
+CROSS JOIN unnest(sqlc.arg(person_ids)::uuid[]) b
+WHERE a < b
 ON CONFLICT DO NOTHING;

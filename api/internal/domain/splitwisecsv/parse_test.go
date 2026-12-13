@@ -176,7 +176,7 @@ func TestParseErrors(t *testing.T) {
 			name:    "header with empty person column",
 			input:   "Date,Description,Category,Cost,Currency,Alice,,Bob\n",
 			wantErr: ErrInvalidHeader,
-			wantMsg: "line 1: person column name is empty",
+			wantMsg: "line 1: person column 2 is empty",
 		},
 		{
 			name:    "header with repeated person column",

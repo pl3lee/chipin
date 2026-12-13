@@ -413,7 +413,7 @@ func (s *ExpenseServiceImpl) AddComment(ctx context.Context, input AddCommentInp
 	if err != nil {
 		return domainexpense.Comment{}, fmt.Errorf("new comment id: %w", err)
 	}
-	record, err := newCommentActivity(input.Actor, input.ViaAgent, expense, activityRecipients(expense.InvolvedPersonIDs(), members), body, now)
+	record, err := newCommentActivity(input.Actor, input.ViaAgent, expense, activityRecipients(expense.InvolvedPersonIDs(), members), commentID, body, now)
 	if err != nil {
 		return domainexpense.Comment{}, err
 	}
@@ -644,10 +644,8 @@ func (s *ExpenseServiceImpl) ConfirmItemClaims(ctx context.Context, input GetExp
 }
 
 func checkGroupMembers(members []uuid.UUID, people []domainuser.User) error {
-	for _, person := range people {
-		if !slices.Contains(members, person.ID) {
-			return &domainexpense.PersonNotInGroupError{PersonName: person.Name}
-		}
+	if person, found := domainexpense.FirstNonMember(members, people); found {
+		return &domainexpense.PersonNotInGroupError{PersonName: person.Name}
 	}
 
 	return nil
@@ -950,8 +948,14 @@ func newActivity(actor domainuser.User, viaAgent bool, kind domainactivity.Kind,
 	}, nil
 }
 
-func newCommentActivity(actor domainuser.User, viaAgent bool, expense domainexpense.Expense, recipients []uuid.UUID, body string, now time.Time) (domainactivity.NewActivity, error) {
-	return newActivity(actor, viaAgent, domainactivity.KindCommentAdded, expense, recipients, nil, body, now)
+func newCommentActivity(actor domainuser.User, viaAgent bool, expense domainexpense.Expense, recipients []uuid.UUID, commentID uuid.UUID, body string, now time.Time) (domainactivity.NewActivity, error) {
+	record, err := newActivity(actor, viaAgent, domainactivity.KindCommentAdded, expense, recipients, nil, body, now)
+	if err != nil {
+		return domainactivity.NewActivity{}, err
+	}
+	record.Payload.CommentID = &commentID
+
+	return record, nil
 }
 
 func activityRecipients(groups ...[]uuid.UUID) []uuid.UUID {

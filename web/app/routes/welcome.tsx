@@ -15,6 +15,7 @@ import { Field, FieldDescription, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import {
   appReturnTo,
+  profileErrorMessage,
   welcomeDestination,
   welcomeIntent,
   welcomeNameError,
@@ -22,6 +23,7 @@ import {
 } from "~/features/onboarding/welcome"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { completeOnboarding } from "~/lib/api.server"
+import { isErrorModel } from "~/lib/api-response"
 import { getOptionalUser, welcomeSkippedFor } from "~/lib/auth.server"
 import type { CurrentPerson } from "~/lib/current-person"
 import { writeCurrentPerson } from "~/lib/current-person.server"
@@ -37,22 +39,10 @@ type WelcomeActionData =
   | { ok: true; step: "start" }
   | { ok: false; error: string }
 
-const profileErrorMessage = (detail: string | undefined): string => {
-  if (detail === "default_currency must be three uppercase letters") {
-    return "Choose a currency from the list."
-  }
-
-  if (detail === "name must be between 1 and 80 characters") {
-    return "Enter a name between 1 and 80 characters."
-  }
-
-  return "Your details were not saved. Try again."
-}
-
-const readDetail = async (response: Response): Promise<string | undefined> => {
+const readKey = async (response: Response): Promise<string | undefined> => {
   try {
-    const body = (await response.json()) as { detail?: unknown }
-    return typeof body.detail === "string" ? body.detail : undefined
+    const body: unknown = await response.json()
+    return isErrorModel(body) ? body.key : undefined
   } catch {
     return undefined
   }
@@ -144,7 +134,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
       return data<WelcomeActionData>(
         {
-          error: profileErrorMessage(await readDetail(result.response)),
+          error: profileErrorMessage(await readKey(result.response)),
           ok: false,
         },
         { headers, status: result.response.status === 422 ? 422 : 500 }

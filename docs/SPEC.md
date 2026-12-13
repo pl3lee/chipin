@@ -50,6 +50,8 @@ This file is the contract between the API, the web app and the MCP server. The s
 - A member can be removed from a group (or leave) only when their net balance in that group is
   zero in every currency. A friend can be removed only when the direct and group balances with
   them are zero; removing a friend removes only the explicit friendship, not shared groups.
+  Any later write that puts both on one live expense or payment (a new one, an edit, a claimed
+  line or a restore) makes them friends again.
 - A group can be deleted only by a current member when every member's balance is zero.
 
 ## Deleted persons
@@ -84,7 +86,9 @@ balance with them as described above, and an expense they are already on can sti
 survivors as long as they are not added to a different one. A recurring schedule whose template names
 a deleted person is stopped on its next run instead of charging them again (the same rule that
 stops it when someone left the group). Every surface shows them as "Deleted user" (web, mobile, MCP,
-CSV export), and `Person.is_deleted` is true so a client can hide actions that need a live person.
+CSV export, which writes deleted people as "Deleted user" and adds a numbered suffix when two
+people would share a column name), and `Person.is_deleted` is true so a client can hide actions
+that need a live person.
 
 ## Split math (`internal/domain/split`)
 
@@ -464,7 +468,9 @@ weighted group, and no weight in an equal-split group.
   non-empty list must include every live member, a deleted member may be listed or left out,
   and a deleted member left out has its stored weight cleared).
 - `DELETE /v1/groups/{id}` → 409 `balance_not_settled` unless all zero.
-- `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`.
+- `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`. Archiving only hides a
+  group from the default group lists; its expenses and balances keep working and new expenses
+  can still be added.
 - `POST /v1/groups/{id}/members` `{ person_id } | { name, email? }` → `GroupMember`.
 - `DELETE /v1/groups/{id}/members/{person_id}` → 409 `balance_not_settled`. Me = leave.
 - `POST /v1/groups/{id}/invite/rotate` → new `invite_url`.
@@ -509,7 +515,8 @@ of this expense keeps that line's id, so links and claims to it stay valid; an i
 line of this expense is 422 `"item <id> is not on this expense"`; a line without an id gets a new
 one; one id on two lines is 422 `"item <id> appears twice"`. `POST` and `preview` ignore item ids. `category` omitted → `Guess(description)`. For a group expense
 every payer and participant must be a current member. For a direct expense the creator must be a
-payer or participant, and all people become friends of each other.
+payer or participant. All people on an expense or payment, including people who claim one of
+its lines, become friends of each other.
 
 `Expense`: `{ id, kind, group_id, group_name, description, category, currency, total_minor,
 date, notes, split_method, extras_minor, payers: [{ person: Person, paid_minor }],
@@ -559,9 +566,11 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   web and mobile editors (with `expense_id` when editing) and the MCP dry-run use it.
 - `GET /v1/expenses/{id}/history` → `{ activities: [Activity] }`.
 - `GET|POST /v1/expenses/{id}/comments` `{ body }`, `DELETE /v1/expenses/{id}/comments/{comment_id}`
-  (author only).
+  (author only). Deleting a comment removes its text from the activity feed, expense history,
+  agent views and pending notifications.
 - `PUT /v1/expenses/{id}/receipt` multipart field `file` (image/jpeg, png, webp, heic, pdf;
-  max 10 MB), `GET /v1/expenses/{id}/receipt` streams it, `DELETE` removes it. Stored under
+  max 10 MB), `GET /v1/expenses/{id}/receipt` streams it, `DELETE` removes it. `receipt_url`
+  carries a version, so a replaced receipt gets a new URL; clients use it as given. Stored under
   `UPLOAD_DIR`.
 - `POST /v1/payments` `{ group_id?, from_person_id, to_person_id, currency, amount_minor, date,
   notes? }` → `Expense` (kind `payment`). `PUT /v1/payments/{id}` same body.
@@ -647,8 +656,11 @@ lines is read from its items. Rules:
 - `POST /v1/reminders` `{ person_id, group_id? }` → 204, records `reminder_sent`.
 - `GET /v1/insights?group_id&date_from&date_to` → my share in my default currency (other
   currencies converted, `approximate: true` when any were): `{ currency, approximate,
-  my_share_minor, paid_minor, by_category: [{ category, amount_minor }],
-  by_month: [{ month: "2026-11", my_share_minor, paid_minor }], top_expenses: [Expense] }`.
+  left_out_currencies: [string], my_share_minor, paid_minor, by_category: [{ category,
+  amount_minor }], by_month: [{ month: "2026-11", my_share_minor, paid_minor }],
+  top_expenses: [Expense] }`. Amounts in a currency that has no rate, or all foreign amounts
+  while rates are unavailable, are left out of every figure instead of failing the read, and their
+  codes are listed in `left_out_currencies` (empty when nothing was left out).
 - `GET /v1/groups/{id}/totals?date_from&date_to` → `{ totals: [{ currency, spent_minor,
   members: [{ person, paid_minor, share_minor }] }] }` (payments excluded).
 - `GET /v1/fx/rates?base=USD` → `{ base, date, rates: { "EUR": "0.9213" } }`. Gateway uses
@@ -796,7 +808,8 @@ app's APNs key.
 - `GET /v1/export/expenses.csv?group_id` → CSV with header
   `Date,Description,Category,Cost,Currency,<Person name>...` where each person column is that
   person's net effect (paid − owed) as a decimal. Same layout as the Splitwise export so it
-  imports elsewhere.
+  imports elsewhere. A person column whose name is already taken gets ' (2)', ' (3)' and so
+  on; a real name always keeps its own column, so the numbers can skip.
 - `POST /v1/groups/{id}/import/preview` multipart `file` (a Splitwise CSV export) →
   `{ people_columns: [string], row_count, payment_count, currencies: [string],
   suggested_mapping: [{ column, person_id | null }] }`. Rows with an empty date (the trailing

@@ -1778,6 +1778,15 @@
           "currency": {
             "type": "string"
           },
+          "left_out_currencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "my_share_minor": {
             "format": "int64",
             "type": "integer"
@@ -1799,6 +1808,7 @@
         "required": [
           "currency",
           "approximate",
+          "left_out_currencies",
           "my_share_minor",
           "paid_minor",
           "by_category",
@@ -6805,6 +6815,7 @@
                         }
                       ],
                       "currency": "USD",
+                      "left_out_currencies": [],
                       "my_share_minor": 4210,
                       "paid_minor": 8420,
                       "top_expenses": []

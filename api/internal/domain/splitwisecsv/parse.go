@@ -82,17 +82,11 @@ func parseHeader(record []string) ([]string, error) {
 		}
 	}
 	people := make([]string, 0, len(record)-len(headerColumns))
-	seen := make(map[string]struct{}, len(record)-len(headerColumns))
 	for _, field := range record[len(headerColumns):] {
-		name := strings.TrimSpace(field)
-		if name == "" {
-			return nil, fmt.Errorf("line 1: person column name is empty: %w", ErrInvalidHeader)
-		}
-		if _, ok := seen[name]; ok {
-			return nil, fmt.Errorf("line 1: person column %q appears twice: %w", name, ErrInvalidHeader)
-		}
-		seen[name] = struct{}{}
-		people = append(people, name)
+		people = append(people, strings.TrimSpace(field))
+	}
+	if err := validatePersonColumns(people); err != nil {
+		return nil, fmt.Errorf("line 1: %w", err)
 	}
 	return people, nil
 }

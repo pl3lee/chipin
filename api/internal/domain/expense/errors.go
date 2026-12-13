@@ -47,6 +47,7 @@ var (
 	ErrListKind                     = errors.New("kind must be expense, payment or conversion")
 	ErrListDateRange                = errors.New("date_from must be on or before date_to")
 	ErrListCursor                   = errors.New("cursor is invalid")
+	ErrTemplateHasDepartedPerson    = errors.New("recurring template names a person who left the group or deleted their account")
 )
 
 // PersonNotInGroupError names the payer or participant who is not a current

@@ -112,17 +112,6 @@ func (r *RecurringRepositoryImpl) ProcessNextDue(ctx context.Context, now time.T
 			return err
 		}
 		claimed = true
-		departed, departedErr := queries.TemplateHasDepartedPerson(ctx, row.TemplateExpenseID)
-		if departedErr != nil {
-			return departedErr
-		}
-		if departed {
-			_, stopErr := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
-				ID:        row.ID,
-				StoppedAt: pgtypeTimestamptz(now),
-			})
-			return stopErr
-		}
 		instanceID, idErr := uuid.NewV7()
 		if idErr != nil {
 			return idErr
@@ -135,7 +124,7 @@ func (r *RecurringRepositoryImpl) ProcessNextDue(ctx context.Context, now time.T
 			Date:                row.NextDate,
 			CreatedAt:           now,
 		})
-		if errors.Is(instanceErr, domainexpense.ErrExpenseNotFound) {
+		if errors.Is(instanceErr, domainexpense.ErrExpenseNotFound) || errors.Is(instanceErr, domainexpense.ErrTemplateHasDepartedPerson) {
 			_, stopErr := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
 				ID:        row.ID,
 				StoppedAt: pgtypeTimestamptz(now),

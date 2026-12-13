@@ -1,7 +1,7 @@
+import { isSignInMethodsUnavailable } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { Alert } from "react-native"
-
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -13,7 +13,7 @@ import {
   SettingsRow,
   SettingsRowSkeleton,
 } from "@/components/settings/rows"
-import { useGetV1Me } from "@/generated/api/client"
+import { useGetV1Me, useGetV1MeSignInMethods } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { serverHost } from "@/lib/server-url"
@@ -29,6 +29,9 @@ export default function SettingsScreen() {
   const actions = useSessionActions()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
+  const methodsQuery = useGetV1MeSignInMethods({ query: { subscribed } })
+  const hideSignInMethods =
+    methodsQuery.isError && isSignInMethodsUnavailable(methodsQuery.error)
   const me = successData(meQuery.data?.data)
   const origin = session.origin ?? ""
   const { colors } = useTheme()
@@ -118,11 +121,13 @@ export default function SettingsScreen() {
           label="Agents"
           onPress={() => router.push("/settings/agents")}
         />
-        <SettingsRow
-          detail="Google and Apple"
-          label="Sign-in methods"
-          onPress={() => router.push("/settings/sign-in-methods")}
-        />
+        {hideSignInMethods ? null : (
+          <SettingsRow
+            detail="Google and Apple"
+            label="Sign-in methods"
+            onPress={() => router.push("/settings/sign-in-methods")}
+          />
+        )}
         <SettingsRow
           accessibilityHint="Chooses what this phone is told about"
           label="Notifications"

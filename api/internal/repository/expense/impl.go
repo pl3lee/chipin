@@ -32,8 +32,8 @@ func NewExpenseRepository(queries *sqlc.Queries, transactor repositorydb.Transac
 }
 
 // CreateExpense stores the expense, its payers, shares and items, the
-// friendships a direct expense creates, its recurring schedule when it repeats,
-// and its activity in one transaction.
+// friendships it creates between the people it involves, its recurring schedule
+// when it repeats, and its activity in one transaction.
 func (r *ExpenseRepositoryImpl) CreateExpense(ctx context.Context, input domainexpense.Expense, schedule *domainexpense.ScheduleInput, record domainactivity.NewActivity) (domainexpense.Expense, error) {
 	var created domainexpense.Expense
 
@@ -203,7 +203,16 @@ func (r *ExpenseRepositoryImpl) SetExpenseDeleted(ctx context.Context, input dom
 		updated, readErr = r.getExpense(ctx, queries, domainexpense.GetInput{
 			ActorUserID: input.ActorUserID, ExpenseID: input.ExpenseID, IncludeDeleted: true,
 		})
-		return readErr
+		if readErr != nil {
+			return readErr
+		}
+		if !input.Deleted {
+			if err := ensureFriendPairs(ctx, queries, updated.InvolvedPersonIDs()); err != nil {
+				return err
+			}
+		}
+
+		return nil
 	})
 	if txErr != nil {
 		return domainexpense.Expense{}, fmt.Errorf("set expense deleted: %w", txErr)
@@ -318,6 +327,11 @@ func (r *ExpenseRepositoryImpl) SetItemClaims(ctx context.Context, input domaine
 			return rereadErr
 		}
 		updated = reread
+		if changedAny && !reread.Deleted() {
+			if err := ensureFriendPairs(ctx, queries, reread.InvolvedPersonIDs()); err != nil {
+				return err
+			}
+		}
 
 		return nil
 	})
@@ -526,8 +540,8 @@ func (r *ExpenseRepositoryImpl) ListExpensesForActorByIDs(ctx context.Context, a
 	return expenses, nil
 }
 
-func (r *ExpenseRepositoryImpl) ListGroupMemberIDs(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := r.queries.ListExpenseGroupMemberIDs(ctx, pgtypeUUID(groupID))
+func groupMemberIDs(ctx context.Context, queries *sqlc.Queries, groupID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := queries.ListExpenseGroupMemberIDs(ctx, pgtypeUUID(groupID))
 	if err != nil {
 		return nil, fmt.Errorf("list group members: %w", err)
 	}
@@ -537,6 +551,10 @@ func (r *ExpenseRepositoryImpl) ListGroupMemberIDs(ctx context.Context, groupID 
 	}
 
 	return members, nil
+}
+
+func (r *ExpenseRepositoryImpl) ListGroupMemberIDs(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error) {
+	return groupMemberIDs(ctx, r.queries, groupID)
 }
 
 func (r *ExpenseRepositoryImpl) ListPeopleByIDs(ctx context.Context, ids []uuid.UUID) ([]domainuser.User, error) {
@@ -638,16 +656,26 @@ func (r *ExpenseRepositoryImpl) CreateComment(ctx context.Context, input domaine
 }
 
 func (r *ExpenseRepositoryImpl) DeleteComment(ctx context.Context, input domainexpense.CommentDeletion) error {
-	deleted, err := r.queries.DeleteExpenseComment(ctx, sqlc.DeleteExpenseCommentParams{
-		ID:        pgtypeUUID(input.CommentID),
-		ExpenseID: pgtypeUUID(input.ExpenseID),
-		DeletedAt: pgtypeTimestamptz(input.DeletedAt),
+	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		deleted, err := queries.DeleteExpenseComment(ctx, sqlc.DeleteExpenseCommentParams{
+			ID:        pgtypeUUID(input.CommentID),
+			ExpenseID: pgtypeUUID(input.ExpenseID),
+			DeletedAt: pgtypeTimestamptz(input.DeletedAt),
+		})
+		if err != nil {
+			return err
+		}
+		if deleted == 0 {
+			return domainexpense.ErrCommentNotFound
+		}
+		if err := r.activities.RedactCommentTx(ctx, queries, input.ExpenseID, input.CommentID); err != nil {
+			return err
+		}
+
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("delete comment: %w", err)
-	}
-	if deleted == 0 {
-		return fmt.Errorf("delete comment: %w", domainexpense.ErrCommentNotFound)
+	if txErr != nil {
+		return fmt.Errorf("delete comment: %w", txErr)
 	}
 
 	return nil
@@ -671,21 +699,27 @@ func (r *ExpenseRepositoryImpl) CreateInstanceTx(ctx context.Context, queries *s
 	if hydrateErr != nil {
 		return domainexpense.Expense{}, hydrateErr
 	}
-	instance, buildErr := instanceFromTemplate(hydrated[0], input)
+	template := hydrated[0]
+	var members []uuid.UUID
+	if template.GroupID != uuid.Nil {
+		loaded, memberErr := groupMemberIDs(ctx, queries, template.GroupID)
+		if memberErr != nil {
+			return domainexpense.Expense{}, memberErr
+		}
+		members = loaded
+	}
+	// A person who left the group or deleted their account must not be charged again.
+	if _, found := template.DepartedPerson(members); found {
+		return domainexpense.Expense{}, domainexpense.ErrTemplateHasDepartedPerson
+	}
+	instance, buildErr := instanceFromTemplate(template, input)
 	if buildErr != nil {
 		return domainexpense.Expense{}, buildErr
 	}
 	if err := insertExpense(ctx, queries, instance); err != nil {
 		return domainexpense.Expense{}, err
 	}
-	recipients := instance.InvolvedPersonIDs()
-	if instance.GroupID != uuid.Nil {
-		members, memberErr := r.ListGroupMemberIDs(ctx, instance.GroupID)
-		if memberErr != nil {
-			return domainexpense.Expense{}, memberErr
-		}
-		recipients = append(recipients, members...)
-	}
+	recipients := append(instance.InvolvedPersonIDs(), members...)
 	activityID, idErr := uuid.NewV7()
 	if idErr != nil {
 		return domainexpense.Expense{}, idErr
@@ -1034,10 +1068,8 @@ func insertExpense(ctx context.Context, queries *sqlc.Queries, input domainexpen
 	if err := insertExpenseRows(ctx, queries, input); err != nil {
 		return err
 	}
-	if input.GroupID == uuid.Nil {
-		if err := ensureFriendPairs(ctx, queries, input.InvolvedPersonIDs()); err != nil {
-			return err
-		}
+	if err := ensureFriendPairs(ctx, queries, input.InvolvedPersonIDs()); err != nil {
+		return err
 	}
 
 	return nil
@@ -1122,28 +1154,20 @@ func replaceExpenseRows(ctx context.Context, queries *sqlc.Queries, input domain
 	if err := insertExpenseRows(ctx, queries, input); err != nil {
 		return err
 	}
-	if input.GroupID == uuid.Nil {
-		if err := ensureFriendPairs(ctx, queries, input.InvolvedPersonIDs()); err != nil {
-			return err
-		}
+	if err := ensureFriendPairs(ctx, queries, input.InvolvedPersonIDs()); err != nil {
+		return err
 	}
 
 	return nil
 }
 
 func ensureFriendPairs(ctx context.Context, queries *sqlc.Queries, people []uuid.UUID) error {
-	for i := 0; i < len(people); i++ {
-		for j := i + 1; j < len(people); j++ {
-			if err := queries.CreateExpenseFriendship(ctx, sqlc.CreateExpenseFriendshipParams{
-				Column1: pgtypeUUID(people[i]),
-				Column2: pgtypeUUID(people[j]),
-			}); err != nil {
-				return err
-			}
-		}
+	ids := make([]pgtype.UUID, 0, len(people))
+	for _, personID := range people {
+		ids = append(ids, pgtypeUUID(personID))
 	}
 
-	return nil
+	return queries.CreateExpenseFriendships(ctx, ids)
 }
 
 func instanceFromTemplate(template domainexpense.Expense, input domainexpense.Instance) (domainexpense.Expense, error) {

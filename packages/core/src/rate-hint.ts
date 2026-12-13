@@ -103,3 +103,10 @@ export const rateHintAmount = (input: RateConversionInput): number | null => {
   const converted = convertMinorUnits(input)
   return converted === null || converted <= 0 ? null : converted
 }
+
+export const leftOutCurrenciesNote = (
+  codes: readonly string[] | null | undefined
+): string | null =>
+  codes && codes.length > 0
+    ? `Leaves out amounts in ${codes.join(", ")}: no exchange rate.`
+    : null

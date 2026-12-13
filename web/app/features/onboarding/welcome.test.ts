@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   appReturnTo,
+  profileErrorMessage,
   welcomeDestination,
   welcomeIntent,
   welcomeNameError,
@@ -49,6 +50,26 @@ describe("welcomeStep", () => {
     expect(welcomeStep("about")).toBe("about")
     expect(welcomeStep("start")).toBe("start")
     expect(welcomeStep("anything-else")).toBe("about")
+  })
+})
+
+describe("profileErrorMessage", () => {
+  it("explains the error keys the profile update sends", () => {
+    expect(profileErrorMessage("invalid_currency")).toBe(
+      "Choose a currency from the list."
+    )
+    expect(profileErrorMessage("invalid_name")).toBe(
+      "Enter a name between 1 and 80 characters."
+    )
+  })
+
+  it("falls back for an unknown or missing key", () => {
+    expect(profileErrorMessage("something_else")).toBe(
+      "Your details were not saved. Try again."
+    )
+    expect(profileErrorMessage(undefined)).toBe(
+      "Your details were not saved. Try again."
+    )
   })
 })
 
