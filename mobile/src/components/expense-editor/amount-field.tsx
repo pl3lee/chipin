@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons"
 import type { ComponentRef, RefObject } from "react"
 import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native"
 import { CurrencyPicker } from "@/components/currency-picker"
+import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -125,10 +126,14 @@ export function AmountField({
           })}
         >
           <AppText tone="muted" variant="caption">
-            {rateHintSwitchLabel(
-              rateHint.convertedMinor,
-              rateHint.targetCurrency
-            )}
+            {"Use "}
+            <Money
+              amountMinor={rateHint.convertedMinor}
+              currency={rateHint.targetCurrency}
+              tone="muted"
+              variant="caption"
+            />
+            {" in " + rateHint.targetCurrency}
           </AppText>
         </Pressable>
       ) : null}

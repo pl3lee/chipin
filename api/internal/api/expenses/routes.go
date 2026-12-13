@@ -314,11 +314,20 @@ func (h Handler) updateExpense(ctx context.Context, input *UpdateExpenseInput) (
 	if bodyErr != nil {
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, bodyErr.Error())
 	}
+	var expectedUpdatedAt *time.Time
+	if input.Body.ExpectedUpdatedAt != nil {
+		parsed, parseErr := time.Parse(time.RFC3339, *input.Body.ExpectedUpdatedAt)
+		if parseErr != nil {
+			return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "expected_updated_at must be an RFC3339 timestamp")
+		}
+		expectedUpdatedAt = &parsed
+	}
 	updated, updateErr := h.expenseService.UpdateExpense(ctx, expenseservice.UpdateExpenseInput{
-		Actor:     authenticated.User,
-		ViaAgent:  authenticated.ViaAgent(),
-		ExpenseID: expenseID,
-		Expense:   domainInput,
+		Actor:             authenticated.User,
+		ViaAgent:          authenticated.ViaAgent(),
+		ExpenseID:         expenseID,
+		Expense:           domainInput,
+		ExpectedUpdatedAt: expectedUpdatedAt,
 	})
 	if updateErr != nil {
 		return nil, expenseError(ctx, updateErr)

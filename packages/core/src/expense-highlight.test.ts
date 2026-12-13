@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   clearExpenseHighlight,
-  expenseHighlightFor,
   getExpenseHighlight,
   setExpenseHighlight,
   subscribeExpenseHighlight,
@@ -14,19 +13,6 @@ afterEach(() => {
 })
 
 describe("expense highlight", () => {
-  it("marks only the saved expense, with a New pill only for an add", () => {
-    setExpenseHighlight({ expenseId: "e-1", kind: "new" })
-
-    expect(expenseHighlightFor("e-1")).toBe("new")
-    expect(expenseHighlightFor("e-2")).toBeNull()
-  })
-
-  it("marks an edit without the New pill", () => {
-    setExpenseHighlight({ expenseId: "e-1", kind: "edit" })
-
-    expect(expenseHighlightFor("e-1")).toBe("edit")
-  })
-
   it("clears after five seconds and notifies subscribers", () => {
     vi.useFakeTimers()
     const seen: string[] = []

@@ -1,3 +1,4 @@
+import { SAVED_EXPENSE_TOAST_MS } from "@chipin/core/expense-editor"
 import type { ReactNode } from "react"
 import {
   createContext,
@@ -34,7 +35,7 @@ type VisibleToast = ToastOptions & { id: number }
 
 const ToastContext = createContext<ToastApi | null>(null)
 
-const AUTO_HIDE_MS = 5000
+const AUTO_HIDE_MS = SAVED_EXPENSE_TOAST_MS
 
 export function useToast(): ToastApi {
   const toast = useContext(ToastContext)

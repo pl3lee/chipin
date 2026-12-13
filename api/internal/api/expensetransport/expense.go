@@ -115,6 +115,7 @@ type Input struct {
 	Split               SplitInput   `json:"split"`
 	Repeat              string       `json:"repeat,omitempty"`
 	LetPeopleClaimItems *bool        `json:"let_people_claim_items,omitempty"`
+	ExpectedUpdatedAt   *string      `json:"expected_updated_at,omitempty"`
 }
 
 func NewExpense(expense domainexpense.Expense) Expense {

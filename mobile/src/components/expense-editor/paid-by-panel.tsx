@@ -200,6 +200,16 @@ export function PaidByPanel({
               Add someone first.
             </AppText>
           ) : null}
+          {error ? (
+            <View
+              style={{ alignItems: "center", flexDirection: "row", gap: 6 }}
+            >
+              <Ionicons color={colors.owe} name="alert-circle" size={14} />
+              <AppText tone="owe" variant="caption">
+                {error}
+              </AppText>
+            </View>
+          ) : null}
         </View>
       )}
     </View>

@@ -68,7 +68,7 @@ const remainingLabel = (state: ExpenseEditorState<File>) => {
       }
       if (remaining.remainingMinor < 0) {
         return (
-          <span className="text-owe">
+          <span className="text-muted-foreground">
             <Money
               amountMinor={-remaining.remainingMinor}
               currency={state.currency}
@@ -93,7 +93,7 @@ const remainingLabel = (state: ExpenseEditorState<File>) => {
       }
 
       return (
-        <span className="text-owe">
+        <span className="text-muted-foreground">
           <Money
             amountMinor={remaining.remainingMinor}
             currency={state.currency}
@@ -108,9 +108,7 @@ const remainingLabel = (state: ExpenseEditorState<File>) => {
         return <span className="text-owed">All assigned</span>
       }
       return (
-        <span
-          className={remaining.remainingPercent > 0 ? "text-owe" : "text-owe"}
-        >
+        <span className="text-muted-foreground">
           {Math.abs(remaining.remainingPercent).toLocaleString("en-US", {
             maximumFractionDigits: 4,
           })}
@@ -179,6 +177,16 @@ export function SplitPanel({
           </button>
         ))}
       </div>
+
+      {error ? (
+        <p
+          className="flex items-center gap-1.5 text-destructive text-xs"
+          id="expense-split-error"
+        >
+          <CircleAlert className="size-3.5 shrink-0" />
+          {error}
+        </p>
+      ) : null}
 
       {settingsGroup ? (
         <p className="text-muted-foreground text-xs">
@@ -408,13 +416,6 @@ export function SplitPanel({
             </p>
           ) : null}
         </div>
-      ) : null}
-
-      {error ? (
-        <p className="flex items-center gap-1.5 text-destructive text-xs">
-          <CircleAlert className="size-3.5 shrink-0" />
-          {error}
-        </p>
       ) : null}
 
       <div className="flex items-center justify-between gap-2 border-border border-t pt-2 text-xs">

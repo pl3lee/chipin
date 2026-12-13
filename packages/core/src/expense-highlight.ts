@@ -1,3 +1,5 @@
+import { SAVED_EXPENSE_TOAST_MS } from "./expense-editor"
+
 export type ExpenseHighlightKind = "edit" | "new"
 
 export type ExpenseHighlight = {
@@ -5,7 +7,7 @@ export type ExpenseHighlight = {
   kind: ExpenseHighlightKind
 }
 
-export const EXPENSE_HIGHLIGHT_MS = 5000
+export const EXPENSE_HIGHLIGHT_MS = SAVED_EXPENSE_TOAST_MS
 
 let current: ExpenseHighlight | null = null
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -18,11 +20,6 @@ const notify = (): void => {
 }
 
 export const getExpenseHighlight = (): ExpenseHighlight | null => current
-
-export const expenseHighlightFor = (
-  expenseId: string
-): ExpenseHighlightKind | null =>
-  current?.expenseId === expenseId ? current.kind : null
 
 export const subscribeExpenseHighlight = (
   listener: () => void

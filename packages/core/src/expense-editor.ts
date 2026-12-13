@@ -104,6 +104,7 @@ export type ExpenseEditorState<R = unknown> = {
   removeReceipt: boolean
   activePanel: EditorPanel | null
   dirty: boolean
+  serverError: FieldError | null
 }
 
 export type EditorSeed = {
@@ -169,6 +170,7 @@ export const createEditorState = <R>(
     receiptUrl: null,
     removeReceipt: false,
     repeat: "none",
+    serverError: null,
     splitMethod: "equal",
   }
 }
@@ -263,6 +265,7 @@ export const stateFromExpense = <R>(
     receiptUrl: mode === "edit" ? (expense.receipt_url ?? null) : null,
     removeReceipt: false,
     repeat: isRepeatOption(expense.repeat) ? expense.repeat : "none",
+    serverError: null,
     splitMethod: method,
   }
 }
@@ -367,6 +370,7 @@ export type ExpenseEditorAction<R> =
   | { type: "setExtras"; value: string }
   | { type: "setReceipt"; receipt: R | null }
   | { type: "removeReceipt" }
+  | { type: "setServerError"; error: FieldError | null }
 
 const markDirty = <R>(state: ExpenseEditorState<R>): ExpenseEditorState<R> => ({
   ...state,
@@ -529,7 +533,7 @@ const prefillValues = (
     return value === undefined ? participant : { ...participant, value }
   })
 }
-export const expenseEditorReducer = <R>(
+const reduceExpenseEditor = <R>(
   state: ExpenseEditorState<R>,
   action: ExpenseEditorAction<R>
 ): ExpenseEditorState<R> => {
@@ -752,9 +756,22 @@ export const expenseEditorReducer = <R>(
           ? { ...state, receipt: null }
           : { ...state, receiptUrl: null, removeReceipt: true }
       )
+    case "setServerError":
+      return { ...state, serverError: action.error }
     default:
       return state
   }
+}
+
+export const expenseEditorReducer = <R>(
+  state: ExpenseEditorState<R>,
+  action: ExpenseEditorAction<R>
+): ExpenseEditorState<R> => {
+  const next = reduceExpenseEditor(state, action)
+  if (action.type === "setPanel" || action.type === "setServerError") {
+    return next
+  }
+  return next.serverError === null ? next : { ...next, serverError: null }
 }
 export const parseDecimalScaled = (
   value: string,
@@ -1154,47 +1171,40 @@ export const splitMismatchError = (
   if (total === null) {
     return null
   }
-  const included = participantValues(state)
-  if (state.splitMethod === "exact") {
-    const assigned = included.reduce(
-      (sum, participant) =>
-        sum + (parseMinor(participant.value, state.currency) ?? 0),
-      0
-    )
-    if (assigned === total) {
+  const remaining = remainingToAssign(state)
+  if (state.splitMethod === "exact" && remaining.kind === "minor") {
+    if (remaining.remainingMinor === 0) {
       return null
     }
+    const assigned = total - remaining.remainingMinor
     return {
       field: "split",
-      message: `Amounts add up to ${formatMoney(assigned, state.currency)}, ${formatMoney(Math.abs(total - assigned), state.currency)} ${assigned > total ? "over" : "short"}`,
+      message: `Amounts add up to ${formatMoney(assigned, state.currency)}, ${formatMoney(Math.abs(remaining.remainingMinor), state.currency)} ${remaining.remainingMinor < 0 ? "over" : "short"}`,
     }
   }
-  if (state.splitMethod === "percent") {
-    const assigned = included.reduce(
-      (sum, participant) =>
-        sum + (parseDecimalScaled(participant.value, 4) ?? 0),
-      0
-    )
-    if (assigned === 1_000_000) {
+  if (state.splitMethod === "percent" && remaining.kind === "percent") {
+    if (remaining.remainingPercent === 0) {
       return null
     }
+    const assignedBasis = Math.round(
+      (100 - remaining.remainingPercent) * 10_000
+    )
+    const differenceBasis = Math.round(
+      Math.abs(remaining.remainingPercent) * 10_000
+    )
     return {
       field: "split",
-      message: `Percents add up to ${formatPercentBasis(assigned)}%, ${formatPercentBasis(Math.abs(1_000_000 - assigned))}% ${assigned > 1_000_000 ? "over" : "short"}`,
+      message: `Percents add up to ${formatPercentBasis(assignedBasis)}%, ${formatPercentBasis(differenceBasis)}% ${remaining.remainingPercent < 0 ? "over" : "short"}`,
     }
   }
-  if (state.splitMethod === "adjustment") {
-    const assigned = included.reduce(
-      (sum, participant) =>
-        sum + (parseMinor(participant.value, state.currency) ?? 0),
-      0
-    )
-    if (assigned <= total) {
+  if (state.splitMethod === "adjustment" && remaining.kind === "minor") {
+    if (remaining.remainingMinor >= 0) {
       return null
     }
+    const assigned = total - remaining.remainingMinor
     return {
       field: "split",
-      message: `Adjustments add up to ${formatMoney(assigned, state.currency)}, ${formatMoney(assigned - total, state.currency)} over the total`,
+      message: `Adjustments add up to ${formatMoney(assigned, state.currency)}, ${formatMoney(-remaining.remainingMinor, state.currency)} over the total`,
     }
   }
   return null
@@ -1211,6 +1221,53 @@ export const savedExpenseMessage = (
   `${kind === "added" ? "Added" : "Saved"} ${description.trim() || "expense"} · ${formatMoney(totalMinor, currency)}`
 
 export const SAVED_EXPENSE_TOAST_MS = 5000
+
+export type SavedExpenseNotice = {
+  amountMinor: number
+  currency: string
+  description: string
+  expenseId: string
+  kind: SavedExpenseKind
+}
+
+export type EditorErrorAnchor =
+  | "amount"
+  | "date"
+  | "description"
+  | "general"
+  | "payer"
+  | "split"
+  | "with"
+
+export const editorErrorAnchor = (field: EditorField): EditorErrorAnchor =>
+  field === "category" ? "description" : field
+
+export type SavedExpenseUndo =
+  | { kind: "delete" }
+  | { expectedUpdatedAt: string; input: Input; kind: "restore" }
+
+export const savedExpenseUndo = (
+  previous: Expense | null,
+  saved: Expense
+): SavedExpenseUndo => {
+  if (previous === null || previous.id !== saved.id) {
+    return { kind: "delete" }
+  }
+  const input = buildExpenseInput(stateFromExpense(previous, { mode: "edit" }))
+  const savedItemIds = new Set((saved.items ?? []).map((item) => item.id))
+  if (input.split.items) {
+    input.split.items = input.split.items.map((item) =>
+      item.id !== undefined && savedItemIds.has(item.id)
+        ? item
+        : { ...item, id: undefined }
+    )
+  }
+  return {
+    expectedUpdatedAt: saved.updated_at,
+    input,
+    kind: "restore",
+  }
+}
 
 /** The checks the editor can make without the server; the API still validates the split. */
 export const validateExpenseEditor = (

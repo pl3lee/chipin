@@ -137,7 +137,10 @@ export function PaidByPanel({
             )}
           </div>
           {error ? (
-            <p className="flex items-center gap-1.5 text-destructive text-xs">
+            <p
+              className="flex items-center gap-1.5 text-destructive text-xs"
+              id="expense-payer-error"
+            >
               <CircleAlert className="size-3.5 shrink-0" />
               {error}
             </p>
@@ -175,6 +178,15 @@ export function PaidByPanel({
           })}
           {state.peopleIds.length === 0 ? (
             <p className="text-muted-foreground text-xs">Add someone first.</p>
+          ) : null}
+          {error ? (
+            <p
+              className="flex items-center gap-1.5 text-destructive text-xs"
+              id="expense-payer-error"
+            >
+              <CircleAlert className="size-3.5 shrink-0" />
+              {error}
+            </p>
           ) : null}
         </div>
       )}

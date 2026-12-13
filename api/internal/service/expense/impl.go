@@ -43,10 +43,11 @@ type CreateExpenseInput struct {
 }
 
 type UpdateExpenseInput struct {
-	Actor     domainuser.User
-	ViaAgent  bool
-	ExpenseID uuid.UUID
-	Expense   domainexpense.Input
+	Actor             domainuser.User
+	ViaAgent          bool
+	ExpenseID         uuid.UUID
+	Expense           domainexpense.Input
+	ExpectedUpdatedAt *time.Time
 }
 
 type GetExpenseInput struct {
@@ -184,6 +185,9 @@ func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpe
 	existing, err := s.loadEditableExpense(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
+	}
+	if input.ExpectedUpdatedAt != nil && !existing.UpdatedAt.Equal(*input.ExpectedUpdatedAt) {
+		return domainexpense.Expense{}, domainexpense.ErrExpenseChanged
 	}
 	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, &existing)
 	if err != nil {

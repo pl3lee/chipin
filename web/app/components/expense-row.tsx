@@ -1,4 +1,3 @@
-import type { ExpenseHighlightKind } from "@chipin/core/expense-highlight"
 import type { Expense } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName, midSentenceName } from "@chipin/core/person"
@@ -13,6 +12,7 @@ import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { expenseConvertedAmount } from "~/features/conversion/conversion"
+import { useExpenseHighlight } from "~/features/expense-editor/use-expense-highlight"
 import { expenseEffect } from "~/features/expenses/expense-effect"
 import { claimPillLabel, unclaimedCount } from "~/features/expenses/item-claims"
 import {
@@ -23,7 +23,6 @@ import { cn } from "~/lib/utils"
 
 export type ExpenseRowProps = {
   expense: Expense
-  highlightKind?: ExpenseHighlightKind | null
   meId: string
   showGroup?: boolean
 }
@@ -111,10 +110,12 @@ const rowClassName =
 
 export function ExpenseRow({
   expense,
-  highlightKind = null,
   meId,
   showGroup = false,
 }: ExpenseRowProps) {
+  const highlight = useExpenseHighlight()
+  const highlightKind =
+    highlight?.expenseId === expense.id ? highlight.kind : null
   const location = useLocation()
   const params = new URLSearchParams(location.search)
   params.set("expense", expense.id)

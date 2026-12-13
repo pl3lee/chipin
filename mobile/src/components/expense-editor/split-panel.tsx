@@ -78,6 +78,15 @@ export function SplitPanel({
         value={state.splitMethod}
       />
 
+      {error ? (
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
+          <Ionicons color={colors.owe} name="alert-circle" size={14} />
+          <AppText tone="owe" variant="caption">
+            {error}
+          </AppText>
+        </View>
+      ) : null}
+
       {settingsGroup ? (
         <AppText tone="muted" variant="caption">
           Default split from {settingsGroup.name} settings.
@@ -400,15 +409,6 @@ export function SplitPanel({
         </View>
       ) : null}
 
-      {error ? (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
-          <Ionicons color={colors.owe} name="alert-circle" size={14} />
-          <AppText tone="owe" variant="caption">
-            {error}
-          </AppText>
-        </View>
-      ) : null}
-
       <View
         style={{
           borderTopColor: colors.border,
@@ -483,11 +483,11 @@ const remainingLabel = (state: ExpenseEditorState<EditorReceipt>) => {
       }
       if (remaining.remainingMinor < 0) {
         return (
-          <AppText tone="owe" variant="caption">
+          <AppText tone="muted" variant="caption">
             <Money
               amountMinor={-remaining.remainingMinor}
               currency={state.currency}
-              tone="owe"
+              tone="muted"
               variant="caption"
             />{" "}
             over
@@ -509,11 +509,11 @@ const remainingLabel = (state: ExpenseEditorState<EditorReceipt>) => {
       }
 
       return (
-        <AppText tone="owe" variant="caption">
+        <AppText tone="muted" variant="caption">
           <Money
             amountMinor={remaining.remainingMinor}
             currency={state.currency}
-            tone="owe"
+            tone="muted"
             variant="caption"
           />{" "}
           left to assign
@@ -529,7 +529,7 @@ const remainingLabel = (state: ExpenseEditorState<EditorReceipt>) => {
         )
       }
       return (
-        <AppText tone="owe" variant="caption">
+        <AppText tone="muted" variant="caption">
           {Math.abs(remaining.remainingPercent).toLocaleString("en-US", {
             maximumFractionDigits: 4,
           })}

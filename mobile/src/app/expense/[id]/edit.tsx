@@ -73,6 +73,7 @@ export default function EditExpenseScreen() {
           initialState={initialState}
           me={me}
           onClose={() => router.back()}
+          previousExpense={expense ?? null}
           seedPeople={expense ? expensePeople(expense) : []}
         />
       ) : error ? (

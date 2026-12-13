@@ -5,24 +5,20 @@ import { DialogFooter } from "~/components/ui/dialog"
 
 export type EditorFooterProps = {
   editing: boolean
-  error: string | null
   onSave: (mode: "close" | "another") => void
   saving: boolean
 }
 
-export function EditorFooter({
-  editing,
-  error,
-  onSave,
-  saving,
-}: EditorFooterProps) {
+export function EditorFooter({ editing, onSave, saving }: EditorFooterProps) {
   return (
     <DialogFooter className="shrink-0 flex-row items-center justify-end gap-2 bg-card px-5 py-3 sm:px-6">
-      {error ? (
-        <p className="mr-auto text-destructive text-sm">{error}</p>
-      ) : null}
       {editing ? null : (
-        <Button onClick={() => onSave("another")} type="button" variant="ghost">
+        <Button
+          disabled={saving}
+          onClick={() => onSave("another")}
+          type="button"
+          variant="ghost"
+        >
           Save &amp; add another
         </Button>
       )}
