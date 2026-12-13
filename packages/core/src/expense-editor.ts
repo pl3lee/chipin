@@ -1361,6 +1361,7 @@ export const canPreview = (state: ExpenseEditorState): boolean =>
   descriptionError(state) === null &&
   peopleError(state) === null &&
   amountError(state, editorTotalMinor(state)) === null &&
+  splitMismatchError(state) === null &&
   itemizedEmptyError(state) === null
 
 export const payerNames = (

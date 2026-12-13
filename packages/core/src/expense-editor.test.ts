@@ -1413,6 +1413,24 @@ describe("canPreview", () => {
     description: "Dinner",
   })
 
+  const splitBy = (
+    method: "adjustment" | "exact" | "percent",
+    values: Record<string, string>
+  ) => {
+    let state = expenseEditorReducer(valid(), {
+      type: "setSplitMethod",
+      method,
+    })
+    for (const [personId, value] of Object.entries(values)) {
+      state = expenseEditorReducer(state, {
+        type: "setParticipantValue",
+        personId,
+        value,
+      })
+    }
+    return state
+  }
+
   it("still previews when the payers do not match the total", () => {
     const state = {
       ...valid(),
@@ -1423,6 +1441,57 @@ describe("canPreview", () => {
       ],
     }
 
+    expect(canPreview(state)).toBe(true)
+  })
+
+  it("waits for an exact split to be fully assigned", () => {
+    const state = splitBy("exact", { [me.id]: "0.00", [sam.id]: "90.00" })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Amounts add up to $90.00, $10.00 short",
+    })
+    expect(canPreview(state)).toBe(false)
+  })
+
+  it("previews an exact split once it is fully assigned", () => {
+    const state = splitBy("exact", { [me.id]: "0.00", [sam.id]: "100.00" })
+
+    expect(validateExpenseEditor(state)).toBeNull()
+    expect(canPreview(state)).toBe(true)
+  })
+
+  it("waits for a percent split to reach one hundred", () => {
+    const state = splitBy("percent", { [me.id]: "0", [sam.id]: "90" })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Percents add up to 90%, 10% short",
+    })
+    expect(canPreview(state)).toBe(false)
+  })
+
+  it("previews a percent split at exactly one hundred", () => {
+    const state = splitBy("percent", { [me.id]: "0", [sam.id]: "100" })
+
+    expect(validateExpenseEditor(state)).toBeNull()
+    expect(canPreview(state)).toBe(true)
+  })
+
+  it("waits when the adjustments go over the total", () => {
+    const state = splitBy("adjustment", { [me.id]: "100", [sam.id]: "10" })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Adjustments add up to $110.00, $10.00 over the total",
+    })
+    expect(canPreview(state)).toBe(false)
+  })
+
+  it("previews adjustments that stay within the total", () => {
+    const state = splitBy("adjustment", { [me.id]: "10" })
+
+    expect(validateExpenseEditor(state)).toBeNull()
     expect(canPreview(state)).toBe(true)
   })
 })
