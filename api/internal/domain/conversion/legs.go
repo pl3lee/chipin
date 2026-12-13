@@ -90,7 +90,7 @@ func RenameLegsPerson(legs []Leg, from, to uuid.UUID) []Leg {
 			continue
 		}
 		merged := &renamed[position]
-		merged.From = addMoney(merged.From, leg.From)
+		merged.From = targetLast(addMoney(merged.From, leg.From), merged.To.Currency)
 		merged.To.AmountMinor += leg.To.AmountMinor
 	}
 	slices.SortFunc(renamed, func(a, b Leg) int {
@@ -98,6 +98,16 @@ func RenameLegsPerson(legs []Leg, from, to uuid.UUID) []Leg {
 	})
 
 	return renamed
+}
+
+func targetLast(parts []money.Money, target money.Currency) []money.Money {
+	for i, part := range parts {
+		if part.Currency == target && i != len(parts)-1 {
+			return append(append([]money.Money{}, parts[:i]...), append(parts[i+1:], part)...)
+		}
+	}
+
+	return parts
 }
 
 // addMoney adds balances per currency, drops the currencies that cancel out and

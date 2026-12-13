@@ -16,3 +16,27 @@ export const todayISO = (now: Date = new Date()): string => {
   const day = String(now.getDate()).padStart(2, "0")
   return `${year}-${month}-${day}`
 }
+
+const SHORT_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/
+
+const shortDayFormatter = (withYear: boolean) =>
+  new Intl.DateTimeFormat("en-US", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+    ...(withYear ? { year: "numeric" as const } : {}),
+  })
+
+/** "Jan 15" in the current year, "Jan 15, 2026" outside it; the value itself when unparseable. */
+export const shortDateLabel = (
+  value: string,
+  now: Date = new Date()
+): string => {
+  const match = SHORT_DATE_PATTERN.exec(value)
+  if (!match) {
+    return value
+  }
+  const year = Number(match[1])
+  const date = new Date(Date.UTC(year, Number(match[2]) - 1, Number(match[3])))
+  return shortDayFormatter(year !== now.getFullYear()).format(date)
+}

@@ -62,7 +62,8 @@ tags: [currency]
 - extendedWaitUntil:
     visible: "1 EUR = .* USD · Jan 15"
     timeout: 20000
-- assertVisible: "You are owed €16[.]00"
+- assertVisible: "You owe"
+- assertVisible: "€16[.]00"
 - runFlow:
     file: ../subflows/line.yaml
     env:

@@ -1,6 +1,7 @@
+import type { ConversionLegScope } from "@chipin/core/conversion"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowLeftRight, RotateCcw, Trash2 } from "lucide-react"
+import { ArrowLeftRight, RotateCcw, Undo2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -82,6 +83,10 @@ export function ConversionDetail({
       (group) => group.id === conversion.group_id
     )?.name ?? null
   const deleted = conversion.deleted_at !== null
+  const legScope: ConversionLegScope =
+    conversion.group_id === null && other
+      ? { friendName: displayName(other, meId), kind: "direct" }
+      : { kind: "group" }
   const scopeLabel = conversion.group_id
     ? (groupName ?? "Group")
     : other
@@ -102,7 +107,7 @@ export function ConversionDetail({
         },
       })
     } catch (caught) {
-      toast.error(errorMessage(caught))
+      toast.error(`Could not undo the conversion. ${errorMessage(caught)}`)
     }
   }
 
@@ -142,18 +147,18 @@ export function ConversionDetail({
         ) : null}
 
         <div className="space-y-3">
-          {legs.map((leg) => (
-            <ConversionLegCard
-              key={leg.person.id}
-              leg={leg}
-              meId={meId}
-              scope={
-                conversion.group_id === null && other
-                  ? { friendName: displayName(other, meId), kind: "direct" }
-                  : { kind: "group" }
-              }
-            />
-          ))}
+          {legs
+            .filter(
+              (leg) => legScope.kind === "group" || leg.person.id === meId
+            )
+            .map((leg) => (
+              <ConversionLegCard
+                key={leg.person.id}
+                leg={leg}
+                meId={meId}
+                scope={legScope}
+              />
+            ))}
         </div>
 
         <p className="text-muted-foreground text-xs">
@@ -180,8 +185,8 @@ export function ConversionDetail({
             size="sm"
             variant="destructive"
           >
-            <Trash2 />
-            Delete
+            <Undo2 />
+            Undo conversion
           </Button>
         )}
       </div>

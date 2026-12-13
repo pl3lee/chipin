@@ -122,6 +122,10 @@ func UnprocessableEntity(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusUnprocessableEntity, key, detail)
 }
 
+func ServiceUnavailable(key ErrorKey, detail string) huma.StatusError {
+	return newError(http.StatusServiceUnavailable, key, detail)
+}
+
 func InternalError(ctx context.Context, err error) huma.StatusError {
 	errlog.LogInternalError(ctx, err)
 	return newError(http.StatusInternalServerError, ErrorKeyInternalError, internalErrorDetail)

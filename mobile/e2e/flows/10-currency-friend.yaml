@@ -34,18 +34,6 @@ tags: [currency]
       ROW: "conversion-leg"
       NAME: "owes you"
       VALUE: "[$]160[.]00"
-- runFlow:
-    file: ../subflows/line.yaml
-    env:
-      ROW: "conversion-leg"
-      NAME: "Alex Chen"
-      VALUE: "CA[$]200[.]00"
-- runFlow:
-    file: ../subflows/line.yaml
-    env:
-      ROW: "conversion-leg"
-      NAME: "Alex Chen"
-      VALUE: "[$]160[.]00"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
     visible: "Balances are in USD[.]"

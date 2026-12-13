@@ -92,7 +92,7 @@ Mobile conventions, applied on every screen:
   toast instead: one message and up to two actions, shown above the bottom safe area for about
   six seconds and announced to screen readers. The toast is one shared component (a provider in
   the root layout and a `useToast()` hook showing `{ message, actions }`), not a per-screen
-  shape.
+  shape. It shows over the app's screens, so a screen shows it after its modal closes.
 - **Touch targets.** Every chip, pill, row action and icon button is at least 44dp tall.
 - **Headers.** Every screen header row is at least 44dp tall, whatever it holds, so the title and
   the content under it start at the same height on every tab. A pushed screen puts the back

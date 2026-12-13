@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest"
 
-import { localDateISO, todayISO } from "./date"
+import { localDateISO, shortDateLabel, todayISO } from "./date"
 
 describe("todayISO", () => {
   it("formats today as a date input value", () => {
     expect(todayISO(new Date(2026, 10, 20, 9, 5))).toBe("2026-11-20")
+  })
+})
+
+describe("shortDateLabel", () => {
+  it("omits the year in the current year and keeps it outside", () => {
+    const now = new Date(2026, 5, 1)
+    expect(shortDateLabel("2026-01-15", now)).toBe("Jan 15")
+    expect(shortDateLabel("2025-01-15", now)).toBe("Jan 15, 2025")
+    expect(shortDateLabel("not a date", now)).toBe("not a date")
   })
 })
 

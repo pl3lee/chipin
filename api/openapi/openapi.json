@@ -505,6 +505,22 @@
         ],
         "type": "object"
       },
+      "ConversionRate": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "rate"
+        ],
+        "type": "object"
+      },
       "ConversionResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -550,6 +566,15 @@
               "null"
             ]
           },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/ConversionRate"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "rates_date": {
             "type": "string"
           },
@@ -566,6 +591,7 @@
           "created_by",
           "created_at",
           "deleted_at",
+          "rates",
           "legs"
         ],
         "type": "object"
@@ -2675,6 +2701,15 @@
               "null"
             ]
           },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/ConversionRate"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "rates_date": {
             "type": "string"
           }
@@ -2682,6 +2717,7 @@
         "required": [
           "currency",
           "rates_date",
+          "rates",
           "legs"
         ],
         "type": "object"

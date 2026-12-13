@@ -151,9 +151,16 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
             <>
               <View style={{ gap: 8 }}>
                 <ConversionLegs
-                  direct={conversion?.group_id === null}
                   legs={legs}
                   meId={meId}
+                  scope={
+                    conversion.group_id === null && other
+                      ? {
+                          friendName: displayName(other, meId),
+                          kind: "direct",
+                        }
+                      : { kind: "group" }
+                  }
                 />
                 <AppText tone="muted" variant="small">
                   {ratesLabel(conversion.rates_date)}

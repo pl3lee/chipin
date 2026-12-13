@@ -16,9 +16,6 @@ export const ratesSentence = (ratesDate: string): string =>
 export const ratesLabel = (ratesDate: string): string =>
   `Rates of ${formatRatesDate(ratesDate)}`
 
-export const ratesNote = (currency: string, ratesDate: string): string =>
-  `${ratesLabel(ratesDate)}. Balances in other currencies become ${currency}.`
-
 export const approximateMoney = (
   amountMinor: number,
   currency: string

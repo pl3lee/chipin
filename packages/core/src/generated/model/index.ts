@@ -22,6 +22,7 @@ export * from './commentBody';
 export * from './commentRequestBody';
 export * from './connectionResponseBody';
 export * from './conversionMoney';
+export * from './conversionRate';
 export * from './conversionResponseBody';
 export * from './convertBody';
 export * from './convertedBalancesBody';

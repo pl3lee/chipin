@@ -4,6 +4,7 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
+import type { ConversionRate } from './conversionRate';
 import type { LegBody } from './legBody';
 
 export interface PreviewResponseBody {
@@ -12,5 +13,7 @@ export interface PreviewResponseBody {
   currency: string;
   /** @nullable */
   legs: LegBody[] | null;
+  /** @nullable */
+  rates: ConversionRate[] | null;
   rates_date: string;
 }

@@ -1,10 +1,14 @@
 import {
+  type ConversionLegScope,
+  conversionActivityLine,
+  conversionHeading,
   conversionPreviewNote,
   conversionRateText,
+  conversionToastMessage,
 } from "@chipin/core/conversion"
-import { todayISO } from "@chipin/core/date"
+import { shortDateLabel, todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
-import { useQueries, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { Info, Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
@@ -24,8 +28,6 @@ import { errorMessage } from "~/features/shell/error-message"
 import {
   deleteV1ConversionsByConversionId,
   getGetV1ConversionsPreviewQueryKey,
-  getGetV1FxRatesQueryOptions,
-  getV1Expenses,
   useGetV1ConversionsPreview,
   usePostV1Conversions,
 } from "~/generated/api/client"
@@ -36,7 +38,6 @@ import {
   type ConversionScope,
   conversionScopeParams,
   conversionScopeTitle,
-  ratesDayLabel,
 } from "./conversion"
 import { ConversionLegCard } from "./conversion-leg-card"
 
@@ -79,34 +80,15 @@ export function ConvertDialog({
   )
   const previewBody = successData(preview.data?.data)
   const previewError = preview.isError ? errorMessage(preview.error) : null
-  const sourceCurrencies = [
-    ...new Set(
-      (previewBody?.legs ?? [])
-        .flatMap((leg) => (leg.from ?? []).map((part) => part.currency))
-        .filter((code) => code !== target)
-    ),
-  ]
-  const rateQueries = useQueries({
-    queries: sourceCurrencies.map((base) =>
-      getGetV1FxRatesQueryOptions(
-        { base },
-        {
-          query: {
-            enabled: previewBody !== null,
-            staleTime: 12 * 60 * 60 * 1000,
-          },
-        }
-      )
-    ),
-  })
+  const legScope: ConversionLegScope =
+    "personId" in scope
+      ? { friendName: scope.name, kind: "direct" }
+      : { kind: "group" }
   const rateLines = previewBody
-    ? sourceCurrencies.flatMap((source, index) => {
-        const rate = successData(rateQueries[index]?.data?.data)?.rates?.[
-          target
-        ]
-        const text = rate ? conversionRateText(source, target, rate) : null
+    ? (previewBody.rates ?? []).flatMap((rate) => {
+        const text = conversionRateText(rate.currency, target, rate.rate)
         return text
-          ? [`${text} · ${ratesDayLabel(previewBody.rates_date)}`]
+          ? [`${text} · ${shortDateLabel(previewBody.rates_date)}`]
           : []
       })
     : []
@@ -123,17 +105,23 @@ export function ConvertDialog({
       })
       const created = successData(response.data)
       onClose()
-      const previewKey = getGetV1ConversionsPreviewQueryKey(
+      const previewPrefix = getGetV1ConversionsPreviewQueryKey(
         conversionScopeParams(scope, target)
       )[0]
-      await queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey[0] !== previewKey,
-      })
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: [previewPrefix],
+          refetchType: "none",
+        }),
+        queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] !== previewPrefix,
+        }),
+      ])
       if (!created) {
         return
       }
 
-      toast.success(`Balances are in ${created.currency}.`, {
+      toast.success(conversionToastMessage(created.currency), {
         action: {
           label: "Undo",
           onClick: () => {
@@ -142,9 +130,7 @@ export function ConvertDialog({
         },
         cancel: {
           label: "View",
-          onClick: () => {
-            void view(created.id)
-          },
+          onClick: () => view(created.id),
         },
       })
     } catch (caught) {
@@ -152,28 +138,13 @@ export function ConvertDialog({
     }
   }
 
-  const view = async (conversionId: string) => {
-    try {
-      const response = await getV1Expenses({
-        kind: "conversion",
-        ...("personId" in scope
-          ? { person_id: scope.personId }
-          : { group_id: scope.groupId }),
-      })
-      const expense = (successData(response.data)?.expenses ?? []).find(
-        (row) => row.conversion_id === conversionId
-      )
-      if (!expense) {
-        throw new Error("Conversion not found.")
-      }
-      const params = new URLSearchParams(location.search)
-      params.set("expense", expense.id)
-      navigate(`${location.pathname}?${params.toString()}`, {
-        preventScrollReset: true,
-      })
-    } catch (caught) {
-      toast.error(errorMessage(caught))
-    }
+  const view = (conversionId: string) => {
+    const params = new URLSearchParams(location.search)
+    params.delete("expense")
+    params.set("conversion", conversionId)
+    navigate(`${location.pathname}?${params.toString()}`, {
+      preventScrollReset: true,
+    })
   }
 
   const undo = async (conversionId: string) => {
@@ -182,7 +153,7 @@ export function ConvertDialog({
       await queryClient.invalidateQueries()
       toast.success("Conversion undone.")
     } catch (caught) {
-      toast.error(errorMessage(caught))
+      toast.error(`Could not undo the conversion. ${errorMessage(caught)}`)
     }
   }
 
@@ -236,27 +207,25 @@ export function ConvertDialog({
           ) : previewBody ? (
             <>
               <p className="font-medium text-base">
-                {"personId" in scope
-                  ? `After converting, your balance with ${scope.name} is in ${target}`
-                  : `After converting, this group holds ${target}`}
+                {conversionHeading(legScope, target)}
               </p>
-              <div className="flex items-start gap-2 rounded-md border border-owed/30 bg-accent px-3 py-2 text-accent-foreground text-sm">
+              <div className="flex items-start gap-2 rounded-md border border-accent-foreground/30 bg-accent px-3 py-2 text-accent-foreground text-sm">
                 <Info className="mt-0.5 size-4 shrink-0" />
                 <span>{conversionPreviewNote}</span>
               </div>
               <div className="space-y-3">
-                {(previewBody.legs ?? []).map((leg) => (
-                  <ConversionLegCard
-                    key={leg.person.id}
-                    leg={leg}
-                    meId={meId}
-                    scope={
-                      "personId" in scope
-                        ? { friendName: scope.name, kind: "direct" }
-                        : { kind: "group" }
-                    }
-                  />
-                ))}
+                {(previewBody.legs ?? [])
+                  .filter(
+                    (leg) => legScope.kind === "group" || leg.person.id === meId
+                  )
+                  .map((leg) => (
+                    <ConversionLegCard
+                      key={leg.person.id}
+                      leg={leg}
+                      meId={meId}
+                      scope={legScope}
+                    />
+                  ))}
               </div>
               {rateLines.map((line) => (
                 <p className="font-mono text-xs" key={line}>
@@ -264,9 +233,7 @@ export function ConvertDialog({
                 </p>
               ))}
               <p className="text-muted-foreground text-xs">
-                {"personId" in scope
-                  ? `The conversion is listed in your activity with ${scope.name}, and it can be undone there.`
-                  : "The conversion is listed in the group's activity, and it can be undone there."}
+                {conversionActivityLine(legScope)}
               </p>
             </>
           ) : null}
@@ -308,7 +275,8 @@ export function ConvertDialog({
                 disabled={
                   convert.isPending ||
                   preview.isLoading ||
-                  previewError !== null
+                  previewError !== null ||
+                  !preview.isSuccess
                 }
                 onClick={() => void confirm()}
                 type="button"
