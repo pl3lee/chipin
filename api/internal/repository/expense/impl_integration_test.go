@@ -428,6 +428,99 @@ func TestUpdateExpenseAcceptsCurrentExpectedUpdatedAt(t *testing.T) {
 	require.Equal(t, "Written with the current stamp", result.Description)
 }
 
+func TestSetExpenseReceiptKeepsTheVersionAndLeavesTheEditUndoable(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	first, err := f.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
+		ActorUserID: f.sam.ID, ExpenseID: created.ID, Path: created.ID.String() + "-a.png", ContentType: "image/png",
+	})
+	require.NoError(t, err)
+	require.Equal(t, created.ID.String()+"-a.png", first.ReceiptPath)
+	require.True(t, first.UpdatedAt.Equal(created.UpdatedAt), "%v != %v", first.UpdatedAt, created.UpdatedAt)
+	require.Equal(t, created.UpdatedBy.ID, first.UpdatedBy.ID)
+
+	replaced, err := f.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
+		ActorUserID: f.sam.ID, ExpenseID: created.ID, Path: created.ID.String() + "-b.png", ContentType: "image/png",
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, first.ReceiptPath, replaced.ReceiptPath)
+	require.True(t, replaced.UpdatedAt.Equal(created.UpdatedAt), "%v != %v", replaced.UpdatedAt, created.UpdatedAt)
+
+	revert := created
+	revert.UpdatedAt = f.now.Add(time.Hour)
+	record := f.createActivity(t, domainactivity.KindExpenseUpdated, revert, f.alex, f.groupID, []uuid.UUID{f.sam.ID})
+	undone, err := f.repository.UpdateExpense(ctx, revert, &created.UpdatedAt, record)
+	require.NoError(t, err)
+	require.Equal(t, created.Description, undone.Description)
+	require.Equal(t, replaced.ReceiptPath, undone.ReceiptPath)
+	require.Equal(t, replaced.ReceiptContentType, undone.ReceiptContentType)
+}
+
+func TestSetExpenseReceiptLeavesTheStoredReceiptWhenTheActorCannotReadIt(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	created, err := f.repository.CreateExpense(ctx, input, nil, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+
+	stored, err := f.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
+		ActorUserID: f.sam.ID, ExpenseID: created.ID, Path: created.ID.String() + "-a.png", ContentType: "image/png",
+	})
+	require.NoError(t, err)
+	require.Equal(t, created.ID.String()+"-a.png", stored.ReceiptPath)
+
+	_, err = f.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
+		ActorUserID: f.grandma.ID, ExpenseID: created.ID, Path: created.ID.String() + "-b.pdf", ContentType: "application/pdf",
+	})
+	require.ErrorIs(t, err, domainexpense.ErrExpenseNotFound)
+
+	unchanged, err := f.repository.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: created.ID})
+	require.NoError(t, err)
+	require.Equal(t, created.ID.String()+"-a.png", unchanged.ReceiptPath)
+	require.Equal(t, "image/png", unchanged.ReceiptContentType)
+}
+
+func TestSetExpenseReceiptAnswersTheCompleteExpense(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	input := f.groupExpense(t, f.now, 8420, f.alex)
+	input.Repeat = domainexpense.RepeatMonthly
+	input.LetPeopleClaimItems = true
+	schedule := &domainexpense.ScheduleInput{
+		ID:                mustV7(t),
+		TemplateExpenseID: input.ID,
+		Frequency:         domainexpense.RepeatMonthly,
+		NextDate:          time.Date(2026, time.December, 20, 0, 0, 0, 0, time.UTC),
+		CreatedByUserID:   f.alex.ID,
+		CreatedAt:         f.now,
+	}
+	created, err := f.repository.CreateExpense(ctx, input, schedule, f.createActivity(t, domainactivity.KindExpenseCreated, input, f.alex, f.groupID, []uuid.UUID{f.sam.ID}))
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatMonthly, created.Repeat)
+
+	receipted, err := f.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
+		ActorUserID: f.sam.ID, ExpenseID: created.ID, Path: created.ID.String() + "-r.png", ContentType: "image/png",
+	})
+	require.NoError(t, err)
+	require.True(t, receipted.HasReceipt())
+	require.Equal(t, domainexpense.RepeatMonthly, receipted.Repeat)
+	require.Equal(t, schedule.ID, receipted.RecurringScheduleID)
+	require.True(t, receipted.LetPeopleClaimItems)
+	require.Len(t, receipted.Payers, 1)
+	require.Len(t, receipted.Shares, 2)
+	require.Equal(t, "Dinner at Lupa", receipted.Description)
+}
+
 func TestUpdateExpenseReschedulesRecurringTemplate(t *testing.T) {
 	t.Parallel()
 

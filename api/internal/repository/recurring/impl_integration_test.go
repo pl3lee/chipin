@@ -390,7 +390,7 @@ func TestUpdateExpenseDoesNotReplayCaughtUpPeriods(t *testing.T) {
 			moved.Repeat = tt.repeat
 			moved.Date = tt.date
 			moved.UpdatedAt = f.now.Add(time.Hour)
-			_, err := f.expenses.UpdateExpense(ctx, moved, domainactivity.NewActivity{
+			_, err := f.expenses.UpdateExpense(ctx, moved, nil, domainactivity.NewActivity{
 				ID:          mustV7(t),
 				ActorUserID: f.alex.ID,
 				Kind:        domainactivity.KindExpenseUpdated,
@@ -458,7 +458,7 @@ WHERE id = $5`,
 
 	updated := make(chan error, 1)
 	go func() {
-		_, updateErr := f.expenses.UpdateExpense(context.Background(), moved, record)
+		_, updateErr := f.expenses.UpdateExpense(context.Background(), moved, nil, record)
 		updated <- updateErr
 	}()
 
@@ -544,16 +544,90 @@ func TestStopSchedule(t *testing.T) {
 	template := f.createTemplate(t)
 	policy := f.schedule(t, template.ID, "monthly", time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC))
 
-	stopped, err := f.repository.StopSchedule(ctx, domainexpense.ScheduleStop{ID: policy.ID, StoppedAt: f.now})
+	stopped, err := f.repository.StopSchedule(ctx, domainexpense.ScheduleStop{
+		ID: policy.ID, TemplateExpenseID: template.ID, ActorUserID: f.sam.ID, StoppedAt: f.now,
+	})
 	require.NoError(t, err)
 	require.False(t, stopped.StoppedAt.IsZero())
 
 	_, err = f.queries.GetActiveRecurringScheduleByTemplate(ctx, uuidValue(template.ID))
 	require.ErrorIs(t, err, pgx.ErrNoRows)
 
+	// The stop moves the template's version, even when it lands on the same
+	// microsecond the template already carried.
+	moved, err := f.expenses.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: template.ID, IncludeDeleted: true})
+	require.NoError(t, err)
+	require.True(t, moved.UpdatedAt.Equal(f.now.Add(time.Microsecond)), "%v", moved.UpdatedAt)
+	require.Equal(t, f.sam.ID, moved.UpdatedBy.ID)
+	require.Equal(t, domainexpense.RepeatNone, moved.Repeat)
+
 	claimed, err := f.repository.ProcessNextDue(ctx, time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
 	require.False(t, claimed)
+}
+
+func TestStopScheduleRejectsStaleUndoAndKeepsTheScheduleStopped(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	template := f.createTemplate(t)
+	policy := f.schedule(t, template.ID, "monthly", time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC))
+	stale := template.UpdatedAt
+
+	_, err := f.repository.StopSchedule(ctx, domainexpense.ScheduleStop{
+		ID: policy.ID, TemplateExpenseID: template.ID, ActorUserID: f.sam.ID, StoppedAt: f.now,
+	})
+	require.NoError(t, err)
+
+	// The Undo of an edit saved before the stop restores the old repeat choice.
+	revert := template
+	revert.UpdatedAt = f.now.Add(time.Hour)
+	record := domainactivity.NewActivity{
+		ID:          mustV7(t),
+		ActorUserID: f.alex.ID,
+		Kind:        domainactivity.KindExpenseUpdated,
+		GroupID:     f.groupID,
+		ExpenseID:   template.ID,
+		Payload:     domainactivity.Payload{ExpenseDescription: revert.Description, ChangedFields: []string{"description", "repeat"}},
+		CreatedAt:   f.now.Add(time.Hour),
+	}
+	_, err = f.expenses.UpdateExpense(ctx, revert, &stale, record)
+	require.ErrorIs(t, err, domainexpense.ErrExpenseChanged)
+
+	_, err = f.queries.GetActiveRecurringScheduleByTemplate(ctx, uuidValue(template.ID))
+	require.ErrorIs(t, err, pgx.ErrNoRows)
+	claimed, err := f.repository.ProcessNextDue(ctx, time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	require.False(t, claimed)
+
+	after, err := f.expenses.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: template.ID, IncludeDeleted: true})
+	require.NoError(t, err)
+	require.Equal(t, domainexpense.RepeatNone, after.Repeat)
+	require.Equal(t, "Rent", after.Description)
+}
+
+func TestStopScheduleRollsBackForAnotherTemplatesSchedule(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+	template := f.createTemplate(t)
+	other := f.createTemplate(t)
+	policy := f.schedule(t, template.ID, "monthly", time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC))
+
+	_, err := f.repository.StopSchedule(ctx, domainexpense.ScheduleStop{
+		ID: policy.ID, TemplateExpenseID: other.ID, ActorUserID: f.sam.ID, StoppedAt: f.now,
+	})
+	require.ErrorIs(t, err, domainexpense.ErrScheduleNotFound)
+
+	_, err = f.queries.GetActiveRecurringScheduleByTemplate(ctx, uuidValue(template.ID))
+	require.NoError(t, err)
+	for _, id := range []uuid.UUID{template.ID, other.ID} {
+		unchanged, readErr := f.expenses.GetExpense(ctx, domainexpense.GetInput{ActorUserID: f.alex.ID, ExpenseID: id, IncludeDeleted: true})
+		require.NoError(t, readErr)
+		require.True(t, unchanged.UpdatedAt.Equal(f.now), "%v", unchanged.UpdatedAt)
+	}
 }
 
 type instanceRow struct {

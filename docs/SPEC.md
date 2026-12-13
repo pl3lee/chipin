@@ -642,6 +642,9 @@ repeat, recurring_schedule_id, receipt_url, comment_count, my_effect_minor, conv
 rates_date, converted, created_by: Person, updated_by: Person, created_at, updated_at, deleted_at }`.
 `recurring_schedule_id` is the expense's own schedule while `repeat` is not `none`; otherwise the
 schedule that generated it, if any. Stop a schedule only when `repeat` is not `none`.
+`created_at` and `updated_at` are RFC3339 timestamps that keep the microseconds they were stored
+with, so two stamps of the same instant serialize identically and a reader can compare them as
+strings.
 `my_effect_minor` = my paid − my owed (positive: I lent; negative: I borrowed; 0: not involved).
 
 `converted` = `{ currency, total_minor, my_share_minor, my_effect_minor, rates_date }`: the total,
@@ -665,7 +668,7 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   conversion matches when the person is in any of its legs, not only the target leg the list
   collapses to. `q` matches description and notes (ILIKE).
 - `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
-- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (an update may carry `expected_updated_at`, an RFC3339 timestamp: when set and different from the expense's current `updated_at`, the update answers 409 "this expense changed after you saved it" and writes nothing; only the editor's Undo sends it. Changing `repeat` updates or
+- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (an update may carry `expected_updated_at`, an RFC3339 timestamp: when set and different from the expense's current `updated_at`, the update answers 409 "this expense changed after you saved it" and writes nothing; only the editor's Undo sends it. `updated_at` and `updated_by` version the whole editable ledger state — description, category, amount, split and payers, group, items and their claims, and the repeat choice — so every write to it moves the pair, including a direct stop of the expense's schedule; the receipt attachment is not part of that version. Changing `repeat` updates or
   stops the schedule; turning repeat on, or changing the date or frequency of a repeating
   expense, continues at the first occurrence after the latest copy that is on or after today;
   missed periods are not backfilled. Creating an expense with a past date and repeat on does
@@ -686,14 +689,23 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   (author only). Deleting a comment removes its text from the activity feed, expense history,
   agent views and pending notifications.
 - `PUT /v1/expenses/{id}/receipt` multipart field `file` (image/jpeg, png, webp, heic, pdf;
-  max 10 MB), `GET /v1/expenses/{id}/receipt` streams it, `DELETE` removes it. `receipt_url`
-  carries a version, so a replaced receipt gets a new URL; clients use it as given. Stored under
-  `UPLOAD_DIR`.
+  max 10 MB) → the complete `Expense`, `repeat` and `let_people_claim_items` included;
+  `GET /v1/expenses/{id}/receipt` streams it; `DELETE` removes it and answers 204 with no body.
+  A receipt write changes the receipt columns only: it leaves `updated_at` and `updated_by`
+  alone, so a receipt replaced during an edit does not stop that edit's Undo, and Undo never
+  restores or removes a receipt. `receipt_url` carries its own
+  version, an opaque SHA256 digest of the stored file reference (a fresh reference per write), so
+  a replaced receipt gets a new URL while an unchanged one keeps it; clients use it as given and
+  the stored path is never exposed. Stored under `UPLOAD_DIR`.
 - `POST /v1/payments` `{ group_id?, from_person_id, to_person_id, currency, amount_minor, date,
   notes? }` → `Expense` (kind `payment`). `PUT /v1/payments/{id}` same body.
 - Item claims (below).
 - `GET /v1/recurring` → `{ schedules: [{ id, frequency, next_date, template: Expense }] }`.
-  `DELETE /v1/recurring/{id}` stops it. A background loop in the API (every 15 minutes, and at
+  `DELETE /v1/recurring/{id}` stops it and moves the template expense's `updated_at` and
+  `updated_by` in the same transaction, under the expense row's lock, so an editor's Undo that
+  still carries the older version conflicts instead of restarting a schedule somebody stopped.
+  The runner's own stops and its advancement of `next_date` leave the version alone: they do not
+  change the person's repeat choice. A background loop in the API (every 15 minutes, and at
   start) creates due expenses by copying the template with the due date and advances `next_date`
   until it is in the future.
 - `GET /v1/categories` → `{ categories: [{ id, label, section, section_label, icon }] }`.

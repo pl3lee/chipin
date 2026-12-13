@@ -1520,29 +1520,21 @@ func (q *Queries) SetExpenseDeleted(ctx context.Context, arg SetExpenseDeletedPa
 const setExpenseReceipt = `-- name: SetExpenseReceipt :one
 UPDATE expenses
 SET receipt_path = $1,
-    receipt_content_type = $2,
-    updated_by_user_id = $3,
-    updated_at = $4
-WHERE id = $5
+    receipt_content_type = $2
+WHERE id = $3
 RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id, let_people_claim_items
 `
 
 type SetExpenseReceiptParams struct {
-	ReceiptPath        pgtype.Text        `json:"receipt_path"`
-	ReceiptContentType pgtype.Text        `json:"receipt_content_type"`
-	UpdatedByUserID    pgtype.UUID        `json:"updated_by_user_id"`
-	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
-	ID                 pgtype.UUID        `json:"id"`
+	ReceiptPath        pgtype.Text `json:"receipt_path"`
+	ReceiptContentType pgtype.Text `json:"receipt_content_type"`
+	ID                 pgtype.UUID `json:"id"`
 }
 
+// The attachment is not part of the editable ledger state, so a receipt write
+// leaves updated_by_user_id and updated_at, the version Undo compares, alone.
 func (q *Queries) SetExpenseReceipt(ctx context.Context, arg SetExpenseReceiptParams) (Expense, error) {
-	row := q.db.QueryRow(ctx, setExpenseReceipt,
-		arg.ReceiptPath,
-		arg.ReceiptContentType,
-		arg.UpdatedByUserID,
-		arg.UpdatedAt,
-		arg.ID,
-	)
+	row := q.db.QueryRow(ctx, setExpenseReceipt, arg.ReceiptPath, arg.ReceiptContentType, arg.ID)
 	var i Expense
 	err := row.Scan(
 		&i.ID,

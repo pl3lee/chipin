@@ -6,7 +6,6 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
-	"strconv"
 	"testing"
 	"time"
 
@@ -33,6 +32,10 @@ var (
 	alex = domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a001"), Name: "Alex Rivera", Email: "alex@example.com", HasIdentity: true}
 	sam  = domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000a002"), Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true}
 )
+
+// The URL version of the sample receipt file "receipt.png": the digest of the
+// stored reference, independent of the expense's updated_at.
+const receiptFileVersion = "fcee47250a8a8f4f049efbf27d3001a4956487c47720812ee92877d95b68192d"
 
 func uid(value byte) uuid.UUID {
 	var id uuid.UUID
@@ -77,7 +80,7 @@ func sampleExpense() domainexpense.Expense {
 func expectedExpenseBody() expensetransport.Expense {
 	groupID := uid(2).String()
 	scheduleID := uid(4).String()
-	receiptURL := "/v1/expenses/" + uid(1).String() + "/receipt?v=" + strconv.FormatInt(time.Date(2026, time.November, 20, 10, 0, 0, 0, time.UTC).UnixMicro(), 10)
+	receiptURL := "/v1/expenses/" + uid(1).String() + "/receipt?v=" + receiptFileVersion
 
 	return expensetransport.Expense{
 		ID:                  uid(1).String(),
@@ -602,7 +605,7 @@ func sampleDeletedExpense() domainexpense.Expense {
 func expectedDeletedExpenseBody() expensetransport.Expense {
 	body := expectedExpenseBody()
 	deletedAt := "2026-11-21T09:00:00Z"
-	receiptURL := "/v1/expenses/" + uid(1).String() + "/receipt?v=" + strconv.FormatInt(time.Date(2026, time.November, 21, 9, 0, 0, 0, time.UTC).UnixMicro(), 10)
+	receiptURL := "/v1/expenses/" + uid(1).String() + "/receipt?v=" + receiptFileVersion
 	body.ReceiptURL = &receiptURL
 	body.UpdatedAt = deletedAt
 	body.DeletedAt = &deletedAt

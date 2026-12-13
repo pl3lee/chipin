@@ -71,11 +71,11 @@ WHERE id = sqlc.arg(id)
 RETURNING *;
 
 -- name: SetExpenseReceipt :one
+-- The attachment is not part of the editable ledger state, so a receipt write
+-- leaves updated_by_user_id and updated_at, the version Undo compares, alone.
 UPDATE expenses
 SET receipt_path = sqlc.arg(receipt_path),
-    receipt_content_type = sqlc.arg(receipt_content_type),
-    updated_by_user_id = sqlc.arg(updated_by_user_id),
-    updated_at = sqlc.arg(updated_at)
+    receipt_content_type = sqlc.arg(receipt_content_type)
 WHERE id = sqlc.arg(id)
 RETURNING *;
 

@@ -483,7 +483,6 @@ func (s *ExpenseServiceImpl) SetReceipt(ctx context.Context, input SetReceiptInp
 		ExpenseID:   existing.ID,
 		Path:        saved.Path,
 		ContentType: saved.ContentType,
-		UpdatedAt:   time.Now().UTC().Truncate(time.Microsecond),
 	})
 	if updateErr != nil {
 		_ = s.receipts.Delete(ctx, saved.Path)
@@ -526,7 +525,6 @@ func (s *ExpenseServiceImpl) DeleteReceipt(ctx context.Context, input DeleteRece
 	updated, err := s.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
 		ActorUserID: input.Actor.ID,
 		ExpenseID:   existing.ID,
-		UpdatedAt:   time.Now().UTC().Truncate(time.Microsecond),
 	})
 	if err != nil {
 		return domainexpense.Expense{}, fmt.Errorf("delete expense receipt: %w", err)
