@@ -15,6 +15,8 @@ import {
   REPEAT_LABELS,
   REPEAT_OPTIONS,
   type RepeatOption,
+  savedExpenseMessage,
+  splitMismatchError,
 } from "@chipin/core/expense-editor"
 import type {
   Input as ExpenseInput,
@@ -29,7 +31,7 @@ import {
 } from "@chipin/core/person"
 import { rateHintTarget } from "@chipin/core/rate-hint"
 import { useQueryClient } from "@tanstack/react-query"
-import { ChevronDown } from "lucide-react"
+import { Check, ChevronDown, CircleAlert, Undo2 } from "lucide-react"
 import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "~/components/ui/button"
@@ -43,6 +45,7 @@ import { Input } from "~/components/ui/input"
 import { Textarea } from "~/components/ui/textarea"
 import { errorMessage } from "~/features/shell/error-message"
 import {
+  deleteV1ExpensesByExpenseId,
   useGetV1Categories,
   useGetV1ExpensesByExpenseId,
   useGetV1Groups,
@@ -67,7 +70,7 @@ import { ReceiptField } from "./receipt-field"
 import { SentenceSummary } from "./sentence-summary"
 import { SplitPanel } from "./split-panel"
 import { useEditorDirectory } from "./use-editor-data"
-import { useExpenseSave } from "./use-expense-save"
+import { type SavedExpenseNotice, useExpenseSave } from "./use-expense-save"
 import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
 
@@ -125,6 +128,10 @@ export function ExpenseEditorDialog({
     [groupsQuery.data]
   )
   const expense = successData(expenseQuery.data?.data)
+  const loadError = meQuery.error ?? groupsQuery.error ?? expenseQuery.error
+  const loadMessage = expenseQuery.error
+    ? "Couldn't load this expense."
+    : "Couldn't load the form."
   const ready =
     open &&
     me !== null &&
@@ -176,6 +183,29 @@ export function ExpenseEditorDialog({
             onClose={onClose}
             seedPeople={expense ? expensePeople(expense) : []}
           />
+        ) : loadError ? (
+          <div className="space-y-4 px-5 py-6 sm:px-6">
+            <p className="flex items-start gap-2 text-destructive text-sm">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              {loadMessage}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button onClick={onClose} type="button" variant="ghost">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  void meQuery.refetch()
+                  void groupsQuery.refetch()
+                  void expenseQuery.refetch()
+                }}
+                type="button"
+                variant="outline"
+              >
+                Try again
+              </Button>
+            </div>
+          </div>
         ) : (
           <EditorSkeleton />
         )}
@@ -407,19 +437,70 @@ function ExpenseEditorForm({
     dispatch({ type: "setReceipt", receipt: file })
   }
 
+  const [savedNotice, setSavedNotice] = useState<SavedExpenseNotice | null>(
+    null
+  )
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+
+  const undoSavedNotice = async () => {
+    if (!savedNotice) {
+      return
+    }
+    try {
+      await deleteV1ExpensesByExpenseId(savedNotice.expenseId)
+      setSavedNotice(null)
+      void queryClient.invalidateQueries()
+      toast.success("Undone.")
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }
+
   const { save, saveError, saving } = useExpenseSave({
     dispatch,
     meId: me.id,
-    onAddAnother: () => {
+    onAddAnother: (notice) => {
+      setSavedNotice(notice)
       setMoreOpen(false)
       setPreviewShares(null)
       setWithQuery("")
     },
     onClose,
+    previousState: initialState,
     state,
-    today,
     members: activeGroup ? liveMembers(activeGroup.members) : undefined,
   })
+
+  useEffect(() => {
+    if (!saveError) {
+      return
+    }
+    if (saveError.field === "payer" && state.activePanel !== "paid") {
+      dispatch({ type: "setPanel", panel: "paid" })
+      return
+    }
+    if (saveError.field === "split" && state.activePanel !== "split") {
+      dispatch({ type: "setPanel", panel: "split" })
+      return
+    }
+    const targetId: Record<FieldError["field"], string> = {
+      amount: "expense-amount",
+      category: "expense-description",
+      date: "expense-date",
+      description: "expense-description",
+      general: "expense-form-top",
+      payer: "expense-payer-split",
+      split: "expense-payer-split",
+      with: "expense-with",
+    }
+    const element = document.getElementById(targetId[saveError.field])
+    element?.scrollIntoView({ block: "start" })
+    const focusable =
+      element?.querySelector<HTMLElement>(
+        "textarea:not([disabled]), input:not([disabled]), select:not([disabled]), button:not([disabled])"
+      ) ?? null
+    focusable?.focus({ preventScroll: true })
+  }, [saveError, state.activePanel])
 
   const errorFor = (field: FieldError["field"]) =>
     saveError?.field === field ? saveError.message : null
@@ -429,6 +510,7 @@ function ExpenseEditorForm({
   return (
     <div
       className="flex min-h-0 flex-1 flex-col"
+      id="expense-form-top"
       onPaste={(event) => {
         const file = [...event.clipboardData.files].find((candidate) =>
           candidate.type.startsWith("image/")
@@ -440,7 +522,38 @@ function ExpenseEditorForm({
         acceptFile(file)
       }}
     >
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+      <div
+        className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6"
+        ref={scrollRef}
+      >
+        {savedNotice ? (
+          <div className="flex items-center gap-2 rounded-[10px] border border-primary/30 bg-accent px-3 py-2.5 text-sm">
+            <Check className="size-4 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1 truncate font-medium">
+              {savedExpenseMessage(
+                "saved",
+                savedNotice.description,
+                savedNotice.amountMinor,
+                savedNotice.currency
+              )}
+            </span>
+            <Button
+              onClick={() => void undoSavedNotice()}
+              size="xs"
+              type="button"
+              variant="ghost"
+            >
+              <Undo2 />
+              Undo
+            </Button>
+          </div>
+        ) : null}
+        {saveError?.field === "general" ? (
+          <p className="flex items-start gap-2 rounded-[10px] border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-destructive text-sm">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" />
+            {saveError.message}
+          </p>
+        ) : null}
         <div id="expense-with">
           <WithPicker
             adding={createFriend.isPending}
@@ -484,7 +597,7 @@ function ExpenseEditorForm({
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1.5" id="expense-description">
           <div className="flex items-center gap-2">
             <CategoryPicker
               categories={categories}
@@ -497,7 +610,11 @@ function ExpenseEditorForm({
             <Input
               aria-label="Description"
               autoFocus
-              className="h-11 flex-1 text-base"
+              className={cn(
+                "h-11 flex-1 text-base",
+                (errorFor("description") || errorFor("category")) &&
+                  "border-destructive"
+              )}
               onChange={(event) =>
                 dispatch({ type: "setDescription", value: event.target.value })
               }
@@ -506,12 +623,16 @@ function ExpenseEditorForm({
             />
           </div>
           {errorFor("description") ? (
-            <p className="text-destructive text-xs">
+            <p className="flex items-center gap-1.5 text-destructive text-xs">
+              <CircleAlert className="size-3.5 shrink-0" />
               {errorFor("description")}
             </p>
           ) : null}
           {errorFor("category") ? (
-            <p className="text-destructive text-xs">{errorFor("category")}</p>
+            <p className="flex items-center gap-1.5 text-destructive text-xs">
+              <CircleAlert className="size-3.5 shrink-0" />
+              {errorFor("category")}
+            </p>
           ) : null}
         </div>
 
@@ -529,7 +650,7 @@ function ExpenseEditorForm({
           rateHint={rateHint}
         />
 
-        <div className="space-y-2">
+        <div className="space-y-2" id="expense-payer-split">
           <SentenceSummary
             activePanel={
               state.activePanel === "paid" || state.activePanel === "split"
@@ -556,7 +677,11 @@ function ExpenseEditorForm({
               defaultSplitGroup={defaultSplitGroup}
               directory={directory}
               dispatch={dispatch}
-              error={previewError ?? errorFor("split")}
+              error={
+                splitMismatchError(state)?.message ??
+                previewError ??
+                errorFor("split")
+              }
               meId={me.id}
               pending={
                 previewable && previewByPerson === null && previewError === null
@@ -566,14 +691,20 @@ function ExpenseEditorForm({
             />
           ) : null}
           {errorFor("payer") && state.activePanel !== "paid" ? (
-            <p className="text-destructive text-xs">{errorFor("payer")}</p>
+            <p className="flex items-center gap-1.5 text-destructive text-xs">
+              <CircleAlert className="size-3.5 shrink-0" />
+              {errorFor("payer")}
+            </p>
           ) : null}
           {errorFor("split") && state.activePanel !== "split" ? (
-            <p className="text-destructive text-xs">{errorFor("split")}</p>
+            <p className="flex items-center gap-1.5 text-destructive text-xs">
+              <CircleAlert className="size-3.5 shrink-0" />
+              {errorFor("split")}
+            </p>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" id="expense-date">
           <Button
             onClick={() => dispatch({ type: "setDate", value: today })}
             size="xs"
@@ -618,7 +749,8 @@ function ExpenseEditorForm({
             />
           </Button>
           {errorFor("date") ? (
-            <p className="w-full text-destructive text-xs">
+            <p className="flex w-full items-center gap-1.5 text-destructive text-xs">
+              <CircleAlert className="size-3.5 shrink-0" />
               {errorFor("date")}
             </p>
           ) : null}
@@ -668,7 +800,7 @@ function ExpenseEditorForm({
 
       <EditorFooter
         editing={state.expenseId !== null}
-        error={saveError?.field === "general" ? saveError.message : null}
+        error={null}
         onSave={(mode) => void save(mode)}
         saving={saving}
       />

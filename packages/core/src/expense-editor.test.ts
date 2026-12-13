@@ -17,6 +17,8 @@ import {
   payerNames,
   payerRemainingMinor,
   remainingToAssign,
+  savedExpenseMessage,
+  splitMismatchError,
   splitValuePlaceholder,
   stateFromExpense,
   unclaimedLinesError,
@@ -490,7 +492,7 @@ describe("switching split methods", () => {
     ])
   })
 
-  it("keeps existing values when switching back and forth", () => {
+  it("starts fresh when switching split methods", () => {
     let state = expenseEditorReducer(
       { ...stateFor(), amount: "84.20", description: "Dinner" },
       { type: "setSplitMethod", method: "exact" }
@@ -509,7 +511,25 @@ describe("switching split methods", () => {
       method: "exact",
     })
 
-    expect(state.participants[1]?.value).toBe("20.00")
+    expect(state.participants.map((p) => p.value)).toEqual(["42.10", "42.10"])
+  })
+
+  it("does not carry shares numbers into an adjustment split", () => {
+    let state = expenseEditorReducer(stateFor(), {
+      type: "setSplitMethod",
+      method: "shares",
+    })
+    state = expenseEditorReducer(state, {
+      type: "setParticipantValue",
+      personId: sam.id,
+      value: "3",
+    })
+    state = expenseEditorReducer(state, {
+      type: "setSplitMethod",
+      method: "adjustment",
+    })
+
+    expect(state.participants.map((p) => p.value)).toEqual(["0.00", "0.00"])
   })
 })
 
@@ -753,7 +773,7 @@ describe("groupDefaultSplit", () => {
 })
 
 describe("nextExpenseState", () => {
-  it("keeps the group, people and payer but clears the fields", () => {
+  it("keeps the group and people but resets the payer to me and clears the fields", () => {
     const saved = {
       ...stateFor(),
       amount: "84.20",
@@ -771,7 +791,8 @@ describe("nextExpenseState", () => {
     expect(next.expenseId).toBeNull()
     expect(next.groupId).toBe("g-1")
     expect(next.peopleIds).toEqual([me.id, sam.id])
-    expect(next.payers).toEqual([{ amount: "", personId: sam.id }])
+    expect(next.payers).toEqual([{ amount: "", personId: me.id }])
+    expect(next.multiplePayers).toBe(false)
     expect(next.description).toBe("")
     expect(next.amount).toBe("")
     expect(next.notes).toBe("")
@@ -832,6 +853,34 @@ describe("nextExpenseState", () => {
     )
 
     expect(next.participants.map((p) => p.value)).toEqual(["2", "1"])
+  })
+})
+
+describe("savedExpenseMessage", () => {
+  it("names an added expense with its amount", () => {
+    expect(savedExpenseMessage("added", "Taxi home", 4000, "USD")).toBe(
+      "Added Taxi home \u00b7 $40.00"
+    )
+    expect(savedExpenseMessage("saved", "Taxi home", 4000, "USD")).toBe(
+      "Saved Taxi home \u00b7 $40.00"
+    )
+  })
+
+  it("exposes the split mismatch on its own for the split field", () => {
+    const state = {
+      ...stateFor(),
+      amount: "60.00",
+      description: "Taxi home",
+      participants: [
+        { included: true, personId: me.id, value: "35.00" },
+        { included: true, personId: sam.id, value: "30.00" },
+      ],
+      splitMethod: "exact" as const,
+    }
+    expect(splitMismatchError(state)).toEqual({
+      field: "split",
+      message: "Amounts add up to $65.00, $5.00 over",
+    })
   })
 })
 
@@ -1107,7 +1156,7 @@ describe("validateExpenseEditor", () => {
 
     expect(validateExpenseEditor(state)).toEqual({
       field: "payer",
-      message: "Payers paid $90.00, total is $100.00.",
+      message: "Payers paid $90.00, $10.00 short of the $100.00 total.",
     })
   })
 
@@ -1133,7 +1182,7 @@ describe("validateExpenseEditor", () => {
     })
   })
 
-  it("leaves split math the server owns to the preview", () => {
+  it("names a percent split that does not add up to 100", () => {
     const state = expenseEditorReducer(
       { ...stateFor(), amount: "90", description: "Dinner" },
       { type: "setSplitMethod", method: "percent" }
@@ -1144,10 +1193,52 @@ describe("validateExpenseEditor", () => {
       value: "40",
     })
 
-    expect(validateExpenseEditor(short)).toBeNull()
+    expect(validateExpenseEditor(short)).toEqual({
+      field: "split",
+      message: "Percents add up to 90%, 10% short",
+    })
     expect(remainingToAssign(short)).toEqual({
       kind: "percent",
       remainingPercent: 10,
+    })
+  })
+
+  it("names exact amounts that add up over the total", () => {
+    let state = expenseEditorReducer(
+      { ...stateFor(), amount: "60.00", description: "Taxi home" },
+      { type: "setSplitMethod", method: "exact" }
+    )
+    state = expenseEditorReducer(state, {
+      type: "setParticipantValue",
+      personId: me.id,
+      value: "35.00",
+    })
+    state = expenseEditorReducer(state, {
+      type: "setParticipantValue",
+      personId: sam.id,
+      value: "30.00",
+    })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Amounts add up to $65.00, $5.00 over",
+    })
+  })
+
+  it("names exact amounts that add up short of the total", () => {
+    let state = expenseEditorReducer(
+      { ...stateFor(), amount: "60.00", description: "Taxi home" },
+      { type: "setSplitMethod", method: "exact" }
+    )
+    state = expenseEditorReducer(state, {
+      type: "setParticipantValue",
+      personId: sam.id,
+      value: "25.00",
+    })
+
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "split",
+      message: "Amounts add up to $55.00, $5.00 short",
     })
   })
 

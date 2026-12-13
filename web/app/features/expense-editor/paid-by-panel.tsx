@@ -5,7 +5,7 @@ import {
   payerRemainingMinor,
 } from "@chipin/core/expense-editor"
 import type { EditorPerson } from "@chipin/core/person"
-import { Check } from "lucide-react"
+import { Check, CircleAlert } from "lucide-react"
 import type { Dispatch } from "react"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -99,7 +99,10 @@ export function PaidByPanel({
                 </span>
                 <Input
                   aria-label={`${person?.name ?? "Person"} paid`}
-                  className="h-8 w-24 text-right font-mono text-sm"
+                  className={cn(
+                    "h-8 w-24 text-right font-mono text-sm",
+                    error && "border-destructive"
+                  )}
                   inputMode="decimal"
                   onChange={(event) =>
                     dispatch({
@@ -133,7 +136,12 @@ export function PaidByPanel({
               <span className="text-owed">All assigned</span>
             )}
           </div>
-          {error ? <p className="text-destructive text-xs">{error}</p> : null}
+          {error ? (
+            <p className="flex items-center gap-1.5 text-destructive text-xs">
+              <CircleAlert className="size-3.5 shrink-0" />
+              {error}
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-1">

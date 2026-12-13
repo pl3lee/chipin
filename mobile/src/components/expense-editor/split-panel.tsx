@@ -78,21 +78,6 @@ export function SplitPanel({
         value={state.splitMethod}
       />
 
-      {error ? (
-        <AppText
-          style={{
-            backgroundColor: colors.oweSoft,
-            borderRadius: 8,
-            paddingHorizontal: 8,
-            paddingVertical: 6,
-          }}
-          tone="owe"
-          variant="caption"
-        >
-          {error}
-        </AppText>
-      ) : null}
-
       {settingsGroup ? (
         <AppText tone="muted" variant="caption">
           Default split from {settingsGroup.name} settings.
@@ -179,7 +164,7 @@ export function SplitPanel({
                         styles.amount,
                         {
                           backgroundColor: colors.card,
-                          borderColor: colors.border,
+                          borderColor: error ? colors.owe : colors.border,
                           color: colors.ink,
                           fontFamily: fonts.mono,
                         },
@@ -250,7 +235,7 @@ export function SplitPanel({
                   style={[
                     styles.itemName,
                     {
-                      borderColor: colors.border,
+                      borderColor: error ? colors.owe : colors.border,
                       color: colors.ink,
                       fontFamily: fonts.body,
                     },
@@ -273,7 +258,7 @@ export function SplitPanel({
                   style={[
                     styles.amount,
                     {
-                      borderColor: colors.border,
+                      borderColor: error ? colors.owe : colors.border,
                       color: colors.ink,
                       fontFamily: fonts.mono,
                     },
@@ -395,7 +380,7 @@ export function SplitPanel({
                   styles.amount,
                   {
                     backgroundColor: colors.card,
-                    borderColor: colors.border,
+                    borderColor: error ? colors.owe : colors.border,
                     color: colors.ink,
                     fontFamily: fonts.mono,
                   },
@@ -415,6 +400,15 @@ export function SplitPanel({
         </View>
       ) : null}
 
+      {error ? (
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
+          <Ionicons color={colors.owe} name="alert-circle" size={14} />
+          <AppText tone="owe" variant="caption">
+            {error}
+          </AppText>
+        </View>
+      ) : null}
+
       <View
         style={{
           borderTopColor: colors.border,
@@ -431,7 +425,9 @@ export function SplitPanel({
             justifyContent: "space-between",
           }}
         >
-          <View style={{ flex: 1 }}>{remainingLabel(state)}</View>
+          <View style={{ flex: 1 }}>
+            {error ? null : remainingLabel(state)}
+          </View>
           {total !== null ? (
             <AppText tone="muted" variant="caption">
               Total{" "}

@@ -50,8 +50,7 @@ covers `DEV_HOST`, Tailscale, the second user and the database the run uses.
   with an unclaimed line, as the API does.
 - **Currency** — converted totals (`≈ CA$12.34` with the rates date) on balances,
   friends and groups, an approximate converted amount on expenses in another
-  currency, and a rate hint under the expense form's amount (`≈ €32.00 at
-  today's rate`) that switches the expense to the group's currency in one tap.
+  currency, and a rate hint under the expense form's amount (`Use €32.00 in EUR`) that switches the expense to the group's currency in one tap.
   Preview, confirm and undo a conversion of a group's balances or a friend's
   direct balance to one currency; the recorded conversion shows in the expense
   list and in activity, and opens its own detail with undo and restore.
