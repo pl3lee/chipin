@@ -3,14 +3,13 @@ package shared
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
-	"runtime/debug"
 
 	"github.com/danielgtaylor/huma/v2"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"github.com/pl3lee/chipin/api/internal/errlog"
+	"github.com/pl3lee/chipin/api/internal/observability"
 )
 
 const internalErrorDetail = "Internal Server Error"
@@ -127,14 +126,17 @@ func InternalError(ctx context.Context, err error) huma.StatusError {
 	return newError(http.StatusInternalServerError, ErrorKeyInternalError, internalErrorDetail)
 }
 
-// LogPanic records a panic the recovery middleware caught: the stack in the log,
-// the panic message as an exception report.
+// LogPanic records a panic the recovery middleware caught: safe stack frames
+// in the log and the stable panic class as an exception report.
 func LogPanic(ctx context.Context, recovered any) {
-	message := fmt.Sprint(recovered)
-	slog.ErrorContext(ctx, "panic", "panic", message, "stack", string(debug.Stack()))
+	attrs := []any{"error_class", "panic", "stack", observability.StackFrames()}
+	if id := observability.RequestID(ctx); id != "" {
+		attrs = append(attrs, "request_id", id)
+	}
+	slog.ErrorContext(ctx, observability.PanicMessage, attrs...)
 	errlog.ReportException(ctx, domainanalytics.ServerError{
 		Kind:    domainanalytics.ServerErrorKindPanic,
-		Message: message,
+		Message: "panic",
 	})
 }
 

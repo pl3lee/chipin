@@ -40,6 +40,7 @@ describe("readServerInfo", () => {
       authProviders: ["google", "apple", "review"],
       service: "chipin",
       signupMode: "invited",
+      telemetry: null,
     })
     expect(offersAuthProvider(serverInfo, "apple")).toBe(true)
     expect(offersAuthProvider(serverInfo, "review")).toBe(true)
@@ -70,6 +71,7 @@ describe("readServerInfo", () => {
       authProviders: ["google"],
       service: "chipin",
       signupMode: "open",
+      telemetry: null,
     })
   })
 
@@ -93,6 +95,50 @@ describe("readServerInfo", () => {
       posthogHost: "https://us.i.posthog.com",
       posthogToken: "phc_example",
     })
+  })
+
+  it("reads validated telemetry and fails closed on malformed discovery", async () => {
+    const telemetry = {
+      environment: "production",
+      errors: true,
+      events: true,
+      logs: true,
+      posthog_host: "https://eu.posthog.example",
+      posthog_token: "phc_example",
+      provider: "posthog",
+      release: "abc123",
+      replay_rate: 0.25,
+    }
+    stubFetch(
+      jsonResponse({
+        auth_providers: ["google"],
+        service: "chipin",
+        signup_mode: "open",
+        telemetry,
+      })
+    )
+    expect((await readServerInfo()).telemetry).toEqual(telemetry)
+    stubFetch(
+      jsonResponse({
+        auth_providers: ["google"],
+        service: "chipin",
+        signup_mode: "open",
+        telemetry: { ...telemetry, provider: "carrier-pigeon" },
+      })
+    )
+    expect((await readServerInfo()).telemetry).toBeNull()
+    stubFetch(
+      jsonResponse({
+        auth_providers: ["google"],
+        service: "chipin",
+        signup_mode: "open",
+        telemetry: {
+          ...telemetry,
+          posthog_host: "http://eu.posthog.example/?token=x",
+        },
+      })
+    )
+    expect((await readServerInfo()).telemetry).toBeNull()
   })
 
   it("falls back to Google when the API cannot be reached", async () => {

@@ -1,6 +1,5 @@
+import type { Telemetry } from "@chipin/core/telemetry"
 import * as SecureStore from "expo-secure-store"
-import type { AnalyticsTarget } from "@/analytics/target"
-import { parseAnalyticsTarget } from "@/analytics/target"
 import type { OnboardingDone } from "@/lib/onboarding"
 import type { Discovery, DiscoveryMode, SignupMode } from "./api"
 import { DiscoveryError, discoverServer, fetchLocalBypassToken } from "./api"
@@ -12,12 +11,14 @@ const SIGNUP_KEY = "chipin.signupMode"
 const PROVIDERS_KEY = "chipin.authProviders"
 const PENDING_INVITE_KEY = "chipin.pendingInvite"
 const ONBOARDING_DONE_KEY = "chipin.onboardingDone"
-const ANALYTICS_KEY = "chipin.analytics"
+// Written by older builds for the persisted PostHog target. Current builds
+// never read or write it; hydration deletes whatever an upgrade left behind.
+const LEGACY_ANALYTICS_KEY = "chipin.analytics"
 
 export type SessionPhase = "loading" | "ready" | "needs-sign-in"
 
 export type SessionState = {
-  analytics: AnalyticsTarget | null
+  telemetry: Telemetry | null
   authProviders: string[]
   message: string | null
   notice: string | null
@@ -31,7 +32,7 @@ export type SessionState = {
 }
 
 let state: SessionState = {
-  analytics: null,
+  telemetry: null,
   authProviders: [],
   message: null,
   notice: null,
@@ -64,6 +65,12 @@ const update = (patch: Partial<SessionState>) => {
 
 export const getSessionOrigin = (): string | null => state.origin
 
+// forgetLegacyAnalytics removes the persisted target an older build left on
+// this device. Telemetry destinations are never stored any more.
+const forgetLegacyAnalytics = (): void => {
+  void SecureStore.deleteItemAsync(LEGACY_ANALYTICS_KEY).catch(() => undefined)
+}
+
 export const getSessionToken = (): string | null => state.token
 
 export const describeSessionError = (error: unknown): string => {
@@ -76,15 +83,33 @@ export const describeSessionError = (error: unknown): string => {
   return "Something went wrong. Try again."
 }
 
+// sessionGeneration changes only when a session starts or ends, never on a
+// token rotation inside one session. Telemetry discovery answers are applied
+// only while the generation they were fetched for is still current, so a new
+// session (even on the same origin) can never reactivate the previous one's
+// telemetry config.
+let sessionGeneration = 0
+
 export const persistToken = async (token: string): Promise<void> => {
   await SecureStore.setItemAsync(TOKEN_KEY, token)
   update({ token })
 }
 
+// persistSessionToken establishes a new signed-in session: previous telemetry
+// is discarded with the old generation, and fresh discovery is fetched in
+// the background without blocking sign-in.
+export const persistSessionToken = async (token: string): Promise<void> => {
+  sessionGeneration += 1
+  await SecureStore.setItemAsync(TOKEN_KEY, token)
+  update({ telemetry: null, token })
+  void refreshTelemetryForCurrentSession()
+}
+
 export const clearToken = async (): Promise<void> => {
+  sessionGeneration += 1
   clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
-  update({ token: null })
+  update({ telemetry: null, token: null })
 }
 
 /** Records that this phone finished the flow for this person on this server. */
@@ -122,10 +147,9 @@ export const clearPendingInvite = async (): Promise<void> => {
 // discovery answer for the previous one cannot overwrite the saved target.
 let serverEpoch = 0
 
-const persistAnalytics = (target: AnalyticsTarget | null) =>
-  target === null
-    ? SecureStore.deleteItemAsync(ANALYTICS_KEY)
-    : SecureStore.setItemAsync(ANALYTICS_KEY, JSON.stringify(target))
+// getServerEpoch identifies the current server adoption. Telemetry snapshots
+// taken under an older epoch are stale and must be dropped.
+export const getServerEpoch = (): number => serverEpoch
 
 const writeTarget = (origin: string, discovery: Discovery): Promise<void>[] => [
   SecureStore.setItemAsync(ORIGIN_KEY, origin),
@@ -135,8 +159,16 @@ const writeTarget = (origin: string, discovery: Discovery): Promise<void>[] => [
     PROVIDERS_KEY,
     JSON.stringify(discovery.authProviders)
   ),
-  persistAnalytics(discovery.analytics),
 ]
+
+let beforeServerAdopt: (() => void) | null = null
+
+// setBeforeServerAdopt registers the one synchronous hook that runs before
+// any direct adoption points the app at another server, so telemetry stops
+// for the previous server first. The provider registers stopTelemetry here.
+export const setBeforeServerAdopt = (handler: (() => void) | null): void => {
+  beforeServerAdopt = handler
+}
 
 // adoptServer points the app at a server. A token means the session is already
 // signed in there; null leaves it at the sign-in screen.
@@ -145,7 +177,9 @@ export const adoptServer = async (
   discovery: Discovery,
   token: string | null
 ): Promise<void> => {
+  beforeServerAdopt?.()
   serverEpoch += 1
+  sessionGeneration += 1
   await Promise.all([
     ...writeTarget(origin, discovery),
     token === null
@@ -154,7 +188,7 @@ export const adoptServer = async (
     SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY),
   ])
   update({
-    analytics: discovery.analytics,
+    telemetry: discovery.telemetry,
     authProviders: discovery.authProviders,
     message: null,
     onboardingDone: null,
@@ -168,6 +202,7 @@ export const adoptServer = async (
 
 export const clearServer = async (): Promise<void> => {
   serverEpoch += 1
+  sessionGeneration += 1
   await Promise.all([
     SecureStore.deleteItemAsync(ORIGIN_KEY),
     SecureStore.deleteItemAsync(TOKEN_KEY),
@@ -176,10 +211,10 @@ export const clearServer = async (): Promise<void> => {
     SecureStore.deleteItemAsync(PROVIDERS_KEY),
     SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
     SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY),
-    SecureStore.deleteItemAsync(ANALYTICS_KEY),
+    SecureStore.deleteItemAsync(LEGACY_ANALYTICS_KEY),
   ])
   update({
-    analytics: null,
+    telemetry: null,
     authProviders: [],
     message: null,
     onboardingDone: null,
@@ -208,19 +243,21 @@ export const markReady = (patch: Partial<SessionState> = {}) => {
 }
 
 export const markAccountDeleted = async (notice: string): Promise<void> => {
+  sessionGeneration += 1
   clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
   update({
     message: null,
     notice,
     phase: "needs-sign-in",
+    telemetry: null,
     token: null,
   })
 }
 
 const bootstrapLocalSession = async (origin: string): Promise<void> => {
   try {
-    await persistToken(await fetchLocalBypassToken(origin))
+    await persistSessionToken(await fetchLocalBypassToken(origin))
     markReady()
   } catch (error) {
     markNeedsSignIn({ message: describeSessionError(error) })
@@ -230,7 +267,6 @@ const bootstrapLocalSession = async (origin: string): Promise<void> => {
 let hydratePromise: Promise<void> | null = null
 
 type StoredSession = {
-  analytics: AnalyticsTarget | null
   authProviders: string[] | null
   mode: DiscoveryMode | null
   onboardingDone: OnboardingDone | null
@@ -252,18 +288,6 @@ const readStoredProviders = (value: string | null): string[] | null => {
           (entry): entry is string => typeof entry === "string" && entry !== ""
         )
       : null
-  } catch {
-    return null
-  }
-}
-
-const readStoredAnalytics = (value: string | null): AnalyticsTarget | null => {
-  if (value === null) {
-    return null
-  }
-
-  try {
-    return parseAnalyticsTarget(JSON.parse(value))
   } catch {
     return null
   }
@@ -309,7 +333,6 @@ const readStoredSession = async (): Promise<StoredSession> => {
     providers,
     pendingInvite,
     onboardingDone,
-    analytics,
   ] = await Promise.all([
     SecureStore.getItemAsync(ORIGIN_KEY),
     SecureStore.getItemAsync(TOKEN_KEY),
@@ -318,11 +341,9 @@ const readStoredSession = async (): Promise<StoredSession> => {
     SecureStore.getItemAsync(PROVIDERS_KEY),
     SecureStore.getItemAsync(PENDING_INVITE_KEY),
     SecureStore.getItemAsync(ONBOARDING_DONE_KEY),
-    SecureStore.getItemAsync(ANALYTICS_KEY),
   ])
 
   return {
-    analytics: readStoredAnalytics(analytics),
     authProviders: readStoredProviders(providers),
     mode: mode === "google" || mode === "local-bypass" ? mode : null,
     onboardingDone: readStoredOnboardingDone(onboardingDone),
@@ -333,34 +354,58 @@ const readStoredSession = async (): Promise<StoredSession> => {
   }
 }
 
-// refreshAnalytics re-reads the target on a launch that already has a
-// session, so an installation that upgrades to this build starts reporting and
-// a server that turns PostHog off stops it, both without a new sign-in. A
-// server that cannot be reached keeps the last answer and the next launch
-// tries again.
-const refreshAnalytics = async (stored: StoredSession): Promise<void> => {
+// refreshTelemetry re-reads the telemetry config on a launch that already
+// has a session. Nothing is stored, so a launch that cannot reach the server
+// starts with telemetry off and the next launch tries fresh discovery again.
+const refreshTelemetry = async (stored: StoredSession): Promise<void> => {
   if (!stored.origin) {
     return
   }
 
   const epoch = serverEpoch
-  const current = () => epoch === serverEpoch && state.origin === stored.origin
+  const generation = sessionGeneration
+  const current = () =>
+    epoch === serverEpoch &&
+    generation === sessionGeneration &&
+    state.origin === stored.origin
   try {
     const discovery = await discoverServer(stored.origin)
-    if (!current()) {
-      return
-    }
-    await persistAnalytics(discovery.analytics)
     if (current()) {
-      update({ analytics: discovery.analytics })
+      update({ telemetry: discovery.telemetry })
     }
   } catch {
-    // Offline or an older server: keep the saved target until it answers.
+    // Offline or an older server: telemetry stays off until discovery answers.
+  }
+}
+
+// refreshTelemetryForCurrentSession fetches fresh discovery for the session
+// that just started and applies it only if that same session on the same
+// origin is still current when the answer arrives.
+const refreshTelemetryForCurrentSession = async (): Promise<void> => {
+  const origin = state.origin
+  if (origin === null) {
+    return
+  }
+  const epoch = serverEpoch
+  const generation = sessionGeneration
+  const current = () =>
+    epoch === serverEpoch &&
+    generation === sessionGeneration &&
+    state.origin === origin &&
+    state.token !== null
+  try {
+    const discovery = await discoverServer(origin)
+    if (current()) {
+      update({ telemetry: discovery.telemetry })
+    }
+  } catch {
+    // Offline or an older server: telemetry stays off for this session.
   }
 }
 
 const hydrate = async (): Promise<void> => {
-  update({ message: null, notice: null, phase: "loading" })
+  forgetLegacyAnalytics()
+  update({ message: null, notice: null, phase: "loading", telemetry: null })
 
   let stored: StoredSession
   try {
@@ -376,7 +421,7 @@ const hydrate = async (): Promise<void> => {
   }
 
   update({
-    analytics: stored.analytics,
+    telemetry: null,
     authProviders: stored.authProviders ?? [],
     onboardingDone:
       stored.onboardingDone?.origin === stored.origin
@@ -391,7 +436,7 @@ const hydrate = async (): Promise<void> => {
 
   if (stored.token) {
     markReady()
-    await refreshAnalytics(stored)
+    await refreshTelemetry(stored)
     return
   }
 
@@ -409,10 +454,9 @@ const hydrate = async (): Promise<void> => {
           PROVIDERS_KEY,
           JSON.stringify(discovery.authProviders)
         ),
-        persistAnalytics(discovery.analytics),
       ])
       update({
-        analytics: discovery.analytics,
+        telemetry: discovery.telemetry,
         authProviders: discovery.authProviders,
         signIn: discovery.signIn,
         signup: discovery.signup,

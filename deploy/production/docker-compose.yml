@@ -71,6 +71,9 @@ services:
       - .env.api
     environment:
       UPLOAD_DIR: /data/uploads
+      # Telemetry release is always the deployed image SHA here; it
+      # overrides TELEMETRY_RELEASE in .env.api. See ../README.md.
+      TELEMETRY_RELEASE: ${CHIPIN_SHA:?set CHIPIN_SHA in deploy/production/.env}
     volumes:
       - ./data/uploads:/data/uploads
     ports:

@@ -20,7 +20,7 @@ type GroupRepository interface {
 	DeleteGroup(ctx context.Context, groupID uuid.UUID) error
 	AddMember(ctx context.Context, input domaingroup.MemberAdd) (domaingroup.Group, error)
 	RemoveMember(ctx context.Context, input domaingroup.MemberRemove) (domaingroup.Group, error)
-	Join(ctx context.Context, input domaingroup.Join) (domaingroup.Group, error)
+	Join(ctx context.Context, input domaingroup.Join) (domaingroup.Group, bool, error)
 	ClaimPlaceholder(ctx context.Context, input domaingroup.Claim) (domaingroup.Group, error)
 	IsMember(ctx context.Context, groupID, userID uuid.UUID) (bool, error)
 	ListClaimablePlaceholders(ctx context.Context, groupID uuid.UUID) ([]domainuser.User, error)

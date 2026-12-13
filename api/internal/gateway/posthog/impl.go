@@ -6,10 +6,12 @@ package posthog
 import (
 	"context"
 	"log/slog"
+	"path"
 	"strings"
 	"time"
 
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	"github.com/pl3lee/chipin/api/internal/observability"
 	posthog "github.com/posthog/posthog-go"
 )
 
@@ -17,6 +19,10 @@ import (
 // unexpected server error has no authenticated person to name, and a random id
 // per event would ungroup the errors PostHog is meant to group.
 const serverDistinctID = "chipin-server"
+
+// applicationName tags every report this server sends, because the PostHog
+// project is shared with other apps and insights scope by this property.
+const applicationName = "chipin"
 
 // shutdownTimeout bounds the flush on shutdown, so a slow PostHog never holds
 // the process open.
@@ -26,6 +32,8 @@ const shutdownTimeout = 5 * time.Second
 type Config struct {
 	ProjectToken string
 	Host         string
+	Environment  string
+	Release      string
 }
 
 // New returns the recorder this server reports through. Without a project token
@@ -43,52 +51,121 @@ func New(cfg Config) domainanalytics.Recorder {
 		ShutdownTimeout: shutdownTimeout,
 	})
 	if err != nil {
-		slog.Warn("posthog analytics disabled by its configuration", "error", err)
+		slog.Warn("posthog analytics disabled by its configuration")
 		return domainanalytics.Noop{}
 	}
 
-	return &Client{client: client}
+	return &Client{client: client, environment: cfg.Environment, release: cfg.Release}
 }
 
 // Client is the recorder that sends to PostHog.
 type Client struct {
-	client posthog.Client
+	client      posthog.Client
+	environment string
+	release     string
 }
 
-func (c *Client) SignedUp(_ context.Context, distinctID string, properties domainanalytics.SignedUpProperties) {
-	c.capture(distinctID, domainanalytics.EventSignedUp, posthog.Properties{"provider": properties.Provider})
+func (c *Client) SignedUp(ctx context.Context, distinctID string, properties domainanalytics.SignedUpProperties) {
+	c.RecordEvent(ctx, distinctID, domainanalytics.EventSignedUp, "", domainanalytics.EventProperties{Provider: properties.Provider})
 }
 
-func (c *Client) GroupCreated(_ context.Context, distinctID string, properties domainanalytics.GroupCreatedProperties) {
-	c.capture(distinctID, domainanalytics.EventGroupCreated, posthog.Properties{"kind": properties.Kind})
+func (c *Client) GroupCreated(ctx context.Context, distinctID string, properties domainanalytics.GroupCreatedProperties) {
+	c.RecordEvent(ctx, distinctID, domainanalytics.EventGroupCreated, "", domainanalytics.EventProperties{Kind: properties.Kind})
 }
 
-func (c *Client) ExpenseAdded(_ context.Context, distinctID string, properties domainanalytics.ExpenseAddedProperties) {
-	c.capture(distinctID, domainanalytics.EventExpenseAdded, posthog.Properties{
-		"in_group":     properties.InGroup,
-		"split_method": properties.SplitMethod,
-	})
+func (c *Client) ExpenseAdded(ctx context.Context, distinctID string, properties domainanalytics.ExpenseAddedProperties) {
+	inGroup := properties.InGroup
+	c.RecordEvent(ctx, distinctID, domainanalytics.EventExpenseAdded, "", domainanalytics.EventProperties{InGroup: &inGroup, SplitMethod: properties.SplitMethod})
 }
 
-func (c *Client) SettleUpRecorded(_ context.Context, distinctID string) {
-	c.capture(distinctID, domainanalytics.EventSettleUpRecorded, nil)
+func (c *Client) SettleUpRecorded(ctx context.Context, distinctID string) {
+	c.RecordEvent(ctx, distinctID, domainanalytics.EventSettleUpRecorded, "", domainanalytics.EventProperties{})
 }
 
-func (c *Client) CaptureException(_ context.Context, exception domainanalytics.ServerError) {
+// RecordEvent sends one allowed product event. Only the categorical
+// properties defined in the analytics package leave the server.
+func (c *Client) RecordEvent(ctx context.Context, distinctID string, event domainanalytics.Event, platform string, properties domainanalytics.EventProperties) {
+	if !domainanalytics.IsAllowedEvent(event) {
+		return
+	}
+
+	safe := posthog.Properties{}
+	if platform != "" {
+		safe["platform"] = platform
+	}
+	if properties.Provider != "" {
+		safe["provider"] = properties.Provider
+	}
+	if properties.Kind != "" {
+		safe["kind"] = properties.Kind
+	}
+	if properties.InGroup != nil {
+		safe["in_group"] = *properties.InGroup
+	}
+	if properties.SplitMethod != "" {
+		safe["split_method"] = properties.SplitMethod
+	}
+	c.addReportContext(ctx, safe)
+
+	c.capture(distinctID, event, safe)
+}
+
+// The raw error message never leaves the server: the stable class alone
+// groups the exception.
+func (c *Client) CaptureException(ctx context.Context, exception domainanalytics.ServerError) {
 	handled := true
 	extractor := posthog.DefaultStackTraceExtractor{InAppDecider: posthog.SimpleInAppDecider}
+	stacktrace := extractor.GetStackTrace(3)
+	sanitizeStacktrace(stacktrace)
 	err := c.client.Enqueue(posthog.Exception{
 		DistinctId: serverDistinctID,
 		ExceptionList: []posthog.ExceptionItem{{
 			Type:       exceptionType(exception.Kind),
-			Value:      exception.Message,
+			Value:      exceptionType(exception.Kind),
 			Mechanism:  &posthog.ExceptionMechanism{Handled: &handled},
-			Stacktrace: extractor.GetStackTrace(3),
+			Stacktrace: stacktrace,
 		}},
-		Properties: posthog.Properties{"kind": string(exception.Kind)},
+		Properties: c.exceptionProperties(ctx, exception.Kind),
 	})
 	if err != nil {
-		slog.Warn("posthog exception not queued", "error", err)
+		slog.Warn("posthog exception not queued", "kind", string(exception.Kind))
+	}
+}
+
+// sanitizeStacktrace strips build-machine paths from frame filenames,
+// keeping the function, the file basename and the line position.
+func sanitizeStacktrace(stacktrace *posthog.ExceptionStacktrace) {
+	if stacktrace == nil {
+		return
+	}
+
+	for index := range stacktrace.Frames {
+		if filename := stacktrace.Frames[index].Filename; filename != "" {
+			stacktrace.Frames[index].Filename = path.Base(filename)
+		}
+	}
+}
+
+func (c *Client) exceptionProperties(ctx context.Context, kind domainanalytics.ServerErrorKind) posthog.Properties {
+	properties := posthog.Properties{"kind": string(kind)}
+	c.addReportContext(ctx, properties)
+
+	return properties
+}
+
+// addReportContext attaches the facts every report carries: the application
+// tag, the environment, the release and, when the request has one, its
+// request id.
+func (c *Client) addReportContext(ctx context.Context, properties posthog.Properties) {
+	properties["application"] = applicationName
+	if c.environment != "" {
+		properties["environment"] = c.environment
+	}
+	if c.release != "" {
+		properties["release"] = c.release
+	}
+	if requestID := observability.RequestID(ctx); requestID != "" {
+		properties["request_id"] = requestID
 	}
 }
 
@@ -103,7 +180,7 @@ func (c *Client) capture(distinctID string, event domainanalytics.Event, propert
 		Properties: properties,
 	})
 	if err != nil {
-		slog.Warn("posthog event not queued", "error", err, "event", string(event))
+		slog.Warn("posthog event not queued", "event", string(event))
 	}
 }
 

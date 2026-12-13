@@ -56,6 +56,7 @@ import { dateToISO, formatLongDate, parseISODate } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { reportTelemetry } from "@/telemetry/report"
 import { useStackedRows } from "@/theme/layout"
 import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
@@ -353,6 +354,14 @@ function SettleUpForm({
   const [pickerOpen, setPickerOpen] = useState(false)
   const [footerHeight, setFooterHeight] = useState(0)
   const formRevealed = useRef(false)
+  const settleUpStartReported = useRef(false)
+  const reportSettleUpStart = () => {
+    if (payment !== null || settleUpStartReported.current) {
+      return
+    }
+    settleUpStartReported.current = true
+    void reportTelemetry("settle_up_started")
+  }
 
   const contextGroup = groups.find((group) => group.id === paymentGroupId)
   const people = useMemo(
@@ -391,6 +400,7 @@ function SettleUpForm({
   ])
 
   const applySuggestion = (suggestion: SuggestionBody) => {
+    reportSettleUpStart()
     setSelected(suggestion)
     setManual(false)
     setFromId(suggestion.from.id)
@@ -402,6 +412,7 @@ function SettleUpForm({
   }
 
   const startManual = () => {
+    reportSettleUpStart()
     setManual(true)
     setSelected(null)
     setFromId(meId)

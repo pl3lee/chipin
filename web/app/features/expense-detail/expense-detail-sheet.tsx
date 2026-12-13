@@ -133,7 +133,7 @@ export function ExpenseDetailSheet({
   return (
     <Sheet onOpenChange={(next) => !next && onClose()} open={open}>
       <SheetContent
-        className="overflow-hidden p-0 data-[side=right]:w-full sm:data-[side=right]:max-w-lg"
+        className="ph-no-capture overflow-hidden p-0 data-[side=right]:w-full sm:data-[side=right]:max-w-lg"
         onKeyDown={stopHotkeyPropagation}
         side="right"
       >

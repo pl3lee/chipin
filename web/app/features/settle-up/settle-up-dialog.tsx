@@ -228,7 +228,7 @@ export function SettleUpDialog({
   return (
     <Dialog onOpenChange={(next) => !next && onClose()} open={open}>
       <DialogContent
-        className="flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
+        className="ph-no-capture flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
         onKeyDown={stopHotkeyPropagation}
       >
         <DialogHeader className="shrink-0 border-border border-b px-5 py-4">

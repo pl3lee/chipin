@@ -393,12 +393,26 @@ queries.
 
 Public pages: no sign-in, rendered on the server, and the BFF does not proxy them to the API. One
 readable column (max 46rem), body text at 0.95rem with roomy leading, Bricolage Grotesque headings,
-"Last updated: November 29, 2026" under the title, and short sections separated by whitespace —
+"Last updated: December 12, 2026" under the title, and short sections separated by whitespace —
 no cards, no boxes, no explanatory hero. The ChipIn wordmark at the top links back to `/`; the
 footer carries the support address and the same three links. Light and dark follow the system
 theme. `/support` is the store's support URL: the email, GitHub issues and a short FAQ (what
 ChipIn is, how to delete the account, how to get data out, how to self-host, whether it moves
-money).
+money). The privacy page's Analytics and crash reports section names the official United States
+PostHog destination for getchipin.app and the independent destination a self-hosted operator can
+choose, with one provider for events and errors, either a PostHog-compatible destination or
+an OTLP collector, or no provider when the operator turns them off, structured logs on a
+separate switch, and a fresh install sending nothing until its operator configures one with no
+fallback to the
+official project. It lists the expanded fixed-name product events, structured logs and cleaned
+error reports with their platform data and the limits on what they carry, and describes masked
+session replay as off by default behind the Settings switch **Share masked session replays**,
+shown on the web and in a verified mobile build only when the connected server advertises a
+non-zero replay rate through PostHog, and standard mobile builds keep replay and its switch off, with
+consent scoped to that server, that account and that device and fresh consent for the new
+destination after a destination change, server-set sampling, stopping
+on sign-out, a server change or a sensitive screen, and no recording of sign-in, invite and
+claim, receipt or editor screens.
 
 ### Delete account (Settings, web and mobile)
 

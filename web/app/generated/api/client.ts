@@ -100,6 +100,7 @@ import type {
   RegisterDeviceRequestBody,
   RemoveFriendOutputBody,
   RemoveMemberOutputBody,
+  ReportBody,
   ReviewSessionRequestBody,
   ReviewSessionResponseBody,
   RotateInviteResponseBody,
@@ -9216,3 +9217,96 @@ export function useGetV1SettleUp<TData = Awaited<ReturnType<typeof getV1SettleUp
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export type postV1TelemetryResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1TelemetryResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+
+export type postV1TelemetryResponseSuccess = (postV1TelemetryResponse204) & {
+  headers: Headers;
+};
+export type postV1TelemetryResponseError = (postV1TelemetryResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1TelemetryResponse = (postV1TelemetryResponseSuccess | postV1TelemetryResponseError)
+
+export const getPostV1TelemetryUrl = () => {
+
+
+
+
+  return `/v1/telemetry`
+}
+
+export const postV1Telemetry = async (reportBody: NonReadonly<ReportBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1TelemetryResponse> => {
+
+  return customFetch<postV1TelemetryResponse>(getPostV1TelemetryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reportBody)
+  }
+);}
+
+
+
+
+
+export const getPostV1TelemetryMutationKey = () => ['postV1Telemetry'] as const;
+
+export const getPostV1TelemetryMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1Telemetry>>, TError,PostV1TelemetryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1Telemetry>>, TError,PostV1TelemetryMutationVariables, TContext> => {
+
+const mutationKey = getPostV1TelemetryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1Telemetry>>, PostV1TelemetryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1Telemetry(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1TelemetryMutationResult = NonNullable<Awaited<ReturnType<typeof postV1Telemetry>>>
+    export type PostV1TelemetryMutationBody = BodyType<NonReadonly<ReportBody>>
+    export type PostV1TelemetryMutationError = ErrorType<ErrorModel>
+    export type PostV1TelemetryMutationVariables = {data: BodyType<NonReadonly<ReportBody>>}
+
+    export const usePostV1Telemetry = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1Telemetry>>, TError,PostV1TelemetryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1Telemetry>>,
+        TError,
+        PostV1TelemetryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostV1TelemetryMutationOptions(options), queryClient);
+    }

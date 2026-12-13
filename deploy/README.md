@@ -128,9 +128,17 @@ cp .env.web.example .env.web
 | `SIGNUP_ALLOWED_EMAILS` | empty, or comma-separated exact emails and `@domain` entries |
 | `LOCAL_AUTH_BYPASS` | `false` (must stay false when `APP_ENV=production`) |
 | `E2E_AUTH_SECRET` | empty (only for end-to-end tests) |
-| `OTEL_ENABLED` | `false` |
-| `POSTHOG_PROJECT_TOKEN` | empty, or your PostHog project's public client key (`phc_…`). Empty keeps error tracking and product analytics off and the API sends nothing; see below |
-| `POSTHOG_HOST` | `https://us.i.posthog.com` (the US Cloud ingestion host); a self-hosted PostHog sets its own |
+| `OTEL_ENABLED` | `false` (independent switch for traces and metrics; telemetry does not depend on it) |
+| `TELEMETRY_PROVIDER` | empty (defaults to `posthog` only when a project token is set, else `off`), or `off`, `posthog` or `otlp` for events and errors; see below |
+| `TELEMETRY_EVENTS`, `TELEMETRY_ERRORS` | `true` (default on with a provider; the two gates are independent) |
+| `TELEMETRY_LOGS` | `false` (operational OTLP logs, independent of the provider; needs `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`) |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | empty, or your collector URL such as `https://otlp.example.com/v1/logs` (required for the `otlp` provider or `TELEMETRY_LOGS=true`) |
+| `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | empty, or comma-separated key=value headers; server only, never sent to clients. Logs never inherit `OTEL_EXPORTER_OTLP_HEADERS`; set this explicitly |
+| `TELEMETRY_REPLAY_RATE` | `0` (session replay sample fraction 0..1, PostHog only; clients also need explicit consent) |
+| `TELEMETRY_ENVIRONMENT` | `production` here; use `staging` on a staging server |
+| `TELEMETRY_RELEASE` | `unknown` here; production compose overrides it with `CHIPIN_SHA`, the deployed image SHA |
+| `POSTHOG_PROJECT_TOKEN` | empty, or your PostHog project's public client key (`phc_...`). Empty with no provider keeps everything off; see below |
+| `POSTHOG_HOST` | `https://us.i.posthog.com` (the US Cloud ingestion host; EU Cloud is `https://eu.i.posthog.com`, a self-hosted PostHog sets its own) |
 | `PUSH_NOTIFICATIONS` | `on`; `off` stops the push dispatcher, and the rows it would have sent are skipped as stale once it runs again |
 | `EXPO_PUSH_URL` | `https://exp.host/--/api/v2/push/send`, Expo's push endpoint. Every server sends to the same Expo project, which holds the app's APNs key |
 | `EXPO_ACCESS_TOKEN` | empty, or the Expo push access token when the project has push security enabled |
@@ -157,20 +165,54 @@ host port instead of through a tunnel, set `PUBLIC_APP_ORIGIN`, the three
 `GOOGLE_*` URLs to `http://<host>:<HTTP_PORT>` and
 `SESSION_COOKIE_SECURE=false`, or the browser will drop the session cookie.
 
-### Error tracking and analytics with PostHog
+### Error tracking, analytics, logs and replay (telemetry)
 
-ChipIn can send unexpected server errors, browser and app crashes, and four usage events
-(`signed_up`, `group_created`, `expense_added`, `settle_up_recorded`) to a PostHog project.
-Set `POSTHOG_PROJECT_TOKEN` in `deploy/.env.api` to turn it on for the whole instance: the API
-reports, and it announces the same project to the web app and the mobile app through
-`/v1/server`, so all three land in one project. Leave it empty (the default) and nothing is
-sent: a self-hosted server, a local run and the test suites have analytics off.
+A fresh install sends nothing. Your server picks the destination and
+the apps learn it from /v1/server discovery (fail closed when it
+fails). Contract: docs/TELEMETRY.md. Operator guide:
+docs/OBSERVABILITY.md.
 
-The token is a public client key, not a secret; it can only ingest events. Do not commit it to
-this repository — set it on the server. Nothing the API, the web app or the mobile app sends
-carries an email address, a name, an amount, a note or a receipt. The event list and their
-properties are in [`docs/SPEC.md`](../docs/SPEC.md#product-analytics-and-error-tracking); what
-the mobile app collects is in [`docs/store-privacy.md`](../docs/store-privacy.md).
+- TELEMETRY_PROVIDER: off / posthog / otlp for events and errors.
+  Empty defaults to posthog only when POSTHOG_PROJECT_TOKEN is set.
+  TELEMETRY_EVENTS and TELEMETRY_ERRORS gate independently.
+- TELEMETRY_LOGS (false): operational OTLP logs, independent of the
+  provider. Needs OTEL_EXPORTER_OTLP_LOGS_ENDPOINT. Client
+  diagnostics (api_failed, slow_request and friends) and server
+  request logs are logs, not PostHog events. Product events,
+  including expense_submission_failed and receipt_upload_failed,
+  are PostHog events. $exception comes from error tracking.
+- PostHog logs destination (US): endpoint
+  https://us.i.posthog.com/i/v1/logs, header
+  Authorization=Bearer phc_... (public project token). Set
+  `OTEL_EXPORTER_OTLP_LOGS_HEADERS` explicitly; the generic
+  `OTEL_EXPORTER_OTLP_HEADERS` is never inherited for logs.
+- TELEMETRY_REPLAY_RATE (0): sampled masked replay for web, PostHog
+  only, client consent still required. Native mobile replay is
+  separate: only verified builds (`EXPO_PUBLIC_CHIPIN_VERIFIED_NATIVE_REPLAY=true`,
+  after masking verification) have it; standard builds keep it off.
+  Production compose sets TELEMETRY_RELEASE from CHIPIN_SHA automatically.
+- Full kill switch: provider off, TELEMETRY_LOGS=false, replay 0,
+  OTEL_ENABLED=false, clear the token, logs headers and OTLP
+  endpoint, restart api. See
+  docs/OBSERVABILITY.md.
+
+Opt-in PostHog provisioning (personal key in your shell only, scopes
+dashboard:write, insight:write, alert:write, logs:write; $0 billing
+cap first, see docs/OBSERVABILITY.md). Dry run, then apply:
+
+    python3 scripts/telemetry/provision_posthog.py --dry-run --project-id 12345
+    POSTHOG_PERSONAL_API_KEY=phx_... POSTHOG_ALERT_USER_IDS=7 python3 scripts/telemetry/provision_posthog.py --apply --project-id 12345
+
+It converges Health ($exception), Growth (sign-ups, active people,
+signup-to-first-expense funnel, retention, groups, expenses) and UX
+dashboards, the $exception spike alert, and Logs alerts for API 5xx,
+latency over 2s and repeated worker errors on service chipin-api.
+All insights are scoped to application=chipin and the logs alerts
+filter chipin-api logs from the production environment.
+New-issue ($error_tracking_issue_created) alerts are created in the
+PostHog UI when the feature is available on the project; it returned
+403 on ours, so the script does not fake one. Mock tests:
+python3 -m unittest discover -s scripts/telemetry
 
 ## 3. Start it
 
