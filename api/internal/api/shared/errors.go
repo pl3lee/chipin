@@ -33,6 +33,7 @@ const (
 	ErrorKeyInvalidClientMetadata        ErrorKey = "invalid_client_metadata"
 	ErrorKeyInvalidRedirectURI           ErrorKey = "invalid_redirect_uri"
 
+	ErrorKeyRatesUnavailable  ErrorKey = "rates_unavailable"
 	ErrorKeyBalanceNotSettled ErrorKey = "balance_not_settled"
 	ErrorKeyInvalidName       ErrorKey = "invalid_name"
 	ErrorKeyInvalidConfirm    ErrorKey = "invalid_confirm"

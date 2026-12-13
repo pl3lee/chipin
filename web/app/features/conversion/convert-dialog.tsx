@@ -5,6 +5,7 @@ import {
   conversionPreviewNote,
   conversionRateText,
   conversionToastMessage,
+  visibleConversionLegs,
 } from "@chipin/core/conversion"
 import { shortDateLabel, todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
@@ -87,9 +88,7 @@ export function ConvertDialog({
   const rateLines = previewBody
     ? (previewBody.rates ?? []).flatMap((rate) => {
         const text = conversionRateText(rate.currency, target, rate.rate)
-        return text
-          ? [`${text} · ${shortDateLabel(previewBody.rates_date)}`]
-          : []
+        return text ? [`${text} · ${shortDateLabel(rate.date)}`] : []
       })
     : []
 
@@ -108,15 +107,9 @@ export function ConvertDialog({
       const previewPrefix = getGetV1ConversionsPreviewQueryKey(
         conversionScopeParams(scope, target)
       )[0]
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: [previewPrefix],
-          refetchType: "none",
-        }),
-        queryClient.invalidateQueries({
-          predicate: (query) => query.queryKey[0] !== previewPrefix,
-        }),
-      ])
+      // A refetch of the closed preview would 422: nothing is left to convert.
+      queryClient.removeQueries({ queryKey: [previewPrefix] })
+      await queryClient.invalidateQueries()
       if (!created) {
         return
       }
@@ -214,18 +207,18 @@ export function ConvertDialog({
                 <span>{conversionPreviewNote}</span>
               </div>
               <div className="space-y-3">
-                {(previewBody.legs ?? [])
-                  .filter(
-                    (leg) => legScope.kind === "group" || leg.person.id === meId
-                  )
-                  .map((leg) => (
-                    <ConversionLegCard
-                      key={leg.person.id}
-                      leg={leg}
-                      meId={meId}
-                      scope={legScope}
-                    />
-                  ))}
+                {visibleConversionLegs(
+                  previewBody.legs ?? [],
+                  meId,
+                  legScope
+                ).map((leg) => (
+                  <ConversionLegCard
+                    key={leg.person.id}
+                    leg={leg}
+                    meId={meId}
+                    scope={legScope}
+                  />
+                ))}
               </div>
               {rateLines.map((line) => (
                 <p className="font-mono text-xs" key={line}>
@@ -276,7 +269,8 @@ export function ConvertDialog({
                   convert.isPending ||
                   preview.isLoading ||
                   previewError !== null ||
-                  !preview.isSuccess
+                  !preview.isSuccess ||
+                  preview.isFetching
                 }
                 onClick={() => void confirm()}
                 type="button"

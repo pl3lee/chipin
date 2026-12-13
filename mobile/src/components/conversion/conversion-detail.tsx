@@ -151,6 +151,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
             <>
               <View style={{ gap: 8 }}>
                 <ConversionLegs
+                  detail
                   legs={legs}
                   meId={meId}
                   scope={

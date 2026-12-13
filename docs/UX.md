@@ -356,6 +356,8 @@ Each leg is a card, built by one shared function in `packages/core` that returns
 - Two columns, **Now** and **After converting**, with an arrow between them. Now lists every
   balance before the conversion \u2014 each converted currency, then any existing target-currency
   balance last \u2014 so the Now parts add up to After converting, which is the resulting balance.
+  Each Now amount carries its own word ("owe" or "owed"), so one person can owe in one
+  currency and be owed in another.
   Amounts are in the money font, coloured by direction (owe / owed), with no signs. The
   explanation line and the rate lines name only the converted currencies, never the target.
 - Under a divider, one line: "You will owe Zoe Park in US dollars instead of euros." Several

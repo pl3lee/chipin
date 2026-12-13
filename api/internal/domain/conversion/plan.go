@@ -54,7 +54,11 @@ func Plan(
 
 	result := Result{
 		Target: target,
-		Table:  Table{Base: target, Quotes: make(map[money.Currency]string, len(sources))},
+		Table: Table{
+			Base:       target,
+			Quotes:     make(map[money.Currency]string, len(sources)),
+			QuoteDates: make(map[money.Currency]string, len(sources)),
+		},
 	}
 	exact := make(map[uuid.UUID]*big.Rat)
 	sourceNets := make(map[money.Currency]map[uuid.UUID]int64, len(sources))
@@ -68,6 +72,7 @@ func Plan(
 			return Result{}, fmt.Errorf("%w: %s to %s", domainfx.ErrRateNotFound, currency, target)
 		}
 		result.Table.Quotes[currency] = quote
+		result.Table.QuoteDates[currency] = table.Date
 		if table.Date > result.Table.Date {
 			result.Table.Date = table.Date
 		}

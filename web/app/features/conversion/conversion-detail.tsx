@@ -1,4 +1,7 @@
-import type { ConversionLegScope } from "@chipin/core/conversion"
+import {
+  type ConversionLegScope,
+  visibleConversionLegs,
+} from "@chipin/core/conversion"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, RotateCcw, Undo2 } from "lucide-react"
@@ -147,18 +150,15 @@ export function ConversionDetail({
         ) : null}
 
         <div className="space-y-3">
-          {legs
-            .filter(
-              (leg) => legScope.kind === "group" || leg.person.id === meId
-            )
-            .map((leg) => (
-              <ConversionLegCard
-                key={leg.person.id}
-                leg={leg}
-                meId={meId}
-                scope={legScope}
-              />
-            ))}
+          {visibleConversionLegs(legs, meId, legScope).map((leg) => (
+            <ConversionLegCard
+              detail
+              key={leg.person.id}
+              leg={leg}
+              meId={meId}
+              scope={legScope}
+            />
+          ))}
         </div>
 
         <p className="text-muted-foreground text-xs">

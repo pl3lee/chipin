@@ -47,6 +47,7 @@ type LegBody struct {
 type ConversionRate struct {
 	Currency string `json:"currency"`
 	Rate     string `json:"rate"`
+	Date     string `json:"date"`
 }
 
 type PreviewResponseBody struct {
@@ -300,7 +301,7 @@ func newConversionResponseBody(conversion conversionservice.Conversion) Conversi
 func newRateBodies(rates []conversionservice.Rate) []ConversionRate {
 	bodies := make([]ConversionRate, 0, len(rates))
 	for _, rate := range rates {
-		bodies = append(bodies, ConversionRate{Currency: rate.Currency.String(), Rate: rate.Rate})
+		bodies = append(bodies, ConversionRate{Currency: rate.Currency.String(), Rate: rate.Rate, Date: rate.Date})
 	}
 
 	return bodies
@@ -405,7 +406,7 @@ func mapError(ctx context.Context, err error) error {
 	case errors.Is(err, domainconversion.ErrRatesUnavailable),
 		errors.Is(err, domainfx.ErrRatesUnavailable),
 		errors.Is(err, domainfx.ErrInvalidRate):
-		return sharedapi.ServiceUnavailable(sharedapi.ErrorKeyInvalidRequest, "Exchange rates are unavailable right now. Try again later.")
+		return sharedapi.ServiceUnavailable(sharedapi.ErrorKeyRatesUnavailable, "Exchange rates are unavailable right now. Try again later.")
 	case errors.Is(err, domainconversion.ErrInvalidTarget):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "currency must be a three-letter ISO 4217 currency code")
 	case errors.Is(err, domainconversion.ErrInvalidScope):
@@ -421,8 +422,13 @@ func conversionExample() map[string]any {
 	return map[string]any{
 		"currency":   "CAD",
 		"rates_date": "2026-11-19",
+		"rates":      exampleRates(),
 		"legs":       exampleLegs(),
 	}
+}
+
+func exampleRates() []any {
+	return []any{map[string]any{"currency": "USD", "rate": "1.35", "date": "2026-11-19"}}
 }
 
 func exampleConversion() map[string]any {
@@ -437,6 +443,7 @@ func exampleConversion() map[string]any {
 		},
 		"created_at": "2026-11-20T10:00:00Z",
 		"deleted_at": nil,
+		"rates":      exampleRates(),
 		"legs":       exampleLegs(),
 	}
 
