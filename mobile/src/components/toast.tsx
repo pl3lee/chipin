@@ -1,5 +1,13 @@
 import type { ReactNode } from "react"
-import { createContext, useCallback, useContext, useRef, useState } from "react"
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { AccessibilityInfo, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { radii } from "@/theme/tokens"
@@ -70,8 +78,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     action.onPress()
   }
 
+  useEffect(
+    () => () => {
+      if (timer.current !== null) {
+        clearTimeout(timer.current)
+      }
+    },
+    []
+  )
+
+  const api = useMemo<ToastApi>(() => ({ dismiss, show }), [dismiss, show])
+
   return (
-    <ToastContext.Provider value={{ dismiss, show }}>
+    <ToastContext.Provider value={api}>
       <View style={{ flex: 1 }}>
         {children}
         {visible ? (
@@ -86,8 +105,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
           >
             <View
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
               style={{
                 alignItems: "center",
                 backgroundColor: colors.ink,

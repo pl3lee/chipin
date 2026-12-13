@@ -31,12 +31,6 @@ tags: [currency]
       ROW: "conversion-leg"
       NAME: "owes you"
       VALUE: "[$]30[.]00"
-- runFlow:
-    file: ../subflows/line.yaml
-    env:
-      ROW: "conversion-leg"
-      NAME: "Priya Nair"
-      VALUE: "[$]30[.]00"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
     visible: "Balances are in USD[.]"

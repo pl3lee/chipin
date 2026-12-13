@@ -4,7 +4,6 @@ import {
   conversionLegText,
 } from "@chipin/core/conversion"
 import type { LegBody } from "@chipin/core/generated/model"
-import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { View } from "react-native"
 import { Avatar } from "@/components/avatar"
@@ -33,26 +32,21 @@ function LegAmount({ part }: { part: ConversionLegAmount }) {
 }
 
 export function ConversionLegs({
-  direct = false,
   legs,
   meId,
+  scope,
 }: {
-  direct?: boolean
   legs: readonly LegBody[]
   meId: string
+  scope: ConversionLegScope
 }) {
   const { colors } = useTheme()
-  const other = direct
-    ? legs.find((leg) => leg.person.id !== meId)?.person
-    : undefined
-  const scope: ConversionLegScope =
-    direct && other
-      ? { friendName: displayName(other, meId), kind: "direct" }
-      : { kind: "group" }
+  const visibleLegs =
+    scope.kind === "group" ? legs : legs.filter((leg) => leg.person.id === meId)
 
   return (
     <View style={{ gap: CARD_GAP }}>
-      {legs.map((leg) => {
+      {visibleLegs.map((leg) => {
         const text = conversionLegText(leg, meId, scope)
         return (
           <View
@@ -91,7 +85,15 @@ export function ConversionLegs({
                   Now
                 </AppText>
                 {text.now.map((part) => (
-                  <LegAmount key={part.currency} part={part} />
+                  <View
+                    key={part.currency}
+                    style={{ flexDirection: "row", gap: 6 }}
+                  >
+                    <AppText tone="muted" variant="small">
+                      {part.word}
+                    </AppText>
+                    <LegAmount part={part} />
+                  </View>
                 ))}
               </View>
               <Ionicons

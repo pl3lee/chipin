@@ -1,12 +1,16 @@
 import {
+  type ConversionLegScope,
+  conversionActivityLine,
+  conversionHeading,
   conversionPreviewNote,
   conversionRateText,
+  conversionToastMessage,
 } from "@chipin/core/conversion"
-import { todayISO } from "@chipin/core/date"
+import { shortDateLabel, todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
 import type { ConvertBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
-import { useQueries, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
@@ -26,7 +30,7 @@ import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { useToast } from "@/components/toast"
 import {
-  getGetV1FxRatesQueryOptions,
+  getGetV1ConversionsPreviewQueryKey,
   useDeleteV1ConversionsByConversionId,
   useGetV1ConversionsPreview,
   useGetV1GroupsByGroupId,
@@ -34,7 +38,6 @@ import {
   usePostV1Conversions,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { formatShortDate } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
@@ -86,28 +89,10 @@ export default function ConvertScreen() {
   const preview = successData(previewQuery.data?.data)
   const legs = preview?.legs ?? []
   const loading = meQuery.isLoading || groupQuery.isLoading
-  const sourceCurrencies = [
-    ...new Set(
-      legs
-        .flatMap((leg) => (leg.from ?? []).map((part) => part.currency))
-        .filter((code) => code !== currency)
-    ),
-  ]
-  const rateQueries = useQueries({
-    queries: sourceCurrencies.map((base) =>
-      getGetV1FxRatesQueryOptions(
-        { base },
-        { query: { enabled: preview !== null, staleTime: 12 * 60 * 60 * 1000 } }
-      )
-    ),
-  })
   const rateLines = preview
-    ? sourceCurrencies.flatMap((source, index) => {
-        const rate = successData(rateQueries[index]?.data?.data)?.rates?.[
-          currency
-        ]
-        const text = rate ? conversionRateText(source, currency, rate) : null
-        return text ? [`${text} · ${formatShortDate(preview.rates_date)}`] : []
+    ? (preview.rates ?? []).flatMap((rate) => {
+        const text = conversionRateText(rate.currency, currency, rate.rate)
+        return text ? [`${text} · ${shortDateLabel(preview.rates_date)}`] : []
       })
     : []
   const friend =
@@ -115,6 +100,10 @@ export default function ConvertScreen() {
       ? undefined
       : legs.find((leg) => leg.person.id !== (me?.id ?? ""))?.person
   const friendName = friend ? displayName(friend, me?.id ?? "") : null
+  const legScope: ConversionLegScope =
+    personId !== ""
+      ? { friendName: friendName ?? "", kind: "direct" }
+      : { kind: "group" }
 
   const close = () => {
     if (router.canGoBack()) {
@@ -132,7 +121,9 @@ export default function ConvertScreen() {
       await queryClient.invalidateQueries()
       toast.show({ message: "Conversion undone." })
     } catch (caught) {
-      toast.show({ message: describeError(caught) })
+      toast.show({
+        message: `Could not undo the conversion. ${describeError(caught)}`,
+      })
     }
   }
 
@@ -149,7 +140,20 @@ export default function ConvertScreen() {
       const response = await create.mutateAsync({ data: body })
       const created = successData(response.data)
       close()
-      await queryClient.invalidateQueries()
+      const previewPrefix = getGetV1ConversionsPreviewQueryKey({
+        currency,
+        group_id: groupId === "" ? undefined : groupId,
+        person_id: personId === "" ? undefined : personId,
+      })[0]
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: [previewPrefix],
+          refetchType: "none",
+        }),
+        queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] !== previewPrefix,
+        }),
+      ])
       toast.show({
         actions: created
           ? [
@@ -163,7 +167,7 @@ export default function ConvertScreen() {
               },
             ]
           : undefined,
-        message: `Balances are in ${created?.currency ?? currency}.`,
+        message: conversionToastMessage(created?.currency ?? currency),
       })
     } catch (caught) {
       setFailure(describeError(caught))
@@ -211,18 +215,10 @@ export default function ConvertScreen() {
       {preview ? (
         <View style={{ gap: 12 }}>
           <AppText variant="heading">
-            {groupId !== ""
-              ? `After converting, this group holds ${preview.currency}`
-              : friendName
-                ? `After converting, your balance with ${friendName} is in ${preview.currency}`
-                : `After converting, your balance is in ${preview.currency}`}
+            {conversionHeading(legScope, preview.currency)}
           </AppText>
           <Notice message={conversionPreviewNote} tone="info" />
-          <ConversionLegs
-            direct={personId !== ""}
-            legs={legs}
-            meId={me?.id ?? ""}
-          />
+          <ConversionLegs legs={legs} meId={me?.id ?? ""} scope={legScope} />
           {rateLines.map((line) => (
             <AppText key={line} variant="mono">
               {line}
@@ -231,11 +227,7 @@ export default function ConvertScreen() {
         </View>
       ) : null}
 
-      {failure ? (
-        <AppText tone="owe" variant="small">
-          {failure}
-        </AppText>
-      ) : null}
+      {failure ? <Notice message={failure} tone="error" /> : null}
 
       <Button
         disabled={preview === null || legs.length === 0}
@@ -244,11 +236,7 @@ export default function ConvertScreen() {
         onPress={() => void confirm()}
       />
       <AppText tone="muted" variant="small">
-        {groupId !== ""
-          ? "The conversion is listed in the group's activity, and it can be undone there."
-          : friendName
-            ? `The conversion is listed in your activity with ${friendName}, and it can be undone there.`
-            : "The conversion is listed in your activity, and it can be undone there."}
+        {conversionActivityLine(legScope)}
       </AppText>
     </Screen>
   )

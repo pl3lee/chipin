@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest"
 import {
   type ConversionLegAmount,
   type ConversionLegScope,
+  conversionActivityLine,
+  conversionHeading,
   conversionLegText,
   conversionRateText,
+  conversionToastMessage,
 } from "./conversion"
-import { currencyPluralName } from "./currencies"
 import type { ConversionMoney, LegBody, Person } from "./generated/model"
 
 const meId = "me"
@@ -43,7 +45,12 @@ const amount = (
   currency: string,
   amountMinor: number,
   direction: ConversionLegAmount["direction"]
-): ConversionLegAmount => ({ amountMinor, currency, direction })
+): ConversionLegAmount => ({
+  amountMinor,
+  currency,
+  direction,
+  word: direction,
+})
 
 describe("conversionLegText", () => {
   it("writes my leg in a group as card parts", () => {
@@ -178,6 +185,22 @@ describe("conversionLegText", () => {
     })
   })
 
+  it("titles from the net result and labels each now part in words", () => {
+    const mixed = conversionLegText(
+      leg(me, [money("CAD", -5000), money("USD", 9000)], money("USD", 5000)),
+      meId,
+      group
+    )
+    expect(mixed.title).toBe("You are owed")
+    expect(mixed.now.map((part) => `${part.word} ${part.currency}`)).toEqual([
+      "owe CAD",
+      "owed USD",
+    ])
+    expect(mixed.explanation).toBe(
+      "You will be owed in US dollars instead of Canadian dollars."
+    )
+  })
+
   it("says settled up when the leg lands on zero", () => {
     const settled = conversionLegText(
       leg(zoe, [money("EUR", -1)], money("USD", 0)),
@@ -188,7 +211,7 @@ describe("conversionLegText", () => {
     expect(settled.explanation).toBe(
       "Zoe will be settled up in US dollars instead of euros."
     )
-    expect(settled.title).toBe("Zoe owes")
+    expect(settled.title).toBe("Zoe is settled up")
   })
 })
 
@@ -202,16 +225,20 @@ describe("conversionRateText", () => {
   })
 })
 
-describe("currencyPluralName", () => {
-  it("pluralizes currency names for the explanation line", () => {
-    expect(currencyPluralName("USD")).toBe("US dollars")
-    expect(currencyPluralName("EUR")).toBe("euros")
-    expect(currencyPluralName("GBP")).toBe("British pounds")
-    expect(currencyPluralName("CAD")).toBe("Canadian dollars")
-    expect(currencyPluralName("JPY")).toBe("Japanese yen")
-  })
-
-  it("falls back to the code for a code Intl rejects", () => {
-    expect(currencyPluralName("US")).toBe("US")
+describe("conversion copy", () => {
+  it("heads, footnotes and toasts by scope", () => {
+    expect(conversionHeading(group, "USD")).toBe(
+      "After converting, this group holds USD"
+    )
+    expect(conversionHeading(directWithZoe, "USD")).toBe(
+      "After converting, your balance with Zoe is in USD"
+    )
+    expect(conversionActivityLine(group)).toBe(
+      "The conversion is listed in the group's activity, and it can be undone there."
+    )
+    expect(conversionActivityLine(directWithZoe)).toBe(
+      "The conversion is listed in your activity with Zoe, and it can be undone there."
+    )
+    expect(conversionToastMessage("USD")).toBe("Balances are in USD.")
   })
 })

@@ -44,10 +44,16 @@ type LegBody struct {
 	To     ConversionMoney        `json:"to"`
 }
 
+type ConversionRate struct {
+	Currency string `json:"currency"`
+	Rate     string `json:"rate"`
+}
+
 type PreviewResponseBody struct {
-	Currency  string    `json:"currency"`
-	RatesDate string    `json:"rates_date"`
-	Legs      []LegBody `json:"legs"`
+	Currency  string           `json:"currency"`
+	RatesDate string           `json:"rates_date"`
+	Rates     []ConversionRate `json:"rates"`
+	Legs      []LegBody        `json:"legs"`
 }
 
 type ConversionResponseBody struct {
@@ -59,6 +65,7 @@ type ConversionResponseBody struct {
 	CreatedBy persontransport.Person `json:"created_by"`
 	CreatedAt string                 `json:"created_at"`
 	DeletedAt *string                `json:"deleted_at"`
+	Rates     []ConversionRate       `json:"rates"`
 	Legs      []LegBody              `json:"legs"`
 }
 
@@ -262,6 +269,7 @@ func newPreviewResponseBody(result conversionservice.PreviewOutput) PreviewRespo
 	return PreviewResponseBody{
 		Currency:  result.Currency.String(),
 		RatesDate: result.RatesDate,
+		Rates:     newRateBodies(result.Rates),
 		Legs:      newLegBodies(result.Legs),
 	}
 }
@@ -274,6 +282,7 @@ func newConversionResponseBody(conversion conversionservice.Conversion) Conversi
 		RatesDate: conversion.RatesDate,
 		CreatedBy: persontransport.New(conversion.CreatedBy),
 		CreatedAt: conversion.CreatedAt.UTC().Format(time.RFC3339),
+		Rates:     newRateBodies(conversion.Rates),
 		Legs:      newLegBodies(conversion.Legs),
 	}
 	if conversion.GroupID != uuid.Nil {
@@ -286,6 +295,15 @@ func newConversionResponseBody(conversion conversionservice.Conversion) Conversi
 	}
 
 	return body
+}
+
+func newRateBodies(rates []conversionservice.Rate) []ConversionRate {
+	bodies := make([]ConversionRate, 0, len(rates))
+	for _, rate := range rates {
+		bodies = append(bodies, ConversionRate{Currency: rate.Currency.String(), Rate: rate.Rate})
+	}
+
+	return bodies
 }
 
 func newLegBodies(legs []conversionservice.Leg) []LegBody {
@@ -387,7 +405,7 @@ func mapError(ctx context.Context, err error) error {
 	case errors.Is(err, domainconversion.ErrRatesUnavailable),
 		errors.Is(err, domainfx.ErrRatesUnavailable),
 		errors.Is(err, domainfx.ErrInvalidRate):
-		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "Exchange rates are unavailable right now. Try again later.")
+		return sharedapi.ServiceUnavailable(sharedapi.ErrorKeyInvalidRequest, "Exchange rates are unavailable right now. Try again later.")
 	case errors.Is(err, domainconversion.ErrInvalidTarget):
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCurrency, "currency must be a three-letter ISO 4217 currency code")
 	case errors.Is(err, domainconversion.ErrInvalidScope):

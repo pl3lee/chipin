@@ -13,7 +13,6 @@ import {
   convertedExpenseLine,
   expenseConvertedAmount,
   formatRatesDate,
-  ratesNote,
   ratesSentence,
   shouldOfferConversion,
 } from "./conversion"
@@ -68,12 +67,6 @@ describe("formatRatesDate", () => {
     expect(formatRatesDate("2026-11-27")).toBe("November 27, 2026")
     expect(ratesSentence("2026-11-27")).toBe(
       "Converted at rates of November 27, 2026"
-    )
-  })
-
-  it("shows the rates note for a conversion", () => {
-    expect(ratesNote("CAD", "2026-11-27")).toBe(
-      "Rates of November 27, 2026. Balances in other currencies become CAD."
     )
   })
 

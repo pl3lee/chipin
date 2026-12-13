@@ -31,12 +31,29 @@ export type ConversionLegScope =
   | { kind: "group" }
   | { kind: "direct"; friendName: string }
 
+export const conversionHeading = (
+  scope: ConversionLegScope,
+  currency: string
+): string =>
+  scope.kind === "direct"
+    ? `After converting, your balance with ${scope.friendName} is in ${currency}`
+    : `After converting, this group holds ${currency}`
+
+export const conversionActivityLine = (scope: ConversionLegScope): string =>
+  scope.kind === "direct"
+    ? `The conversion is listed in your activity with ${scope.friendName}, and it can be undone there.`
+    : "The conversion is listed in the group's activity, and it can be undone there."
+
+export const conversionToastMessage = (currency: string): string =>
+  `Balances are in ${currency}.`
+
 export type ConversionLegDirection = "owe" | "owed" | "settled"
 
 export type ConversionLegAmount = {
   amountMinor: number
   currency: string
   direction: ConversionLegDirection
+  word: ConversionLegDirection
 }
 
 export type ConversionLegText = {
@@ -53,12 +70,20 @@ const legAmount = (money: ConversionMoney): ConversionLegAmount => ({
   amountMinor: Math.abs(money.amount_minor),
   currency: money.currency,
   direction: legDirection(money.amount_minor),
+  word: legDirection(money.amount_minor),
 })
 
 const joinNames = (names: readonly string[]): string =>
   names.length <= 1
     ? (names[0] ?? "")
     : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+
+type LegPhrase = {
+  futureVerb: string
+  object: string
+  presentVerb: string
+  subject: string
+}
 
 export const conversionLegText = (
   leg: LegBody,
@@ -74,27 +99,80 @@ export const conversionLegText = (
       : null
   const now = (leg.from ?? []).map(legAmount)
   const after = legAmount(leg.to)
-  const titleDirection = now[0]?.direction ?? after.direction
 
-  const titleFor = (direction: ConversionLegDirection): string => {
+  const phraseFor = (direction: ConversionLegDirection): LegPhrase => {
     if (direction === "settled") {
-      if (mine && direct) {
-        return `You and ${direct} are settled up`
+      return {
+        futureVerb: "will be settled up",
+        object: "",
+        presentVerb: mine ? "are settled up" : "is settled up",
+        subject: mine && direct ? `You and ${direct}` : mine ? "You" : name,
       }
-      return mine ? "You are settled up" : `${name} is settled up`
     }
     if (mine) {
       if (direct) {
-        return direction === "owe" ? `You owe ${direct}` : `${direct} owes you`
+        return direction === "owe"
+          ? {
+              futureVerb: "will owe",
+              object: direct,
+              presentVerb: "owe",
+              subject: "You",
+            }
+          : {
+              futureVerb: "will owe",
+              object: "you",
+              presentVerb: "owes",
+              subject: direct,
+            }
       }
-      return direction === "owe" ? "You owe" : "You are owed"
+      return direction === "owe"
+        ? {
+            futureVerb: "will owe",
+            object: "",
+            presentVerb: "owe",
+            subject: "You",
+          }
+        : {
+            futureVerb: "will be owed",
+            object: "",
+            presentVerb: "are owed",
+            subject: "You",
+          }
     }
     if (direct) {
-      return direction === "owe" ? `${name} owes you` : `You owe ${name}`
+      return direction === "owe"
+        ? {
+            futureVerb: "will owe",
+            object: "you",
+            presentVerb: "owes",
+            subject: name,
+          }
+        : {
+            futureVerb: "will owe",
+            object: name,
+            presentVerb: "owe",
+            subject: "You",
+          }
     }
-    return direction === "owe" ? `${name} owes` : `${name} is owed`
+    return direction === "owe"
+      ? {
+          futureVerb: "will owe",
+          object: "",
+          presentVerb: "owes",
+          subject: name,
+        }
+      : {
+          futureVerb: "will be owed",
+          object: "",
+          presentVerb: "is owed",
+          subject: name,
+        }
   }
 
+  const phrase = phraseFor(after.direction)
+  const title = [phrase.subject, phrase.presentVerb, phrase.object]
+    .filter((part) => part !== "")
+    .join(" ")
   const sources = joinNames([
     ...new Set(
       now
@@ -104,37 +182,9 @@ export const conversionLegText = (
   ])
   const target = currencyPluralName(after.currency)
   const insteadOf = sources === "" ? "" : ` instead of ${sources}`
-  const futureFor = (direction: ConversionLegDirection): string => {
-    if (direction === "settled") {
-      const subject = mine ? "You" : name
-      return `${subject} will be settled up in ${target}${insteadOf}.`
-    }
-    if (mine) {
-      if (direct) {
-        return direction === "owe"
-          ? `You will owe ${direct} in ${target}${insteadOf}.`
-          : `${direct} will owe you in ${target}${insteadOf}.`
-      }
-      return direction === "owe"
-        ? `You will owe in ${target}${insteadOf}.`
-        : `You will be owed in ${target}${insteadOf}.`
-    }
-    if (direct) {
-      return direction === "owe"
-        ? `${name} will owe you in ${target}${insteadOf}.`
-        : `You will owe ${name} in ${target}${insteadOf}.`
-    }
-    return direction === "owe"
-      ? `${name} will owe in ${target}${insteadOf}.`
-      : `${name} will be owed in ${target}${insteadOf}.`
-  }
+  const explanation = `${phrase.subject} ${phrase.futureVerb}${phrase.object === "" ? "" : ` ${phrase.object}`} in ${target}${insteadOf}.`
 
-  return {
-    after,
-    explanation: futureFor(after.direction),
-    now,
-    title: titleFor(titleDirection),
-  }
+  return { after, explanation, now, title }
 }
 
 export const toConvertedAmount = (

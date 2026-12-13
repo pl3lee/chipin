@@ -61,9 +61,15 @@ type Leg struct {
 	To     money.Money
 }
 
+type Rate struct {
+	Currency money.Currency
+	Rate     string
+}
+
 type PreviewOutput struct {
 	Currency  money.Currency
 	RatesDate string
+	Rates     []Rate
 	Legs      []Leg
 }
 
@@ -74,6 +80,7 @@ type Conversion struct {
 	GroupID   uuid.UUID
 	Currency  money.Currency
 	RatesDate string
+	Rates     []Rate
 	Legs      []Leg
 	CreatedBy domainuser.User
 	CreatedAt time.Time

@@ -76,7 +76,7 @@ test.describe("conversions", () => {
       .click()
     const detail = page.getByRole("dialog", { name: "Converted to USD" })
     await expect(detail.getByText("Rates of 15 Jan 2026.")).toBeVisible()
-    await detail.getByRole("button", { name: "Delete" }).click()
+    await detail.getByRole("button", { name: "Undo conversion" }).click()
     await page
       .getByRole("alertdialog", { name: "Undo this conversion?" })
       .getByRole("button", { name: "Undo conversion" })
@@ -155,5 +155,35 @@ test.describe("conversions", () => {
       dialog.getByRole("button", { name: "Convert to GBP" })
     ).toBeDisabled()
     await expect(dialog.getByRole("button", { name: "Retry" })).toBeHidden()
+  })
+
+  test("offers Retry when the rates service is unavailable", async ({
+    page,
+  }) => {
+    await addForeignBalance()
+    await page.route("**/v1/conversions/preview*", async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({
+          detail: "Exchange rates are unavailable right now. Try again later.",
+        }),
+        contentType: "application/json",
+        status: 503,
+      })
+    })
+    await openApp(page, `${await groupPath("Maple Street")}/balances`)
+    await page.getByRole("button", { name: "Convert balances" }).click()
+    const dialog = page.getByRole("dialog", { name: "Convert balances to USD" })
+    await dialog.getByRole("button", { name: "Preview" }).click()
+    await expect(dialog.getByRole("alert")).toContainText(
+      "Exchange rates are unavailable"
+    )
+    await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible()
+    await page.unroute("**/v1/conversions/preview*")
+    await dialog.getByRole("button", { name: "Retry" }).click()
+    await expect(
+      dialog.getByText(
+        "You will owe in US dollars instead of Canadian dollars."
+      )
+    ).toBeVisible()
   })
 })
