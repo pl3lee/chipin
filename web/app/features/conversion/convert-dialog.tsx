@@ -3,11 +3,11 @@ import {
   conversionActivityLine,
   conversionHeading,
   conversionPreviewNote,
-  conversionRateText,
+  conversionRateLine,
   conversionToastMessage,
   visibleConversionLegs,
 } from "@chipin/core/conversion"
-import { shortDateLabel, todayISO } from "@chipin/core/date"
+import { todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { Info, Loader2 } from "lucide-react"
@@ -103,10 +103,8 @@ export function ConvertDialog({
       : { kind: "group" }
   const rateLines = previewBody
     ? (previewBody.rates ?? []).flatMap((rate) => {
-        const text = conversionRateText(rate.currency, target, rate.rate)
-        return text
-          ? [`${text}${rate.date ? ` · ${shortDateLabel(rate.date)}` : ""}`]
-          : []
+        const line = conversionRateLine(rate, target)
+        return line ? [line] : []
       })
     : []
 
@@ -286,7 +284,6 @@ export function ConvertDialog({
                   preview.isLoading ||
                   previewError !== null ||
                   !preview.isSuccess ||
-                  preview.isFetching ||
                   preview.fetchStatus !== "idle"
                 }
                 onClick={() => void confirm()}

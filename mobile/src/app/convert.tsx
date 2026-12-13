@@ -3,10 +3,10 @@ import {
   conversionActivityLine,
   conversionHeading,
   conversionPreviewNote,
-  conversionRateText,
+  conversionRateLine,
   conversionToastMessage,
 } from "@chipin/core/conversion"
-import { shortDateLabel, todayISO } from "@chipin/core/date"
+import { todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
 import type { ConvertBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
@@ -99,10 +99,8 @@ export default function ConvertScreen() {
   const loading = meQuery.isLoading || groupQuery.isLoading
   const rateLines = preview
     ? (preview.rates ?? []).flatMap((rate) => {
-        const text = conversionRateText(rate.currency, currency, rate.rate)
-        return text
-          ? [`${text}${rate.date ? ` · ${shortDateLabel(rate.date)}` : ""}`]
-          : []
+        const line = conversionRateLine(rate, currency)
+        return line ? [line] : []
       })
     : []
   const friend =

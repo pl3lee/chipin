@@ -1,25 +1,88 @@
 import { currencyPluralName } from "./currencies"
+import { shortDateLabel } from "./date"
 import type {
   ConversionMoney,
+  ConversionRate,
   ConvertedBalancesBody,
   LegBody,
 } from "./generated/model"
+
+const DECIMAL_PATTERN = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/
 
 export const conversionRateText = (
   source: string,
   target: string,
   rate: string
 ): string | null => {
-  const value = Number(rate)
-  if (!Number.isFinite(value) || value <= 0) {
+  const match = DECIMAL_PATTERN.exec(rate.trim())
+  if (!match || match[1] === "-") {
     return null
   }
-  let text = value.toPrecision(6)
-  if (text.includes("e")) {
-    text = value.toFixed(20)
+  const intPart = match[2] ?? ""
+  const fracPart = match[3] ?? ""
+  const exponent = match[4] ? Number.parseInt(match[4], 10) : 0
+  if (intPart === "" && fracPart === "") {
+    return null
   }
-  const trimmed = text.replace(/\.?0+$/, "")
-  return `1 ${source} = ${trimmed} ${target}`
+  let digits = intPart + fracPart
+  let point = intPart.length + exponent
+  while (digits.startsWith("0")) {
+    digits = digits.slice(1)
+    point -= 1
+  }
+  if (digits === "" || /^0+$/.test(digits)) {
+    return null
+  }
+  while (digits.endsWith("0")) {
+    digits = digits.slice(0, -1)
+  }
+  const keepCount = Math.max(point, 6)
+  let differs = false
+  let kept = digits
+  if (digits.length > keepCount) {
+    const dropped = digits.slice(keepCount)
+    differs = /[1-9]/.test(dropped)
+    kept = digits.slice(0, keepCount)
+    if (dropped[0] !== undefined && dropped[0] >= "5") {
+      const chars = kept.split("")
+      let carry = 1
+      for (let i = chars.length - 1; i >= 0 && carry > 0; i--) {
+        const value = Number(chars[i]) + carry
+        chars[i] = String(value % 10)
+        carry = value >= 10 ? 1 : 0
+      }
+      if (carry > 0) {
+        chars.unshift("1")
+        point += 1
+      }
+      kept = chars.join("")
+    }
+  }
+  let shown: string
+  if (point >= kept.length) {
+    shown = kept + "0".repeat(point - kept.length)
+  } else if (point > 0) {
+    const fraction = kept.slice(point).replace(/0+$/, "")
+    shown =
+      fraction === ""
+        ? kept.slice(0, point)
+        : `${kept.slice(0, point)}.${fraction}`
+  } else {
+    const fraction = ("0".repeat(-point) + kept).replace(/0+$/, "")
+    shown = `0.${fraction}`
+  }
+  return `1 ${source} ${differs ? "\u2248" : "="} ${shown} ${target}`
+}
+
+export const conversionRateLine = (
+  rate: ConversionRate,
+  target: string
+): string | null => {
+  const text = conversionRateText(rate.currency, target, rate.rate)
+  if (text === null) {
+    return null
+  }
+  return rate.date ? `${text} \u00b7 ${shortDateLabel(rate.date)}` : text
 }
 
 export const conversionPreviewNote =
@@ -209,6 +272,7 @@ export const conversionLegText = (
   const target = currencyPluralName(after.currency)
   const insteadOf = sources === "" ? "" : ` instead of ${sources}`
   const mixedDirections =
+    after.direction !== "settled" &&
     now.some((part) => part.direction === "owe") &&
     now.some((part) => part.direction === "owed")
   const neutralSubject = mine

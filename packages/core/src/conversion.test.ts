@@ -7,6 +7,7 @@ import {
   conversionDirectionLabels,
   conversionHeading,
   conversionLegText,
+  conversionRateLine,
   conversionRateText,
   conversionToastMessage,
   visibleConversionLegs,
@@ -220,6 +221,16 @@ describe("conversionLegText", () => {
       "Zoe will be settled up in US dollars instead of euros."
     )
     expect(settled.title).toBe("Zoe is settled up")
+
+    const mixedSettled = conversionLegText(
+      leg(me, [money("CAD", -5000), money("USD", 9000)], money("USD", 0)),
+      meId,
+      group
+    )
+    expect(mixedSettled.title).toBe("You are settled up")
+    expect(mixedSettled.explanation).toBe(
+      "You will be settled up in US dollars instead of Canadian dollars."
+    )
   })
 })
 
@@ -227,11 +238,20 @@ describe("conversionRateText", () => {
   it("writes one source currency against the target", () => {
     expect(conversionRateText("EUR", "USD", "1.2500")).toBe("1 EUR = 1.25 USD")
     expect(conversionRateText("CAD", "USD", "0.7350000001")).toBe(
-      "1 CAD = 0.735 USD"
+      "1 CAD \u2248 0.735 USD"
     )
     expect(conversionRateText("GBP", "USD", "nope")).toBeNull()
     expect(conversionRateText("EUR", "USD", "0.0000004")).toBe(
       "1 EUR = 0.0000004 USD"
+    )
+    expect(conversionRateText("EUR", "USD", "114000")).toBe(
+      "1 EUR = 114000 USD"
+    )
+    expect(conversionRateText("EUR", "USD", "1234567.891")).toBe(
+      "1 EUR \u2248 1234568 USD"
+    )
+    expect(conversionRateText("EUR", "USD", "0.00000048123456789")).toBe(
+      "1 EUR \u2248 0.000000481235 USD"
     )
     expect(conversionRateText("EUR", "USD", "1.3542")).toBe(
       "1 EUR = 1.3542 USD"
@@ -282,5 +302,22 @@ describe("visibleConversionLegs", () => {
     expect(conversionActivityLine(unnamed)).toBe(
       "The conversion is listed in your activity, and it can be undone there."
     )
+  })
+})
+
+describe("conversionRateLine", () => {
+  it("joins the rate text with its own date", () => {
+    expect(
+      conversionRateLine(
+        { currency: "CAD", date: "2026-01-15", rate: "0.8" },
+        "USD"
+      )
+    ).toMatch(/^1 CAD = 0\.8 USD \u00b7 Jan 15/)
+    expect(conversionRateLine({ currency: "CAD", rate: "0.8" }, "USD")).toBe(
+      "1 CAD = 0.8 USD"
+    )
+    expect(
+      conversionRateLine({ currency: "CAD", rate: "nope" }, "USD")
+    ).toBeNull()
   })
 })

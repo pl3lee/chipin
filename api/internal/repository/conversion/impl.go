@@ -59,15 +59,15 @@ func (r *ConversionRepositoryImpl) CreateConversion(
 		}
 		conversion := record.Conversion
 		rates, marshalErr := json.Marshal(conversion.Table.Quotes)
+		if marshalErr != nil {
+			return fmt.Errorf("marshal conversion rates: %w", marshalErr)
+		}
 		var rateDates []byte
 		if len(conversion.Table.QuoteDates) > 0 {
 			rateDates, marshalErr = json.Marshal(conversion.Table.QuoteDates)
 			if marshalErr != nil {
 				return fmt.Errorf("marshal conversion rate dates: %w", marshalErr)
 			}
-		}
-		if marshalErr != nil {
-			return fmt.Errorf("marshal conversion rates: %w", marshalErr)
 		}
 		snapshot, marshalErr := domainconversion.MarshalLegs(conversion.Legs)
 		if marshalErr != nil {

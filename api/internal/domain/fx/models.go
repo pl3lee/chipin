@@ -20,14 +20,15 @@ const RateDateLayout = "2006-01-02"
 // them. Partial reports a rate source that could not be reached, so a currency
 // missing from Quotes may still be one that source publishes.
 type Rates struct {
-	Base       money.Currency
-	Date       string
-	Quotes     map[money.Currency]string
+	Base   money.Currency
+	Date   string
+	Quotes map[money.Currency]string
+	// QuoteDates holds each quote's table date; a quote may lack one.
 	QuoteDates map[money.Currency]string
 	Partial    bool
 }
 
-// NewRates validates a base currency, quote date and decimal quotes.
+// NewRates validates a base currency, dates and decimal quotes, stamping each quote with the table date.
 func NewRates(base money.Currency, date string, quotes map[money.Currency]string) (Rates, error) {
 	if !base.Valid() {
 		return Rates{}, fmt.Errorf("%w: %q", ErrInvalidBase, base)

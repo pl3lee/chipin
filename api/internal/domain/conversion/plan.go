@@ -72,13 +72,13 @@ func Plan(
 			return Result{}, fmt.Errorf("%w: %s to %s", domainfx.ErrRateNotFound, currency, target)
 		}
 		result.Table.Quotes[currency] = quote
-		if date := table.QuoteDates[currency]; date != "" {
-			result.Table.QuoteDates[currency] = date
-		} else {
-			result.Table.QuoteDates[currency] = table.Date
+		date := table.QuoteDates[target]
+		if date == "" {
+			date = table.Date
 		}
-		if table.Date > result.Table.Date {
-			result.Table.Date = table.Date
+		result.Table.QuoteDates[currency] = date
+		if date > result.Table.Date {
+			result.Table.Date = date
 		}
 		nets := make(map[uuid.UUID]int64, 2*len(byCurrency[currency]))
 		for _, debt := range byCurrency[currency] {

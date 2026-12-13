@@ -219,7 +219,22 @@ test.describe("conversions", () => {
     await dialog.getByRole("button", { name: "Convert to USD" }).click()
     await expect(dialog.getByRole("alert")).toBeVisible()
     await page.context().setOffline(false)
-    await page.waitForTimeout(2000)
+    const offlineSince = Date.now()
+    await expect
+      .poll(
+        async () => {
+          const live = (await conversionRows()).expenses.filter(
+            (row) => row.deleted_at === null
+          ).length
+          return (
+            live === liveBefore &&
+            Date.now() - offlineSince >= 1500 &&
+            (await dialog.getByRole("alert").isVisible())
+          )
+        },
+        { intervals: [250], timeout: 10000 }
+      )
+      .toBe(true)
     await expect(dialog).toBeVisible()
     const liveAfter = (await conversionRows()).expenses.filter(
       (row) => row.deleted_at === null

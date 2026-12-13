@@ -3,6 +3,8 @@ package conversion
 import (
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	"github.com/stretchr/testify/require"
@@ -18,7 +20,7 @@ func TestToDomainReadsFlatRatesWithoutRateDates(t *testing.T) {
 		Legs:      []byte(`[]`),
 	})
 	require.NoError(t, err)
-	require.Equal(t, map[money.Currency]string{"USD": "1.35"}, conversion.Table.Quotes)
+	require.Empty(t, cmp.Diff(map[money.Currency]string{"USD": "1.35"}, conversion.Table.Quotes))
 	require.Empty(t, conversion.Table.QuoteDates)
 }
 
@@ -33,6 +35,6 @@ func TestToDomainReadsRateDates(t *testing.T) {
 		Legs:      []byte(`[]`),
 	})
 	require.NoError(t, err)
-	require.Equal(t, map[money.Currency]string{"CAD": "0.8", "EUR": "1.15"}, conversion.Table.Quotes)
-	require.Equal(t, map[money.Currency]string{"CAD": "2026-11-18", "EUR": "2026-11-19"}, conversion.Table.QuoteDates)
+	require.Empty(t, cmp.Diff(map[money.Currency]string{"CAD": "0.8", "EUR": "1.15"}, conversion.Table.Quotes))
+	require.Empty(t, cmp.Diff(map[money.Currency]string{"CAD": "2026-11-18", "EUR": "2026-11-19"}, conversion.Table.QuoteDates))
 }

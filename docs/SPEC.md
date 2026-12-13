@@ -797,11 +797,10 @@ lines is read from its items. Rules:
   rates: [{ currency, rate, date }], legs: [{ person, from: [Money], to: Money }] }`: what each
   person's balance becomes, without writing. `rates` is the plan's rate table: one exact
   decimal quote per converted currency into the target, each with the date of the table it came
-  from (absent on conversions recorded before per-quote dates were stored); `rates_date` is
-  the latest of those dates. `from` lists every balance
+  from; `rates_date` is the latest of those dates. `from` lists every balance
   before the conversion — their net in each converted currency, then their existing balance in
   the target currency last when it is not zero — and `to` is their resulting balance in the
-  target. Conversions recorded before 2026-12-13 have no target-currency part in `from`. 422
+  target. 422
   when the scope has no balance in a currency other than the target, 404 for a group I
   am not in or a person I am not friends with. A rate no source publishes is a 422 whose detail
   names the currency, because retrying never helps:
@@ -816,7 +815,9 @@ lines is read from its items. Rules:
 - `POST /v1/conversions` `{ group_id? , person_id?, currency, date? }` (exactly one of group_id and
   person_id) → `{ id, scope, group_id, currency, rates_date, rates: [{ currency, rate, date }],
   created_by: Person, created_at, deleted_at, legs }` (201), where `rates` is the stored
-  conversion's rate table, as on the preview. Access follows recording a payment: a current
+  conversion's rate table, as on the preview. Conversions recorded before 2026-12-13 have no
+  target-currency part in `from`, and their rates carry no date. Access follows recording a
+  payment: a current
   group member, or one of the two people of a direct friendship. `date` (`YYYY-MM-DD`) is the
   date the conversion's ledger rows carry, so lists show it on the day the person converted:
   both clients send the device's local date. It must be within one day of the server's UTC

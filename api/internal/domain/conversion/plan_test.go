@@ -130,6 +130,25 @@ func TestPlanKeepsTheExistingTargetBalance(t *testing.T) {
 	require.Equal(t, int64(-1350+500), planned.Legs[0].To.AmountMinor)
 }
 
+func TestPlanUsesEachSelectedQuotesOwnDate(t *testing.T) {
+	t.Parallel()
+
+	primary, err := fx.NewRates("EUR", "2026-11-27", map[money.Currency]string{"USD": "1.1"})
+	require.NoError(t, err)
+	fallback, err := fx.NewRates("EUR", "2026-11-29", map[money.Currency]string{"USD": "9.9", "CAD": "1.5"})
+	require.NoError(t, err)
+
+	planned, err := Plan(
+		[]ledger.Debt{debt(alexID, beaID, "EUR", 1000)},
+		nil,
+		"USD",
+		map[money.Currency]fx.Rates{"EUR": primary.Merged(fallback)},
+	)
+	require.NoError(t, err)
+	require.Equal(t, map[money.Currency]string{"EUR": "2026-11-27"}, planned.Table.QuoteDates)
+	require.Equal(t, "2026-11-27", planned.Table.Date)
+}
+
 func TestPlanConvertsEverySourceCurrency(t *testing.T) {
 	t.Parallel()
 
