@@ -249,7 +249,7 @@ export function ExpenseRow({
             {effect.label}
           </span>
           <Money
-            amountMinor={Math.abs(expense.my_effect_minor)}
+            amountMinor={effect.amountMinor}
             className="font-medium text-sm"
             currency={expense.currency}
             tone={effect.tone}

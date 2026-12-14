@@ -184,6 +184,7 @@ export function ExpenseDetailSheet({
           />
         ) : (
           <ExpenseDetail
+            key={expense.id}
             expense={expense}
             meId={me?.id ?? ""}
             onClose={onClose}
@@ -402,6 +403,7 @@ function ExpenseDetail({
                   <DropdownMenuItem
                     disabled={!editor}
                     onClick={() => {
+                      // Keeps the source in the URL so browser Back returns to it.
                       editor?.open({ duplicateOfId: expense.id })
                     }}
                   >

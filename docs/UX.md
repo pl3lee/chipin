@@ -303,11 +303,13 @@ position in your expense lists. You can confirm with zero items.
   for me at once, optimistically, and rolls back with a toast on failure.
 - "Claim for…" in a row's `⋯` menu (web) or on long-press (mobile, opens a people sheet) claims
   or unclaims for another member, such as a placeholder.
-- Two buttons under the lines (mobile): **Claim my items** (outline) opens a picker with one
-  checkbox per line, pre-ticked where I already claim it; **Save** applies only the changes, in
-  order, stopping at the first failure. **Claim for someone else** (primary) opens the line
-  list, then the people sheet for the line picked. Long-press stays as a shortcut. The tax line
-  sits with the items above them.
+- Two stacked full-width buttons under the lines (mobile): **Claim for someone else** (primary,
+  on top) opens the line list, then the people sheet for the line picked. **Claim my items**
+  (outline, under it) opens a picker with one checkbox per line, pre-ticked where I already
+  claim it; **Save** writes only the lines I toggled whose intended state differs from the
+  confirmed state, in order, stopping at the first failure. The sheet cannot be dismissed while
+  it saves, and it keeps my ticks if a line fails so a retry writes only what is left. Long-press
+  stays as a shortcut. The tax line sits with the items above them.
 - **Everyone** under **Claim for…** adds every current group member to that line. Each
   person can uncheck the line afterwards to opt out.
 - Under the lines, while any line is unclaimed: "4 of 11 lines unclaimed · they count toward
@@ -330,7 +332,10 @@ common case and nothing else until asked.
    tax is removed and it is split equally.") — with **Keep group** (primary) and **Remove items**
    (destructive), which clears the lines and the tax for good. Keep group changes nothing; with
    no items and no tax, removing needs no dialog.
-   Saving a duplicate opens the new copy's detail in place of the editor. Prefilled from context;
+   Saving a duplicate opens the new copy's detail only while the editor that started the save is
+   still open; if it was cancelled during the save, the toast with Undo and View confirms it
+   instead. Duplicate keeps the source open behind the editor, so Back from the copy returns to
+   the source (browser Back on web, in-app Back on mobile). Prefilled from context;
    the dialog title is just "Add expense" (no subtitle).
    Adding someone creates the friend first: while that request runs the two save actions are
    unavailable, Save shows no progress of its own, Cancel stays available, and the person joins

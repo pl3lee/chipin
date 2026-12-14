@@ -1,3 +1,4 @@
+import { myClaimChanges } from "@chipin/core/claim-changes"
 import type { Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
@@ -52,9 +53,8 @@ export type MyClaimChange = { claimed: boolean; item: Item }
  * The lines of an itemized group expense as a checklist: the whole row toggles my
  * claim, a long press claims the line for someone else.
  */
-
 export function ClaimLines({
-  confirming,
+  claimBusy,
   expense,
   meId,
   onConfirm,
@@ -62,10 +62,9 @@ export function ClaimLines({
   onSaveMyClaims,
   onToggle,
   people,
-  pendingItemId,
   savingMine,
 }: {
-  confirming: boolean
+  claimBusy: boolean
   expense: Expense
   meId: string
   onConfirm: () => void
@@ -73,11 +72,10 @@ export function ClaimLines({
   onSaveMyClaims: (changes: readonly MyClaimChange[]) => Promise<boolean>
   onToggle: (item: Item) => void
   people: readonly ClaimablePerson[]
-  pendingItemId: string | null
   savingMine: boolean
 }) {
   const notice = unclaimedLinesNotice(expense, meId)
-  const busy = confirming || pendingItemId !== null || savingMine
+  const busy = claimBusy
   const [pickerOpen, setPickerOpen] = useState(false)
   const [mineOpen, setMineOpen] = useState(false)
 
@@ -250,6 +248,7 @@ function ClaimMineSheet({
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
   const [selected, setSelected] = useState<readonly string[]>([])
+  const [toggled, setToggled] = useState<readonly string[]>([])
   const wasVisible = useRef(false)
 
   useEffect(() => {
@@ -259,25 +258,24 @@ function ClaimMineSheet({
           .filter((item) => linePeople(item).includes(meId))
           .map((item) => item.id)
       )
+      setToggled([])
     }
     wasVisible.current = visible
   }, [expense.items, meId, visible])
 
-  const toggle = (item: Item) =>
+  const toggle = (item: Item) => {
     setSelected((current) =>
       current.includes(item.id)
         ? current.filter((id) => id !== item.id)
         : [...current, item.id]
     )
+    setToggled((current) =>
+      current.includes(item.id) ? current : [...current, item.id]
+    )
+  }
 
   const save = async () => {
-    const changes: MyClaimChange[] = []
-    for (const item of expense.items ?? []) {
-      const claimed = selected.includes(item.id)
-      if (claimed !== linePeople(item).includes(meId)) {
-        changes.push({ claimed, item })
-      }
-    }
+    const changes = myClaimChanges(expense.items ?? [], selected, toggled, meId)
     if (await onSave(changes)) {
       onSaved()
     }

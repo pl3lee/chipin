@@ -268,6 +268,8 @@ export default function ExpenseDetailScreen() {
   }
 
   const [savingMyClaims, setSavingMyClaims] = useState(false)
+  const claimsLocked =
+    savingMyClaims || pendingClaimItemId !== null || confirmItemClaims.isPending
 
   const writeClaim = async (item: Item, personId: string, claimed: boolean) => {
     if (!expense) {
@@ -294,12 +296,7 @@ export default function ExpenseDetailScreen() {
     item: Item,
     change: { personId: string; claimed: boolean } | { everyone: true }
   ) => {
-    if (
-      !expense ||
-      pendingClaimItemId !== null ||
-      confirmItemClaims.isPending ||
-      savingMyClaims
-    ) {
+    if (!expense || claimsLocked) {
       return
     }
     void Haptics.selectionAsync()
@@ -339,12 +336,7 @@ export default function ExpenseDetailScreen() {
   const saveMyClaims = async (
     changes: readonly { claimed: boolean; item: Item }[]
   ): Promise<boolean> => {
-    if (
-      !expense ||
-      savingMyClaims ||
-      pendingClaimItemId !== null ||
-      confirmItemClaims.isPending
-    ) {
+    if (!expense || claimsLocked) {
       return false
     }
     setSavingMyClaims(true)
@@ -516,13 +508,13 @@ export default function ExpenseDetailScreen() {
                   <PayersSection expense={expense} meId={meId} />
                   {showsClaimLines(expense) ? (
                     <ClaimLines
-                      confirming={confirmItemClaims.isPending}
+                      claimBusy={claimsLocked}
                       expense={expense}
                       meId={meId}
                       onSaveMyClaims={saveMyClaims}
                       savingMine={savingMyClaims}
                       onConfirm={() => {
-                        if (!savingMyClaims) {
+                        if (!claimsLocked) {
                           confirmItemClaims.mutate({ expenseId: expense.id })
                         }
                       }}
@@ -534,7 +526,6 @@ export default function ExpenseDetailScreen() {
                         })
                       }
                       people={claimPeople}
-                      pendingItemId={pendingClaimItemId}
                     />
                   ) : null}
                   <SharesSection expense={expense} meId={meId} />

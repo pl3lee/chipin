@@ -241,7 +241,8 @@ tags: [expenses]
     visible: "Duplicate expense"
     timeout: 20000
 - tapOn: "Description"
-- inputText: " copy"
+- eraseText: 30
+- inputText: "Time Out Market lunch copy"
 - pressKey: Enter
 - runFlow:
     file: ../subflows/down.yaml
@@ -256,6 +257,6 @@ tags: [expenses]
     visible: "^Time Out Market lunch$"
     timeout: 20000
 - extendedWaitUntil:
-    notVisible: "Added"
+    notVisible: "Added Time Out Market lunch copy"
     timeout: 20000
 - assertNotVisible: "^Time Out Market lunch copy$"
