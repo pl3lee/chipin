@@ -1,17 +1,22 @@
 import type { GroupBody, ImportPreviewBody } from "@chipin/core/generated/model"
 import {
   type ImportErrorParts,
+  type ImportMappingPerson,
   importButtonLabel,
   importChooseGroupHint,
   importErrorParts,
   importedLabel,
+  importMappingBody,
+  importMappingIssue,
+  importMappingTarget,
   importPayerLabel,
   importPreviewRows,
+  initialImportMapping,
 } from "@chipin/core/import-copy"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import {
@@ -26,13 +31,7 @@ import { useToast } from "@/components/toast"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import {
-  CREATE_PLACEHOLDER,
-  type ImportMappingDraft,
-  importMappingBody,
-  importMappingIssue,
-  initialImportMapping,
-} from "@/lib/settings-import"
+import { CREATE_PLACEHOLDER } from "@/lib/settings-import"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -82,7 +81,6 @@ export function ImportSection({
   groups: readonly GroupBody[]
   initialGroupId: string
 }) {
-  const { colors } = useTheme()
   const router = useRouter()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -92,16 +90,19 @@ export function ImportSection({
   const [groupOpenSignal, setGroupOpenSignal] = useState(0)
   const [file, setFile] = useState<PickedCsv | null>(null)
   const [preview, setPreview] = useState<ImportPreviewBody | null>(null)
-  const [drafts, setDrafts] = useState<ImportMappingDraft[]>([])
+  const [drafts, setDrafts] = useState<ImportMappingPerson[]>([])
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<ImportErrorParts | null>(null)
   const [mappingColumn, setMappingColumn] = useState<string | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const previewToken = useRef(0)
 
   const group = groups.find((candidate) => candidate.id === groupId) ?? null
   const members = group?.members ?? []
   const issue = importMappingIssue(drafts)
 
   const reset = () => {
+    previewToken.current += 1
     setFile(null)
     setPreview(null)
     setDrafts([])
@@ -118,6 +119,7 @@ export function ImportSection({
     if (busy) {
       return
     }
+    let token = -1
     try {
       const picked = await pickSplitwiseCsv()
       if (!picked) {
@@ -127,10 +129,18 @@ export function ImportSection({
       reset()
       setFile(picked)
       setBusy("preview")
+      token = previewToken.current
       const result = await previewSplitwiseCsv(groupId, picked)
+      if (previewToken.current !== token) {
+        return
+      }
       setPreview(result)
       setDrafts(initialImportMapping(result))
+      setSheetOpen(true)
     } catch (caught) {
+      if (token >= 0 && previewToken.current !== token) {
+        return
+      }
       setError(
         importErrorParts(
           errorData(caught),
@@ -142,7 +152,7 @@ export function ImportSection({
     }
   }
 
-  const updateDraft = (column: string, patch: Partial<ImportMappingDraft>) => {
+  const updateDraft = (column: string, patch: Partial<ImportMappingPerson>) => {
     setDrafts((current) =>
       current.map((draft) =>
         draft.column === column ? { ...draft, ...patch } : draft
@@ -171,9 +181,7 @@ export function ImportSection({
       await queryClient.invalidateQueries()
       const rowCount = preview?.row_count ?? count
       const paymentCount = preview?.payment_count ?? 0
-      setFile(null)
-      setPreview(null)
-      setDrafts([])
+      closeSheet()
       toast.show({
         actions: [
           {
@@ -191,6 +199,11 @@ export function ImportSection({
     } finally {
       setBusy(null)
     }
+  }
+
+  const closeSheet = () => {
+    setSheetOpen(false)
+    setTimeout(reset, 300)
   }
 
   return (
@@ -226,8 +239,8 @@ export function ImportSection({
         {error && !preview ? <ImportErrorNotice parts={error} /> : null}
       </SettingsBlock>
 
-      {preview ? (
-        <BottomSheetModal onClose={reset} visible={preview !== null}>
+      <BottomSheetModal onClose={closeSheet} visible={sheetOpen}>
+        {preview ? (
           <PreviewSheet
             busy={busy}
             drafts={drafts}
@@ -237,14 +250,17 @@ export function ImportSection({
             mappingColumn={mappingColumn}
             meId={meId}
             members={members}
-            onChangeGroup={() => setGroupOpenSignal((n) => n + 1)}
+            onChangeGroup={() => {
+              reset()
+              setGroupOpenSignal((n) => n + 1)
+            }}
             onImport={() => void runImport()}
             onSelectMapping={(column) => setMappingColumn(column)}
             onUpdateDraft={updateDraft}
             preview={preview}
           />
-        </BottomSheetModal>
-      ) : null}
+        ) : null}
+      </BottomSheetModal>
     </SettingsGroup>
   )
 }
@@ -265,7 +281,7 @@ function PreviewSheet({
   preview,
 }: {
   busy: Busy
-  drafts: readonly ImportMappingDraft[]
+  drafts: readonly ImportMappingPerson[]
   error: ImportErrorParts | null
   groupName: string
   issue: string | null
@@ -275,27 +291,23 @@ function PreviewSheet({
   onChangeGroup: () => void
   onImport: () => void
   onSelectMapping: (column: string | null) => void
-  onUpdateDraft: (column: string, patch: Partial<ImportMappingDraft>) => void
+  onUpdateDraft: (column: string, patch: Partial<ImportMappingPerson>) => void
   preview: ImportPreviewBody
 }) {
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
   const runAfterClose = useSheetAction()
 
-  const memberLabel = (draft: ImportMappingDraft) => {
-    if (draft.mode === "placeholder") {
-      return "new placeholder"
-    }
-    if (draft.personId !== "" && draft.personId === meId) {
-      return "you"
-    }
-    const member = members.find((candidate) => candidate.id === draft.personId)
-    return member
-      ? member.is_placeholder
-        ? `${member.name} (placeholder)`
-        : member.name
-      : "Choose a member"
-  }
+  const memberLabel = (draft: ImportMappingPerson) =>
+    importMappingTarget(
+      draft,
+      (personId) => {
+        const member = members.find((candidate) => candidate.id === personId)
+
+        return member ? member.name : null
+      },
+      meId
+    )
 
   const options = [
     ...members.map((member) => ({

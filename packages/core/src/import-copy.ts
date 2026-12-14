@@ -53,6 +53,21 @@ export type ImportMappingPerson = {
   placeholderName: string
 }
 
+export const importMappingTarget = (
+  draft: ImportMappingPerson,
+  memberName: (personId: string) => string | null,
+  meId: string
+): string => {
+  if (draft.mode === "placeholder") {
+    return "new placeholder"
+  }
+  if (meId !== "" && draft.personId === meId) {
+    return "you"
+  }
+
+  return memberName(draft.personId) ?? "Choose a member"
+}
+
 export const importPayerLabel = (
   columns: readonly string[],
   drafts: readonly ImportMappingPerson[],
@@ -68,13 +83,80 @@ export const importPayerLabel = (
       if (draft.mode === "placeholder") {
         return draft.placeholderName.trim() || column
       }
-      if (meId !== "" && draft.personId === meId) {
-        return "you"
-      }
+      const target = importMappingTarget(draft, memberName, meId)
 
-      return memberName(draft.personId) ?? column
+      return target === "Choose a member" ? column : target
     })
     .join(", ")
+
+export type ImportPreviewMappingLike = {
+  people_columns?: string[] | null
+  suggested_mapping?:
+    | readonly {
+        column: string
+        person_id?: string | null
+      }[]
+    | null
+}
+
+export const initialImportMapping = (
+  preview: ImportPreviewMappingLike
+): ImportMappingPerson[] =>
+  ((preview.suggested_mapping ?? []).length > 0
+    ? (preview.suggested_mapping ?? [])
+    : (preview.people_columns ?? []).map((column) => ({
+        column,
+        person_id: null,
+      }))
+  ).map((suggestion) =>
+    suggestion.person_id
+      ? {
+          column: suggestion.column,
+          mode: "person" as const,
+          personId: suggestion.person_id,
+          placeholderName: suggestion.column,
+        }
+      : {
+          column: suggestion.column,
+          mode: "placeholder" as const,
+          personId: "",
+          placeholderName: suggestion.column,
+        }
+  )
+
+export const importMappingIssue = (
+  drafts: readonly ImportMappingPerson[]
+): string | null => {
+  for (const draft of drafts) {
+    if (draft.mode === "person" && draft.personId.trim().length === 0) {
+      return `Choose who "${draft.column}" is.`
+    }
+    if (
+      draft.mode === "placeholder" &&
+      draft.placeholderName.trim().length === 0
+    ) {
+      return `Name the placeholder for "${draft.column}".`
+    }
+  }
+
+  return null
+}
+
+export type ImportColumnMapping =
+  | { column: string; create_placeholder_name: string }
+  | { column: string; person_id: string }
+
+export const importMappingBody = (
+  drafts: readonly ImportMappingPerson[]
+): ImportColumnMapping[] =>
+  drafts.map((draft) =>
+    draft.mode === "person"
+      ? { column: draft.column, person_id: draft.personId }
+      : {
+          column: draft.column,
+          create_placeholder_name: draft.placeholderName.trim(),
+        }
+  )
 
 export type ImportPreviewRowLike = {
   cost: string

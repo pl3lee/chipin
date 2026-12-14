@@ -1,11 +1,16 @@
 import {
   type ImportErrorParts,
+  type ImportMappingPerson,
   importButtonLabel,
   importChooseGroupHint,
   importErrorParts,
   importedLabel,
+  importMappingBody,
+  importMappingIssue,
+  importMappingTarget,
   importPayerLabel,
   importPreviewRows,
+  initialImportMapping,
 } from "@chipin/core/import-copy"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -35,10 +40,6 @@ import { cn } from "~/lib/utils"
 import {
   exportUrl,
   type ImportPreview,
-  initialMapping,
-  type MappingDraft,
-  mappingBody,
-  mappingIssue,
   PLACEHOLDER_VALUE,
 } from "./import-export"
 import { importCsv, previewImport } from "./import-export-api"
@@ -62,11 +63,12 @@ export function ImportExportTab() {
   const [groupId, setGroupId] = useState(() => searchParams.get("group") ?? "")
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
-  const [drafts, setDrafts] = useState<MappingDraft[]>([])
+  const [drafts, setDrafts] = useState<ImportMappingPerson[]>([])
   const [busy, setBusy] = useState<"import" | "preview" | null>(null)
   const [error, setError] = useState<ImportErrorParts | null>(null)
   const [exportGroupId, setExportGroupId] = useState("")
   const fileInput = useRef<HTMLInputElement | null>(null)
+  const previewToken = useRef(0)
 
   const selectedGroup = groups.find((group) => group.id === groupId) ?? null
   const members = selectedGroup?.members ?? []
@@ -77,9 +79,10 @@ export function ImportExportTab() {
     label: groupLabel(group),
     value: group.id,
   }))
-  const issue = mappingIssue(drafts)
+  const issue = importMappingIssue(drafts)
 
   const resetFile = () => {
+    previewToken.current += 1
     setFile(null)
     setPreview(null)
     setDrafts([])
@@ -101,11 +104,18 @@ export function ImportExportTab() {
     }
     setFile(next)
     setBusy("preview")
+    const token = previewToken.current
     try {
       const result = await previewImport(groupId, next)
+      if (previewToken.current !== token) {
+        return
+      }
       setPreview(result)
-      setDrafts(initialMapping(result))
+      setDrafts(initialImportMapping(result))
     } catch (previewError) {
+      if (previewToken.current !== token) {
+        return
+      }
       setError(
         importErrorParts(
           (previewError as { data?: unknown }).data,
@@ -117,7 +127,7 @@ export function ImportExportTab() {
     }
   }
 
-  const updateDraft = (index: number, patch: Partial<MappingDraft>) => {
+  const updateDraft = (index: number, patch: Partial<ImportMappingPerson>) => {
     setDrafts((current) =>
       current.map((draft, draftIndex) =>
         draftIndex === index ? { ...draft, ...patch } : draft
@@ -138,7 +148,7 @@ export function ImportExportTab() {
     setBusy("import")
     setError(null)
     try {
-      const count = await importCsv(groupId, file, mappingBody(drafts))
+      const count = await importCsv(groupId, file, importMappingBody(drafts))
       await queryClient.invalidateQueries()
       toast.success(
         importedLabel(preview?.row_count ?? count, preview?.payment_count ?? 0),
@@ -202,17 +212,14 @@ export function ImportExportTab() {
       )
     : null
 
-  const mappedLabel = (draft: MappingDraft): string => {
-    if (draft.mode === "placeholder") {
-      return "new placeholder"
-    }
-    if (draft.personId !== "" && draft.personId === meId) {
-      return "you"
-    }
-    const member = members.find((candidate) => candidate.id === draft.personId)
+  const memberName = (personId: string): string | null => {
+    const member = members.find((candidate) => candidate.id === personId)
 
-    return member ? member.name : "Choose a member"
+    return member ? member.name : null
   }
+
+  const mappedLabel = (draft: ImportMappingPerson): string =>
+    importMappingTarget(draft, memberName, meId)
 
   return (
     <div className="grid gap-6">

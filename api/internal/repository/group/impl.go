@@ -721,10 +721,6 @@ func (r *GroupRepositoryImpl) ListClaimablePlaceholders(ctx context.Context, gro
 }
 
 func (r *GroupRepositoryImpl) record(ctx context.Context, queries *sqlc.Queries, group domaingroup.Group, actorID uuid.UUID, viaAgent bool, kind domainactivity.Kind, payload domainactivity.Payload, createdAt time.Time) error {
-	return recordGroupActivity(ctx, queries, r.activityRecorder, group, actorID, viaAgent, kind, payload, createdAt)
-}
-
-func recordGroupActivity(ctx context.Context, queries *sqlc.Queries, activityRecorder ActivityRecorder, group domaingroup.Group, actorID uuid.UUID, viaAgent bool, kind domainactivity.Kind, payload domainactivity.Payload, createdAt time.Time) error {
 	recipientRows, err := queries.ListGroupMemberIDs(ctx, pgtypeUUID(group.ID))
 	if err != nil {
 		return err
@@ -739,7 +735,7 @@ func recordGroupActivity(ctx context.Context, queries *sqlc.Queries, activityRec
 		return fmt.Errorf("new activity id: %w", err)
 	}
 
-	if _, err := activityRecorder.RecordTx(ctx, queries, domainactivity.NewActivity{
+	if _, err := r.activityRecorder.RecordTx(ctx, queries, domainactivity.NewActivity{
 		ID:          activityID,
 		ActorUserID: actorID,
 		ViaAgent:    viaAgent,

@@ -54,6 +54,15 @@ func (r *ExpenseRepositoryImpl) ImportExpenses(ctx context.Context, inputs []dom
 				return err
 			}
 		}
+		recipients, err := queries.ListGroupMemberIDs(ctx, pgtypeUUID(record.GroupID))
+		if err != nil {
+			return err
+		}
+		record.Recipients = make([]uuid.UUID, 0, len(recipients))
+		for _, recipient := range recipients {
+			record.Recipients = append(record.Recipients, uuidFromPgtype(recipient))
+		}
+
 		return r.record(ctx, queries, record)
 	})
 	if txErr != nil {

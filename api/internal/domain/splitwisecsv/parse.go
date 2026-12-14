@@ -33,9 +33,14 @@ func Parse(r io.Reader) (File, error) {
 
 	record, err := reader.Read()
 	if err != nil {
+		var parseErr *csv.ParseError
+		if errors.As(err, &parseErr) {
+			return File{}, fmt.Errorf("Row %d: %s: %w", parseErr.StartLine, parseErr.Err, ErrInvalidHeader)
+		}
 		return File{}, fmt.Errorf("Row 1: missing header: %w", ErrInvalidHeader)
 	}
-	people, err := parseHeader(record)
+	headerLine, _ := reader.FieldPos(0)
+	people, err := parseHeader(record, headerLine)
 	if err != nil {
 		return File{}, err
 	}
@@ -51,7 +56,7 @@ func Parse(r io.Reader) (File, error) {
 			if !errors.As(err, &parseErr) {
 				return File{}, fmt.Errorf("read export: %w", err)
 			}
-			return File{}, fmt.Errorf("Row %d: %v: %w", parseErr.StartLine, err, ErrInvalidRow)
+			return File{}, fmt.Errorf("Row %d: %s: %w", parseErr.StartLine, parseErr.Err, ErrInvalidRow)
 		}
 		if isBlankRecord(record) {
 			continue
@@ -69,16 +74,16 @@ func Parse(r io.Reader) (File, error) {
 	return file, nil
 }
 
-func parseHeader(record []string) ([]string, error) {
+func parseHeader(record []string, line int) ([]string, error) {
 	want := len(headerColumns) + 1
 	if len(record) < want {
-		return nil, fmt.Errorf("Row 1: header is %q, want %s and at least one person column: %w",
-			record, strings.Join(headerColumns, ","), ErrInvalidHeader)
+		return nil, fmt.Errorf("Row %d: header is %q, want %s and at least one person column: %w",
+			line, record, strings.Join(headerColumns, ","), ErrInvalidHeader)
 	}
 	for i, column := range headerColumns {
 		got := strings.TrimSpace(record[i])
 		if got != column {
-			return nil, fmt.Errorf("Row 1: column %d is %q, want %q: %w", i+1, got, column, ErrInvalidHeader)
+			return nil, fmt.Errorf("Row %d: column %d is %q, want %q: %w", line, i+1, got, column, ErrInvalidHeader)
 		}
 	}
 	people := make([]string, 0, len(record)-len(headerColumns))
@@ -86,7 +91,7 @@ func parseHeader(record []string) ([]string, error) {
 		people = append(people, strings.TrimSpace(field))
 	}
 	if err := validatePersonColumns(people); err != nil {
-		return nil, fmt.Errorf("Row 1: %w", err)
+		return nil, fmt.Errorf("Row %d: %w", line, err)
 	}
 	return people, nil
 }

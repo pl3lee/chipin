@@ -4,8 +4,12 @@ import {
   importButtonLabel,
   importErrorParts,
   importedLabel,
+  importMappingBody,
+  importMappingIssue,
+  importMappingTarget,
   importPayerLabel,
   importPreviewRows,
+  initialImportMapping,
 } from "./import-copy"
 
 describe("importButtonLabel", () => {
@@ -171,5 +175,133 @@ describe("importPreviewRows", () => {
       paidBy: "",
     })
     expect(view.more).toBeNull()
+  })
+})
+
+describe("initialImportMapping", () => {
+  it("matches suggested people and defaults the rest to placeholders", () => {
+    expect(
+      initialImportMapping({
+        people_columns: ["Ann", "Bob"],
+        suggested_mapping: [
+          { column: "Ann", person_id: "p1" },
+          { column: "Bob", person_id: null },
+        ],
+      })
+    ).toEqual([
+      { column: "Ann", mode: "person", personId: "p1", placeholderName: "Ann" },
+      {
+        column: "Bob",
+        mode: "placeholder",
+        personId: "",
+        placeholderName: "Bob",
+      },
+    ])
+  })
+
+  it("falls back to the people columns when the API has no suggestions", () => {
+    expect(
+      initialImportMapping({ people_columns: ["Cleo"], suggested_mapping: [] })
+    ).toEqual([
+      {
+        column: "Cleo",
+        mode: "placeholder",
+        personId: "",
+        placeholderName: "Cleo",
+      },
+    ])
+    expect(initialImportMapping({})).toEqual([])
+  })
+})
+
+describe("importMappingIssue and importMappingBody", () => {
+  it("reports a missing person or placeholder name", () => {
+    expect(
+      importMappingIssue([
+        { column: "Ann", mode: "person", personId: "", placeholderName: "Ann" },
+      ])
+    ).toBe('Choose who "Ann" is.')
+    expect(
+      importMappingIssue([
+        {
+          column: "Bob",
+          mode: "placeholder",
+          personId: "",
+          placeholderName: "   ",
+        },
+      ])
+    ).toBe('Name the placeholder for "Bob".')
+    expect(
+      importMappingIssue([
+        {
+          column: "Bob",
+          mode: "placeholder",
+          personId: "",
+          placeholderName: "Bobby",
+        },
+      ])
+    ).toBeNull()
+  })
+
+  it("turns drafts into the API mapping shape", () => {
+    expect(
+      importMappingBody([
+        {
+          column: "Ann",
+          mode: "person",
+          personId: "p1",
+          placeholderName: "Ann",
+        },
+        {
+          column: "Bob",
+          mode: "placeholder",
+          personId: "",
+          placeholderName: "  Bobby  ",
+        },
+      ])
+    ).toEqual([
+      { column: "Ann", person_id: "p1" },
+      { column: "Bob", create_placeholder_name: "Bobby" },
+    ])
+  })
+})
+
+describe("importMappingTarget", () => {
+  const memberName = (id: string) => (id === "sam" ? "Sam Rivera" : null)
+
+  it("reads new placeholder, you, a member name, or choose a member", () => {
+    expect(
+      importMappingTarget(
+        {
+          column: "X",
+          mode: "placeholder",
+          personId: "",
+          placeholderName: "X",
+        },
+        memberName,
+        "me"
+      )
+    ).toBe("new placeholder")
+    expect(
+      importMappingTarget(
+        { column: "X", mode: "person", personId: "me", placeholderName: "X" },
+        memberName,
+        "me"
+      )
+    ).toBe("you")
+    expect(
+      importMappingTarget(
+        { column: "X", mode: "person", personId: "sam", placeholderName: "X" },
+        memberName,
+        "me"
+      )
+    ).toBe("Sam Rivera")
+    expect(
+      importMappingTarget(
+        { column: "X", mode: "person", personId: "gone", placeholderName: "X" },
+        memberName,
+        "me"
+      )
+    ).toBe("Choose a member")
   })
 })

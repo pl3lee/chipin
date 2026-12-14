@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -102,6 +103,12 @@ func newRoundTrip(t *testing.T) *roundTrip {
 		exchange:          csvexchangeservice.NewExchangeService(expenseRepository, groupService),
 		people:            map[string]uuid.UUID{dev.Name: dev.ID},
 	}
+}
+
+func slicesSortUUIDs(ids []uuid.UUID) {
+	slices.SortFunc(ids, func(a, b uuid.UUID) int {
+		return strings.Compare(a.String(), b.String())
+	})
 }
 
 func pgUUID(id uuid.UUID) pgtype.UUID {
@@ -314,6 +321,70 @@ func TestImportRollsBackPeopleAndExpensesAfterAWriteFails(t *testing.T) {
 		ActorUserID: trip.dev.ID, ExpenseID: first.ID,
 	})
 	require.ErrorIs(t, err, domainexpense.ErrExpenseNotFound)
+}
+
+func TestImportActivityRecipientsComeFromTheTransactionRoster(t *testing.T) {
+	t.Parallel()
+
+	trip := newRoundTrip(t)
+	group, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User: trip.dev, Name: "Recipient roster", Kind: "trip", DefaultCurrency: "EUR",
+		Members: []groupservice.MemberSpec{{Name: "Sam Rivera"}},
+	})
+	require.NoError(t, err)
+	var samID uuid.UUID
+	for _, member := range group.Group.Members {
+		if member.User.Name == "Sam Rivera" {
+			samID = member.User.ID
+		}
+	}
+	require.NotEqual(t, uuid.Nil, samID)
+
+	existing, err := trip.expenseService.CreateExpense(trip.ctx, expenseservice.CreateExpenseInput{
+		Actor: trip.dev,
+		Expense: domainexpense.Input{
+			Kind: domainexpense.KindExpense, GroupID: group.Group.ID, Description: "Original",
+			Category: category.Dining, Currency: "EUR", TotalMinor: 1000,
+			Date:   time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC),
+			Payers: []domainexpense.Payer{{Person: trip.dev, PaidMinor: 1000}},
+			Split: domainexpense.SplitInput{Method: split.MethodEqual, Participants: []domainexpense.Participant{
+				{PersonID: trip.dev.ID},
+			}},
+		},
+	})
+	require.NoError(t, err)
+	first := existing
+	first.ID = uuid.Must(uuid.NewV7())
+	placeholderID := uuid.Must(uuid.NewV7())
+	activityID := uuid.Must(uuid.NewV7())
+	now := time.Now().UTC()
+	err = trip.expenseRepository.ImportExpenses(trip.ctx, []domainexpense.Expense{first}, domainactivity.NewActivity{
+		ID: activityID, ActorUserID: trip.dev.ID, GroupID: group.Group.ID,
+		Kind: domainactivity.KindExpenseCreated, CreatedAt: now,
+		Recipients: []uuid.UUID{trip.dev.ID},
+	}, domainexpense.ImportPeople{
+		ExistingIDs: []uuid.UUID{trip.dev.ID},
+		Placeholders: []domainuser.User{{
+			ID: placeholderID, Name: "Jamie", CreatedByUserID: trip.dev.ID,
+			DefaultCurrency: domainuser.DefaultCurrency, CreatedAt: now, UpdatedAt: now,
+		}},
+	})
+	require.NoError(t, err)
+
+	rows, err := trip.pool.Query(trip.ctx,
+		"SELECT user_id FROM activity_recipients WHERE activity_id = $1 ORDER BY user_id", activityID)
+	require.NoError(t, err)
+	defer rows.Close()
+	recipients := []uuid.UUID{}
+	for rows.Next() {
+		var recipient uuid.UUID
+		require.NoError(t, rows.Scan(&recipient))
+		recipients = append(recipients, recipient)
+	}
+	require.NoError(t, rows.Err())
+	want := []uuid.UUID{trip.dev.ID, samID, placeholderID}
+	slicesSortUUIDs(want)
+	require.Equal(t, want, recipients)
 }
 
 func TestImportRoundTripKeepsGroupNets(t *testing.T) {

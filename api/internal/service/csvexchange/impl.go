@@ -605,8 +605,7 @@ func (s *ExchangeServiceImpl) importActivity(
 			ExpenseDescription: description,
 			GroupName:          group.Name,
 		},
-		Recipients: group.MemberIDs(),
-		CreatedAt:  now,
+		CreatedAt: now,
 	}, nil
 }
 

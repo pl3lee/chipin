@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"unicode"
 
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
@@ -51,7 +52,18 @@ func exchangeError(ctx context.Context, err error) error {
 }
 
 func headlineOf(err error) string {
-	return strings.TrimSuffix(detailOf(err), ".") + "."
+	return sentenceOf(detailOf(err))
+}
+
+func sentenceOf(detail string) string {
+	detail = strings.TrimSuffix(detail, ".") + "."
+	runes := []rune(detail)
+	if len(runes) == 0 {
+		return detail
+	}
+	runes[0] = unicode.ToUpper(runes[0])
+
+	return string(runes)
 }
 
 // detailOf drops the sentinel that marks a rule error, in front or behind the

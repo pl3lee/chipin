@@ -4,7 +4,6 @@ export type McpClientDefinition = {
   configPath: string
   id: McpClientId
   label: string
-  language?: "bash" | "json"
   snippet: (origin: string) => string
 }
 
@@ -18,7 +17,6 @@ export const MCP_CLIENTS: readonly [
     configPath: "Run in your terminal",
     id: "claude-code",
     label: "Claude Code",
-    language: "bash",
     snippet: (origin) =>
       `claude mcp add --transport http chipin ${mcpUrl(origin)}`,
   },
@@ -27,7 +25,6 @@ export const MCP_CLIENTS: readonly [
       "macOS: ~/Library/Application Support/Claude/claude_desktop_config.json \u00b7 Windows: %APPDATA%\\Claude\\claude_desktop_config.json",
     id: "claude-desktop",
     label: "Claude Desktop",
-    language: "json",
     snippet: (origin) =>
       JSON.stringify(
         {
@@ -46,7 +43,6 @@ export const MCP_CLIENTS: readonly [
     configPath: "~/.cursor/mcp.json",
     id: "cursor",
     label: "Cursor",
-    language: "json",
     snippet: (origin) =>
       JSON.stringify(
         {

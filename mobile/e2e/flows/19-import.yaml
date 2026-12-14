@@ -67,6 +67,57 @@ tags: [settings]
     visible: "Import preview"
     timeout: 30000
 - assertVisible: "First rows"
+- tapOn: "Change"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 20000
+- assertVisible: "Done"
+- tapOn: "Sunday suppers"
+- tapOn: "Choose a CSV file"
+
+# The document picker of the platform.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "(Show roots|splitwise[.]csv)"
+          timeout: 30000
+      - runFlow:
+          when:
+            notVisible: "splitwise[.]csv"
+          commands:
+            - tapOn: "Show roots"
+            - tapOn: "Downloads"
+      - extendedWaitUntil:
+          visible: "splitwise[.]csv"
+          timeout: 20000
+      - tapOn: "splitwise[.]csv"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "(Browse|On My iPhone|splitwise(, .*|[.]csv.*)?)"
+          timeout: 30000
+      - runFlow:
+          when:
+            notVisible: "splitwise(, .*|[.]csv.*)?"
+          commands:
+            - tapOn: "Browse"
+      - runFlow:
+          when:
+            notVisible: "splitwise(, .*|[.]csv.*)?"
+          commands:
+            - tapOn: "On My iPhone"
+      - extendedWaitUntil:
+          visible: "splitwise(, .*|[.]csv.*)?"
+          timeout: 20000
+      - waitForAnimationToEnd
+      - tapOn:
+          id: "splitwise, csv"
+
+
 - runFlow:
     file: ../subflows/down.yaml
     env:

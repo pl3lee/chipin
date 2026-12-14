@@ -1,6 +1,7 @@
+import type { ImportColumnMapping } from "@chipin/core/import-copy"
 import { ApiError } from "~/lib/orval-fetch"
 
-import type { ColumnMapping, ImportPreview } from "./import-export"
+import type { ImportPreview } from "./import-export"
 
 const parseBody = async (response: Response) => {
   const text = await response.text()
@@ -51,7 +52,7 @@ export const previewImport = async (
 export const importCsv = async (
   groupId: string,
   file: File,
-  mapping: readonly ColumnMapping[]
+  mapping: readonly ImportColumnMapping[]
 ): Promise<number> => {
   const form = new FormData()
   form.append("file", file)

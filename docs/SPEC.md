@@ -984,7 +984,8 @@ app's APNs key.
   suggested_mapping: [{ column, person_id | null }],
   sample_rows: [{ date, description, category, cost, currency, is_payment, paid_by_columns }] }`.
   `sample_rows` holds the first three rows; `paid_by_columns` names the CSV person columns with a
-  positive net in each row, so clients resolve the payer through the current mapping. Rows with an
+  positive net in each row, or every column when every net is zero, so clients resolve the payer
+  through the current mapping. Rows with an
   empty date (the trailing "Total balance" line) are skipped.
 - `POST /v1/groups/{id}/import` multipart `file` + `mapping` JSON
   `[{ column, person_id } | { column, create_placeholder_name }]` → `{ imported_count }`.

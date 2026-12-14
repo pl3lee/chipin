@@ -113,7 +113,7 @@ export default function GroupDetailScreen() {
   const [exporting, setExporting] = useState(false)
   const [message, setMessage] = useState<{
     text: string
-    tone: "error" | "success"
+    tone: "error" | "info" | "success"
   } | null>(null)
 
   const error =
@@ -166,7 +166,7 @@ export default function GroupDetailScreen() {
       return
     }
     setExporting(true)
-    setMessage({ text: "Preparing CSV…", tone: "success" })
+    setMessage({ text: "Preparing CSV…", tone: "info" })
     let failed = false
     try {
       const { fileName, text } = await exportExpensesCsv(group.id)

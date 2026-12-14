@@ -178,7 +178,7 @@ func (h Handler) importExpenses(ctx context.Context, input *ImportExpensesInput)
 	}
 	form := input.RawBody.Data()
 	if form == nil {
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "file and mapping are required")
+		return nil, sharedapi.UnprocessableEntityWithRecovery(sharedapi.ErrorKeyInvalidRequest, sentenceOf("file and mapping are required"), mappingRecovery)
 	}
 	file, fileErr := readImportFile(input.RawBody)
 	if fileErr != nil {
@@ -186,7 +186,7 @@ func (h Handler) importExpenses(ctx context.Context, input *ImportExpensesInput)
 	}
 	mapping, mappingErr := parseMapping(form.Mapping)
 	if mappingErr != nil {
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, mappingErr.Error())
+		return nil, sharedapi.UnprocessableEntityWithRecovery(sharedapi.ErrorKeyInvalidRequest, sentenceOf(mappingErr.Error()), mappingRecovery)
 	}
 	imported, importErr := h.service.Import(ctx, csvexchangeservice.ImportInput{
 		Actor:    authenticated.User,
@@ -233,14 +233,14 @@ func newImportPreviewBody(preview csvexchangeservice.ImportPreview) ImportPrevie
 func readImportFile(rawBody huma.MultipartFormFiles[ImportForm]) ([]byte, error) {
 	form := rawBody.Data()
 	if form == nil || !form.File.IsSet {
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "file is required")
+		return nil, sharedapi.UnprocessableEntityWithRecovery(sharedapi.ErrorKeyInvalidRequest, sentenceOf("file is required"), fileRecovery)
 	}
 	file, readErr := io.ReadAll(io.LimitReader(form.File, maxImportBytes+1))
 	if readErr != nil {
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "file could not be read")
+		return nil, sharedapi.UnprocessableEntityWithRecovery(sharedapi.ErrorKeyInvalidRequest, sentenceOf("file could not be read"), fileRecovery)
 	}
 	if len(file) > maxImportBytes {
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "file must be 10 MB or smaller")
+		return nil, sharedapi.UnprocessableEntityWithRecovery(sharedapi.ErrorKeyInvalidRequest, sentenceOf("file must be 10 MB or smaller"), fileRecovery)
 	}
 
 	return file, nil

@@ -101,7 +101,7 @@ func TestImportReconstructsExpensesAndPayments(t *testing.T) {
 			record.ActorUserID == meID &&
 			record.Payload.ExpenseDescription == "Imported 2 entries from splitwise.csv" &&
 			record.Payload.GroupName == "Lisbon trip" &&
-			cmp.Equal([]uuid.UUID{meID, alexID, grandmaID}, record.Recipients)
+			len(record.Recipients) == 0
 	}), mock.Anything).RunAndReturn(func(_ context.Context, inputs []domainexpense.Expense, _ domainactivity.NewActivity, people domainexpense.ImportPeople) error {
 		wantPeople := domainexpense.ImportPeople{
 			ExistingIDs: []uuid.UUID{alexID, meID},

@@ -64,7 +64,7 @@ func TestImportReportsStaleMapping(t *testing.T) {
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status:   http.StatusUnprocessableEntity,
 		Title:    "Unprocessable Entity",
-		Detail:   "column \"Sam Rivera\" maps to a person who is not a current member of this group.",
+		Detail:   "Column \"Sam Rivera\" maps to a person who is not a current member of this group.",
 		Recovery: "Review the mapping and try again. Nothing was imported.",
 		Key:      sharedapi.ErrorKeyInvalidRequest,
 	}, problem))

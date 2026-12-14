@@ -243,10 +243,16 @@ func TestParseErrors(t *testing.T) {
 			wantMsg: "Row 2: net for person column 1 is \"n/a\"",
 		},
 		{
+			name:    "header after blank lines",
+			input:   "\n\nDate,Wrong,Category,Cost,Currency,Alice\n",
+			wantErr: ErrInvalidHeader,
+			wantMsg: "Row 3: column 2 is \"Wrong\"",
+		},
+		{
 			name:    "malformed quoting",
 			input:   header + "2026-01-03,\"Groceries,Groceries,60.00,USD,40.00,-20.00\n",
 			wantErr: ErrInvalidRow,
-			wantMsg: "Row 2:",
+			wantMsg: "Row 2: extraneous or missing \" in quoted-field",
 		},
 	}
 

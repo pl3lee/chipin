@@ -207,10 +207,36 @@ func TestPreviewImportRejectsMissingFile(t *testing.T) {
 	require.NoError(t, decodeBody(t, resp, &problem))
 	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
-		Status: http.StatusUnprocessableEntity,
-		Title:  "Unprocessable Entity",
-		Detail: "file is required",
-		Key:    sharedapi.ErrorKeyInvalidRequest,
+		Status:   http.StatusUnprocessableEntity,
+		Title:    "Unprocessable Entity",
+		Detail:   "File is required.",
+		Recovery: "Fix the file and choose it again. Nothing was imported.",
+		Key:      sharedapi.ErrorKeyInvalidRequest,
+	}, problem))
+}
+
+func TestImportExpensesRejectsOversizedFile(t *testing.T) {
+	t.Parallel()
+
+	authService := newAuth(t)
+	service := csvexchangeapi.NewServiceMock(t)
+	handler := newHandler(t, service, authService)
+
+	body, contentType := multipartBody(t, string(make([]byte, (10<<20)+1)), bothRows)
+	path := "/v1/groups/" + groupID.String() + "/import"
+	resp := apitest.DoRaw(t, handler, http.MethodPost, path, body,
+		apitest.WithHeader("Authorization", "Bearer unit-token"),
+		apitest.WithHeader("Content-Type", contentType))
+
+	var problem sharedapi.ErrorModel
+	require.NoError(t, decodeBody(t, resp, &problem))
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status:   http.StatusUnprocessableEntity,
+		Title:    "Unprocessable Entity",
+		Detail:   "File must be 10 MB or smaller.",
+		Recovery: "Fix the file and choose it again. Nothing was imported.",
+		Key:      sharedapi.ErrorKeyInvalidRequest,
 	}, problem))
 }
 
@@ -254,11 +280,12 @@ func TestImportExpensesRejectsBrokenMapping(t *testing.T) {
 		mapping string
 		detail  string
 	}{
-		{name: "not json", mapping: "nope", detail: "mapping must be a JSON list of columns"},
+		{name: "missing mapping", mapping: "", detail: "Mapping is required."},
+		{name: "not json", mapping: "nope", detail: "Mapping must be a JSON list of columns."},
 		{
 			name:    "bad person id",
 			mapping: `[{"column":"Alex Rivera","person_id":"nobody"}]`,
-			detail:  "mapping column \"Alex Rivera\" has an invalid person_id",
+			detail:  "Mapping column \"Alex Rivera\" has an invalid person_id.",
 		},
 	}
 
@@ -276,10 +303,11 @@ func TestImportExpensesRejectsBrokenMapping(t *testing.T) {
 			require.NoError(t, decodeBody(t, resp, &problem))
 			require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 			require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
-				Status: http.StatusUnprocessableEntity,
-				Title:  "Unprocessable Entity",
-				Detail: tc.detail,
-				Key:    sharedapi.ErrorKeyInvalidRequest,
+				Status:   http.StatusUnprocessableEntity,
+				Title:    "Unprocessable Entity",
+				Detail:   tc.detail,
+				Recovery: "Review the mapping and try again. Nothing was imported.",
+				Key:      sharedapi.ErrorKeyInvalidRequest,
 			}, problem))
 		})
 	}
