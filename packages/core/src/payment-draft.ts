@@ -1,5 +1,5 @@
 import { evaluateAmountExpression } from "./amount-expression"
-import type { PaymentBody, Person, SuggestionBody } from "./generated/model"
+import type { PaymentBody, Person } from "./generated/model"
 import { formatMoney } from "./money"
 
 export type SuggestionPhrase = {
@@ -121,7 +121,7 @@ export const validatePaymentDraft = (
 }
 
 export const pairBalanceMinor = (
-  suggestion: SuggestionBody,
+  suggestion: PairDebt,
   meId: string
 ): number | null => {
   if (suggestion.to.id === meId) {
@@ -133,18 +133,33 @@ export const pairBalanceMinor = (
   return null
 }
 
+export type PairDebt = {
+  amount_minor: number
+  currency: string
+  from: Person
+  group_id?: string | null
+  to: Person
+}
+
 export const debtForPair = (
-  suggestions: readonly SuggestionBody[],
+  suggestions: readonly PairDebt[],
   meId: string,
   otherId: string,
-  currency: string
-): SuggestionBody | null =>
+  currency: string,
+  groupId: string | null
+): PairDebt | null =>
   suggestions.find(
     (suggestion) =>
+      (suggestion.group_id ?? null) === groupId &&
       suggestion.currency === currency &&
       ((suggestion.from.id === meId && suggestion.to.id === otherId) ||
         (suggestion.from.id === otherId && suggestion.to.id === meId))
   ) ?? null
+
+export const settlingDirection = (
+  debt: PairDebt | null,
+  meId: string
+): boolean => (debt === null ? true : debt.from.id === meId)
 
 export type PaymentWarningsInput = {
   amountMinor: number | null
@@ -187,18 +202,35 @@ export type RecordedPaymentInput = {
   paymentMinor: number
 }
 
-export const recordedPaymentMessage = (input: RecordedPaymentInput): string => {
+export type RecordedPaymentLine = {
+  amount: string | null
+  prefix: string
+  suffix: string
+  text: string
+}
+
+export const recordedPaymentLine = (
+  input: RecordedPaymentInput
+): RecordedPaymentLine => {
   if (input.balanceMinor === null) {
-    return "Recorded"
+    return { amount: null, prefix: "Recorded", suffix: "", text: "Recorded" }
   }
   const after = input.iPaid
     ? input.balanceMinor + input.paymentMinor
     : input.balanceMinor - input.paymentMinor
   if (after > 0) {
-    return `Recorded \u00b7 ${input.otherName} owes you ${formatMoney(after, input.currency)} now`
+    const amount = formatMoney(after, input.currency)
+    const prefix = `Recorded \u00b7 ${input.otherName} owes you `
+    return { amount, prefix, suffix: " now", text: `${prefix}${amount} now` }
   }
   if (after < 0) {
-    return `Recorded \u00b7 You owe ${input.otherName} ${formatMoney(-after, input.currency)} now`
+    const amount = formatMoney(-after, input.currency)
+    const prefix = `Recorded \u00b7 You owe ${input.otherName} `
+    return { amount, prefix, suffix: " now", text: `${prefix}${amount} now` }
   }
-  return `Recorded \u00b7 You and ${input.otherName} are settled up`
+  const settled = `Recorded \u00b7 You and ${input.otherName} are settled up`
+  return { amount: null, prefix: settled, suffix: "", text: settled }
 }
+
+export const recordedPaymentMessage = (input: RecordedPaymentInput): string =>
+  recordedPaymentLine(input).text

@@ -3,19 +3,20 @@ import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
 import { todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
 import type { Person, SuggestionBody } from "@chipin/core/generated/model"
-import { formatMoney, fromMinor } from "@chipin/core/money"
+import { currencySymbol, formatMoney, fromMinor } from "@chipin/core/money"
 import {
   debtForPair,
   pairBalanceMinor,
   paymentPeople,
   paymentWarnings,
-  recordedPaymentMessage,
+  recordedPaymentLine,
+  settlingDirection,
   suggestionLine,
   validatePaymentDraft,
 } from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Loader2, TriangleAlert } from "lucide-react"
+import { ArrowRight, Check, Loader2, TriangleAlert } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Money } from "~/components/money"
@@ -168,6 +169,7 @@ export function SettleUpDialog({
       : null
   )
   const [discardOpen, setDiscardOpen] = useState(false)
+  const [directionPicked, setDirectionPicked] = useState(false)
 
   const createPayment = usePostV1Payments()
   const updatePayment = usePutV1PaymentsByExpenseId()
@@ -212,7 +214,13 @@ export function SettleUpDialog({
   const otherName = otherPerson ? displayName(otherPerson, meId) : null
   const balanceDebt =
     meInvolved && otherId !== ""
-      ? debtForPair(suggestions, meId, otherId, effectiveCurrency)
+      ? debtForPair(
+          suggestions,
+          meId,
+          otherId,
+          effectiveCurrency,
+          paymentGroupId
+        )
       : null
   const balanceLine = balanceDebt ? suggestionLine(balanceDebt, meId) : null
   const settlesDebt = Boolean(
@@ -237,6 +245,19 @@ export function SettleUpDialog({
     : null
 
   const setOtherId = (id: string) => {
+    if (!directionPicked && meId !== "") {
+      const debt = debtForPair(
+        suggestions,
+        meId,
+        id,
+        effectiveCurrency,
+        paymentGroupId
+      )
+      const nextIpaid = settlingDirection(debt, meId)
+      setFromId(nextIpaid ? meId : id)
+      setToId(nextIpaid ? id : meId)
+      return
+    }
     if (iPaid) {
       setToId(id)
     } else {
@@ -248,6 +269,7 @@ export function SettleUpDialog({
     if (!meInvolved || nextIpaid === iPaid) {
       return
     }
+    setDirectionPicked(true)
     setFromId(toId)
     setToId(fromId)
   }
@@ -284,6 +306,7 @@ export function SettleUpDialog({
     }
     setSelected(suggestion)
     setManual(false)
+    setDirectionPicked(false)
     setFromId(suggestion.from.id)
     setToId(suggestion.to.id)
     setCurrency(suggestion.currency)
@@ -299,19 +322,18 @@ export function SettleUpDialog({
     const personId = options.personId ?? ""
     const manualCurrency =
       manualGroup?.default_currency ?? me?.default_currency ?? "USD"
-    const pairSuggestions =
+    const nextIpaid = settlingDirection(
       personId !== "" && meId !== ""
-        ? suggestions.filter(
-            (suggestion) =>
-              (suggestion.from.id === personId && suggestion.to.id === meId) ||
-              (suggestion.from.id === meId && suggestion.to.id === personId)
+        ? debtForPair(
+            suggestions,
+            meId,
+            personId,
+            manualCurrency,
+            manualGroupId
           )
-        : []
-    const forPerson =
-      pairSuggestions.find(
-        (suggestion) => suggestion.currency === manualCurrency
-      ) ?? pairSuggestions[0]
-    const nextIpaid = forPerson ? forPerson.from.id === meId : true
+        : null,
+      meId
+    )
     const fields = {
       amount: "",
       currency: manualCurrency,
@@ -323,6 +345,7 @@ export function SettleUpDialog({
     }
     setManual(true)
     setSelected(null)
+    setDirectionPicked(false)
     setFromId(fields.fromId)
     setToId(fields.toId)
     setCurrency(fields.currency)
@@ -361,19 +384,36 @@ export function SettleUpDialog({
         throw new Error("ChipIn couldn't record that payment.")
       }
 
-      await queryClient.invalidateQueries()
+      void queryClient.invalidateQueries()
+      const line = editing
+        ? null
+        : recordedPaymentLine({
+            balanceMinor: balanceDebt
+              ? pairBalanceMinor(balanceDebt, meId)
+              : null,
+            currency: body.currency,
+            iPaid,
+            otherName: otherName ?? "",
+            paymentMinor: body.amount_minor,
+          })
       toast.success(
-        editing
-          ? "Payment updated"
-          : recordedPaymentMessage({
-              balanceMinor: balanceDebt
-                ? pairBalanceMinor(balanceDebt, meId)
-                : null,
-              currency: body.currency,
-              iPaid,
-              otherName: otherName ?? "",
-              paymentMinor: body.amount_minor,
-            })
+        <span>
+          {line ? line.prefix : "Payment updated"}
+          {line?.amount ? (
+            <span className="font-mono tabular-nums">{line.amount}</span>
+          ) : null}
+          {line?.suffix ?? ""}
+        </span>,
+        {
+          closeButton: false,
+          icon: <Check className="size-4" style={{ color: "var(--owed)" }} />,
+          style: {
+            background: "var(--foreground)",
+            border: "none",
+            borderRadius: "10px",
+            color: "var(--background)",
+          },
+        }
       )
       onClose()
     } catch (caught) {
@@ -424,6 +464,8 @@ export function SettleUpDialog({
                     const active =
                       selected?.from.id === suggestion.from.id &&
                       selected?.to.id === suggestion.to.id &&
+                      selected?.currency === suggestion.currency &&
+                      selected?.group_id === suggestion.group_id &&
                       selected?.amount_minor === suggestion.amount_minor
                     return (
                       <button
@@ -594,14 +636,30 @@ export function SettleUpDialog({
                     <span className="block text-muted-foreground text-xs">
                       Amount
                     </span>
-                    <Input
-                      aria-label="Amount"
-                      className="h-10 font-mono"
-                      inputMode="decimal"
-                      onChange={(event) => setAmount(event.target.value)}
-                      placeholder="0.00"
-                      value={amount}
-                    />
+                    <div className="relative">
+                      {amount === "" ? null : (
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-muted-foreground text-sm"
+                        >
+                          {currencySymbol(effectiveCurrency)}
+                        </span>
+                      )}
+                      <Input
+                        aria-label="Amount"
+                        className={cn(
+                          "h-10 font-mono",
+                          amount !== "" &&
+                            (currencySymbol(effectiveCurrency).length > 2
+                              ? "pl-12"
+                              : "pl-8")
+                        )}
+                        inputMode="decimal"
+                        onChange={(event) => setAmount(event.target.value)}
+                        placeholder="0.00"
+                        value={amount}
+                      />
+                    </div>
                   </div>
                   <select
                     aria-label="Currency"

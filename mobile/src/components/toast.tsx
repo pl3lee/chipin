@@ -25,9 +25,10 @@ export type ToastAction = {
 
 export type ToastOptions = {
   actions?: readonly ToastAction[]
-  /** The money that ends the message, shown in the money face. */
   amount?: string
+  check?: boolean
   message: string
+  suffix?: string
 }
 
 export type ToastApi = {
@@ -125,6 +126,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               }}
               testID="toast"
             >
+              {visible.check ? (
+                <Ionicons color={colors.owed} name="checkmark" size={20} />
+              ) : null}
               <AppText
                 style={{ flex: 1, paddingVertical: 8 }}
                 tone="inverse"
@@ -136,6 +140,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     {visible.amount}
                   </AppText>
                 ) : null}
+                {visible.suffix ?? ""}
               </AppText>
               {(visible.actions ?? []).map((action) => (
                 <Pressable

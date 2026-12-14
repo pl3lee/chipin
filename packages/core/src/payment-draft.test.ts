@@ -5,7 +5,9 @@ import {
   debtForPair,
   paymentPeople,
   paymentWarnings,
+  recordedPaymentLine,
   recordedPaymentMessage,
+  settlingDirection,
   suggestionLine,
   validatePaymentDraft,
 } from "./payment-draft"
@@ -241,10 +243,97 @@ describe("recordedPaymentMessage", () => {
   })
 })
 
+describe("recordedPaymentLine", () => {
+  const base = {
+    balanceMinor: 17334,
+    currency: "USD",
+    otherName: "Avery",
+    paymentMinor: 20000,
+  }
+
+  it("splits the money out of the message", () => {
+    expect(recordedPaymentLine({ ...base, iPaid: false })).toEqual({
+      amount: "$26.66",
+      prefix: "Recorded \u00b7 You owe Avery ",
+      suffix: " now",
+      text: "Recorded \u00b7 You owe Avery $26.66 now",
+    })
+  })
+
+  it("has no money when settled up or without a known balance", () => {
+    expect(
+      recordedPaymentLine({ ...base, iPaid: false, paymentMinor: 17334 })
+    ).toEqual({
+      amount: null,
+      prefix: "Recorded \u00b7 You and Avery are settled up",
+      suffix: "",
+      text: "Recorded \u00b7 You and Avery are settled up",
+    })
+    expect(
+      recordedPaymentLine({ ...base, balanceMinor: null, iPaid: true })
+    ).toEqual({
+      amount: null,
+      prefix: "Recorded",
+      suffix: "",
+      text: "Recorded",
+    })
+  })
+})
+
 describe("debtForPair", () => {
   const me = person("me", "Dev User")
   const avery = person("avery", "Avery")
-  const suggestion = {
+  const direct = {
+    amount_minor: 17334,
+    currency: "USD",
+    from: avery,
+    group_id: null,
+    to: me,
+  }
+  const maple = { ...direct, group_id: "maple" }
+
+  it("finds the debt in one counterparty, group and currency", () => {
+    expect(debtForPair([direct], "me", "avery", "USD", null)).toBe(direct)
+    expect(debtForPair([maple], "me", "avery", "USD", "maple")).toBe(maple)
+    expect(debtForPair([direct], "me", "sam", "USD", null)).toBeNull()
+    expect(debtForPair([direct], "me", "avery", "EUR", null)).toBeNull()
+  })
+
+  it("keeps two groups with the same currency and amount apart", () => {
+    const lisbon = { ...direct, group_id: "lisbon" }
+
+    expect(debtForPair([maple, lisbon], "me", "avery", "USD", "maple")).toBe(
+      maple
+    )
+    expect(debtForPair([maple, lisbon], "me", "avery", "USD", "lisbon")).toBe(
+      lisbon
+    )
+  })
+
+  it("never borrows a debt from another group", () => {
+    expect(debtForPair([maple], "me", "avery", "USD", null)).toBeNull()
+    expect(debtForPair([direct], "me", "avery", "USD", "maple")).toBeNull()
+    expect(
+      debtForPair([maple, direct], "me", "avery", "USD", "lisbon")
+    ).toBeNull()
+  })
+
+  it("treats a missing group as the direct debt", () => {
+    const absent = {
+      amount_minor: 17334,
+      currency: "USD",
+      from: avery,
+      to: me,
+    }
+
+    expect(debtForPair([absent], "me", "avery", "USD", null)).toBe(absent)
+  })
+})
+
+describe("settlingDirection", () => {
+  const me = person("me", "Dev User")
+  const avery = person("avery", "Avery")
+  const theyPaid = {
     amount_minor: 17334,
     currency: "USD",
     from: avery,
@@ -252,9 +341,14 @@ describe("debtForPair", () => {
     to: me,
   }
 
-  it("finds the debt between two people in one currency", () => {
-    expect(debtForPair([suggestion], "me", "avery", "USD")).toBe(suggestion)
-    expect(debtForPair([suggestion], "me", "sam", "USD")).toBeNull()
-    expect(debtForPair([suggestion], "me", "avery", "EUR")).toBeNull()
+  it("settles on the side the debt runs", () => {
+    expect(settlingDirection(theyPaid, "me")).toBe(false)
+    expect(settlingDirection({ ...theyPaid, from: me, to: avery }, "me")).toBe(
+      true
+    )
+  })
+
+  it("defaults to I paid without a debt", () => {
+    expect(settlingDirection(null, "me")).toBe(true)
   })
 })

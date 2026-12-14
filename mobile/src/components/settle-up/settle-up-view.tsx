@@ -1,19 +1,21 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
-import type {
-  Expense,
-  Person,
-  SuggestionBody,
-} from "@chipin/core/generated/model"
-import { DEFAULT_CURRENCY, formatMoney, fromMinor } from "@chipin/core/money"
+import type { Expense, SuggestionBody } from "@chipin/core/generated/model"
+import {
+  currencySymbol,
+  DEFAULT_CURRENCY,
+  formatMoney,
+  fromMinor,
+} from "@chipin/core/money"
 import {
   debtForPair,
   type PaymentDraft,
   pairBalanceMinor,
   paymentPeople,
   paymentWarnings,
-  recordedPaymentMessage,
+  recordedPaymentLine,
+  settlingDirection,
   suggestionLine,
   validatePaymentDraft,
 } from "@chipin/core/payment-draft"
@@ -355,6 +357,7 @@ function SettleUpForm({
   }
   const allowCloseRef = useRef(false)
   const dirtyRef = useRef(false)
+  const [directionPicked, setDirectionPicked] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [footerHeight, setFooterHeight] = useState(0)
   const formRevealed = useRef(false)
@@ -400,7 +403,7 @@ function SettleUpForm({
   const otherName = otherPerson ? displayName(otherPerson, meId) : null
   const balanceDebt =
     meInvolved && otherId !== ""
-      ? debtForPair(suggestions, meId, otherId, currency)
+      ? debtForPair(suggestions, meId, otherId, currency, paymentGroupId)
       : null
   const balanceLine = balanceDebt ? suggestionLine(balanceDebt, meId) : null
   const settlesDebt = Boolean(
@@ -425,6 +428,13 @@ function SettleUpForm({
     : null
 
   const setOtherId = (id: string) => {
+    if (!directionPicked && meId !== "") {
+      const debt = debtForPair(suggestions, meId, id, currency, paymentGroupId)
+      const nextIpaid = settlingDirection(debt, meId)
+      setFromId(nextIpaid ? meId : id)
+      setToId(nextIpaid ? id : meId)
+      return
+    }
     if (iPaid) {
       setToId(id)
     } else {
@@ -436,6 +446,7 @@ function SettleUpForm({
     if (!meInvolved || nextIpaid === iPaid) {
       return
     }
+    setDirectionPicked(true)
     setFromId(toId)
     setToId(fromId)
   }
@@ -520,6 +531,7 @@ function SettleUpForm({
     }
     setSelected(suggestion)
     setManual(false)
+    setDirectionPicked(false)
     setFromId(suggestion.from.id)
     setToId(suggestion.to.id)
     setCurrency(suggestion.currency)
@@ -535,19 +547,12 @@ function SettleUpForm({
     const targetId = personId ?? ""
     const manualCurrency =
       manualGroup?.default_currency ?? me?.default_currency ?? DEFAULT_CURRENCY
-    const pairSuggestions =
+    const nextIpaid = settlingDirection(
       targetId !== "" && meId !== ""
-        ? suggestions.filter(
-            (suggestion) =>
-              (suggestion.from.id === targetId && suggestion.to.id === meId) ||
-              (suggestion.from.id === meId && suggestion.to.id === targetId)
-          )
-        : []
-    const forPerson =
-      pairSuggestions.find(
-        (suggestion) => suggestion.currency === manualCurrency
-      ) ?? pairSuggestions[0]
-    const nextIpaid = forPerson ? forPerson.from.id === meId : true
+        ? debtForPair(suggestions, meId, targetId, manualCurrency, groupId)
+        : null,
+      meId
+    )
     const fields = {
       amount: "",
       currency: manualCurrency,
@@ -559,6 +564,7 @@ function SettleUpForm({
     }
     setManual(true)
     setSelected(null)
+    setDirectionPicked(false)
     setFromId(fields.fromId)
     setToId(fields.toId)
     setCurrency(fields.currency)
@@ -595,20 +601,24 @@ function SettleUpForm({
       if (!successData(response.data)) {
         throw new Error("ChipIn couldn't record that payment.")
       }
-      await queryClient.invalidateQueries()
+      void queryClient.invalidateQueries()
       allowCloseRef.current = true
+      const line = payment
+        ? null
+        : recordedPaymentLine({
+            balanceMinor: balanceDebt
+              ? pairBalanceMinor(balanceDebt, meId)
+              : null,
+            currency: check.body.currency,
+            iPaid,
+            otherName: otherName ?? "",
+            paymentMinor: check.body.amount_minor,
+          })
       toast.show({
-        message: payment
-          ? "Payment updated"
-          : recordedPaymentMessage({
-              balanceMinor: balanceDebt
-                ? pairBalanceMinor(balanceDebt, meId)
-                : null,
-              currency: check.body.currency,
-              iPaid,
-              otherName: otherName ?? "",
-              paymentMinor: check.body.amount_minor,
-            }),
+        amount: line?.amount ?? undefined,
+        check: true,
+        message: line ? line.prefix : "Payment updated",
+        suffix: line?.suffix,
       })
       onClose()
     } catch (caught) {
@@ -662,6 +672,8 @@ function SettleUpForm({
                 const active =
                   selected?.from.id === suggestion.from.id &&
                   selected?.to.id === suggestion.to.id &&
+                  selected?.currency === suggestion.currency &&
+                  selected?.group_id === suggestion.group_id &&
                   selected?.amount_minor === suggestion.amount_minor
                 const groupName = suggestion.group_id
                   ? (groups.find((group) => group.id === suggestion.group_id)
@@ -910,6 +922,7 @@ function SettleUpForm({
                 onBlur={releaseOnBlur("amount")}
                 onFocus={revealOnFocus("amount")}
                 placeholder="0.00"
+                prefix={amount === "" ? undefined : currencySymbol(currency)}
                 style={{ flex: 1 }}
                 value={amount}
               />

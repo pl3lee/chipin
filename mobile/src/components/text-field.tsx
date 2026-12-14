@@ -36,6 +36,7 @@ export function TextField({
   onFocus,
   onSubmitEditing,
   placeholder,
+  prefix,
   returnKeyType,
   secureTextEntry = false,
   style,
@@ -61,6 +62,7 @@ export function TextField({
   onFocus?: () => void
   onSubmitEditing?: () => void
   placeholder?: string
+  prefix?: string
   returnKeyType?: "done" | "go" | "next" | "search"
   secureTextEntry?: boolean
   style?: StyleProp<ViewStyle>
@@ -88,6 +90,18 @@ export function TextField({
           paddingHorizontal: 14,
         }}
       >
+        {prefix ? (
+          <AppText
+            style={{
+              fontFamily: fonts.mono,
+              marginRight: 6,
+              ...(mono ? { fontSize: 20 } : null),
+            }}
+            tone="muted"
+          >
+            {prefix}
+          </AppText>
+        ) : null}
         <TextInput
           accessibilityLabel={label}
           ref={inputRef}
