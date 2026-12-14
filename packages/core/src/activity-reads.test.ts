@@ -46,6 +46,7 @@ class FakeAdapter implements ActivityReadsAdapter {
   pages: ActivityBody[][] = [[row("a1"), row("a2")]]
   posts: Array<{ ids: readonly string[] | null; keepalive: boolean }> = []
   refreshes = 0
+  feedRefreshes = 0
   failPost = false
   pendingPost: Deferred | null = null
 
@@ -78,6 +79,10 @@ class FakeAdapter implements ActivityReadsAdapter {
     this.refreshes += 1
   }
 
+  refreshFeed = (): void => {
+    this.feedRefreshes += 1
+  }
+
   reads = () => this.pages[0]?.map((item) => item.read)
 }
 
@@ -107,12 +112,42 @@ describe("ActivityReads", () => {
     expect(adapter.refreshes).toBe(1)
   })
 
+  it("rejects the manual write after refreshing when the post fails", async () => {
+    const adapter = new FakeAdapter()
+    adapter.failPost = true
+    const reads = new ActivityReads(adapter)
+
+    await expect(reads.markRead(["a1"])).rejects.toThrow("write failed")
+    expect(adapter.refreshes).toBe(1)
+  })
+
+  it("reports server counts and refreshes the feed only on a rise", async () => {
+    const adapter = new FakeAdapter()
+    adapter.count = 5
+    const reads = new ActivityReads(adapter)
+
+    reads.serverCount(5)
+    expect(adapter.feedRefreshes).toBe(0)
+    reads.serverCount(5)
+    expect(adapter.feedRefreshes).toBe(0)
+
+    await reads.markRead(["a1"])
+    expect(adapter.count).toBe(4)
+    reads.serverCount(5)
+    expect(adapter.feedRefreshes).toBe(0)
+
+    reads.serverCount(6)
+    expect(adapter.feedRefreshes).toBe(1)
+    reads.serverCount(6)
+    expect(adapter.feedRefreshes).toBe(1)
+  })
+
   it("still refreshes once when the write fails", async () => {
     const adapter = new FakeAdapter()
     adapter.failPost = true
     const reads = new ActivityReads(adapter)
 
-    await reads.markRead(["a1"])
+    await reads.markRead(["a1"]).catch(() => undefined)
 
     expect(adapter.refreshes).toBe(1)
     await expect(reads.whenIdle()).resolves.toBeUndefined()

@@ -7,12 +7,14 @@ export type ActivityReadsAdapter = {
   patchCount: (fn: (count: number) => number) => void
   post: (ids: readonly string[] | null, keepalive: boolean) => Promise<void>
   refresh: () => void
+  refreshFeed: () => void
 }
 
 export class ActivityReads {
   readonly #adapter: ActivityReadsAdapter
   #pending = 0
   #waiters: Array<() => void> = []
+  #lastServerCount: number | undefined
 
   constructor(adapter: ActivityReadsAdapter) {
     this.#adapter = adapter
@@ -38,6 +40,14 @@ export class ActivityReads {
     })
   }
 
+  serverCount(count: number): void {
+    const previous = this.#lastServerCount
+    this.#lastServerCount = count
+    if (previous !== undefined && count > previous) {
+      this.#adapter.refreshFeed()
+    }
+  }
+
   async #send(
     ids: readonly string[] | null,
     keepalive: boolean
@@ -46,7 +56,10 @@ export class ActivityReads {
       return
     }
     this.#pending += 1
+    let failure: unknown
+    let failed = false
     try {
+      const posted = this.#adapter.post(ids, keepalive)
       await this.#adapter.cancel()
       const idSet = ids === null ? null : new Set(ids)
       const flipped: string[] = []
@@ -64,9 +77,10 @@ export class ActivityReads {
       this.#adapter.patchCount((count) =>
         nextUnreadCount(count, idSet, flipped.length)
       )
-      await this.#adapter.post(ids, keepalive)
-    } catch {
-      // The refresh below shows the server truth.
+      await posted
+    } catch (caught) {
+      failed = true
+      failure = caught
     }
     this.#pending -= 1
     if (this.#pending === 0) {
@@ -76,6 +90,9 @@ export class ActivityReads {
       for (const resolve of waiters) {
         resolve()
       }
+    }
+    if (failed) {
+      throw failure
     }
   }
 }

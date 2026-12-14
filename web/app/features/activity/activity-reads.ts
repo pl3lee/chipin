@@ -1,9 +1,12 @@
 import { ActivityReads } from "@chipin/core/activity-reads"
+import type { GetV1ActivityParams } from "@chipin/core/generated/model"
 import type { InfiniteData, QueryClient } from "@tanstack/react-query"
 import {
   getGetV1ActivityQueryKey,
   getGetV1ActivityUnreadCountQueryKey,
+  getV1Activity,
   type getV1ActivityResponse,
+  getV1ActivityUnreadCount,
   type getV1ActivityUnreadCountResponse,
   postV1ActivityRead,
 } from "~/generated/api/client"
@@ -31,7 +34,7 @@ export const activityReadsFor = (queryClient: QueryClient): ActivityReads => {
       queryClient.setQueriesData<InfiniteData<getV1ActivityResponse>>(
         { queryKey: getGetV1ActivityQueryKey() },
         (old) => {
-          if (!old) {
+          if (!old || !Array.isArray((old as { pages?: unknown }).pages)) {
             return old
           }
           const valid = old.pages.flatMap((page) =>
@@ -63,7 +66,44 @@ export const activityReadsFor = (queryClient: QueryClient): ActivityReads => {
     refresh: () => {
       void queryClient.invalidateQueries()
     },
+    refreshFeed: () => {
+      void queryClient.invalidateQueries({
+        queryKey: getGetV1ActivityQueryKey(),
+      })
+    },
   })
   byClient.set(queryClient, reads)
   return reads
 }
+
+export const unreadCountQueryFn =
+  (queryClient: QueryClient) =>
+  async ({ signal }: { signal: AbortSignal }) => {
+    const reads = activityReadsFor(queryClient)
+    await reads.whenIdle()
+    const response = await getV1ActivityUnreadCount({ signal })
+    if (response?.status === 200) {
+      reads.serverCount(response.data.count)
+    }
+    return response
+  }
+
+export const activityFeedQueryFn =
+  (queryClient: QueryClient, params?: GetV1ActivityParams) =>
+  async ({
+    pageParam,
+    signal,
+  }: {
+    pageParam?: string
+    signal: AbortSignal
+  }) => {
+    const reads = activityReadsFor(queryClient)
+    await reads.whenIdle()
+    return getV1Activity(
+      {
+        ...(params ?? {}),
+        ...(pageParam ? { cursor: pageParam } : {}),
+      },
+      { signal }
+    )
+  }

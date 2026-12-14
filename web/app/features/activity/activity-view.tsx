@@ -23,7 +23,6 @@ import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import type { getV1ActivityResponse } from "~/generated/api/client"
 import {
   getGetV1ActivityQueryKey,
-  getV1Activity,
   useGetV1ActivityUnreadCount,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
@@ -35,7 +34,11 @@ import {
   targetPath,
   unreadActivityIds,
 } from "./activity"
-import { activityReadsFor } from "./activity-reads"
+import {
+  activityFeedQueryFn,
+  activityReadsFor,
+  unreadCountQueryFn,
+} from "./activity-reads"
 
 function ActorAvatar({ activity }: { activity: ActivityBody }) {
   if (!activity.actor) {
@@ -179,20 +182,22 @@ export function ActivityView() {
   const { shell } = useOutletContext<AppShellContext>()
   const { openExpenseEditor } = useExpenseEditor()
   const queryClient = useQueryClient()
-  const unreadQuery = useGetV1ActivityUnreadCount()
+  const reads = activityReadsFor(queryClient)
+  const unreadQuery = useGetV1ActivityUnreadCount({
+    query: {
+      queryFn: unreadCountQueryFn(queryClient),
+    },
+  })
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
   const [fromOthers, setFromOthers] = useState(false)
   const [markAllPending, setMarkAllPending] = useState(false)
   const activitiesRef = useRef<ActivityBody[]>([])
   const flushRef = useRef<() => void>(() => undefined)
   const skipFlushRef = useRef(false)
-  const prevUnreadRef = useRef<number | undefined>(undefined)
-
-  const reads = activityReadsFor(queryClient)
 
   const flushRead = () => {
     for (const batch of activityReadBatches(activitiesRef.current)) {
-      void reads.markRead(batch, { keepalive: true })
+      void reads.markRead(batch, { keepalive: true }).catch(() => undefined)
     }
   }
 
@@ -219,7 +224,7 @@ export function ActivityView() {
         flushRef.current()
       } else {
         skipFlushRef.current = false
-        void reads.whenIdle().then(() => queryClient.invalidateQueries())
+        void queryClient.invalidateQueries()
       }
     }
     window.addEventListener("pagehide", onPageHide)
@@ -228,7 +233,7 @@ export function ActivityView() {
       window.removeEventListener("pagehide", onPageHide)
       document.removeEventListener("visibilitychange", onVisibility)
     }
-  }, [queryClient, reads])
+  }, [queryClient])
 
   const activityParams = fromOthers ? { from_others: true } : undefined
   const query = useInfiniteQuery<
@@ -241,11 +246,7 @@ export function ActivityView() {
     getNextPageParam: (lastPage) =>
       successData(lastPage.data)?.next_cursor ?? undefined,
     initialPageParam: undefined,
-    queryFn: ({ pageParam }) =>
-      getV1Activity({
-        ...(activityParams ?? {}),
-        ...(pageParam ? { cursor: pageParam } : {}),
-      }),
+    queryFn: activityFeedQueryFn(queryClient, activityParams),
     queryKey: getGetV1ActivityQueryKey(activityParams),
   })
 
@@ -265,20 +266,6 @@ export function ActivityView() {
     successData(unreadQuery.data?.data)?.count ??
     unreadActivityIds(activities).length
 
-  useEffect(() => {
-    const previous = prevUnreadRef.current
-    prevUnreadRef.current = unreadCount
-    if (previous !== undefined && unreadCount > previous) {
-      void reads.whenIdle().then(() =>
-        queryClient.invalidateQueries({
-          queryKey: getGetV1ActivityQueryKey(
-            fromOthers ? { from_others: true } : undefined
-          ),
-        })
-      )
-    }
-  }, [fromOthers, queryClient, reads, unreadCount])
-
   const markOneRead = (activity: ActivityBody, modified: boolean) => {
     const target = activityTarget(activity, shell.me.id)
     if (!modified && (target?.kind === "group" || target?.kind === "friend")) {
@@ -287,12 +274,15 @@ export function ActivityView() {
     if (activity.read) {
       return
     }
-    void reads.markRead([activity.id])
+    void reads.markRead([activity.id]).catch(() => undefined)
   }
 
   const markAllRead = () => {
     setMarkAllPending(true)
-    void reads.markAll().finally(() => setMarkAllPending(false))
+    void reads
+      .markAll()
+      .catch(() => undefined)
+      .finally(() => setMarkAllPending(false))
   }
 
   useEffect(() => {

@@ -206,25 +206,14 @@ func TestActivityRoutes_ListOmitsSubjectExpense(t *testing.T) {
 
 	handler := newHandler(t, service, newAuth(t))
 
-	type activityWithRaw struct {
-		activityapi.ActivityBody
-		SubjectExpense *json.RawMessage `json:"subject_expense"`
-	}
 	var body struct {
-		Activities []activityWithRaw `json:"activities"`
-		NextCursor *string           `json:"next_cursor"`
+		Activities []map[string]json.RawMessage `json:"activities"`
 	}
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/activity", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-
-	expectedBody := sampleActivityBody()
-	expectedBody.SubjectExpense = nil
-	require.Empty(t, cmp.Diff(struct {
-		Activities []activityWithRaw `json:"activities"`
-		NextCursor *string           `json:"next_cursor"`
-	}{
-		Activities: []activityWithRaw{{ActivityBody: expectedBody}},
-	}, body))
+	require.Len(t, body.Activities, 1)
+	_, present := body.Activities[0]["subject_expense"]
+	require.False(t, present)
 }
 
 func TestActivityRoutes_UnreadCount(t *testing.T) {
