@@ -86,42 +86,88 @@ export const inviteServerHref = (
 ): string =>
   `/invite-server?origin=${encodeURIComponent(target.origin)}&token=${encodeURIComponent(target.token)}${pasted ? `&pasted=${encodeURIComponent(pasted)}` : ""}`
 
+const TRAILING_WRAPPERS = ".,;:!?\\])}>\"'"
+
+const unwrappedToken = (token: string): string => {
+  let candidate = token
+  const schemeAt = candidate.search(/https?:\/\/|chipin:\/\//i)
+  if (schemeAt > 0) {
+    const before = candidate.slice(0, schemeAt)
+    if (!before.includes("/") && !before.includes("?")) {
+      candidate = candidate.slice(schemeAt)
+    }
+  }
+  candidate = candidate.replace(/^[([{<"']+/, "")
+  while (candidate.length > 0) {
+    const last = candidate[candidate.length - 1] ?? ""
+    if (!TRAILING_WRAPPERS.includes(last)) {
+      break
+    }
+    if (
+      (last === ")" && candidate.includes("(")) ||
+      (last === "]" && candidate.includes("[")) ||
+      (last === "}" && candidate.includes("{"))
+    ) {
+      break
+    }
+    candidate = candidate.slice(0, -1)
+  }
+  return candidate
+}
+
 const linkCandidate = (value: string): string => {
   const trimmed = value.trim()
-  for (const token of trimmed.split(/\s+/)) {
-    const cleaned = token.replace(/[.,;:!?\])}]+$/, "")
+  const tokens = trimmed.split(/\s+/)
+  for (const token of tokens) {
+    const cleaned = unwrappedToken(token)
     if (cleaned !== "" && splitLink(cleaned).base.includes("/join/")) {
       return cleaned
     }
   }
-  return trimmed.replace(/[.,;:!?\])}]+$/, "")
+  return unwrappedToken(tokens[0] ?? "")
 }
 
-export const pastedInvite = (
-  value: string
+const HOST_LABEL =
+  /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i
+
+const parsedCandidate = (
+  candidate: string
 ): { origin: string | null; token: string } | null => {
-  const target = inviteLinkTarget(linkCandidate(value))
-  if (target.kind === "server") {
-    return { origin: target.origin, token: target.token }
-  }
-  const { base } = splitLink(target.path)
+  const { base } = splitLink(candidate)
   if (base.startsWith("/") || base.startsWith("chipin://")) {
     const localPath = base.replace(/^chipin:\/\//, "/")
     const token = PASTED_JOIN_PATH.exec(localPath)?.[1]
     return token ? { origin: null, token } : null
   }
-  const token = inviteToken(base)
-  if (base === token) {
-    return { origin: null, token }
+  const bare = inviteToken(base)
+  if (bare !== null && base === bare) {
+    return { origin: null, token: bare }
   }
   try {
     const { origin } = normalizeServerUrl(base)
     const url = new URL(base.includes("://") ? base : `https://${base}`)
+    if (!HOST_LABEL.test(url.hostname)) {
+      return null
+    }
     const token = PASTED_JOIN_PATH.exec(url.pathname)?.[1]
     return token ? { origin, token } : null
   } catch {
     return null
   }
+}
+
+export const pastedInvite = (
+  value: string
+): { origin: string | null; token: string } | null => {
+  const candidate = linkCandidate(value)
+  const parsed = parsedCandidate(candidate)
+  if (parsed === null) {
+    return null
+  }
+  const target = inviteLinkTarget(candidate)
+  return target.kind === "server"
+    ? { origin: target.origin, token: parsed.token }
+    : parsed
 }
 
 export const parseInviteServerParams = (params: {

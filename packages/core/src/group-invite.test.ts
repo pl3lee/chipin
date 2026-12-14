@@ -2,13 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   absoluteInviteUrl,
-  INVITE_CLAIM_BODY,
-  INVITE_CLAIM_INFO_TITLE,
-  INVITE_CLAIM_TITLE,
-  INVITE_MATCH_BADGE,
-  INVITE_NEW_PERSON_LABEL,
-  INVITE_PLACEHOLDER_DESCRIPTION,
   inviteChoice,
+  inviteClaimBody,
   inviteClaimInfoBody,
   inviteJoinedMessage,
   inviteJoinLabel,
@@ -59,21 +54,16 @@ describe("inviteChoice", () => {
 })
 
 describe("claim screen copy", () => {
-  it("names the title, body, badge and rows", () => {
-    expect(INVITE_CLAIM_TITLE).toBe("Which one is you?")
-    expect(INVITE_CLAIM_BODY("Sunday suppers")).toBe(
+  it("interpolates the group and the signed-in identity", () => {
+    expect(inviteClaimBody("Sunday suppers")).toBe(
       "These people are in Sunday suppers. Pick yourself to keep their expenses."
     )
-    expect(INVITE_MATCH_BADGE).toBe("Matches your name")
-    expect(INVITE_NEW_PERSON_LABEL).toBe("I'm not on this list")
     expect(inviteNewPersonDescription("kai@example.com")).toBe(
       "Join as a new person: kai@example.com"
     )
-    expect(INVITE_PLACEHOLDER_DESCRIPTION).toBe("Placeholder in this group")
   })
 
-  it("explains what claiming does", () => {
-    expect(INVITE_CLAIM_INFO_TITLE).toBe("Claiming keeps their expenses")
+  it("explains what claiming does for the named placeholder", () => {
     expect(inviteClaimInfoBody("Sam Rivera")).toBe(
       "You will see every expense Sam Rivera added, and their balances move to you."
     )

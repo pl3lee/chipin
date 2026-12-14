@@ -27,8 +27,8 @@ export function FirstRunGate() {
   const session = useSession()
   const finish = useFinishOnboarding()
   const signedIn = session.token !== null
-  const invite = session.pendingInvite
-  const pendingPasted = session.pendingInvitePasted
+  const invite = session.pendingInvite?.token ?? null
+  const pendingPasted = session.pendingInvite?.pasted ?? null
   const pushPath = session.pendingPushPath
   const meQuery = useGetV1Me({ query: { enabled: signedIn, retry: false } })
   const me = successData(meQuery.data?.data)
@@ -67,10 +67,13 @@ export function FirstRunGate() {
       case "about":
         decided.current = true
         keepPendingInvite(
-          action.invite,
-          action.invite === invite ? pendingPasted : null
+          action.invite === invite && session.pendingInvite
+            ? session.pendingInvite
+            : { pasted: null, token: action.invite }
         )
-        router.replace(`/onboarding/about?invite=${action.invite}` as Href)
+        router.replace(
+          `/onboarding/about?invite=${action.invite}${pendingPasted && action.invite === invite ? `&pasted=${encodeURIComponent(pendingPasted)}` : ""}` as Href
+        )
         return
       case "join":
         if (pendingPasted && action.invite === invite) {
@@ -89,6 +92,7 @@ export function FirstRunGate() {
   }, [
     invite,
     pendingPasted,
+    session.pendingInvite,
     joinToken,
     pushPath,
     me,

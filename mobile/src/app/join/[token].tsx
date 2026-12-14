@@ -1,12 +1,12 @@
 import type { Person } from "@chipin/core/generated/model"
 import {
-  INVITE_CLAIM_BODY,
   INVITE_CLAIM_INFO_TITLE,
   INVITE_CLAIM_TITLE,
   INVITE_MATCH_BADGE,
   INVITE_NEW_PERSON_LABEL,
   INVITE_PLACEHOLDER_DESCRIPTION,
   inviteChoice,
+  inviteClaimBody,
   inviteClaimInfoBody,
   inviteJoinedMessage,
   inviteJoinLabel,
@@ -177,6 +177,10 @@ const ClaimOptionSkeleton = () => {
   )
 }
 
+/** Expo Router anchors join/index under join/[token] on a cold deep link, so that predecessor was synthesized by the router, not opened by the person. */
+const isColdInviteStack = (routes: readonly { name: string }[]): boolean =>
+  routes[routes.length - 2]?.name === "join/index"
+
 export default function JoinTokenScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -203,11 +207,14 @@ export default function JoinTokenScreen() {
   const session = useSession()
 
   const navigation = useNavigation()
-  const pastedText =
-    params.pasted ??
-    (inviteReached(session.pendingInvite, token)
-      ? session.pendingInvitePasted
-      : null)
+  const [pastedDraft] = useState<string | null>(
+    () =>
+      params.pasted ??
+      (inviteReached(session.pendingInvite?.token ?? null, token)
+        ? (session.pendingInvite?.pasted ?? null)
+        : null)
+  )
+  const pastedText = pastedDraft
   const editInvite = () => {
     if (pastedText === null) {
       return
@@ -219,7 +226,7 @@ export default function JoinTokenScreen() {
   }
 
   useEffect(() => {
-    if (inviteReached(session.pendingInvite, token)) {
+    if (inviteReached(session.pendingInvite?.token ?? null, token)) {
       void clearPendingInvite()
     }
   }, [session.pendingInvite, token])
@@ -230,8 +237,7 @@ export default function JoinTokenScreen() {
       return
     }
     const routes = navigation.getState()?.routes ?? []
-    const predecessor = routes[routes.length - 2]?.name
-    if (predecessor === "join/index") {
+    if (isColdInviteStack(routes)) {
       router.dismissTo("/(tabs)")
       return
     }
@@ -389,7 +395,7 @@ export default function JoinTokenScreen() {
           {claimLayout ? (
             <>
               <AppText tone="muted" variant="small">
-                {INVITE_CLAIM_BODY(group.name)}
+                {inviteClaimBody(group.name)}
               </AppText>
               <View
                 style={{

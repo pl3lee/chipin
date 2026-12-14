@@ -51,6 +51,35 @@ beforeEach(() => {
   discoverServer.mockReset()
 })
 
+describe("parseStoredPendingInvite", () => {
+  it("reads an old token-only record", async () => {
+    const store = await loadStore()
+    expect(store.parseStoredPendingInvite("abc123")).toEqual({
+      pasted: null,
+      token: "abc123",
+    })
+  })
+
+  it("reads a complete record as one value", async () => {
+    const store = await loadStore()
+    expect(
+      store.parseStoredPendingInvite(
+        JSON.stringify({
+          pasted: "https://x.example/join/abc123",
+          token: "abc123",
+        })
+      )
+    ).toEqual({ pasted: "https://x.example/join/abc123", token: "abc123" })
+  })
+
+  it("returns null for empty or corrupt records", async () => {
+    const store = await loadStore()
+    expect(store.parseStoredPendingInvite(null)).toBeNull()
+    expect(store.parseStoredPendingInvite("")).toBeNull()
+    expect(store.parseStoredPendingInvite("{not json")).toBeNull()
+  })
+})
+
 describe("hydrateSession telemetry", () => {
   it("starts from fresh discovery and stores no telemetry destination", async () => {
     secure.set("chipin.origin", origin)

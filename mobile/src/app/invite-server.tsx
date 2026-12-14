@@ -63,7 +63,7 @@ export default function InviteServerScreen() {
       return
     }
     if (decision.kind === "keep-invite") {
-      keepPendingInvite(decision.token, pastedParam ?? null)
+      keepPendingInvite({ pasted: pastedParam ?? null, token: decision.token })
       router.replace(accessibleHome(getSession()))
     }
   }, [decision, pastedParam, router])
@@ -93,10 +93,11 @@ export default function InviteServerScreen() {
     setError(null)
     setBusy(true)
     try {
-      await connectForInvite(decision.origin, decision.token)
-      if (pastedParam) {
-        keepPendingInvite(decision.token, pastedParam)
-      }
+      await connectForInvite(
+        decision.origin,
+        decision.token,
+        pastedParam ?? null
+      )
       router.replace(accessibleHome(getSession()))
     } catch (caught) {
       setError(describeConnectFailure(caught).message)

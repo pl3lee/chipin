@@ -584,6 +584,19 @@ describe("aboutNext", () => {
     })
   })
 
+  it("carries a pasted draft to the join screen", () => {
+    expect(
+      aboutNext({
+        invite: "tok_123",
+        pasted: "https://other.example.com/join/tok_123",
+        standalone: false,
+      })
+    ).toEqual({
+      kind: "replace",
+      path: "/join/tok_123?pasted=https%3A%2F%2Fother.example.com%2Fjoin%2Ftok_123",
+    })
+  })
+
   it("returns a standalone About you to Home", () => {
     expect(aboutNext({ invite: null, standalone: true })).toEqual({
       kind: "dismissTo",

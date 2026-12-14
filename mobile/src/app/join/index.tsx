@@ -53,30 +53,39 @@ export default function JoinGroupScreen() {
   const inviteOrigin = invite?.origin ?? session.origin
   const inviteHost = inviteOrigin ? serverHost(inviteOrigin) : ""
 
+  const debouncedTarget = debouncedInvite?.origin
+    ? { origin: debouncedInvite.origin, token: debouncedInvite.token }
+    : null
+  const debouncedAnotherServer =
+    debouncedTarget !== null &&
+    decideInviteLink(debouncedTarget, session).kind === "confirm"
+
   const inviteQuery = useGetV1InvitesByToken(debouncedInvite?.token ?? "", {
     query: {
       enabled:
         debouncedInvite !== null &&
-        !anotherServer &&
+        !debouncedAnotherServer &&
         session.origin !== null &&
         session.token !== null,
       retry: false,
       subscribed,
     },
   })
-  const invitedGroup = successData(inviteQuery.data?.data)?.group
+  const invitedGroup =
+    debouncedInvite?.token === invite?.token
+      ? successData(inviteQuery.data?.data)?.group
+      : undefined
   const lookupPending =
     signedInSameServer &&
-    (inviteQuery.isLoading || debouncedInvite?.token !== invite?.token)
+    (inviteQuery.isFetching || debouncedInvite?.token !== invite?.token)
+  const lookupSettled = signedInSameServer && !lookupPending
   const invalidLink =
-    signedInSameServer &&
-    !lookupPending &&
+    lookupSettled &&
     (inviteQuery.data?.status === 404 || isNotFoundError(inviteQuery.error))
-  const lookupError =
-    signedInSameServer && !lookupPending && !invalidLink
-      ? inviteQuery.error
-      : null
-  const continueDisabled = invite === null || lookupPending || invalidLink
+  const lookupError = lookupSettled && !invalidLink ? inviteQuery.error : null
+  const lookupSuccess = lookupSettled && invitedGroup !== undefined
+  const continueDisabled =
+    invite === null || (signedInSameServer && !lookupSuccess)
 
   const proceed = () => {
     if (!invite || continueDisabled) {
@@ -132,25 +141,29 @@ export default function JoinGroupScreen() {
       />
 
       <View style={{ gap: 6 }}>
-        <View style={{ alignItems: "flex-end", flexDirection: "row", gap: 8 }}>
-          <TextField
-            autoCapitalize="none"
-            autoComplete="off"
-            autoFocus
-            keyboardType="url"
-            label="Invite link"
-            onChangeText={(text) => {
-              setValue(text)
-              setPasteError(null)
-            }}
-            onSubmitEditing={proceed}
-            placeholder="https://chipin.example.com/join/…"
-            returnKeyType="go"
-            style={{ flex: 1 }}
-            value={value}
-          />
-          <Button label="Paste" onPress={() => void paste()} variant="ghost" />
-        </View>
+        <TextField
+          autoCapitalize="none"
+          autoComplete="off"
+          autoFocus
+          keyboardType="url"
+          label="Invite link"
+          onChangeText={(text) => {
+            setValue(text)
+            setPasteError(null)
+          }}
+          onSubmitEditing={proceed}
+          placeholder="https://chipin.example.com/join/…"
+          returnKeyType="go"
+          trailing={
+            <Button
+              label="Paste"
+              onPress={() => void paste()}
+              style={{ height: 44, minHeight: 44, paddingHorizontal: 12 }}
+              variant="secondary"
+            />
+          }
+          value={value}
+        />
         <AppText tone="muted" variant="small">
           Paste the invite link. It works whether or not you are signed in.
         </AppText>

@@ -1,12 +1,12 @@
 import type { Person } from "@chipin/core/generated/model"
 import {
-  INVITE_CLAIM_BODY,
   INVITE_CLAIM_INFO_TITLE,
   INVITE_CLAIM_TITLE,
   INVITE_MATCH_BADGE,
   INVITE_NEW_PERSON_LABEL,
   INVITE_PLACEHOLDER_DESCRIPTION,
   inviteChoice,
+  inviteClaimBody,
   inviteClaimInfoBody,
   inviteJoinedMessage,
   inviteJoinLabel,
@@ -183,6 +183,27 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
     </label>
   )
 
+  const joinAction = (
+    <>
+      {error ? (
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertTitle>Could not join</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Button
+        className="w-full"
+        disabled={accept.isPending || choice.kind === "pending"}
+        onClick={() => {
+          void join()
+        }}
+      >
+        {accept.isPending ? "Joining..." : inviteJoinLabel(choice, group.name)}
+      </Button>
+    </>
+  )
+
   return (
     <main className="min-h-svh bg-background">
       <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col justify-center px-4 py-10 sm:py-12">
@@ -202,7 +223,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
                 {INVITE_CLAIM_TITLE}
               </h1>
               <p className="mt-2 text-muted-foreground text-sm">
-                {INVITE_CLAIM_BODY(group.name)}
+                {inviteClaimBody(group.name)}
               </p>
             </div>
             <div className="mt-5 flex items-center gap-3 rounded-[10px] border border-border bg-card p-3">
@@ -278,24 +299,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
                 </div>
               </div>
             ) : null}
-            {error ? (
-              <Alert variant="destructive">
-                <TriangleAlert />
-                <AlertTitle>Could not join</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : null}
-            <Button
-              className="w-full"
-              disabled={accept.isPending || choice.kind === "pending"}
-              onClick={() => {
-                void join()
-              }}
-            >
-              {accept.isPending
-                ? "Joining..."
-                : inviteJoinLabel(choice, group.name)}
-            </Button>
+            {joinAction}
           </div>
         ) : (
           <Card className="mt-5">
@@ -314,17 +318,11 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
                 </p>
               )}
 
-              {error ? (
-                <Alert variant="destructive">
-                  <TriangleAlert />
-                  <AlertTitle>Could not join</AlertTitle>
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              ) : null}
+              {alreadyMember ? null : joinAction}
             </CardContent>
 
-            <CardFooter className="border-border border-t border-dashed">
-              {alreadyMember ? (
+            {alreadyMember ? (
+              <CardFooter className="border-border border-t border-dashed">
                 <Button
                   className="w-full"
                   nativeButton={false}
@@ -332,20 +330,8 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
                 >
                   Open {group.name}
                 </Button>
-              ) : (
-                <Button
-                  className="w-full"
-                  disabled={accept.isPending || choice.kind === "pending"}
-                  onClick={() => {
-                    void join()
-                  }}
-                >
-                  {accept.isPending
-                    ? "Joining..."
-                    : inviteJoinLabel(choice, group.name)}
-                </Button>
-              )}
-            </CardFooter>
+              </CardFooter>
+            ) : null}
           </Card>
         )}
 

@@ -40,7 +40,7 @@ export const inviteChoice = <P extends { id: string; name: string }>(
 
 export const INVITE_CLAIM_TITLE = "Which one is you?"
 
-export const INVITE_CLAIM_BODY = (groupName: string): string =>
+export const inviteClaimBody = (groupName: string): string =>
   `These people are in ${groupName}. Pick yourself to keep their expenses.`
 
 export const INVITE_MATCH_BADGE = "Matches your name"

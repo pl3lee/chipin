@@ -17,7 +17,6 @@ const MODE_KEY = "chipin.signInMode"
 const SIGNUP_KEY = "chipin.signupMode"
 const PROVIDERS_KEY = "chipin.authProviders"
 const PENDING_INVITE_KEY = "chipin.pendingInvite"
-const PENDING_INVITE_PASTED_KEY = "chipin.pendingInvitePasted"
 const PENDING_PUSH_PATH_KEY = "chipin.pendingPushPath"
 const ONBOARDING_DONE_KEY = "chipin.onboardingDone"
 const SETUP_RECORDS_KEY = "chipin.setupRecords"
@@ -35,8 +34,7 @@ export type SessionState = {
   onboardingDone: OnboardingDone | null
   origin: string | null
   pendingSetupSkip: boolean
-  pendingInvite: string | null
-  pendingInvitePasted: string | null
+  pendingInvite: PendingInvite | null
   pendingPushPath: PendingPushPath | null
   phase: SessionPhase
   setupRecords: SetupRecords
@@ -54,7 +52,6 @@ let state: SessionState = {
   origin: null,
   pendingSetupSkip: false,
   pendingInvite: null,
-  pendingInvitePasted: null,
   pendingPushPath: null,
   phase: "loading",
   setupRecords: {},
@@ -210,29 +207,43 @@ export const clearPendingSetupSkip = (): void => {
   }
 }
 
-export const keepPendingInvite = (
-  invite: string,
-  pasted: string | null = null
-): void => {
-  update({ pendingInvite: invite, pendingInvitePasted: pasted })
-  SecureStore.setItemAsync(PENDING_INVITE_KEY, invite).catch(() => undefined)
-  if (pasted === null) {
-    SecureStore.deleteItemAsync(PENDING_INVITE_PASTED_KEY).catch(
-      () => undefined
-    )
-  } else {
-    SecureStore.setItemAsync(PENDING_INVITE_PASTED_KEY, pasted).catch(
-      () => undefined
-    )
+export type PendingInvite = { pasted: string | null; token: string }
+
+/** Reads the one stored pending invite; records from before the draft was kept are a bare token. */
+export const parseStoredPendingInvite = (
+  value: string | null
+): PendingInvite | null => {
+  if (value === null || value === "") {
+    return null
+  }
+  if (!value.startsWith("{")) {
+    return { pasted: null, token: value }
+  }
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (typeof parsed !== "object" || parsed === null) {
+      return null
+    }
+    const { pasted, token } = parsed as { pasted?: unknown; token?: unknown }
+    if (typeof token !== "string" || token === "") {
+      return null
+    }
+    return { pasted: typeof pasted === "string" ? pasted : null, token }
+  } catch {
+    return null
   }
 }
 
-export const clearPendingInvite = async (): Promise<void> => {
-  update({ pendingInvite: null, pendingInvitePasted: null })
-  await SecureStore.deleteItemAsync(PENDING_INVITE_KEY).catch(() => undefined)
-  await SecureStore.deleteItemAsync(PENDING_INVITE_PASTED_KEY).catch(
+export const keepPendingInvite = (invite: PendingInvite): void => {
+  update({ pendingInvite: invite })
+  SecureStore.setItemAsync(PENDING_INVITE_KEY, JSON.stringify(invite)).catch(
     () => undefined
   )
+}
+
+export const clearPendingInvite = async (): Promise<void> => {
+  update({ pendingInvite: null })
+  await SecureStore.deleteItemAsync(PENDING_INVITE_KEY).catch(() => undefined)
 }
 
 export const keepPendingPushPath = async (
@@ -320,7 +331,6 @@ export const clearServer = async (): Promise<void> => {
     SecureStore.deleteItemAsync(SIGNUP_KEY),
     SecureStore.deleteItemAsync(PROVIDERS_KEY),
     SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
-    SecureStore.deleteItemAsync(PENDING_INVITE_PASTED_KEY),
     SecureStore.deleteItemAsync(PENDING_PUSH_PATH_KEY),
     SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY),
     SecureStore.deleteItemAsync(LEGACY_ANALYTICS_KEY),
@@ -333,7 +343,6 @@ export const clearServer = async (): Promise<void> => {
     origin: null,
     pendingSetupSkip: false,
     pendingInvite: null,
-    pendingInvitePasted: null,
     pendingPushPath: null,
     phase: "ready",
     signIn: null,
@@ -388,8 +397,7 @@ type StoredSession = {
   onboardingDone: OnboardingDone | null
   origin: string | null
   setupRecords: SetupRecords
-  pendingInvite: string | null
-  pendingInvitePasted: string | null
+  pendingInvite: PendingInvite | null
   pendingPushPath: PendingPushPath | null
   signup: SignupMode
   token: string | null
@@ -505,7 +513,6 @@ const readStoredSession = async (): Promise<StoredSession> => {
     signup,
     providers,
     pendingInvite,
-    pendingInvitePasted,
     storedPushPath,
     onboardingDone,
     setupRecords,
@@ -516,7 +523,6 @@ const readStoredSession = async (): Promise<StoredSession> => {
     SecureStore.getItemAsync(SIGNUP_KEY),
     SecureStore.getItemAsync(PROVIDERS_KEY),
     SecureStore.getItemAsync(PENDING_INVITE_KEY),
-    SecureStore.getItemAsync(PENDING_INVITE_PASTED_KEY),
     SecureStore.getItemAsync(PENDING_PUSH_PATH_KEY),
     SecureStore.getItemAsync(ONBOARDING_DONE_KEY),
     SecureStore.getItemAsync(SETUP_RECORDS_KEY),
@@ -528,8 +534,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     onboardingDone: readStoredOnboardingDone(onboardingDone),
     setupRecords: readStoredSetupRecords(setupRecords),
     origin,
-    pendingInvite,
-    pendingInvitePasted,
+    pendingInvite: parseStoredPendingInvite(pendingInvite),
     pendingPushPath: readStoredPushPath(storedPushPath),
     signup: signup === "invited" ? "invited" : "open",
     token,
@@ -613,8 +618,6 @@ const hydrate = async (): Promise<void> => {
     setupRecords: stored.setupRecords,
     origin: stored.origin,
     pendingInvite: state.pendingInvite ?? stored.pendingInvite,
-    pendingInvitePasted:
-      state.pendingInvitePasted ?? stored.pendingInvitePasted,
     pendingPushPath: state.pendingPushPath ?? stored.pendingPushPath,
     signIn: stored.mode,
     signup: stored.signup,

@@ -189,6 +189,33 @@ describe("pastedInvite", () => {
     expect(pastedInvite(value)).toEqual({ origin: null, token: "abc123" })
   })
 
+  it.each([
+    "(https://other.example.com/join/abc123)",
+    "<https://other.example.com/join/abc123>",
+    '"https://other.example.com/join/abc123"',
+    "See (https://other.example.com/join/abc123).",
+    "Join:https://other.example.com/join/abc123",
+    "(chipin://join/abc123?server=https%3A%2F%2Fother.example.com)",
+  ])("keeps the server in wrapped link %s", (value) => {
+    expect(pastedInvite(value)).toEqual(otherServer)
+  })
+
+  it("keeps the server in a bare host wrapped in parentheses", () => {
+    expect(pastedInvite("(other.example.com/join/abc123)")).toEqual(otherServer)
+  })
+
+  it("rejects a candidate whose host is not a valid host", () => {
+    expect(pastedInvite("https://(chipin.example.com/join/abc123")).toBeNull()
+  })
+
+  it("checks the invite path before an explicit server parameter", () => {
+    expect(
+      pastedInvite(
+        "https://other.example.com/join/abc123/extra?server=https%3A%2F%2Fother.example.com"
+      )
+    ).toBeNull()
+  })
+
   it("keeps the link's server when text wraps around it", () => {
     expect(
       pastedInvite("Join my group: https://other.example.com/join/abc123")
