@@ -212,8 +212,14 @@ func TestActivityRoutes_ListOmitsSubjectExpense(t *testing.T) {
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/activity", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Len(t, body.Activities, 1)
-	_, present := body.Activities[0]["subject_expense"]
-	require.False(t, present)
+
+	expectedBody := sampleActivityBody()
+	expectedBody.SubjectExpense = nil
+	expectedJSON, err := json.Marshal(expectedBody)
+	require.NoError(t, err)
+	var expectedRow map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(expectedJSON, &expectedRow))
+	require.Empty(t, cmp.Diff(expectedRow, body.Activities[0]))
 }
 
 func TestActivityRoutes_UnreadCount(t *testing.T) {

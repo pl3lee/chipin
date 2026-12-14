@@ -20,7 +20,12 @@ export const activityReadsFor = (queryClient: QueryClient): ActivityReads => {
   }
   const reads = new ActivityReads({
     cancel: () =>
-      queryClient.cancelQueries({ queryKey: getGetV1ActivityQueryKey() }),
+      Promise.all([
+        queryClient.cancelQueries({ queryKey: getGetV1ActivityQueryKey() }),
+        queryClient.cancelQueries({
+          queryKey: getGetV1ActivityUnreadCountQueryKey(),
+        }),
+      ]).then(() => undefined),
     patchCount: (fn) => {
       queryClient.setQueryData<getV1ActivityUnreadCountResponse>(
         getGetV1ActivityUnreadCountQueryKey(),
