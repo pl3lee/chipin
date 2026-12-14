@@ -12,7 +12,12 @@ import {
   needsOnboarding,
 } from "@/lib/onboarding"
 import { useFinishOnboarding } from "@/session/onboarding"
-import { clearOnboardingDone, keepPendingInvite } from "@/session/store"
+import {
+  clearOnboardingDone,
+  clearPendingSetupSkip,
+  keepPendingInvite,
+  recordSetupSkipped,
+} from "@/session/store"
 import { useSession } from "@/session/use-session"
 
 /** Sends a person who has not finished the flow into it, and an invite to its second step. */
@@ -88,6 +93,11 @@ export function FirstRunGate() {
     if (me === null) {
       return
     }
+    if (session.pendingSetupSkip) {
+      recordSetupSkipped(me.id)
+      finish(me)
+      clearPendingSetupSkip()
+    }
     if (!needsOnboarding(me)) {
       clearOnboardingDone()
       return
@@ -106,7 +116,13 @@ export function FirstRunGate() {
     ) {
       finish(me)
     }
-  }, [finish, me, session.onboardingDone, session.origin])
+  }, [
+    finish,
+    me,
+    session.onboardingDone,
+    session.origin,
+    session.pendingSetupSkip,
+  ])
 
   return null
 }

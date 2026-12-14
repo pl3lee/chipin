@@ -226,7 +226,7 @@ test.describe("activity", () => {
     await page
       .getByRole("link", { name: /Nia Okafor added Omar Haddad/ })
       .click()
-    await expect(page).toHaveURL(new RegExp("/app/groups/" + group.id))
+    await expect(page).toHaveURL(new RegExp(`/app/groups/${group.id}`))
 
     await page.getByRole("link", { name: /^Activity/ }).click()
     await expect(
@@ -239,7 +239,7 @@ test.describe("activity", () => {
     await page
       .getByRole("link", { name: /Nia Okafor added Omar Haddad/ })
       .click()
-    await expect(page).toHaveURL(new RegExp("/app/groups/" + group.id))
+    await expect(page).toHaveURL(new RegExp(`/app/groups/${group.id}`))
     await page.getByRole("link", { name: /^Activity/ }).click()
     await expect(
       page.getByRole("heading", { level: 2, name: "New since your last visit" })

@@ -63,6 +63,8 @@ type PersonBalances struct {
 	Person    domainuser.User
 	Balances  []money.Money
 	Converted *ConvertedBalances
+	Groups    []GroupBalanceLine
+	Direct    []money.Money
 }
 
 type GroupPosition struct {

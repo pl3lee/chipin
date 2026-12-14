@@ -142,8 +142,7 @@ write_index() {
 02-onboarding-intro-1|mobile/src/app/onboarding/index.tsx|The introduction, page 1 of 3, "Split anything"
 03-onboarding-intro-2|mobile/src/app/onboarding/index.tsx|The introduction, page 2 of 3, "Settle up"
 04-onboarding-intro-3|mobile/src/app/onboarding/index.tsx|The introduction, page 3 of 3, "Every currency"
-05-onboarding-about|mobile/src/app/onboarding/about.tsx|The name and default currency the phone already knows
-05b-onboarding-notifications|mobile/src/app/onboarding/notifications.tsx|The first-run offer of notifications, before the system alert
+05-onboarding-about|mobile/src/app/onboarding/about.tsx|The name and default currency the phone already knows, with the notification switch
 06-onboarding-start|mobile/src/app/onboarding/start.tsx|The three first-run choices
 07-home|mobile/src/app/(tabs)/index.tsx|Home: net position, per-currency rows, settle-up
 08-groups|mobile/src/app/(tabs)/groups.tsx|The groups list

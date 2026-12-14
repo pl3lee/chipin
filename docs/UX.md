@@ -65,7 +65,9 @@ dots) and "New group"; bottom: account menu (settings, connected agents, import/
 sign out). Friends are not listed one by one in the sidebar.
 
 Mobile (< 768px): no hamburger needed for primary navigation; bottom tab bar with Home, Groups,
-Friends, Activity; a floating **+** adds an expense; account menu from the avatar in the top bar.
+Friends, Activity; a floating **+** adds an expense; account menu from the avatar in the
+top bar. The app's Home instead floats a labelled **+ Add expense** pill at the bottom right
+above the tabs, at least 44dp tall, with the list padded so it never covers the last row.
 On a tablet the app keeps the phone layout inside a 640dp column down the middle of the screen and
 the tab bar stays a cluster under it, rather than stretching a phone column across the display.
 
@@ -157,24 +159,33 @@ in front of the person, and the dots announce "1 of 3". Settings keeps a **Show 
 that plays those pages again and returns to Settings; a finished person is never sent back through
 the rest of the flow.
 
-Both clients then ask the same two questions, web at `/welcome` and mobile as a pushed stack, and
-the app adds a notification offer between them:
+Both clients then ask the same two questions, web at `/welcome` and mobile as a pushed stack:
 
-- **About you** — name and default currency, filled in already, with "You can change both later in
-  Settings." The currency starts on the phone's locale in the app and on the stored one on web.
-  **Continue** saves through `PATCH /v1/me`; **Skip** finishes the flow without saving. A name
-  that fails the server's rule is answered in place, with what was typed kept.
-- **Notifications** (mobile only) — shown after **Continue** on **About you** only when the phone
-  has never been asked for notification permission; otherwise the flow goes straight on. Title
-  "Get notified", body "Know when someone adds an expense with you, pays you, or comments. You can
-  change this in Settings at any time." A primary **Turn on notifications** shows the system
-  permission alert and then goes on to the next step, whatever the answer; **Not now** goes on
-  without asking, and the app asks again later after the first action with other people. The
-  invite path skips this step: the join screen asks after joining.
+- **About you** — one card with the name and default currency, filled in already, the body "The
+  name on your expenses, and the currency new groups start in.", a primary **Continue** and "You
+  can change these in Settings." under it. The currency starts on the phone's locale in the app
+  and on the stored one on web. **Continue** saves through `PATCH /v1/me`; **Skip** finishes the
+  flow without saving. A name that fails the server's rule is answered in place, with what was
+  typed kept. On mobile the card also carries a **Notify me when someone adds an expense** switch
+  (shown only when the phone has never been asked for notification permission, on by default;
+  web has no push, so it has no switch): **Continue** asks for the system permission only when
+  the switch is on, on every save including a standalone About you from the Home card, and with it off the
+  app asks again later after the first action with other people. The invite path hides the switch
+  and keeps its rule: the join screen asks after joining.
 - **Start with something** — three choices: **Create a group** (a household, a trip, or a couple),
   **Add a friend** (someone you split costs with), and **Look around** — then **Skip**. Each choice
   finishes the flow with `POST /v1/me/onboarding/complete` and opens that screen. **Look around**
-  returns to the page the person asked for on web, and to the app on mobile.
+  returns to the page the person asked for on web, and to Home on mobile. On mobile, finishing
+  removes setup from the back stack. **Add a friend** opens the form directly on both clients.
+
+**Skip** on the introduction pager or on **About you** finishes the flow and leaves a
+**Finish setting up** card at the top of Home on both clients: "Add your name and default
+currency." with a button that opens **About you** on its own (finishing it returns to Home and
+removes the card) and a close button that removes the card for good. Each client records "setup
+skipped" on the device for that person next to the finished record (the app's session store, web
+`localStorage` keyed by user id); no API change. The card never shows for a person who finished
+**About you**, and **Skip** on **Start with something** never leaves one, because **About you**
+is already done by then.
 
 Finishing is idempotent, and a failure never traps anyone. Both clients record on the device that
 this person finished, open the screen they chose at once, and send the completion without waiting.
@@ -218,16 +229,24 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 
 - One headline sentence with the net position in my default currency: "Overall, you owe
   **$951.27**" (or "you are owed", or "You're all settled up"). Under it, one muted line:
-  "You owe $1,166.52 · you're owed $215.25", with "≈" and a tooltip only when currencies were
-  converted.
-- One list of people with a non-zero balance, largest first. Each row: avatar, name, one
-  sentence per currency ("you owe $780.31", "owes you €127.73") and a small "via Maple Street"
-  in muted text. The row opens the friend page; a **Settle up** button appears on the row (on
+  "You owe $1,166.52 · you're owed $215.25". Below that line, when part of the total was
+  converted, a tinted strip names that part in its original currency — "Includes €40.00
+  converted at today's rate" (several currencies joined by " and ") — with an info icon; the
+  whole strip is a 44dp tap target showing the rate date and each converted amount, and its
+  accessible name is the visible sentence. There is no "≈" glyph.
+- One list of people with a non-zero balance, largest first, one row per person record — two
+  people who share a name (a signed-up Noor and a name-only placeholder Noor) stay two rows, the
+  placeholder's dashed avatar and its accessible name ("Noor Haddad, not signed up yet") saying
+  which is which. Each row: avatar, name, one sentence per currency
+  ("you owe $780.31", "owes you €127.73") and, under the amount, one muted line listing every
+  source with its amount, largest first ("Sunset apartment $639.85 · Direct $60.00"; each group
+  from the balance breakdown by group id, archived groups included, and Direct for non-group
+  expenses). The row opens the friend page; a **Settle up** button appears on the row (on
   hover on desktop, always on mobile).
 - Below the list, a muted link "Show 1 settled friend". No separate settle-up strip, no
   owe/owed columns.
-- Empty state: one sentence and two buttons (New group, Add expense) plus a text link to import
-  a Splitwise CSV.
+- Empty state: one sentence, a **New group** button (on web **Add expense** sits beside it; on
+  mobile the floating pill is that button) plus a text link to import a Splitwise CSV.
 
 ### Group `/app/groups/:id`
 
@@ -716,7 +735,11 @@ person has not chosen yet, and it contacts nothing until they tap **Continue** o
   field. The official server is never probed at launch: if it is down, the person gets the
   unavailable sentence below with a **Retry**, not an empty field that suggests they must
   self-host.
-- **Development builds** have no default and open on the empty address field.
+- **Development builds** have no default and open on the empty address field. On the own-server
+  form, Android **Back** returns to the server choice and keeps the typed address instead of
+  closing the app. **Change server** on the sign-in screen asks first when a pending invite
+  exists — "Change server?" / "The group invite you opened will be dropped." with **Cancel**
+  and **Change server** — and runs at once otherwise.
 - The field takes what people paste: `chipin.example.com` becomes `https://chipin.example.com`,
   and a URL to a page on the server keeps only the origin. The origin is the remembered server,
   it is what Settings shows, and **Change server** in Settings comes back through this screen and

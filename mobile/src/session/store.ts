@@ -1,6 +1,12 @@
 import type { Telemetry } from "@chipin/core/telemetry"
 import * as SecureStore from "expo-secure-store"
-import { type OnboardingDone, resetOpenedPushPaths } from "@/lib/onboarding"
+import {
+  type OnboardingDone,
+  resetOpenedPushPaths,
+  type SetupRecord,
+  type SetupRecords,
+  setupRecordKey,
+} from "@/lib/onboarding"
 import type { PendingPushPath } from "@/lib/push-path"
 import type { Discovery, DiscoveryMode, SignupMode } from "./api"
 import { DiscoveryError, discoverServer, fetchLocalBypassToken } from "./api"
@@ -13,6 +19,7 @@ const PROVIDERS_KEY = "chipin.authProviders"
 const PENDING_INVITE_KEY = "chipin.pendingInvite"
 const PENDING_PUSH_PATH_KEY = "chipin.pendingPushPath"
 const ONBOARDING_DONE_KEY = "chipin.onboardingDone"
+const SETUP_RECORDS_KEY = "chipin.setupRecords"
 // Written by older builds for the persisted PostHog target. Current builds
 // never read or write it; hydration deletes whatever an upgrade left behind.
 const LEGACY_ANALYTICS_KEY = "chipin.analytics"
@@ -26,9 +33,11 @@ export type SessionState = {
   notice: string | null
   onboardingDone: OnboardingDone | null
   origin: string | null
+  pendingSetupSkip: boolean
   pendingInvite: string | null
   pendingPushPath: PendingPushPath | null
   phase: SessionPhase
+  setupRecords: SetupRecords
   signIn: DiscoveryMode | null
   signup: SignupMode
   token: string | null
@@ -41,9 +50,11 @@ let state: SessionState = {
   notice: null,
   onboardingDone: null,
   origin: null,
+  pendingSetupSkip: false,
   pendingInvite: null,
   pendingPushPath: null,
   phase: "loading",
+  setupRecords: {},
   signIn: null,
   signup: "open",
   token: null,
@@ -114,7 +125,7 @@ export const clearToken = async (): Promise<void> => {
   resetOpenedPushPaths()
   clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
-  update({ telemetry: null, token: null })
+  update({ pendingSetupSkip: false, telemetry: null, token: null })
 }
 
 /** Records that this phone finished the flow for this person on this server. */
@@ -136,6 +147,64 @@ export const clearOnboardingDone = (): void => {
   }
   update({ onboardingDone: null })
   SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY).catch(() => undefined)
+}
+
+const persistSetupRecords = (records: SetupRecords): void => {
+  SecureStore.setItemAsync(SETUP_RECORDS_KEY, JSON.stringify(records)).catch(
+    () => undefined
+  )
+}
+
+const updateSetupRecord = (
+  personId: string,
+  patch: Partial<SetupRecord>
+): void => {
+  const { origin } = state
+  if (origin === null || personId === "") {
+    return
+  }
+  const key = setupRecordKey(origin, personId)
+  const current = state.setupRecords[key] ?? {
+    aboutSaved: false,
+    origin,
+    personId,
+    skipped: false,
+  }
+  const next = { ...state.setupRecords, [key]: { ...current, ...patch } }
+  update({ setupRecords: next })
+  persistSetupRecords(next)
+}
+
+/** Records that this person skipped setup on this server, unless About you was saved. */
+export const recordSetupSkipped = (personId: string): void => {
+  const { origin } = state
+  if (origin === null || personId === "") {
+    return
+  }
+  if (state.setupRecords[setupRecordKey(origin, personId)]?.aboutSaved) {
+    return
+  }
+  updateSetupRecord(personId, { skipped: true })
+}
+
+/** Records that this person saved About you: no card, whatever a later Skip does. */
+export const recordAboutSaved = (personId: string): void => {
+  updateSetupRecord(personId, { aboutSaved: true, skipped: false })
+}
+
+/** Clears only this account's card record, on this server. */
+export const clearSetupSkippedFor = (personId: string): void => {
+  updateSetupRecord(personId, { skipped: false })
+}
+
+export const markPendingSetupSkip = (): void => {
+  update({ pendingSetupSkip: true })
+}
+
+export const clearPendingSetupSkip = (): void => {
+  if (state.pendingSetupSkip) {
+    update({ pendingSetupSkip: false })
+  }
 }
 
 export const keepPendingInvite = (invite: string): void => {
@@ -214,6 +283,7 @@ export const adoptServer = async (
     message: null,
     onboardingDone: null,
     origin,
+    pendingSetupSkip: false,
     phase: token === null ? "needs-sign-in" : "ready",
     signIn: discovery.signIn,
     signup: discovery.signup,
@@ -242,6 +312,7 @@ export const clearServer = async (): Promise<void> => {
     message: null,
     onboardingDone: null,
     origin: null,
+    pendingSetupSkip: false,
     pendingInvite: null,
     pendingPushPath: null,
     phase: "ready",
@@ -273,6 +344,7 @@ export const markAccountDeleted = async (notice: string): Promise<void> => {
   update({
     message: null,
     notice,
+    pendingSetupSkip: false,
     phase: "needs-sign-in",
     telemetry: null,
     token: null,
@@ -295,6 +367,7 @@ type StoredSession = {
   mode: DiscoveryMode | null
   onboardingDone: OnboardingDone | null
   origin: string | null
+  setupRecords: SetupRecords
   pendingInvite: string | null
   pendingPushPath: PendingPushPath | null
   signup: SignupMode
@@ -349,6 +422,39 @@ const readStoredOnboardingDone = (
   return null
 }
 
+const readStoredSetupRecords = (value: string | null): SetupRecords => {
+  const records: Record<string, SetupRecord> = {}
+  if (value !== null) {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (typeof parsed === "object" && parsed !== null) {
+        for (const entry of Object.values(parsed)) {
+          if (typeof entry !== "object" || entry === null) {
+            continue
+          }
+          const record = entry as Partial<SetupRecord>
+          if (
+            typeof record.origin === "string" &&
+            record.origin !== "" &&
+            typeof record.personId === "string" &&
+            record.personId !== ""
+          ) {
+            records[setupRecordKey(record.origin, record.personId)] = {
+              aboutSaved: record.aboutSaved === true,
+              origin: record.origin,
+              personId: record.personId,
+              skipped: record.skipped === true,
+            }
+          }
+        }
+      }
+    } catch {
+      return {}
+    }
+  }
+  return records
+}
+
 const readStoredPushPath = (value: string | null): PendingPushPath | null => {
   if (value === null) {
     return null
@@ -380,6 +486,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     pendingInvite,
     storedPushPath,
     onboardingDone,
+    setupRecords,
   ] = await Promise.all([
     SecureStore.getItemAsync(ORIGIN_KEY),
     SecureStore.getItemAsync(TOKEN_KEY),
@@ -389,12 +496,14 @@ const readStoredSession = async (): Promise<StoredSession> => {
     SecureStore.getItemAsync(PENDING_INVITE_KEY),
     SecureStore.getItemAsync(PENDING_PUSH_PATH_KEY),
     SecureStore.getItemAsync(ONBOARDING_DONE_KEY),
+    SecureStore.getItemAsync(SETUP_RECORDS_KEY),
   ])
 
   return {
     authProviders: readStoredProviders(providers),
     mode: mode === "google" || mode === "local-bypass" ? mode : null,
     onboardingDone: readStoredOnboardingDone(onboardingDone),
+    setupRecords: readStoredSetupRecords(setupRecords),
     origin,
     pendingInvite,
     pendingPushPath: readStoredPushPath(storedPushPath),
@@ -465,6 +574,7 @@ const hydrate = async (): Promise<void> => {
   }
 
   if (!stored.origin) {
+    update({ setupRecords: stored.setupRecords })
     markReady()
     return
   }
@@ -476,6 +586,7 @@ const hydrate = async (): Promise<void> => {
       stored.onboardingDone?.origin === stored.origin
         ? stored.onboardingDone
         : null,
+    setupRecords: stored.setupRecords,
     origin: stored.origin,
     pendingInvite: state.pendingInvite ?? stored.pendingInvite,
     pendingPushPath: state.pendingPushPath ?? stored.pendingPushPath,

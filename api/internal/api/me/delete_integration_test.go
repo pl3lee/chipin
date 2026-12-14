@@ -59,6 +59,11 @@ func TestDeleteMeRoutes_Integration_KeepsTheOtherMembersBalance(t *testing.T) {
 		Friends: []balancesapi.FriendBalanceBody{{
 			Person:   personBody(other.UserID, "Other User", "other@example.com"),
 			Balances: []balancesapi.MoneyBody{{AmountMinor: 2500, Currency: "USD"}},
+			Groups: []balancesapi.GroupBalanceLineBody{{
+				GroupID:   group.GroupID,
+				GroupName: "Shared flat",
+				Balances:  []balancesapi.MoneyBody{{AmountMinor: 2500, Currency: "USD"}},
+			}},
 		}},
 		Groups: []balancesapi.GroupBalanceBody{{
 			GroupID:  group.GroupID,
@@ -88,6 +93,11 @@ func TestDeleteMeRoutes_Integration_KeepsTheOtherMembersBalance(t *testing.T) {
 		Friends: []balancesapi.FriendBalanceBody{{
 			Person:   deletedPersonBody(other.UserID),
 			Balances: []balancesapi.MoneyBody{{AmountMinor: 2500, Currency: "USD"}},
+			Groups: []balancesapi.GroupBalanceLineBody{{
+				GroupID:   group.GroupID,
+				GroupName: "Shared flat",
+				Balances:  []balancesapi.MoneyBody{{AmountMinor: 2500, Currency: "USD"}},
+			}},
 		}},
 		Groups: []balancesapi.GroupBalanceBody{{
 			GroupID:  group.GroupID,

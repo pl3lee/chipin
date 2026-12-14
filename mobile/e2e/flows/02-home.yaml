@@ -6,9 +6,15 @@ tags: [home]
 
 # TWD has no rate at the primary provider, so the fallback provider's rate is
 # what lets the headline show one total instead of a sentence per currency.
-- assertVisible: "Overall, you owe [$]741[.]86( *≈)?"
+- assertVisible: "Overall, you owe [$]741[.]86"
+- assertVisible: "Add expense"
 - assertVisible: "You owe [$]1,166[.]52 · you.re owed [$]424[.]66"
-- assertVisible: ".*Converted at rates of January 15, 2026.*"
+- assertVisible: "Includes CA[$]200[.]00 and €127[.]73 and ¥2,400 and (฿|THB.)600[.]00 and NT[$]480[.]00 converted at today.s rate"
+# The conversion strip opens its rates alert.
+- tapOn: "Includes CA[$]200[.]00 and €127[.]73 and ¥2,400 and (฿|THB.)600[.]00 and NT[$]480[.]00 converted at today.s rate"
+- assertVisible: "Converted to USD"
+- assertVisible: "Converted at rates of January 15, 2026[\\s\\S]*CA[$]200[.]00[\\s\\S]*NT[$]480[.]00"
+- tapOn: "OK"
 
 # Every friend with a balance, in each currency they hold and the groups it
 # came from.
@@ -35,7 +41,7 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "via .*Maple Street.*"
+      VALUE: "Maple Street, you owe [$]780[.]31 · Direct, owes you CA[$]200[.]00 · Lisbon trip, owes you €127[.]73"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -93,7 +99,7 @@ tags: [home]
       NAME: "You owe Sam Rivera [$]386[.]21"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86( *≈)?"
+    visible: "Overall, you owe [$]741[.]86"
     timeout: 20000
 
 # A row opens the person behind it.
@@ -108,7 +114,7 @@ tags: [home]
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86( *≈)?"
+    visible: "Overall, you owe [$]741[.]86"
     timeout: 20000
 
 # Settled friends stay behind a link.
@@ -125,3 +131,12 @@ tags: [home]
     file: ../subflows/down.yaml
     env:
       TARGET: "(Grandma|Grandma, .*)"
+
+# The floating pill opens the expense editor; Cancel returns to Home and the
+# pill is there again.
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "Amount in USD"
+    timeout: 20000
+- tapOn: "Cancel"
+- assertVisible: "Add expense"

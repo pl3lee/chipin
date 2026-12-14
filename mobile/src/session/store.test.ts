@@ -301,3 +301,69 @@ describe("pending push path", () => {
     })
   })
 })
+
+describe("setup records hydration", () => {
+  const recordA = {
+    aboutSaved: false,
+    origin: "https://a.example",
+    personId: "person-a",
+    skipped: true,
+  }
+  const recordB = {
+    aboutSaved: true,
+    origin: "https://b.example",
+    personId: "person-b",
+    skipped: false,
+  }
+  const seedRecords = () => {
+    secure.set(
+      "chipin.setupRecords",
+      JSON.stringify({
+        ["https://a.example\u0000person-a"]: recordA,
+        ["https://b.example\u0000person-b"]: recordB,
+      })
+    )
+  }
+
+  it("loads records even when no server is stored, and a later write keeps them all", async () => {
+    seedRecords()
+    const store = await loadStore()
+
+    await store.hydrateSession()
+
+    expect(store.getSession().setupRecords).toEqual({
+      ["https://a.example\u0000person-a"]: recordA,
+      ["https://b.example\u0000person-b"]: recordB,
+    })
+
+    await store.adoptServer("https://a.example", discovery, null)
+    store.recordSetupSkipped("person-c")
+
+    const stored: unknown = JSON.parse(
+      secure.get("chipin.setupRecords") ?? "{}"
+    )
+    expect(Object.keys(stored as Record<string, unknown>).sort()).toEqual([
+      "https://a.example\u0000person-a",
+      "https://a.example\u0000person-c",
+      "https://b.example\u0000person-b",
+    ])
+  })
+
+  it("clears a pending setup skip when the server is cleared", async () => {
+    const store = await loadStore()
+    store.markPendingSetupSkip()
+
+    await store.clearServer()
+
+    expect(store.getSession().pendingSetupSkip).toBe(false)
+  })
+
+  it("clears a pending setup skip when another server is adopted", async () => {
+    const store = await loadStore()
+    store.markPendingSetupSkip()
+
+    await store.adoptServer(origin, discovery, null)
+
+    expect(store.getSession().pendingSetupSkip).toBe(false)
+  })
+})

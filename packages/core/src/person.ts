@@ -40,6 +40,15 @@ export const isSignInMethodsUnavailable = (error: unknown): boolean => {
 export const canRemind = (person: { is_deleted: boolean }): boolean =>
   !person.is_deleted
 
+export const personAccessibleName = (person: {
+  is_placeholder: boolean
+  name: string
+}): string => {
+  const name = person.name.trim()
+  const label = name === "" ? "Someone" : name
+  return person.is_placeholder ? `${label}, not signed up yet` : label
+}
+
 export const midSentenceName = (
   person: NamedPerson | null | undefined,
   meId: string,
