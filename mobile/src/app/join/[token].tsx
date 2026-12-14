@@ -1,17 +1,18 @@
 import type { Person } from "@chipin/core/generated/model"
 import {
-  absoluteGroupInviteUrl,
+  inviteJoinedMessage,
   invitePersonId,
   NEW_INVITE_MEMBER,
 } from "@chipin/core/group-invite"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
-import { useLocalSearchParams, useRouter } from "expo-router"
-import { useEffect, useState } from "react"
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { ViewStyle } from "react-native"
-import { Pressable, View } from "react-native"
+import { BackHandler, Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Button, ButtonSkeleton } from "@/components/button"
+import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import {
@@ -22,6 +23,7 @@ import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   useGetV1Groups,
   useGetV1InvitesByToken,
@@ -33,6 +35,7 @@ import { describeError, isNotFoundError } from "@/lib/errors"
 import { inFirstRun, inviteReached } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
 import { serverHost } from "@/lib/server-url"
+import { useGroupInviteUrl } from "@/lib/use-invite-url"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { askPushPermission } from "@/notifications/push-devices"
 import { clearPendingInvite } from "@/session/store"
@@ -42,8 +45,6 @@ import { useTheme } from "@/theme/use-theme"
 
 const CLAIM_OPTION_FRAME: ViewStyle = {
   alignItems: "center",
-  borderRadius: radii.control,
-  borderWidth: 1,
   flexDirection: "row",
   gap: 10,
   minHeight: 60,
@@ -56,6 +57,7 @@ const CLAIM_SKELETON_ROWS = [0, 1] as const
 
 const ClaimOption = ({
   active,
+  badge = false,
   description,
   icon = false,
   label,
@@ -63,6 +65,7 @@ const ClaimOption = ({
   person,
 }: {
   active: boolean
+  badge?: boolean
   description: string
   icon?: boolean
   label: string
@@ -79,7 +82,6 @@ const ClaimOption = ({
       style={({ pressed }) => ({
         ...CLAIM_OPTION_FRAME,
         backgroundColor: active ? colors.accentSoft : colors.card,
-        borderColor: active ? colors.accent : colors.border,
         opacity: pressed ? 0.7 : 1,
       })}
     >
@@ -112,9 +114,25 @@ const ClaimOption = ({
         </View>
       ) : null}
       <View style={{ flex: 1 }}>
-        <AppText numberOfLines={1} variant="small">
-          {label}
-        </AppText>
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+          <AppText numberOfLines={1} variant="small">
+            {label}
+          </AppText>
+          {badge ? (
+            <View
+              style={{
+                backgroundColor: colors.accentSoft,
+                borderRadius: radii.pill,
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+              }}
+            >
+              <AppText tone="accent" variant="caption">
+                Matches your name
+              </AppText>
+            </View>
+          ) : null}
+        </View>
         <AppText numberOfLines={1} tone="muted" variant="caption">
           {description}
         </AppText>
@@ -132,6 +150,8 @@ const ClaimOptionSkeleton = () => {
         ...CLAIM_OPTION_FRAME,
         backgroundColor: colors.card,
         borderColor: colors.border,
+        borderRadius: radii.control,
+        borderWidth: 1,
       }}
     >
       <SkeletonCircle size={CLAIM_RADIO_SIZE} />
@@ -155,6 +175,8 @@ export default function JoinTokenScreen() {
     ? (params.token[0] ?? "")
     : (params.token ?? "")
 
+  const { colors } = useTheme()
+  const toast = useToast()
   const subscribed = useScreenSubscribed()
   const inviteQuery = useGetV1InvitesByToken(token, {
     query: { enabled: token.length > 0, retry: false, subscribed },
@@ -164,15 +186,11 @@ export default function JoinTokenScreen() {
   const accept = usePostV1InvitesByTokenAccept()
   const session = useSession()
 
+  const ownInviteUrl = useGroupInviteUrl(token ? `/join/${token}` : "")
   const editInvite = () => {
-    const path = `/join/${token}`
     router.replace({
       params: {
-        pasted:
-          params.pasted ??
-          (session.origin
-            ? absoluteGroupInviteUrl(path, session.origin)
-            : path),
+        pasted: params.pasted ?? ownInviteUrl,
       },
       pathname: "/join",
     })
@@ -189,12 +207,25 @@ export default function JoinTokenScreen() {
       editInvite()
       return
     }
-    if (router.canGoBack()) {
-      router.back()
-      return
-    }
+    router.dismissAll()
     router.replace("/(tabs)/groups")
   }
+
+  const leaveRef = useRef(leave)
+  leaveRef.current = leave
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          leaveRef.current()
+          return true
+        }
+      )
+      return () => subscription.remove()
+    }, [])
+  )
 
   const [selection, setSelection] = useState<{
     token: string
@@ -214,11 +245,13 @@ export default function JoinTokenScreen() {
     me?.name ?? null
   )
   const selectedPerson = claimable.find((person) => person.id === claimPersonId)
+  const preselectedId = invitePersonId(claimable, null, me?.name ?? null)
   const select = (id: string) => setSelection({ id, token })
   const firstRun = inFirstRun(me, session.onboardingDone)
   const alreadyMember = group
     ? myGroups.some((entry) => entry.id === group.id)
     : false
+  const claimLayout = claimable.length > 0 && !alreadyMember
 
   const join = async () => {
     if (claimPersonId === null || joining) {
@@ -239,10 +272,14 @@ export default function JoinTokenScreen() {
       }
 
       void queryClient.invalidateQueries()
-      router.replace({
-        params: { id: response.data.id, joined: "1" },
-        pathname: "/group/[id]",
+      toast.show({
+        check: true,
+        message: inviteJoinedMessage(
+          response.data.name,
+          selectedPerson?.name ?? null
+        ),
       })
+      router.replace(`/group/${response.data.id}`)
       if (!firstRun) {
         void askPushPermission()
       }
@@ -288,9 +325,11 @@ export default function JoinTokenScreen() {
 
       {notFound ? (
         <EmptyState
-          actionLabel="Edit invite link"
+          actionLabel={params.pasted ? "Edit invite link" : "Go to your groups"}
           body="The link may have been rotated, or the group was deleted. Ask for a fresh invite link."
-          onAction={editInvite}
+          onAction={
+            params.pasted ? editInvite : () => router.replace("/(tabs)/groups")
+          }
           title="This invite link is not valid."
         />
       ) : null}
@@ -304,28 +343,67 @@ export default function JoinTokenScreen() {
             )}
             onRetry={() => void inviteQuery.refetch()}
           />
-          <Button
-            label="Edit invite link"
-            onPress={editInvite}
-            variant="secondary"
-          />
+          {params.pasted ? (
+            <Button
+              label="Edit invite link"
+              onPress={editInvite}
+              variant="secondary"
+            />
+          ) : null}
         </>
       ) : null}
 
       {!isLoading && group ? (
         <>
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
-            <GroupKindIcon kind={group.kind} size="lg" />
-            <View style={{ flex: 1 }}>
-              <AppText numberOfLines={2} variant="title">
-                Join {group.name}
-              </AppText>
-              <AppText tone="muted" variant="small">
-                {pluralize(group.member_count, "person", "people")}
-                {session.origin ? ` · ${serverHost(session.origin)}` : ""}
-              </AppText>
+          {claimLayout ? (
+            <>
+              <View style={{ gap: 6 }}>
+                <AppText variant="title">Which one is you?</AppText>
+                <AppText tone="muted" variant="small">
+                  These people are in {group.name}. Pick yourself to keep their
+                  expenses.
+                </AppText>
+              </View>
+              <View
+                style={{
+                  alignItems: "center",
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  borderRadius: radii.card,
+                  borderWidth: 1,
+                  flexDirection: "row",
+                  gap: 12,
+                  padding: 12,
+                }}
+              >
+                <GroupKindIcon kind={group.kind} size="lg" />
+                <View style={{ flex: 1 }}>
+                  <AppText numberOfLines={1} variant="heading">
+                    {group.name}
+                  </AppText>
+                  <AppText tone="muted" variant="small">
+                    {pluralize(group.member_count, "person", "people")}
+                    {session.origin ? ` · ${serverHost(session.origin)}` : ""}
+                  </AppText>
+                </View>
+              </View>
+            </>
+          ) : (
+            <View
+              style={{ alignItems: "center", flexDirection: "row", gap: 12 }}
+            >
+              <GroupKindIcon kind={group.kind} size="lg" />
+              <View style={{ flex: 1 }}>
+                <AppText numberOfLines={2} variant="title">
+                  Join {group.name}
+                </AppText>
+                <AppText tone="muted" variant="small">
+                  {pluralize(group.member_count, "person", "people")}
+                  {session.origin ? ` · ${serverHost(session.origin)}` : ""}
+                </AppText>
+              </View>
             </View>
-          </View>
+          )}
 
           {alreadyMember ? (
             <View style={{ gap: 8 }}>
@@ -342,29 +420,58 @@ export default function JoinTokenScreen() {
             </View>
           ) : (
             <View style={{ gap: 12 }}>
-              {claimable.length > 0 ? (
-                <View style={{ gap: 8 }}>
-                  <AppText variant="body">Are you one of these people?</AppText>
-                  <AppText tone="muted" variant="small">
-                    Claiming keeps their expenses and balances.
-                  </AppText>
-                  {claimable.map((person) => (
+              {claimLayout ? (
+                <View style={{ gap: 12 }}>
+                  <View
+                    style={{
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      borderRadius: radii.card,
+                      borderWidth: 1,
+                      overflow: "hidden",
+                    }}
+                  >
+                    {claimable.map((person) => (
+                      <View key={person.id}>
+                        <ClaimOption
+                          active={claimPersonId === person.id}
+                          badge={preselectedId === person.id}
+                          description={
+                            person.email ?? "Placeholder in this group"
+                          }
+                          label={person.name}
+                          onPress={() => select(person.id)}
+                          person={person}
+                        />
+                        <Divider />
+                      </View>
+                    ))}
                     <ClaimOption
-                      active={claimPersonId === person.id}
-                      description={person.email ?? "Placeholder in this group"}
-                      key={person.id}
-                      label={`I am ${person.name}`}
-                      onPress={() => select(person.id)}
-                      person={person}
+                      active={claimPersonId === NEW_INVITE_MEMBER}
+                      description={`Join as a new person: ${signedInAs}`}
+                      icon
+                      label="I'm not on this list"
+                      onPress={() => select(NEW_INVITE_MEMBER)}
                     />
-                  ))}
-                  <ClaimOption
-                    active={claimPersonId === NEW_INVITE_MEMBER}
-                    description={`Join as ${signedInAs}`}
-                    icon
-                    label="No, I'm new"
-                    onPress={() => select(NEW_INVITE_MEMBER)}
-                  />
+                  </View>
+                  {selectedPerson ? (
+                    <View
+                      style={{
+                        backgroundColor: colors.accentSoft,
+                        borderRadius: radii.control,
+                        gap: 4,
+                        padding: 12,
+                      }}
+                    >
+                      <AppText variant="small">
+                        Claiming keeps their expenses
+                      </AppText>
+                      <AppText tone="muted" variant="small">
+                        You will see every expense {selectedPerson.name} added,
+                        and their balances move to you.
+                      </AppText>
+                    </View>
+                  ) : null}
                 </View>
               ) : (
                 <AppText tone="muted" variant="small">

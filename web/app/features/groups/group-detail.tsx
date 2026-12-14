@@ -1,4 +1,3 @@
-import { absoluteGroupInviteUrl } from "@chipin/core/group-invite"
 import { Search, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -23,12 +22,14 @@ import {
 } from "./group-page"
 import { GroupPosition } from "./group-position"
 import { useGroupArchive } from "./use-group-archive"
+import { useGroupInviteUrl } from "./use-invite-url"
 
 export function GroupDetail() {
   const { balances, group, groupId, isLoading, me } = useGroupPage()
   const expenseEditor = useExpenseEditor()
   const settleUp = useSettleUp()
   const { isPending: isArchiving, setArchived } = useGroupArchive(groupId)
+  const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 250)
 
@@ -47,9 +48,7 @@ export function GroupDetail() {
     }
 
     try {
-      await copyToClipboard(
-        absoluteGroupInviteUrl(group.invite_url, window.location.origin)
-      )
+      await copyToClipboard(inviteUrl)
       toast.success("Invite link copied.")
     } catch {
       toast.error("Could not copy the link. Open Settings to copy it.")

@@ -1,5 +1,4 @@
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
-import { absoluteGroupInviteUrl } from "@chipin/core/group-invite"
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -49,9 +48,9 @@ import { describeError, isNotFoundError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
 import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
+import { useGroupInviteUrl } from "@/lib/use-invite-url"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { useSession } from "@/session/use-session"
 import { useTheme } from "@/theme/use-theme"
 
 const EXPENSE_SKELETON_ROWS = [0, 1] as const
@@ -60,9 +59,8 @@ export default function GroupDetailScreen() {
   const router = useRouter()
   const { colors } = useTheme()
   const queryClient = useQueryClient()
-  const params = useLocalSearchParams<{ id: string; joined?: string }>()
+  const params = useLocalSearchParams<{ id: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
-  const { origin } = useSession()
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
@@ -108,6 +106,7 @@ export default function GroupDetailScreen() {
     (page) => page.expenses ?? []
   )
   const members = group?.members ?? []
+  const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [message, setMessage] = useState<{
@@ -129,15 +128,13 @@ export default function GroupDetailScreen() {
   ])
 
   const copyInvite = async () => {
-    if (!group || !origin) {
+    if (!group || !inviteUrl) {
       return
     }
 
     setMessage(null)
     try {
-      await Clipboard.setStringAsync(
-        absoluteGroupInviteUrl(group.invite_url, origin)
-      )
+      await Clipboard.setStringAsync(inviteUrl)
       setMessage({ text: "Invite link copied.", tone: "success" })
     } catch {
       setMessage({
@@ -148,14 +145,14 @@ export default function GroupDetailScreen() {
   }
 
   const shareInvite = async () => {
-    if (!group || !origin) {
+    if (!group || !inviteUrl) {
       return
     }
 
     setMessage(null)
     try {
       await Share.share({
-        message: absoluteGroupInviteUrl(group.invite_url, origin),
+        message: inviteUrl,
       })
     } catch (shareError) {
       setMessage({ text: describeError(shareError), tone: "error" })
@@ -392,11 +389,6 @@ export default function GroupDetailScreen() {
 
                 {message ? (
                   <Notice message={message.text} tone={message.tone} />
-                ) : params.joined === "1" ? (
-                  <Notice
-                    message={`You joined ${group.name}.`}
-                    tone="success"
-                  />
                 ) : null}
 
                 {showTotals ? (

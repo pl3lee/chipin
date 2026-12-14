@@ -83,16 +83,27 @@ export const inviteLinkTarget = (path: string): InviteLinkTarget => {
 export const inviteServerHref = (target: InviteServerTarget): string =>
   `/invite-server?origin=${encodeURIComponent(target.origin)}&token=${encodeURIComponent(target.token)}`
 
+const SCHEME_LINK = /(?:https?:\/\/|chipin:\/\/)[^\s]+/i
+const PATH_LINK = /\S*\/join\/[A-Za-z0-9_-]+\/?(?:\?[^\s]*)?/
+
+const extractedLink = (value: string): string => {
+  const trimmed = value.trim()
+  const candidate =
+    SCHEME_LINK.exec(trimmed)?.[0] ?? PATH_LINK.exec(trimmed)?.[0] ?? trimmed
+  return candidate.replace(/[.,;:!?\])}]+$/, "")
+}
+
 export const pastedInvite = (
   value: string
 ): { origin: string | null; token: string } | null => {
-  const input = value.trim()
+  let input = extractedLink(value)
   const { base, params } = splitLink(input)
   if (params.has("server")) {
     const target = inviteLinkTarget(input)
-    return target.kind === "server"
-      ? { origin: target.origin, token: target.token }
-      : null
+    if (target.kind === "server") {
+      return { origin: target.origin, token: target.token }
+    }
+    input = target.path
   }
   if (base.startsWith("/") || base.startsWith("chipin://")) {
     const localPath = base.replace(/^chipin:\/\//, "/")

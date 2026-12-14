@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  absoluteGroupInviteUrl,
+  absoluteInviteUrl,
+  inviteJoinedMessage,
   invitePersonId,
   NEW_INVITE_MEMBER,
 } from "./group-invite"
@@ -33,19 +34,42 @@ describe("invitePersonId", () => {
   })
 })
 
-describe("absoluteGroupInviteUrl", () => {
+describe("absoluteInviteUrl", () => {
   it("uses the current origin as a fallback for a relative invite path", () => {
-    expect(
-      absoluteGroupInviteUrl("/join/token", "https://chipin.example")
-    ).toBe("https://chipin.example/join/token")
+    expect(absoluteInviteUrl("/join/token", "https://chipin.example")).toBe(
+      "https://chipin.example/join/token"
+    )
   })
 
   it("keeps the server's configured public invite host", () => {
     expect(
-      absoluteGroupInviteUrl(
+      absoluteInviteUrl(
         "https://public.example/join/token",
         "https://private.example"
       )
     ).toBe("https://public.example/join/token")
+  })
+
+  it("keeps the path when there is no origin to resolve it against", () => {
+    expect(absoluteInviteUrl("/join/token", null)).toBe("/join/token")
+    expect(absoluteInviteUrl("/join/token", "")).toBe("/join/token")
+    expect(absoluteInviteUrl("", "https://chipin.example")).toBe("")
+  })
+})
+
+describe("inviteJoinedMessage", () => {
+  it("names the claimed placeholder", () => {
+    expect(inviteJoinedMessage("Sunday suppers", "Sam Rivera")).toBe(
+      "You are Sam Rivera in Sunday suppers."
+    )
+  })
+
+  it("names only the group for a new person", () => {
+    expect(inviteJoinedMessage("Sunday suppers", null)).toBe(
+      "You joined Sunday suppers."
+    )
+    expect(inviteJoinedMessage("Sunday suppers")).toBe(
+      "You joined Sunday suppers."
+    )
   })
 })

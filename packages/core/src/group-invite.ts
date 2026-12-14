@@ -23,5 +23,29 @@ export const invitePersonId = (
   return matches.length === 1 ? (matches[0]?.id ?? null) : null
 }
 
-export const absoluteGroupInviteUrl = (url: string, origin: string): string =>
-  url.startsWith("/join/") ? new URL(url, origin).href : url
+export const absoluteInviteUrl = (
+  inviteUrl: string,
+  origin: string | null
+): string => {
+  if (
+    inviteUrl === "" ||
+    origin === null ||
+    origin === "" ||
+    !inviteUrl.startsWith("/")
+  ) {
+    return inviteUrl
+  }
+  try {
+    return new URL(inviteUrl, origin).href
+  } catch {
+    return inviteUrl
+  }
+}
+
+export const inviteJoinedMessage = (
+  groupName: string,
+  claimedName?: string | null
+): string =>
+  claimedName
+    ? `You are ${claimedName} in ${groupName}.`
+    : `You joined ${groupName}.`

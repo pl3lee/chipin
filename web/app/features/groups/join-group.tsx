@@ -1,7 +1,11 @@
 import type { Person } from "@chipin/core/generated/model"
-import { invitePersonId, NEW_INVITE_MEMBER } from "@chipin/core/group-invite"
+import {
+  inviteJoinedMessage,
+  invitePersonId,
+  NEW_INVITE_MEMBER,
+} from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
-import { HandCoins, TriangleAlert, UserPlus } from "lucide-react"
+import { HandCoins, Info, TriangleAlert, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
@@ -52,12 +56,14 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
     signedInName
   )
   const selectedPerson = claimable.find((person) => person.id === claimPersonId)
+  const preselectedId = invitePersonId(claimable, null, signedInName)
   const select = (id: string) => setSelection({ id, token })
   const myGroups =
     groupsQuery.data?.status === 200 ? (groupsQuery.data.data.groups ?? []) : []
   const alreadyMember = group
     ? myGroups.some((entry) => entry.id === group.id)
     : false
+  const claimLayout = claimable.length > 0 && !alreadyMember
 
   const join = async () => {
     if (claimPersonId === null || accept.isPending) {
@@ -77,7 +83,9 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
       }
 
       await queryClient.invalidateQueries()
-      toast.success(`You joined ${response.data.name}.`)
+      toast.success(
+        inviteJoinedMessage(response.data.name, selectedPerson?.name ?? null)
+      )
       navigate(`/app/groups/${response.data.id}`)
     } catch (joinError) {
       setError(errorMessage(joinError, "Could not join this group."))
@@ -136,10 +144,8 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
   const claimablePerson = (person: Person) => (
     <label
       className={cn(
-        "flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors",
-        claimPersonId === person.id
-          ? "border-primary bg-primary/5"
-          : "border-border hover:bg-muted/50"
+        "flex cursor-pointer items-center gap-3 border-border border-b p-3 transition-colors",
+        claimPersonId === person.id ? "bg-primary/5" : "hover:bg-muted/50"
       )}
       key={person.id}
     >
@@ -153,8 +159,13 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
       />
       <PersonAvatar id={person.id} isPlaceholder name={person.name} size="sm" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-sm">
-          {person.name}
+        <span className="flex items-center gap-2">
+          <span className="truncate font-medium text-sm">{person.name}</span>
+          {preselectedId === person.id ? (
+            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 font-medium text-[11px] text-primary">
+              Matches your name
+            </span>
+          ) : null}
         </span>
         <span className="block truncate text-muted-foreground text-xs">
           {person.email ?? "Placeholder in this group"}
@@ -175,17 +186,40 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
           </span>
         </Link>
 
-        <div className="flex items-center gap-3">
-          <GroupKindIcon kind={group.kind} size="lg" />
-          <div className="min-w-0">
-            <h1 className="truncate font-heading font-semibold text-3xl tracking-tight">
-              Join {group.name}
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              {pluralize(group.member_count, "member")}
-            </p>
+        {claimLayout ? (
+          <>
+            <div>
+              <h1 className="font-heading font-semibold text-3xl tracking-tight">
+                Which one is you?
+              </h1>
+              <p className="mt-2 text-muted-foreground text-sm">
+                These people are in {group.name}. Pick yourself to keep their
+                expenses.
+              </p>
+            </div>
+            <div className="mt-5 flex items-center gap-3 rounded-[10px] border border-border bg-card p-3">
+              <GroupKindIcon kind={group.kind} size="lg" />
+              <div className="min-w-0">
+                <p className="truncate font-medium text-sm">{group.name}</p>
+                <p className="text-muted-foreground text-sm">
+                  {pluralize(group.member_count, "person", "people")}
+                </p>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="flex items-center gap-3">
+            <GroupKindIcon kind={group.kind} size="lg" />
+            <div className="min-w-0">
+              <h1 className="truncate font-heading font-semibold text-3xl tracking-tight">
+                Join {group.name}
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                {pluralize(group.member_count, "person", "people")}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         <OpenInAppCard className="mt-5" token={token} />
 
@@ -199,47 +233,64 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
                   You do not need to accept this invite again.
                 </AlertDescription>
               </Alert>
-            ) : claimable.length > 0 ? (
-              <fieldset>
-                <legend className="font-medium text-sm">
-                  Are you one of these people?
-                </legend>
-                <p className="mt-1 mb-3 text-muted-foreground text-xs">
-                  Claiming keeps their expenses and balances.
-                </p>
-                <div className="grid gap-2">
-                  {claimable.map(claimablePerson)}
-                  <label
-                    className={cn(
-                      "flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors",
-                      claimPersonId === NEW_INVITE_MEMBER
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted/50"
-                    )}
-                  >
-                    <input
-                      checked={claimPersonId === NEW_INVITE_MEMBER}
-                      className="size-4 accent-[var(--primary)]"
-                      name="claim-person"
-                      onChange={() => select(NEW_INVITE_MEMBER)}
-                      type="radio"
-                      value={NEW_INVITE_MEMBER}
-                    />
-                    <span className="flex size-6 items-center justify-center rounded-full border border-border border-dashed text-muted-foreground">
-                      <UserPlus className="size-3.5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium text-sm">
-                        No, I&apos;m new
+            ) : claimLayout ? (
+              <>
+                <fieldset>
+                  <legend className="sr-only">
+                    Are you one of these people?
+                  </legend>
+                  <div className="overflow-hidden rounded-[10px] border border-border">
+                    {claimable.map(claimablePerson)}
+                    <label
+                      className={cn(
+                        "flex cursor-pointer items-center gap-3 p-3 transition-colors",
+                        claimPersonId === NEW_INVITE_MEMBER
+                          ? "bg-primary/5"
+                          : "hover:bg-muted/50"
+                      )}
+                    >
+                      <input
+                        checked={claimPersonId === NEW_INVITE_MEMBER}
+                        className="size-4 accent-[var(--primary)]"
+                        name="claim-person"
+                        onChange={() => select(NEW_INVITE_MEMBER)}
+                        type="radio"
+                        value={NEW_INVITE_MEMBER}
+                      />
+                      <span className="flex size-6 items-center justify-center rounded-full border border-border border-dashed text-muted-foreground">
+                        <UserPlus className="size-3.5" />
                       </span>
-                      <span className="block text-muted-foreground text-xs">
-                        Join as {signedInAs ?? "yourself"}
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium text-sm">
+                          I&apos;m not on this list
+                        </span>
+                        <span className="block text-muted-foreground text-xs">
+                          Join as a new person: {signedInAs ?? "yourself"}
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                </div>
-              </fieldset>
-            ) : null}
+                    </label>
+                  </div>
+                </fieldset>
+                {selectedPerson ? (
+                  <div className="flex gap-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
+                    <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <div>
+                      <p className="font-medium text-sm">
+                        Claiming keeps their expenses
+                      </p>
+                      <p className="mt-1 text-muted-foreground text-sm">
+                        You will see every expense {selectedPerson.name} added,
+                        and their balances move to you.
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                You will join as {signedInAs ?? "yourself"}.
+              </p>
+            )}
 
             {error ? (
               <Alert variant="destructive">

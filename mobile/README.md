@@ -107,6 +107,11 @@ deliberate exceptions:
   consent page has no mobile counterpart; the app approves the device code a
   client without a browser shows, and lists the connections it can end.
   `chipin://device?user_code=…` opens that approval with the code already in it.
+- **Editing a failed invite link** — mobile only. When a pasted link fails to
+  load, the app offers **Edit invite link** so the text can be fixed before
+  trying again; web has no paste form (links open directly), so its failed
+  invite keeps **Go to your groups**. A tapped (not pasted) dead link in the
+  app also keeps **Go to your groups**.
 - **Open in the ChipIn app** — web only. A phone browser showing an invite hands it to the app
   with `chipin://join/<token>?server=<origin>`; the app has no other app to hand off to. The app
   side is the "Invite from another server" confirmation in `docs/UX.md`.

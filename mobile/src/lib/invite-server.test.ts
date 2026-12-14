@@ -184,14 +184,31 @@ describe("pastedInvite", () => {
     "abc123",
     "/join/abc123",
     "chipin://join/abc123",
+    "chipin://join/abc123?server=not%20a%20server",
   ])("keeps the current server for %s", (value) => {
     expect(pastedInvite(value)).toEqual({ origin: null, token: "abc123" })
+  })
+
+  it("keeps the link's server when text wraps around it", () => {
+    expect(
+      pastedInvite("Join my group: https://other.example.com/join/abc123")
+    ).toEqual(otherServer)
+    expect(
+      pastedInvite("Join my group: https://other.example.com/join/abc123.")
+    ).toEqual(otherServer)
+  })
+
+  it("ignores a value that cannot be a server, like a tapped link", () => {
+    expect(
+      pastedInvite(
+        "https://other.example.com/join/abc123?server=not%20a%20server"
+      )
+    ).toEqual(otherServer)
   })
 
   it.each([
     "https://other.example.com/settings?next=/join/abc123",
     "https://other.example.com/join/abc123/extra",
-    "chipin://join/abc123?server=not%20a%20server",
     "ftp://other.example.com/join/abc123",
   ])("rejects %s", (value) => {
     expect(pastedInvite(value)).toBeNull()

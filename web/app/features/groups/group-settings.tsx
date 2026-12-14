@@ -7,7 +7,6 @@ import {
   weightsDiffer,
 } from "@chipin/core/default-split"
 import type { GroupBody } from "@chipin/core/generated/model"
-import { absoluteGroupInviteUrl } from "@chipin/core/group-invite"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -18,7 +17,7 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -61,6 +60,7 @@ import { GROUP_KINDS, type GroupKind } from "./group-kind"
 import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
 import { useGroupArchive } from "./use-group-archive"
+import { useGroupInviteUrl } from "./use-invite-url"
 
 export type GroupSettingsProps = {
   group: GroupBody
@@ -463,21 +463,11 @@ function InviteCard({ group }: { group: GroupBody }) {
   const rotate = usePostV1GroupsByGroupIdInviteRotate()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-  const [origin, setOrigin] = useState<string | null>(null)
-
-  useEffect(() => {
-    setOrigin(window.location.origin)
-  }, [])
-
-  const inviteUrl = origin
-    ? absoluteGroupInviteUrl(group.invite_url, origin)
-    : group.invite_url
+  const inviteUrl = useGroupInviteUrl(group.invite_url)
 
   const copy = async () => {
     try {
-      await copyToClipboard(
-        absoluteGroupInviteUrl(group.invite_url, window.location.origin)
-      )
+      await copyToClipboard(inviteUrl)
       toast.success("Invite link copied.")
     } catch {
       toast.error("Could not copy the link. Select it and copy manually.")
