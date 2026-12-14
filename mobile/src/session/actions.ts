@@ -32,6 +32,7 @@ import {
   getSession,
   keepPendingInvite,
   markNeedsSignIn,
+  type PendingInvite,
 } from "./store"
 
 const singleParam = (value: string | string[] | undefined): string | null => {
@@ -47,7 +48,11 @@ const singleParam = (value: string | string[] | undefined): string | null => {
 export type SessionActions = {
   changeServer: () => Promise<void>
   connect: (input: string) => Promise<void>
-  connectForInvite: (origin: string, token: string) => Promise<void>
+  connectForInvite: (
+    origin: string,
+    token: string,
+    pasted: string | null
+  ) => Promise<void>
   continueLocal: () => Promise<void>
   retry: () => Promise<void>
   signInWithApple: () => Promise<void>
@@ -98,7 +103,7 @@ export const createSessionActions = (): SessionActions => {
 
   const adoptTarget = async (
     { check, discovery, origin }: PreparedTarget,
-    invite: string | null
+    invite: PendingInvite | null
   ) => {
     if (invite !== null) {
       keepPendingInvite(invite)
@@ -121,17 +126,22 @@ export const createSessionActions = (): SessionActions => {
       allowRemoteHttp: !isReleaseBuild,
     })
     const target = await prepareTarget(origin)
-    await adoptTarget(target, inviteTokenFromUrl(input))
+    const token = inviteTokenFromUrl(input)
+    await adoptTarget(target, token ? { pasted: null, token } : null)
   }
 
-  const connectForInvite = async (origin: string, token: string) => {
+  const connectForInvite = async (
+    origin: string,
+    token: string,
+    pasted: string | null
+  ) => {
     const target = await prepareTarget(
       parseServerAddress(origin, { allowRemoteHttp: !isReleaseBuild }).origin
     )
     if (getSession().origin !== null) {
       await changeServer()
     }
-    await adoptTarget(target, token)
+    await adoptTarget(target, { pasted, token })
   }
 
   const continueLocal = async () => {
@@ -166,7 +176,7 @@ export const createSessionActions = (): SessionActions => {
 
     const startUrl = browserSignInStartUrl(origin, provider, {
       codeChallenge: challenge,
-      invite: pendingInvite,
+      invite: pendingInvite?.token ?? null,
       redirectUri,
       state: expectedState,
     })
@@ -237,7 +247,7 @@ export const createSessionActions = (): SessionActions => {
     const request = appleSignInRequest(
       credential,
       nonce.raw,
-      pendingInvite ?? undefined
+      pendingInvite?.token ?? undefined
     )
     if (!request) {
       throw new Error(

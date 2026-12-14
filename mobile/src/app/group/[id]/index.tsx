@@ -48,6 +48,7 @@ import { describeError, isNotFoundError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
 import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
+import { useGroupInviteUrl } from "@/lib/use-invite-url"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
@@ -105,6 +106,7 @@ export default function GroupDetailScreen() {
     (page) => page.expenses ?? []
   )
   const members = group?.members ?? []
+  const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [message, setMessage] = useState<{
@@ -126,13 +128,13 @@ export default function GroupDetailScreen() {
   ])
 
   const copyInvite = async () => {
-    if (!group) {
+    if (!group || !inviteUrl) {
       return
     }
 
     setMessage(null)
     try {
-      await Clipboard.setStringAsync(group.invite_url)
+      await Clipboard.setStringAsync(inviteUrl)
       setMessage({ text: "Invite link copied.", tone: "success" })
     } catch {
       setMessage({
@@ -143,13 +145,15 @@ export default function GroupDetailScreen() {
   }
 
   const shareInvite = async () => {
-    if (!group) {
+    if (!group || !inviteUrl) {
       return
     }
 
     setMessage(null)
     try {
-      await Share.share({ message: group.invite_url })
+      await Share.share({
+        message: inviteUrl,
+      })
     } catch (shareError) {
       setMessage({ text: describeError(shareError), tone: "error" })
     }

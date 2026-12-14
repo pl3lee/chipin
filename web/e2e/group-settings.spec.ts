@@ -113,6 +113,7 @@ test.describe("group settings", () => {
     })
     await openSettings(page, "Maple Street")
     const invite = page.getByRole("textbox", { name: "Invite link" })
+    await expect(invite).toHaveValue(/^https?:\/\/.+\/join\//)
     const before = await invite.inputValue()
 
     await page.getByRole("button", { name: "Copy", exact: true }).click()

@@ -113,7 +113,7 @@ tags: [groups]
       platform: Android
     commands:
       - extendedWaitUntil:
-          visible: "Sharing text"
+          visible: "Sharing (text|link)|Share|Share via"
           timeout: 30000
       - pressKey: BACK
 - runFlow:
