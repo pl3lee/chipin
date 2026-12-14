@@ -28,13 +28,12 @@ func (r *ExpenseRepositoryImpl) ImportExpenses(ctx context.Context, inputs []dom
 			return err
 		}
 		peopleRepo := peoplerepo.NewPeopleRepository(queries, r.transactor)
-		groupsRepo := grouprepo.NewGroupRepository(queries, r.transactor, r.activities)
 		for _, placeholder := range people.Placeholders {
 			person, err := peopleRepo.CreatePerson(ctx, placeholder)
 			if err != nil {
 				return err
 			}
-			if _, err := groupsRepo.AddMemberTx(ctx, queries, domaingroup.MemberAdd{
+			if _, err := grouprepo.AddMemberTx(ctx, queries, r.activities, domaingroup.MemberAdd{
 				GroupID:     record.GroupID,
 				Person:      person,
 				ActorUserID: record.ActorUserID,

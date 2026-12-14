@@ -320,6 +320,12 @@ func (r *GroupRepositoryImpl) AddMember(ctx context.Context, input domaingroup.M
 
 // AddMemberTx adds a member, friendships and activity in the caller's transaction.
 func (r *GroupRepositoryImpl) AddMemberTx(ctx context.Context, queries *sqlc.Queries, input domaingroup.MemberAdd) (domaingroup.Group, error) {
+	return AddMemberTx(ctx, queries, r.activityRecorder, input)
+}
+
+// AddMemberTx adds a member in a caller-owned transaction without constructing
+// another repository inside that transaction.
+func AddMemberTx(ctx context.Context, queries *sqlc.Queries, activityRecorder ActivityRecorder, input domaingroup.MemberAdd) (domaingroup.Group, error) {
 	if err := lockGroupTx(ctx, queries, input.GroupID); err != nil {
 		return domaingroup.Group{}, err
 	}
@@ -349,7 +355,7 @@ func (r *GroupRepositoryImpl) AddMemberTx(ctx context.Context, queries *sqlc.Que
 		SubjectPersonID: &input.Person.ID,
 	}
 	payload.ChangedFields = changedFields
-	if err := r.record(ctx, queries, current, input.ActorUserID, input.ViaAgent, domainactivity.KindMemberAdded, payload, input.JoinedAt); err != nil {
+	if err := recordGroupActivity(ctx, queries, activityRecorder, current, input.ActorUserID, input.ViaAgent, domainactivity.KindMemberAdded, payload, input.JoinedAt); err != nil {
 		return domaingroup.Group{}, err
 	}
 
@@ -721,6 +727,10 @@ func (r *GroupRepositoryImpl) ListClaimablePlaceholders(ctx context.Context, gro
 }
 
 func (r *GroupRepositoryImpl) record(ctx context.Context, queries *sqlc.Queries, group domaingroup.Group, actorID uuid.UUID, viaAgent bool, kind domainactivity.Kind, payload domainactivity.Payload, createdAt time.Time) error {
+	return recordGroupActivity(ctx, queries, r.activityRecorder, group, actorID, viaAgent, kind, payload, createdAt)
+}
+
+func recordGroupActivity(ctx context.Context, queries *sqlc.Queries, activityRecorder ActivityRecorder, group domaingroup.Group, actorID uuid.UUID, viaAgent bool, kind domainactivity.Kind, payload domainactivity.Payload, createdAt time.Time) error {
 	recipientRows, err := queries.ListGroupMemberIDs(ctx, pgtypeUUID(group.ID))
 	if err != nil {
 		return err
@@ -735,7 +745,7 @@ func (r *GroupRepositoryImpl) record(ctx context.Context, queries *sqlc.Queries,
 		return fmt.Errorf("new activity id: %w", err)
 	}
 
-	if _, err := r.activityRecorder.RecordTx(ctx, queries, domainactivity.NewActivity{
+	if _, err := activityRecorder.RecordTx(ctx, queries, domainactivity.NewActivity{
 		ID:          activityID,
 		ActorUserID: actorID,
 		ViaAgent:    viaAgent,
