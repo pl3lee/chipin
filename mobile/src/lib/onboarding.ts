@@ -140,6 +140,11 @@ export const firstRunAction = (input: {
 
 const openedPushPaths = new Set<number>()
 
+/** Forgets which kept push paths this session already opened, at session end. */
+export const resetOpenedPushPaths = (): void => {
+  openedPushPaths.clear()
+}
+
 const sentThisLaunch = new Set<string>()
 
 const completionKey = (done: OnboardingDone): string =>

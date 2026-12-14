@@ -23,6 +23,7 @@ import {
   noteCompletionSent,
   ONBOARDING_INTRO_PAGES,
   onboardingDoneFor,
+  resetOpenedPushPaths,
   sendCompletion,
   shouldShowFlow,
 } from "./onboarding"
@@ -358,6 +359,32 @@ describe("firstRunAction", () => {
         pushPath: { path: stored.path, storedAt: 3333 },
       })
     ).toEqual({ kind: "push", path: stored.path })
+  })
+
+  it("opens a stored push path again after the opened set is reset at session end", () => {
+    const finished = person({ needs_onboarding: false })
+    const stored = {
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      storedAt: 7777,
+    }
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "push",
+      path: stored.path,
+    })
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "none",
+    })
+    resetOpenedPushPaths()
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "push",
+      path: stored.path,
+    })
   })
 
   it("puts a pending invite and the first run ahead of a push path", () => {

@@ -1,6 +1,6 @@
 import type { Telemetry } from "@chipin/core/telemetry"
 import * as SecureStore from "expo-secure-store"
-import type { OnboardingDone } from "@/lib/onboarding"
+import { type OnboardingDone, resetOpenedPushPaths } from "@/lib/onboarding"
 import type { PendingPushPath } from "@/lib/push-path"
 import type { Discovery, DiscoveryMode, SignupMode } from "./api"
 import { DiscoveryError, discoverServer, fetchLocalBypassToken } from "./api"
@@ -111,6 +111,7 @@ export const persistSessionToken = async (token: string): Promise<void> => {
 
 export const clearToken = async (): Promise<void> => {
   sessionGeneration += 1
+  resetOpenedPushPaths()
   clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
   update({ telemetry: null, token: null })
@@ -221,6 +222,7 @@ export const adoptServer = async (
 }
 
 export const clearServer = async (): Promise<void> => {
+  resetOpenedPushPaths()
   serverEpoch += 1
   sessionGeneration += 1
   await Promise.all([

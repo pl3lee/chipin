@@ -94,6 +94,42 @@ describe("endSession", () => {
   })
 })
 
+describe("kept push paths", () => {
+  it("lets the gate open a kept path again after the session ends expired", async () => {
+    const { lifecycle, store } = await load()
+    const onboarding = await import("@/lib/onboarding")
+    await store.adoptServer(origin, discovery, "session-token")
+    const stored = {
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      storedAt: 424242,
+    }
+    const input = {
+      decided: false,
+      done: null,
+      invite: null,
+      joinToken: null,
+      me: { id: "person-a", needs_onboarding: false },
+      origin,
+      pathname: "/(tabs)",
+      pushPath: stored,
+      signedIn: true,
+    }
+    expect(onboarding.firstRunAction(input)).toEqual({
+      kind: "push",
+      path: stored.path,
+    })
+    expect(onboarding.firstRunAction(input)).toEqual({ kind: "none" })
+
+    push.forget.mockResolvedValue(undefined)
+    await lifecycle.endSession("expired")
+
+    expect(onboarding.firstRunAction(input)).toEqual({
+      kind: "push",
+      path: stored.path,
+    })
+  })
+})
+
 describe("telemetry teardown", () => {
   it("stops telemetry exactly once per session end", async () => {
     const { client, lifecycle, store } = await load()
