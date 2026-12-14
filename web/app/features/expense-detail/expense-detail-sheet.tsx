@@ -5,7 +5,7 @@ import { expenseEffect } from "@chipin/core/expense-effect"
 import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
 import { type PaymentDetails, paymentDetails } from "@chipin/core/payment"
 import { displayName, midSentenceName } from "@chipin/core/person"
-import { useQueryClient } from "@tanstack/react-query"
+import { useIsMutating, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowRight,
   ChevronDown,
@@ -19,7 +19,7 @@ import {
   Send,
   Trash2,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { CategoryIcon } from "~/components/category-icon"
@@ -143,6 +143,8 @@ export function ExpenseDetailSheet({
   })
   const expense = successData(expenseQuery.data?.data)
   const me = successData(meQuery.data?.data)
+  const openExpenseRef = useRef(expenseId)
+  openExpenseRef.current = expenseId
 
   const isLoading = open && expenseId !== null && expenseQuery.isLoading
 
@@ -184,6 +186,7 @@ export function ExpenseDetailSheet({
           />
         ) : (
           <ExpenseDetail
+            isStillOpen={() => openExpenseRef.current === expense.id}
             key={expense.id}
             expense={expense}
             meId={me?.id ?? ""}
@@ -241,12 +244,17 @@ function PaymentParties({
   )
 }
 
+const deleteExpenseMutationKey = (expenseId: string) =>
+  ["deleteExpense", expenseId] as const
+
 function ExpenseDetail({
   expense,
+  isStillOpen,
   meId,
   onClose,
 }: {
   expense: Expense
+  isStillOpen: () => boolean
   meId: string
   onClose: () => void
 }) {
@@ -265,7 +273,11 @@ function ExpenseDetail({
   const addComment = usePostV1ExpensesByExpenseIdComments()
   const deleteComment = useDeleteV1ExpensesByExpenseIdCommentsByCommentId()
   const stopRecurring = useDeleteV1RecurringByScheduleId()
-  const deleteExpense = useDeleteV1ExpensesByExpenseId()
+  const deleteExpense = useDeleteV1ExpensesByExpenseId({
+    mutation: { mutationKey: deleteExpenseMutationKey(expense.id) },
+  })
+  const menuLocked =
+    useIsMutating({ mutationKey: deleteExpenseMutationKey(expense.id) }) > 0
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
 
   const comments = useMemo(() => {
@@ -328,13 +340,13 @@ function ExpenseDetail({
   }
 
   const deleteExpenseWithUndo = async () => {
-    if (deleteExpense.isPending) {
+    if (menuLocked) {
       return
     }
     const id = expense.id
     try {
       await deleteExpense.mutateAsync({ expenseId: id })
-      if (new URLSearchParams(window.location.search).get("expense") === id) {
+      if (isStillOpen()) {
         onClose()
       }
       void queryClient.invalidateQueries()
@@ -381,6 +393,7 @@ function ExpenseDetail({
                 render={
                   <Button
                     aria-label="More actions"
+                    disabled={menuLocked}
                     size="icon-sm"
                     type="button"
                     variant="ghost"
@@ -391,7 +404,7 @@ function ExpenseDetail({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
-                  disabled={!editor || deleteExpense.isPending}
+                  disabled={!editor}
                   onClick={() => {
                     if (isPayment) {
                       settleUp?.open({ payment: expense })
@@ -406,7 +419,7 @@ function ExpenseDetail({
                 </DropdownMenuItem>
                 {!isPayment ? (
                   <DropdownMenuItem
-                    disabled={!editor || deleteExpense.isPending}
+                    disabled={!editor}
                     onClick={() => {
                       // Keeps the source in the URL so browser Back returns to it.
                       editor?.open({ duplicateOfId: expense.id })
@@ -418,7 +431,6 @@ function ExpenseDetail({
                 ) : null}
                 <DropdownMenuItem
                   className="text-destructive"
-                  disabled={deleteExpense.isPending}
                   onClick={() => void deleteExpenseWithUndo()}
                 >
                   <Trash2 />

@@ -1,10 +1,10 @@
 import type { ClaimChange } from "@chipin/core/claim-changes"
 import type { CommentBody, Expense, Item } from "@chipin/core/generated/model"
 import { paymentDetails } from "@chipin/core/payment"
-import { useQueryClient } from "@tanstack/react-query"
+import { useIsMutating, useQueryClient } from "@tanstack/react-query"
 import * as Haptics from "expo-haptics"
-import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router"
-import { useEffect, useRef, useState } from "react"
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router"
+import { useState } from "react"
 import { Alert, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Divider } from "@/components/divider"
@@ -72,6 +72,7 @@ import {
   usePostV1ExpensesByExpenseIdRestore,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
+import { deleteExpenseMutationKey } from "@/lib/delete-expense"
 import { describeError } from "@/lib/errors"
 import {
   claimablePeople,
@@ -112,7 +113,12 @@ export default function ExpenseDetailScreen() {
 
   const addComment = usePostV1ExpensesByExpenseIdComments()
   const removeComment = useDeleteV1ExpensesByExpenseIdCommentsByCommentId()
-  const removeExpense = useDeleteV1ExpensesByExpenseId()
+  const navigation = useNavigation()
+  const removeExpense = useDeleteV1ExpensesByExpenseId({
+    mutation: { mutationKey: deleteExpenseMutationKey(expenseId) },
+  })
+  const deletePending =
+    useIsMutating({ mutationKey: deleteExpenseMutationKey(expenseId) }) > 0
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
   const stopRecurring = useDeleteV1RecurringByScheduleId()
   const claimItem = usePostV1ExpensesByExpenseIdItemsByItemIdClaims()
@@ -194,19 +200,13 @@ export default function ExpenseDetailScreen() {
     }
   }
 
-  const isFocused = useIsFocused()
-  const focusedRef = useRef(isFocused)
-  useEffect(() => {
-    focusedRef.current = isFocused
-  }, [isFocused])
-
   const remove = async (id: string) => {
-    if (removeExpense.isPending) {
+    if (deletePending) {
       return
     }
     try {
       await removeExpense.mutateAsync({ expenseId: id })
-      if (focusedRef.current) {
+      if (navigation.isFocused()) {
         goBack()
       }
       void queryClient.invalidateQueries()
@@ -220,7 +220,7 @@ export default function ExpenseDetailScreen() {
   }
 
   const confirmDelete = (id: string) => {
-    if (removeExpense.isPending) {
+    if (deletePending) {
       return
     }
     Alert.alert(
@@ -456,9 +456,7 @@ export default function ExpenseDetailScreen() {
           <ScreenHeader
             onBack={goBack}
             right={
-              expense &&
-              expense.deleted_at === null &&
-              !removeExpense.isPending ? (
+              expense && expense.deleted_at === null && !deletePending ? (
                 <HeaderAction
                   accessibilityLabel="More actions"
                   name="ellipsis-horizontal"

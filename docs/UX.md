@@ -282,7 +282,8 @@ shares while they are a claim checklist), notes, receipt preview (image inline, 
 link), recurrence ("repeats monthly, next on Dec 20 · Stop"), comments thread with composer,
 history timeline (from `/history`). Edit, Delete (with its confirm on mobile, and an undo toast
 that calls restore) and Duplicate live in a "⋯" More actions menu in the header, never as
-buttons on the page. A deleted expense shows its restore action in place.
+buttons on the page. While a delete runs the menu is locked, and the detail closes only if it
+is still the one in front. A deleted expense shows its restore action in place.
 
 **Payment detail** (web and mobile). The title names the direction: "Avery paid you" when I
 received, "You paid Avery" when I paid, "Avery paid Sam" between two other people. Beside the
