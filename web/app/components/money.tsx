@@ -11,7 +11,7 @@ export type MoneyProps = {
   className?: string
 }
 
-const toneClassName: Record<Exclude<MoneyTone, "auto">, string> = {
+export const toneClassName: Record<Exclude<MoneyTone, "auto">, string> = {
   ink: "text-foreground",
   muted: "text-muted-foreground",
   owe: "text-owe",

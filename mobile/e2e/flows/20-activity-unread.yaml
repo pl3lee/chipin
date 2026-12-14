@@ -16,15 +16,21 @@ tags: [activity]
 - extendedWaitUntil:
     visible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
     timeout: 45000
-- assertVisible: ".*Mia Park commented on Moving van: .Trip 51. in Maple Street.*"
+- assertVisible: ".*Mia Park commented on Moving van: .Trip 51..*"
 - assertVisible: "Unread[.] .*Trip 51.*"
-- tapOn: "Mark all read"
+
+# Switching away from the tab marks the loaded page read (the two older rows
+# stay unread until Mark all read); switching back shows no divider.
+- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
+- tapOn: "(.*, )?Activity(, .*)?"
 - extendedWaitUntil:
-    notVisible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
-    timeout: 20000
+    notVisible: "Unread[.] .*Trip 51.*"
+    timeout: 45000
+- assertNotVisible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
+- tapOn: "Mark all read"
 
 # A comment row opens the expense it is on.
-- tapOn: ".*Mia Park commented on Moving van: .Trip 51. in Maple Street.*"
+- tapOn: ".*Mia Park commented on Moving van: .Trip 51..*"
 - extendedWaitUntil:
     visible: "Paid by"
     timeout: 20000
@@ -70,4 +76,4 @@ tags: [activity]
     visible: "(Today|Yesterday)"
     timeout: 45000
 - assertNotVisible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
-- assertVisible: ".*Mia Park commented on Moving van: .Trip 51. in Maple Street.*"
+- assertVisible: ".*Mia Park commented on Moving van: .Trip 51..*"

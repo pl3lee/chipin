@@ -1,9 +1,9 @@
 import {
+  ACTIVITY_LABELS,
   activityAmountLabel,
+  activityReadBatches,
   activityTarget,
-  collectNewActivityIds,
   describeActivity,
-  partitionNewActivities,
 } from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
 import {
@@ -15,7 +15,7 @@ import { Activity as ActivityIcon, ChevronRight, Sparkles } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router"
 import { EmptyState } from "~/components/empty-state"
-import { Money } from "~/components/money"
+import { Money, toneClassName } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
@@ -39,8 +39,6 @@ import {
   unreadActivityIds,
 } from "./activity"
 
-const READ_CHUNK = 200
-
 function ActorAvatar({ activity }: { activity: ActivityBody }) {
   if (!activity.actor) {
     return (
@@ -59,12 +57,6 @@ function ActorAvatar({ activity }: { activity: ActivityBody }) {
   )
 }
 
-const WORD_TONE = {
-  muted: "text-muted-foreground",
-  owe: "text-owe",
-  owed: "text-owed",
-} as const
-
 function ActivityRow({
   activity,
   meId,
@@ -79,8 +71,6 @@ function ActivityRow({
   const segments = describeActivity(activity, meId)
   const label = activityAmountLabel(activity, defaultCurrency)
   const target = activityTarget(activity, meId)
-  const signedMinor =
-    label?.sign === "-" ? -label.amountMinor : (label?.amountMinor ?? 0)
 
   const content = (
     <div className="flex items-start gap-3 py-3">
@@ -120,13 +110,13 @@ function ActivityRow({
       {label && (
         <div className="flex shrink-0 flex-col items-end gap-0.5">
           <Money
-            amountMinor={signedMinor}
+            amountMinor={label.amountMinor}
             currency={label.currency}
             signDisplay={label.sign === null ? "never" : "always"}
             tone={label.tone}
           />
           {label.word && (
-            <span className={cn("text-[11px]", WORD_TONE[label.tone])}>
+            <span className={cn("text-[11px]", toneClassName[label.tone])}>
               {label.word}
             </span>
           )}
@@ -167,8 +157,8 @@ function FilterPill({
       aria-pressed={selected}
       className={
         selected
-          ? "rounded-full bg-primary px-3.5 py-1.5 font-medium text-primary-foreground text-sm"
-          : "rounded-full border border-border bg-transparent px-3.5 py-1.5 text-sm hover:bg-muted/50"
+          ? "rounded-full border border-transparent bg-accent px-3.5 py-1.5 font-medium text-accent-foreground text-sm"
+          : "rounded-full border border-primary/40 bg-transparent px-3.5 py-1.5 text-primary text-sm hover:bg-accent/40"
       }
       onClick={onClick}
       type="button"
@@ -186,52 +176,32 @@ export function ActivityView() {
   const unreadQuery = useGetV1ActivityUnreadCount()
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
   const [fromOthers, setFromOthers] = useState(false)
-  const [newIds, setNewIds] = useState<string[]>([])
-  const newIdsRef = useRef<string[]>([])
-  const activeRef = useRef(false)
-  const flushRef = useRef<(keepalive?: boolean) => void>(() => undefined)
+  const activitiesRef = useRef<ActivityBody[]>([])
+  const flushRef = useRef<() => void>(() => undefined)
+
+  const flushRead = () => {
+    for (const batch of activityReadBatches(activitiesRef.current)) {
+      void postV1ActivityRead({ activity_ids: batch }, { keepalive: true })
+        .then(() => queryClient.invalidateQueries())
+        .catch(() => undefined)
+    }
+  }
 
   useEffect(() => {
-    flushRef.current = (keepalive = false) => {
-      const ids = newIdsRef.current
-      if (ids.length === 0) {
-        return
-      }
-      newIdsRef.current = []
-      setNewIds([])
-      for (let index = 0; index < ids.length; index += READ_CHUNK) {
-        const chunk = ids.slice(index, index + READ_CHUNK)
-        if (keepalive) {
-          void postV1ActivityRead(
-            { activity_ids: chunk },
-            { keepalive: true }
-          ).catch(() => undefined)
-        } else {
-          void markRead
-            .mutateAsync({ data: { activity_ids: chunk } })
-            .then(() => queryClient.invalidateQueries())
-            .catch(() => undefined)
-        }
-      }
-    }
+    flushRef.current = flushRead
   })
 
   useEffect(() => {
-    activeRef.current = true
-    return () => {
-      activeRef.current = false
-      flushRef.current()
-    }
+    return () => flushRef.current()
   }, [])
 
   useEffect(() => {
-    const onPageHide = () => flushRef.current(true)
+    const onPageHide = () => flushRef.current()
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
         flushRef.current()
       } else {
-        activeRef.current = true
-        setFromOthers(false)
+        void queryClient.invalidateQueries()
       }
     }
     window.addEventListener("pagehide", onPageHide)
@@ -240,7 +210,7 @@ export function ActivityView() {
       window.removeEventListener("pagehide", onPageHide)
       document.removeEventListener("visibilitychange", onVisibility)
     }
-  }, [])
+  }, [queryClient])
 
   const activityParams = fromOthers ? { from_others: true } : undefined
   const query = useInfiniteQuery<
@@ -267,17 +237,11 @@ export function ActivityView() {
     ) ?? []
 
   useEffect(() => {
-    if (!activeRef.current) {
-      return
-    }
-    const next = collectNewActivityIds(newIdsRef.current, activities)
-    if (next.length !== newIdsRef.current.length) {
-      newIdsRef.current = next
-      setNewIds(next)
-    }
+    activitiesRef.current = activities
   }, [activities])
 
-  const { fresh, rest } = partitionNewActivities(activities, newIds)
+  const fresh = activities.filter((activity) => !activity.read)
+  const rest = activities.filter((activity) => activity.read)
   const days = groupActivitiesByDay(rest, new Date())
   const unreadCount =
     successData(unreadQuery.data?.data)?.count ??
@@ -287,8 +251,6 @@ export function ActivityView() {
     if (activity.read) {
       return
     }
-    newIdsRef.current = newIdsRef.current.filter((id) => id !== activity.id)
-    setNewIds(newIdsRef.current)
     void markRead
       .mutateAsync({ data: { activity_ids: [activity.id] } })
       .then(() => queryClient.invalidateQueries())
@@ -298,11 +260,7 @@ export function ActivityView() {
   const markAllRead = () => {
     void markRead
       .mutateAsync({ data: {} })
-      .then(() => {
-        newIdsRef.current = []
-        setNewIds([])
-        return queryClient.invalidateQueries()
-      })
+      .then(() => queryClient.invalidateQueries())
       .catch(() => undefined)
   }
 
@@ -346,10 +304,10 @@ export function ActivityView() {
             onClick={() => setFromOthers(false)}
             selected={!fromOthers}
           >
-            All
+            {ACTIVITY_LABELS.all}
           </FilterPill>
           <FilterPill onClick={() => setFromOthers(true)} selected={fromOthers}>
-            From others
+            {ACTIVITY_LABELS.fromOthers}
           </FilterPill>
         </div>
         <Button
@@ -399,7 +357,7 @@ export function ActivityView() {
             <section>
               <div className="flex items-center gap-3 pb-2">
                 <h2 className="font-semibold text-primary text-xs uppercase tracking-wider">
-                  New since your last visit
+                  {ACTIVITY_LABELS.newSinceVisit}
                 </h2>
                 <span className="h-px flex-1 bg-border" />
               </div>

@@ -165,7 +165,7 @@ func TestActivityRepositoryListFeed(t *testing.T) {
 func TestActivityRepositoryListFeedFromOthers(t *testing.T) {
 	t.Parallel()
 
-	repository, _ := seedReadFixture(t)
+	repository, pool := seedReadFixture(t)
 	ownID := uuid.MustParse("0195df03-b401-7000-8000-00000008000b")
 	recordActivity(t, repository, domainactivity.NewActivity{
 		ID: ownID, ActorUserID: meID, Kind: domainactivity.KindExpenseCreated,
@@ -174,6 +174,9 @@ func TestActivityRepositoryListFeedFromOthers(t *testing.T) {
 		Recipients: []uuid.UUID{friendID}, CreatedAt: baseTime.Add(4 * time.Minute),
 	})
 
+	_, err := pool.Exec(t.Context(), "UPDATE activities SET actor_user_id = NULL WHERE id = $1", newestID)
+	require.NoError(t, err)
+
 	page, err := repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10, FromOthers: true})
 	require.NoError(t, err)
 	require.Equal(t, []uuid.UUID{newestID, middleID, oldestID}, feedIDs(page.Items))
@@ -181,6 +184,28 @@ func TestActivityRepositoryListFeedFromOthers(t *testing.T) {
 	page, err = repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
 	require.NoError(t, err)
 	require.Equal(t, []uuid.UUID{ownID, newestID, middleID, oldestID}, feedIDs(page.Items))
+}
+
+func TestActivityRepositoryListFeedLiveSubject(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := seedReadFixture(t)
+
+	page, err := repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, "USD", page.Items[2].ExpenseCurrency)
+	require.Equal(t, int64(1000), page.Items[2].ExpenseTotalMinor)
+	require.Equal(t, "expense", page.Items[2].ExpenseKind)
+
+	_, err = pool.Exec(t.Context(), "UPDATE expenses SET currency = 'CAD', kind = 'payment', total_minor = 7777 WHERE id = $1", groupExpenseID)
+	require.NoError(t, err)
+
+	page, err = repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, "CAD", page.Items[2].ExpenseCurrency)
+	require.Equal(t, int64(7777), page.Items[2].ExpenseTotalMinor)
+	require.Equal(t, "payment", page.Items[2].ExpenseKind)
+	require.Equal(t, "USD", page.Items[2].Payload.Currency)
 }
 
 func TestActivityRepositoryListFeedCursor(t *testing.T) {

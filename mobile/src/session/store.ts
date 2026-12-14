@@ -112,7 +112,8 @@ export const clearToken = async (): Promise<void> => {
   sessionGeneration += 1
   clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
-  update({ telemetry: null, token: null })
+  SecureStore.deleteItemAsync(PENDING_PUSH_PATH_KEY).catch(() => undefined)
+  update({ pendingPushPath: null, telemetry: null, token: null })
 }
 
 /** Records that this phone finished the flow for this person on this server. */
@@ -146,9 +147,9 @@ export const clearPendingInvite = async (): Promise<void> => {
   await SecureStore.deleteItemAsync(PENDING_INVITE_KEY).catch(() => undefined)
 }
 
-export const keepPendingPushPath = (path: string): void => {
+export const keepPendingPushPath = async (path: string): Promise<void> => {
+  await SecureStore.setItemAsync(PENDING_PUSH_PATH_KEY, path)
   update({ pendingPushPath: path })
-  SecureStore.setItemAsync(PENDING_PUSH_PATH_KEY, path).catch(() => undefined)
 }
 
 export const clearPendingPushPath = async (): Promise<void> => {

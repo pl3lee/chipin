@@ -47,14 +47,12 @@ export function ActivityRow({
   const { colors } = useTheme()
   const segments = describeActivity(activity, meId)
   const label = activityAmountLabel(activity, defaultCurrency)
-  const signedMinor =
-    label?.sign === "-" ? -label.amountMinor : (label?.amountMinor ?? 0)
   const target = activityTarget(activity, meId)
   const spoken = [
     activity.read ? null : "Unread.",
     segments.map((segment) => segment.text).join(""),
     label
-      ? formatMoney(signedMinor, label.currency, {
+      ? formatMoney(label.amountMinor, label.currency, {
           signDisplay: label.sign === null ? "never" : "always",
         }) + (label.word ? ` ${label.word}` : "")
       : null,
@@ -138,7 +136,7 @@ export function ActivityRow({
       {label ? (
         <View style={{ alignItems: "flex-end", gap: TEXT_GAP }}>
           <Money
-            amountMinor={signedMinor}
+            amountMinor={label.amountMinor}
             currency={label.currency}
             signDisplay={label.sign === null ? "never" : "always"}
             tone={label.tone}

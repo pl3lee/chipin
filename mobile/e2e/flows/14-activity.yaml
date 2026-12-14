@@ -17,7 +17,7 @@ tags: [activity]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: ".* in Maple Street.*"
+      TARGET: "Maple Street"
 
 # A row opens the expense it is about.
 - runFlow:

@@ -1,5 +1,14 @@
 import type { ActivityBody } from "./generated/model"
+import { formatMoney } from "./money"
 import { displayName, midSentenceName } from "./person"
+
+export const ACTIVITY_LABELS = {
+  all: "All",
+  fromOthers: "From others",
+  newSinceVisit: "New since your last visit",
+} as const
+
+export const ACTIVITY_READ_CAP = 200
 
 export type ActivitySegment = {
   emphasis?: boolean
@@ -56,9 +65,24 @@ const excerpt = (value: string, limit = 90) => {
 
 const groupName = (activity: ActivityBody) => activity.group_name
 
-const withGroup = (segments: ActivitySegment[], activity: ActivityBody) => {
+const withGroup = (
+  segments: ActivitySegment[],
+  activity: ActivityBody,
+  context: ActivityContext
+) => {
+  if (context === "feed") {
+    return segments
+  }
   const group = groupName(activity)
   return group ? [...segments, plain(" in "), strong(group)] : segments
+}
+
+const paymentAmount = (activity: ActivityBody): string | null => {
+  const payload = activity.payload
+  if (payload.total_minor === undefined || !payload.currency) {
+    return null
+  }
+  return formatMoney(payload.total_minor, payload.currency)
 }
 
 const actorSegments = (activity: ActivityBody, meId: string) =>
@@ -118,13 +142,15 @@ const activitySegments = (
     case "expense_created":
       return withGroup(
         [actor, plain(" added "), strong(expenseName(activity))],
-        activity
+        activity,
+        context
       )
     case "expense_updated": {
       const changed = activity.payload.changed_fields
       const sentence = withGroup(
         [actor, plain(" updated "), strong(expenseName(activity))],
-        activity
+        activity,
+        context
       )
       return changed && changed.length > 0
         ? [...sentence, plain(` (${changed.join(", ")})`)]
@@ -133,12 +159,14 @@ const activitySegments = (
     case "expense_deleted":
       return withGroup(
         [actor, plain(" deleted "), strong(expenseName(activity))],
-        activity
+        activity,
+        context
       )
     case "expense_restored":
       return withGroup(
         [actor, plain(" restored "), strong(expenseName(activity))],
-        activity
+        activity,
+        context
       )
     case "comment_added": {
       const body = activity.payload.comment_body
@@ -151,13 +179,27 @@ const activitySegments = (
           strong(expenseName(activity)),
           plain(body),
         ],
-        activity
+        activity,
+        context
       )
     }
     case "payment_recorded":
-      return withGroup([actor, plain(" recorded a payment")], activity)
-    case "payment_updated":
-      return withGroup([actor, plain(" updated a payment")], activity)
+    case "payment_updated": {
+      const verb = activity.kind === "payment_recorded" ? "recorded" : "updated"
+      const amount =
+        context === "expenseHistory" ? paymentAmount(activity) : null
+      return withGroup(
+        [
+          actor,
+          plain(" " + verb + " "),
+          ...(amount
+            ? [strong(amount), plain(" payment")]
+            : [plain("a payment")]),
+        ],
+        activity,
+        context
+      )
+    }
     case "group_created":
       return [
         actor,
@@ -206,7 +248,8 @@ const activitySegments = (
               : " claimed their place"
           ),
         ],
-        activity
+        activity,
+        context
       )
     case "currency_converted":
       return [actor, plain(" converted "), ...conversionScope(activity)]
@@ -261,22 +304,46 @@ const PAYMENT_KINDS: ReadonlySet<string> = new Set([
   "payment_updated",
 ])
 
-const totalLabel = (
-  activity: ActivityBody,
-  word: string | null
-): ActivityAmountLabel | null => {
+const livePair = (
+  activity: ActivityBody
+): { currency: string; totalMinor: number } | null => {
+  if (
+    !activity.expense_currency ||
+    activity.expense_total_minor === undefined
+  ) {
+    return null
+  }
+  return {
+    currency: activity.expense_currency,
+    totalMinor: activity.expense_total_minor,
+  }
+}
+
+const recordedPair = (
+  activity: ActivityBody
+): { currency: string; totalMinor: number } | null => {
   const total = activity.payload.total_minor
   const currency = activity.payload.currency
   if (total === undefined || !currency) {
     return null
   }
-  return {
-    amountMinor: total,
-    currency,
-    sign: null,
-    tone: "muted",
-    word,
-  }
+  return { currency, totalMinor: total }
+}
+
+const neutralLabel = (
+  pair: { currency: string; totalMinor: number },
+  word: string
+): ActivityAmountLabel => ({
+  amountMinor: pair.totalMinor,
+  currency: pair.currency,
+  sign: null,
+  tone: "muted",
+  word,
+})
+
+const totalLabel = (activity: ActivityBody): ActivityAmountLabel | null => {
+  const pair = livePair(activity) ?? recordedPair(activity)
+  return pair ? neutralLabel(pair, "total") : null
 }
 
 export const activityAmountLabel = (
@@ -284,21 +351,32 @@ export const activityAmountLabel = (
   defaultCurrency: string
 ): ActivityAmountLabel | null => {
   if (activity.kind === "expense_deleted") {
-    return totalLabel(activity, "removed")
+    const pair = recordedPair(activity) ?? livePair(activity)
+    return pair ? neutralLabel(pair, "removed") : null
   }
   if (activity.kind === "item_claimed" || activity.kind === "item_unclaimed") {
-    return totalLabel(
-      activity,
-      activity.kind === "item_claimed" ? "claimed" : "unclaimed"
-    )
+    const pair = recordedPair(activity)
+    return pair
+      ? neutralLabel(
+          pair,
+          activity.kind === "item_claimed" ? "claimed" : "unclaimed"
+        )
+      : null
   }
-  if (PAYMENT_KINDS.has(activity.kind)) {
-    const currency = activity.payload.currency || defaultCurrency
+
+  const isPayment =
+    PAYMENT_KINDS.has(activity.kind) ||
+    (EXPENSE_AMOUNT_KINDS.has(activity.kind) &&
+      activity.expense_kind === "payment")
+  const currency =
+    livePair(activity)?.currency || activity.payload.currency || defaultCurrency
+
+  if (isPayment) {
     // A payment's effect runs the other way to its cash: receiving lowers the
-    // balance the activity reports, so the sign follows the cash instead.
+    // balance the activity reports, so the signed amount follows the cash.
     if (activity.my_effect_minor < 0) {
       return {
-        amountMinor: Math.abs(activity.my_effect_minor),
+        amountMinor: -activity.my_effect_minor,
         currency,
         sign: "+",
         tone: "owed",
@@ -307,66 +385,51 @@ export const activityAmountLabel = (
     }
     if (activity.my_effect_minor > 0) {
       return {
-        amountMinor: Math.abs(activity.my_effect_minor),
+        amountMinor: -activity.my_effect_minor,
         currency,
         sign: "-",
         tone: "owe",
         word: "paid",
       }
     }
-    return totalLabel(activity, null)
+    return totalLabel(activity)
   }
+
   if (!EXPENSE_AMOUNT_KINDS.has(activity.kind)) {
     return null
   }
+  // A restored row whose subject kind is unknown cannot tell a payment from
+  // an expense, so it shows the neutral total rather than a guessed word.
+  if (
+    activity.kind === "expense_restored" &&
+    activity.expense_kind !== "expense"
+  ) {
+    return totalLabel(activity)
+  }
   if (activity.my_effect_minor === 0) {
-    return totalLabel(activity, null)
+    return totalLabel(activity)
   }
   const positive = activity.my_effect_minor > 0
   return {
-    amountMinor: Math.abs(activity.my_effect_minor),
-    currency: activity.payload.currency || defaultCurrency,
+    amountMinor: activity.my_effect_minor,
+    currency,
     sign: positive ? "+" : "-",
     tone: positive ? "owed" : "owe",
     word: positive ? "lent" : "borrowed",
   }
 }
 
-export const collectNewActivityIds = (
-  known: readonly string[],
+export const activityReadBatches = (
   activities: readonly ActivityBody[]
-): string[] => {
-  const seen = new Set(known)
-  const collected = [...known]
-  for (const activity of activities) {
-    if (!activity.read && !seen.has(activity.id)) {
-      seen.add(activity.id)
-      collected.push(activity.id)
-    }
+): string[][] => {
+  const ids = activities
+    .filter((activity) => !activity.read)
+    .map((activity) => activity.id)
+  const batches: string[][] = []
+  for (let index = 0; index < ids.length; index += ACTIVITY_READ_CAP) {
+    batches.push(ids.slice(index, index + ACTIVITY_READ_CAP))
   }
-  return collected
-}
-
-export type NewActivityPartition = {
-  fresh: ActivityBody[]
-  rest: ActivityBody[]
-}
-
-export const partitionNewActivities = (
-  activities: readonly ActivityBody[],
-  newIds: readonly string[]
-): NewActivityPartition => {
-  const freshIds = new Set(newIds)
-  const fresh: ActivityBody[] = []
-  const rest: ActivityBody[] = []
-  for (const activity of activities) {
-    if (!activity.read && freshIds.has(activity.id)) {
-      fresh.push(activity)
-    } else {
-      rest.push(activity)
-    }
-  }
-  return { fresh, rest }
+  return batches
 }
 
 export const activityTarget = (

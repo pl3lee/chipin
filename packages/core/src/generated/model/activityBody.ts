@@ -10,8 +10,11 @@ import type { Person } from './person';
 export interface ActivityBody {
   actor: Person;
   created_at: string;
+  expense_currency?: string;
   /** @nullable */
   expense_id: string | null;
+  expense_kind?: string;
+  expense_total_minor?: number;
   /** @nullable */
   group_id: string | null;
   group_name: string;

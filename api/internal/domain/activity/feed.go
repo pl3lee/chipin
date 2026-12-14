@@ -29,18 +29,21 @@ type FeedQuery struct {
 }
 
 type FeedItem struct {
-	ID            uuid.UUID
-	Kind          Kind
-	Actor         domainuser.User
-	ViaAgent      bool
-	GroupID       uuid.UUID
-	GroupName     string
-	ExpenseID     uuid.UUID
-	Payload       Payload
-	SubjectPerson *domainuser.User
-	MyEffectMinor int64
-	CreatedAt     time.Time
-	Read          bool
+	ID                uuid.UUID
+	Kind              Kind
+	Actor             domainuser.User
+	ViaAgent          bool
+	GroupID           uuid.UUID
+	GroupName         string
+	ExpenseID         uuid.UUID
+	Payload           Payload
+	SubjectPerson     *domainuser.User
+	MyEffectMinor     int64
+	ExpenseCurrency   string
+	ExpenseTotalMinor int64
+	ExpenseKind       string
+	CreatedAt         time.Time
+	Read              bool
 }
 
 type FeedPage struct {

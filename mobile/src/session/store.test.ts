@@ -1,3 +1,4 @@
+import * as SecureStore from "expo-secure-store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Discovery } from "./api"
@@ -217,10 +218,12 @@ describe("session-scoped telemetry", () => {
 })
 
 describe("pending push path", () => {
-  it("keeps a tapped notification path through sign-in and clears it once opened", async () => {
+  it("stores a tapped notification path durably and clears it once opened", async () => {
     const store = await loadStore()
 
-    store.keepPendingPushPath("/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90")
+    await store.keepPendingPushPath(
+      "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
+    )
     expect(store.getSession().pendingPushPath).toBe(
       "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
     )
@@ -229,6 +232,30 @@ describe("pending push path", () => {
     )
 
     await store.clearPendingPushPath()
+    expect(store.getSession().pendingPushPath).toBeNull()
+    expect(secure.has("chipin.pendingPushPath")).toBe(false)
+  })
+
+  it("does not record the path in memory when the durable write fails", async () => {
+    const store = await loadStore()
+    vi.spyOn(SecureStore, "setItemAsync").mockRejectedValueOnce(
+      new Error("secure store unavailable")
+    )
+
+    await expect(
+      store.keepPendingPushPath("/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90")
+    ).rejects.toThrow("secure store unavailable")
+    expect(store.getSession().pendingPushPath).toBeNull()
+  })
+
+  it("drops a kept path when the token is cleared", async () => {
+    const store = await loadStore()
+    await store.keepPendingPushPath(
+      "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
+    )
+
+    await store.clearToken()
+
     expect(store.getSession().pendingPushPath).toBeNull()
     expect(secure.has("chipin.pendingPushPath")).toBe(false)
   })

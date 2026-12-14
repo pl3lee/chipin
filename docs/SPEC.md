@@ -862,13 +862,19 @@ lines is read from its items. Rules:
 
 `Activity`: `{ id, kind, actor: Person | null, via_agent, group_id, group_name, expense_id,
 payload: { expense_description, total_minor, currency, changed_fields, comment_body,
-subject_person: Person | null }, my_effect_minor, created_at, read }`.
+subject_person: Person | null }, my_effect_minor, expense_currency, expense_total_minor,
+expense_kind, created_at, read }`. `expense_currency`, `expense_total_minor` and
+`expense_kind` ("expense" or "payment") are the subject expense's live values, read with
+`my_effect_minor` from its current payer and share rows; they are absent when the activity has
+no subject expense. A client amounts an expense or payment row from the live values, and a
+deleted expense or an item claim from its payload `total_minor`/`currency` instead.
 
 - `GET /v1/activity?group_id&from_others&cursor&limit` → `{ activities: [Activity], next_cursor }`.
   `from_others=true` leaves out activities whose actor is the caller. It does not change
   `GET /v1/activity/unread-count`, which stays the count of all unread activities.
 - `GET /v1/activity/unread-count` → `{ count }`.
-- `POST /v1/activity/read` `{ activity_ids?: [] }` (omitted = all) → 204.
+- `POST /v1/activity/read` `{ activity_ids?: [] }` (omitted = all) → 204. At most 200
+  `activity_ids` per request.
 
 ### Push notifications
 

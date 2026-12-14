@@ -1,7 +1,7 @@
 import {
+  ACTIVITY_LABELS,
+  activityReadBatches,
   activityTarget,
-  collectNewActivityIds,
-  partitionNewActivities,
 } from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
 import {
@@ -9,14 +9,15 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { useFocusEffect, useRouter } from "expo-router"
-import { useCallback, useEffect, useRef, useState } from "react"
-import { Alert, FlatList, Pressable, View } from "react-native"
+import { useNavigation, useRouter } from "expo-router"
+import { useEffect, useRef, useState } from "react"
+import { Alert, AppState, FlatList, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import {
   ActivityRow,
   ActivityRowSkeleton,
 } from "@/components/activity/activity-row"
+import { Chip } from "@/components/chip"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -48,8 +49,6 @@ const SKELETON_DAYS = [
   { id: "yesterday", lines: [0, 1] },
 ] as const
 const DAY_LABEL_WIDTH = 90
-const READ_CHUNK = 200
-
 function ActivityFeedSkeleton() {
   return (
     <View style={{ gap: 18 }}>
@@ -69,38 +68,6 @@ function ActivityFeedSkeleton() {
   )
 }
 
-function FilterPill({
-  selected,
-  onPress,
-  label,
-}: {
-  selected: boolean
-  onPress: () => void
-  label: string
-}) {
-  const { colors } = useTheme()
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        backgroundColor: selected ? colors.accentSoft : "transparent",
-        borderColor: selected ? colors.accentSoft : colors.border,
-        borderRadius: 999,
-        borderWidth: 1,
-        opacity: pressed ? 0.6 : 1,
-        paddingHorizontal: 14,
-        paddingVertical: 7,
-      })}
-    >
-      <AppText tone={selected ? "accent" : "ink"} variant="small">
-        {label}
-      </AppText>
-    </Pressable>
-  )
-}
-
 export default function ActivityScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -109,11 +76,11 @@ export default function ActivityScreen() {
   const meQuery = useGetV1Me({ query: { subscribed } })
   const unreadQuery = useGetV1ActivityUnreadCount({ query: { subscribed } })
   const markRead = usePostV1ActivityRead()
+  const navigation = useNavigation()
   const [fromOthers, setFromOthers] = useState(false)
-  const [newIds, setNewIds] = useState<string[]>([])
-  const newIdsRef = useRef<string[]>([])
-  const focusedRef = useRef(false)
+  const activitiesRef = useRef<ActivityBody[]>([])
   const flushRef = useRef<() => void>(() => undefined)
+  const tabSelectedRef = useRef(false)
 
   const activityParams = fromOthers ? { from_others: true } : undefined
   const activityQuery = useInfiniteQuery<
@@ -140,47 +107,57 @@ export default function ActivityScreen() {
       (page) => successData(page.data)?.activities ?? []
     ) ?? []
 
-  useEffect(() => {
-    flushRef.current = () => {
-      const ids = newIdsRef.current
-      if (ids.length === 0) {
-        return
-      }
-      newIdsRef.current = []
-      setNewIds([])
-      for (let index = 0; index < ids.length; index += READ_CHUNK) {
-        const chunk = ids.slice(index, index + READ_CHUNK)
-        void markRead
-          .mutateAsync({ data: { activity_ids: chunk } })
-          .then(() => queryClient.invalidateQueries())
-          .catch(() => undefined)
-      }
+  const flushRead = () => {
+    for (const batch of activityReadBatches(activitiesRef.current)) {
+      void markRead
+        .mutateAsync({ data: { activity_ids: batch } })
+        .then(() => queryClient.invalidateQueries())
+        .catch(() => undefined)
     }
+  }
+
+  useEffect(() => {
+    flushRef.current = flushRead
   })
 
-  useFocusEffect(
-    useCallback(() => {
-      focusedRef.current = true
-      return () => {
-        focusedRef.current = false
-        flushRef.current()
-        setFromOthers(false)
-      }
-    }, [])
-  )
+  useEffect(() => {
+    return () => flushRef.current()
+  }, [])
 
   useEffect(() => {
-    if (!focusedRef.current) {
-      return
+    const checkTab = () => {
+      const state = navigation.getState()
+      if (!state) {
+        return
+      }
+      const selected = state.routes[state.index]?.name === "activity"
+      if (tabSelectedRef.current && !selected) {
+        flushRef.current()
+      }
+      if (!tabSelectedRef.current && selected) {
+        setFromOthers(false)
+      }
+      tabSelectedRef.current = selected
     }
-    const next = collectNewActivityIds(newIdsRef.current, activities)
-    if (next.length !== newIdsRef.current.length) {
-      newIdsRef.current = next
-      setNewIds(next)
-    }
+    checkTab()
+    return navigation.addListener("state", checkTab)
+  }, [navigation])
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status !== "active") {
+        flushRef.current()
+      }
+    })
+    return () => subscription.remove()
+  }, [])
+
+  useEffect(() => {
+    activitiesRef.current = activities
   }, [activities])
 
-  const { fresh, rest } = partitionNewActivities(activities, newIds)
+  const fresh = activities.filter((activity) => !activity.read)
+  const rest = activities.filter((activity) => activity.read)
   const days = groupActivitiesByDay(rest, new Date())
   const sections: ActivityDay[] = [
     ...(fresh.length > 0
@@ -205,8 +182,6 @@ export default function ActivityScreen() {
   const markAllRead = async () => {
     try {
       await markRead.mutateAsync({ data: {} })
-      newIdsRef.current = []
-      setNewIds([])
       await queryClient.invalidateQueries()
     } catch (caught) {
       Alert.alert("Could not mark the activity read", describeError(caught))
@@ -217,8 +192,6 @@ export default function ActivityScreen() {
     if (activity.read) {
       return
     }
-    newIdsRef.current = newIdsRef.current.filter((id) => id !== activity.id)
-    setNewIds(newIdsRef.current)
     void markRead
       .mutateAsync({ data: { activity_ids: [activity.id] } })
       .then(() => queryClient.invalidateQueries())
@@ -320,13 +293,13 @@ export default function ActivityScreen() {
               }}
             >
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <FilterPill
-                  label="All"
+                <Chip
+                  label={ACTIVITY_LABELS.all}
                   onPress={() => setFromOthers(false)}
                   selected={!fromOthers}
                 />
-                <FilterPill
-                  label="From others"
+                <Chip
+                  label={ACTIVITY_LABELS.fromOthers}
                   onPress={() => setFromOthers(true)}
                   selected={fromOthers}
                 />
@@ -379,7 +352,7 @@ export default function ActivityScreen() {
                   }}
                   variant="caption"
                 >
-                  New since your last visit
+                  {ACTIVITY_LABELS.newSinceVisit}
                 </AppText>
                 <View
                   style={{ backgroundColor: colors.border, flex: 1, height: 1 }}

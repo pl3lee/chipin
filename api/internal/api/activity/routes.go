@@ -40,17 +40,20 @@ type ActivityPayloadBody struct {
 }
 
 type ActivityBody struct {
-	ID            string                  `json:"id"`
-	Kind          string                  `json:"kind"`
-	Actor         *persontransport.Person `json:"actor"`
-	ViaAgent      bool                    `json:"via_agent"`
-	GroupID       *string                 `json:"group_id"`
-	GroupName     string                  `json:"group_name"`
-	ExpenseID     *string                 `json:"expense_id"`
-	Payload       ActivityPayloadBody     `json:"payload"`
-	MyEffectMinor int64                   `json:"my_effect_minor"`
-	CreatedAt     string                  `json:"created_at"`
-	Read          bool                    `json:"read"`
+	ID                string                  `json:"id"`
+	Kind              string                  `json:"kind"`
+	Actor             *persontransport.Person `json:"actor"`
+	ViaAgent          bool                    `json:"via_agent"`
+	GroupID           *string                 `json:"group_id"`
+	GroupName         string                  `json:"group_name"`
+	ExpenseID         *string                 `json:"expense_id"`
+	Payload           ActivityPayloadBody     `json:"payload"`
+	MyEffectMinor     int64                   `json:"my_effect_minor"`
+	ExpenseCurrency   string                  `json:"expense_currency,omitempty"`
+	ExpenseTotalMinor *int64                  `json:"expense_total_minor,omitempty"`
+	ExpenseKind       string                  `json:"expense_kind,omitempty"`
+	CreatedAt         string                  `json:"created_at"`
+	Read              bool                    `json:"read"`
 }
 
 type ListActivitiesResponseBody struct {
@@ -290,6 +293,12 @@ func newActivityBody(item domainactivity.FeedItem) ActivityBody {
 	if item.ExpenseID != uuid.Nil {
 		expenseID := item.ExpenseID.String()
 		body.ExpenseID = &expenseID
+		if item.ExpenseCurrency != "" {
+			body.ExpenseCurrency = item.ExpenseCurrency
+			body.ExpenseKind = item.ExpenseKind
+			total := item.ExpenseTotalMinor
+			body.ExpenseTotalMinor = &total
+		}
 	}
 
 	return body

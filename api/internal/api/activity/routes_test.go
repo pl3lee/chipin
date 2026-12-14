@@ -54,18 +54,21 @@ func sampleItem() domainactivity.FeedItem {
 	payloadSubjectID := subjectID
 
 	return domainactivity.FeedItem{
-		ID:            activityID,
-		Kind:          domainactivity.KindExpenseUpdated,
-		Actor:         domainuser.User{ID: actorID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true},
-		ViaAgent:      true,
-		GroupID:       groupID,
-		GroupName:     "Flat",
-		ExpenseID:     expenseID,
-		Payload:       domainactivity.Payload{ExpenseDescription: "Groceries", TotalMinor: &totalMinor, Currency: "USD", ChangedFields: []string{"total_minor"}, SubjectPersonID: &payloadSubjectID},
-		SubjectPerson: &domainuser.User{ID: subjectID, Name: "Grandma"},
-		MyEffectMinor: 4210,
-		CreatedAt:     createdAt,
-		Read:          true,
+		ID:                activityID,
+		Kind:              domainactivity.KindExpenseUpdated,
+		Actor:             domainuser.User{ID: actorID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true},
+		ViaAgent:          true,
+		GroupID:           groupID,
+		GroupName:         "Flat",
+		ExpenseID:         expenseID,
+		Payload:           domainactivity.Payload{ExpenseDescription: "Groceries", TotalMinor: &totalMinor, Currency: "USD", ChangedFields: []string{"total_minor"}, SubjectPersonID: &payloadSubjectID},
+		SubjectPerson:     &domainuser.User{ID: subjectID, Name: "Grandma"},
+		MyEffectMinor:     4210,
+		ExpenseCurrency:   "USD",
+		ExpenseTotalMinor: 8420,
+		ExpenseKind:       "expense",
+		CreatedAt:         createdAt,
+		Read:              true,
 	}
 }
 
@@ -83,9 +86,12 @@ func sampleActivityBody() activityapi.ActivityBody {
 			ExpenseDescription: "Groceries", TotalMinor: &totalMinor, Currency: "USD", ChangedFields: []string{"total_minor"},
 			SubjectPerson: &persontransport.Person{ID: subjectID.String(), Name: "Grandma", IsPlaceholder: true},
 		},
-		MyEffectMinor: 4210,
-		CreatedAt:     "2026-03-30T10:00:00Z",
-		Read:          true,
+		MyEffectMinor:     4210,
+		ExpenseCurrency:   "USD",
+		ExpenseTotalMinor: &totalMinor,
+		ExpenseKind:       "expense",
+		CreatedAt:         "2026-03-30T10:00:00Z",
+		Read:              true,
 	}
 }
 
@@ -134,7 +140,9 @@ func TestActivityRoutes_ListFromOthers(t *testing.T) {
 	var body activityapi.ListActivitiesResponseBody
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/activity?from_others=true", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, body.Activities, 1)
+	require.Empty(t, cmp.Diff(activityapi.ListActivitiesResponseBody{
+		Activities: []activityapi.ActivityBody{sampleActivityBody()},
+	}, body))
 }
 
 // A subject id with no row left is a placeholder a claim merged away before the

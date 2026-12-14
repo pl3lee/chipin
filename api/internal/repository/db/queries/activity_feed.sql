@@ -31,7 +31,10 @@ SELECT
     subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
     COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
-    COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor
+    COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor,
+    COALESCE(live_expense.currency, '')::text AS expense_currency,
+    COALESCE(live_expense.total_minor, 0)::bigint AS expense_total_minor,
+    COALESCE(live_expense.kind, '')::text AS expense_kind
 FROM activities a
 JOIN activity_recipients ar ON ar.activity_id = a.id
     AND ar.user_id = sqlc.arg(user_id)::uuid
@@ -48,6 +51,7 @@ LEFT JOIN (
     WHERE user_id = sqlc.arg(user_id)::uuid
     GROUP BY expense_id
 ) paid ON paid.expense_id = a.expense_id
+LEFT JOIN expenses live_expense ON live_expense.id = a.expense_id
 LEFT JOIN (
     SELECT expense_id, SUM(owed_minor) AS total_minor
     FROM expense_shares
@@ -69,7 +73,7 @@ WHERE (
 )
   AND (
     NOT sqlc.arg('from_others')::boolean
-    OR a.actor_user_id <> sqlc.arg(user_id)::uuid
+    OR a.actor_user_id IS DISTINCT FROM sqlc.arg(user_id)::uuid
   )
   AND (
     sqlc.narg('cursor_created_at')::timestamptz IS NULL
@@ -114,7 +118,10 @@ SELECT
     subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
     COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
-    COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor
+    COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor,
+    COALESCE(live_expense.currency, '')::text AS expense_currency,
+    COALESCE(live_expense.total_minor, 0)::bigint AS expense_total_minor,
+    COALESCE(live_expense.kind, '')::text AS expense_kind
 FROM activities a
 LEFT JOIN activity_recipients ar ON ar.activity_id = a.id
     AND ar.user_id = sqlc.arg(user_id)::uuid
@@ -131,6 +138,7 @@ LEFT JOIN (
     WHERE user_id = sqlc.arg(user_id)::uuid
     GROUP BY expense_id
 ) paid ON paid.expense_id = a.expense_id
+LEFT JOIN expenses live_expense ON live_expense.id = a.expense_id
 LEFT JOIN (
     SELECT expense_id, SUM(owed_minor) AS total_minor
     FROM expense_shares

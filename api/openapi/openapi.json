@@ -28,11 +28,21 @@
           "created_at": {
             "type": "string"
           },
+          "expense_currency": {
+            "type": "string"
+          },
           "expense_id": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "expense_kind": {
+            "type": "string"
+          },
+          "expense_total_minor": {
+            "format": "int64",
+            "type": "integer"
           },
           "group_id": {
             "type": [
