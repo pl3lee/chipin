@@ -21,25 +21,27 @@ func (c Cursor) Valid() bool {
 // FeedQuery selects one person's activity feed. A non-nil GroupID additionally
 // requires the person to be a current member of that group.
 type FeedQuery struct {
-	UserID  uuid.UUID
-	GroupID uuid.UUID
-	Limit   int
-	Cursor  *Cursor
+	UserID     uuid.UUID
+	GroupID    uuid.UUID
+	FromOthers bool
+	Limit      int
+	Cursor     *Cursor
 }
 
 type FeedItem struct {
-	ID            uuid.UUID
-	Kind          Kind
-	Actor         domainuser.User
-	ViaAgent      bool
-	GroupID       uuid.UUID
-	GroupName     string
-	ExpenseID     uuid.UUID
-	Payload       Payload
-	SubjectPerson *domainuser.User
-	MyEffectMinor int64
-	CreatedAt     time.Time
-	Read          bool
+	ID             uuid.UUID
+	Kind           Kind
+	Actor          domainuser.User
+	ViaAgent       bool
+	GroupID        uuid.UUID
+	GroupName      string
+	ExpenseID      uuid.UUID
+	Payload        Payload
+	SubjectPerson  *domainuser.User
+	SubjectExpense *SubjectExpense
+	MyEffectMinor  int64
+	CreatedAt      time.Time
+	Read           bool
 }
 
 type FeedPage struct {

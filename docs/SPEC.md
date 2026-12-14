@@ -862,11 +862,24 @@ lines is read from its items. Rules:
 
 `Activity`: `{ id, kind, actor: Person | null, via_agent, group_id, group_name, expense_id,
 payload: { expense_description, total_minor, currency, changed_fields, comment_body,
-subject_person: Person | null }, my_effect_minor, created_at, read }`.
+subject_person: Person | null }, my_effect_minor,
+subject_expense: { currency, total_minor, kind }, created_at, read }`.
+`subject_expense` (kind "expense" or "payment") carries the subject expense's live values,
+read with `my_effect_minor` from its current payer and share rows, and only while the caller
+can still access that expense (the same membership/involvement rule as
+`GET /v1/expenses/{id}`, without its deleted filter); `subject_expense` is omitted when the
+activity has no expense or payment subject, or when the caller cannot access the expense now
+(for example after removal from the group), and then `my_effect_minor` is 0. A client amounts an expense or payment row from
+the live values when `subject_expense` is present, and from its payload `total_minor`/
+`currency` as a neutral recorded total otherwise; a deleted expense or an item claim always
+uses the payload pair.
 
-- `GET /v1/activity?group_id&cursor&limit` → `{ activities: [Activity], next_cursor }`.
+- `GET /v1/activity?group_id&from_others&cursor&limit` → `{ activities: [Activity], next_cursor }`.
+  `from_others=true` leaves out activities whose actor is the caller. It does not change
+  `GET /v1/activity/unread-count`, which stays the count of all unread activities.
 - `GET /v1/activity/unread-count` → `{ count }`.
-- `POST /v1/activity/read` `{ activity_ids?: [] }` (omitted = all) → 204.
+- `POST /v1/activity/read` `{ activity_ids?: [] }` (omitted = all) → 204. At most 200
+  `activity_ids` per request.
 
 ### Push notifications
 

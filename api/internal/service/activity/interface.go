@@ -17,10 +17,11 @@ type ActivityRepository interface {
 }
 
 type ListInput struct {
-	UserID  uuid.UUID
-	GroupID uuid.UUID
-	Cursor  *domainactivity.Cursor
-	Limit   int
+	UserID     uuid.UUID
+	GroupID    uuid.UUID
+	FromOthers bool
+	Cursor     *domainactivity.Cursor
+	Limit      int
 }
 
 type ListOutput struct {

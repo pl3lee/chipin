@@ -263,9 +263,33 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 
 ### Activity `/app/activity`
 
-Feed grouped by day. Each item is one sentence ("Sam added **Groceries** in **Home**") with my
-effect at the end when it applies, a muted time, and a small "via agent" tag when relevant.
-Unread items have a dot before the sentence. No card around the feed.
+Feed grouped by day. Each item is one sentence ("Sam added **Groceries**") with a
+muted "<group> · <time>" line under it (the group drops out for a direct entry) and a small
+"via agent" tag when relevant. No card around the feed. (The expense history keeps the group
+in its sentences, as do the member-joined and group rows, whose sentence is about the group.)
+
+Two pills, **All** and **From others**, filter the feed (the server's `from_others` parameter);
+the choice resets to **All** only when the Activity screen mounts again (on mobile, when the
+Activity tab is selected again). Hiding the web tab marks the rows read, but the filter stays
+when the tab is shown again. **Mark all read** sits at the right of the pills.
+
+Opening the feed does not mark anything read. The unread rows sit under a
+"New since your last visit" divider, dot at the left of each row; rows that arrive during the
+visit join that block. Opening a row is not leaving: it marks that row read at once and the
+rest stay new. Leaving the feed marks the loaded unread rows read (mobile: the tab stops
+being selected, the app goes to the background, or unmount; web: route leave, `pagehide`, or
+the tab hidden), so a return visit shows no divider for them.
+
+Every money row carries its amount at the right, in the money font, with a small word under it:
+an expense I lent or borrowed (signed, `+` lent / `-` borrowed, in the owed/owe colour), a
+payment I paid or received (signed the way the cash moves), a deleted expense's total
+("removed", neutral, no sign), an item claim's line amount ("claimed" / "unclaimed"), and
+the word "total" (neutral, no sign) for a money row whose effect on me is zero. Expense and
+payment amounts and currencies are the subject's live values while I can still access the
+expense; a deleted expense, an item claim, and any row I can no longer access show the
+recorded payload amount. Comments, conversions, group and member
+changes carry no amount. A row opens the thing as it is now; the detail's history shows what
+changed.
 
 ### Search `/app/expenses`
 
@@ -516,8 +540,10 @@ and an error notice shows above the switches. When the system permission is off,
 the system settings; the switches stay usable. When permission was never asked, the button reads
 **Turn on notifications** and asks.
 
-Tapping a push opens its `data.path`, also when the tap starts the app. The app icon badge is the
-unread activity count: the app sets it whenever it reads that count, so reading the feed clears
+Tapping a push opens its `data.path`, also when the tap starts the app. A tap made while
+signed out is kept through sign-in, like a pending invite, and opens once the person is
+signed in and past any first run. The app icon badge is the
+unread activity count: the app sets it whenever it reads that count, so leaving the feed clears
 it. A push that arrives while the app is open shows as a banner and refreshes the activity
 queries.
 

@@ -57,8 +57,9 @@ covers `DEV_HOST`, Tailscale, the second user and the database the run uses.
 - **People** — friends with their balances, why a balance exists, settle up with a
   suggestion or a manual payment, reminders, add and remove friends, and joining a
   group from an invite link or token.
-- **Activity** — the feed grouped by day with unread state and count, mark read or
-  mark all read, and a tap opens the expense, group or person behind the entry.
+- **Activity** — the feed grouped by day with unread state and count, an All / From others
+  filter, a "New since your last visit" block that stays unread until you leave the tab,
+  mark read or mark all read, and a tap opens the expense, group or person behind the entry.
 - **First run** — an introduction of three pages, then the name and default currency with the
   phone's currency already chosen, then a first group, a first friend, or a look around. The phone's
   back button walks the pager back and leaves the app from its first page. Leaving the flow records

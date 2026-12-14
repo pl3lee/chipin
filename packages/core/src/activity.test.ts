@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { activityEffect, activityTarget, describeActivity } from "./activity"
+import {
+  activityAmountLabel,
+  activityReadBatches,
+  activityTarget,
+  describeActivity,
+  nextUnreadCount,
+  setActivitiesRead,
+} from "./activity"
 import type { ActivityBody, Person } from "./generated/model"
 
 const meId = "01a2170c-a600-7820-9233-aa834afaa0f4"
@@ -54,12 +61,12 @@ describe("describeActivity", () => {
       payload: { expense_description: "Groceries" },
     })
 
-    expect(sentence(value)).toBe("Sam Rivera added Groceries in Lisbon trip")
+    expect(sentence(value)).toBe("Sam Rivera added Groceries")
     expect(
       describeActivity(value, meId)
         .filter((segment) => segment.emphasis)
         .map((segment) => segment.text)
-    ).toEqual(["Sam Rivera", "Groceries", "Lisbon trip"])
+    ).toEqual(["Sam Rivera", "Groceries"])
   })
 
   it("lists the changed fields of an edit", () => {
@@ -73,7 +80,7 @@ describe("describeActivity", () => {
           },
         })
       )
-    ).toBe("Sam Rivera updated Groceries in Lisbon trip (total, date)")
+    ).toBe("Sam Rivera updated Groceries (total, date)")
   })
 
   it("leaves the fields out of an edit with none changed", () => {
@@ -87,16 +94,16 @@ describe("describeActivity", () => {
           },
         })
       )
-    ).toBe("Sam Rivera updated Groceries in Lisbon trip")
+    ).toBe("Sam Rivera updated Groceries")
   })
 
   it("covers deleted and restored expenses", () => {
     const payload = { expense_description: "Groceries" }
     expect(sentence(activity("expense_deleted", { ...trip, payload }))).toBe(
-      "Sam Rivera deleted Groceries in Lisbon trip"
+      "Sam Rivera deleted Groceries"
     )
     expect(sentence(activity("expense_restored", { ...trip, payload }))).toBe(
-      "Sam Rivera restored Groceries in Lisbon trip"
+      "Sam Rivera restored Groceries"
     )
   })
 
@@ -111,9 +118,7 @@ describe("describeActivity", () => {
           },
         })
       )
-    ).toBe(
-      "Sam Rivera commented on Dinner: \u201cI paid the tip\u201d in Lisbon trip"
-    )
+    ).toBe("Sam Rivera commented on Dinner: \u201cI paid the tip\u201d")
   })
 
   it("truncates long comments", () => {
@@ -126,14 +131,30 @@ describe("describeActivity", () => {
     expect(text).not.toContain(body)
   })
 
-  it("includes the amount for payments", () => {
+  it("leaves the amount out of a payment sentence", () => {
     const payload = { currency: "USD", total_minor: 4210 }
     expect(sentence(activity("payment_recorded", { ...trip, payload }))).toBe(
-      "Sam Rivera recorded $42.10 payment in Lisbon trip"
+      "Sam Rivera recorded a payment"
     )
     expect(sentence(activity("payment_updated", { ...trip, payload }))).toBe(
-      "Sam Rivera updated $42.10 payment in Lisbon trip"
+      "Sam Rivera updated a payment"
     )
+  })
+
+  it("keeps the recorded amount in a payment history sentence", () => {
+    const payload = { currency: "USD", total_minor: 4210 }
+    expect(
+      sentence(
+        activity("payment_recorded", { ...trip, payload }),
+        "expenseHistory"
+      )
+    ).toBe("Sam Rivera recorded $42.10 payment in Lisbon trip")
+    expect(
+      sentence(
+        activity("payment_updated", { ...trip, payload }),
+        "expenseHistory"
+      )
+    ).toBe("Sam Rivera updated $42.10 payment in Lisbon trip")
   })
 
   it("treats an empty payment currency as missing", () => {
@@ -144,7 +165,7 @@ describe("describeActivity", () => {
           payload: { currency: "", total_minor: 4210 },
         })
       )
-    ).toBe("Sam Rivera recorded a payment in Lisbon trip")
+    ).toBe("Sam Rivera recorded a payment")
   })
 
   it("says which group was converted into which currency", () => {
@@ -189,7 +210,7 @@ describe("describeActivity", () => {
     ).toBe("Sam Rivera undid the conversion of the direct balance to CAD")
   })
 
-  it("names the group when a payment has no amount", () => {
+  it("leaves the group out of a feed payment sentence with no amount", () => {
     expect(
       sentence(
         activity("payment_recorded", {
@@ -197,10 +218,10 @@ describe("describeActivity", () => {
           payload: { currency: "USD" },
         })
       )
-    ).toBe("Sam Rivera recorded a payment in Lisbon trip")
+    ).toBe("Sam Rivera recorded a payment")
   })
 
-  it("names the group when a payment update has no amount", () => {
+  it("leaves the group out of a feed payment update with no amount", () => {
     expect(
       sentence(
         activity("payment_updated", {
@@ -208,7 +229,7 @@ describe("describeActivity", () => {
           payload: { currency: "USD" },
         })
       )
-    ).toBe("Sam Rivera updated a payment in Lisbon trip")
+    ).toBe("Sam Rivera updated a payment")
   })
 
   it("covers group creation and edits", () => {
@@ -223,11 +244,14 @@ describe("describeActivity", () => {
   it("covers member changes", () => {
     const payload = { subject_person: grandma }
     expect(sentence(activity("member_added", { ...trip, payload }))).toBe(
-      "Sam Rivera added Grandma to Lisbon trip"
+      "Sam Rivera added Grandma"
     )
     expect(sentence(activity("member_removed", { ...trip, payload }))).toBe(
-      "Sam Rivera removed Grandma from Lisbon trip"
+      "Sam Rivera removed Grandma"
     )
+    expect(
+      sentence(activity("member_added", { ...trip, payload }), "expenseHistory")
+    ).toBe("Sam Rivera added Grandma to Lisbon trip")
     expect(
       sentence(
         activity("member_joined", {
@@ -245,10 +269,8 @@ describe("describeActivity", () => {
       payload: { subject_person: grandma },
     })
 
-    expect(sentence(value)).toBe("Grandma claimed their place in Lisbon trip")
-    expect(sentence({ ...value, actor: me })).toBe(
-      "You claimed your place in Lisbon trip"
-    )
+    expect(sentence(value)).toBe("Grandma claimed their place")
+    expect(sentence({ ...value, actor: me })).toBe("You claimed your place")
   })
 
   it("names the line someone claimed, and who they claimed it for", () => {
@@ -369,7 +391,7 @@ describe("describeActivity", () => {
     const aboutMe = { subject_person: me }
     expect(
       sentence(activity("member_added", { ...trip, payload: aboutMe }))
-    ).toBe("Sam Rivera added you to Lisbon trip")
+    ).toBe("Sam Rivera added you")
     expect(
       sentence(activity("reminder_sent", { ...trip, payload: aboutMe }))
     ).toBe("Sam Rivera reminded you about Lisbon trip")
@@ -384,7 +406,7 @@ describe("describeActivity", () => {
           payload: { expense_description: "Groceries" },
         })
       )
-    ).toBe("You added Groceries in Lisbon trip")
+    ).toBe("You added Groceries")
   })
 
   it("falls back for missing actors, descriptions and unknown kinds", () => {
@@ -402,121 +424,399 @@ describe("describeActivity", () => {
   })
 })
 
-describe("activityEffect", () => {
-  it("reads expense effects as lent or borrowed, with a tone", () => {
-    expect(
-      activityEffect(
-        activity("expense_created", { my_effect_minor: 4210 }),
-        "USD"
-      )
-    ).toEqual({
-      amountMinor: 4210,
-      currency: "USD",
-      label: "you lent",
-      tone: "owed",
-    })
-    expect(
-      activityEffect(
-        activity("expense_created", { my_effect_minor: -4210 }),
-        "USD"
-      )
-    ).toEqual({
-      amountMinor: 4210,
-      currency: "USD",
-      label: "you borrowed",
-      tone: "owe",
-    })
-  })
+describe("activityAmountLabel", () => {
+  const money = {
+    currency: "EUR",
+    total_minor: 8420,
+  }
+  const moneySubject = {
+    subject_expense: {
+      currency: "EUR",
+      kind: "expense" as const,
+      total_minor: 8420,
+    },
+  }
 
-  it("reads payment effects as paid or received, on the muted tone", () => {
+  it("signs a lent expense with the live effect and currency", () => {
     expect(
-      activityEffect(
-        activity("payment_recorded", { my_effect_minor: 1000 }),
-        "USD"
-      )
-    ).toEqual({
-      amountMinor: 1000,
-      currency: "USD",
-      label: "you paid",
-      tone: "muted",
-    })
-    expect(
-      activityEffect(
-        activity("payment_recorded", { my_effect_minor: -1000 }),
-        "USD"
-      )
-    ).toEqual({
-      amountMinor: 1000,
-      currency: "USD",
-      label: "you received",
-      tone: "muted",
-    })
-    expect(
-      activityEffect(
-        activity("payment_updated", { my_effect_minor: -1000 }),
-        "USD"
-      )
-    ).toMatchObject({ label: "you received", tone: "muted" })
-  })
-
-  it("never shows a lent or borrowed effect for a conversion", () => {
-    const effectFor = (kind: string) =>
-      activityEffect(
-        activity(kind, { my_effect_minor: 1864, payload: { currency: "CAD" } }),
-        "USD"
-      )
-
-    expect(effectFor("currency_converted")).toBeNull()
-    expect(effectFor("conversion_deleted")).toBeNull()
-    expect(effectFor("conversion_restored")).toBeNull()
-  })
-
-  it("never shows a lent or borrowed effect for a line claim", () => {
-    const effectFor = (kind: string) =>
-      activityEffect(
-        activity(kind, {
-          my_effect_minor: -4210,
-          payload: { item_name: "Pasta", currency: "USD", total_minor: 2400 },
-        }),
-        "USD"
-      )
-
-    expect(effectFor("item_claimed")).toBeNull()
-    expect(effectFor("item_unclaimed")).toBeNull()
-  })
-
-  it("hides the effect of a deleted expense", () => {
-    expect(
-      activityEffect(
-        activity("expense_deleted", { my_effect_minor: -4210 }),
-        "USD"
-      )
-    ).toBeNull()
-  })
-
-  it("uses the payload currency and hides zero effects", () => {
-    expect(
-      activityEffect(
+      activityAmountLabel(
         activity("expense_created", {
-          my_effect_minor: -500,
-          payload: { currency: "EUR" },
+          my_effect_minor: 4210,
+          payload: money,
+          ...moneySubject,
         }),
         "USD"
       )
-    ).toMatchObject({ currency: "EUR" })
-    expect(activityEffect(activity("group_created"), "USD")).toBeNull()
+    ).toEqual({
+      amountMinor: 4210,
+      currency: "EUR",
+      sign: "+",
+      tone: "owed",
+      word: "lent",
+    })
   })
 
-  it("treats an empty payload currency as missing", () => {
+  it("signs a borrowed expense with the live effect and currency", () => {
     expect(
-      activityEffect(
+      activityAmountLabel(
+        activity("expense_updated", {
+          my_effect_minor: -4210,
+          payload: money,
+          ...moneySubject,
+        }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: -4210,
+      currency: "EUR",
+      sign: "-",
+      tone: "owe",
+      word: "borrowed",
+    })
+  })
+
+  it("prefers the live currency and total over the recorded payload", () => {
+    const live = {
+      subject_expense: {
+        currency: "CAD",
+        kind: "expense" as const,
+        total_minor: 5555,
+      },
+    }
+    expect(
+      activityAmountLabel(
+        activity("expense_created", {
+          my_effect_minor: 4210,
+          payload: { currency: "USD", total_minor: 9999 },
+          ...live,
+        }),
+        "USD"
+      )
+    ).toMatchObject({ amountMinor: 4210, currency: "CAD" })
+    expect(
+      activityAmountLabel(
+        activity("expense_created", {
+          my_effect_minor: 0,
+          payload: { currency: "USD", total_minor: 9999 },
+          ...live,
+        }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: 5555,
+      currency: "CAD",
+      sign: null,
+      tone: "muted",
+      word: "total",
+    })
+  })
+
+  it("words a zero-effect expense as its total", () => {
+    expect(
+      activityAmountLabel(
+        activity("expense_created", { my_effect_minor: 0, payload: money }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: 8420,
+      currency: "EUR",
+      sign: null,
+      tone: "muted",
+      word: "total",
+    })
+    expect(activityAmountLabel(activity("expense_created"), "USD")).toBeNull()
+  })
+
+  it("reads payments as paid or received, signed the way cash moves", () => {
+    const payload = { currency: "USD", total_minor: 1000 }
+    const live = {
+      subject_expense: {
+        currency: "USD",
+        kind: "payment" as const,
+        total_minor: 1000,
+      },
+    }
+    expect(
+      activityAmountLabel(
+        activity("payment_recorded", {
+          my_effect_minor: 1000,
+          payload,
+          ...live,
+        }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: -1000,
+      currency: "USD",
+      sign: "-",
+      tone: "owe",
+      word: "paid",
+    })
+    expect(
+      activityAmountLabel(
+        activity("payment_updated", {
+          my_effect_minor: -1000,
+          payload,
+          ...live,
+        }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: 1000,
+      currency: "USD",
+      sign: "+",
+      tone: "owed",
+      word: "received",
+    })
+    expect(
+      activityAmountLabel(
+        activity("payment_recorded", { my_effect_minor: 0, payload, ...live }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: 1000,
+      currency: "USD",
+      sign: null,
+      tone: "muted",
+      word: "total",
+    })
+  })
+
+  it("words a restored payment as a payment", () => {
+    const payload = { currency: "USD", total_minor: 12000 }
+    const live = {
+      subject_expense: {
+        currency: "USD",
+        kind: "payment" as const,
+        total_minor: 12000,
+      },
+    }
+    expect(
+      activityAmountLabel(
+        activity("expense_restored", {
+          my_effect_minor: -12000,
+          payload,
+          ...live,
+        }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: 12000,
+      currency: "USD",
+      sign: "+",
+      tone: "owed",
+      word: "received",
+    })
+    expect(
+      activityAmountLabel(
+        activity("expense_restored", {
+          my_effect_minor: 12000,
+          payload,
+          ...live,
+        }),
+        "USD"
+      )
+    ).toMatchObject({ amountMinor: -12000, sign: "-", word: "paid" })
+  })
+
+  it("words a restored expense as an expense, and an unkinded restore as its total", () => {
+    const payload = { currency: "USD", total_minor: 12000 }
+    expect(
+      activityAmountLabel(
+        activity("expense_restored", {
+          subject_expense: {
+            currency: "USD",
+            kind: "expense" as const,
+            total_minor: 12000,
+          },
+          my_effect_minor: 12000,
+          payload,
+        }),
+        "USD"
+      )
+    ).toMatchObject({ amountMinor: 12000, sign: "+", word: "lent" })
+    expect(
+      activityAmountLabel(
+        activity("expense_restored", { my_effect_minor: -12000, payload }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: 12000,
+      currency: "USD",
+      sign: null,
+      tone: "muted",
+      word: "total",
+    })
+  })
+
+  it("shows the recorded total, neutral, when there is no live subject", () => {
+    const payload = { currency: "USD", total_minor: 8420 }
+    expect(
+      activityAmountLabel(
+        activity("expense_created", { my_effect_minor: 4210, payload }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: 8420,
+      currency: "USD",
+      sign: null,
+      tone: "muted",
+      word: "total",
+    })
+    expect(
+      activityAmountLabel(
+        activity("payment_recorded", {
+          my_effect_minor: -1000,
+          payload: { currency: "USD", total_minor: 1000 },
+        }),
+        "USD"
+      )
+    ).toMatchObject({ amountMinor: 1000, sign: null, word: "total" })
+  })
+
+  it("shows a deleted expense as its recorded total, removed, in the neutral tone", () => {
+    expect(
+      activityAmountLabel(
+        activity("expense_deleted", {
+          subject_expense: {
+            currency: "CAD",
+            kind: "expense" as const,
+            total_minor: 9999,
+          },
+          my_effect_minor: -4210,
+          payload: { currency: "USD", total_minor: 3600 },
+        }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: 3600,
+      currency: "USD",
+      sign: null,
+      tone: "muted",
+      word: "removed",
+    })
+  })
+
+  it("shows an item claim's recorded line amount", () => {
+    const payload = { currency: "USD", item_name: "Pasta", total_minor: 2400 }
+    expect(
+      activityAmountLabel(
+        activity("item_claimed", { my_effect_minor: -4210, payload }),
+        "USD"
+      )
+    ).toEqual({
+      amountMinor: 2400,
+      currency: "USD",
+      sign: null,
+      tone: "muted",
+      word: "claimed",
+    })
+    expect(
+      activityAmountLabel(activity("item_unclaimed", { payload }), "USD")
+    ).toMatchObject({ amountMinor: 2400, word: "unclaimed" })
+  })
+
+  it("never shows an amount for comments, conversions or member changes", () => {
+    const payload = { currency: "CAD", total_minor: 186400 }
+    for (const kind of [
+      "comment_added",
+      "currency_converted",
+      "conversion_deleted",
+      "conversion_restored",
+      "group_created",
+      "member_added",
+      "reminder_sent",
+    ]) {
+      expect(
+        activityAmountLabel(
+          activity(kind, {
+            subject_expense: {
+              currency: "CAD",
+              kind: "expense" as const,
+              total_minor: 186400,
+            },
+            my_effect_minor: 1864,
+            payload,
+          }),
+          "USD"
+        )
+      ).toBeNull()
+    }
+  })
+
+  it("falls back to the default currency for an effect with no live or payload currency", () => {
+    expect(
+      activityAmountLabel(
         activity("expense_created", {
           my_effect_minor: -500,
           payload: { currency: "" },
+          subject_expense: { currency: "", kind: "expense", total_minor: 500 },
         }),
         "USD"
       )
-    ).toMatchObject({ currency: "USD" })
+    ).toMatchObject({
+      amountMinor: -500,
+      currency: "USD",
+      sign: "-",
+      word: "borrowed",
+    })
+  })
+})
+
+describe("activityReadBatches", () => {
+  it("batches only the unread ids, in order, at the read cap", () => {
+    const rows = [
+      activity("expense_created", { id: "a1", read: false }),
+      activity("expense_created", { id: "a2", read: true }),
+      activity("expense_created", { id: "a3", read: false }),
+    ]
+    expect(activityReadBatches(rows)).toEqual([["a1", "a3"]])
+    expect(activityReadBatches([])).toEqual([])
+
+    const many = Array.from({ length: 205 }, (_, index) =>
+      activity("expense_created", { id: "u" + index, read: false })
+    )
+    const batches = activityReadBatches(many)
+    expect(batches.map((batch) => batch.length)).toEqual([200, 5])
+    expect(batches[0]?.[0]).toBe("u0")
+    expect(batches[1]?.[4]).toBe("u204")
+  })
+})
+
+describe("setActivitiesRead", () => {
+  const rows = () => [
+    activity("expense_created", { id: "a1", read: false }),
+    activity("expense_created", { id: "a2", read: true }),
+    activity("expense_created", { id: "a3", read: false }),
+  ]
+
+  it("marks named unread rows across pages and reports each flipped id once", () => {
+    const pages = [rows(), rows()]
+    const result = setActivitiesRead(pages, new Set(["a1", "a2"]))
+    expect(result.flipped).toEqual(["a1"])
+    expect(result.pages[0]?.map((item) => item.read)).toEqual([
+      true,
+      true,
+      false,
+    ])
+    expect(pages[0]?.[0]?.read).toBe(false)
+  })
+
+  it("marks every unread row when ids is null", () => {
+    const result = setActivitiesRead([rows()], null)
+    expect(result.flipped).toEqual(["a1", "a3"])
+    expect(result.pages[0]?.every((item) => item.read)).toBe(true)
+  })
+})
+
+describe("nextUnreadCount", () => {
+  it("zeroes the count for a mark-all read", () => {
+    expect(nextUnreadCount(52, null, 20)).toBe(0)
+  })
+
+  it("lowers the count by the flipped rows and never below zero", () => {
+    expect(nextUnreadCount(52, new Set(["a1"]), 1)).toBe(51)
+    expect(nextUnreadCount(1, new Set(["a1"]), 5)).toBe(0)
   })
 })
 

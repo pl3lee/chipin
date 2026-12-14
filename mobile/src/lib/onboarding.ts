@@ -1,4 +1,5 @@
 import type { OnboardingTarget } from "./onboarding-target"
+import { type PendingPushPath, pushPathMatches } from "./push-path"
 import type { PushPermissionState } from "./push-permission"
 
 export type { OnboardingTarget } from "./onboarding-target"
@@ -69,6 +70,7 @@ export type FirstRunAction =
   | { kind: "intro" }
   | { kind: "about"; invite: string }
   | { kind: "join"; invite: string }
+  | { kind: "push"; path: string }
 
 const isAuthScreen = (pathname: string): boolean =>
   pathname.startsWith("/sign-in") ||
@@ -89,6 +91,7 @@ export const firstRunAction = (input: {
   me: OnboardingMe | null
   origin: string | null
   pathname: string
+  pushPath: PendingPushPath | null
   signedIn: boolean
 }): FirstRunAction => {
   if (
@@ -118,11 +121,28 @@ export const firstRunAction = (input: {
     return input.decided ? { kind: "none" } : { kind: "about", invite: carried }
   }
 
+  if (
+    !flow &&
+    input.pushPath !== null &&
+    !openedPushPaths.has(input.pushPath.storedAt) &&
+    !pushPathMatches(input.pathname, input.pushPath.path)
+  ) {
+    openedPushPaths.add(input.pushPath.storedAt)
+    return { kind: "push", path: input.pushPath.path }
+  }
+
   if (input.decided) {
     return { kind: "none" }
   }
 
   return flow ? { kind: "intro" } : { kind: "none" }
+}
+
+const openedPushPaths = new Set<number>()
+
+/** Forgets which kept push paths this session already opened, at session end. */
+export const resetOpenedPushPaths = (): void => {
+  openedPushPaths.clear()
 }
 
 const sentThisLaunch = new Set<string>()

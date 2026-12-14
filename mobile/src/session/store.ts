@@ -1,6 +1,7 @@
 import type { Telemetry } from "@chipin/core/telemetry"
 import * as SecureStore from "expo-secure-store"
-import type { OnboardingDone } from "@/lib/onboarding"
+import { type OnboardingDone, resetOpenedPushPaths } from "@/lib/onboarding"
+import type { PendingPushPath } from "@/lib/push-path"
 import type { Discovery, DiscoveryMode, SignupMode } from "./api"
 import { DiscoveryError, discoverServer, fetchLocalBypassToken } from "./api"
 
@@ -10,6 +11,7 @@ const MODE_KEY = "chipin.signInMode"
 const SIGNUP_KEY = "chipin.signupMode"
 const PROVIDERS_KEY = "chipin.authProviders"
 const PENDING_INVITE_KEY = "chipin.pendingInvite"
+const PENDING_PUSH_PATH_KEY = "chipin.pendingPushPath"
 const ONBOARDING_DONE_KEY = "chipin.onboardingDone"
 // Written by older builds for the persisted PostHog target. Current builds
 // never read or write it; hydration deletes whatever an upgrade left behind.
@@ -25,6 +27,7 @@ export type SessionState = {
   onboardingDone: OnboardingDone | null
   origin: string | null
   pendingInvite: string | null
+  pendingPushPath: PendingPushPath | null
   phase: SessionPhase
   signIn: DiscoveryMode | null
   signup: SignupMode
@@ -39,6 +42,7 @@ let state: SessionState = {
   onboardingDone: null,
   origin: null,
   pendingInvite: null,
+  pendingPushPath: null,
   phase: "loading",
   signIn: null,
   signup: "open",
@@ -107,6 +111,7 @@ export const persistSessionToken = async (token: string): Promise<void> => {
 
 export const clearToken = async (): Promise<void> => {
   sessionGeneration += 1
+  resetOpenedPushPaths()
   clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
   update({ telemetry: null, token: null })
@@ -141,6 +146,22 @@ export const keepPendingInvite = (invite: string): void => {
 export const clearPendingInvite = async (): Promise<void> => {
   update({ pendingInvite: null })
   await SecureStore.deleteItemAsync(PENDING_INVITE_KEY).catch(() => undefined)
+}
+
+export const keepPendingPushPath = async (
+  path: string,
+  storedAt: number = Date.now()
+): Promise<void> => {
+  const pending: PendingPushPath = { path, storedAt }
+  await SecureStore.setItemAsync(PENDING_PUSH_PATH_KEY, JSON.stringify(pending))
+  update({ pendingPushPath: pending })
+}
+
+export const clearPendingPushPath = async (): Promise<void> => {
+  update({ pendingPushPath: null })
+  await SecureStore.deleteItemAsync(PENDING_PUSH_PATH_KEY).catch(
+    () => undefined
+  )
 }
 
 // serverEpoch changes whenever the app points at another server, so a slow
@@ -201,6 +222,7 @@ export const adoptServer = async (
 }
 
 export const clearServer = async (): Promise<void> => {
+  resetOpenedPushPaths()
   serverEpoch += 1
   sessionGeneration += 1
   await Promise.all([
@@ -210,6 +232,7 @@ export const clearServer = async (): Promise<void> => {
     SecureStore.deleteItemAsync(SIGNUP_KEY),
     SecureStore.deleteItemAsync(PROVIDERS_KEY),
     SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
+    SecureStore.deleteItemAsync(PENDING_PUSH_PATH_KEY),
     SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY),
     SecureStore.deleteItemAsync(LEGACY_ANALYTICS_KEY),
   ])
@@ -220,6 +243,7 @@ export const clearServer = async (): Promise<void> => {
     onboardingDone: null,
     origin: null,
     pendingInvite: null,
+    pendingPushPath: null,
     phase: "ready",
     signIn: null,
     signup: "open",
@@ -272,6 +296,7 @@ type StoredSession = {
   onboardingDone: OnboardingDone | null
   origin: string | null
   pendingInvite: string | null
+  pendingPushPath: PendingPushPath | null
   signup: SignupMode
   token: string | null
 }
@@ -324,6 +349,27 @@ const readStoredOnboardingDone = (
   return null
 }
 
+const readStoredPushPath = (value: string | null): PendingPushPath | null => {
+  if (value === null) {
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (typeof parsed === "object" && parsed !== null) {
+      const { path, storedAt } = parsed as {
+        path?: unknown
+        storedAt?: unknown
+      }
+      if (typeof path === "string" && typeof storedAt === "number") {
+        return { path, storedAt }
+      }
+    }
+  } catch {
+    // A path stored by an older build has no stored time yet.
+  }
+  return { path: value, storedAt: 0 }
+}
+
 const readStoredSession = async (): Promise<StoredSession> => {
   const [
     origin,
@@ -332,6 +378,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     signup,
     providers,
     pendingInvite,
+    storedPushPath,
     onboardingDone,
   ] = await Promise.all([
     SecureStore.getItemAsync(ORIGIN_KEY),
@@ -340,6 +387,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     SecureStore.getItemAsync(SIGNUP_KEY),
     SecureStore.getItemAsync(PROVIDERS_KEY),
     SecureStore.getItemAsync(PENDING_INVITE_KEY),
+    SecureStore.getItemAsync(PENDING_PUSH_PATH_KEY),
     SecureStore.getItemAsync(ONBOARDING_DONE_KEY),
   ])
 
@@ -349,6 +397,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     onboardingDone: readStoredOnboardingDone(onboardingDone),
     origin,
     pendingInvite,
+    pendingPushPath: readStoredPushPath(storedPushPath),
     signup: signup === "invited" ? "invited" : "open",
     token,
   }
@@ -429,6 +478,7 @@ const hydrate = async (): Promise<void> => {
         : null,
     origin: stored.origin,
     pendingInvite: state.pendingInvite ?? stored.pendingInvite,
+    pendingPushPath: state.pendingPushPath ?? stored.pendingPushPath,
     signIn: stored.mode,
     signup: stored.signup,
     token: stored.token,

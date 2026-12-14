@@ -1,5 +1,5 @@
 import {
-  activityEffect,
+  activityAmountLabel,
   activityTarget,
   describeActivity,
 } from "@chipin/core/activity"
@@ -31,6 +31,7 @@ const ACTOR_ICON_SIZE = 16
 const CHEVRON_SIZE = 16
 const CHEVRON_MARGIN_TOP = 6
 const TEXT_GAP = 3
+const DOT_SLOT = 8
 
 export function ActivityRow({
   activity,
@@ -45,14 +46,17 @@ export function ActivityRow({
 }) {
   const { colors } = useTheme()
   const segments = describeActivity(activity, meId)
-  const effect = activityEffect(activity, defaultCurrency)
+  const label = activityAmountLabel(activity, defaultCurrency)
   const target = activityTarget(activity, meId)
   const spoken = [
     activity.read ? null : "Unread.",
     segments.map((segment) => segment.text).join(""),
-    effect
-      ? `${effect.label} ${formatMoney(effect.amountMinor, effect.currency)}`
+    label
+      ? formatMoney(label.amountMinor, label.currency, {
+          signDisplay: label.sign === null ? "never" : "always",
+        }) + (label.word ? ` ${label.word}` : "")
       : null,
+    activity.group_name ? activity.group_name : null,
     formatTime(activity.created_at),
     activity.via_agent ? "via agent" : null,
   ]
@@ -65,6 +69,25 @@ export function ActivityRow({
       accessibilityLabel={target ? undefined : spoken}
       style={[ROW_FRAME, { backgroundColor: colors.card }]}
     >
+      <View
+        style={{
+          alignItems: "center",
+          height: 20,
+          justifyContent: "center",
+          width: DOT_SLOT,
+        }}
+      >
+        {!activity.read ? (
+          <View
+            style={{
+              backgroundColor: colors.accent,
+              borderRadius: DOT_SLOT / 2,
+              height: DOT_SLOT,
+              width: DOT_SLOT,
+            }}
+          />
+        ) : null}
+      </View>
       {activity.actor ? (
         <Avatar
           id={activity.actor.id}
@@ -92,11 +115,6 @@ export function ActivityRow({
       )}
       <View style={{ flex: 1, gap: TEXT_GAP }}>
         <AppText variant="small">
-          {!activity.read ? (
-            <AppText style={{ color: colors.accent }} variant="small">
-              {"• "}
-            </AppText>
-          ) : null}
           {segments.map((segment) => (
             <AppText
               key={segment.id}
@@ -108,24 +126,29 @@ export function ActivityRow({
               {segment.text}
             </AppText>
           ))}
-          {effect ? (
-            <AppText tone="muted" variant="small">
-              {" · "}
-              {effect.label}{" "}
-              <Money
-                amountMinor={effect.amountMinor}
-                currency={effect.currency}
-                tone={effect.tone}
-                variant="small"
-              />
-            </AppText>
-          ) : null}
         </AppText>
         <AppText tone="muted" variant="caption">
+          {activity.group_name ? `${activity.group_name} · ` : ""}
           {formatTime(activity.created_at)}
           {activity.via_agent ? " · via agent" : ""}
         </AppText>
       </View>
+      {label ? (
+        <View style={{ alignItems: "flex-end", gap: TEXT_GAP }}>
+          <Money
+            amountMinor={label.amountMinor}
+            currency={label.currency}
+            signDisplay={label.sign === null ? "never" : "always"}
+            tone={label.tone}
+            variant="small"
+          />
+          {label.word ? (
+            <AppText tone={label.tone} variant="caption">
+              {label.word}
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
       {target ? (
         <Ionicons
           color={colors.muted}

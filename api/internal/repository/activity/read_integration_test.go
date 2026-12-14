@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
@@ -161,6 +162,115 @@ func TestActivityRepositoryListFeed(t *testing.T) {
 	require.Equal(t, "Friend", page.Items[2].Actor.Name)
 	require.False(t, page.Items[2].Read)
 }
+
+func TestActivityRepositoryListFeedFromOthers(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := seedReadFixture(t)
+	ownID := uuid.MustParse("0195df03-b401-7000-8000-00000008000b")
+	recordActivity(t, repository, domainactivity.NewActivity{
+		ID: ownID, ActorUserID: meID, Kind: domainactivity.KindExpenseCreated,
+		GroupID: groupID, ExpenseID: groupExpenseID,
+		Payload:    domainactivity.Payload{ExpenseDescription: "Groceries", Currency: "USD"},
+		Recipients: []uuid.UUID{friendID}, CreatedAt: baseTime.Add(4 * time.Minute),
+	})
+
+	_, err := pool.Exec(t.Context(), "UPDATE activities SET actor_user_id = NULL WHERE id = $1", newestID)
+	require.NoError(t, err)
+
+	page, err := repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10, FromOthers: true})
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{newestID, middleID, oldestID}, feedIDs(page.Items))
+
+	page, err = repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{ownID, newestID, middleID, oldestID}, feedIDs(page.Items))
+}
+
+func TestActivityRepositoryListFeedLiveSubject(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := seedReadFixture(t)
+
+	page, err := repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, &domainactivity.SubjectExpense{Currency: "USD", TotalMinor: 1000, Kind: domainexpense.KindExpense}, page.Items[2].SubjectExpense)
+
+	_, err = pool.Exec(t.Context(), "UPDATE expenses SET currency = 'CAD', kind = 'payment', total_minor = 7777 WHERE id = $1", groupExpenseID)
+	require.NoError(t, err)
+
+	page, err = repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, &domainactivity.SubjectExpense{Currency: "CAD", TotalMinor: 7777, Kind: domainexpense.KindPayment}, page.Items[2].SubjectExpense)
+	require.Equal(t, "USD", page.Items[2].Payload.Currency)
+}
+
+func TestActivityRepositoryListFeedSubjectAfterRemoval(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := seedReadFixture(t)
+
+	_, err := pool.Exec(t.Context(), "UPDATE activities SET payload = payload || '{\"total_minor\":1000}'::jsonb WHERE id = $1", oldestID)
+	require.NoError(t, err)
+
+	page, err := repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, int64(600), page.Items[2].MyEffectMinor)
+	require.NotNil(t, page.Items[2].SubjectExpense)
+
+	_, err = pool.Exec(t.Context(), "UPDATE group_members SET removed_at = now() WHERE group_id = $1 AND user_id = $2", groupID, meID)
+	require.NoError(t, err)
+	_, err = pool.Exec(t.Context(), "UPDATE expenses SET currency = 'CAD', total_minor = 7777 WHERE id = $1", groupExpenseID)
+	require.NoError(t, err)
+
+	page, err = repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, oldestID, page.Items[2].ID)
+	require.Nil(t, page.Items[2].SubjectExpense)
+	require.Equal(t, int64(0), page.Items[2].MyEffectMinor)
+	require.Equal(t, "USD", page.Items[2].Payload.Currency)
+	if page.Items[2].Payload.TotalMinor == nil {
+		t.Fatal("recorded payload total is missing")
+	}
+	require.Equal(t, int64(1000), *page.Items[2].Payload.TotalMinor)
+}
+
+func TestActivityRepositoryConversionSubjectIsAbsent(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := seedReadFixture(t)
+	legID := uuid.MustParse("0195df03-b401-7000-8000-00000008000c")
+	activityID := uuid.MustParse("0195df03-b401-7000-8000-00000008000d")
+	_, err := pool.Exec(t.Context(), `
+		INSERT INTO expenses (id, group_id, kind, description, category, currency, total_minor, split_method, expense_date, created_by_user_id, updated_by_user_id, created_at, updated_at)
+		VALUES ($1, $2, 'conversion', 'Conversion leg', 'general', 'USD', 500, 'equal', $3, $4, $4, now(), now())
+	`, legID, groupID, baseTime, friendID)
+	require.NoError(t, err)
+	_, err = pool.Exec(t.Context(), "INSERT INTO expense_payers (expense_id, user_id, paid_minor) VALUES ($1, $2, 500)", legID, meID)
+	require.NoError(t, err)
+	_, err = pool.Exec(t.Context(), "INSERT INTO expense_shares (expense_id, user_id, owed_minor) VALUES ($1, $2, 500)", legID, friendID)
+	require.NoError(t, err)
+	recordActivity(t, repository, domainactivity.NewActivity{
+		ID: activityID, ActorUserID: friendID, Kind: domainactivity.KindCurrencyConverted,
+		GroupID: groupID, ExpenseID: legID,
+		Payload:    domainactivity.Payload{Currency: "USD", TotalMinor: int64Ptr(500)},
+		Recipients: []uuid.UUID{meID}, CreatedAt: baseTime.Add(5 * time.Minute),
+	})
+
+	history, err := repository.ListExpenseHistory(t.Context(), meID, legID)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Nil(t, history[0].SubjectExpense)
+	require.Equal(t, int64(0), history[0].MyEffectMinor)
+
+	page, err := repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, activityID, page.Items[0].ID)
+	require.Nil(t, page.Items[0].SubjectExpense)
+	require.Equal(t, int64(0), page.Items[0].MyEffectMinor)
+}
+
+func int64Ptr(value int64) *int64 { return &value }
 
 func TestActivityRepositoryListFeedCursor(t *testing.T) {
 	t.Parallel()

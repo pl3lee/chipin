@@ -1,3 +1,4 @@
+import * as SecureStore from "expo-secure-store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Discovery } from "./api"
@@ -213,5 +214,90 @@ describe("session-scoped telemetry", () => {
 
     expect(store.getSession().telemetry).toEqual(telemetry)
     expect(discoverServer).toHaveBeenCalledWith(origin)
+  })
+})
+
+describe("pending push path", () => {
+  it("stores a tapped notification path durably and clears it once opened", async () => {
+    const store = await loadStore()
+
+    await store.keepPendingPushPath(
+      "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      1234
+    )
+    expect(store.getSession().pendingPushPath).toEqual({
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      storedAt: 1234,
+    })
+    expect(secure.get("chipin.pendingPushPath")).toBe(
+      JSON.stringify({
+        path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+        storedAt: 1234,
+      })
+    )
+
+    await store.clearPendingPushPath()
+    expect(store.getSession().pendingPushPath).toBeNull()
+    expect(secure.has("chipin.pendingPushPath")).toBe(false)
+  })
+
+  it("does not record the path in memory when the durable write fails", async () => {
+    const store = await loadStore()
+    vi.spyOn(SecureStore, "setItemAsync").mockRejectedValueOnce(
+      new Error("secure store unavailable")
+    )
+
+    await expect(
+      store.keepPendingPushPath("/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90")
+    ).rejects.toThrow("secure store unavailable")
+    expect(store.getSession().pendingPushPath).toBeNull()
+  })
+
+  it("keeps a kept path when the token is cleared, for an expired session", async () => {
+    const store = await loadStore()
+    await store.keepPendingPushPath(
+      "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      1234
+    )
+
+    await store.clearToken()
+
+    expect(store.getSession().pendingPushPath).toEqual({
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      storedAt: 1234,
+    })
+  })
+
+  it("restores a kept push path on the next launch", async () => {
+    secure.set("chipin.origin", origin)
+    secure.set("chipin.signInMode", "google")
+    secure.set("chipin.authProviders", JSON.stringify(["google"]))
+    secure.set("chipin.pendingPushPath", "/(tabs)/activity")
+    const store = await loadStore()
+
+    await store.hydrateSession()
+
+    expect(store.getSession().pendingPushPath).toEqual({
+      path: "/(tabs)/activity",
+      storedAt: 0,
+    })
+  })
+
+  it("restores the stored time of a kept push path on the next launch", async () => {
+    secure.set("chipin.origin", origin)
+    secure.set("chipin.signInMode", "google")
+    secure.set("chipin.authProviders", JSON.stringify(["google"]))
+    secure.set(
+      "chipin.pendingPushPath",
+      JSON.stringify({ path: "/(tabs)/activity", storedAt: 9876 })
+    )
+    const store = await loadStore()
+
+    await store.hydrateSession()
+
+    expect(store.getSession().pendingPushPath).toEqual({
+      path: "/(tabs)/activity",
+      storedAt: 9876,
+    })
   })
 })
