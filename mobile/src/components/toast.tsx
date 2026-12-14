@@ -119,6 +119,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
           >
             <View
+              collapsable={false}
               style={{
                 alignItems: "center",
                 backgroundColor: colors.ink,

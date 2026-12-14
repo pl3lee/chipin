@@ -685,13 +685,6 @@ function SettleUpForm({
         check: true,
         message: line ? line.prefix : "Payment updated",
       })
-      // Clear the dirty baseline and the save lock in the same handler before
-      // disablePrevention, so the prop and the hook's state agree.
-      setState((current) => ({
-        ...current,
-        baseline: draftKey(current.draft, current.groupId),
-      }))
-      setSaving(false)
       disablePrevention()
       onClose()
     } catch (caught) {
@@ -719,6 +712,7 @@ function SettleUpForm({
             the draft, so what was submitted is what lands. The pinned footer
             keeps its own buttons. */}
         <View
+          collapsable={false}
           accessibilityElementsHidden={saving}
           importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
           pointerEvents={saving ? "none" : "auto"}
