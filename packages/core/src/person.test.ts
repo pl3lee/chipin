@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { Expense, Person } from "./generated/model"
 import {
+  canRemind,
   displayName,
   expensePeople,
   isSignInMethodsUnavailable,
@@ -10,6 +11,13 @@ import {
 } from "./person"
 
 const meId = "01a21730-18ca-7bbb-8b16-a1190458f744"
+
+describe("canRemind", () => {
+  it("allows active people and excludes deleted people", () => {
+    expect(canRemind({ is_deleted: false })).toBe(true)
+    expect(canRemind({ is_deleted: true })).toBe(false)
+  })
+})
 
 describe("isSignInMethodsUnavailable", () => {
   it("hides sign-in methods from the App Review person", () => {

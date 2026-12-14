@@ -96,7 +96,7 @@ func TestRemindersRoutes_NoDebtRejected(t *testing.T) {
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusUnprocessableEntity,
 		Title:  "Unprocessable Entity",
-		Detail: "This person does not owe you here.",
+		Detail: "this person does not owe you",
 		Key:    sharedapi.ErrorKeyInvalidRequest,
 	}, body))
 }

@@ -1,6 +1,7 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceClaims,
+  friendOwesMe,
   friendBalanceLines,
   friendShortName,
 } from "@chipin/core/friend"
@@ -357,8 +358,7 @@ export default function FriendScreen() {
                 }
               />
             ) : null}
-            {canRemind(person) &&
-            claims.some(({ direction }) => direction === "owed") ? (
+            {canRemind(person) && friendOwesMe(body?.balances) ? (
               <FriendSheetRow
                 disabled={remindMutation.isPending}
                 icon="notifications-outline"

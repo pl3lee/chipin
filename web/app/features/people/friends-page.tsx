@@ -1,6 +1,9 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
 import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
-import { outstandingBalances } from "@chipin/core/friend"
+import {
+  friendBalanceDirection,
+  outstandingBalances,
+} from "@chipin/core/friend"
 import { UserPlus, UsersRound } from "lucide-react"
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router"
@@ -27,6 +30,18 @@ export function FriendsPage() {
   const balancesByPerson = new Map(
     balances.map((line) => [line.person.id, line])
   )
+  const friendGroups = [
+    { direction: "owed" as const, title: "Owes you" },
+    { direction: "owe" as const, title: "You owe" },
+    { direction: "settled" as const, title: "Settled" },
+  ].map(({ direction, title }) => ({
+    friends: friends.filter(
+      (friend) =>
+        friendBalanceDirection(balancesByPerson.get(friend.id)?.balances) ===
+        direction
+    ),
+    title,
+  }))
 
   return (
     <div className="py-5 lg:py-8">
@@ -68,53 +83,64 @@ export function FriendsPage() {
           />
         </div>
       ) : (
-        <ul className="mt-6 border-border border-t">
-          {friends.map((friend) => {
-            const line = balancesByPerson.get(friend.id)
-            const active = outstandingBalances(line?.balances)
+        <div className="mt-6 space-y-6">
+          {friendGroups
+            .filter((group) => group.friends.length > 0)
+            .map((group) => (
+              <section key={group.title}>
+                <h2 className="mb-2 font-medium text-muted-foreground text-sm">
+                  {group.title}
+                </h2>
+                <ul className="border-border border-t">
+                  {group.friends.map((friend) => {
+                    const line = balancesByPerson.get(friend.id)
+                    const active = outstandingBalances(line?.balances)
 
-            return (
-              <li className="border-border/70 border-b" key={friend.id}>
-                <Link
-                  className="flex items-center gap-3 py-3 transition-colors hover:bg-muted/40"
-                  to={`/app/friends/${friend.id}`}
-                >
-                  <PersonAvatar
-                    id={friend.id}
-                    isPlaceholder={friend.is_placeholder}
-                    name={friend.name}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-sm">
-                      {friend.name}
-                    </span>
-                    <span className="block truncate text-muted-foreground text-xs">
-                      {friend.email ?? "Not signed up yet"}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                    {active.length === 0 ? (
-                      <span className="text-muted-foreground text-sm">
-                        settled up
-                      </span>
-                    ) : (
-                      active.map((balance) => (
-                        <BalanceLabel
-                          amountMinor={balance.amount_minor}
-                          currency={balance.currency}
-                          key={balance.currency}
-                        />
-                      ))
-                    )}
-                    <ApproxAmount
-                      converted={toConvertedAmount(line?.converted)}
-                    />
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+                    return (
+                      <li className="border-border/70 border-b" key={friend.id}>
+                        <Link
+                          className="flex items-center gap-3 py-3 transition-colors hover:bg-muted/40"
+                          to={`/app/friends/${friend.id}`}
+                        >
+                          <PersonAvatar
+                            id={friend.id}
+                            isPlaceholder={friend.is_placeholder}
+                            name={friend.name}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-sm">
+                              {friend.name}
+                            </span>
+                            <span className="block truncate text-muted-foreground text-xs">
+                              {friend.email ?? "Not signed up yet"}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+                            {active.length === 0 ? (
+                              <span className="text-muted-foreground text-sm">
+                                settled up
+                              </span>
+                            ) : (
+                              active.map((balance) => (
+                                <BalanceLabel
+                                  amountMinor={balance.amount_minor}
+                                  currency={balance.currency}
+                                  key={balance.currency}
+                                />
+                              ))
+                            )}
+                            <ApproxAmount
+                              converted={toConvertedAmount(line?.converted)}
+                            />
+                          </span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ))}
+        </div>
       )}
 
       <AddFriendDialog

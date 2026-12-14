@@ -42,7 +42,16 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
   const [formError, setFormError] = useState<string | null>(null)
   const createFriend = usePostV1Friends()
 
-  const close = () => {
+  const close = (discard = false) => {
+    const hasUnsavedFriend =
+      input.name.trim() !== "" || input.email.trim() !== ""
+    if (
+      !discard &&
+      hasUnsavedFriend &&
+      !window.confirm("Discard this friend? Your changes will be lost.")
+    ) {
+      return
+    }
     onOpenChange(false)
     setInput(emptyInput)
     setErrors({})
@@ -64,11 +73,9 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
       const person = successData(created.data)
       await queryClient.invalidateQueries()
       toast.success(
-        person?.is_placeholder
-          ? `${person.name} is on the list as a placeholder.`
-          : `${person?.name ?? input.name.trim()} is on the list.`
+        `Friend added. You can now add expenses with ${person?.name ?? input.name.trim()}.`
       )
-      close()
+      close(true)
     } catch (error) {
       setFormError(errorMessage(error))
     }

@@ -280,6 +280,14 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   owe $780.31 · Lisbon trip: owes you €127.73"), not a card.
 - The shared expense list.
 
+### Friends `/app/friends`
+
+- Group friends into **Owes you**, **You owe**, and **Settled** sections. Classify from the
+  per-currency balances without netting currencies; when both directions are present, show the
+  person under **Owes you** and keep each amount visible.
+- Closing a changed Add friend form asks before discarding. After saving, confirm that expenses
+  can now be added with that person.
+
 ### Activity `/app/activity`
 
 Feed grouped by day. Each item is one sentence ("Sam added **Groceries**") with a

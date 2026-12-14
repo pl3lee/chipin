@@ -51,6 +51,24 @@ export const friendBalanceClaims = (
           : 1
     )
 
+export type FriendBalanceDirection = "owed" | "owe" | "settled"
+
+// A friend can have balances in both directions across currencies. Keep those
+// amounts separate, and use the owed direction when deciding whether a
+// reminder is useful.
+export const friendBalanceDirection = (
+  balances: readonly MoneyBody[] | null | undefined
+): FriendBalanceDirection => {
+  const active = outstandingBalances(balances)
+  if (active.some((balance) => balance.amount_minor > 0)) return "owed"
+  if (active.some((balance) => balance.amount_minor < 0)) return "owe"
+  return "settled"
+}
+
+export const friendOwesMe = (
+  balances: readonly MoneyBody[] | null | undefined
+): boolean => friendBalanceDirection(balances) === "owed"
+
 export const friendBalanceLines = (
   body: FriendBalanceResponseBody
 ): FriendBalanceLine[] => {

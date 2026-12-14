@@ -3,6 +3,7 @@ import {
   type FriendBalanceClaim,
   type FriendBalanceLine,
   friendBalanceClaims,
+  friendOwesMe,
   friendBalanceLines,
   friendShortName,
 } from "@chipin/core/friend"
@@ -305,8 +306,7 @@ export function FriendView() {
                   Convert balances
                 </DropdownMenuItem>
               ) : null}
-              {canRemind(person) &&
-              claims.some(({ direction }) => direction === "owed") ? (
+              {canRemind(person) && friendOwesMe(body.balances) ? (
                 <DropdownMenuItem
                   disabled={remindMutation.isPending}
                   onClick={() => void remind()}

@@ -47,11 +47,24 @@ export function FriendFormSheet({
     setFormError(null)
   }, [person?.email, person?.name, visible])
 
-  const close = () => {
+  const finishClose = () => {
     setInput({ email: "", name: "" })
     setErrors({})
     setFormError(null)
     onClose()
+  }
+
+  const close = (discard = false) => {
+    const hasUnsavedFriend =
+      !editing && (input.name.trim() !== "" || input.email.trim() !== "")
+    if (!discard && hasUnsavedFriend) {
+        Alert.alert("Discard this friend?", "Your changes will be lost.", [
+          { text: "Keep editing", style: "cancel" },
+          { text: "Discard", style: "destructive", onPress: finishClose },
+        ])
+      return
+    }
+    finishClose()
   }
 
   const submit = async () => {
@@ -81,12 +94,10 @@ export function FriendFormSheet({
         await queryClient.invalidateQueries()
         Alert.alert(
           "Friend added",
-          createdPerson?.is_placeholder
-            ? `${createdPerson.name} is on the list as a placeholder.`
-            : `${createdPerson?.name ?? input.name.trim()} is on the list.`
+          `You can now add expenses with ${createdPerson?.name ?? input.name.trim()}.`
         )
       }
-      close()
+      close(true)
     } catch (error) {
       setFormError(describeError(error))
     }

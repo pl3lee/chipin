@@ -7,6 +7,9 @@ tags: [people]
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 45000
+- assertVisible: "Owes you"
+- assertVisible: "You owe"
+- assertVisible: "Settled"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -49,6 +52,28 @@ tags: [people]
     timeout: 20000
 - tapOn:
     id: "Name"
+- inputText: "Unsubmitted friend"
+- pressKey: Enter
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Discard this friend[?]"
+    timeout: 10000
+- tapOn: "Keep editing"
+- tapOn: "Cancel"
+- tapOn: "Discard"
+- extendedWaitUntil:
+    visible: "Add friend"
+    timeout: 10000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
+- tapOn: "Add friend"
+- extendedWaitUntil:
+    visible: "Add a friend"
+    timeout: 20000
+- tapOn:
+    id: "Name"
 - runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "Quinn Park"
 - pressKey: Enter
@@ -60,6 +85,7 @@ tags: [people]
 - extendedWaitUntil:
     visible: "Friend added"
     timeout: 20000
+- assertVisible: "You can now add expenses with Quinn Park[.]"
 - tapOn: "OK"
 - runFlow:
     file: ../subflows/row.yaml
@@ -104,6 +130,10 @@ tags: [people]
     visible: "No expenses with Quinn yet[.]"
     timeout: 20000
 - assertVisible: "You.re all settled up with Quinn[.]"
+- waitForAnimationToEnd
+- tapOn: "More actions"
+- assertNotVisible: "([\\uE000-\\uF8FF], )?Remind"
+- tapOn: "Close"
 - runFlow: ../subflows/back.yaml
 
 # Reminders go through the friend's menu.

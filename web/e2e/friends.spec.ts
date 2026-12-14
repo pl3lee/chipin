@@ -29,6 +29,15 @@ test.describe("friends", () => {
     await expect(alex).toContainText("you owe")
     await expect(alex).toContainText("$780.31")
     await expect(friendRow(page, "Grandma")).toContainText("settled up")
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Owes you" })
+    ).toBeVisible()
+    await expect(
+      page.getByRole("heading", { level: 2, name: "You owe" })
+    ).toBeVisible()
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Settled" })
+    ).toBeVisible()
 
     await alex.getByRole("link", { name: /Alex Chen/ }).click()
     await expect(
@@ -56,7 +65,10 @@ test.describe("friends", () => {
     await dialog.getByLabel("Email (optional)").fill(email)
     await dialog.getByRole("button", { name: "Add friend" }).click()
 
-    await expectToast(page, `${name} is on the list.`)
+    await expectToast(
+      page,
+      `Friend added. You can now add expenses with ${name}.`
+    )
     await expect(friendRow(page, email)).toContainText(email)
     await expect(friendRow(page, email)).toContainText("settled up")
     const friends = await devApi.friends()
@@ -70,7 +82,10 @@ test.describe("friends", () => {
     await dialog.getByLabel("Name").fill("Zoe Quinn")
     await dialog.getByRole("button", { name: "Add friend" }).click()
 
-    await expectToast(page, "Zoe Quinn is on the list as a placeholder.")
+    await expectToast(
+      page,
+      "Friend added. You can now add expenses with Zoe Quinn."
+    )
     const row = friendRow(page, "Zoe Quinn")
     await expect(row).toContainText("Not signed up yet")
     await expect(row).toContainText("settled up")
@@ -78,6 +93,26 @@ test.describe("friends", () => {
     expect(
       friends.find((friend) => friend.name === "Zoe Quinn")?.is_placeholder
     ).toBe(true)
+  })
+
+  test("asks before closing a changed add friend dialog", async ({ page }) => {
+    await openApp(page, "/app/friends")
+    await page.getByRole("button", { name: "Add friend" }).click()
+    const dialog = page.getByRole("dialog", { name: "Add a friend" })
+    await dialog.getByLabel("Name").fill("Unsubmitted friend")
+
+    const keepDialog = page.waitForEvent("dialog")
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    const keepPrompt = await keepDialog
+    expect(keepPrompt.message).toContain("Your changes will be lost.")
+    await keepPrompt.dismiss()
+    await expect(dialog).toBeVisible()
+
+    const discardDialog = page.waitForEvent("dialog")
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await (await discardDialog).accept()
+    await expect(dialog).toHaveCount(0)
+    await expect(friendRow(page, "Unsubmitted friend")).toHaveCount(0)
   })
 
   test("removes a settled friend", async ({ page }) => {

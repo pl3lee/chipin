@@ -800,7 +800,7 @@ lines is read from its items. Rules:
 - `POST /v1/reminders` `{ person_id, group_id? }` → 204, records `reminder_sent`.
   The recipient must owe the sender in at least one currency. A group reminder uses the
   group's displayed debts, and a friend reminder uses the friend balance. No matching
-  debt returns 422 without recording an activity.
+  debt returns 422 (`this person does not owe you`) without recording an activity.
 - `GET /v1/insights?group_id&date_from&date_to` → my share in my default currency (other
   currencies converted, `approximate: true` when any were): `{ currency, approximate,
   left_out_currencies: [string], my_share_minor, paid_minor, by_category: [{ category,

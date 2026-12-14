@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 import {
   friendBalanceClaims,
+  friendBalanceDirection,
   friendBalanceLines,
+  friendOwesMe,
   friendShortName,
   outstandingBalances,
 } from "./friend"
@@ -56,6 +58,25 @@ describe("friendBalanceClaims", () => {
     expect(friendBalanceClaims([{ amount_minor: 0, currency: "USD" }])).toEqual(
       []
     )
+  })
+})
+
+describe("friendBalanceDirection", () => {
+  it("groups by owed, owe, or settled without netting currencies", () => {
+    expect(
+      friendBalanceDirection([
+        { amount_minor: -78031, currency: "USD" },
+        { amount_minor: 12773, currency: "EUR" },
+      ])
+    ).toBe("owed")
+    expect(friendOwesMe([{ amount_minor: 12773, currency: "EUR" }])).toBe(true)
+    expect(friendBalanceDirection([{ amount_minor: -1, currency: "USD" }])).toBe(
+      "owe"
+    )
+    expect(friendBalanceDirection([{ amount_minor: 0, currency: "USD" }])).toBe(
+      "settled"
+    )
+    expect(friendOwesMe(null)).toBe(false)
   })
 })
 
