@@ -12,8 +12,10 @@ import {
   manualDraft,
   type PaymentDraft,
   type PersonalDraft,
+  paymentAccountError,
   paymentForm,
   paymentParties,
+  paymentPartiesError,
   paymentPeople,
   pickedPerson,
   recordedForPayment,
@@ -341,8 +343,6 @@ function SettleUpForm({
   const [thirdParty, setThirdParty] = useState(false)
   const [personal, setPersonal] = useState<PersonalDraft | null>(null)
   const [directionPicked, setDirectionPicked] = useState(false)
-  // One complete draft with the baseline it is compared against, so a
-  // replacement commits both at once.
   const [state, setState] = useState<DraftCommit>(() =>
     payment
       ? editDraft(payment, groupId)
@@ -385,15 +385,18 @@ function SettleUpForm({
         simplified: contextGroup.simplify_debts === true,
       }
     : null
+  const participantsQuery = paymentGroupId === null ? friendsQuery : groupsQuery
   const people = useMemo(
     () =>
       paymentPeople({
+        friends,
+        groupId: paymentGroupId,
+        groupMembers: contextGroup?.members ?? null,
         me,
+        participantsFailed: participantsQuery.isError,
         payment,
-        people:
-          paymentGroupId === null ? friends : (contextGroup?.members ?? []),
       }),
-    [contextGroup, friends, me, payment, paymentGroupId]
+    [contextGroup, friends, me, payment, paymentGroupId, participantsQuery]
   )
   const amountResult = evaluateAmountExpression(amount, currency)
   const today = todayISO()
@@ -430,10 +433,7 @@ function SettleUpForm({
     meId !== "" &&
     suggestionsQuery.isSuccess &&
     (groupId === null || groupsQuery.isSuccess)
-  // Rows need my identity first: without it every row would read "owes you".
   const rowsReady = meId !== "" && suggestionsQuery.isSuccess
-  // An edit cannot tell a personal payment from someone else's until my
-  // identity lands, so it waits rather than showing the wrong switch.
   const identityBlocked = payment !== null && meId === ""
 
   const setOtherId = (personId: string) => {
@@ -531,18 +531,25 @@ function SettleUpForm({
   const check = validatePaymentDraft(draft, paymentGroupId, meId || undefined)
   const canSubmit = formVisible && check.ok
 
-  const participantsName =
-    paymentGroupId === null ? "your friends" : "this group's members"
-  const participantsQuery = paymentGroupId === null ? friendsQuery : groupsQuery
   const loadError =
-    suggestionsQuery.error ?? meQuery.error ?? participantsQuery.error
+    suggestionsQuery.error ??
+    meQuery.error ??
+    (payment !== null
+      ? participantsQuery.error
+      : (friendsQuery.error ?? groupsQuery.error))
   const loadErrorMessage = !loadError
     ? null
-    : meQuery.error
-      ? describeError(meQuery.error)
-      : participantsQuery.error
-        ? `ChipIn couldn't load ${participantsName}.`
-        : describeError(loadError)
+    : payment !== null && meQuery.error
+      ? paymentAccountError
+      : meQuery.error
+        ? describeError(meQuery.error)
+        : payment !== null && participantsQuery.error
+          ? paymentPartiesError(paymentGroupId)
+          : friendsQuery.error
+            ? paymentPartiesError(null)
+            : groupsQuery.error && paymentGroupId !== null
+              ? paymentPartiesError(paymentGroupId)
+              : describeError(loadError)
   const retryLoad = () => {
     if (suggestionsQuery.error) {
       void suggestionsQuery.refetch()
@@ -550,8 +557,17 @@ function SettleUpForm({
     if (meQuery.error) {
       void meQuery.refetch()
     }
-    if (participantsQuery.error) {
-      void participantsQuery.refetch()
+    if (payment !== null) {
+      if (participantsQuery.error) {
+        void participantsQuery.refetch()
+      }
+      return
+    }
+    if (friendsQuery.error) {
+      void friendsQuery.refetch()
+    }
+    if (groupsQuery.error) {
+      void groupsQuery.refetch()
     }
   }
 

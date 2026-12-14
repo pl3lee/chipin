@@ -34,20 +34,35 @@ export const suggestionLine = (
 }
 
 export type PaymentPeopleInput = {
+  friends: readonly Person[] | null | undefined
+  groupId: string | null
+  groupMembers: readonly Person[] | null | undefined
   me: Person | null
+  participantsFailed?: boolean
   payment?: {
     payers?: readonly { person: Person }[] | null
     shares?: readonly { person: Person }[] | null
   } | null
-  people: readonly Person[] | null | undefined
 }
+
+export const paymentPartiesError = (groupId: string | null): string =>
+  groupId === null
+    ? "ChipIn couldn't load your friends."
+    : "ChipIn couldn't load this group's members."
+
+export const paymentAccountError = "ChipIn couldn't load your account."
 
 export const paymentPeople = (input: PaymentPeopleInput): Person[] => {
   const byId = new Map<string, Person>()
   if (input.me) {
     byId.set(input.me.id, input.me)
   }
-  for (const person of input.people ?? []) {
+  const listed = input.participantsFailed
+    ? []
+    : input.groupId === null
+      ? (input.friends ?? [])
+      : (input.groupMembers ?? [])
+  for (const person of listed) {
     byId.set(person.id, person)
   }
   for (const payer of input.payment?.payers ?? []) {
@@ -361,13 +376,8 @@ export const recordedPayment = (
 
 export const draftKey = (draft: PaymentDraft, groupId: string | null): string =>
   JSON.stringify([
-    draft.amount,
-    draft.currency,
-    draft.date,
-    draft.fromId,
-    draft.notes,
-    draft.toId,
     groupId,
+    Object.entries(draft).sort(([left], [right]) => left.localeCompare(right)),
   ])
 
 export const isDraftDirty = (

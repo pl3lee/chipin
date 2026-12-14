@@ -12,8 +12,10 @@ import {
   manualDraft,
   type PaymentDraft,
   type PersonalDraft,
+  paymentAccountError,
   paymentForm,
   paymentParties,
+  paymentPartiesError,
   paymentPeople,
   pickedPerson,
   recordedForPayment,
@@ -186,8 +188,6 @@ export function SettleUpDialog({
   const [thirdParty, setThirdParty] = useState(false)
   const [personal, setPersonal] = useState<PersonalDraft | null>(null)
   const [directionPicked, setDirectionPicked] = useState(false)
-  // One complete draft with the baseline it is compared against, so a
-  // replacement commits both at once.
   const [state, setState] = useState<DraftCommit>(() =>
     editing
       ? editDraft(editing, options.groupId ?? null)
@@ -214,15 +214,18 @@ export function SettleUpDialog({
         simplified: contextGroup.simplify_debts === true,
       }
     : null
+  const participantsQuery = paymentGroupId === null ? friendsQuery : groupsQuery
   const manualPeople = useMemo(
     () =>
       paymentPeople({
+        friends,
+        groupId: paymentGroupId,
+        groupMembers: contextGroup?.members ?? null,
         me: me ?? null,
+        participantsFailed: participantsQuery.isError,
         payment: editing,
-        people:
-          paymentGroupId === null ? friends : (contextGroup?.members ?? []),
       }),
-    [contextGroup, editing, friends, me, paymentGroupId]
+    [contextGroup, editing, friends, me, paymentGroupId, participantsQuery]
   )
 
   const { amount, currency, date, fromId, notes, toId } = draft
@@ -265,8 +268,6 @@ export function SettleUpDialog({
     thirdPartyMode,
     warnings,
   } = form
-  // An edit cannot tell a personal payment from someone else's until my
-  // identity lands, so it waits rather than showing the wrong switch.
   const identityBlocked = editing !== null && meId === ""
   const setupReady =
     meId !== "" &&
@@ -278,13 +279,9 @@ export function SettleUpDialog({
       friendsQuery.isError ||
       groupsQuery.isError ||
       suggestionsQuery.isError)
-  const participantsName =
-    paymentGroupId === null ? "your friends" : "this group's members"
-  const participantsError =
-    paymentGroupId === null ? friendsQuery.error : groupsQuery.error
   const editParticipantsError =
-    editing !== null && meId !== "" && participantsError !== null
-      ? `ChipIn couldn't load ${participantsName}. Try again.`
+    editing !== null && meId !== "" && participantsQuery.isError
+      ? paymentPartiesError(paymentGroupId)
       : null
   const retryParticipants = () => {
     if (paymentGroupId === null) {
@@ -297,8 +294,11 @@ export function SettleUpDialog({
       void groupsQuery.refetch()
     }
   }
-  // Rows need my identity first: without it every row would read "owes you".
   const rowsReady = meId !== "" && suggestionsQuery.isSuccess
+  const rowsPending =
+    !rowsReady &&
+    visibleSuggestions.length === 0 &&
+    (suggestionsQuery.isPending || meQuery.isPending)
   const retrySetup = () => {
     if (meQuery.isError) {
       void meQuery.refetch()
@@ -515,11 +515,11 @@ export function SettleUpDialog({
               <div className="space-y-2">
                 {setupError ? (
                   <SetupError
-                    message="ChipIn couldn't load your balances. Try again."
+                    message="ChipIn couldn't load your balances."
                     onRetry={retrySetup}
                   />
                 ) : null}
-                {rowsReady ? (
+                {rowsReady || visibleSuggestions.length > 0 ? (
                   visibleSuggestions.length === 0 ? (
                     <p className="text-muted-foreground text-sm">
                       Nothing outstanding right now.
@@ -573,12 +573,12 @@ export function SettleUpDialog({
                       )
                     })
                   )
-                ) : (
+                ) : rowsPending ? (
                   <div className="space-y-2">
                     <Skeleton className="h-12 w-full rounded-md" />
                     <Skeleton className="h-12 w-full rounded-md" />
                   </div>
-                )}
+                ) : null}
                 <Button
                   disabled={!setupReady || saving}
                   onClick={startManual}
@@ -593,14 +593,14 @@ export function SettleUpDialog({
 
             {formVisible && identityBlocked ? (
               meQuery.isError ? (
-                <div className="border-border border-t pt-4">
+                <div>
                   <SetupError
-                    message="ChipIn couldn't load your balances. Try again."
+                    message={paymentAccountError}
                     onRetry={retrySetup}
                   />
                 </div>
               ) : (
-                <div className="space-y-2 border-border border-t pt-4">
+                <div className="space-y-2">
                   <Skeleton className="h-11 w-full rounded-md" />
                   <Skeleton className="h-11 w-full rounded-md" />
                 </div>
@@ -608,7 +608,7 @@ export function SettleUpDialog({
             ) : null}
 
             {formVisible && !identityBlocked && editParticipantsError ? (
-              <div className="border-border border-t pt-4">
+              <div>
                 <SetupError
                   message={editParticipantsError}
                   onRetry={retryParticipants}

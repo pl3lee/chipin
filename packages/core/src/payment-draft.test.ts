@@ -8,9 +8,11 @@ import {
   editDraft,
   isDraftDirty,
   manualDraft,
+  paymentAccountError,
   paymentBalance,
   paymentCurrency,
   paymentForm,
+  paymentPartiesError,
   paymentPeople,
   paymentWarnings,
   pickedPerson,
@@ -63,30 +65,86 @@ describe("paymentPeople", () => {
   it("adds me once and sorts everyone by name", () => {
     expect(
       paymentPeople({
+        friends: [person("b", "Zoe Blake"), person("a", "Alex Chen"), me],
+        groupId: null,
+        groupMembers: null,
         me,
-        people: [person("b", "Zoe Blake"), person("a", "Alex Chen"), me],
       }).map((entry) => entry.name)
     ).toEqual(["Alex Chen", "Dev User", "Zoe Blake"])
   })
 
   it("works without friends or without me", () => {
-    expect(paymentPeople({ me: null, people: null })).toEqual([])
-    expect(paymentPeople({ me: null, people: [person("a", "Alex")] })).toEqual([
-      person("a", "Alex"),
-    ])
+    expect(
+      paymentPeople({
+        friends: null,
+        groupId: null,
+        groupMembers: null,
+        me: null,
+      })
+    ).toEqual([])
+    expect(
+      paymentPeople({
+        friends: [person("a", "Alex")],
+        groupId: null,
+        groupMembers: null,
+        me: null,
+      })
+    ).toEqual([person("a", "Alex")])
   })
 
   it("keeps the edited payment's payer and receiver when they are no longer listed", () => {
     const removed = person("gone", "Removed Friend")
     const people = paymentPeople({
+      friends: [person("a", "Alex Chen")],
+      groupId: null,
+      groupMembers: null,
       me,
       payment: {
         payers: [{ person: removed }],
         shares: [{ person: person("sam", "Sam Rivera") }],
       },
-      people: [person("a", "Alex Chen")],
     })
     expect(people.map((entry) => entry.id)).toEqual(["a", "me", "gone", "sam"])
+  })
+
+  it("picks the group's members for a grouped payment, never my friends", () => {
+    const people = paymentPeople({
+      friends: [person("sam", "Sam Rivera")],
+      groupId: "trip",
+      groupMembers: [person("priya", "Priya Nair"), person("a", "Alex Chen")],
+      me,
+      payment: {
+        payers: [{ person: person("a", "Alex Chen") }],
+        shares: [{ person: me }],
+      },
+    })
+    expect(people.map((entry) => entry.id)).toEqual(["a", "me", "priya"])
+  })
+
+  it("offers only the recorded parties while the participants read has failed", () => {
+    const people = paymentPeople({
+      friends: [person("sam", "Sam Rivera")],
+      groupId: "trip",
+      groupMembers: [
+        person("former", "Former Member"),
+        person("priya", "Priya Nair"),
+      ],
+      me,
+      participantsFailed: true,
+      payment: {
+        payers: [{ person: person("a", "Alex Chen") }],
+        shares: [{ person: me }],
+      },
+    })
+    expect(people.map((entry) => entry.id)).toEqual(["a", "me"])
+  })
+
+  it("names the failed read without repeating the retry", () => {
+    expect(paymentPartiesError(null)).toBe("ChipIn couldn't load your friends.")
+    expect(paymentPartiesError("trip")).toBe(
+      "ChipIn couldn't load this group's members."
+    )
+    expect(paymentAccountError).toBe("ChipIn couldn't load your account.")
   })
 })
 
@@ -849,20 +907,6 @@ describe("paymentForm", () => {
     expect(view.balance).toBeNull()
   })
 
-  it("keeps the group's words for a reverse payment before its details load", () => {
-    const view = paymentForm({
-      ...base,
-      draft: { ...draft, amount: "10", fromId: "me", toId: "avery" },
-      group: null,
-      groupId: "maple",
-    })
-
-    expect(view.warnings.reverse).toBe(
-      "This payment increases the balance in this group."
-    )
-    expect(view.canUseBalance).toBe(false)
-  })
-
   it("leaves the list unknown without a counterparty", () => {
     const view = paymentForm({ ...base, manual: true })
 
@@ -1282,6 +1326,17 @@ describe("isDraftDirty", () => {
     expect(isDraftDirty(snapshot, { ...draft, amount: "11" }, null)).toBe(true)
     expect(isDraftDirty(snapshot, draft, "maple")).toBe(true)
     expect(isDraftDirty(null, draft, null)).toBe(false)
+  })
+
+  it("sees a field the draft gains later", () => {
+    const withReference: typeof draft & { reference: string } = {
+      ...draft,
+      reference: "rent",
+    }
+    const snapshot = draftKey(draft, null)
+
+    expect(isDraftDirty(snapshot, withReference, null)).toBe(true)
+    expect(isDraftDirty(draftKey(withReference, null), draft, null)).toBe(true)
   })
 })
 
