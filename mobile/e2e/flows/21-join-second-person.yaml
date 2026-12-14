@@ -11,7 +11,7 @@ tags: [join]
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible: "(Open in .ChipIn.[?]|Join Ski cabin)"
+          visible: "(Open in .ChipIn.[?]|Which one is you[?])"
           timeout: 30000
       - runFlow:
           when:
@@ -19,17 +19,32 @@ tags: [join]
           commands:
             - tapOn: "Open"
 - extendedWaitUntil:
-    visible: "Join Ski cabin"
+    visible: "Which one is you[?]"
     timeout: 90000
-- assertVisible: "2 people"
-- assertVisible: "Are you one of these people[?]"
-- tapOn: "(.*, )?I am Casey(, .*)?"
-- tapOn:
-    text: "Join Ski cabin"
-    below: "Join Ski cabin"
+- assertVisible: "2 people · .+"
+- assertVisible: "These people are in Ski cabin[.] Pick yourself to keep their expenses[.]"
+# One hardware Back press leaves the deep-linked join page (Android only;
+# iOS has no hardware back). Reopening the link resumes this flow.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: BACK
+      - extendedWaitUntil:
+          visible: "Search expenses"
+          timeout: 20000
+      - openLink: "chipin://join/${INVITE_TOKEN}"
+      - extendedWaitUntil:
+          visible: "Which one is you[?]"
+          timeout: 60000
+- tapOn: "(.*, )?Casey(, .*)?"
+- assertVisible: "Claiming keeps their expenses"
+- assertVisible: "You will see every expense Casey added, and their balances move to you[.]"
+- tapOn: "Join as Casey"
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- assertVisible: "You are Casey in Ski cabin[.]"
 - waitForAnimationToEnd
 - assertVisible: "Ski cabin"
 - assertVisible: "Trip · 2 people"
@@ -75,11 +90,11 @@ tags: [join]
       TARGET: "Join a group"
 - tapOn: "Join a group"
 - extendedWaitUntil:
-    visible: "Paste the invite link[.]"
+    visible: "Paste the invite link[.] It works whether or not you are signed in[.]"
     timeout: 20000
 - tapOn: "Cancel"
 - extendedWaitUntil:
-    notVisible: "Paste the invite link[.]"
+    notVisible: "Paste the invite link[.] It works whether or not you are signed in[.]"
     timeout: 20000
 - extendedWaitUntil:
     visible: "Join a group"
@@ -88,19 +103,18 @@ tags: [join]
 # A pasted token of a group without placeholders joins as a new member.
 - tapOn: "Join a group"
 - extendedWaitUntil:
-    visible: "Paste the invite link[.]"
+    visible: "Paste the invite link[.] It works whether or not you are signed in[.]"
     timeout: 20000
 - tapOn:
-    id: "Invite link or token"
+    id: "Invite link"
 - runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "${PASTE_TOKEN}"
+- assertVisible: "Invite to Book club"
 - pressKey: Enter
-- waitForAnimationToEnd
-- tapOn: "Continue"
 - extendedWaitUntil:
     visible: "Join Book club"
     timeout: 20000
-- assertVisible: "1 person"
+- assertVisible: "1 person · .+"
 - assertVisible: "You will join as .*"
 - tapOn:
     text: "Join Book club"
@@ -108,6 +122,7 @@ tags: [join]
 - extendedWaitUntil:
     visible: "More group actions"
     timeout: 20000
+- assertVisible: "You joined Book club[.]"
 - waitForAnimationToEnd
 - assertVisible: "Book club"
 - assertVisible: "Other · 2 people"

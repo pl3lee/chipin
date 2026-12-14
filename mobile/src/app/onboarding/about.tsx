@@ -68,11 +68,16 @@ const buttonRow: ViewStyle = {
 export default function AboutScreen() {
   const params = useLocalSearchParams<{
     invite?: string
+    pasted?: string
     standalone?: string
   }>()
   const invite =
     typeof params.invite === "string" && params.invite !== ""
       ? params.invite
+      : null
+  const pasted =
+    typeof params.pasted === "string" && params.pasted !== ""
+      ? params.pasted
       : null
   const standalone = params.standalone === "1"
   const { colors } = useTheme()
@@ -113,6 +118,7 @@ export default function AboutScreen() {
           {me ? (
             <AboutForm
               invite={invite}
+              pasted={pasted}
               key={me.id}
               me={me}
               standalone={standalone}
@@ -136,10 +142,12 @@ export default function AboutScreen() {
 function AboutForm({
   invite,
   me,
+  pasted,
   standalone,
 }: {
   invite: string | null
   me: MeResponseBody
+  pasted: string | null
   standalone: boolean
 }) {
   const { colors } = useTheme()
@@ -191,7 +199,7 @@ function AboutForm({
       } else if (shouldAskPushPermission({ notify, permission })) {
         setPermission(await askPushPermission())
       }
-      target(aboutNext({ invite, standalone }))
+      target(aboutNext({ invite, pasted, standalone }))
     } catch (caught) {
       setNotice(
         describeError(caught, "Your details were not saved. Try again.")
@@ -203,12 +211,12 @@ function AboutForm({
 
   const skip = () => {
     if (standalone) {
-      target(aboutSkip({ invite, standalone }))
+      target(aboutSkip({ invite, pasted, standalone }))
       return
     }
     finish(me)
     recordSetupSkipped(me.id)
-    target(aboutSkip({ invite, standalone }))
+    target(aboutSkip({ invite, pasted, standalone }))
   }
 
   return (

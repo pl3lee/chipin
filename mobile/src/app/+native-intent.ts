@@ -23,6 +23,6 @@ export const redirectSystemPath = ({ path }: NativeIntent): string => {
     return target.path
   }
 
-  keepPendingInvite(token)
+  keepPendingInvite({ pasted: null, token })
   return "/"
 }

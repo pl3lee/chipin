@@ -60,6 +60,7 @@ import { GROUP_KINDS, type GroupKind } from "./group-kind"
 import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
 import { useGroupArchive } from "./use-group-archive"
+import { useGroupInviteUrl } from "./use-invite-url"
 
 export type GroupSettingsProps = {
   group: GroupBody
@@ -462,10 +463,11 @@ function InviteCard({ group }: { group: GroupBody }) {
   const rotate = usePostV1GroupsByGroupIdInviteRotate()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const inviteUrl = useGroupInviteUrl(group.invite_url)
 
   const copy = async () => {
     try {
-      await copyToClipboard(group.invite_url)
+      await copyToClipboard(inviteUrl)
       toast.success("Invite link copied.")
     } catch {
       toast.error("Could not copy the link. Select it and copy manually.")
@@ -494,7 +496,7 @@ function InviteCard({ group }: { group: GroupBody }) {
           aria-label="Invite link"
           className="font-mono text-xs"
           readOnly
-          value={group.invite_url}
+          value={inviteUrl}
         />
         <div className="flex gap-2">
           <Button
