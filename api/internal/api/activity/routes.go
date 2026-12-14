@@ -61,6 +61,7 @@ type ListActivitiesResponseBody struct {
 type ListActivitiesInput struct {
 	Authorization string `header:"Authorization"`
 	GroupID       string `query:"group_id"`
+	FromOthers    bool   `query:"from_others"`
 	Cursor        string `query:"cursor"`
 	Limit         string `query:"limit" apicheck:"omitempty,list_limit"`
 }
@@ -158,7 +159,7 @@ func (h Handler) listActivities(ctx context.Context, input *ListActivitiesInput)
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, err.Error())
 	}
 
-	query := activityservice.ListInput{UserID: authenticated.User.ID}
+	query := activityservice.ListInput{UserID: authenticated.User.ID, FromOthers: input.FromOthers}
 	if strings.TrimSpace(input.GroupID) != "" {
 		groupID, parseErr := uuid.Parse(strings.TrimSpace(input.GroupID))
 		if parseErr != nil {

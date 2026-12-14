@@ -68,6 +68,10 @@ WHERE (
     )
 )
   AND (
+    NOT sqlc.arg('from_others')::boolean
+    OR a.actor_user_id <> sqlc.arg(user_id)::uuid
+  )
+  AND (
     sqlc.narg('cursor_created_at')::timestamptz IS NULL
     OR (a.created_at, a.id) < (
         sqlc.narg('cursor_created_at')::timestamptz,

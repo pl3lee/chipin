@@ -263,9 +263,26 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 
 ### Activity `/app/activity`
 
-Feed grouped by day. Each item is one sentence ("Sam added **Groceries** in **Home**") with my
-effect at the end when it applies, a muted time, and a small "via agent" tag when relevant.
-Unread items have a dot before the sentence. No card around the feed.
+Feed grouped by day. Each item is one sentence ("Sam added **Groceries** in **Home**") with a
+muted "<group> · <time>" line under it (the group drops out for a direct entry) and a small
+"via agent" tag when relevant. No card around the feed.
+
+Two pills, **All** and **From others**, filter the feed (the server's `from_others` parameter);
+the choice resets to **All** on a fresh visit. **Mark all read** sits at the right of the pills.
+
+Opening the feed does not mark anything read. The unread rows loaded on a visit sit under a
+"New since your last visit" divider, dot at the left of each row; rows that arrive during the
+visit join that block. Leaving the feed marks exactly those rows read (mobile: tab blur or
+unmount; web: route leave, `pagehide`, or the tab hidden), so a return visit shows no divider.
+Opening a row marks that row read at once.
+
+Every money row carries its amount at the right, in the money font, with a small word under it:
+an expense I lent or borrowed (signed, `+` lent / `-` borrowed, in the owed/owe colour), a
+payment I paid or received (signed the way the cash moves), a deleted expense's total
+("removed", neutral, no sign), an item claim's line amount, and the total with no sign and no
+word when the expense or payment does not involve me. Comments, conversions, group and member
+changes carry no amount. A row opens the thing as it is now; the detail's history shows what
+changed.
 
 ### Search `/app/expenses`
 

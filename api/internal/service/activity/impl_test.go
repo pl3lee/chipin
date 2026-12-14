@@ -59,6 +59,19 @@ func TestActivityServiceListLimits(t *testing.T) {
 	}
 }
 
+func TestActivityServiceListFromOthers(t *testing.T) {
+	t.Parallel()
+
+	service, repository := newTestService(t)
+	repository.EXPECT().ListFeed(mock.Anything, domainactivity.FeedQuery{
+		UserID: meID, GroupID: groupID, Limit: 50, FromOthers: true,
+	}).Return(domainactivity.FeedPage{Items: []domainactivity.FeedItem{}}, nil)
+
+	result, err := service.List(ctx, ListInput{UserID: meID, GroupID: groupID, FromOthers: true})
+	require.NoError(t, err)
+	require.Empty(t, result.Page.Items)
+}
+
 func TestActivityServiceUnreadCount(t *testing.T) {
 	t.Parallel()
 

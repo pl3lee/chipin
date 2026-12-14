@@ -162,6 +162,27 @@ func TestActivityRepositoryListFeed(t *testing.T) {
 	require.False(t, page.Items[2].Read)
 }
 
+func TestActivityRepositoryListFeedFromOthers(t *testing.T) {
+	t.Parallel()
+
+	repository, _ := seedReadFixture(t)
+	ownID := uuid.MustParse("0195df03-b401-7000-8000-00000008000b")
+	recordActivity(t, repository, domainactivity.NewActivity{
+		ID: ownID, ActorUserID: meID, Kind: domainactivity.KindExpenseCreated,
+		GroupID: groupID, ExpenseID: groupExpenseID,
+		Payload:    domainactivity.Payload{ExpenseDescription: "Groceries", Currency: "USD"},
+		Recipients: []uuid.UUID{friendID}, CreatedAt: baseTime.Add(4 * time.Minute),
+	})
+
+	page, err := repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10, FromOthers: true})
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{newestID, middleID, oldestID}, feedIDs(page.Items))
+
+	page, err = repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{ownID, newestID, middleID, oldestID}, feedIDs(page.Items))
+}
+
 func TestActivityRepositoryListFeedCursor(t *testing.T) {
 	t.Parallel()
 

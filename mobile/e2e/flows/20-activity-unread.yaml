@@ -1,5 +1,5 @@
 appId: app.chipin.mobile
-name: Activity of a second person - unread count, read on view, mark all read
+name: Activity of a second person - new block stays unread until the screen is left, then mark all read
 tags: [activity]
 ---
 - runFlow: ../subflows/boot.yaml
@@ -12,18 +12,15 @@ tags: [activity]
       - assertVisible: "(.*, )?52(, .*)?"
 - tapOn: "(.*, )?Activity(, .*)?"
 
-# The screen marks the page it shows as read, which leaves two.
+# The unread rows sit under the divider and stay unread while the screen is open.
 - extendedWaitUntil:
-    visible: "2 unread items"
+    visible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
     timeout: 45000
 - assertVisible: ".*Mia Park commented on Moving van: .Trip 51. in Maple Street.*"
-- assertNotVisible: "Unread[.] .*Trip 51.*"
+- assertVisible: "Unread[.] .*Trip 51.*"
 - tapOn: "Mark all read"
 - extendedWaitUntil:
-    notVisible: "2 unread items"
-    timeout: 20000
-- extendedWaitUntil:
-    notVisible: "Mark all read"
+    notVisible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
     timeout: 20000
 
 # A comment row opens the expense it is on.
@@ -72,5 +69,5 @@ tags: [activity]
 - extendedWaitUntil:
     visible: "(Today|Yesterday)"
     timeout: 45000
-- assertNotVisible: ".* unread items?"
-- assertNotVisible: "Mark all read"
+- assertNotVisible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
+- assertVisible: ".*Mia Park commented on Moving van: .Trip 51. in Maple Street.*"

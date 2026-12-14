@@ -864,7 +864,9 @@ lines is read from its items. Rules:
 payload: { expense_description, total_minor, currency, changed_fields, comment_body,
 subject_person: Person | null }, my_effect_minor, created_at, read }`.
 
-- `GET /v1/activity?group_id&cursor&limit` → `{ activities: [Activity], next_cursor }`.
+- `GET /v1/activity?group_id&from_others&cursor&limit` → `{ activities: [Activity], next_cursor }`.
+  `from_others=true` leaves out activities whose actor is the caller. It does not change
+  `GET /v1/activity/unread-count`, which stays the count of all unread activities.
 - `GET /v1/activity/unread-count` → `{ count }`.
 - `POST /v1/activity/read` `{ activity_ids?: [] }` (omitted = all) → 204.
 

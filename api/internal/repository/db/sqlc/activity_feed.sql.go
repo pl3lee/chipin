@@ -139,19 +139,24 @@ WHERE (
     )
 )
   AND (
-    $3::timestamptz IS NULL
+    NOT $3::boolean
+    OR a.actor_user_id <> $1::uuid
+  )
+  AND (
+    $4::timestamptz IS NULL
     OR (a.created_at, a.id) < (
-        $3::timestamptz,
-        $4::uuid
+        $4::timestamptz,
+        $5::uuid
     )
 )
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT $5::int
+LIMIT $6::int
 `
 
 type ListActivityFeedParams struct {
 	UserID          pgtype.UUID        `json:"user_id"`
 	GroupID         pgtype.UUID        `json:"group_id"`
+	FromOthers      bool               `json:"from_others"`
 	CursorCreatedAt pgtype.Timestamptz `json:"cursor_created_at"`
 	CursorID        pgtype.UUID        `json:"cursor_id"`
 	LimitCount      int32              `json:"limit_count"`
@@ -196,6 +201,7 @@ func (q *Queries) ListActivityFeed(ctx context.Context, arg ListActivityFeedPara
 	rows, err := q.db.Query(ctx, listActivityFeed,
 		arg.UserID,
 		arg.GroupID,
+		arg.FromOthers,
 		arg.CursorCreatedAt,
 		arg.CursorID,
 		arg.LimitCount,

@@ -2593,6 +2593,11 @@ paths:
             type: string
         - explode: false
           in: query
+          name: from_others
+          schema:
+            type: boolean
+        - explode: false
+          in: query
           name: cursor
           schema:
             type: string

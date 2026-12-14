@@ -9,6 +9,11 @@ import {
   getGetV1ActivityQueryKey,
   getGetV1ActivityUnreadCountQueryKey,
 } from "@/generated/api/client"
+import {
+  clearPendingPushPath,
+  getSession,
+  keepPendingPushPath,
+} from "@/session/store"
 import { useSession } from "@/session/use-session"
 
 import { registerPushDeviceIfPermitted } from "./push-devices"
@@ -54,6 +59,10 @@ export function PushNotifications() {
         return
       }
       handled.current.add(identifier)
+      if (getSession().token === null) {
+        keepPendingPushPath(href as string)
+        return
+      }
       router.push(href)
     },
     [router]
@@ -88,15 +97,22 @@ export function PushNotifications() {
         if (response === null) {
           return
         }
-        if (session.token !== null) {
-          open(response)
-        }
+        open(response)
         void Notifications.clearLastNotificationResponseAsync().catch(
           () => undefined
         )
       })
       .catch(() => undefined)
-  }, [open, session.phase, session.token])
+  }, [open, session.phase])
+
+  useEffect(() => {
+    if (session.token === null || session.pendingPushPath === null) {
+      return
+    }
+    const pending = session.pendingPushPath
+    void clearPendingPushPath()
+    router.push(pending as Href)
+  }, [router, session.pendingPushPath, session.token])
 
   useEffect(() => {
     if (session.token === null) {

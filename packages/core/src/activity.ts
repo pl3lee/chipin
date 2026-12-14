@@ -1,5 +1,4 @@
-import type { ActivityBody, ActivityPayloadBody } from "./generated/model"
-import { formatMoney } from "./money"
+import type { ActivityBody } from "./generated/model"
 import { displayName, midSentenceName } from "./person"
 
 export type ActivitySegment = {
@@ -13,11 +12,12 @@ export type KeyedActivitySegment = ActivitySegment & {
 
 export type ActivityContext = "expenseHistory" | "feed"
 
-export type ActivityEffect = {
+export type ActivityAmountLabel = {
   amountMinor: number
   currency: string
-  label: "you borrowed" | "you lent" | "you paid" | "you received"
+  sign: "+" | "-" | null
   tone: "muted" | "owe" | "owed"
+  word: string | null
 }
 
 export type ActivityTarget =
@@ -74,13 +74,6 @@ const conversionScope = (activity: ActivityBody): ActivitySegment[] => {
       : [strong("the direct balance")]),
     ...(target ? [plain(" to "), strong(target)] : []),
   ]
-}
-
-const paymentAmount = (payload: ActivityPayloadBody) => {
-  if (payload.total_minor === undefined || !payload.currency) {
-    return null
-  }
-  return formatMoney(payload.total_minor, payload.currency)
 }
 
 const claimLine = (activity: ActivityBody) =>
@@ -161,32 +154,10 @@ const activitySegments = (
         activity
       )
     }
-    case "payment_recorded": {
-      const amount = paymentAmount(activity.payload)
-      return withGroup(
-        [
-          actor,
-          plain(" recorded "),
-          ...(amount
-            ? [strong(amount), plain(" payment")]
-            : [plain("a payment")]),
-        ],
-        activity
-      )
-    }
-    case "payment_updated": {
-      const amount = paymentAmount(activity.payload)
-      return withGroup(
-        [
-          actor,
-          plain(" updated "),
-          ...(amount
-            ? [strong(amount), plain(" payment")]
-            : [plain("a payment")]),
-        ],
-        activity
-      )
-    }
+    case "payment_recorded":
+      return withGroup([actor, plain(" recorded a payment")], activity)
+    case "payment_updated":
+      return withGroup([actor, plain(" updated a payment")], activity)
     case "group_created":
       return [
         actor,
@@ -279,40 +250,123 @@ export const describeActivity = (
     id: index,
   }))
 
-export const activityEffect = (
+const EXPENSE_AMOUNT_KINDS: ReadonlySet<string> = new Set([
+  "expense_created",
+  "expense_updated",
+  "expense_restored",
+])
+
+const PAYMENT_KINDS: ReadonlySet<string> = new Set([
+  "payment_recorded",
+  "payment_updated",
+])
+
+const totalLabel = (
+  activity: ActivityBody,
+  word: string | null
+): ActivityAmountLabel | null => {
+  const total = activity.payload.total_minor
+  const currency = activity.payload.currency
+  if (total === undefined || !currency) {
+    return null
+  }
+  return {
+    amountMinor: total,
+    currency,
+    sign: null,
+    tone: "muted",
+    word,
+  }
+}
+
+export const activityAmountLabel = (
   activity: ActivityBody,
   defaultCurrency: string
-): ActivityEffect | null => {
+): ActivityAmountLabel | null => {
+  if (activity.kind === "expense_deleted") {
+    return totalLabel(activity, "removed")
+  }
+  if (activity.kind === "item_claimed" || activity.kind === "item_unclaimed") {
+    return totalLabel(
+      activity,
+      activity.kind === "item_claimed" ? "claimed" : "unclaimed"
+    )
+  }
+  if (PAYMENT_KINDS.has(activity.kind)) {
+    const currency = activity.payload.currency || defaultCurrency
+    // A payment's effect runs the other way to its cash: receiving lowers the
+    // balance the activity reports, so the sign follows the cash instead.
+    if (activity.my_effect_minor < 0) {
+      return {
+        amountMinor: Math.abs(activity.my_effect_minor),
+        currency,
+        sign: "+",
+        tone: "owed",
+        word: "received",
+      }
+    }
+    if (activity.my_effect_minor > 0) {
+      return {
+        amountMinor: Math.abs(activity.my_effect_minor),
+        currency,
+        sign: "-",
+        tone: "owe",
+        word: "paid",
+      }
+    }
+    return totalLabel(activity, null)
+  }
+  if (!EXPENSE_AMOUNT_KINDS.has(activity.kind)) {
+    return null
+  }
   if (activity.my_effect_minor === 0) {
-    return null
+    return totalLabel(activity, null)
   }
-
-  // A conversion moves balances instead of spending, so it has no effect to report.
-  if (
-    activity.kind === "expense_deleted" ||
-    activity.kind === "item_claimed" ||
-    activity.kind === "item_unclaimed" ||
-    CONVERSION_KINDS.has(activity.kind)
-  ) {
-    return null
-  }
-
-  const currency = activity.payload.currency || defaultCurrency
-  const isPayment = activity.kind.startsWith("payment")
   const positive = activity.my_effect_minor > 0
-
   return {
     amountMinor: Math.abs(activity.my_effect_minor),
-    currency,
-    label: isPayment
-      ? positive
-        ? "you paid"
-        : "you received"
-      : positive
-        ? "you lent"
-        : "you borrowed",
-    tone: isPayment ? "muted" : positive ? "owed" : "owe",
+    currency: activity.payload.currency || defaultCurrency,
+    sign: positive ? "+" : "-",
+    tone: positive ? "owed" : "owe",
+    word: positive ? "lent" : "borrowed",
   }
+}
+
+export const collectNewActivityIds = (
+  known: readonly string[],
+  activities: readonly ActivityBody[]
+): string[] => {
+  const seen = new Set(known)
+  const collected = [...known]
+  for (const activity of activities) {
+    if (!activity.read && !seen.has(activity.id)) {
+      seen.add(activity.id)
+      collected.push(activity.id)
+    }
+  }
+  return collected
+}
+
+export type NewActivityPartition = {
+  fresh: ActivityBody[]
+  rest: ActivityBody[]
+}
+
+export const partitionNewActivities = (
+  activities: readonly ActivityBody[],
+  newIds: readonly string[]
+): NewActivityPartition => {
+  const freshIds = new Set(newIds)
+  const fresh: ActivityBody[] = []
+  const rest: ActivityBody[] = []
+  for (const activity of activities) {
+    if (!activity.read && freshIds.has(activity.id)) {
+      fresh.push(activity)
+    } else {
+      rest.push(activity)
+    }
+  }
+  return { fresh, rest }
 }
 
 export const activityTarget = (

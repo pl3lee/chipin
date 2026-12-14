@@ -3,6 +3,7 @@ import { dayKey, formatDayLabel } from "./date"
 
 export type ActivityDay = {
   activities: ActivityBody[]
+  fresh?: boolean
   key: string
   label: string
 }

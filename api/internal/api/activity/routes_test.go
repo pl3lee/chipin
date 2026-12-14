@@ -119,6 +119,24 @@ func TestActivityRoutes_List(t *testing.T) {
 	}, body))
 }
 
+func TestActivityRoutes_ListFromOthers(t *testing.T) {
+	t.Parallel()
+
+	service := activityapi.NewServiceMock(t)
+	service.EXPECT().List(mock.Anything, mock.MatchedBy(func(input activityservice.ListInput) bool {
+		return input.UserID == meID && input.FromOthers
+	})).Return(activityservice.ListOutput{Page: domainactivity.FeedPage{
+		Items: []domainactivity.FeedItem{sampleItem()},
+	}}, nil)
+
+	handler := newHandler(t, service, newAuth(t))
+
+	var body activityapi.ListActivitiesResponseBody
+	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/activity?from_others=true", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Len(t, body.Activities, 1)
+}
+
 // A subject id with no row left is a placeholder a claim merged away before the
 // migration, or a person whose row cannot be read: the payload carries no name,
 // so the response shows the neutral word the clients use.

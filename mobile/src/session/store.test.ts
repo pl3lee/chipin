@@ -215,3 +215,33 @@ describe("session-scoped telemetry", () => {
     expect(discoverServer).toHaveBeenCalledWith(origin)
   })
 })
+
+describe("pending push path", () => {
+  it("keeps a tapped notification path through sign-in and clears it once opened", async () => {
+    const store = await loadStore()
+
+    store.keepPendingPushPath("/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90")
+    expect(store.getSession().pendingPushPath).toBe(
+      "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
+    )
+    expect(secure.get("chipin.pendingPushPath")).toBe(
+      "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
+    )
+
+    await store.clearPendingPushPath()
+    expect(store.getSession().pendingPushPath).toBeNull()
+    expect(secure.has("chipin.pendingPushPath")).toBe(false)
+  })
+
+  it("restores a kept push path on the next launch", async () => {
+    secure.set("chipin.origin", origin)
+    secure.set("chipin.signInMode", "google")
+    secure.set("chipin.authProviders", JSON.stringify(["google"]))
+    secure.set("chipin.pendingPushPath", "/(tabs)/activity")
+    const store = await loadStore()
+
+    await store.hydrateSession()
+
+    expect(store.getSession().pendingPushPath).toBe("/(tabs)/activity")
+  })
+})

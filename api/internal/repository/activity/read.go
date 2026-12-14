@@ -18,6 +18,7 @@ func (r *ActivityRepositoryImpl) ListFeed(ctx context.Context, query domainactiv
 	params := sqlc.ListActivityFeedParams{
 		UserID:     pgtypeUUID(query.UserID),
 		GroupID:    pgtypeUUID(query.GroupID),
+		FromOthers: query.FromOthers,
 		LimitCount: int32(query.Limit + 1),
 	}
 	if query.Cursor != nil {

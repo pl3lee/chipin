@@ -36,10 +36,11 @@ func (s *ActivityServiceImpl) List(ctx context.Context, input ListInput) (ListOu
 	}
 
 	page, err := s.activityRepository.ListFeed(ctx, domainactivity.FeedQuery{
-		UserID:  input.UserID,
-		GroupID: input.GroupID,
-		Limit:   limit,
-		Cursor:  input.Cursor,
+		UserID:     input.UserID,
+		GroupID:    input.GroupID,
+		FromOthers: input.FromOthers,
+		Limit:      limit,
+		Cursor:     input.Cursor,
 	})
 	if err != nil {
 		return ListOutput{}, fmt.Errorf("list activity: %w", err)

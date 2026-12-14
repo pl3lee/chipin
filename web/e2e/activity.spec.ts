@@ -47,7 +47,7 @@ test.beforeAll(async () => {
 })
 
 test.describe("activity", () => {
-  test("shows the unread count and marks the feed read", async ({ page }) => {
+  test("keeps new rows unread until the feed is left", async ({ page }) => {
     await openApp(page)
     const activityLink = page.getByRole("link", { name: /^Activity/ })
     await expect(activityLink).toContainText("1")
@@ -57,9 +57,24 @@ test.describe("activity", () => {
       page.getByRole("heading", { level: 1, name: "Activity" })
     ).toBeVisible()
     await expect(
+      page.getByRole("heading", { level: 2, name: "New since your last visit" })
+    ).toBeVisible()
+    await expect(
       page.getByText(`Mia Chen added ${activityDescription}`)
     ).toBeVisible()
+    await expect(activityLink).toContainText("1")
+
+    await page.getByRole("link", { name: /^Home/ }).first().click()
+    await expect(page).toHaveURL(/\/app\/?$/)
     await expect(activityLink).toHaveText("Activity")
+
+    await activityLink.click()
+    await expect(
+      page.getByRole("heading", { level: 2, name: "New since your last visit" })
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Today" })
+    ).toBeVisible()
   })
 
   test("opens an expense from its activity row", async ({ page }) => {
@@ -112,7 +127,7 @@ test.describe("activity", () => {
     })
 
     await openApp(page, "/app/activity")
-    await page.getByRole("link", { name: /you received \$42\.15/ }).click()
+    await page.getByRole("link", { name: /\+\$42\.15 received/ }).click()
 
     const detail = page.getByRole("dialog", { name: "Alex paid you" })
     await expect(detail.getByText(/You received\s*\$42\.15/)).toBeVisible()
@@ -127,5 +142,45 @@ test.describe("activity", () => {
       0
     )
     await expect(detail.getByRole("heading", { name: /^Split/ })).toHaveCount(0)
+  })
+
+  test("From others hides my own actions", async ({ page }) => {
+    const group = await seededGroup("Maple Street")
+    const me = await devApi.me()
+    await apiJson("/v1/expenses", {
+      body: JSON.stringify({
+        category: "dining",
+        currency: "USD",
+        date: todayIso(),
+        description: "E2E own activity dinner",
+        group_id: group.id,
+        payers: [{ paid_minor: 1500, person_id: me.id }],
+        split: {
+          method: "equal",
+          participants: [{ person_id: me.id }],
+        },
+        total_minor: 1500,
+      }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    })
+
+    await openApp(page, "/app/activity")
+    await expect(
+      page.getByText("You added E2E own activity dinner")
+    ).toBeVisible()
+
+    await page.getByRole("button", { name: "From others" }).click()
+    await expect(
+      page.getByText("You added E2E own activity dinner")
+    ).toHaveCount(0)
+    await expect(
+      page.getByText(`Mia Chen added ${activityDescription}`)
+    ).toBeVisible()
+
+    await page.getByRole("button", { exact: true, name: "All" }).click()
+    await expect(
+      page.getByText("You added E2E own activity dinner")
+    ).toBeVisible()
   })
 })
