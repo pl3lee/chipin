@@ -71,19 +71,28 @@ export default function JoinGroupScreen() {
       subscribed,
     },
   })
-  const invitedGroup =
-    debouncedInvite?.token === invite?.token
-      ? successData(inviteQuery.data?.data)?.group
-      : undefined
+  const sameInvite =
+    invite !== null &&
+    debouncedInvite !== null &&
+    debouncedInvite.origin === invite.origin &&
+    debouncedInvite.token === invite.token
+  const invitedGroup = sameInvite
+    ? successData(inviteQuery.data?.data)?.group
+    : undefined
   const lookupPending =
     signedInSameServer &&
-    (inviteQuery.isFetching || debouncedInvite?.token !== invite?.token)
-  const lookupSettled = signedInSameServer && !lookupPending
+    (!sameInvite || (inviteQuery.isFetching && inviteQuery.data === undefined))
+  const lookupSettled =
+    signedInSameServer && sameInvite && !inviteQuery.isFetching
   const invalidLink =
     lookupSettled &&
     (inviteQuery.data?.status === 404 || isNotFoundError(inviteQuery.error))
   const lookupError = lookupSettled && !invalidLink ? inviteQuery.error : null
-  const lookupSuccess = lookupSettled && invitedGroup !== undefined
+  const lookupSuccess =
+    signedInSameServer &&
+    sameInvite &&
+    inviteQuery.isSuccess &&
+    invitedGroup !== undefined
   const continueDisabled =
     invite === null || (signedInSameServer && !lookupSuccess)
 

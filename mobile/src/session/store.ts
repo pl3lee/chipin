@@ -23,6 +23,7 @@ const SETUP_RECORDS_KEY = "chipin.setupRecords"
 // Written by older builds for the persisted PostHog target. Current builds
 // never read or write it; hydration deletes whatever an upgrade left behind.
 const LEGACY_ANALYTICS_KEY = "chipin.analytics"
+const LEGACY_PENDING_INVITE_PASTED_KEY = "chipin.pendingInvitePasted"
 
 export type SessionPhase = "loading" | "ready" | "needs-sign-in"
 
@@ -84,6 +85,9 @@ export const getSessionOrigin = (): string | null => state.origin
 // this device. Telemetry destinations are never stored any more.
 const forgetLegacyAnalytics = (): void => {
   void SecureStore.deleteItemAsync(LEGACY_ANALYTICS_KEY).catch(() => undefined)
+  void SecureStore.deleteItemAsync(LEGACY_PENDING_INVITE_PASTED_KEY).catch(
+    () => undefined
+  )
 }
 
 export const getSessionToken = (): string | null => state.token

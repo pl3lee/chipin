@@ -124,11 +124,8 @@ const linkCandidate = (value: string): string => {
       return cleaned
     }
   }
-  return unwrappedToken(tokens[0] ?? "")
+  return /\s/.test(trimmed) ? "" : unwrappedToken(trimmed)
 }
-
-const HOST_LABEL =
-  /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i
 
 const parsedCandidate = (
   candidate: string
@@ -146,9 +143,6 @@ const parsedCandidate = (
   try {
     const { origin } = normalizeServerUrl(base)
     const url = new URL(base.includes("://") ? base : `https://${base}`)
-    if (!HOST_LABEL.test(url.hostname)) {
-      return null
-    }
     const token = PASTED_JOIN_PATH.exec(url.pathname)?.[1]
     return token ? { origin, token } : null
   } catch {

@@ -80,6 +80,17 @@ describe("parseStoredPendingInvite", () => {
   })
 })
 
+describe("legacy pending invite key", () => {
+  it("deletes the retired chipin.pendingInvitePasted key on hydrate", async () => {
+    secure.set("chipin.pendingInvitePasted", "https://old.example/join/abc123")
+    const store = await loadStore()
+
+    await store.hydrateSession()
+
+    expect(secure.has("chipin.pendingInvitePasted")).toBe(false)
+  })
+})
+
 describe("hydrateSession telemetry", () => {
   it("starts from fresh discovery and stores no telemetry destination", async () => {
     secure.set("chipin.origin", origin)

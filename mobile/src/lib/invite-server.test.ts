@@ -65,6 +65,20 @@ const targetCases: TargetCase[] = [
     path: "/join/abc123?server=http://10.0.2.2:15173",
   },
   {
+    expected: {
+      kind: "server",
+      origin: "http://[2001:db8::1]:15173",
+      token: "abc123",
+    },
+    name: "accepts a bracketed IPv6 server",
+    path: "chipin://join/abc123?server=http%3A%2F%2F%5B2001%3Adb8%3A%3A1%5D%3A15173",
+  },
+  {
+    expected: { kind: "none", path: "chipin://join/abc123" },
+    name: "drops a malformed server host",
+    path: "chipin://join/abc123?server=https%3A%2F%2F%28chipin.example.com",
+  },
+  {
     expected: { kind: "none", path: "chipin://join/abc123" },
     name: "drops a value that is not an address",
     path: "chipin://join/abc123?server=not%20an%20address",
@@ -214,6 +228,25 @@ describe("pastedInvite", () => {
         "https://other.example.com/join/abc123/extra?server=https%3A%2F%2Fother.example.com"
       )
     ).toBeNull()
+  })
+
+  it("keeps an IPv6 invite link whole", () => {
+    expect(pastedInvite("http://[2001:db8::1]:15173/join/abc123")).toEqual({
+      origin: "http://[2001:db8::1]:15173",
+      token: "abc123",
+    })
+  })
+
+  it("rejects a malformed server host on the paste path", () => {
+    expect(
+      pastedInvite(
+        "https://other.example.com/join/abc123?server=https%3A%2F%2F%28chipin.example.com"
+      )
+    ).toEqual(otherServer)
+  })
+
+  it("does not treat prose words as a bare token", () => {
+    expect(pastedInvite("A message with no invite")).toBeNull()
   })
 
   it("keeps the link's server when text wraps around it", () => {
