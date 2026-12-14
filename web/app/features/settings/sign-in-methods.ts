@@ -56,9 +56,3 @@ export const signInMethodErrorMessage = (error: unknown): string => {
 
   return errorMessage(error)
 }
-
-export const isSignInMethodsUnavailable = (error: unknown): boolean =>
-  error instanceof ApiError &&
-  error.status === 403 &&
-  isErrorModel(error.data) &&
-  error.data.key === "not_available"

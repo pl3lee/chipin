@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Pressable, View } from "react-native"
+import { Alert, Pressable, View } from "react-native"
 
 import {
   AppleSignInButton,
@@ -12,6 +12,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { describeError } from "@/lib/errors"
+import { changeServerConfirmation } from "@/lib/onboarding"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
 import { useSession } from "@/session/use-session"
@@ -47,6 +48,23 @@ export default function SignInScreen() {
   }
 
   const message = error ?? session.message
+
+  const changeServer = () => {
+    const confirmation = changeServerConfirmation(
+      session.pendingInvite?.token ?? null
+    )
+    if (confirmation === null) {
+      void run(actions.changeServer)
+      return
+    }
+    Alert.alert(confirmation.title, confirmation.body, [
+      { style: "cancel", text: "Cancel" },
+      {
+        onPress: () => void run(actions.changeServer),
+        text: "Change server",
+      },
+    ])
+  }
 
   return (
     <Screen contentStyle={{ justifyContent: "center" }}>
@@ -148,11 +166,7 @@ export default function SignInScreen() {
         </Pressable>
       ) : null}
 
-      <Button
-        label="Change server"
-        onPress={() => void run(actions.changeServer)}
-        variant="ghost"
-      />
+      <Button label="Change server" onPress={changeServer} variant="ghost" />
     </Screen>
   )
 }

@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons"
+import { useQueryClient } from "@tanstack/react-query"
 import * as Notifications from "expo-notifications"
 import { Tabs } from "expo-router/js-tabs"
 import { useEffect } from "react"
@@ -6,6 +7,7 @@ import { Platform, useWindowDimensions } from "react-native"
 
 import { AppText } from "@/components/text"
 import { useGetV1ActivityUnreadCount } from "@/generated/api/client"
+import { unreadCountQueryFn } from "@/lib/activity-reads"
 import { successData } from "@/lib/api-response"
 import { useTheme } from "@/theme/use-theme"
 
@@ -15,8 +17,13 @@ export default function TabsLayout() {
   // On a tablet the five tabs stay a cluster in the middle instead of spreading
   // across the whole width.
   const barInset = Math.max(0, Math.floor((width - 640) / 2))
+  const queryClient = useQueryClient()
   const unreadQuery = useGetV1ActivityUnreadCount({
-    query: { refetchInterval: 60_000, refetchOnWindowFocus: true },
+    query: {
+      queryFn: unreadCountQueryFn(queryClient),
+      refetchInterval: 60_000,
+      refetchOnWindowFocus: true,
+    },
   })
   const unreadCount = successData(unreadQuery.data?.data)?.count
   const unread = unreadCount ?? 0

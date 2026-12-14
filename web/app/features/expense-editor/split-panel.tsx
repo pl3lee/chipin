@@ -12,7 +12,7 @@ import {
 } from "@chipin/core/expense-editor"
 import type { EditorPerson } from "@chipin/core/person"
 import { displayName } from "@chipin/core/person"
-import { Plus, X } from "lucide-react"
+import { CircleAlert, Plus, X } from "lucide-react"
 import type { Dispatch } from "react"
 import { Link } from "react-router"
 import { Money } from "~/components/money"
@@ -33,6 +33,7 @@ export type SplitPanelProps = {
   meId: string
   pending: boolean
   preview: Record<string, number> | null
+  previewError?: string | null
   state: ExpenseEditorState<File>
 }
 
@@ -68,7 +69,7 @@ const remainingLabel = (state: ExpenseEditorState<File>) => {
       }
       if (remaining.remainingMinor < 0) {
         return (
-          <span className="text-owe">
+          <span className="text-muted-foreground">
             <Money
               amountMinor={-remaining.remainingMinor}
               currency={state.currency}
@@ -93,7 +94,7 @@ const remainingLabel = (state: ExpenseEditorState<File>) => {
       }
 
       return (
-        <span className="text-owe">
+        <span className="text-muted-foreground">
           <Money
             amountMinor={remaining.remainingMinor}
             currency={state.currency}
@@ -108,9 +109,7 @@ const remainingLabel = (state: ExpenseEditorState<File>) => {
         return <span className="text-owed">All assigned</span>
       }
       return (
-        <span
-          className={remaining.remainingPercent > 0 ? "text-owe" : "text-owe"}
-        >
+        <span className="text-muted-foreground">
           {Math.abs(remaining.remainingPercent).toLocaleString("en-US", {
             maximumFractionDigits: 4,
           })}
@@ -142,6 +141,7 @@ export function SplitPanel({
   meId,
   pending,
   preview,
+  previewError,
   state,
 }: SplitPanelProps) {
   const total = editorTotalMinor(state)
@@ -155,7 +155,10 @@ export function SplitPanel({
       : null
 
   return (
-    <div className="space-y-3 rounded-[10px] bg-muted/40 p-3">
+    <div
+      className="space-y-3 rounded-[10px] bg-muted/40 p-3"
+      id="expense-split-panel"
+    >
       <div className="grid grid-cols-3 gap-1 rounded-md bg-muted p-0.5 sm:grid-cols-6">
         {SPLIT_METHODS.map((method) => (
           <button
@@ -179,12 +182,6 @@ export function SplitPanel({
           </button>
         ))}
       </div>
-
-      {error ? (
-        <p className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-destructive text-xs">
-          {error}
-        </p>
-      ) : null}
 
       {settingsGroup ? (
         <p className="text-muted-foreground text-xs">
@@ -235,8 +232,15 @@ export function SplitPanel({
                 state.splitMethod !== "itemized" ? (
                   <span className="flex items-center gap-1">
                     <Input
+                      aria-describedby={
+                        error ? "expense-split-error" : undefined
+                      }
+                      aria-invalid={error ? true : undefined}
                       aria-label={`${displayName(person, meId, "Person")} split value`}
-                      className="h-8 w-24 text-right font-mono text-sm"
+                      className={cn(
+                        "h-8 w-24 text-right font-mono text-sm",
+                        error && "border-destructive"
+                      )}
                       inputMode="decimal"
                       onChange={(event) =>
                         dispatch({
@@ -289,8 +293,10 @@ export function SplitPanel({
             <div className="space-y-2 rounded-md bg-card p-2" key={item.key}>
               <div className="flex items-center gap-2">
                 <Input
+                  aria-describedby={error ? "expense-split-error" : undefined}
+                  aria-invalid={error ? true : undefined}
                   aria-label="Item name"
-                  className="h-8 flex-1"
+                  className={cn("h-8 flex-1", error && "border-destructive")}
                   onChange={(event) =>
                     dispatch({
                       type: "setItem",
@@ -302,8 +308,13 @@ export function SplitPanel({
                   value={item.name}
                 />
                 <Input
+                  aria-describedby={error ? "expense-split-error" : undefined}
+                  aria-invalid={error ? true : undefined}
                   aria-label={`${item.name || "Item"} amount`}
-                  className="h-8 w-24 text-right font-mono text-sm"
+                  className={cn(
+                    "h-8 w-24 text-right font-mono text-sm",
+                    error && "border-destructive"
+                  )}
                   inputMode="decimal"
                   onChange={(event) =>
                     dispatch({
@@ -385,7 +396,12 @@ export function SplitPanel({
                 Tax, tip &amp; fees
               </label>
               <Input
-                className="h-8 w-24 text-right font-mono text-sm"
+                aria-describedby={error ? "expense-split-error" : undefined}
+                aria-invalid={error ? true : undefined}
+                className={cn(
+                  "h-8 w-24 text-right font-mono text-sm",
+                  error && "border-destructive"
+                )}
                 id="expense-extras"
                 inputMode="decimal"
                 onChange={(event) =>
@@ -407,8 +423,25 @@ export function SplitPanel({
         </div>
       ) : null}
 
+      {error ? (
+        <p
+          className="flex items-center gap-1.5 text-destructive text-xs"
+          id="expense-split-error"
+          tabIndex={-1}
+        >
+          <CircleAlert className="size-3.5 shrink-0" />
+          {error}
+        </p>
+      ) : null}
+
       <div className="flex items-center justify-between gap-2 border-border border-t pt-2 text-xs">
-        <span>{remainingLabel(state)}</span>
+        <span>
+          {error ? null : previewError ? (
+            <span className="text-muted-foreground">{previewError}</span>
+          ) : (
+            remainingLabel(state)
+          )}
+        </span>
         {total !== null ? (
           <span className="text-muted-foreground">
             Total{" "}

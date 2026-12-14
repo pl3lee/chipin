@@ -12,6 +12,19 @@ const removePushDevice = vi.hoisted(() => vi.fn())
 const requestLogout = vi.hoisted(() => vi.fn())
 const fetchLocalBypassToken = vi.hoisted(() => vi.fn())
 
+vi.mock("posthog-react-native", () => ({
+  default: class {
+    captureException = () => undefined
+    identify = () => undefined
+    optIn = async () => undefined
+    optOut = async () => undefined
+    register = async () => undefined
+    reset = () => undefined
+    startSessionRecording = async () => undefined
+    stopSessionRecording = async () => undefined
+  },
+}))
+
 vi.mock("expo-secure-store", () => ({
   deleteItemAsync: async (key: string) => {
     secure.delete(key)
@@ -74,7 +87,7 @@ const loadActions = async () => {
 const currentOrigin = "https://chipin.example.com"
 const targetOrigin = "https://other.example.com"
 const discovery: Discovery = {
-  analytics: null,
+  telemetry: null,
   authProviders: ["google"],
   service: "chipin",
   signIn: "google",
@@ -108,7 +121,17 @@ const startSession = async (
 }
 
 const retried: Discovery = {
-  analytics: { host: "https://us.i.posthog.com", token: "phc_example" },
+  telemetry: {
+    environment: "production",
+    errors: true,
+    events: true,
+    logs: true,
+    posthog_host: "https://us.i.posthog.com",
+    posthog_token: "phc_example",
+    provider: "posthog",
+    release: "abc123",
+    replay_rate: 0,
+  },
   authProviders: ["google", "apple"],
   service: "chipin",
   signIn: "local-bypass",
@@ -135,7 +158,8 @@ describe("retry", () => {
     expect(store.getSession().authProviders).toEqual(["google", "apple"])
     expect(store.getSession().signIn).toBe("local-bypass")
     expect(store.getSession().signup).toBe("invited")
-    expect(store.getSession().analytics).toEqual(retried.analytics)
+    expect(store.getSession().telemetry).toEqual(retried.telemetry)
+    expect(secure.has("chipin.analytics")).toBe(false)
     expect(JSON.parse(secure.get("chipin.authProviders") ?? "null")).toEqual([
       "google",
       "apple",
@@ -169,7 +193,7 @@ describe("connectForInvite", () => {
     checkServer.mockResolvedValue({ status: "unreachable" })
 
     await expect(
-      session.connectForInvite(targetOrigin, "abc123")
+      session.connectForInvite(targetOrigin, "abc123", null)
     ).rejects.toBeInstanceOf(ServerCheckError)
 
     expect(removePushDevice).not.toHaveBeenCalled()
@@ -186,7 +210,7 @@ describe("connectForInvite", () => {
     const session = await startSession(store)
 
     await expect(
-      session.connectForInvite("http://other.example.com", "abc123")
+      session.connectForInvite("http://other.example.com", "abc123", null)
     ).rejects.toThrow(USE_HTTPS_MESSAGE)
 
     expect(checkServer).not.toHaveBeenCalled()
@@ -199,7 +223,11 @@ describe("connectForInvite", () => {
     const session = await startSession(store)
     checkServer.mockResolvedValue(passingCheck)
 
-    await session.connectForInvite(targetOrigin, "abc123")
+    await session.connectForInvite(
+      targetOrigin,
+      "abc123",
+      "https://other.example.com/join/abc123"
+    )
 
     expect(api.requestLogout).toHaveBeenCalledWith(
       currentOrigin,
@@ -210,7 +238,10 @@ describe("connectForInvite", () => {
     expect(store.getSession().origin).toBe(targetOrigin)
     expect(store.getSession().token).toBeNull()
     expect(store.getSession().phase).toBe("needs-sign-in")
-    expect(store.getSession().pendingInvite).toBe("abc123")
+    expect(store.getSession().pendingInvite).toEqual({
+      pasted: "https://other.example.com/join/abc123",
+      token: "abc123",
+    })
   })
 
   it("changes nothing when the target cannot be discovered", async () => {
@@ -220,7 +251,7 @@ describe("connectForInvite", () => {
     discoverServer.mockRejectedValue(new Error("Network request failed"))
 
     await expect(
-      session.connectForInvite(targetOrigin, "abc123")
+      session.connectForInvite(targetOrigin, "abc123", null)
     ).rejects.toThrow("Network request failed")
 
     expect(removePushDevice).not.toHaveBeenCalled()

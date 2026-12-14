@@ -627,9 +627,27 @@ func sortedPeople(people []domainuser.User) []domainuser.User {
 }
 
 func peopleNames(people []domainuser.User) []string {
-	names := make([]string, 0, len(people))
+	reserved := make(map[string]struct{}, len(people))
 	for _, person := range people {
-		names = append(names, person.Name)
+		reserved[splitwisecsv.PersonColumnKey(person.Name)] = struct{}{}
+	}
+	names := make([]string, 0, len(people))
+	used := make(map[string]struct{}, len(people))
+	for _, person := range people {
+		candidate := person.Name
+		if _, taken := used[splitwisecsv.PersonColumnKey(candidate)]; taken {
+			for suffix := 2; ; suffix++ {
+				candidate = fmt.Sprintf("%s (%d)", person.Name, suffix)
+				key := splitwisecsv.PersonColumnKey(candidate)
+				if _, inReserved := reserved[key]; !inReserved {
+					if _, inUsed := used[key]; !inUsed {
+						break
+					}
+				}
+			}
+		}
+		used[splitwisecsv.PersonColumnKey(candidate)] = struct{}{}
+		names = append(names, candidate)
 	}
 
 	return names
@@ -701,7 +719,7 @@ func netColumns(nets map[ledger.PersonID]int64, people []domainuser.User, curren
 }
 
 func exportCategory(entry domainexpense.Expense) string {
-	if entry.IsPayment() || entry.IsConversion() || entry.Category == domaincategory.Payment {
+	if entry.IsPayment() || entry.IsConversion() {
 		return paymentLabel
 	}
 	if found, ok := domaincategory.ByID(entry.Category); ok {

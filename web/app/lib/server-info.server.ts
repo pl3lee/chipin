@@ -1,3 +1,5 @@
+import { parseTelemetry, type Telemetry } from "@chipin/core/telemetry"
+
 import type { AnalyticsTarget } from "~/lib/analytics"
 import { env } from "~/lib/env.server"
 
@@ -9,6 +11,7 @@ export type ServerInfo = {
   authProviders: AuthProvider[]
   service: "chipin"
   signupMode: "invited" | "open"
+  telemetry: Telemetry | null
 }
 
 // An older API without /v1/server still signs people in with Google, so that is
@@ -18,6 +21,7 @@ const FALLBACK_SERVER_INFO: ServerInfo = {
   authProviders: ["google"],
   service: "chipin",
   signupMode: "open",
+  telemetry: null,
 }
 
 const parseAnalytics = (value: unknown): AnalyticsTarget | null => {
@@ -59,6 +63,7 @@ const parseServerInfo = (data: unknown): ServerInfo | null => {
     auth_providers?: unknown
     service?: unknown
     signup_mode?: unknown
+    telemetry?: unknown
   }
   if (record.service !== "chipin" || !Array.isArray(record.auth_providers)) {
     return null
@@ -77,6 +82,7 @@ const parseServerInfo = (data: unknown): ServerInfo | null => {
     authProviders,
     service: "chipin",
     signupMode: record.signup_mode === "invited" ? "invited" : "open",
+    telemetry: parseTelemetry(record.telemetry),
   }
 }
 

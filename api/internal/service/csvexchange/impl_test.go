@@ -1,6 +1,7 @@
 package csvexchange
 
 import (
+	"bytes"
 	"context"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
+	"github.com/pl3lee/chipin/api/internal/domain/splitwisecsv"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
 	"github.com/stretchr/testify/mock"
@@ -156,6 +158,40 @@ func TestExportGroup(t *testing.T) {
 	if diff := cmp.Diff(want, exported); diff != "" {
 		t.Errorf("Export() mismatch (-want +got):\n%s", diff)
 	}
+}
+
+func TestExportWithClashingNamesRoundTrips(t *testing.T) {
+	t.Parallel()
+
+	service, expenses, groups := newTestService(t)
+	expectGroup(t, groups, me(), lisbonGroup())
+	deletedOne := domainuser.User{ID: grandmaID, Name: "Deleted user", DeletedAt: createdAt}
+	deletedTwo := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c008"), Name: "Deleted user", DeletedAt: createdAt}
+	expense := sampleExpense()
+	expense.Payers = []domainexpense.Payer{{Person: me(), PaidMinor: 6000}}
+	alexOne := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c009"), Name: "Alex"}
+	alexTwo := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c010"), Name: "Alex"}
+	alexNumbered := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-00000000c011"), Name: "Alex (2)"}
+	expense.Shares = []domainexpense.Share{
+		{Person: deletedOne, OwedMinor: 2000},
+		{Person: deletedTwo, OwedMinor: 1000},
+		{Person: alexOne, OwedMinor: 1000},
+		{Person: alexTwo, OwedMinor: 1000},
+		{Person: alexNumbered, OwedMinor: 1000},
+	}
+	expenses.EXPECT().ListExpenses(mock.Anything, domainexpense.ListQuery{
+		ActorUserID:           meID,
+		GroupID:               groupID,
+		IncludeConversionLegs: true,
+		Limit:                 exportPageSize,
+	}).Return(domainexpense.Page{Expenses: []domainexpense.Expense{expense}}, nil)
+
+	exported, err := service.Export(testCtx, ExportInput{Actor: me(), GroupID: groupID})
+	require.NoError(t, err)
+
+	parsed, err := splitwisecsv.Parse(bytes.NewReader(exported.Content))
+	require.NoError(t, err)
+	require.Equal(t, []string{"Alex", "Alex (3)", "Alex (2)", "Deleted user", "Deleted user (2)", "Dev User"}, parsed.People)
 }
 
 // TestExportWritesAConversionLegAsPairwisePayments covers a converted leg that

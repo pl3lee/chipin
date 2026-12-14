@@ -195,6 +195,15 @@ seed_review_account() {
 		fail_with_log "seeding the App Review account failed" "$LOG_DIR/review-seed.log"
 }
 
+ensure_apple_key() {
+	[ -n "${E2E_APPLE_PRIVATE_KEY:-}" ] && return
+	if [ ! -s "$E2E_APPLE_PRIVATE_KEY_FILE" ]; then
+		require_command openssl
+		(umask 077 && openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$E2E_APPLE_PRIVATE_KEY_FILE") >/dev/null
+	fi
+	E2E_APPLE_PRIVATE_KEY="$(cat "$E2E_APPLE_PRIVATE_KEY_FILE")"
+}
+
 start_api() {
 	log "starting the API on port ${E2E_API_PORT}"
 
@@ -354,6 +363,7 @@ main() {
 	run_migrations
 	seed_data
 	seed_review_account
+	ensure_apple_key
 	start_api
 	start_invited_api
 	start_web

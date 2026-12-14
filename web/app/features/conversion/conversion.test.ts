@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  conversionRatesSentence,
   conversionScopeParams,
-  conversionScopeTitle,
   conversionTitle,
   convertedAtRates,
   convertedOnLabel,
@@ -38,20 +36,8 @@ describe("convertedOnLabel", () => {
 })
 
 describe("conversion copy", () => {
-  it("names the target currency in the row and the preview", () => {
+  it("names the target currency in the row", () => {
     expect(conversionTitle("CAD")).toBe("Converted to CAD")
-    expect(conversionRatesSentence("CAD", "2026-11-27")).toBe(
-      "Rates of 27 Nov 2026. Balances in other currencies become CAD."
-    )
-  })
-
-  it("titles the dialog by scope", () => {
-    expect(conversionScopeTitle({ groupId: "g1", name: "Lisbon trip" })).toBe(
-      "Convert balances"
-    )
-    expect(conversionScopeTitle({ name: "Alex Chen", personId: "p1" })).toBe(
-      "Convert direct balance"
-    )
   })
 
   it("asks the preview for the scope the dialog was opened on", () => {

@@ -45,6 +45,14 @@ test.describe("first-run onboarding", () => {
 
     await expect(person.page).toHaveURL(/\/welcome\?return_to=%2Fapp$/)
     await expect(aboutHeading(person.page)).toBeVisible()
+    await expect(
+      person.page.getByText(
+        "The name on your expenses, and the currency new groups start in."
+      )
+    ).toBeVisible()
+    await expect(
+      person.page.getByText("You can change these in Settings.")
+    ).toBeVisible()
     await person.context.close()
   })
 
@@ -107,6 +115,22 @@ test.describe("first-run onboarding", () => {
     await expect(
       person.page.getByRole("button", { name: /^Account:/ })
     ).toBeVisible()
+
+    // Skipping About you leaves the finish-setting-up card on Home.
+    await expect(
+      person.page.getByRole("heading", { name: "Finish setting up" })
+    ).toBeVisible()
+    await expect(
+      person.page.getByText("Add your name and default currency.")
+    ).toBeVisible()
+    await person.page.getByRole("link", { name: "Finish setting up" }).click()
+    await expect(aboutHeading(person.page)).toBeVisible()
+    await person.page.getByLabel("Name").fill("Skip Finished")
+    await person.page.getByRole("button", { name: "Continue" }).click()
+    await expect(person.page).toHaveURL(`${e2eEnv.webUrl}/app`)
+    await expect(
+      person.page.getByRole("heading", { name: "Finish setting up" })
+    ).toHaveCount(0)
     await person.context.close()
   })
 
@@ -128,6 +152,26 @@ test.describe("first-run onboarding", () => {
     await person.page.goto("/welcome")
     await expect(person.page).toHaveURL(`${e2eEnv.webUrl}/app`)
 
+    await person.context.close()
+  })
+
+  test("opens the friend form from the last step", async ({ browser }) => {
+    const person = await signInAs(
+      browser,
+      personEmail("welcome-friend"),
+      "Friend Starter",
+      { needsOnboarding: true }
+    )
+
+    await person.page.goto("/app")
+    await person.page.getByRole("button", { name: "Continue" }).click()
+    await expect(startHeading(person.page)).toBeVisible()
+    await person.page.getByRole("button", { name: /Add a friend/ }).click()
+    const form = person.page.getByRole("dialog", { name: "Add a friend" })
+    await expect(form).toBeVisible()
+    await form.getByRole("button", { name: "Cancel" }).click()
+    await expect(person.page).toHaveURL("/app/friends")
+    await expect(form).toHaveCount(0)
     await person.context.close()
   })
 
@@ -275,7 +319,7 @@ test.describe("first-run onboarding stays out of the way", () => {
     await person.page.goto(await invitePath("Maple Street"))
 
     await expect(
-      person.page.getByRole("heading", { level: 1, name: "Join Maple Street" })
+      person.page.getByRole("heading", { level: 1, name: "Which one is you?" })
     ).toBeVisible()
     await expect(person.page).not.toHaveURL(/\/welcome/)
     await person.context.close()

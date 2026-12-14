@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -48,7 +49,11 @@ func (s *GroupServiceImpl) CreateGroup(ctx context.Context, input CreateGroupInp
 	if err != nil {
 		return CreateGroupOutput{}, err
 	}
-	currency, err := money.ParseCurrency(input.DefaultCurrency)
+	currencyCode := input.DefaultCurrency
+	if strings.TrimSpace(currencyCode) == "" {
+		currencyCode = input.User.NormalizedDefaultCurrency()
+	}
+	currency, err := money.ParseCurrency(currencyCode)
 	if err != nil {
 		return CreateGroupOutput{}, fmt.Errorf("validate default currency: %w", domaingroup.ErrInvalidCurrency)
 	}
@@ -104,6 +109,7 @@ func (s *GroupServiceImpl) CreateGroup(ctx context.Context, input CreateGroupInp
 	}
 
 	s.analytics.GroupCreated(ctx, input.User.ID.String(), domainanalytics.GroupCreatedProperties{Kind: string(created.Kind)})
+	domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventInviteCreated, "")
 
 	return CreateGroupOutput{Group: created}, nil
 }
@@ -281,7 +287,7 @@ func (s *GroupServiceImpl) AddMember(ctx context.Context, input AddMemberInput) 
 		return AddMemberOutput{}, fmt.Errorf("add group member: member missing after insert")
 	}
 
-	return AddMemberOutput{Member: member}, nil
+	return AddMemberOutput{Group: updated, Member: member}, nil
 }
 
 // RemoveMember removes a current member or lets the caller leave, only when
@@ -345,6 +351,8 @@ func (s *GroupServiceImpl) RotateInvite(ctx context.Context, input RotateInviteI
 		return RotateInviteOutput{}, fmt.Errorf("rotate invite: %w", rotateErr)
 	}
 
+	domainanalytics.Record(ctx, s.analytics, input.UserID.String(), domainanalytics.EventInviteCreated, "")
+
 	return RotateInviteOutput{Group: updated}, nil
 }
 
@@ -387,10 +395,13 @@ func (s *GroupServiceImpl) AcceptInvite(ctx context.Context, input AcceptInviteI
 			return AcceptInviteOutput{}, fmt.Errorf("accept invite: %w", claimErr)
 		}
 
+		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventInviteAccepted, "")
+		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventGroupJoined, "")
+
 		return AcceptInviteOutput{Group: claimed}, nil
 	}
 
-	joined, joinErr := s.groupRepository.Join(ctx, domaingroup.Join{
+	joined, didJoin, joinErr := s.groupRepository.Join(ctx, domaingroup.Join{
 		GroupID:     group.ID,
 		Person:      input.User,
 		ActorUserID: input.User.ID,
@@ -399,6 +410,11 @@ func (s *GroupServiceImpl) AcceptInvite(ctx context.Context, input AcceptInviteI
 	})
 	if joinErr != nil {
 		return AcceptInviteOutput{}, fmt.Errorf("accept invite: %w", joinErr)
+	}
+
+	if didJoin {
+		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventInviteAccepted, "")
+		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventGroupJoined, "")
 	}
 
 	return AcceptInviteOutput{Group: joined}, nil
@@ -504,7 +520,7 @@ func validateWeights(group domaingroup.Group, weights []domaingroup.MemberWeight
 	}
 
 	missing := make([]string, 0, len(group.Members))
-	for _, member := range group.Members {
+	for _, member := range group.LiveMembers() {
 		if _, ok := seen[member.User.ID]; !ok {
 			missing = append(missing, member.User.Name)
 		}

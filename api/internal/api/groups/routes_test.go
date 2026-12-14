@@ -70,7 +70,7 @@ func sampleGroupBody() groupsapi.GroupBody {
 			},
 			{
 				Person:        persontransport.Person{ID: friendID.String(), Name: "Grandma", IsPlaceholder: true},
-				DefaultWeight: nil,
+				DefaultWeight: weightPtr(2),
 			},
 		},
 		InviteURL: "https://chipin.example.test/join/invite-token",
@@ -131,6 +131,7 @@ func TestGroupsRoutes_AddMember(t *testing.T) {
 	service.EXPECT().AddMember(mock.Anything, mock.MatchedBy(func(input groupservice.AddMemberInput) bool {
 		return input.UserID == meID && input.GroupID == groupID && input.PersonID == uuid.Nil && input.Name == "Grandma"
 	})).Return(groupservice.AddMemberOutput{
+		Group:  sampleGroup(),
 		Member: domaingroup.Member{User: domainuser.User{ID: friendID, Name: "Grandma"}},
 	}, nil)
 
@@ -143,7 +144,7 @@ func TestGroupsRoutes_AddMember(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Empty(t, cmp.Diff(groupsapi.GroupMemberBody{
 		Person:        persontransport.Person{ID: friendID.String(), Name: "Grandma", IsPlaceholder: true},
-		DefaultWeight: nil,
+		DefaultWeight: weightPtr(2),
 	}, body))
 }
 
@@ -259,4 +260,37 @@ func emailPtr(value string) *string {
 
 func weightPtr(value int32) *int32 {
 	return &value
+}
+
+func TestGroupsRoutes_GetEffectiveDefaultWeights(t *testing.T) {
+	t.Parallel()
+
+	deletedID := uuid.MustParse("0195df03-b401-7000-8000-000000010004")
+	deletedUser := domainuser.User{ID: deletedID, Name: "Deleted user", DeletedAt: createdAt}
+	group := domaingroup.Group{
+		ID: groupID, Name: "Flat", Kind: domaingroup.KindHome, DefaultCurrency: "USD",
+		SimplifyDebts: true, InviteToken: "invite-token", CreatedByUserID: meID, CreatedAt: createdAt,
+		Members: []domaingroup.Member{
+			{User: domainuser.User{ID: meID, Name: "Alex Rivera", Email: "alex@example.com", HasIdentity: true}, DefaultWeight: weightPtr(3)},
+			{User: domainuser.User{ID: friendID, Name: "Grandma"}},
+			{User: deletedUser, DefaultWeight: weightPtr(9)},
+		},
+	}
+	service := groupsapi.NewServiceMock(t)
+	service.EXPECT().GetGroup(mock.Anything, groupservice.GetGroupInput{UserID: meID, GroupID: groupID}).Return(groupservice.GetGroupOutput{Group: group}, nil)
+	handler := newHandler(t, service, newAuth(t))
+
+	var body groupsapi.GroupBody
+	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/groups/"+groupID.String(), nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Empty(t, cmp.Diff(groupsapi.GroupBody{
+		ID: groupID.String(), Name: "Flat", Kind: "home", DefaultCurrency: "USD",
+		SimplifyDebts: true, ArchivedAt: nil, CreatedAt: "2026-03-30T10:00:00Z",
+		InviteURL: "https://chipin.example.test/join/invite-token",
+		Members: []groupsapi.GroupMemberBody{
+			{Person: persontransport.New(group.Members[0].User), DefaultWeight: weightPtr(3)},
+			{Person: persontransport.New(group.Members[1].User), DefaultWeight: weightPtr(3)},
+			{Person: persontransport.New(group.Members[2].User), DefaultWeight: nil},
+		},
+	}, body))
 }

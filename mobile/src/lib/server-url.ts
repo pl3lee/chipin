@@ -28,6 +28,17 @@ const LOCAL_HTTP_HOSTS = new Set(["10.0.2.2", "127.0.0.1", "localhost"])
 export const USE_HTTPS_MESSAGE =
   "Use an https:// address. Plain http is allowed only for servers on this device."
 
+const HOST_LABEL =
+  /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i
+
+const isValidServerHost = (hostname: string): boolean => {
+  if (hostname.startsWith("[") && hostname.endsWith("]")) {
+    return /^[0-9a-f:.]+$/i.test(hostname.slice(1, -1))
+  }
+  const name = hostname.endsWith(".") ? hostname.slice(0, -1) : hostname
+  return name !== "" && HOST_LABEL.test(name)
+}
+
 const isLocalHttpHost = (hostname: string): boolean =>
   LOCAL_HTTP_HOSTS.has(hostname) || hostname.endsWith(".local")
 
@@ -57,7 +68,11 @@ export const normalizeServerUrl = (input: string): NormalizedServerUrl => {
     )
   }
 
-  if (url.hostname === "" || url.username !== "" || url.password !== "") {
+  if (
+    !isValidServerHost(url.hostname) ||
+    url.username !== "" ||
+    url.password !== ""
+  ) {
     throw new ServerUrlError("invalid", "That address does not look right.")
   }
 

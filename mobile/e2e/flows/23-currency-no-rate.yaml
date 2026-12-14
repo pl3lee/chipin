@@ -15,7 +15,7 @@ tags: [currency]
     timeout: 20000
 - waitForAnimationToEnd
 - tapOn: "More actions"
-- tapOn: "([\\uE000-\\uF8FF], )?Convert direct balance to one currency"
+- tapOn: "([\\uE000-\\uF8FF], )?Convert balances"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
@@ -50,16 +50,16 @@ tags: [currency]
     visible: "Direct: owes you CA[$]200[.]00"
     timeout: 20000
 
-# The undo in the confirmation puts the direct balance back.
+# The undo in the toast puts the direct balance back.
 - waitForAnimationToEnd
 - tapOn: "More actions"
-- tapOn: "([\\uE000-\\uF8FF], )?Convert direct balance to one currency"
+- tapOn: "([\\uE000-\\uF8FF], )?Convert balances"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
-    visible: "Balances are in USD"
+    visible: "Balances are in USD[.]"
     timeout: 20000
 - tapOn: "Undo"
 - extendedWaitUntil:
@@ -69,15 +69,14 @@ tags: [currency]
 # A kept conversion can be undone and restored from its detail screen.
 - waitForAnimationToEnd
 - tapOn: "More actions"
-- tapOn: "([\\uE000-\\uF8FF], )?Convert direct balance to one currency"
+- tapOn: "([\\uE000-\\uF8FF], )?Convert balances"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
-    visible: "Balances are in USD"
+    visible: "Balances are in USD[.]"
     timeout: 20000
-- tapOn: "Done"
 - extendedWaitUntil:
     visible: "Direct: owes you [$]160[.]00"
     timeout: 20000
@@ -123,17 +122,18 @@ tags: [currency]
     visible: "Undo conversion"
     timeout: 20000
 - assertVisible: "Direct with Alex Chen"
+- assertVisible: "Before"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "You"
+      NAME: "Alex Chen owes you"
       VALUE: "CA[$]200[.]00"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "You"
+      NAME: "Alex Chen owes you"
       VALUE: "[$]160[.]00"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:

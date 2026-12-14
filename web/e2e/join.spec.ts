@@ -21,9 +21,18 @@ test.describe("join", () => {
     await kai.page.goto(await invitePath("Maple Street"))
 
     await expect(
-      kai.page.getByRole("heading", { level: 1, name: "Join Maple Street" })
+      kai.page.getByRole("heading", { level: 1, name: "Which one is you?" })
     ).toBeVisible()
-    await expect(kai.page.getByText("2 members")).toBeVisible()
+    await expect(
+      kai.page.getByText(
+        "These people are in Maple Street. Pick yourself to keep their expenses."
+      )
+    ).toBeVisible()
+    await expect(kai.page.getByText("2 people")).toBeVisible()
+    await kai.page.getByRole("radio", { name: /I'm not on this list/ }).check()
+    await expect(
+      kai.page.getByText("Claiming keeps their expenses")
+    ).toHaveCount(0)
     await kai.page.getByRole("button", { name: "Join Maple Street" }).click()
 
     await expectToast(kai.page, "You joined Maple Street.")
@@ -51,9 +60,23 @@ test.describe("join", () => {
     }
     await kai.page.goto(await invitePath("Sunday suppers"))
 
+    await expect(
+      kai.page.getByRole("heading", { level: 1, name: "Which one is you?" })
+    ).toBeVisible()
+    await expect(
+      kai.page.getByRole("button", { name: "Join Sunday suppers" })
+    ).toBeDisabled()
     await kai.page.getByRole("radio", { name: /Sam Rivera/ }).check()
-    await kai.page.getByRole("button", { name: "Join Sunday suppers" }).click()
-    await expectToast(kai.page, "You joined Sunday suppers.")
+    await expect(
+      kai.page.getByText("Claiming keeps their expenses")
+    ).toBeVisible()
+    await expect(
+      kai.page.getByText(
+        "You will see every expense Sam Rivera added, and their balances move to you."
+      )
+    ).toBeVisible()
+    await kai.page.getByRole("button", { name: "Join as Sam Rivera" }).click()
+    await expectToast(kai.page, "You are Sam Rivera in Sunday suppers.")
 
     const groups = await devApi.groups()
     const joined = groups.find((candidate) => candidate.id === group.id)

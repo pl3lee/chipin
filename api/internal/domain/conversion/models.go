@@ -115,9 +115,10 @@ type Entry struct {
 // Table is the rate table a conversion used: quotes from each converted
 // currency into Base on Date, as exact decimal strings.
 type Table struct {
-	Base   money.Currency
-	Date   string
-	Quotes map[money.Currency]string
+	Base       money.Currency
+	Date       string
+	Quotes     map[money.Currency]string
+	QuoteDates map[money.Currency]string
 }
 
 // Result is one planned conversion: its entries, its rate table and the

@@ -18,17 +18,27 @@ test.describe("home", () => {
     const main = page.getByRole("main")
     await expect(main).toContainText(/You owe\s*\$1,166\.52/)
     await expect(main).toContainText(/you're owed\s*\$424\.66/)
+    await expect(main).toContainText(
+      /Includes CA\$200\.00 and €127\.73 .* converted at today's rate/
+    )
+    await page.getByRole("button", { name: /Includes CA\$200\.00/ }).click()
+    await expect(
+      page.getByText("Converted at rates of 15 Jan 2026", { exact: true })
+    ).toBeVisible()
 
     const rows = page
       .getByRole("listitem")
       .filter({ has: page.getByRole("button", { name: "Settle up" }) })
     await expect(rows).toHaveCount(4)
 
-    await expect(
-      page.getByRole("link", {
-        name: /Alex Chen.*owes you CA\$200\.00 owes you €127\.73 you owe \$780\.31 approximately \$460\.65 converted at rates of 15 Jan 2026 via Maple Street, Lisbon trip/,
-      })
-    ).toBeVisible()
+    const alexRow = page.getByRole("link", {
+      name: /Alex Chen.*owes you CA\$200\.00 owes you €127\.73 you owe \$780\.31 approximately \$460\.65 converted at rates of 15 Jan 2026/,
+    })
+    await expect(alexRow).toBeVisible()
+    await expect(alexRow).toContainText("Maple Street, you owe $780.31")
+    await expect(alexRow).toContainText("Lisbon trip, owes you €127.73")
+    await expect(alexRow).toContainText("Direct, owes you CA$200.00")
+    await expect(alexRow).not.toContainText("via Maple Street")
     await expect(
       page
         .getByRole("listitem")
@@ -36,16 +46,18 @@ test.describe("home", () => {
         .getByRole("button", { name: "Settle up" })
     ).toBeVisible()
 
-    await expect(
-      page.getByRole("link", {
-        name: /Sam Rivera.*owes you ฿600\.00 you owe \$386\.21 approximately \$371\.21 converted at rates of 15 Jan 2026 via Sunday suppers/,
-      })
-    ).toBeVisible()
-    await expect(
-      page.getByRole("link", {
-        name: /Priya Nair.*owes you ¥2,400 owes you NT\$480\.00 approximately \$30\.00 converted at rates of 15 Jan 2026/,
-      })
-    ).toBeVisible()
+    const samRow = page.getByRole("link", {
+      name: /Sam Rivera.*owes you ฿600\.00 you owe \$386\.21 approximately \$371\.21 converted at rates of 15 Jan 2026/,
+    })
+    await expect(samRow).toBeVisible()
+    await expect(samRow).toContainText("Sunday suppers, you owe $386.21")
+    await expect(samRow).toContainText("Direct, owes you ฿600.00")
+    const priyaRow = page.getByRole("link", {
+      name: /Priya Nair.*owes you ¥2,400 owes you NT\$480\.00 approximately \$30\.00 converted at rates of 15 Jan 2026/,
+    })
+    await expect(priyaRow).toBeVisible()
+    await expect(priyaRow).toContainText("Direct ¥2,400")
+    await expect(priyaRow).toContainText("Direct NT$480.00")
     await expect(
       page.getByRole("link", { name: /Jordan Blake.*owes you \$60\.00/ })
     ).toBeVisible()
@@ -81,8 +93,8 @@ test.describe("home", () => {
       .click()
 
     await expect(
-      dialog.getByRole("combobox", { name: "To" }).locator("option:checked")
-    ).toHaveText("Alex Chen")
+      dialog.getByRole("button", { name: "I paid Alex Chen" })
+    ).toHaveAttribute("aria-pressed", "true")
     await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveValue(
       "780.31"
     )

@@ -1,6 +1,8 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
 import { formatMoney } from "@chipin/core/money"
+import { rateHintSwitchLabel } from "@chipin/core/rate-hint"
+import { CircleAlert } from "lucide-react"
 import { Money } from "~/components/money"
 import { Input } from "~/components/ui/input"
 import { cn } from "~/lib/utils"
@@ -38,12 +40,18 @@ export function AmountField({
       : null
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5" id="expense-amount">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Input
+            aria-describedby={error ? "expense-amount-error" : undefined}
+            aria-invalid={error ? true : undefined}
             aria-label={`Amount in ${currency}`}
-            className={cn("h-12 font-mono text-lg", evaluated && "pr-24")}
+            className={cn(
+              "h-12 font-mono text-lg",
+              evaluated && "pr-24",
+              error && "border-destructive"
+            )}
             disabled={itemized}
             inputMode="decimal"
             onChange={(event) => onAmountChange(event.target.value)}
@@ -59,8 +67,13 @@ export function AmountField({
           ) : null}
         </div>
         <select
+          aria-describedby={error ? "expense-amount-error" : undefined}
+          aria-invalid={error ? true : undefined}
           aria-label="Currency"
-          className="h-12 w-28 rounded-md border border-input bg-card px-2 font-mono text-sm"
+          className={cn(
+            "h-12 w-28 rounded-md border bg-card px-2 font-mono text-sm",
+            error ? "border-destructive" : "border-input"
+          )}
           onChange={(event) => onCurrencyChange(event.target.value)}
           value={currency}
         >
@@ -73,21 +86,32 @@ export function AmountField({
       </div>
       {rateHint ? (
         <button
+          aria-label={rateHintSwitchLabel(
+            rateHint.convertedMinor,
+            rateHint.targetCurrency
+          )}
           className="text-left text-muted-foreground text-xs hover:underline"
           onClick={onUseRateHint}
           type="button"
         >
-          <span aria-hidden>≈ </span>
-          <span className="sr-only">Use </span>
+          Use{" "}
           <Money
             amountMinor={rateHint.convertedMinor}
             currency={rateHint.targetCurrency}
             tone="muted"
-          />
-          {" at today's rate"}
+          />{" "}
+          in {rateHint.targetCurrency}
         </button>
       ) : null}
-      {error ? <p className="text-destructive text-xs">{error}</p> : null}
+      {error ? (
+        <p
+          className="flex items-center gap-1.5 text-destructive text-xs"
+          id="expense-amount-error"
+        >
+          <CircleAlert className="size-3.5 shrink-0" />
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

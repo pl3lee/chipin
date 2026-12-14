@@ -1,10 +1,10 @@
 import {
+  defaultWeightRows,
   formatPercent,
   isEqualSplit,
   parseWeight,
   weightPreview,
   weightsDiffer,
-  weightsFromMembers,
 } from "@chipin/core/default-split"
 import type { GroupBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
@@ -60,6 +60,7 @@ import { GROUP_KINDS, type GroupKind } from "./group-kind"
 import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
 import { useGroupArchive } from "./use-group-archive"
+import { useGroupInviteUrl } from "./use-invite-url"
 
 export type GroupSettingsProps = {
   group: GroupBody
@@ -301,11 +302,14 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const weights = members.map((member) => ({
-    personId: member.id,
-    weight: parseWeight(
-      draft?.[member.id] ?? String(member.default_weight ?? 1)
-    ),
+  const rows = defaultWeightRows(members)
+  const savedWeights = rows.map((row) => ({
+    personId: row.member.id,
+    weight: row.weight,
+  }))
+  const weights = savedWeights.map((entry) => ({
+    personId: entry.personId,
+    weight: parseWeight(draft?.[entry.personId] ?? String(entry.weight)),
   }))
   const invalid = weights.some((entry) => entry.weight === null)
   const parsed = weights.map((entry) => ({
@@ -315,7 +319,6 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
   const preview = new Map(
     weightPreview(parsed).map((entry) => [entry.personId, entry.percent])
   )
-  const savedWeights = weightsFromMembers(members)
   const isDirty = weightsDiffer(parsed, savedWeights)
 
   const save = async () => {
@@ -354,7 +357,9 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
         <Button
           onClick={() => {
             setDraft(
-              Object.fromEntries(members.map((member) => [member.id, "1"]))
+              Object.fromEntries(
+                savedWeights.map((entry) => [entry.personId, "1"])
+              )
             )
             setFormError(null)
           }}
@@ -368,7 +373,7 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
       title="Default split"
     >
       <ul className="divide-y divide-dashed divide-border">
-        {members.map((member) => (
+        {rows.map(({ member, weight }) => (
           <li
             className="flex flex-wrap items-center gap-3 py-2.5"
             key={member.id}
@@ -394,15 +399,15 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
                 setDraft((current) => ({
                   ...(current ??
                     Object.fromEntries(
-                      members.map((entry) => [
-                        entry.id,
-                        String(entry.default_weight ?? 1),
+                      savedWeights.map((saved) => [
+                        saved.personId,
+                        String(saved.weight),
                       ])
                     )),
                   [member.id]: value,
                 }))
               }}
-              value={draft?.[member.id] ?? String(member.default_weight ?? 1)}
+              value={draft?.[member.id] ?? String(weight)}
             />
           </li>
         ))}
@@ -458,10 +463,11 @@ function InviteCard({ group }: { group: GroupBody }) {
   const rotate = usePostV1GroupsByGroupIdInviteRotate()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const inviteUrl = useGroupInviteUrl(group.invite_url)
 
   const copy = async () => {
     try {
-      await copyToClipboard(group.invite_url)
+      await copyToClipboard(inviteUrl)
       toast.success("Invite link copied.")
     } catch {
       toast.error("Could not copy the link. Select it and copy manually.")
@@ -490,7 +496,7 @@ function InviteCard({ group }: { group: GroupBody }) {
           aria-label="Invite link"
           className="font-mono text-xs"
           readOnly
-          value={group.invite_url}
+          value={inviteUrl}
         />
         <div className="flex gap-2">
           <Button
@@ -668,8 +674,8 @@ export function GroupSettings({ group, meId }: GroupSettingsProps) {
           <Archive />
           <AlertTitle>This group is archived</AlertTitle>
           <AlertDescription>
-            Its expenses and balances are kept. Unarchive it to add new
-            expenses.
+            Its expenses and balances are kept, and you can still add expenses.
+            Unarchive it to show it in your groups again.
           </AlertDescription>
         </Alert>
       ) : null}

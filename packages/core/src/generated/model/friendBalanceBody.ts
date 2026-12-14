@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ConvertedBalancesBody } from './convertedBalancesBody';
+import type { GroupBalanceLineBody } from './groupBalanceLineBody';
 import type { MoneyBody } from './moneyBody';
 import type { Person } from './person';
 
@@ -12,5 +13,9 @@ export interface FriendBalanceBody {
   /** @nullable */
   balances: MoneyBody[] | null;
   converted?: ConvertedBalancesBody;
+  /** @nullable */
+  direct?: MoneyBody[] | null;
+  /** @nullable */
+  groups?: GroupBalanceLineBody[] | null;
   person: Person;
 }

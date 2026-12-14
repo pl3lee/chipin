@@ -12,7 +12,8 @@ ORDER BY lower(u.name), u.id;
 
 -- name: SearchPeople :many
 -- Friends and current co-members, members before placeholders, then by name.
--- A deleted person is never offered for a new expense, group or invite.
+-- A deleted person is never offered for a new expense, group or invite. An empty query
+-- matches every known person; ListKnownPeople relies on that (row_limit null = no cap).
 WITH known AS (
     SELECT CASE
         WHEN f.user_low_id = sqlc.arg(user_id)::uuid THEN f.user_high_id
@@ -38,7 +39,7 @@ WHERE u.id <> sqlc.arg(user_id)::uuid
     OR u.email ILIKE '%' || sqlc.arg(query)::text || '%'
   )
 ORDER BY (NOT EXISTS (SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id)), lower(u.name), u.id
-LIMIT 20;
+LIMIT sqlc.narg(row_limit)::int;
 
 -- name: AddFriend :exec
 -- Friendships are unordered; the canonical row keeps user_low_id < user_high_id.

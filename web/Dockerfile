@@ -17,10 +17,24 @@ COPY packages/core/package.json packages/core/package.json
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --store-dir /pnpm/store --frozen-lockfile
 
 FROM base AS build
+ARG CHIPIN_WEB_SOURCEMAPS=
+ARG POSTHOG_CLI_HOST=
+ARG POSTHOG_CLI_PROJECT_ID=
+ARG CHIPIN_RELEASE=
 COPY --from=deps /app /app
 COPY web web
 COPY packages packages
-RUN pnpm --filter web build
+COPY scripts/sourcemaps scripts/sourcemaps
+RUN --mount=type=secret,id=posthog_cli_api_key \
+    if [ "$CHIPIN_WEB_SOURCEMAPS" = "1" ]; then npm install --global --no-audit --no-fund @posthog/cli@0.19.2; fi \
+    && CHIPIN_WEB_SOURCEMAPS="$CHIPIN_WEB_SOURCEMAPS" pnpm --filter web build \
+    && CHIPIN_WEB_SOURCEMAPS="$CHIPIN_WEB_SOURCEMAPS" \
+       POSTHOG_CLI_HOST="$POSTHOG_CLI_HOST" \
+       POSTHOG_CLI_PROJECT_ID="$POSTHOG_CLI_PROJECT_ID" \
+       POSTHOG_CLI_API_KEY_FILE=/run/secrets/posthog_cli_api_key \
+       CHIPIN_RELEASE="$CHIPIN_RELEASE" \
+       sh scripts/sourcemaps/upload-sourcemaps.sh web/build/client \
+    && find web/build -name '*.map' -delete
 
 FROM base AS runner
 ENV NODE_ENV=production
