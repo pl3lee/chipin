@@ -240,8 +240,10 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Duplicate expense"
     timeout: 20000
-- tapOn: "Description"
-- eraseText: 30
+- tapOn:
+    text: "Description"
+    point: "95%,50%"
+- eraseText: 60
 - inputText: "Time Out Market lunch copy"
 - pressKey: Enter
 - runFlow:

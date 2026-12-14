@@ -1,9 +1,10 @@
+import type { ClaimChange } from "@chipin/core/claim-changes"
 import type { CommentBody, Expense, Item } from "@chipin/core/generated/model"
 import { paymentDetails } from "@chipin/core/payment"
 import { useQueryClient } from "@tanstack/react-query"
 import * as Haptics from "expo-haptics"
-import { useLocalSearchParams, useRouter } from "expo-router"
-import { useState } from "react"
+import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router"
+import { useEffect, useRef, useState } from "react"
 import { Alert, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Divider } from "@/components/divider"
@@ -193,10 +194,21 @@ export default function ExpenseDetailScreen() {
     }
   }
 
+  const isFocused = useIsFocused()
+  const focusedRef = useRef(isFocused)
+  useEffect(() => {
+    focusedRef.current = isFocused
+  }, [isFocused])
+
   const remove = async (id: string) => {
+    if (removeExpense.isPending) {
+      return
+    }
     try {
       await removeExpense.mutateAsync({ expenseId: id })
-      goBack()
+      if (focusedRef.current) {
+        goBack()
+      }
       void queryClient.invalidateQueries()
       Alert.alert("Expense deleted", undefined, [
         { text: "Undo", onPress: () => void restoreAfterDelete(id) },
@@ -208,6 +220,9 @@ export default function ExpenseDetailScreen() {
   }
 
   const confirmDelete = (id: string) => {
+    if (removeExpense.isPending) {
+      return
+    }
     Alert.alert(
       "Delete this expense?",
       "Balances update for everyone who shares it.",
@@ -334,7 +349,7 @@ export default function ExpenseDetailScreen() {
   }
 
   const saveMyClaims = async (
-    changes: readonly { claimed: boolean; item: Item }[]
+    changes: readonly ClaimChange<Item>[]
   ): Promise<boolean> => {
     if (!expense || claimsLocked) {
       return false
@@ -441,7 +456,9 @@ export default function ExpenseDetailScreen() {
           <ScreenHeader
             onBack={goBack}
             right={
-              expense && expense.deleted_at === null ? (
+              expense &&
+              expense.deleted_at === null &&
+              !removeExpense.isPending ? (
                 <HeaderAction
                   accessibilityLabel="More actions"
                   name="ellipsis-horizontal"

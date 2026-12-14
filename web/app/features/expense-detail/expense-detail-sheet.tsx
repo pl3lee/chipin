@@ -328,10 +328,15 @@ function ExpenseDetail({
   }
 
   const deleteExpenseWithUndo = async () => {
+    if (deleteExpense.isPending) {
+      return
+    }
     const id = expense.id
     try {
       await deleteExpense.mutateAsync({ expenseId: id })
-      onClose()
+      if (new URLSearchParams(window.location.search).get("expense") === id) {
+        onClose()
+      }
       void queryClient.invalidateQueries()
       toast.success("Expense deleted", {
         action: {
@@ -386,7 +391,7 @@ function ExpenseDetail({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
-                  disabled={!editor}
+                  disabled={!editor || deleteExpense.isPending}
                   onClick={() => {
                     if (isPayment) {
                       settleUp?.open({ payment: expense })
@@ -401,7 +406,7 @@ function ExpenseDetail({
                 </DropdownMenuItem>
                 {!isPayment ? (
                   <DropdownMenuItem
-                    disabled={!editor}
+                    disabled={!editor || deleteExpense.isPending}
                     onClick={() => {
                       // Keeps the source in the URL so browser Back returns to it.
                       editor?.open({ duplicateOfId: expense.id })

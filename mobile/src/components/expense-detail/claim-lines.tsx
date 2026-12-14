@@ -1,4 +1,4 @@
-import { myClaimChanges } from "@chipin/core/claim-changes"
+import { type ClaimChange, myClaimChanges } from "@chipin/core/claim-changes"
 import type { Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
@@ -47,8 +47,6 @@ const nameOf = (
     "Someone"
   )
 
-export type MyClaimChange = { claimed: boolean; item: Item }
-
 /**
  * The lines of an itemized group expense as a checklist: the whole row toggles my
  * claim, a long press claims the line for someone else.
@@ -69,7 +67,7 @@ export function ClaimLines({
   meId: string
   onConfirm: () => void
   onLongPress: (item: Item) => void
-  onSaveMyClaims: (changes: readonly MyClaimChange[]) => Promise<boolean>
+  onSaveMyClaims: (changes: readonly ClaimChange<Item>[]) => Promise<boolean>
   onToggle: (item: Item) => void
   people: readonly ClaimablePerson[]
   savingMine: boolean
@@ -240,7 +238,7 @@ function ClaimMineSheet({
   expense: Expense
   meId: string
   onClose: () => void
-  onSave: (changes: readonly MyClaimChange[]) => Promise<boolean>
+  onSave: (changes: readonly ClaimChange<Item>[]) => Promise<boolean>
   onSaved: () => void
   saving: boolean
   visible: boolean
