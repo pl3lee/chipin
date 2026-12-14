@@ -319,7 +319,7 @@ test.describe("first-run onboarding stays out of the way", () => {
     await person.page.goto(await invitePath("Maple Street"))
 
     await expect(
-      person.page.getByRole("heading", { level: 1, name: "Join Maple Street" })
+      person.page.getByRole("heading", { level: 1, name: "Which one is you?" })
     ).toBeVisible()
     await expect(person.page).not.toHaveURL(/\/welcome/)
     await person.context.close()

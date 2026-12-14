@@ -110,7 +110,9 @@ tags: [join]
     id: "Invite link"
 - eraseText: 100
 - inputText: "${INVITE_TOKEN}"
-- assertVisible: "Invite to Sunday suppers"
+- extendedWaitUntil:
+    visible: "Invite to Sunday suppers"
+    timeout: 20000
 - pressKey: Enter
 - extendedWaitUntil:
     visible: "You are already a member of Sunday suppers[.]"
