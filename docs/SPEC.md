@@ -808,7 +808,8 @@ app's APNs key.
   participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. The API
   validates every row first. The new placeholders and group memberships, all rows, and the
   activities commit in one transaction, including one `expense_created` activity summarising the
-  import.
+  import. If validation fails, the API returns an actionable detail and guarantees that no rows,
+  placeholders or memberships were imported.
 
 ## Agent authorization (OAuth 2.1)
 

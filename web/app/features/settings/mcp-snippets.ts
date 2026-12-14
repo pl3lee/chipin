@@ -23,7 +23,7 @@ export const MCP_CLIENTS: readonly McpClientDefinition[] = [
   },
   {
     configPath:
-      "~/Library/Application Support/Claude/claude_desktop_config.json",
+      "macOS: ~/Library/Application Support/Claude/claude_desktop_config.json · Windows: %APPDATA%\\Claude\\claude_desktop_config.json",
     id: "claude-desktop",
     label: "Claude Desktop",
     language: "json",

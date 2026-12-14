@@ -71,6 +71,16 @@ type ImportPreview struct {
 	PaymentCount     int
 	Currencies       []string
 	SuggestedMapping []SuggestedMapping
+	SampleRows       []ImportPreviewRow
+}
+
+type ImportPreviewRow struct {
+	Date        string
+	Description string
+	Category    string
+	Cost        string
+	Currency    string
+	IsPayment   bool
 }
 
 type SuggestedMapping struct {
@@ -146,12 +156,26 @@ func (s *ExchangeServiceImpl) PreviewImport(ctx context.Context, input PreviewIm
 		return ImportPreview{}, err
 	}
 
+	const sampleSize = 5
+	rows := parsed.Rows
+	if len(rows) > sampleSize {
+		rows = rows[:sampleSize]
+	}
+	samples := make([]ImportPreviewRow, 0, len(rows))
+	for _, row := range rows {
+		samples = append(samples, ImportPreviewRow{
+			Date: row.Date.Format(time.DateOnly), Description: row.Description,
+			Category: row.Category, Cost: row.Cost, Currency: row.Currency,
+			IsPayment: row.IsPayment,
+		})
+	}
 	return ImportPreview{
 		PeopleColumns:    parsed.People,
 		RowCount:         len(parsed.Rows),
 		PaymentCount:     countPayments(parsed.Rows),
 		Currencies:       fileCurrencies(parsed.Rows),
 		SuggestedMapping: suggestMapping(parsed.People, group),
+		SampleRows:       samples,
 	}, nil
 }
 
@@ -310,14 +334,7 @@ func (s *ExchangeServiceImpl) mappedPerson(
 		if err != nil {
 			return domainuser.User{}, fmt.Errorf("new placeholder id: %w", err)
 		}
-		return domainuser.User{
-			ID:              id,
-			Name:            name,
-			DefaultCurrency: domainuser.DefaultCurrency,
-			CreatedByUserID: actorID,
-			CreatedAt:       now,
-			UpdatedAt:       now,
-		}, nil
+		return domainuser.NewPlaceholder(id, name, actorID, now), nil
 	default:
 		return domainuser.User{}, fmt.Errorf("%w: column %q needs a person_id or a create_placeholder_name", ErrInvalidMapping, entry.Column)
 	}

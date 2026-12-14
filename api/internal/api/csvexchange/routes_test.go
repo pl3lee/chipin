@@ -305,7 +305,7 @@ func TestImportExpensesReportsRowError(t *testing.T) {
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
 		Status: http.StatusUnprocessableEntity,
 		Title:  "Unprocessable Entity",
-		Detail: "line 2: currency \"EURO\" is not an ISO 4217 code",
+		Detail: "line 2: currency \"EURO\" is not an ISO 4217 code. Nothing was imported. Fix the CSV or mapping, then try again.",
 		Key:    sharedapi.ErrorKeyInvalidRequest,
 	}, problem))
 }

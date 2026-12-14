@@ -45,6 +45,10 @@ func TestPreviewImport(t *testing.T) {
 			{Column: "Dev User", PersonID: meID},
 			{Column: "Jordan Blake"},
 		},
+		SampleRows: []ImportPreviewRow{
+			{Date: "2026-09-02", Description: "Dinner at Lupa", Category: "Dining out", Cost: "60.00", Currency: "EUR"},
+			{Date: "2026-09-03", Description: "Alex paid Dev", Category: "Payment", Cost: "20.00", Currency: "EUR", IsPayment: true},
+		},
 	}
 	if diff := cmp.Diff(want, preview); diff != "" {
 		t.Errorf("PreviewImport() mismatch (-want +got):\n%s", diff)

@@ -22,7 +22,6 @@ import {
 import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Groups } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
-import { ApiError } from "~/lib/orval-fetch"
 
 import {
   exportUrl,
@@ -56,8 +55,9 @@ export function ImportExportTab() {
   const [busy, setBusy] = useState<"import" | "preview" | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [imported, setImported] = useState<{
-    count: number
+    rowCount: number
     groupId: string
+    paymentCount: number
   } | null>(null)
   const [exportGroupId, setExportGroupId] = useState("")
   const fileInput = useRef<HTMLInputElement | null>(null)
@@ -92,11 +92,6 @@ export function ImportExportTab() {
     if (!next) {
       return
     }
-    if (!groupId) {
-      setError("Choose the group the export belongs to first.")
-      return
-    }
-
     setFile(next)
     setBusy("preview")
     try {
@@ -104,7 +99,7 @@ export function ImportExportTab() {
       setPreview(result)
       setDrafts(initialMapping(result))
     } catch (previewError) {
-      setError(errorMessage(previewError))
+      setError(`${errorMessage(previewError)} Nothing was imported. Fix the CSV and choose it again.`)
     } finally {
       setBusy(null)
     }
@@ -133,7 +128,11 @@ export function ImportExportTab() {
     try {
       const count = await importCsv(groupId, file, mappingBody(drafts))
       await queryClient.invalidateQueries()
-      setImported({ count, groupId })
+      setImported({
+        rowCount: preview?.row_count ?? count,
+        groupId,
+        paymentCount: preview?.payment_count ?? 0,
+      })
       toast.success(
         `Imported ${count} ${count === 1 ? "entry" : "entries"} from Splitwise.`
       )
@@ -144,12 +143,7 @@ export function ImportExportTab() {
         fileInput.current.value = ""
       }
     } catch (importError) {
-      const detail = errorMessage(importError)
-      setError(
-        importError instanceof ApiError && importError.status === 422
-          ? `${detail.replace(/\.$/, "")}. Nothing was imported.`
-          : detail
-      )
+      setError(errorMessage(importError))
     } finally {
       setBusy(null)
     }
@@ -253,9 +247,9 @@ export function ImportExportTab() {
           {imported && (
             <p className="flex flex-wrap items-center gap-2 rounded-lg border border-owed/25 bg-owed/5 px-3 py-2 text-sm">
               <CheckCircle2 className="size-4 text-owed" />
-              Imported {imported.count}{" "}
-              {imported.count === 1 ? "entry" : "entries"}. Balances and the
-              activity feed are updated.
+              Imported {imported.rowCount - imported.paymentCount}{" "}
+              {imported.rowCount - imported.paymentCount === 1 ? "expense" : "expenses"}
+              {imported.paymentCount > 0 && ` and ${imported.paymentCount} ${imported.paymentCount === 1 ? "payment" : "payments"}`}. Balances and the activity feed are updated.
               <Link
                 className="text-primary underline"
                 to={`/app/groups/${imported.groupId}`}
@@ -270,9 +264,21 @@ export function ImportExportTab() {
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-border border-b border-dashed px-3 py-2.5">
                 <p className="font-medium text-sm">Preview</p>
                 <p className="text-muted-foreground text-xs">
-                  {previewSummary(preview)}
+                  Into {selectedGroup?.name ?? "selected group"} · {previewSummary(preview)}
                 </p>
               </div>
+              {preview.sample_rows?.length ? (
+                <ul className="divide-y divide-dashed divide-border px-3 py-2">
+                  {preview.sample_rows.map((row, index) => (
+                    <li className="flex justify-between gap-3 py-1.5 text-xs" key={`${row.date}-${row.description}-${index}`}>
+                      <span className="min-w-0 truncate text-muted-foreground">
+                        {row.date} · {row.description}{row.is_payment ? " · Payment" : ""}
+                      </span>
+                      <span className="shrink-0">{row.cost} {row.currency}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <ul className="divide-y divide-dashed divide-border">
                 {drafts.map((draft, index) => (
                   <li
@@ -340,10 +346,9 @@ export function ImportExportTab() {
                   </li>
                 ))}
               </ul>
-              {errorNotice ? (
-                <div className="px-3 pt-2">{errorNotice}</div>
-              ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-border border-t border-dashed px-3 py-2.5">
+              <div className="flex flex-col gap-2 border-border border-t border-dashed px-3 py-2.5">
+                {errorNotice}
+                <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-muted-foreground text-xs">
                   {issue ??
                     "Rows become expenses; payment rows become recorded payments."}
@@ -356,6 +361,7 @@ export function ImportExportTab() {
                   <ArrowDownToLine />
                   {busy === "import" ? "Importing..." : "Import"}
                 </Button>
+                </div>
               </div>
             </div>
           )}

@@ -12,12 +12,12 @@ import (
 	csvexchangeservice "github.com/pl3lee/chipin/api/internal/service/csvexchange"
 )
 
-func exchangeError(ctx context.Context, err error) error {
+func exchangeError(ctx context.Context, err error, importing bool) error {
 	switch {
 	case errors.Is(err, domaingroup.ErrGroupNotFound):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "group not found")
 	case errors.Is(err, domainexpense.ErrImportMembershipChanged):
-		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "A mapped person is no longer available. Review the mapping and try again.")
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "A mapped person is no longer available. Review the mapping and try again. Nothing was imported.")
 	case errors.Is(err, csvexchangeservice.ErrInvalidRow),
 		errors.Is(err, splitwisecsv.ErrInvalidRow),
 		errors.Is(err, splitwisecsv.ErrInvalidHeader),
@@ -25,7 +25,11 @@ func exchangeError(ctx context.Context, err error) error {
 		errors.Is(err, csvexchangeservice.ErrPersonNotMember),
 		errors.Is(err, csvexchangeservice.ErrPersonDeleted),
 		errors.Is(err, csvexchangeservice.ErrNothingToExport):
-		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, detailOf(err))
+		detail := detailOf(err)
+		if importing {
+			detail = strings.TrimSuffix(detail, ".") + ". Nothing was imported. Fix the CSV or mapping, then try again."
+		}
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, detail)
 	default:
 		return sharedapi.InternalError(ctx, err)
 	}

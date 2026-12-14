@@ -12,6 +12,7 @@ import {
 const preview = (overrides: Partial<ImportPreview> = {}): ImportPreview => ({
   currencies: ["USD"],
   payment_count: 2,
+  sample_rows: [],
   people_columns: ["Ann", "Bob"],
   row_count: 12,
   suggested_mapping: [

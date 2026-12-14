@@ -4,6 +4,14 @@ export type ImportPreview = {
   people_columns: string[]
   row_count: number
   suggested_mapping: { column: string; person_id: string | null }[]
+  sample_rows: {
+    date: string
+    description: string
+    category: string
+    cost: string
+    currency: string
+    is_payment: boolean
+  }[]
 }
 
 export type ColumnMapping =

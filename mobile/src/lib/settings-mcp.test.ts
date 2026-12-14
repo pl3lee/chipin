@@ -25,6 +25,8 @@ describe("MCP client snippets", () => {
   })
 
   it("builds the Claude Desktop config", () => {
+    expect(claudeDesktop?.configPath).toContain("macOS:")
+    expect(claudeDesktop?.configPath).toContain("Windows:")
     expect(
       JSON.parse(claudeDesktop?.snippet("https://chipin.example.com") ?? "")
     ).toEqual({

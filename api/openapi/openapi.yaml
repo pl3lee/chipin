@@ -1176,6 +1176,12 @@ components:
         row_count:
           format: int64
           type: integer
+        sample_rows:
+          items:
+            $ref: "#/components/schemas/ImportPreviewRowBody"
+          type:
+            - array
+            - "null"
         suggested_mapping:
           items:
             $ref: "#/components/schemas/SuggestedMappingBody"
@@ -1188,6 +1194,30 @@ components:
         - payment_count
         - currencies
         - suggested_mapping
+        - sample_rows
+      type: object
+    ImportPreviewRowBody:
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+        cost:
+          type: string
+        currency:
+          type: string
+        date:
+          type: string
+        description:
+          type: string
+        is_payment:
+          type: boolean
+      required:
+        - date
+        - description
+        - category
+        - cost
+        - currency
+        - is_payment
       type: object
     ImportResponseBody:
       additionalProperties: false

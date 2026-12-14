@@ -6,6 +6,15 @@
  */
 import type { SuggestedMappingBody } from './suggestedMappingBody';
 
+export interface ImportPreviewRowBody {
+  date: string;
+  description: string;
+  category: string;
+  cost: string;
+  currency: string;
+  is_payment: boolean;
+}
+
 export interface ImportPreviewBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
@@ -17,4 +26,5 @@ export interface ImportPreviewBody {
   row_count: number;
   /** @nullable */
   suggested_mapping: SuggestedMappingBody[] | null;
+  sample_rows: ImportPreviewRowBody[] | null;
 }

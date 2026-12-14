@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
-import { ApiError } from "@/api/api-error"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { SkeletonText } from "@/components/skeleton"
@@ -51,8 +50,9 @@ export function ImportSection({
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<string | null>(null)
   const [imported, setImported] = useState<{
-    count: number
+    rowCount: number
     groupId: string
+    paymentCount: number
   } | null>(null)
   const [mappingColumn, setMappingColumn] = useState<string | null>(null)
 
@@ -79,11 +79,6 @@ export function ImportSection({
     if (busy) {
       return
     }
-    if (!groupId) {
-      setError("Choose the group the export belongs to first.")
-      return
-    }
-
     try {
       const picked = await pickSplitwiseCsv()
       if (!picked) {
@@ -97,7 +92,7 @@ export function ImportSection({
       setPreview(result)
       setDrafts(initialImportMapping(result))
     } catch (caught) {
-      setError(describeError(caught, "Could not read that file."))
+      setError(`${describeError(caught, "Could not read that file.")} Nothing was imported. Fix the CSV and choose it again.`)
     } finally {
       setBusy(null)
     }
@@ -133,14 +128,13 @@ export function ImportSection({
       setFile(null)
       setPreview(null)
       setDrafts([])
-      setImported({ count, groupId })
+      setImported({
+        rowCount: preview?.row_count ?? count,
+        groupId,
+        paymentCount: preview?.payment_count ?? 0,
+      })
     } catch (caught) {
-      const detail = describeError(caught)
-      setError(
-        caught instanceof ApiError && caught.status === 422
-          ? `${detail.replace(/\.$/, "")}. Nothing was imported.`
-          : detail
-      )
+      setError(describeError(caught))
     } finally {
       setBusy(null)
     }
@@ -210,9 +204,9 @@ export function ImportSection({
               }}
             >
               <AppText variant="small">
-                {`Imported ${imported.count} ${
-                  imported.count === 1 ? "entry" : "entries"
-                }. Balances and the activity feed are updated.`}
+                {`Imported ${imported.rowCount - imported.paymentCount} ${
+                  imported.rowCount - imported.paymentCount === 1 ? "expense" : "expenses"
+                }${imported.paymentCount > 0 ? ` and ${imported.paymentCount} ${imported.paymentCount === 1 ? "payment" : "payments"}` : ""}. Balances and the activity feed are updated.`}
               </AppText>
               <Button
                 label="Open group"
@@ -247,8 +241,19 @@ export function ImportSection({
               >
                 <AppText variant="heading">Preview</AppText>
                 <AppText tone="muted" variant="caption">
-                  {importPreviewSummary(preview)}
+                  {`Into ${group?.name ?? "selected group"} · ${importPreviewSummary(preview)}`}
                 </AppText>
+              </View>
+
+              <View style={{ gap: 6, padding: 12 }}>
+                {(preview.sample_rows ?? []).map((row, index) => (
+                  <View key={`${row.date}-${row.description}-${index}`} style={{ flexDirection: "row", gap: 8, justifyContent: "space-between" }}>
+                    <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
+                      {`${row.date} · ${row.description}${row.is_payment ? " · Payment" : ""}`}
+                    </AppText>
+                    <AppText variant="small">{`${row.cost} ${row.currency}`}</AppText>
+                  </View>
+                ))}
               </View>
 
               <View style={{ gap: 14, padding: 12 }}>
