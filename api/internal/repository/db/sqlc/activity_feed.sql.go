@@ -101,8 +101,8 @@ SELECT
     subject.updated_at AS subject_updated_at,
     subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
-    COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
-    COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor,
+    CASE WHEN live_expense.id IS NOT NULL THEN COALESCE(paid.total_minor, 0) ELSE 0 END::bigint AS my_paid_minor,
+    CASE WHEN live_expense.id IS NOT NULL THEN COALESCE(owed.total_minor, 0) ELSE 0 END::bigint AS my_owed_minor,
     COALESCE(live_expense.currency, '')::text AS subject_currency,
     COALESCE(live_expense.total_minor, 0)::bigint AS subject_total_minor,
     COALESCE(live_expense.kind, '')::text AS subject_kind
@@ -123,6 +123,7 @@ LEFT JOIN (
     GROUP BY expense_id
 ) paid ON paid.expense_id = a.expense_id
 LEFT JOIN expenses live_expense ON live_expense.id = a.expense_id
+    AND live_expense.kind IN ('expense', 'payment')
     AND (
         (
             live_expense.group_id IS NOT NULL
@@ -229,6 +230,7 @@ type ListActivityFeedRow struct {
 	SubjectKind            string             `json:"subject_kind"`
 }
 
+// The live subject join repeats the access rule of CanAccessExpense below; change both together.
 func (q *Queries) ListActivityFeed(ctx context.Context, arg ListActivityFeedParams) ([]ListActivityFeedRow, error) {
 	rows, err := q.db.Query(ctx, listActivityFeed,
 		arg.UserID,
@@ -345,32 +347,7 @@ LEFT JOIN (
     WHERE user_id = $1::uuid
     GROUP BY expense_id
 ) paid ON paid.expense_id = a.expense_id
-LEFT JOIN expenses live_expense ON live_expense.id = a.expense_id
-    AND (
-        (
-            live_expense.group_id IS NOT NULL
-            AND EXISTS (
-                SELECT 1
-                FROM group_members gm
-                WHERE gm.group_id = live_expense.group_id
-                  AND gm.user_id = $1::uuid
-                  AND gm.removed_at IS NULL
-            )
-        )
-        OR (
-            live_expense.group_id IS NULL
-            AND (
-                EXISTS (
-                    SELECT 1 FROM expense_payers p
-                    WHERE p.expense_id = live_expense.id AND p.user_id = $1::uuid
-                )
-                OR EXISTS (
-                    SELECT 1 FROM expense_shares s
-                    WHERE s.expense_id = live_expense.id AND s.user_id = $1::uuid
-                )
-            )
-        )
-    )
+LEFT JOIN expenses live_expense ON live_expense.id = a.expense_id AND live_expense.kind IN ('expense', 'payment')
 LEFT JOIN (
     SELECT expense_id, SUM(owed_minor) AS total_minor
     FROM expense_shares

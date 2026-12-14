@@ -424,19 +424,39 @@ export const activityReadBatches = (
   return batches
 }
 
-export const withActivitiesRead = (
-  activities: readonly ActivityBody[],
-  ids: ReadonlySet<string> | null
-): { activities: ActivityBody[]; flipped: string[] } => {
+export const setActivitiesRead = (
+  pages: readonly (readonly ActivityBody[])[],
+  ids: ReadonlySet<string> | null,
+  read: boolean
+): { flipped: string[]; pages: ActivityBody[][] } => {
   const flipped: string[] = []
-  const next = activities.map((activity) => {
-    if (!activity.read && (ids === null || ids.has(activity.id))) {
-      flipped.push(activity.id)
-      return { ...activity, read: true }
-    }
-    return activity
-  })
-  return { activities: next, flipped }
+  const seen = new Set<string>()
+  const nextPages = pages.map((page) =>
+    page.map((activity) => {
+      const applies = ids === null || ids.has(activity.id)
+      if (!applies || activity.read === read) {
+        return activity
+      }
+      if (!seen.has(activity.id)) {
+        seen.add(activity.id)
+        flipped.push(activity.id)
+      }
+      return { ...activity, read }
+    })
+  )
+  return { flipped, pages: nextPages }
+}
+
+export const nextUnreadCount = (
+  count: number,
+  ids: ReadonlySet<string> | null,
+  read: boolean,
+  flipped: number
+): number => {
+  if (ids === null && read) {
+    return 0
+  }
+  return Math.max(0, count + (read ? -flipped : flipped))
 }
 
 export const activityTarget = (

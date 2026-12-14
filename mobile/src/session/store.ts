@@ -1,6 +1,7 @@
 import type { Telemetry } from "@chipin/core/telemetry"
 import * as SecureStore from "expo-secure-store"
 import type { OnboardingDone } from "@/lib/onboarding"
+import type { PendingPushPath } from "@/lib/push-path"
 import type { Discovery, DiscoveryMode, SignupMode } from "./api"
 import { DiscoveryError, discoverServer, fetchLocalBypassToken } from "./api"
 
@@ -26,7 +27,7 @@ export type SessionState = {
   onboardingDone: OnboardingDone | null
   origin: string | null
   pendingInvite: string | null
-  pendingPushPath: string | null
+  pendingPushPath: PendingPushPath | null
   phase: SessionPhase
   signIn: DiscoveryMode | null
   signup: SignupMode
@@ -146,9 +147,13 @@ export const clearPendingInvite = async (): Promise<void> => {
   await SecureStore.deleteItemAsync(PENDING_INVITE_KEY).catch(() => undefined)
 }
 
-export const keepPendingPushPath = async (path: string): Promise<void> => {
-  await SecureStore.setItemAsync(PENDING_PUSH_PATH_KEY, path)
-  update({ pendingPushPath: path })
+export const keepPendingPushPath = async (
+  path: string,
+  storedAt: number = Date.now()
+): Promise<void> => {
+  const pending: PendingPushPath = { path, storedAt }
+  await SecureStore.setItemAsync(PENDING_PUSH_PATH_KEY, JSON.stringify(pending))
+  update({ pendingPushPath: pending })
 }
 
 export const clearPendingPushPath = async (): Promise<void> => {
@@ -289,7 +294,7 @@ type StoredSession = {
   onboardingDone: OnboardingDone | null
   origin: string | null
   pendingInvite: string | null
-  pendingPushPath: string | null
+  pendingPushPath: PendingPushPath | null
   signup: SignupMode
   token: string | null
 }
@@ -342,6 +347,27 @@ const readStoredOnboardingDone = (
   return null
 }
 
+const readStoredPushPath = (value: string | null): PendingPushPath | null => {
+  if (value === null) {
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (typeof parsed === "object" && parsed !== null) {
+      const { path, storedAt } = parsed as {
+        path?: unknown
+        storedAt?: unknown
+      }
+      if (typeof path === "string" && typeof storedAt === "number") {
+        return { path, storedAt }
+      }
+    }
+  } catch {
+    // A path stored by an older build has no stored time yet.
+  }
+  return { path: value, storedAt: 0 }
+}
+
 const readStoredSession = async (): Promise<StoredSession> => {
   const [
     origin,
@@ -350,7 +376,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     signup,
     providers,
     pendingInvite,
-    pendingPushPath,
+    storedPushPath,
     onboardingDone,
   ] = await Promise.all([
     SecureStore.getItemAsync(ORIGIN_KEY),
@@ -369,7 +395,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     onboardingDone: readStoredOnboardingDone(onboardingDone),
     origin,
     pendingInvite,
-    pendingPushPath,
+    pendingPushPath: readStoredPushPath(storedPushPath),
     signup: signup === "invited" ? "invited" : "open",
     token,
   }

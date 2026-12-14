@@ -209,9 +209,6 @@ func toDomainFeedItem(row activityRow) (domainactivity.FeedItem, error) {
 		}
 	}
 	myEffect := row.myPaidMinor - row.myOwedMinor
-	if subjectExpense == nil && uuidFromPgtype(row.expenseID) != uuid.Nil {
-		myEffect = 0
-	}
 
 	return domainactivity.FeedItem{
 		ID:             uuidFromPgtype(row.id),

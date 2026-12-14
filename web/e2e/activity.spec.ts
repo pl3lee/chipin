@@ -235,5 +235,17 @@ test.describe("activity", () => {
     await expect(
       page.getByText("Nia Okafor added E2E second new dinner")
     ).toBeVisible()
+
+    await page
+      .getByRole("link", { name: /Nia Okafor added Omar Haddad/ })
+      .click()
+    await expect(page).toHaveURL(new RegExp("/app/groups/" + group.id))
+    await page.getByRole("link", { name: /^Activity/ }).click()
+    await expect(
+      page.getByRole("heading", { level: 2, name: "New since your last visit" })
+    ).toBeVisible()
+    await expect(
+      page.getByText("Nia Okafor added E2E second new dinner")
+    ).toBeVisible()
   })
 })

@@ -863,12 +863,13 @@ lines is read from its items. Rules:
 `Activity`: `{ id, kind, actor: Person | null, via_agent, group_id, group_name, expense_id,
 payload: { expense_description, total_minor, currency, changed_fields, comment_body,
 subject_person: Person | null }, my_effect_minor,
-subject_expense: { currency, total_minor, kind } | null, created_at, read }`.
+subject_expense: { currency, total_minor, kind }, created_at, read }`.
 `subject_expense` (kind "expense" or "payment") carries the subject expense's live values,
 read with `my_effect_minor` from its current payer and share rows, and only while the caller
-can still access that expense under the same rule as `GET /v1/expenses/{id}`; it is null when
-the activity has no subject expense or access has been lost (for example after removal from
-the group), and then `my_effect_minor` is 0. A client amounts an expense or payment row from
+can still access that expense (the same membership/involvement rule as
+`GET /v1/expenses/{id}`, without its deleted filter); `subject_expense` is omitted when the
+activity has no expense or payment subject, or when the caller cannot access the expense now
+(for example after removal from the group), and then `my_effect_minor` is 0. A client amounts an expense or payment row from
 the live values when `subject_expense` is present, and from its payload `total_minor`/
 `currency` as a neutral recorded total otherwise; a deleted expense or an item claim always
 uses the payload pair.

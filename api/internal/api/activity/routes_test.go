@@ -192,6 +192,57 @@ func TestActivityRoutes_ListRejectsBadCursor(t *testing.T) {
 	}, body))
 }
 
+func TestActivityRoutes_ListOmitsSubjectExpense(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		item domainactivity.FeedItem
+	}{
+		{
+			name: "conversion activity",
+			item: func() domainactivity.FeedItem {
+				item := sampleItem()
+				item.Kind = domainactivity.KindCurrencyConverted
+				item.SubjectExpense = nil
+				return item
+			}(),
+		},
+		{
+			name: "inaccessible subject",
+			item: func() domainactivity.FeedItem {
+				item := sampleItem()
+				item.SubjectExpense = nil
+				return item
+			}(),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			service := activityapi.NewServiceMock(t)
+			service.EXPECT().List(mock.Anything, mock.Anything).Return(activityservice.ListOutput{Page: domainactivity.FeedPage{
+				Items: []domainactivity.FeedItem{tt.item},
+			}}, nil)
+
+			handler := newHandler(t, service, newAuth(t))
+
+			var body map[string]any
+			resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/activity", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			activities, ok := body["activities"].([]any)
+			require.True(t, ok)
+			require.Len(t, activities, 1)
+			first, ok := activities[0].(map[string]any)
+			require.True(t, ok)
+			_, present := first["subject_expense"]
+			require.False(t, present)
+		})
+	}
+}
+
 func TestActivityRoutes_UnreadCount(t *testing.T) {
 	t.Parallel()
 

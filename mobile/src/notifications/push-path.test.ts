@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { pushHref, pushPathMatches } from "./push-path"
+import { pushHref, pushPathAcked, pushPathMatches } from "./push-path"
 
 const EXPENSE_ID = "0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
 const GROUP_ID = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"
@@ -35,5 +35,24 @@ describe("pushPathMatches", () => {
     ["/(tabs)", "/(tabs)/activity", false],
   ])("pathname %s vs %s is %s", (pathname, href, expected) => {
     expect(pushPathMatches(pathname, href)).toBe(expected)
+  })
+})
+
+describe("pushPathAcked", () => {
+  const pending = {
+    path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+    storedAt: 1000,
+  }
+
+  it("acks only on the destination after a fresh-enough person answer", () => {
+    expect(pushPathAcked(pending.path, 1000, pending)).toBe(true)
+    expect(pushPathAcked(pending.path, 999, pending)).toBe(false)
+    expect(pushPathAcked("/", 2000, pending)).toBe(false)
+    expect(
+      pushPathAcked("/activity", 2000, {
+        path: "/(tabs)/activity",
+        storedAt: 1000,
+      })
+    ).toBe(true)
   })
 })

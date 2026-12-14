@@ -1,5 +1,5 @@
-import { pushPathMatches } from "@/notifications/push-path"
 import type { OnboardingTarget } from "./onboarding-target"
+import { pushPathMatches } from "./push-path"
 import type { PushPermissionState } from "./push-permission"
 
 export type { OnboardingTarget } from "./onboarding-target"

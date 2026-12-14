@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import * as Notifications from "expo-notifications"
-import type { Href } from "expo-router"
-import { usePathname, useRouter } from "expo-router"
+import { usePathname } from "expo-router"
 import { useCallback, useEffect, useRef } from "react"
 import { AppState } from "react-native"
 
@@ -11,15 +10,10 @@ import {
   useGetV1Me,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import {
-  clearPendingPushPath,
-  getSession,
-  keepPendingPushPath,
-} from "@/session/store"
+import { pushHref, pushPathAcked, pushPathMatches } from "@/lib/push-path"
+import { clearPendingPushPath, keepPendingPushPath } from "@/session/store"
 import { useSession } from "@/session/use-session"
-
 import { registerPushDeviceIfPermitted } from "./push-devices"
-import { pushHref, pushPathMatches } from "./push-path"
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -43,7 +37,6 @@ const hrefFor = (data: unknown): string | null =>
 
 export function PushNotifications() {
   const queryClient = useQueryClient()
-  const router = useRouter()
   const pathname = usePathname()
   const session = useSession()
   const launchResponseRead = useRef(false)
@@ -68,11 +61,8 @@ export function PushNotifications() {
       }
       await keepPendingPushPath(href)
       handled.current.add(identifier)
-      if (getSession().token !== null) {
-        router.push(href as Href)
-      }
     },
-    [router]
+    []
   )
 
   useEffect(() => {
@@ -115,15 +105,28 @@ export function PushNotifications() {
       .catch(() => undefined)
   }, [open, session.phase])
 
+  const ackRefetchFor = useRef<number | null>(null)
+  const refetchMe = meQuery.refetch
   useEffect(() => {
+    const pending = session.pendingPushPath
+    if (pending === null) {
+      return
+    }
     if (
-      session.pendingPushPath !== null &&
       me !== null &&
-      pushPathMatches(pathname, session.pendingPushPath)
+      pushPathAcked(pathname, meQuery.dataUpdatedAt, pending)
     ) {
       void clearPendingPushPath()
+      return
     }
-  }, [me, pathname, session.pendingPushPath])
+    if (
+      pushPathMatches(pathname, pending.path) &&
+      ackRefetchFor.current !== pending.storedAt
+    ) {
+      ackRefetchFor.current = pending.storedAt
+      void refetchMe()
+    }
+  }, [me, meQuery.dataUpdatedAt, pathname, refetchMe, session.pendingPushPath])
 
   useEffect(() => {
     if (session.token === null) {
