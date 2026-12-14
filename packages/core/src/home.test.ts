@@ -245,7 +245,7 @@ describe("homePeople", () => {
       },
     ])
     expect(homePersonSourcesLine(alex)).toBe(
-      "you owe Maple Street $780.31 · owes you Lisbon trip €127.73"
+      "Maple Street, you owe $780.31 · Lisbon trip, owes you €127.73"
     )
     expect(people.active[2]?.sources).toEqual([
       { amountMinor: 1299, currency: "USD", groupId: null, label: "Direct" },
@@ -394,11 +394,11 @@ describe("homeConversionLine", () => {
     )
 
     expect(homeConversionParts(figures)).toEqual([
-      { amountMinor: 4000, currency: "EUR", direction: "owe" },
       { amountMinor: 4000, currency: "EUR", direction: "owed" },
+      { amountMinor: 4000, currency: "EUR", direction: "owe" },
     ])
     expect(homeConversionLine(figures)).toBe(
-      "Includes €40.00 and €40.00 converted at today's rate"
+      "Includes €40.00 owed to you and €40.00 you owe converted at today's rate"
     )
   })
 

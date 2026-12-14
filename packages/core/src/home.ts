@@ -162,23 +162,24 @@ const sourcesFor = (friend: FriendBalanceBody): HomePersonSource[] => {
   })
 }
 
+export const SOURCE_DIRECTION_OWED = "owes you"
+export const SOURCE_DIRECTION_OWE = "you owe"
+
+export const homePersonSourcesMixed = (entry: HomePerson): boolean =>
+  entry.sources.some((source) => source.amountMinor > 0) &&
+  entry.sources.some((source) => source.amountMinor < 0)
+
 export const homePersonSourcesLine = (entry: HomePerson): string => {
-  const mixedSigns =
-    entry.sources.some((source) => source.amountMinor > 0) &&
-    entry.sources.some((source) => source.amountMinor < 0)
+  const mixed = homePersonSourcesMixed(entry)
   return entry.sources
     .map((source) => {
-      const prefix = !mixedSigns
-        ? ""
-        : source.amountMinor > 0
-          ? "owes you "
-          : "you owe "
-      return (
-        prefix +
-        source.label +
-        " " +
-        formatMoney(Math.abs(source.amountMinor), source.currency)
-      )
+      const amount = formatMoney(Math.abs(source.amountMinor), source.currency)
+      if (!mixed) {
+        return source.label + " " + amount
+      }
+      const direction =
+        source.amountMinor > 0 ? SOURCE_DIRECTION_OWED : SOURCE_DIRECTION_OWE
+      return source.label + ", " + direction + " " + amount
     })
     .join(HOME_SOURCES_SEPARATOR)
 }
@@ -186,6 +187,22 @@ export const homePersonSourcesLine = (entry: HomePerson): string => {
 export type HomeConversionPart = HomeMoney & {
   direction: "owe" | "owed"
 }
+
+export const HOME_CONVERSION_OWED_SUFFIX = " owed to you"
+export const HOME_CONVERSION_OWE_SUFFIX = " you owe"
+
+export const homeConversionPartSuffix = (
+  part: HomeConversionPart,
+  parts: readonly HomeConversionPart[]
+): string =>
+  parts.some(
+    (other) =>
+      other.currency === part.currency && other.direction !== part.direction
+  )
+    ? part.direction === "owed"
+      ? HOME_CONVERSION_OWED_SUFFIX
+      : HOME_CONVERSION_OWE_SUFFIX
+    : ""
 
 export const homeConversionParts = (
   figures: HomeFigures
@@ -199,21 +216,21 @@ export const homeConversionParts = (
       return []
     }
     return [
-      ...(row.oweMinor > 0
-        ? [
-            {
-              amountMinor: row.oweMinor,
-              currency: row.currency,
-              direction: "owe" as const,
-            },
-          ]
-        : []),
       ...(row.owedMinor > 0
         ? [
             {
               amountMinor: row.owedMinor,
               currency: row.currency,
               direction: "owed" as const,
+            },
+          ]
+        : []),
+      ...(row.oweMinor > 0
+        ? [
+            {
+              amountMinor: row.oweMinor,
+              currency: row.currency,
+              direction: "owe" as const,
             },
           ]
         : []),
@@ -227,7 +244,11 @@ export const homeConversionLine = (figures: HomeFigures): string | null => {
     return null
   }
   const listed = parts
-    .map((part) => formatMoney(part.amountMinor, part.currency))
+    .map(
+      (part) =>
+        formatMoney(part.amountMinor, part.currency) +
+        homeConversionPartSuffix(part, parts)
+    )
     .join(HOME_CONVERSION_SEPARATOR)
   return HOME_CONVERSION_PREFIX + listed + HOME_CONVERSION_SUFFIX
 }

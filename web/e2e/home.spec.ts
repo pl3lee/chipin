@@ -35,9 +35,9 @@ test.describe("home", () => {
       name: /Alex Chen.*owes you CA\$200\.00 owes you €127\.73 you owe \$780\.31 approximately \$460\.65 converted at rates of 15 Jan 2026/,
     })
     await expect(alexRow).toBeVisible()
-    await expect(alexRow).toContainText("Maple Street $780.31")
-    await expect(alexRow).toContainText("Lisbon trip €127.73")
-    await expect(alexRow).toContainText("Direct CA$200.00")
+    await expect(alexRow).toContainText("Maple Street, you owe $780.31")
+    await expect(alexRow).toContainText("Lisbon trip, owes you €127.73")
+    await expect(alexRow).toContainText("Direct, owes you CA$200.00")
     await expect(alexRow).not.toContainText("via Maple Street")
     await expect(
       page
@@ -50,8 +50,8 @@ test.describe("home", () => {
       name: /Sam Rivera.*owes you ฿600\.00 you owe \$386\.21 approximately \$371\.21 converted at rates of 15 Jan 2026/,
     })
     await expect(samRow).toBeVisible()
-    await expect(samRow).toContainText("Sunday suppers $386.21")
-    await expect(samRow).toContainText("Direct ฿600.00")
+    await expect(samRow).toContainText("Sunday suppers, you owe $386.21")
+    await expect(samRow).toContainText("Direct, owes you ฿600.00")
     const priyaRow = page.getByRole("link", {
       name: /Priya Nair.*owes you ¥2,400 owes you NT\$480\.00 approximately \$30\.00 converted at rates of 15 Jan 2026/,
     })

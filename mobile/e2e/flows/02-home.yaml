@@ -13,7 +13,7 @@ tags: [home]
 # The conversion strip opens its rates alert.
 - tapOn: "Includes CA[$]200[.]00 and €127[.]73 and ¥2,400 and ฿600[.]00 and NT[$]480[.]00 converted at today.s rate"
 - assertVisible: "Converted to USD"
-- assertVisible: "Converted at rates of January 15, 2026"
+- assertVisible: "Converted at rates of January 15, 2026[\\s\\S]*CA[$]200[.]00[\\s\\S]*NT[$]480[.]00"
 - tapOn: "OK"
 
 # Every friend with a balance, in each currency they hold and the groups it
@@ -41,7 +41,7 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "you owe Maple Street [$]780[.]31 · owes you Direct CA[$]200[.]00 · owes you Lisbon trip €127[.]73"
+      VALUE: "Maple Street, you owe [$]780[.]31 · Direct, owes you CA[$]200[.]00 · Lisbon trip, owes you €127[.]73"
 - runFlow:
     file: ../subflows/row.yaml
     env:

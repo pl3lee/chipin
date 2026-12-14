@@ -14,12 +14,16 @@ import {
   type HomeStanding,
   type HomeSummaryEntry,
   homeConversionLine,
+  homeConversionPartSuffix,
   homeConversionParts,
   homeFigures,
   homePeople,
   homePersonSourcesLine,
+  homePersonSourcesMixed,
   homeStanding,
   homeSummary,
+  SOURCE_DIRECTION_OWE,
+  SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
 import { formatMoney } from "@chipin/core/money"
 import { personAccessibleName } from "@chipin/core/person"
@@ -187,7 +191,11 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
   }
   const details = [
     ratesSentence(converted.ratesDate),
-    ...parts.map((part) => formatMoney(part.amountMinor, part.currency)),
+    ...parts.map(
+      (part) =>
+        formatMoney(part.amountMinor, part.currency) +
+        homeConversionPartSuffix(part, parts)
+    ),
   ].join("\n")
   return (
     <View
@@ -228,8 +236,9 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
               <Money
                 amountMinor={part.amountMinor}
                 currency={part.currency}
-                tone="muted"
+                tone={part.direction === "owed" ? "owed" : "owe"}
               />
+              {homeConversionPartSuffix(part, parts)}
             </AppText>
           ))}
           {HOME_CONVERSION_SUFFIX}
@@ -300,6 +309,7 @@ function PersonRow({
   // stacks the way the friends list does.
   const stacked = useStackedRows()
   const name = entry.person.name.trim() || "Someone"
+  const sourcesMixed = homePersonSourcesMixed(entry)
 
   const settleUp = (
     <Pressable
@@ -370,7 +380,14 @@ function PersonRow({
                     variant="caption"
                   >
                     {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
-                    {source.label}{" "}
+                    {source.label}
+                    {sourcesMixed
+                      ? `, ${
+                          source.amountMinor > 0
+                            ? SOURCE_DIRECTION_OWED
+                            : SOURCE_DIRECTION_OWE
+                        } `
+                      : " "}
                     <Money
                       amountMinor={Math.abs(source.amountMinor)}
                       currency={source.currency}

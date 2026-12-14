@@ -14,12 +14,16 @@ import {
   type HomeStanding,
   type HomeSummaryEntry,
   homeConversionLine,
+  homeConversionPartSuffix,
   homeConversionParts,
   homeFigures,
   homePeople,
   homePersonSourcesLine,
+  homePersonSourcesMixed,
   homeStanding,
   homeSummary,
+  SOURCE_DIRECTION_OWE,
+  SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
 import { personAccessibleName } from "@chipin/core/person"
 import { Info, Plus, UsersRound, X } from "lucide-react"
@@ -78,8 +82,9 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
                 <Money
                   amountMinor={part.amountMinor}
                   currency={part.currency}
-                  tone="muted"
+                  tone={part.direction === "owed" ? "owed" : "owe"}
                 />
+                {homeConversionPartSuffix(part, parts)}
               </span>
             ))}
             {HOME_CONVERSION_SUFFIX}
@@ -97,8 +102,9 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
               <Money
                 amountMinor={part.amountMinor}
                 currency={part.currency}
-                tone="muted"
+                tone={part.direction === "owed" ? "owed" : "owe"}
               />
+              {homeConversionPartSuffix(part, parts)}
             </li>
           ))}
         </ul>
@@ -283,7 +289,14 @@ function PersonRow({ entry }: { entry: HomePerson }) {
                   key={`${source.groupId ?? "direct"}-${source.currency}`}
                 >
                   {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
-                  {source.label}{" "}
+                  {source.label}
+                  {homePersonSourcesMixed(entry)
+                    ? `, ${
+                        source.amountMinor > 0
+                          ? SOURCE_DIRECTION_OWED
+                          : SOURCE_DIRECTION_OWE
+                      } `
+                    : " "}
                   <Money
                     amountMinor={Math.abs(source.amountMinor)}
                     currency={source.currency}
