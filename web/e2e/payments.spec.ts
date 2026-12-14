@@ -25,16 +25,20 @@ test.describe("payments", () => {
   test("records a manual payment and moves the balance", async ({ page }) => {
     const dialog = await openFriend(page, "Sam Rivera")
     await expect(page).toHaveURL(/\/app\/friends\//)
-    await dialog
-      .getByRole("button", { name: "Record a manual payment" })
-      .click()
-    await dialog.getByLabel("From").selectOption({ label: "You" })
-    await dialog.getByLabel("To").selectOption({ label: "Sam Rivera" })
+    await dialog.getByRole("button", { name: "Other payment" }).click()
+    const record = dialog.getByRole("button", { name: "Record payment" })
+    await expect(record).toBeDisabled()
+    await expect(record).toHaveAccessibleDescription(
+      "Enter an amount to continue"
+    )
     await dialog.getByLabel("Amount").fill("100.00")
+    await expect(
+      dialog.getByRole("button", { name: "Record $100.00 payment" })
+    ).toBeEnabled()
     await dialog.getByLabel("Note").fill("E2E payment")
-    await dialog.getByRole("button", { name: "Record payment" }).click()
+    await dialog.getByRole("button", { name: "Record $100.00 payment" }).click()
 
-    await expectToast(page, "Payment recorded")
+    await expectToast(page, "Recorded · Sam Rivera owes you $100.00 now")
     await expect(page.getByText(/you owe Sam \$286\.21/)).toBeVisible()
     await expect(
       page.getByRole("link", { name: /You paid Sam Rivera \$100\.00/ })

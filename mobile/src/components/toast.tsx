@@ -12,7 +12,7 @@ import {
 } from "react"
 import { AccessibilityInfo, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { radii } from "@/theme/tokens"
+import { palettes, radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 import { AppText } from "./text"
@@ -25,8 +25,11 @@ export type ToastAction = {
 
 export type ToastOptions = {
   actions?: readonly ToastAction[]
-  /** The money that ends the message, shown in the money face. */
+  /** Money drawn in the money face between `message` and `amountSuffix`. */
   amount?: string
+  /** Text after the money, such as " in Trip now". */
+  amountSuffix?: string
+  check?: boolean
   message: string
 }
 
@@ -49,8 +52,12 @@ export function useToast(): ToastApi {
   return toast
 }
 
+// The toast sits on `ink`, so the check needs the green of the other palette.
+const checkOnInk = (scheme: "dark" | "light"): string =>
+  scheme === "dark" ? palettes.light.owed : palettes.dark.owed
+
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const { colors } = useTheme()
+  const { colors, scheme } = useTheme()
   const insets = useSafeAreaInsets()
   const [visible, setVisible] = useState<VisibleToast | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -72,9 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     nextId.current += 1
     setVisible({ ...options, id })
     AccessibilityInfo.announceForAccessibility(
-      options.amount === undefined
-        ? options.message
-        : options.message + options.amount
+      options.message + (options.amount ?? "") + (options.amountSuffix ?? "")
     )
     timer.current = setTimeout(() => {
       timer.current = null
@@ -114,6 +119,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
           >
             <View
+              collapsable={false}
               style={{
                 alignItems: "center",
                 backgroundColor: colors.ink,
@@ -125,6 +131,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               }}
               testID="toast"
             >
+              {visible.check ? (
+                <Ionicons
+                  color={checkOnInk(scheme)}
+                  name="checkmark"
+                  size={20}
+                />
+              ) : null}
               <AppText
                 style={{ flex: 1, paddingVertical: 8 }}
                 tone="inverse"
@@ -136,6 +149,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     {visible.amount}
                   </AppText>
                 ) : null}
+                {visible.amountSuffix ?? ""}
               </AppText>
               {(visible.actions ?? []).map((action) => (
                 <Pressable

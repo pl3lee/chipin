@@ -74,7 +74,7 @@ tags: [home]
       TARGET: "Settle up with Alex Chen"
 - tapOn: "Settle up with Alex Chen"
 - extendedWaitUntil:
-    visible: "Record a manual payment"
+    visible: "Other payment"
     timeout: 20000
 - runFlow:
     file: ../subflows/row.yaml

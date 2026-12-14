@@ -169,6 +169,11 @@ const defaultCurrencyDisplay = (currencyCode: string): CurrencyDisplay => {
   return display
 }
 
+export const currencySymbol = (currency: string): string => {
+  const currencyCode = normalizeCurrency(currency)
+  return currencyPart(currencyCode, defaultCurrencyDisplay(currencyCode))
+}
+
 export const formatMoney = (
   amountMinor: number,
   currency: string,
