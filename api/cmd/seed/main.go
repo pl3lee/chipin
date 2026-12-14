@@ -119,7 +119,7 @@ func run(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, opts option
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{})
-	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
+	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities, peopleRepository, groupRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil, domainanalytics.Noop{})
 
 	deps := seed.Deps{

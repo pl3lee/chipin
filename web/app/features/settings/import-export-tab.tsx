@@ -1,13 +1,17 @@
+import {
+  importButtonLabel,
+  importedLabel,
+  splitImportError,
+} from "@chipin/core/import-copy"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   ArrowDownToLine,
   ArrowLeftRight,
-  CheckCircle2,
   FileSpreadsheet,
   Upload,
 } from "lucide-react"
 import { useRef, useState } from "react"
-import { Link, useSearchParams } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -20,7 +24,7 @@ import {
   SelectValue,
 } from "~/components/ui/select"
 import { errorMessage } from "~/features/shell/error-message"
-import { useGetV1Groups } from "~/generated/api/client"
+import { useGetV1Groups, useGetV1Me } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 
 import {
@@ -31,7 +35,6 @@ import {
   mappingBody,
   mappingIssue,
   PLACEHOLDER_VALUE,
-  previewSummary,
 } from "./import-export"
 import { importCsv, previewImport } from "./import-export-api"
 
@@ -45,6 +48,9 @@ const memberOptions = (
 
 export function ImportExportTab() {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const meQuery = useGetV1Me()
+  const meId = meQuery.data?.status === 200 ? meQuery.data.data.id : ""
   const groupsQuery = useGetV1Groups({ include_archived: true })
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
   const [searchParams] = useSearchParams()
@@ -54,11 +60,6 @@ export function ImportExportTab() {
   const [drafts, setDrafts] = useState<MappingDraft[]>([])
   const [busy, setBusy] = useState<"import" | "preview" | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [imported, setImported] = useState<{
-    rowCount: number
-    groupId: string
-    paymentCount: number
-  } | null>(null)
   const [exportGroupId, setExportGroupId] = useState("")
   const fileInput = useRef<HTMLInputElement | null>(null)
 
@@ -77,7 +78,6 @@ export function ImportExportTab() {
     setFile(null)
     setPreview(null)
     setDrafts([])
-    setImported(null)
     setError(null)
     if (fileInput.current) {
       fileInput.current.value = ""
@@ -101,7 +101,7 @@ export function ImportExportTab() {
       setPreview(result)
       setDrafts(initialMapping(result))
     } catch (previewError) {
-      setError(`${errorMessage(previewError)} Nothing was imported. Fix the CSV and choose it again.`)
+      setError(errorMessage(previewError))
     } finally {
       setBusy(null)
     }
@@ -130,13 +130,14 @@ export function ImportExportTab() {
     try {
       const count = await importCsv(groupId, file, mappingBody(drafts))
       await queryClient.invalidateQueries()
-      setImported({
-        rowCount: preview?.row_count ?? count,
-        groupId,
-        paymentCount: preview?.payment_count ?? 0,
-      })
       toast.success(
-        `Imported ${count} ${count === 1 ? "entry" : "entries"} from Splitwise.`
+        importedLabel(preview?.row_count ?? count, preview?.payment_count ?? 0),
+        {
+          action: {
+            label: "Open group",
+            onClick: () => navigate(`/app/groups/${groupId}`),
+          },
+        }
       )
       setFile(null)
       setPreview(null)
@@ -151,14 +152,35 @@ export function ImportExportTab() {
     }
   }
 
-  const errorNotice = error ? (
-    <p
+  const errorParts = error ? splitImportError(error) : null
+  const errorNotice = errorParts ? (
+    <div
       className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
       role="alert"
     >
-      {error}
-    </p>
+      <p className="font-semibold">{errorParts.title}</p>
+      {errorParts.body ? <p>{errorParts.body}</p> : null}
+    </div>
   ) : null
+
+  const changeGroup = () => {
+    resetFile()
+    const trigger = document.getElementById("import-group")
+    trigger?.scrollIntoView({ block: "center" })
+    trigger?.focus()
+  }
+
+  const mappedLabel = (draft: MappingDraft): string => {
+    if (draft.mode === "placeholder") {
+      return draft.placeholderName.trim() || draft.column
+    }
+    if (draft.personId !== "" && draft.personId === meId) {
+      return "you"
+    }
+    const member = members.find((candidate) => candidate.id === draft.personId)
+
+    return member ? member.name : "Choose a member"
+  }
 
   return (
     <div className="grid gap-6">
@@ -246,41 +268,52 @@ export function ImportExportTab() {
 
           {!preview ? errorNotice : null}
 
-          {imported && (
-            <p className="flex flex-wrap items-center gap-2 rounded-lg border border-owed/25 bg-owed/5 px-3 py-2 text-sm">
-              <CheckCircle2 className="size-4 text-owed" />
-              Imported {imported.rowCount - imported.paymentCount}{" "}
-              {imported.rowCount - imported.paymentCount === 1 ? "expense" : "expenses"}
-              {imported.paymentCount > 0 && ` and ${imported.paymentCount} ${imported.paymentCount === 1 ? "payment" : "payments"}`}. Balances and the activity feed are updated.
-              <Link
-                className="text-primary underline"
-                to={`/app/groups/${imported.groupId}`}
-              >
-                Open group
-              </Link>
-            </p>
-          )}
-
           {preview && (
             <div className="rounded-lg border border-border">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-border border-b border-dashed px-3 py-2.5">
-                <p className="font-medium text-sm">Preview</p>
+              <div className="border-border border-b border-dashed px-3 py-2.5">
+                <p className="font-medium text-sm">Import preview</p>
                 <p className="text-muted-foreground text-xs">
-                  Into {selectedGroup?.name ?? "selected group"} · {previewSummary(preview)}
+                  Nothing has been imported yet.
                 </p>
               </div>
+              <div className="flex items-center justify-between gap-2 border-border border-b border-dashed px-3 py-2.5">
+                <p className="text-sm">
+                  Into {selectedGroup?.name ?? "selected group"}
+                </p>
+                <Button onClick={changeGroup} size="sm" variant="ghost">
+                  Change
+                </Button>
+              </div>
               {preview.sample_rows?.length ? (
-                <ul className="divide-y divide-dashed divide-border px-3 py-2">
-                  {preview.sample_rows.map((row, index) => (
-                    <li className="flex justify-between gap-3 py-1.5 text-xs" key={`${row.date}-${row.description}-${index}`}>
-                      <span className="min-w-0 truncate text-muted-foreground">
-                        {row.date} · {row.description}{row.is_payment ? " · Payment" : ""}
-                      </span>
-                      <span className="shrink-0">{row.cost} {row.currency}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="border-border border-b border-dashed px-3 py-2">
+                  <p className="py-1 font-medium text-xs">First rows</p>
+                  <ul className="divide-y divide-dashed divide-border">
+                    {preview.sample_rows.slice(0, 3).map((row) => (
+                      <li
+                        className="flex justify-between gap-3 py-1.5 text-xs"
+                        key={`${row.date}-${row.description}-${row.cost}-${row.paid_by}`}
+                      >
+                        <span className="min-w-0 truncate text-muted-foreground">
+                          {row.date} · {row.description} · paid by {row.paid_by}
+                        </span>
+                        <span className="shrink-0">
+                          {row.cost} {row.currency}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {preview.row_count >
+                  Math.min(3, preview.sample_rows.length) ? (
+                    <p className="py-1 text-muted-foreground text-xs">
+                      +{" "}
+                      {preview.row_count -
+                        Math.min(3, preview.sample_rows.length)}{" "}
+                      more
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
+              <p className="px-3 pt-2.5 font-medium text-xs">People</p>
               <ul className="divide-y divide-dashed divide-border">
                 {drafts.map((draft, index) => (
                   <li
@@ -288,7 +321,12 @@ export function ImportExportTab() {
                     key={draft.column}
                   >
                     <span className="min-w-0 flex-1 truncate font-medium text-sm">
-                      {draft.column}
+                      {draft.column} → {mappedLabel(draft)}
+                      {draft.mode === "placeholder" ? (
+                        <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-primary text-xs">
+                          New
+                        </span>
+                      ) : null}
                     </span>
                     <Select
                       items={[
@@ -351,18 +389,23 @@ export function ImportExportTab() {
               <div className="flex flex-col gap-2 border-border border-t border-dashed px-3 py-2.5">
                 {errorNotice}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-muted-foreground text-xs">
-                  {issue ??
-                    "Rows become expenses; payment rows become recorded payments."}
-                </p>
-                <Button
-                  disabled={busy !== null || Boolean(issue)}
-                  onClick={() => void runImport()}
-                  size="sm"
-                >
-                  <ArrowDownToLine />
-                  {busy === "import" ? "Importing..." : "Import"}
-                </Button>
+                  <p className="text-muted-foreground text-xs">
+                    {issue ??
+                      "Rows become expenses; payment rows become recorded payments."}
+                  </p>
+                  <Button
+                    disabled={busy !== null || Boolean(issue)}
+                    onClick={() => void runImport()}
+                    size="sm"
+                  >
+                    <ArrowDownToLine />
+                    {busy === "import"
+                      ? "Importing..."
+                      : importButtonLabel(
+                          preview.row_count,
+                          preview.payment_count
+                        )}
+                  </Button>
                 </div>
               </div>
             </div>

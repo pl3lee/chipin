@@ -40,6 +40,7 @@ type ImportPreviewRowBody struct {
 	Cost        string `json:"cost"`
 	Currency    string `json:"currency"`
 	IsPayment   bool   `json:"is_payment"`
+	PaidBy      string `json:"paid_by"`
 }
 
 type SuggestedMappingBody struct {
@@ -215,7 +216,7 @@ func newImportPreviewBody(preview csvexchangeservice.ImportPreview) ImportPrevie
 		for _, row := range preview.SampleRows {
 			body.SampleRows = append(body.SampleRows, ImportPreviewRowBody{
 				Date: row.Date, Description: row.Description, Category: row.Category,
-				Cost: row.Cost, Currency: row.Currency, IsPayment: row.IsPayment,
+				Cost: row.Cost, Currency: row.Currency, IsPayment: row.IsPayment, PaidBy: row.PaidBy,
 			})
 		}
 	}

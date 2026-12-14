@@ -129,7 +129,7 @@ func newServer(t *testing.T) *server {
 	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
 	activityService := activityservice.NewActivityService(activityRepository)
-	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
+	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository, peopleRepository, groupRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway, domainanalytics.Noop{})
 	recurringService := recurringservice.NewRecurringService(recurringRepository)

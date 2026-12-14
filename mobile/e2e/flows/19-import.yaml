@@ -64,7 +64,7 @@ tags: [settings]
 # The preview matches columns to members by name. One column has another name,
 # and one person is new.
 - extendedWaitUntil:
-    visible: "2 rows · USD"
+    visible: "Import preview"
     timeout: 30000
 - assertVisible: "splitwise[.]csv"
 - runFlow:
@@ -83,12 +83,12 @@ tags: [settings]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Import"
-- tapOn: "Import"
+      TARGET: "Import 2 expenses"
+- tapOn: "Import 2 expenses"
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Imported 2 entries[.] Balances and the activity feed are updated[.]"
+      TARGET: "Imported 2 expenses"
 
 # Farm shop: $60 paid by you, $12 each. Cinema: $25 paid by Sam, $5 each.
 # $386.21 owed, less $48 lent, plus $5 borrowed.

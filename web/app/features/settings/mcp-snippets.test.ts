@@ -24,7 +24,9 @@ describe("MCP client snippets", () => {
   })
 
   it("shows both Claude Desktop config paths", () => {
-    const claudeDesktop = MCP_CLIENTS.find((client) => client.id === "claude-desktop")
+    const claudeDesktop = MCP_CLIENTS.find(
+      (client) => client.id === "claude-desktop"
+    )
     expect(claudeDesktop?.configPath).toContain("macOS:")
     expect(claudeDesktop?.configPath).toContain("Windows:")
   })

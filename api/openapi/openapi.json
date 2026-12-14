@@ -1737,6 +1737,9 @@
           },
           "is_payment": {
             "type": "boolean"
+          },
+          "paid_by": {
+            "type": "string"
           }
         },
         "required": [
@@ -1745,7 +1748,8 @@
           "category",
           "cost",
           "currency",
-          "is_payment"
+          "is_payment",
+          "paid_by"
         ],
         "type": "object"
       },

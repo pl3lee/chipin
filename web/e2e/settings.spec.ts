@@ -59,17 +59,23 @@ test.describe("settings", () => {
     await page.getByText("Choose a CSV file").click()
     await (await chooser).setFiles("e2e/fixtures/splitwise.csv")
 
-    await expect(page.getByText("Preview")).toBeVisible()
+    await expect(page.getByText("Import preview")).toBeVisible()
+    await expect(page.getByText("Nothing has been imported yet.")).toBeVisible()
+    await expect(page.getByText("First rows")).toBeVisible()
+    await expect(page.getByText(/paid by you/)).toBeVisible()
+    await expect(page.getByText("People")).toBeVisible()
     await expect(
       page.getByRole("combobox", { name: "Who is Sam Rivera" })
     ).toBeVisible()
     await expect(
       page.getByRole("combobox", { name: "Who is Dev User" })
     ).toBeVisible()
-    await page.getByRole("button", { name: "Import", exact: true }).click()
+    await page
+      .getByRole("button", { name: "Import 1 expense", exact: true })
+      .click()
 
-    await expectToast(page, "Imported 1 entry from Splitwise.")
-    await expect(page.getByRole("link", { name: "Open group" })).toBeVisible()
+    await expectToast(page, "Imported 1 expense")
+    await expect(page.getByRole("button", { name: "Open group" })).toBeVisible()
     const expenses = await devApi.expenses("?q=E2E%20imported%20dinner")
     expect(expenses.some((expense) => expense.currency === "USD")).toBe(true)
   })
@@ -91,8 +97,10 @@ test.describe("settings", () => {
       mimeType: "text/csv",
       name: "invalid-expenses.csv",
     })
-    await expect(page.getByText("Preview")).toBeVisible()
-    await page.getByRole("button", { name: "Import", exact: true }).click()
+    await expect(page.getByText("Import preview")).toBeVisible()
+    await page
+      .getByRole("button", { name: "Import 2 expenses", exact: true })
+      .click()
     await expect(page.getByRole("alert")).toContainText(
       /line 3.*Nothing was imported\./
     )

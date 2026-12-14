@@ -81,6 +81,7 @@ type ImportPreviewRow struct {
 	Cost        string
 	Currency    string
 	IsPayment   bool
+	PaidBy      string
 }
 
 type SuggestedMapping struct {
@@ -156,7 +157,7 @@ func (s *ExchangeServiceImpl) PreviewImport(ctx context.Context, input PreviewIm
 		return ImportPreview{}, err
 	}
 
-	const sampleSize = 5
+	const sampleSize = 3
 	rows := parsed.Rows
 	if len(rows) > sampleSize {
 		rows = rows[:sampleSize]
@@ -166,7 +167,7 @@ func (s *ExchangeServiceImpl) PreviewImport(ctx context.Context, input PreviewIm
 		samples = append(samples, ImportPreviewRow{
 			Date: row.Date.Format(time.DateOnly), Description: row.Description,
 			Category: row.Category, Cost: row.Cost, Currency: row.Currency,
-			IsPayment: row.IsPayment,
+			IsPayment: row.IsPayment, PaidBy: previewPayer(parsed.People, row.Nets, input.Actor),
 		})
 	}
 	return ImportPreview{
@@ -781,6 +782,34 @@ func fileCurrencies(rows []splitwisecsv.Row) []string {
 	slices.Sort(currencies)
 
 	return currencies
+}
+
+func previewPayer(people []string, nets []string, actor domainuser.User) string {
+	payers := make([]string, 0, len(people))
+	for index, column := range people {
+		if index >= len(nets) {
+			break
+		}
+		net, ok := new(big.Rat).SetString(strings.TrimSpace(nets[index]))
+		if ok && net.Sign() > 0 {
+			payers = append(payers, previewPayerName(column, actor))
+		}
+	}
+	if len(payers) == 0 {
+		for _, column := range people {
+			payers = append(payers, previewPayerName(column, actor))
+		}
+	}
+
+	return strings.Join(payers, ", ")
+}
+
+func previewPayerName(column string, actor domainuser.User) string {
+	if strings.EqualFold(strings.TrimSpace(column), strings.TrimSpace(actor.Name)) {
+		return "you"
+	}
+
+	return strings.TrimSpace(column)
 }
 
 func suggestMapping(columns []string, group domaingroup.Group) []SuggestedMapping {

@@ -981,8 +981,10 @@ app's APNs key.
   on; a real name always keeps its own column, so the numbers can skip.
 - `POST /v1/groups/{id}/import/preview` multipart `file` (a Splitwise CSV export) →
   `{ people_columns: [string], row_count, payment_count, currencies: [string],
-  suggested_mapping: [{ column, person_id | null }] }`. Rows with an empty date (the trailing
-  "Total balance" line) are skipped.
+  suggested_mapping: [{ column, person_id | null }],
+  sample_rows: [{ date, description, category, cost, currency, is_payment, paid_by }] }`.
+  `sample_rows` holds the first three rows; `paid_by` names who paid each row ("you" for the
+  signed-in person). Rows with an empty date (the trailing "Total balance" line) are skipped.
 - `POST /v1/groups/{id}/import` multipart `file` + `mapping` JSON
   `[{ column, person_id } | { column, create_placeholder_name }]` → `{ imported_count }`.
   Reconstruction per row with cost C and nets n_i: category `Payment` → a payment from the
@@ -993,7 +995,9 @@ app's APNs key.
   validates every row first. The new placeholders and group memberships, all rows, and the
   activities commit in one transaction, including one `expense_created` activity summarising the
   import. If validation fails, the API returns an actionable detail and guarantees that no rows,
-  placeholders or memberships were imported.
+  placeholders or memberships were imported. If a mapped person stops being a current member
+  before the import commits, the import fails with that guarantee and the detail says to review
+  the mapping.
 
 ## Agent authorization (OAuth 2.1)
 

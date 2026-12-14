@@ -11,6 +11,7 @@ export type ImportPreview = {
     cost: string
     currency: string
     is_payment: boolean
+    paid_by: string
   }[]
 }
 

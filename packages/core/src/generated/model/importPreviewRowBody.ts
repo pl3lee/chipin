@@ -12,4 +12,5 @@ export interface ImportPreviewRowBody {
   date: string;
   description: string;
   is_payment: boolean;
+  paid_by: string;
 }

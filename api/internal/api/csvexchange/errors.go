@@ -27,7 +27,7 @@ func exchangeError(ctx context.Context, err error, importing bool) error {
 		errors.Is(err, csvexchangeservice.ErrNothingToExport):
 		detail := detailOf(err)
 		if importing {
-			detail = strings.TrimSuffix(detail, ".") + ". Nothing was imported. Fix the CSV or mapping, then try again."
+			detail = strings.TrimSuffix(detail, ".") + ". Fix the file and choose it again. Nothing was imported."
 		}
 		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, detail)
 	default:

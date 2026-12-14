@@ -46,13 +46,30 @@ func TestPreviewImport(t *testing.T) {
 			{Column: "Jordan Blake"},
 		},
 		SampleRows: []ImportPreviewRow{
-			{Date: "2026-09-02", Description: "Dinner at Lupa", Category: "Dining out", Cost: "60.00", Currency: "EUR"},
-			{Date: "2026-09-03", Description: "Alex paid Dev", Category: "Payment", Cost: "20.00", Currency: "EUR", IsPayment: true},
+			{Date: "2026-09-02", Description: "Dinner at Lupa", Category: "Dining out", Cost: "60.00", Currency: "EUR", PaidBy: "Alex Chen"},
+			{Date: "2026-09-03", Description: "Alex paid Dev", Category: "Payment", Cost: "20.00", Currency: "EUR", IsPayment: true, PaidBy: "Alex Chen"},
 		},
 	}
 	if diff := cmp.Diff(want, preview); diff != "" {
 		t.Errorf("PreviewImport() mismatch (-want +got):\n%s", diff)
 	}
+}
+
+func TestPreviewImportNamesYouAsThePayer(t *testing.T) {
+	t.Parallel()
+
+	service, _, groups := newTestService(t)
+	expectGroup(t, groups, me(), lisbonGroup())
+
+	preview, err := service.PreviewImport(testCtx, PreviewImportInput{
+		Actor:   me(),
+		GroupID: groupID,
+		File: strings.NewReader("Date,Description,Category,Cost,Currency,Alex Chen,Dev User\n" +
+			"2026-09-02,You paid,Dining out,30.00,EUR,-15.00,15.00\n"),
+	})
+	require.NoError(t, err)
+	require.Len(t, preview.SampleRows, 1)
+	require.Equal(t, "you", preview.SampleRows[0].PaidBy)
 }
 
 func TestPreviewImportRejectsMalformedFile(t *testing.T) {

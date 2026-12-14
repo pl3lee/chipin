@@ -171,7 +171,10 @@ export default function GroupDetailScreen() {
       const { fileName, text } = await exportExpensesCsv(group.id)
       await shareCsv(fileName, text)
     } catch (error) {
-      setMessage({ text: describeError(error, "Could not export the CSV."), tone: "error" })
+      setMessage({
+        text: describeError(error, "Could not export the CSV."),
+        tone: "error",
+      })
     } finally {
       setExporting(false)
     }

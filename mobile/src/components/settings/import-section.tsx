@@ -1,4 +1,9 @@
 import type { GroupBody, ImportPreviewBody } from "@chipin/core/generated/model"
+import {
+  importButtonLabel,
+  importedLabel,
+  splitImportError,
+} from "@chipin/core/import-copy"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
@@ -9,13 +14,15 @@ import { ErrorNotice } from "@/components/error-notice"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
+import { useToast } from "@/components/toast"
+import { useGetV1Me } from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import {
   CREATE_PLACEHOLDER,
   type ImportMappingDraft,
   importMappingBody,
   importMappingIssue,
-  importPreviewSummary,
   initialImportMapping,
 } from "@/lib/settings-import"
 import { radii } from "@/theme/tokens"
@@ -42,18 +49,16 @@ export function ImportSection({
 }) {
   const { colors } = useTheme()
   const router = useRouter()
+  const toast = useToast()
   const queryClient = useQueryClient()
+  const meQuery = useGetV1Me()
+  const meId = successData(meQuery.data?.data)?.id ?? ""
   const [groupId, setGroupId] = useState(initialGroupId)
   const [file, setFile] = useState<PickedCsv | null>(null)
   const [preview, setPreview] = useState<ImportPreviewBody | null>(null)
   const [drafts, setDrafts] = useState<ImportMappingDraft[]>([])
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<string | null>(null)
-  const [imported, setImported] = useState<{
-    rowCount: number
-    groupId: string
-    paymentCount: number
-  } | null>(null)
   const [mappingColumn, setMappingColumn] = useState<string | null>(null)
 
   const group = groups.find((candidate) => candidate.id === groupId) ?? null
@@ -65,7 +70,6 @@ export function ImportSection({
     setFile(null)
     setPreview(null)
     setDrafts([])
-    setImported(null)
     setError(null)
     setMappingColumn(null)
   }
@@ -92,7 +96,7 @@ export function ImportSection({
       setPreview(result)
       setDrafts(initialImportMapping(result))
     } catch (caught) {
-      setError(`${describeError(caught, "Could not read that file.")} Nothing was imported. Fix the CSV and choose it again.`)
+      setError(describeError(caught, "Could not read that file."))
     } finally {
       setBusy(null)
     }
@@ -125,13 +129,21 @@ export function ImportSection({
         importMappingBody(drafts)
       )
       await queryClient.invalidateQueries()
+      const rowCount = preview?.row_count ?? count
+      const paymentCount = preview?.payment_count ?? 0
       setFile(null)
       setPreview(null)
       setDrafts([])
-      setImported({
-        rowCount: preview?.row_count ?? count,
-        groupId,
-        paymentCount: preview?.payment_count ?? 0,
+      toast.show({
+        actions: [
+          {
+            label: "Open group",
+            onPress: () =>
+              router.push({ params: { id: groupId }, pathname: "/group/[id]" }),
+          },
+        ],
+        check: true,
+        message: importedLabel(rowCount, paymentCount),
       })
     } catch (caught) {
       setError(describeError(caught))
@@ -143,6 +155,9 @@ export function ImportSection({
   const memberLabel = (draft: ImportMappingDraft) => {
     if (draft.mode === "placeholder") {
       return draft.placeholderName.trim() || "Create placeholder"
+    }
+    if (draft.personId !== "" && draft.personId === meId) {
+      return "you"
     }
 
     const member = members.find((candidate) => candidate.id === draft.personId)
@@ -195,33 +210,6 @@ export function ImportSection({
 
           {error && !preview ? <ErrorNotice message={error} /> : null}
 
-          {imported ? (
-            <View
-              style={{
-                backgroundColor: colors.owedSoft,
-                borderRadius: radii.card,
-                padding: 14,
-              }}
-            >
-              <AppText variant="small">
-                {`Imported ${imported.rowCount - imported.paymentCount} ${
-                  imported.rowCount - imported.paymentCount === 1 ? "expense" : "expenses"
-                }${imported.paymentCount > 0 ? ` and ${imported.paymentCount} ${imported.paymentCount === 1 ? "payment" : "payments"}` : ""}. Balances and the activity feed are updated.`}
-              </AppText>
-              <Button
-                label="Open group"
-                onPress={() =>
-                  router.push({
-                    params: { id: imported.groupId },
-                    pathname: "/group/[id]",
-                  })
-                }
-                style={{ alignSelf: "flex-start" }}
-                variant="ghost"
-              />
-            </View>
-          ) : null}
-
           {preview ? (
             <View
               style={{
@@ -239,26 +227,91 @@ export function ImportSection({
                   padding: 12,
                 }}
               >
-                <AppText variant="heading">Preview</AppText>
+                <AppText variant="heading">Import preview</AppText>
                 <AppText tone="muted" variant="caption">
-                  {`Into ${group?.name ?? "selected group"} · ${importPreviewSummary(preview)}`}
+                  Nothing has been imported yet.
                 </AppText>
               </View>
 
+              <View
+                style={{
+                  alignItems: "center",
+                  borderBottomColor: colors.border,
+                  borderBottomWidth: 1,
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                }}
+              >
+                <AppText variant="small">
+                  {group ? `Into ${group.name}` : "Into selected group"}
+                </AppText>
+                <Button label="Change" onPress={reset} variant="ghost" />
+              </View>
+
               <View style={{ gap: 6, padding: 12 }}>
-                {(preview.sample_rows ?? []).map((row, index) => (
-                  <View key={`${row.date}-${row.description}-${index}`} style={{ flexDirection: "row", gap: 8, justifyContent: "space-between" }}>
-                    <AppText numberOfLines={1} style={{ flex: 1 }} variant="small">
-                      {`${row.date} · ${row.description}${row.is_payment ? " · Payment" : ""}`}
+                <AppText tone="muted" variant="small">
+                  First rows
+                </AppText>
+                {(preview.sample_rows ?? []).slice(0, 3).map((row) => (
+                  <View
+                    key={`${row.date}-${row.description}-${row.cost}-${row.paid_by}`}
+                    style={{
+                      flexDirection: "row",
+                      gap: 8,
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <AppText
+                      numberOfLines={1}
+                      style={{ flex: 1 }}
+                      variant="small"
+                    >
+                      {`${row.date} · ${row.description} · paid by ${row.paid_by}`}
                     </AppText>
                     <AppText variant="small">{`${row.cost} ${row.currency}`}</AppText>
                   </View>
                 ))}
+                {preview.row_count >
+                Math.min(3, (preview.sample_rows ?? []).length) ? (
+                  <AppText tone="muted" variant="caption">
+                    {`+ ${preview.row_count - Math.min(3, (preview.sample_rows ?? []).length)} more`}
+                  </AppText>
+                ) : null}
               </View>
 
               <View style={{ gap: 14, padding: 12 }}>
+                <AppText tone="muted" variant="small">
+                  People
+                </AppText>
                 {drafts.map((draft) => (
                   <View key={draft.column} style={{ gap: 6 }}>
+                    <View
+                      style={{
+                        alignItems: "center",
+                        flexDirection: "row",
+                        gap: 8,
+                      }}
+                    >
+                      <AppText style={{ flex: 1 }} variant="small">
+                        {`${draft.column} → ${memberLabel(draft)}`}
+                      </AppText>
+                      {draft.mode === "placeholder" ? (
+                        <View
+                          style={{
+                            backgroundColor: colors.accentSoft,
+                            borderRadius: radii.card,
+                            paddingHorizontal: 8,
+                            paddingVertical: 2,
+                          }}
+                        >
+                          <AppText tone="accent" variant="caption">
+                            New
+                          </AppText>
+                        </View>
+                      ) : null}
+                    </View>
                     <AppText tone="muted" variant="small">
                       {`Who is "${draft.column}"?`}
                     </AppText>
@@ -315,10 +368,39 @@ export function ImportSection({
                   {issue ??
                     "Rows become expenses; payment rows become recorded payments."}
                 </AppText>
-                {error ? <ErrorNotice message={error} /> : null}
+                {error ? (
+                  <View
+                    style={{
+                      backgroundColor: colors.oweSoft,
+                      borderRadius: radii.card,
+                      gap: 4,
+                      padding: 14,
+                    }}
+                  >
+                    <AppText
+                      style={{ fontWeight: "700" }}
+                      tone="owe"
+                      variant="small"
+                    >
+                      {splitImportError(error).title}
+                    </AppText>
+                    {splitImportError(error).body ? (
+                      <AppText tone="owe" variant="small">
+                        {splitImportError(error).body}
+                      </AppText>
+                    ) : null}
+                  </View>
+                ) : null}
                 <Button
                   disabled={busy !== null || Boolean(issue)}
-                  label={busy === "import" ? "Importing…" : "Import"}
+                  label={
+                    busy === "import"
+                      ? "Importing…"
+                      : importButtonLabel(
+                          preview.row_count,
+                          preview.payment_count
+                        )
+                  }
                   onPress={() => void runImport()}
                 />
               </View>

@@ -22,13 +22,15 @@ import (
 )
 
 type ExpenseRepositoryImpl struct {
-	queries    *sqlc.Queries
-	transactor repositorydb.Transactor
-	activities *activityrepo.ActivityRepositoryImpl
+	queries       *sqlc.Queries
+	transactor    repositorydb.Transactor
+	activities    *activityrepo.ActivityRepositoryImpl
+	personCreator PersonCreator
+	memberAdder   MemberAdder
 }
 
-func NewExpenseRepository(queries *sqlc.Queries, transactor repositorydb.Transactor, activities *activityrepo.ActivityRepositoryImpl) *ExpenseRepositoryImpl {
-	return &ExpenseRepositoryImpl{queries: queries, transactor: transactor, activities: activities}
+func NewExpenseRepository(queries *sqlc.Queries, transactor repositorydb.Transactor, activities *activityrepo.ActivityRepositoryImpl, personCreator PersonCreator, memberAdder MemberAdder) *ExpenseRepositoryImpl {
+	return &ExpenseRepositoryImpl{queries: queries, transactor: transactor, activities: activities, personCreator: personCreator, memberAdder: memberAdder}
 }
 
 // CreateExpense stores the expense, its payers, shares and items, the

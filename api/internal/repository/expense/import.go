@@ -12,10 +12,17 @@ import (
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
-	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
-	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 )
+
+type PersonCreator interface {
+	CreatePersonTx(ctx context.Context, queries *sqlc.Queries, person domainuser.User) (domainuser.User, error)
+}
+
+type MemberAdder interface {
+	AddMemberTx(ctx context.Context, queries *sqlc.Queries, input domaingroup.MemberAdd) (domaingroup.Group, error)
+}
 
 // ImportExpenses commits placeholders, memberships, expenses and activities together.
 func (r *ExpenseRepositoryImpl) ImportExpenses(ctx context.Context, inputs []domainexpense.Expense, record domainactivity.NewActivity, people domainexpense.ImportPeople) error {
@@ -27,13 +34,12 @@ func (r *ExpenseRepositoryImpl) ImportExpenses(ctx context.Context, inputs []dom
 		if err := lockImportPeople(ctx, queries, record, people.ExistingIDs); err != nil {
 			return err
 		}
-		peopleRepo := peoplerepo.NewPeopleRepository(queries, r.transactor)
 		for _, placeholder := range people.Placeholders {
-			person, err := peopleRepo.CreatePerson(ctx, placeholder)
+			person, err := r.personCreator.CreatePersonTx(ctx, queries, placeholder)
 			if err != nil {
 				return err
 			}
-			if _, err := grouprepo.AddMemberTx(ctx, queries, r.activities, domaingroup.MemberAdd{
+			if _, err := r.memberAdder.AddMemberTx(ctx, queries, domaingroup.MemberAdd{
 				GroupID:     record.GroupID,
 				Person:      person,
 				ActorUserID: record.ActorUserID,

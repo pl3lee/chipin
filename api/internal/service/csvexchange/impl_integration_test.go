@@ -14,6 +14,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	"github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
@@ -42,6 +44,7 @@ import (
 )
 
 type roundTrip struct {
+	pool              *pgxpool.Pool
 	ctx               context.Context
 	dev               domainuser.User
 	groupService      *groupservice.GroupServiceImpl
@@ -80,12 +83,13 @@ func newRoundTrip(t *testing.T) *roundTrip {
 	balanceService := balanceservice.NewBalanceService(ledgerEntries, nil)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
-	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
+	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities, peopleRepository, groupRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(t.TempDir()), nil, domainanalytics.Noop{})
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 	conversionService := conversionservice.NewConversionService(ledgerEntries, conversionRepository, conversionGateway{})
 
 	return &roundTrip{
+		pool:              pool,
 		ctx:               context.Background(),
 		dev:               dev,
 		groupService:      groupService,
@@ -96,6 +100,100 @@ func newRoundTrip(t *testing.T) *roundTrip {
 		balanceService:    balanceService,
 		exchange:          csvexchangeservice.NewExchangeService(expenseRepository, groupService),
 		people:            map[string]uuid.UUID{dev.Name: dev.ID},
+	}
+}
+
+func pgUUID(id uuid.UUID) pgtype.UUID {
+	return pgtype.UUID{Bytes: id, Valid: true}
+}
+
+// The import locks the group row, then share-locks the membership rows. Account
+// deletion locks the person row, then the group rows. Holding both first locks
+// at once must block, not deadlock: the import never locks the user row.
+func TestImportLocksDoNotDeadlockWithAccountDeletion(t *testing.T) {
+	t.Parallel()
+
+	trip := newRoundTrip(t)
+	group, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User: trip.dev, Name: "Lock order", Kind: "trip", DefaultCurrency: "EUR",
+		Members: []groupservice.MemberSpec{{Name: "Sam Rivera"}},
+	})
+	require.NoError(t, err)
+	samID := trip.people["Sam Rivera"]
+	if samID == uuid.Nil {
+		for _, member := range group.Group.Members {
+			if member.User.Name == "Sam Rivera" {
+				samID = member.User.ID
+			}
+		}
+	}
+	require.NotEqual(t, uuid.Nil, samID)
+
+	queries := sqlc.New(trip.pool)
+	groupLocked := make(chan struct{})
+	importPeople := make(chan struct{})
+	imported := make(chan error, 1)
+	go func() {
+		importTx, beginErr := trip.pool.Begin(trip.ctx)
+		if beginErr != nil {
+			imported <- beginErr
+			return
+		}
+		defer func() { _ = importTx.Rollback(trip.ctx) }()
+		importQueries := queries.WithTx(importTx)
+		if _, lockErr := importQueries.LockGroup(trip.ctx, pgUUID(group.Group.ID)); lockErr != nil {
+			imported <- lockErr
+			return
+		}
+		close(groupLocked)
+		<-importPeople
+		if _, lockErr := importQueries.LockGroupImportPeople(trip.ctx, sqlc.LockGroupImportPeopleParams{
+			GroupID:   pgUUID(group.Group.ID),
+			PersonIds: []pgtype.UUID{pgUUID(trip.dev.ID), pgUUID(samID)},
+		}); lockErr != nil {
+			imported <- lockErr
+			return
+		}
+		imported <- importTx.Commit(trip.ctx)
+	}()
+	<-groupLocked
+
+	deleted := make(chan error, 1)
+	go func() {
+		deleteTx, beginErr := trip.pool.Begin(trip.ctx)
+		if beginErr != nil {
+			deleted <- beginErr
+			return
+		}
+		defer func() { _ = deleteTx.Rollback(trip.ctx) }()
+		deleteQueries := queries.WithTx(deleteTx)
+		if _, lockErr := deleteQueries.LockAccount(trip.ctx, pgUUID(trip.dev.ID)); lockErr != nil {
+			deleted <- lockErr
+			return
+		}
+		_, lockErr := deleteQueries.LockMemberGroups(trip.ctx, pgUUID(trip.dev.ID))
+		deleted <- lockErr
+	}()
+
+	select {
+	case err := <-deleted:
+		t.Fatalf("deletion finished before the import released the group: %v", err)
+	case err := <-imported:
+		t.Fatalf("import finished before the deletion started: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(importPeople)
+	select {
+	case err := <-imported:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("import did not finish after the deletion started")
+	}
+	select {
+	case err := <-deleted:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("deletion did not finish after the import committed")
 	}
 }
 
