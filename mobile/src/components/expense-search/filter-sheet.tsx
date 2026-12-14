@@ -223,16 +223,13 @@ export function ExpenseFilterSheet({
     }
     if (Platform.OS === "android") {
       if (event.type === "set" && selected) {
-        if (commitDate(dateField, dateToISO(selected))) {
-          setDateField(null)
-          setPendingDate(null)
-        } else {
-          setPendingDate(selected)
-        }
-      } else {
-        setDateField(null)
-        setPendingDate(null)
+        // Android applies a date as soon as the native dialog closes. Keep an
+        // invalid range in filters so the sheet can explain it and block results,
+        // matching web; the person can then correct or clear it.
+        onChange({ ...filters, [dateField]: dateToISO(selected) })
       }
+      setDateField(null)
+      setPendingDate(null)
       return
     }
     if (selected) {

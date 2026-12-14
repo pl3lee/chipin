@@ -31,7 +31,7 @@ export function ExpenseSearchField({
     >
       <Ionicons color={colors.muted} name="search" size={18} />
       <TextInput
-        accessibilityLabel="Search expenses"
+        accessibilityLabel="Search descriptions and notes"
         autoCapitalize="none"
         autoCorrect={false}
         onChangeText={onChangeText}

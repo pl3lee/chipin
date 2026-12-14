@@ -312,22 +312,26 @@ export default function FriendScreen() {
             ))
           : null}
         {expensesQuery.isSuccess && expenses.length === 0 ? (
-          <EmptyState
-            actionLabel={
-              person && !person.is_deleted ? "Add expense" : undefined
-            }
-            body={
-              person && !person.is_deleted
-                ? "Add one and it shows up for both of you."
-                : undefined
-            }
-            onAction={addExpense}
-            title={
-              firstName
-                ? `No expenses with ${firstName} yet.`
-                : "No expenses yet."
-            }
-          />
+          person && !person.is_deleted ? (
+            <EmptyState
+              actionLabel="Add expense"
+              body="Add one and it shows up for both of you."
+              onAction={addExpense}
+              title={
+                firstName
+                  ? `No expenses with ${firstName} yet.`
+                  : "No expenses yet."
+              }
+            />
+          ) : (
+            <EmptyState
+              title={
+                firstName
+                  ? `No expenses with ${firstName} yet.`
+                  : "No expenses yet."
+              }
+            />
+          )
         ) : null}
         {expenses.map((expense, index) => (
           <View key={expense.id}>
