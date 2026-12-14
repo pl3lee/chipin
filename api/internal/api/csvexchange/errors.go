@@ -12,27 +12,46 @@ import (
 	csvexchangeservice "github.com/pl3lee/chipin/api/internal/service/csvexchange"
 )
 
-func exchangeError(ctx context.Context, err error, importing bool) error {
+const (
+	fileRecovery    = "Fix the file and choose it again. Nothing was imported."
+	mappingRecovery = "Review the mapping and try again. Nothing was imported."
+)
+
+func exchangeError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, domaingroup.ErrGroupNotFound):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "group not found")
 	case errors.Is(err, domainexpense.ErrImportMembershipChanged):
-		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "A mapped person is no longer available. Review the mapping and try again. Nothing was imported.")
+		return sharedapi.UnprocessableEntityWithRecovery(
+			sharedapi.ErrorKeyInvalidRequest,
+			"A mapped person is no longer available.",
+			mappingRecovery,
+		)
+	case errors.Is(err, csvexchangeservice.ErrInvalidMapping),
+		errors.Is(err, csvexchangeservice.ErrPersonNotMember),
+		errors.Is(err, csvexchangeservice.ErrPersonDeleted):
+		return sharedapi.UnprocessableEntityWithRecovery(
+			sharedapi.ErrorKeyInvalidRequest,
+			headlineOf(err),
+			mappingRecovery,
+		)
 	case errors.Is(err, csvexchangeservice.ErrInvalidRow),
 		errors.Is(err, splitwisecsv.ErrInvalidRow),
-		errors.Is(err, splitwisecsv.ErrInvalidHeader),
-		errors.Is(err, csvexchangeservice.ErrInvalidMapping),
-		errors.Is(err, csvexchangeservice.ErrPersonNotMember),
-		errors.Is(err, csvexchangeservice.ErrPersonDeleted),
-		errors.Is(err, csvexchangeservice.ErrNothingToExport):
-		detail := detailOf(err)
-		if importing {
-			detail = strings.TrimSuffix(detail, ".") + ". Fix the file and choose it again. Nothing was imported."
-		}
-		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, detail)
+		errors.Is(err, splitwisecsv.ErrInvalidHeader):
+		return sharedapi.UnprocessableEntityWithRecovery(
+			sharedapi.ErrorKeyInvalidRequest,
+			headlineOf(err),
+			fileRecovery,
+		)
+	case errors.Is(err, csvexchangeservice.ErrNothingToExport):
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, headlineOf(err))
 	default:
 		return sharedapi.InternalError(ctx, err)
 	}
+}
+
+func headlineOf(err error) string {
+	return strings.TrimSuffix(detailOf(err), ".") + "."
 }
 
 // detailOf drops the sentinel that marks a rule error, in front or behind the

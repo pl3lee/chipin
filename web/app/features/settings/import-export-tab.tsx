@@ -1,7 +1,11 @@
 import {
+  type ImportErrorParts,
   importButtonLabel,
+  importChooseGroupHint,
+  importErrorParts,
   importedLabel,
-  splitImportError,
+  importPayerLabel,
+  importPreviewRows,
 } from "@chipin/core/import-copy"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -26,6 +30,7 @@ import {
 import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Groups, useGetV1Me } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
+import { cn } from "~/lib/utils"
 
 import {
   exportUrl,
@@ -59,7 +64,7 @@ export function ImportExportTab() {
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [drafts, setDrafts] = useState<MappingDraft[]>([])
   const [busy, setBusy] = useState<"import" | "preview" | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ImportErrorParts | null>(null)
   const [exportGroupId, setExportGroupId] = useState("")
   const fileInput = useRef<HTMLInputElement | null>(null)
 
@@ -101,7 +106,12 @@ export function ImportExportTab() {
       setPreview(result)
       setDrafts(initialMapping(result))
     } catch (previewError) {
-      setError(errorMessage(previewError))
+      setError(
+        importErrorParts(
+          (previewError as { data?: unknown }).data,
+          errorMessage(previewError, "Could not read that file.")
+        )
+      )
     } finally {
       setBusy(null)
     }
@@ -121,7 +131,7 @@ export function ImportExportTab() {
       return
     }
     if (issue) {
-      setError(issue)
+      setError({ headline: issue, recovery: "" })
       return
     }
 
@@ -146,20 +156,25 @@ export function ImportExportTab() {
         fileInput.current.value = ""
       }
     } catch (importError) {
-      setError(errorMessage(importError))
+      setError(
+        importErrorParts(
+          (importError as { data?: unknown }).data,
+          errorMessage(importError)
+        )
+      )
+      void queryClient.invalidateQueries()
     } finally {
       setBusy(null)
     }
   }
 
-  const errorParts = error ? splitImportError(error) : null
-  const errorNotice = errorParts ? (
+  const errorNotice = error ? (
     <div
       className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
       role="alert"
     >
-      <p className="font-semibold">{errorParts.title}</p>
-      {errorParts.body ? <p>{errorParts.body}</p> : null}
+      <p className="font-semibold">{error.headline}</p>
+      {error.recovery ? <p>{error.recovery}</p> : null}
     </div>
   ) : null
 
@@ -170,9 +185,26 @@ export function ImportExportTab() {
     trigger?.focus()
   }
 
+  const previewRows = preview
+    ? importPreviewRows(preview, (columns) =>
+        importPayerLabel(
+          columns,
+          drafts,
+          (personId) => {
+            const member = members.find(
+              (candidate) => candidate.id === personId
+            )
+
+            return member ? member.name : null
+          },
+          meId
+        )
+      )
+    : null
+
   const mappedLabel = (draft: MappingDraft): string => {
     if (draft.mode === "placeholder") {
-      return draft.placeholderName.trim() || draft.column
+      return "new placeholder"
     }
     if (draft.personId !== "" && draft.personId === meId) {
       return "you"
@@ -231,9 +263,10 @@ export function ImportExportTab() {
             <div className="flex flex-wrap items-center gap-2">
               <label
                 className={buttonVariants({
-                  className:
-                    "cursor-pointer" +
-                    (groupId ? "" : "pointer-events-none opacity-50"),
+                  className: cn(
+                    "cursor-pointer",
+                    !groupId && "pointer-events-none opacity-50"
+                  ),
                   size: "sm",
                   variant: "outline",
                 })}
@@ -260,7 +293,7 @@ export function ImportExportTab() {
               )}
               {!groupId && (
                 <span className="text-muted-foreground text-xs">
-                  Choose a group before picking a CSV file.
+                  {importChooseGroupHint}
                 </span>
               )}
             </div>
@@ -288,27 +321,31 @@ export function ImportExportTab() {
                 <div className="border-border border-b border-dashed px-3 py-2">
                   <p className="py-1 font-medium text-xs">First rows</p>
                   <ul className="divide-y divide-dashed divide-border">
-                    {preview.sample_rows.slice(0, 3).map((row) => (
+                    {(previewRows?.rows ?? []).map((row) => (
                       <li
-                        className="flex justify-between gap-3 py-1.5 text-xs"
-                        key={`${row.date}-${row.description}-${row.cost}-${row.paid_by}`}
+                        className="flex items-baseline justify-between gap-3 py-1.5 text-xs"
+                        key={`${row.date}-${row.description}-${row.amount}-${row.paidBy}`}
                       >
-                        <span className="min-w-0 truncate text-muted-foreground">
-                          {row.date} · {row.description} · paid by {row.paid_by}
+                        <span className="flex min-w-0 items-baseline gap-3">
+                          <span className="w-12 shrink-0 text-muted-foreground">
+                            {row.date}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate">
+                              {row.description}
+                            </span>
+                            <span className="block text-muted-foreground">
+                              paid by {row.paidBy}
+                            </span>
+                          </span>
                         </span>
-                        <span className="shrink-0">
-                          {row.cost} {row.currency}
-                        </span>
+                        <span className="shrink-0">{row.amount}</span>
                       </li>
                     ))}
                   </ul>
-                  {preview.row_count >
-                  Math.min(3, preview.sample_rows.length) ? (
+                  {previewRows?.more ? (
                     <p className="py-1 text-muted-foreground text-xs">
-                      +{" "}
-                      {preview.row_count -
-                        Math.min(3, preview.sample_rows.length)}{" "}
-                      more
+                      {previewRows.more}
                     </p>
                   ) : null}
                 </div>
@@ -387,12 +424,11 @@ export function ImportExportTab() {
                 ))}
               </ul>
               <div className="flex flex-col gap-2 border-border border-t border-dashed px-3 py-2.5">
+                {issue ? (
+                  <p className="text-destructive text-xs">{issue}</p>
+                ) : null}
                 {errorNotice}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-muted-foreground text-xs">
-                    {issue ??
-                      "Rows become expenses; payment rows become recorded payments."}
-                  </p>
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <Button
                     disabled={busy !== null || Boolean(issue)}
                     onClick={() => void runImport()}

@@ -6,7 +6,6 @@ import {
   csvFileName,
   importMappingBody,
   importMappingIssue,
-  importPreviewSummary,
   initialImportMapping,
 } from "./settings-import"
 
@@ -118,17 +117,6 @@ describe("importMappingIssue", () => {
         },
       ])
     ).toBeNull()
-  })
-})
-
-describe("importPreviewSummary", () => {
-  it("counts rows, payments and currencies", () => {
-    expect(importPreviewSummary(preview())).toBe("12 rows · 2 payments · USD")
-    expect(
-      importPreviewSummary(
-        preview({ currencies: [], payment_count: 0, row_count: 1 })
-      )
-    ).toBe("1 row")
   })
 })
 

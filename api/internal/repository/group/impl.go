@@ -320,12 +320,6 @@ func (r *GroupRepositoryImpl) AddMember(ctx context.Context, input domaingroup.M
 
 // AddMemberTx adds a member, friendships and activity in the caller's transaction.
 func (r *GroupRepositoryImpl) AddMemberTx(ctx context.Context, queries *sqlc.Queries, input domaingroup.MemberAdd) (domaingroup.Group, error) {
-	return AddMemberTx(ctx, queries, r.activityRecorder, input)
-}
-
-// AddMemberTx adds a member in a caller-owned transaction without constructing
-// another repository inside that transaction.
-func AddMemberTx(ctx context.Context, queries *sqlc.Queries, activityRecorder ActivityRecorder, input domaingroup.MemberAdd) (domaingroup.Group, error) {
 	if err := lockGroupTx(ctx, queries, input.GroupID); err != nil {
 		return domaingroup.Group{}, err
 	}
@@ -355,7 +349,7 @@ func AddMemberTx(ctx context.Context, queries *sqlc.Queries, activityRecorder Ac
 		SubjectPersonID: &input.Person.ID,
 	}
 	payload.ChangedFields = changedFields
-	if err := recordGroupActivity(ctx, queries, activityRecorder, current, input.ActorUserID, input.ViaAgent, domainactivity.KindMemberAdded, payload, input.JoinedAt); err != nil {
+	if err := r.record(ctx, queries, current, input.ActorUserID, input.ViaAgent, domainactivity.KindMemberAdded, payload, input.JoinedAt); err != nil {
 		return domaingroup.Group{}, err
 	}
 

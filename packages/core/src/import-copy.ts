@@ -1,3 +1,6 @@
+import { shortDateLabel } from "./date"
+import { formatMoney, toMinor } from "./money"
+
 const counted = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`
 
@@ -19,13 +22,104 @@ export const importButtonLabel = (
 export const importedLabel = (rowCount: number, paymentCount: number): string =>
   `Imported ${countLabel(rowCount, paymentCount)}`
 
-export const splitImportError = (
-  detail: string
-): { title: string; body: string } => {
-  const end = detail.indexOf(". ")
-  if (end < 0) {
-    return { title: detail, body: "" }
-  }
+export const importChooseGroupHint = "Choose a group before picking a CSV file."
 
-  return { body: detail.slice(end + 2).trim(), title: detail.slice(0, end + 1) }
+export type ImportErrorParts = {
+  headline: string
+  recovery: string
+}
+
+export const importErrorParts = (
+  data: unknown,
+  fallbackHeadline: string
+): ImportErrorParts => {
+  if (typeof data !== "object" || data === null) {
+    return { headline: fallbackHeadline, recovery: "" }
+  }
+  const record = data as { detail?: unknown; recovery?: unknown }
+  const headline =
+    typeof record.detail === "string" && record.detail !== ""
+      ? record.detail
+      : fallbackHeadline
+  const recovery = typeof record.recovery === "string" ? record.recovery : ""
+
+  return { headline, recovery }
+}
+
+export type ImportMappingPerson = {
+  column: string
+  mode: "person" | "placeholder"
+  personId: string
+  placeholderName: string
+}
+
+export const importPayerLabel = (
+  columns: readonly string[],
+  drafts: readonly ImportMappingPerson[],
+  memberName: (personId: string) => string | null,
+  meId: string
+): string =>
+  columns
+    .map((column) => {
+      const draft = drafts.find((candidate) => candidate.column === column)
+      if (!draft) {
+        return column
+      }
+      if (draft.mode === "placeholder") {
+        return draft.placeholderName.trim() || column
+      }
+      if (meId !== "" && draft.personId === meId) {
+        return "you"
+      }
+
+      return memberName(draft.personId) ?? column
+    })
+    .join(", ")
+
+export type ImportPreviewRowLike = {
+  cost: string
+  currency: string
+  date: string
+  description: string
+  paid_by_columns?: string[] | null
+}
+
+export type ImportPreviewRowView = {
+  amount: string
+  date: string
+  description: string
+  paidBy: string
+}
+
+const previewAmount = (row: ImportPreviewRowLike): string => {
+  try {
+    return formatMoney(toMinor(row.cost, row.currency), row.currency)
+  } catch {
+    return `${row.cost} ${row.currency}`
+  }
+}
+
+export const importPreviewRows = (
+  preview: {
+    row_count: number
+    sample_rows?: readonly ImportPreviewRowLike[] | null
+  },
+  payerLabel: (columns: readonly string[]) => string,
+  now: Date = new Date()
+): { more: string | null; rows: ImportPreviewRowView[] } => {
+  const shown = (preview.sample_rows ?? []).slice(0, 3)
+  const rows = shown.map((row) => ({
+    amount: previewAmount(row),
+    date: shortDateLabel(row.date, now),
+    description: row.description,
+    paidBy: payerLabel(row.paid_by_columns ?? []),
+  }))
+
+  return {
+    more:
+      preview.row_count > shown.length
+        ? `+ ${preview.row_count - shown.length} more`
+        : null,
+    rows,
+  }
 }

@@ -713,6 +713,11 @@ components:
           examples:
             - invalid_request
           type: string
+        recovery:
+          description: What the person can do next when the problem has a known recovery.
+          examples:
+            - Fix the file and choose it again. Nothing was imported.
+          type: string
         status:
           description: HTTP status code
           examples:
@@ -1245,8 +1250,12 @@ components:
           type: string
         is_payment:
           type: boolean
-        paid_by:
-          type: string
+        paid_by_columns:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
       required:
         - date
         - description
@@ -1254,7 +1263,7 @@ components:
         - cost
         - currency
         - is_payment
-        - paid_by
+        - paid_by_columns
       type: object
     ImportResponseBody:
       additionalProperties: false

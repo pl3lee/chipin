@@ -6,7 +6,6 @@ import {
   initialMapping,
   mappingBody,
   mappingIssue,
-  previewSummary,
 } from "./import-export"
 
 const preview = (overrides: Partial<ImportPreview> = {}): ImportPreview => ({
@@ -115,21 +114,6 @@ describe("mappingIssue", () => {
         },
       ])
     ).toBeNull()
-  })
-})
-
-describe("previewSummary", () => {
-  it("counts rows, payments and currencies", () => {
-    expect(previewSummary(preview())).toBe("12 rows · 2 payments · USD")
-    expect(
-      previewSummary(
-        preview({
-          currencies: [],
-          payment_count: 1,
-          row_count: 1,
-        })
-      )
-    ).toBe("1 row · 1 payment")
   })
 })
 

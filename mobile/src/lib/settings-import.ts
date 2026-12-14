@@ -68,19 +68,6 @@ export const importMappingBody = (
         }
   )
 
-export const importPreviewSummary = (preview: ImportPreviewBody): string => {
-  const rowCount = preview.row_count
-  const rows = `${rowCount} ${rowCount === 1 ? "row" : "rows"}`
-  const payments =
-    preview.payment_count > 0
-      ? ` · ${preview.payment_count} ${preview.payment_count === 1 ? "payment" : "payments"}`
-      : ""
-  const currencies = preview.currencies ?? []
-  const codes = currencies.length > 0 ? ` · ${currencies.join(", ")}` : ""
-
-  return `${rows}${payments}${codes}`
-}
-
 export const csvFileName = (
   disposition: string | null,
   fallback: string

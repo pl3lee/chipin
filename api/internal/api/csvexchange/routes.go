@@ -34,13 +34,13 @@ type ImportPreviewBody struct {
 }
 
 type ImportPreviewRowBody struct {
-	Date        string `json:"date"`
-	Description string `json:"description"`
-	Category    string `json:"category"`
-	Cost        string `json:"cost"`
-	Currency    string `json:"currency"`
-	IsPayment   bool   `json:"is_payment"`
-	PaidBy      string `json:"paid_by"`
+	Date          string   `json:"date"`
+	Description   string   `json:"description"`
+	Category      string   `json:"category"`
+	Cost          string   `json:"cost"`
+	Currency      string   `json:"currency"`
+	IsPayment     bool     `json:"is_payment"`
+	PaidByColumns []string `json:"paid_by_columns"`
 }
 
 type SuggestedMappingBody struct {
@@ -123,7 +123,7 @@ func (h Handler) exportExpenses(ctx context.Context, input *ExportInput) (*huma.
 		GroupID: groupID,
 	})
 	if exportErr != nil {
-		return nil, exchangeError(ctx, exportErr, false)
+		return nil, exchangeError(ctx, exportErr)
 	}
 
 	return &huma.StreamResponse{Body: func(humaContext huma.Context) {
@@ -158,7 +158,7 @@ func (h Handler) previewImport(ctx context.Context, input *PreviewImportInput) (
 		File:    bytes.NewReader(file),
 	})
 	if previewErr != nil {
-		return nil, exchangeError(ctx, previewErr, false)
+		return nil, exchangeError(ctx, previewErr)
 	}
 
 	return &PreviewImportOutput{Body: newImportPreviewBody(preview)}, nil
@@ -197,7 +197,7 @@ func (h Handler) importExpenses(ctx context.Context, input *ImportExpensesInput)
 		Mapping:  mapping,
 	})
 	if importErr != nil {
-		return nil, exchangeError(ctx, importErr, true)
+		return nil, exchangeError(ctx, importErr)
 	}
 
 	return &ImportExpensesOutput{Body: ImportResponseBody{ImportedCount: imported.ImportedCount}}, nil
@@ -211,14 +211,12 @@ func newImportPreviewBody(preview csvexchangeservice.ImportPreview) ImportPrevie
 		Currencies:       append([]string{}, preview.Currencies...),
 		SuggestedMapping: make([]SuggestedMappingBody, 0, len(preview.SuggestedMapping)),
 	}
-	if len(preview.SampleRows) > 0 {
-		body.SampleRows = make([]ImportPreviewRowBody, 0, len(preview.SampleRows))
-		for _, row := range preview.SampleRows {
-			body.SampleRows = append(body.SampleRows, ImportPreviewRowBody{
-				Date: row.Date, Description: row.Description, Category: row.Category,
-				Cost: row.Cost, Currency: row.Currency, IsPayment: row.IsPayment, PaidBy: row.PaidBy,
-			})
-		}
+	body.SampleRows = make([]ImportPreviewRowBody, 0, len(preview.SampleRows))
+	for _, row := range preview.SampleRows {
+		body.SampleRows = append(body.SampleRows, ImportPreviewRowBody{
+			Date: row.Date, Description: row.Description, Category: row.Category,
+			Cost: row.Cost, Currency: row.Currency, IsPayment: row.IsPayment, PaidByColumns: row.PaidByColumns,
+		})
 	}
 	for _, suggested := range preview.SuggestedMapping {
 		entry := SuggestedMappingBody{Column: suggested.Column}

@@ -8,6 +8,7 @@ import (
 	"context"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -129,65 +130,105 @@ func TestImportLocksDoNotDeadlockWithAccountDeletion(t *testing.T) {
 	}
 	require.NotEqual(t, uuid.Nil, samID)
 
+	ctx, cancel := context.WithTimeout(trip.ctx, 30*time.Second)
+	defer cancel()
 	queries := sqlc.New(trip.pool)
 	groupLocked := make(chan struct{})
 	importPeople := make(chan struct{})
+	var importPeopleOnce sync.Once
+	releaseImport := func() { importPeopleOnce.Do(func() { close(importPeople) }) }
+	defer releaseImport()
 	imported := make(chan error, 1)
 	go func() {
-		importTx, beginErr := trip.pool.Begin(trip.ctx)
+		importTx, beginErr := trip.pool.Begin(ctx)
 		if beginErr != nil {
 			imported <- beginErr
 			return
 		}
-		defer func() { _ = importTx.Rollback(trip.ctx) }()
+		defer func() { _ = importTx.Rollback(ctx) }()
 		importQueries := queries.WithTx(importTx)
-		if _, lockErr := importQueries.LockGroup(trip.ctx, pgUUID(group.Group.ID)); lockErr != nil {
+		if _, lockErr := importQueries.LockGroup(ctx, pgUUID(group.Group.ID)); lockErr != nil {
 			imported <- lockErr
 			return
 		}
 		close(groupLocked)
 		<-importPeople
-		if _, lockErr := importQueries.LockGroupImportPeople(trip.ctx, sqlc.LockGroupImportPeopleParams{
+		if _, lockErr := importQueries.LockGroupImportPeople(ctx, sqlc.LockGroupImportPeopleParams{
 			GroupID:   pgUUID(group.Group.ID),
 			PersonIds: []pgtype.UUID{pgUUID(trip.dev.ID), pgUUID(samID)},
 		}); lockErr != nil {
 			imported <- lockErr
 			return
 		}
-		imported <- importTx.Commit(trip.ctx)
+		imported <- importTx.Commit(ctx)
 	}()
-	<-groupLocked
 
+	waitLocked := func(locked <-chan struct{}, other <-chan error, what string) {
+		select {
+		case <-locked:
+		case err := <-other:
+			t.Fatalf("%s failed before taking its first lock: %v", what, err)
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s did not take its first lock", what)
+		}
+	}
+	waitLocked(groupLocked, imported, "import")
+
+	deletionLocked := make(chan struct{})
+	deletePID := make(chan int32, 1)
 	deleted := make(chan error, 1)
 	go func() {
-		deleteTx, beginErr := trip.pool.Begin(trip.ctx)
+		deleteTx, beginErr := trip.pool.Begin(ctx)
 		if beginErr != nil {
 			deleted <- beginErr
 			return
 		}
-		defer func() { _ = deleteTx.Rollback(trip.ctx) }()
+		defer func() { _ = deleteTx.Rollback(ctx) }()
+		var pid int32
+		if pidErr := deleteTx.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pid); pidErr != nil {
+			deleted <- pidErr
+			return
+		}
+		deletePID <- pid
 		deleteQueries := queries.WithTx(deleteTx)
-		if _, lockErr := deleteQueries.LockAccount(trip.ctx, pgUUID(trip.dev.ID)); lockErr != nil {
+		if _, lockErr := deleteQueries.LockAccount(ctx, pgUUID(trip.dev.ID)); lockErr != nil {
 			deleted <- lockErr
 			return
 		}
-		_, lockErr := deleteQueries.LockMemberGroups(trip.ctx, pgUUID(trip.dev.ID))
+		close(deletionLocked)
+		_, lockErr := deleteQueries.LockMemberGroups(ctx, pgUUID(trip.dev.ID))
 		deleted <- lockErr
 	}()
 
-	select {
-	case err := <-deleted:
-		t.Fatalf("deletion finished before the import released the group: %v", err)
-	case err := <-imported:
-		t.Fatalf("import finished before the deletion started: %v", err)
-	case <-time.After(300 * time.Millisecond):
+	waitLocked(deletionLocked, deleted, "deletion")
+	pid := <-deletePID
+
+	blocked := false
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) && !blocked {
+		select {
+		case err := <-deleted:
+			t.Fatalf("deletion finished before the import took its second lock: %v", err)
+		case err := <-imported:
+			t.Fatalf("import finished before the deletion blocked: %v", err)
+		default:
+		}
+		var waiting int
+		require.NoError(t, trip.pool.QueryRow(ctx,
+			"SELECT count(*) FROM pg_locks WHERE pid = $1 AND NOT granted", pid).Scan(&waiting))
+		blocked = waiting > 0
+		if !blocked {
+			time.Sleep(25 * time.Millisecond)
+		}
 	}
-	close(importPeople)
+	require.True(t, blocked, "deletion is not waiting on the group lock")
+
+	releaseImport()
 	select {
 	case err := <-imported:
 		require.NoError(t, err)
 	case <-time.After(10 * time.Second):
-		t.Fatal("import did not finish after the deletion started")
+		t.Fatal("import did not finish after the deletion blocked")
 	}
 	select {
 	case err := <-deleted:

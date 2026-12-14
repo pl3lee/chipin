@@ -1,16 +1,24 @@
 import type { GroupBody, ImportPreviewBody } from "@chipin/core/generated/model"
 import {
+  type ImportErrorParts,
   importButtonLabel,
+  importChooseGroupHint,
+  importErrorParts,
   importedLabel,
-  splitImportError,
+  importPayerLabel,
+  importPreviewRows,
 } from "@chipin/core/import-copy"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Pressable, View } from "react-native"
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import {
+  BottomSheetModal,
+  useSheetAction,
+} from "@/components/bottom-sheet-modal"
 import { Button, ButtonSkeleton } from "@/components/button"
-import { ErrorNotice } from "@/components/error-notice"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
@@ -28,7 +36,6 @@ import {
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-import { ChoiceSheet } from "./choice-sheet"
 import { GroupField } from "./group-field"
 import {
   importSplitwiseCsv,
@@ -39,6 +46,34 @@ import {
 import { SettingsBlock, SettingsGroup, SettingsGroupSkeleton } from "./rows"
 
 type Busy = "import" | "preview" | null
+
+const errorData = (caught: unknown): unknown =>
+  (caught as { data?: unknown }).data
+
+function ImportErrorNotice({ parts }: { parts: ImportErrorParts }) {
+  const { colors } = useTheme()
+
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{
+        backgroundColor: colors.oweSoft,
+        borderRadius: radii.card,
+        gap: 4,
+        padding: 14,
+      }}
+    >
+      <AppText style={{ fontWeight: "700" }} tone="owe" variant="small">
+        {parts.headline}
+      </AppText>
+      {parts.recovery ? (
+        <AppText tone="owe" variant="small">
+          {parts.recovery}
+        </AppText>
+      ) : null}
+    </View>
+  )
+}
 
 export function ImportSection({
   groups,
@@ -54,17 +89,17 @@ export function ImportSection({
   const meQuery = useGetV1Me()
   const meId = successData(meQuery.data?.data)?.id ?? ""
   const [groupId, setGroupId] = useState(initialGroupId)
+  const [groupOpenSignal, setGroupOpenSignal] = useState(0)
   const [file, setFile] = useState<PickedCsv | null>(null)
   const [preview, setPreview] = useState<ImportPreviewBody | null>(null)
   const [drafts, setDrafts] = useState<ImportMappingDraft[]>([])
   const [busy, setBusy] = useState<Busy>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ImportErrorParts | null>(null)
   const [mappingColumn, setMappingColumn] = useState<string | null>(null)
 
   const group = groups.find((candidate) => candidate.id === groupId) ?? null
   const members = group?.members ?? []
   const issue = importMappingIssue(drafts)
-  const mappingDraft = drafts.find((draft) => draft.column === mappingColumn)
 
   const reset = () => {
     setFile(null)
@@ -96,7 +131,12 @@ export function ImportSection({
       setPreview(result)
       setDrafts(initialImportMapping(result))
     } catch (caught) {
-      setError(describeError(caught, "Could not read that file."))
+      setError(
+        importErrorParts(
+          errorData(caught),
+          describeError(caught, "Could not read that file.")
+        )
+      )
     } finally {
       setBusy(null)
     }
@@ -116,7 +156,7 @@ export function ImportSection({
       return
     }
     if (issue) {
-      setError(issue)
+      setError({ headline: issue, recovery: "" })
       return
     }
 
@@ -146,20 +186,109 @@ export function ImportSection({
         message: importedLabel(rowCount, paymentCount),
       })
     } catch (caught) {
-      setError(describeError(caught))
+      setError(importErrorParts(errorData(caught), describeError(caught)))
+      void queryClient.invalidateQueries()
     } finally {
       setBusy(null)
     }
   }
 
+  return (
+    <SettingsGroup title="Import from Splitwise">
+      <SettingsBlock>
+        <GroupField
+          groups={groups}
+          label="Into group"
+          onChange={chooseGroup}
+          openSignal={groupOpenSignal}
+          placeholder="Choose a group"
+          value={groupId}
+        />
+
+        <View style={{ gap: 6 }}>
+          <Button
+            disabled={busy !== null || groupId === ""}
+            label={
+              busy === "preview"
+                ? "Reading the file\u2026"
+                : (file?.name ?? "Choose a CSV file")
+            }
+            onPress={() => void chooseFile()}
+            variant="secondary"
+          />
+          <AppText tone="muted" variant="caption">
+            {groupId === ""
+              ? importChooseGroupHint
+              : "Pick the CSV you exported from Splitwise. Nothing is imported until you confirm the people."}
+          </AppText>
+        </View>
+
+        {error && !preview ? <ImportErrorNotice parts={error} /> : null}
+      </SettingsBlock>
+
+      {preview ? (
+        <BottomSheetModal onClose={reset} visible={preview !== null}>
+          <PreviewSheet
+            busy={busy}
+            drafts={drafts}
+            error={error}
+            groupName={group?.name ?? "selected group"}
+            issue={issue}
+            mappingColumn={mappingColumn}
+            meId={meId}
+            members={members}
+            onChangeGroup={() => setGroupOpenSignal((n) => n + 1)}
+            onImport={() => void runImport()}
+            onSelectMapping={(column) => setMappingColumn(column)}
+            onUpdateDraft={updateDraft}
+            preview={preview}
+          />
+        </BottomSheetModal>
+      ) : null}
+    </SettingsGroup>
+  )
+}
+
+function PreviewSheet({
+  busy,
+  drafts,
+  error,
+  groupName,
+  issue,
+  mappingColumn,
+  meId,
+  members,
+  onChangeGroup,
+  onImport,
+  onSelectMapping,
+  onUpdateDraft,
+  preview,
+}: {
+  busy: Busy
+  drafts: readonly ImportMappingDraft[]
+  error: ImportErrorParts | null
+  groupName: string
+  issue: string | null
+  mappingColumn: string | null
+  meId: string
+  members: readonly { id: string; is_placeholder: boolean; name: string }[]
+  onChangeGroup: () => void
+  onImport: () => void
+  onSelectMapping: (column: string | null) => void
+  onUpdateDraft: (column: string, patch: Partial<ImportMappingDraft>) => void
+  preview: ImportPreviewBody
+}) {
+  const { colors } = useTheme()
+  const { height } = useWindowDimensions()
+  const runAfterClose = useSheetAction()
+
   const memberLabel = (draft: ImportMappingDraft) => {
     if (draft.mode === "placeholder") {
-      return draft.placeholderName.trim() || "Create placeholder"
+      return "new placeholder"
     }
     if (draft.personId !== "" && draft.personId === meId) {
       return "you"
     }
-
     const member = members.find((candidate) => candidate.id === draft.personId)
     return member
       ? member.is_placeholder
@@ -178,259 +307,247 @@ export function ImportSection({
     { label: "Create placeholder", value: CREATE_PLACEHOLDER },
   ]
 
-  return (
-    <>
-      <SettingsGroup title="Import from Splitwise">
-        <SettingsBlock>
-          <GroupField
-            groups={groups}
-            label="Into group"
-            onChange={chooseGroup}
-            placeholder="Choose a group"
-            value={groupId}
-          />
+  const previewRows = importPreviewRows(preview, (columns) =>
+    importPayerLabel(
+      columns,
+      drafts,
+      (personId) => {
+        const member = members.find((candidate) => candidate.id === personId)
 
+        return member ? member.name : null
+      },
+      meId
+    )
+  )
+
+  return (
+    <SafeAreaView
+      edges={["bottom", "left", "right"]}
+      style={{
+        alignSelf: "center",
+        backgroundColor: colors.page,
+        borderTopLeftRadius: 18,
+        borderTopRightRadius: 18,
+        maxHeight: height * 0.85,
+        maxWidth: 560,
+        width: "100%",
+      }}
+    >
+      <View style={{ gap: 4, paddingHorizontal: 20, paddingTop: 16 }}>
+        <AppText variant="heading">Import preview</AppText>
+        <AppText tone="muted" variant="caption">
+          Nothing has been imported yet.
+        </AppText>
+        <View
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            justifyContent: "space-between",
+          }}
+        >
+          <AppText variant="small">{`Into ${groupName}`}</AppText>
+          <Button
+            label="Change"
+            onPress={() => runAfterClose(onChangeGroup)}
+            variant="ghost"
+          />
+        </View>
+      </View>
+
+      <ScrollView style={{ flexShrink: 1 }}>
+        <View style={{ gap: 16, padding: 20, paddingTop: 8 }}>
           <View style={{ gap: 6 }}>
-            <Button
-              disabled={busy !== null || groupId === ""}
-              label={
-                busy === "preview"
-                  ? "Reading the file…"
-                  : (file?.name ?? "Choose a CSV file")
-              }
-              onPress={() => void chooseFile()}
-              variant="secondary"
-            />
-            <AppText tone="muted" variant="caption">
-              {groupId === ""
-                ? "Choose a group before picking a CSV file."
-                : "Pick the CSV you exported from Splitwise. Nothing is imported until you confirm the people below."}
+            <AppText tone="muted" variant="small">
+              First rows
             </AppText>
+            {previewRows.rows.map((row) => (
+              <View
+                key={`${row.date}-${row.description}-${row.amount}-${row.paidBy}`}
+                style={{
+                  flexDirection: "row",
+                  gap: 8,
+                  justifyContent: "space-between",
+                }}
+              >
+                <AppText style={{ flex: 1 }} variant="small">
+                  {row.date}
+                </AppText>
+                <View style={{ flex: 3, gap: 2 }}>
+                  <AppText variant="small">{row.description}</AppText>
+                  <AppText tone="muted" variant="caption">
+                    {`paid by ${row.paidBy}`}
+                  </AppText>
+                </View>
+                <AppText variant="small">{row.amount}</AppText>
+              </View>
+            ))}
+            {previewRows.more ? (
+              <AppText tone="muted" variant="caption">
+                {previewRows.more}
+              </AppText>
+            ) : null}
           </View>
 
-          {error && !preview ? <ErrorNotice message={error} /> : null}
-
-          {preview ? (
-            <View
-              style={{
-                borderColor: colors.border,
-                borderRadius: radii.card,
-                borderWidth: 1,
-                overflow: "hidden",
-              }}
-            >
-              <View
-                style={{
-                  borderBottomColor: colors.border,
-                  borderBottomWidth: 1,
-                  gap: 2,
-                  padding: 12,
-                }}
-              >
-                <AppText variant="heading">Import preview</AppText>
-                <AppText tone="muted" variant="caption">
-                  Nothing has been imported yet.
-                </AppText>
-              </View>
-
-              <View
-                style={{
-                  alignItems: "center",
-                  borderBottomColor: colors.border,
-                  borderBottomWidth: 1,
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                }}
-              >
-                <AppText variant="small">
-                  {group ? `Into ${group.name}` : "Into selected group"}
-                </AppText>
-                <Button label="Change" onPress={reset} variant="ghost" />
-              </View>
-
-              <View style={{ gap: 6, padding: 12 }}>
-                <AppText tone="muted" variant="small">
-                  First rows
-                </AppText>
-                {(preview.sample_rows ?? []).slice(0, 3).map((row) => (
-                  <View
-                    key={`${row.date}-${row.description}-${row.cost}-${row.paid_by}`}
-                    style={{
-                      flexDirection: "row",
-                      gap: 8,
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <AppText
-                      numberOfLines={1}
-                      style={{ flex: 1 }}
-                      variant="small"
-                    >
-                      {`${row.date} · ${row.description} · paid by ${row.paid_by}`}
-                    </AppText>
-                    <AppText variant="small">{`${row.cost} ${row.currency}`}</AppText>
-                  </View>
-                ))}
-                {preview.row_count >
-                Math.min(3, (preview.sample_rows ?? []).length) ? (
-                  <AppText tone="muted" variant="caption">
-                    {`+ ${preview.row_count - Math.min(3, (preview.sample_rows ?? []).length)} more`}
+          <View style={{ gap: 14 }}>
+            <AppText tone="muted" variant="small">
+              People
+            </AppText>
+            {drafts.map((draft) => (
+              <View key={draft.column} style={{ gap: 6 }}>
+                <View
+                  style={{ alignItems: "center", flexDirection: "row", gap: 8 }}
+                >
+                  <AppText style={{ flex: 1 }} variant="small">
+                    {`${draft.column} \u2192 ${memberLabel(draft)}`}
                   </AppText>
-                ) : null}
-              </View>
-
-              <View style={{ gap: 14, padding: 12 }}>
-                <AppText tone="muted" variant="small">
-                  People
-                </AppText>
-                {drafts.map((draft) => (
-                  <View key={draft.column} style={{ gap: 6 }}>
+                  {draft.mode === "placeholder" ? (
                     <View
                       style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 8,
+                        backgroundColor: colors.accentSoft,
+                        borderRadius: radii.card,
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
                       }}
                     >
-                      <AppText style={{ flex: 1 }} variant="small">
-                        {`${draft.column} → ${memberLabel(draft)}`}
+                      <AppText tone="accent" variant="caption">
+                        New
                       </AppText>
-                      {draft.mode === "placeholder" ? (
-                        <View
-                          style={{
-                            backgroundColor: colors.accentSoft,
-                            borderRadius: radii.card,
-                            paddingHorizontal: 8,
-                            paddingVertical: 2,
-                          }}
-                        >
-                          <AppText tone="accent" variant="caption">
-                            New
-                          </AppText>
-                        </View>
-                      ) : null}
                     </View>
-                    <AppText tone="muted" variant="small">
-                      {`Who is "${draft.column}"?`}
-                    </AppText>
-                    <Pressable
-                      accessibilityLabel={`Who is ${draft.column}`}
-                      accessibilityRole="button"
-                      onPress={() => setMappingColumn(draft.column)}
-                      style={({ pressed }) => ({
-                        alignItems: "center",
-                        backgroundColor: colors.cardAlt,
-                        borderColor: colors.border,
-                        borderRadius: radii.control,
-                        borderWidth: 1,
-                        flexDirection: "row",
-                        gap: 8,
-                        minHeight: 48,
-                        opacity: pressed ? 0.65 : 1,
-                        paddingHorizontal: 12,
-                      })}
-                    >
-                      <AppText style={{ flex: 1 }} variant="body">
-                        {memberLabel(draft)}
-                      </AppText>
-                      <Ionicons
-                        color={colors.muted}
-                        name="chevron-expand"
-                        size={18}
-                      />
-                    </Pressable>
-                    {draft.mode === "placeholder" ? (
-                      <TextField
-                        autoCapitalize="words"
-                        label="Placeholder name"
-                        onChangeText={(value) =>
-                          updateDraft(draft.column, { placeholderName: value })
-                        }
-                        placeholder="Grandma"
-                        value={draft.placeholderName}
-                      />
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-
-              <View
-                style={{
-                  borderTopColor: colors.border,
-                  borderTopWidth: 1,
-                  gap: 10,
-                  padding: 12,
-                }}
-              >
-                <AppText tone={issue ? "owe" : "muted"} variant="caption">
-                  {issue ??
-                    "Rows become expenses; payment rows become recorded payments."}
-                </AppText>
-                {error ? (
+                  ) : null}
+                </View>
+                <Pressable
+                  accessibilityLabel={`Who is ${draft.column}`}
+                  accessibilityRole="button"
+                  onPress={() =>
+                    onSelectMapping(
+                      mappingColumn === draft.column ? null : draft.column
+                    )
+                  }
+                  style={({ pressed }) => ({
+                    alignItems: "center",
+                    backgroundColor: colors.cardAlt,
+                    borderColor: colors.border,
+                    borderRadius: radii.control,
+                    borderWidth: 1,
+                    flexDirection: "row",
+                    gap: 8,
+                    minHeight: 48,
+                    opacity: pressed ? 0.65 : 1,
+                    paddingHorizontal: 12,
+                  })}
+                >
+                  <AppText style={{ flex: 1 }} variant="body">
+                    {memberLabel(draft)}
+                  </AppText>
+                  <Ionicons
+                    color={colors.muted}
+                    name="chevron-expand"
+                    size={18}
+                  />
+                </Pressable>
+                {mappingColumn === draft.column ? (
                   <View
                     style={{
-                      backgroundColor: colors.oweSoft,
-                      borderRadius: radii.card,
-                      gap: 4,
-                      padding: 14,
+                      backgroundColor: colors.cardAlt,
+                      borderColor: colors.border,
+                      borderRadius: radii.control,
+                      borderWidth: 1,
+                      overflow: "hidden",
                     }}
                   >
-                    <AppText
-                      style={{ fontWeight: "700" }}
-                      tone="owe"
-                      variant="small"
-                    >
-                      {splitImportError(error).title}
-                    </AppText>
-                    {splitImportError(error).body ? (
-                      <AppText tone="owe" variant="small">
-                        {splitImportError(error).body}
-                      </AppText>
-                    ) : null}
+                    {options.map((option) => {
+                      const selected =
+                        draft.mode === "placeholder"
+                          ? option.value === CREATE_PLACEHOLDER
+                          : option.value === draft.personId
+
+                      return (
+                        <Pressable
+                          accessibilityLabel={option.label}
+                          accessibilityRole="button"
+                          key={option.value}
+                          onPress={() => {
+                            if (option.value === CREATE_PLACEHOLDER) {
+                              onUpdateDraft(draft.column, {
+                                mode: "placeholder",
+                              })
+                            } else {
+                              onUpdateDraft(draft.column, {
+                                mode: "person",
+                                personId: option.value,
+                              })
+                            }
+                            onSelectMapping(null)
+                          }}
+                          style={({ pressed }) => ({
+                            alignItems: "center",
+                            backgroundColor: pressed
+                              ? colors.card
+                              : "transparent",
+                            flexDirection: "row",
+                            gap: 8,
+                            minHeight: 48,
+                            paddingHorizontal: 12,
+                          })}
+                        >
+                          <AppText style={{ flex: 1 }} variant="body">
+                            {option.label}
+                          </AppText>
+                          {selected ? (
+                            <Ionicons
+                              color={colors.accent}
+                              name="checkmark"
+                              size={18}
+                            />
+                          ) : null}
+                        </Pressable>
+                      )
+                    })}
                   </View>
                 ) : null}
-                <Button
-                  disabled={busy !== null || Boolean(issue)}
-                  label={
-                    busy === "import"
-                      ? "Importing…"
-                      : importButtonLabel(
-                          preview.row_count,
-                          preview.payment_count
-                        )
-                  }
-                  onPress={() => void runImport()}
-                />
+                {draft.mode === "placeholder" ? (
+                  <TextField
+                    autoCapitalize="words"
+                    label="Placeholder name"
+                    onChangeText={(value) =>
+                      onUpdateDraft(draft.column, { placeholderName: value })
+                    }
+                    placeholder="Grandma"
+                    value={draft.placeholderName}
+                  />
+                ) : null}
               </View>
-            </View>
-          ) : null}
-        </SettingsBlock>
-      </SettingsGroup>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
 
-      <ChoiceSheet
-        onClose={() => setMappingColumn(null)}
-        onSelect={(value) => {
-          if (!mappingColumn) {
-            return
-          }
-          if (value === CREATE_PLACEHOLDER) {
-            updateDraft(mappingColumn, { mode: "placeholder" })
-          } else {
-            updateDraft(mappingColumn, { mode: "person", personId: value })
-          }
+      <View
+        style={{
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          gap: 10,
+          padding: 20,
+          paddingTop: 12,
         }}
-        options={options}
-        title={mappingColumn ? `Who is "${mappingColumn}"?` : "Choose a member"}
-        value={
-          mappingDraft?.mode === "placeholder"
-            ? CREATE_PLACEHOLDER
-            : (mappingDraft?.personId ?? "")
-        }
-        visible={mappingColumn !== null}
-      />
-    </>
+      >
+        {issue ? (
+          <AppText tone="owe" variant="caption">
+            {issue}
+          </AppText>
+        ) : null}
+        {error ? <ImportErrorNotice parts={error} /> : null}
+        <Button
+          disabled={busy !== null || Boolean(issue)}
+          label={
+            busy === "import"
+              ? "Importing\u2026"
+              : importButtonLabel(preview.row_count, preview.payment_count)
+          }
+          onPress={onImport}
+        />
+      </View>
+    </SafeAreaView>
   )
 }
 

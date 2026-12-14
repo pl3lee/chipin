@@ -102,7 +102,7 @@ test.describe("settings", () => {
       .getByRole("button", { name: "Import 2 expenses", exact: true })
       .click()
     await expect(page.getByRole("alert")).toContainText(
-      /line 3.*Nothing was imported\./
+      /Row 3.*Nothing was imported\./
     )
 
     const group = (await devApi.groups()).find(

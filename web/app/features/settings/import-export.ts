@@ -1,19 +1,6 @@
-export type ImportPreview = {
-  currencies: string[]
-  payment_count: number
-  people_columns: string[]
-  row_count: number
-  suggested_mapping: { column: string; person_id: string | null }[]
-  sample_rows: {
-    date: string
-    description: string
-    category: string
-    cost: string
-    currency: string
-    is_payment: boolean
-    paid_by: string
-  }[]
-}
+import type { ImportPreviewBody } from "@chipin/core/generated/model"
+
+export type ImportPreview = ImportPreviewBody
 
 export type ColumnMapping =
   | { column: string; person_id: string }
@@ -29,9 +16,9 @@ export type MappingDraft = {
 export const PLACEHOLDER_VALUE = "__create_placeholder__"
 
 export const initialMapping = (preview: ImportPreview): MappingDraft[] =>
-  (preview.suggested_mapping.length > 0
-    ? preview.suggested_mapping
-    : preview.people_columns.map((column) => ({
+  ((preview.suggested_mapping ?? []).length > 0
+    ? (preview.suggested_mapping ?? [])
+    : (preview.people_columns ?? []).map((column) => ({
         column,
         person_id: null,
       }))
@@ -76,18 +63,6 @@ export const mappingBody = (drafts: readonly MappingDraft[]): ColumnMapping[] =>
           create_placeholder_name: draft.placeholderName.trim(),
         }
   )
-
-export const previewSummary = (preview: ImportPreview) => {
-  const rows = preview.row_count + (preview.row_count === 1 ? " row" : " rows")
-  const payments =
-    preview.payment_count > 0
-      ? ` · ${preview.payment_count} ${preview.payment_count === 1 ? "payment" : "payments"}`
-      : ""
-  const currencies =
-    preview.currencies.length > 0 ? ` · ${preview.currencies.join(", ")}` : ""
-
-  return `${rows}${payments}${currencies}`
-}
 
 export const exportUrl = (groupId?: string) =>
   groupId

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import {
   importButtonLabel,
+  importErrorParts,
   importedLabel,
-  splitImportError,
+  importPayerLabel,
+  importPreviewRows,
 } from "./import-copy"
 
 describe("importButtonLabel", () => {
@@ -23,22 +25,151 @@ describe("importedLabel", () => {
   })
 })
 
-describe("splitImportError", () => {
-  it("splits the row error from the API sentence", () => {
+describe("importErrorParts", () => {
+  it("reads the headline and recovery the API sent", () => {
     expect(
-      splitImportError(
-        "line 14: amount is missing. Fix the file and choose it again. Nothing was imported."
+      importErrorParts(
+        {
+          detail: "Row 14: amount is missing.",
+          recovery: "Fix the file and choose it again. Nothing was imported.",
+        },
+        "fallback"
       )
     ).toEqual({
-      title: "line 14: amount is missing.",
-      body: "Fix the file and choose it again. Nothing was imported.",
+      headline: "Row 14: amount is missing.",
+      recovery: "Fix the file and choose it again. Nothing was imported.",
     })
   })
 
-  it("keeps a single sentence whole", () => {
-    expect(splitImportError("Choose who it is.")).toEqual({
-      title: "Choose who it is.",
-      body: "",
+  it("keeps a quoted period in the headline", () => {
+    expect(
+      importErrorParts(
+        {
+          detail:
+            'column "Dr. Smith" maps to a person who deleted their account.',
+          recovery: "",
+        },
+        "fallback"
+      ).headline
+    ).toBe('column "Dr. Smith" maps to a person who deleted their account.')
+  })
+
+  it("falls back when the body has no detail", () => {
+    expect(importErrorParts(null, "Could not read that file.")).toEqual({
+      headline: "Could not read that file.",
+      recovery: "",
     })
+  })
+})
+
+describe("importPayerLabel", () => {
+  const drafts = [
+    {
+      column: "You",
+      mode: "person" as const,
+      personId: "me",
+      placeholderName: "You",
+    },
+    {
+      column: "Sam R.",
+      mode: "person" as const,
+      personId: "sam",
+      placeholderName: "Sam R.",
+    },
+    {
+      column: "New Neighbor",
+      mode: "placeholder" as const,
+      personId: "",
+      placeholderName: "New Neighbor",
+    },
+  ]
+  const memberName = (id: string) => (id === "sam" ? "Sam Rivera" : null)
+
+  it("resolves you, a member and a placeholder from the mapping", () => {
+    expect(importPayerLabel(["You"], drafts, memberName, "me")).toBe("you")
+    expect(importPayerLabel(["Sam R."], drafts, memberName, "me")).toBe(
+      "Sam Rivera"
+    )
+    expect(importPayerLabel(["New Neighbor"], drafts, memberName, "me")).toBe(
+      "New Neighbor"
+    )
+  })
+
+  it("falls back to the CSV name without a draft or member", () => {
+    expect(importPayerLabel(["Unknown"], drafts, memberName, "me")).toBe(
+      "Unknown"
+    )
+    expect(importPayerLabel(["You"], drafts, memberName, "")).toBe("You")
+  })
+})
+
+describe("importPreviewRows", () => {
+  const now = new Date(2026, 11, 14)
+
+  it("formats the short date, payer line and amount, and counts the rest", () => {
+    const view = importPreviewRows(
+      {
+        row_count: 4,
+        sample_rows: [
+          {
+            date: "2026-12-01",
+            description: "Rent",
+            cost: "2400.00",
+            currency: "USD",
+            paid_by_columns: ["You"],
+          },
+          {
+            date: "2026-12-02",
+            description: "Dinner",
+            cost: "60.00",
+            currency: "EUR",
+            paid_by_columns: ["Sam R."],
+          },
+        ],
+      },
+      (columns) => columns.join(", "),
+      now
+    )
+    expect(view.rows).toEqual([
+      {
+        amount: "$2,400.00",
+        date: "Dec 1",
+        description: "Rent",
+        paidBy: "You",
+      },
+      {
+        amount: "€60.00",
+        date: "Dec 2",
+        description: "Dinner",
+        paidBy: "Sam R.",
+      },
+    ])
+    expect(view.more).toBe("+ 2 more")
+  })
+
+  it("falls back to the raw amount when parsing fails", () => {
+    const view = importPreviewRows(
+      {
+        row_count: 1,
+        sample_rows: [
+          {
+            date: "soon",
+            description: "X",
+            cost: "sixty",
+            currency: "USD",
+            paid_by_columns: [],
+          },
+        ],
+      },
+      () => "",
+      now
+    )
+    expect(view.rows[0]).toEqual({
+      amount: "sixty USD",
+      date: "soon",
+      description: "X",
+      paidBy: "",
+    })
+    expect(view.more).toBeNull()
   })
 })

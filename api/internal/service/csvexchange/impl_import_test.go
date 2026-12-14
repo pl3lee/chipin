@@ -46,8 +46,8 @@ func TestPreviewImport(t *testing.T) {
 			{Column: "Jordan Blake"},
 		},
 		SampleRows: []ImportPreviewRow{
-			{Date: "2026-09-02", Description: "Dinner at Lupa", Category: "Dining out", Cost: "60.00", Currency: "EUR", PaidBy: "Alex Chen"},
-			{Date: "2026-09-03", Description: "Alex paid Dev", Category: "Payment", Cost: "20.00", Currency: "EUR", IsPayment: true, PaidBy: "Alex Chen"},
+			{Date: "2026-09-02", Description: "Dinner at Lupa", Category: "Dining out", Cost: "60.00", Currency: "EUR", PaidByColumns: []string{"Alex Chen"}},
+			{Date: "2026-09-03", Description: "Alex paid Dev", Category: "Payment", Cost: "20.00", Currency: "EUR", IsPayment: true, PaidByColumns: []string{"Alex Chen"}},
 		},
 	}
 	if diff := cmp.Diff(want, preview); diff != "" {
@@ -55,7 +55,7 @@ func TestPreviewImport(t *testing.T) {
 	}
 }
 
-func TestPreviewImportNamesYouAsThePayer(t *testing.T) {
+func TestPreviewImportReturnsPayerColumns(t *testing.T) {
 	t.Parallel()
 
 	service, _, groups := newTestService(t)
@@ -69,7 +69,7 @@ func TestPreviewImportNamesYouAsThePayer(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Len(t, preview.SampleRows, 1)
-	require.Equal(t, "you", preview.SampleRows[0].PaidBy)
+	require.Equal(t, []string{"Dev User"}, preview.SampleRows[0].PaidByColumns)
 }
 
 func TestPreviewImportRejectsMalformedFile(t *testing.T) {
@@ -84,7 +84,7 @@ func TestPreviewImportRejectsMalformedFile(t *testing.T) {
 		File:    strings.NewReader("Date,Description,Cost\n"),
 	})
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "line 1")
+	require.Contains(t, err.Error(), "Row 1")
 }
 
 func TestImportReconstructsExpensesAndPayments(t *testing.T) {
@@ -305,28 +305,28 @@ func TestImportErrors(t *testing.T) {
 			file:    "Date,Description,Category,Cost,Currency,Alex Chen,Dev User\n2026-09-02,Dinner,Dining out,60.00,EURO,30.00,-30.00\n",
 			mapping: bothColumns,
 			wantErr: ErrInvalidRow,
-			wantMsg: "line 2: currency \"EURO\" is not an ISO 4217 code",
+			wantMsg: "Row 2: currency \"EURO\" is not an ISO 4217 code",
 		},
 		{
 			name:    "cost with too many decimals",
 			file:    "Date,Description,Category,Cost,Currency,Alex Chen,Dev User\n2026-09-02,Dinner,Dining out,60.001,EUR,30.00,-30.00\n",
 			mapping: bothColumns,
 			wantErr: ErrInvalidRow,
-			wantMsg: "line 2: cost \"60.001\" is not a EUR amount",
+			wantMsg: "Row 2: cost \"60.001\" is not a EUR amount",
 		},
 		{
 			name:    "net with too many decimals",
 			file:    "Date,Description,Category,Cost,Currency,Alex Chen,Dev User\n2026-09-02,Dinner,Dining out,60.00,EUR,30.00,-30.001\n",
 			mapping: bothColumns,
 			wantErr: ErrInvalidRow,
-			wantMsg: "line 2: Dev User's net \"-30.001\" is not a EUR amount",
+			wantMsg: "Row 2: Dev User's net \"-30.001\" is not a EUR amount",
 		},
 		{
 			name:    "nets do not add up",
 			file:    header + "2026-09-02,Dinner,Dining out,60.00,EUR,30.00,-20.00\n",
 			mapping: bothColumns,
 			wantErr: ErrInvalidRow,
-			wantMsg: "line 2: nets add up to 10.00, not zero",
+			wantMsg: "Row 2: nets add up to 10.00, not zero",
 		},
 		{
 			name: "invalid payment prevents all expenses and placeholders from being written",
@@ -339,21 +339,28 @@ func TestImportErrors(t *testing.T) {
 				{Column: "Jordan Blake", CreatePlaceholderName: "Jordan Blake"},
 			},
 			wantErr: ErrInvalidRow,
-			wantMsg: "line 3: a payment needs exactly one sender and one receiver, this row has 2 and 1",
+			wantMsg: "Row 3: a payment needs exactly one sender and one receiver, this row has 2 and 1",
 		},
 		{
 			name:    "payment amount does not match the cost",
 			file:    header + "2026-09-02,Someone paid,Payment,60.00,EUR,10.00,-10.00\n",
 			mapping: bothColumns,
 			wantErr: ErrInvalidRow,
-			wantMsg: "line 2: a payment of 60.00 needs nets of 60.00 and -60.00, this row has 10.00 and -10.00",
+			wantMsg: "Row 2: a payment of 60.00 needs nets of 60.00 and -60.00, this row has 10.00 and -10.00",
+		},
+		{
+			name:    "blank lines do not shift the row number",
+			file:    header + "2026-09-02,Dinner,Dining out,60.00,EUR,30.00,-30.00\n" + "\n" + "2026-09-03,Bad,Dining out,60.00,EUR,30.00,-20.00\n",
+			mapping: bothColumns,
+			wantErr: ErrInvalidRow,
+			wantMsg: "Row 4: nets add up to 10.00, not zero",
 		},
 		{
 			name:    "negative cost",
 			file:    header + "2026-09-02,Dinner,Dining out,-60.00,EUR,30.00,-30.00\n",
 			mapping: bothColumns,
 			wantErr: ErrInvalidRow,
-			wantMsg: "line 2: cost must be positive, got \"-60.00\"",
+			wantMsg: "Row 2: cost must be positive, got \"-60.00\"",
 		},
 		{
 			name:    "person who deleted their account",

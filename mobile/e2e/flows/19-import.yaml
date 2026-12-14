@@ -66,15 +66,13 @@ tags: [settings]
 - extendedWaitUntil:
     visible: "Import preview"
     timeout: 30000
-- assertVisible: "splitwise[.]csv"
+- assertVisible: "First rows"
 - runFlow:
     file: ../subflows/down.yaml
     env:
       TARGET: "Who is Sam R[.]"
 - tapOn: "Who is Sam R[.]"
-- extendedWaitUntil:
-    visible: "Who is \"Sam R[.]\"[?]"
-    timeout: 20000
+- waitForAnimationToEnd
 - tapOn: "Sam Rivera [(]placeholder[)]"
 - runFlow:
     file: ../subflows/down.yaml

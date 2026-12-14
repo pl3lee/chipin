@@ -182,6 +182,7 @@ func TestPreviewImport(t *testing.T) {
 			{Column: "Alex Rivera", PersonID: &personID},
 			{Column: "Jordan Blake"},
 		},
+		SampleRows: []csvexchangeapi.ImportPreviewRowBody{},
 	}, preview))
 }
 
@@ -303,9 +304,10 @@ func TestImportExpensesReportsRowError(t *testing.T) {
 	require.NoError(t, decodeBody(t, resp, &problem))
 	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
-		Status: http.StatusUnprocessableEntity,
-		Title:  "Unprocessable Entity",
-		Detail: "line 2: currency \"EURO\" is not an ISO 4217 code. Fix the file and choose it again. Nothing was imported.",
-		Key:    sharedapi.ErrorKeyInvalidRequest,
+		Status:   http.StatusUnprocessableEntity,
+		Title:    "Unprocessable Entity",
+		Detail:   "Row 2: currency \"EURO\" is not an ISO 4217 code.",
+		Recovery: "Fix the file and choose it again. Nothing was imported.",
+		Key:      sharedapi.ErrorKeyInvalidRequest,
 	}, problem))
 }
