@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseRow, ExpenseRowSkeleton } from "@/components/expense-row"
 import { ActionSheet } from "@/components/groups/action-sheet"
+import { GroupInviteCard } from "@/components/groups/group-invite-card"
 import {
   GroupKindIcon,
   GroupKindIconSkeleton,
@@ -31,9 +32,11 @@ import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
+import { SectionError } from "@/components/section-error"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   getGetV1ExpensesQueryKey,
   getV1Expenses,
@@ -59,7 +62,7 @@ export default function GroupDetailScreen() {
   const router = useRouter()
   const { colors } = useTheme()
   const queryClient = useQueryClient()
-  const params = useLocalSearchParams<{ id: string }>()
+  const params = useLocalSearchParams<{ id: string; invite?: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
 
   const subscribed = useScreenSubscribed()
@@ -98,9 +101,13 @@ export default function GroupDetailScreen() {
     subscribed,
   })
 
+  const toast = useToast()
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
-  const group = successData(groupQuery.data?.data)
+  const groupNotFound = Boolean(
+    groupQuery.error && isNotFoundError(groupQuery.error)
+  )
+  const group = groupNotFound ? undefined : successData(groupQuery.data?.data)
   const groupBalances = successData(balancesQuery.data?.data)
   const expenses = (expensesQuery.data?.pages ?? []).flatMap(
     (page) => page.expenses ?? []
@@ -108,17 +115,14 @@ export default function GroupDetailScreen() {
   const members = group?.members ?? []
   const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
 
+  const [inviteDismissed, setInviteDismissed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [message, setMessage] = useState<{
     text: string
     tone: "error" | "success"
   } | null>(null)
 
-  const error =
-    groupQuery.error ??
-    balancesQuery.error ??
-    expensesQuery.error ??
-    meQuery.error
+  const error = groupQuery.error ?? balancesQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
     groupQuery.refetch,
@@ -154,6 +158,7 @@ export default function GroupDetailScreen() {
       await Share.share({
         message: inviteUrl,
       })
+      setInviteDismissed(true)
     } catch (shareError) {
       setMessage({ text: describeError(shareError), tone: "error" })
     }
@@ -172,10 +177,19 @@ export default function GroupDetailScreen() {
         await unarchive.mutateAsync({ groupId: group.id })
       }
       void queryClient.invalidateQueries()
-      setMessage({
-        text: archived ? "Group archived." : "Group unarchived.",
-        tone: "success",
-      })
+      if (archived) {
+        toast.show({
+          actions: [
+            {
+              label: "Undo",
+              onPress: () => void setArchived(false),
+            },
+          ],
+          message: `Archived ${group.name}.`,
+        })
+      } else {
+        setMessage({ text: "Group unarchived.", tone: "success" })
+      }
     } catch (archiveError) {
       setMessage({ text: describeError(archiveError), tone: "error" })
     }
@@ -246,7 +260,13 @@ export default function GroupDetailScreen() {
                 </View>
               ))}
             </View>
-          ) : group && expensesQuery.isSuccess ? (
+          ) : expensesQuery.isError && !expensesQuery.data ? (
+            <SectionError
+              onRetry={() => void expensesQuery.refetch()}
+              retrying={expensesQuery.isFetching}
+              section="expenses"
+            />
+          ) : group && expensesQuery.data ? (
             <EmptyState
               body="Add the first one for this group."
               title="No expenses yet."
@@ -323,14 +343,14 @@ export default function GroupDetailScreen() {
               </View>
             ) : null}
 
-            {error && (group || !isNotFoundError(error)) ? (
+            {error && !groupNotFound ? (
               <ErrorNotice
                 message={describeError(error)}
                 onRetry={refresh.retry}
               />
             ) : null}
 
-            {!isLoading && !group ? (
+            {!isLoading && !group && (groupNotFound || !groupQuery.isError) ? (
               <EmptyState
                 actionLabel="Back to groups"
                 body="It may have been deleted, or you are not a member any more."
@@ -350,6 +370,15 @@ export default function GroupDetailScreen() {
                     onShowAll={() => router.push(`/group/${group.id}/balances`)}
                   />
                 )}
+
+                {params.invite === "1" && !inviteDismissed ? (
+                  <GroupInviteCard
+                    onShare={() => void shareInvite()}
+                    placeholderNames={members
+                      .filter((member) => member.is_placeholder)
+                      .map((member) => member.name)}
+                  />
+                ) : null}
 
                 <Button
                   label="Add expense"

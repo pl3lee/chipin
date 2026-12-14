@@ -5,6 +5,7 @@ import { Alert, View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   useDeleteV1GroupsByGroupId,
   usePostV1GroupsByGroupIdArchive,
@@ -22,6 +23,7 @@ export function GroupSettingsDanger({
   onDeleted: () => void
 }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const remove = useDeleteV1GroupsByGroupId()
   const archive = usePostV1GroupsByGroupIdArchive()
   const unarchive = usePostV1GroupsByGroupIdUnarchive()
@@ -41,6 +43,12 @@ export function GroupSettingsDanger({
         await unarchive.mutateAsync({ groupId: group.id })
       }
       void queryClient.invalidateQueries()
+      if (archived) {
+        toast.show({
+          actions: [{ label: "Undo", onPress: () => void setArchived(false) }],
+          message: `Archived ${group.name}.`,
+        })
+      }
     } catch (error) {
       setMessage({ text: describeError(error), tone: "owe" })
     }

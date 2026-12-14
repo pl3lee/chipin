@@ -6,7 +6,7 @@ import {
   usePostV1GroupsByGroupIdUnarchive,
 } from "~/generated/api/client"
 
-export function useGroupArchive(groupId: string) {
+export function useGroupArchive(groupId: string, groupName?: string) {
   const queryClient = useQueryClient()
   const archiveMutation = usePostV1GroupsByGroupIdArchive()
   const unarchiveMutation = usePostV1GroupsByGroupIdUnarchive()
@@ -19,7 +19,18 @@ export function useGroupArchive(groupId: string) {
         await unarchiveMutation.mutateAsync({ groupId })
       }
       await queryClient.invalidateQueries()
-      toast.success(archived ? "Group archived." : "Group unarchived.")
+      if (archived) {
+        toast.success(`Archived ${groupName ?? "Group"}.`, {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              void setArchived(false)
+            },
+          },
+        })
+      } else {
+        toast.success("Group unarchived.")
+      }
     } catch (error) {
       toast.error(errorMessage(error))
     }

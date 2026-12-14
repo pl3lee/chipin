@@ -8,6 +8,7 @@ import { Plus, ReceiptText, SearchX } from "lucide-react"
 import { type ReactNode, useEffect, useRef } from "react"
 import { EmptyState } from "~/components/empty-state"
 import { ExpenseRow } from "~/components/expense-row"
+import { SectionError } from "~/components/section-error"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
@@ -143,22 +144,13 @@ export function ExpenseList({
     )
   }
 
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return (
-      <div className="rounded-[10px] border border-border border-dashed bg-card/60 px-4 py-6 text-center">
-        <p className="font-medium text-sm">Couldn't load expenses</p>
-        <p className="mt-1 text-muted-foreground text-sm">
-          {query.error.message}
-        </p>
-        <Button
-          className="mt-3"
-          onClick={() => query.refetch()}
-          size="sm"
-          variant="outline"
-        >
-          Try again
-        </Button>
-      </div>
+      <SectionError
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+        section="expenses"
+      />
     )
   }
 

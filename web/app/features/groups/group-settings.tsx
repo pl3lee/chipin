@@ -550,7 +550,10 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const remove = useDeleteV1GroupsByGroupId()
-  const { isPending: isArchiving, setArchived } = useGroupArchive(group.id)
+  const { isPending: isArchiving, setArchived } = useGroupArchive(
+    group.id,
+    group.name
+  )
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const isArchived = group.archived_at !== null

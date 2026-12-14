@@ -1,0 +1,25 @@
+import { invitePeopleBody } from "@chipin/core/group-invite"
+import { Link2 } from "lucide-react"
+
+import { Button } from "~/components/ui/button"
+
+export function GroupInviteCard({
+  onShare,
+  placeholderNames,
+}: {
+  onShare: () => void
+  placeholderNames: readonly string[]
+}) {
+  return (
+    <section className="rounded-[10px] border border-border bg-card px-4 py-4">
+      <h2 className="font-heading font-semibold text-base">Invite people</h2>
+      <p className="mt-1 text-muted-foreground text-sm">
+        {invitePeopleBody(placeholderNames)}
+      </p>
+      <Button className="mt-3 w-full" onClick={onShare} variant="outline">
+        <Link2 />
+        Share invite link
+      </Button>
+    </section>
+  )
+}

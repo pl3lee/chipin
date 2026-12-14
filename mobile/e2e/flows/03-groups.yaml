@@ -86,6 +86,9 @@ tags: [groups]
 - assertVisible: "Beach house"
 - assertVisible: "Trip · 2 people"
 - assertVisible: "You.re settled up in this group[.]"
+- assertVisible: "Invite people"
+- assertVisible: "Share a link so Zoe.* can join[.]"
+- assertVisible: "Share invite link"
 - assertVisible: "No expenses yet[.]"
 
 # A new expense starts with the weights the group was created with.

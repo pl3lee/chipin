@@ -258,6 +258,10 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   group." No balance card, no "pairwise/simplified" badge on this page.
 - The page body is the expense list. A single search field sits above it, aligned right and
   compact; no category filter here.
+- The expense list on the group and friend screens: when the query has data, show the data
+  even if the latest refetch failed; show the section error with Retry only when the query
+  failed and has no data; show the empty state only after a successful response with no rows.
+  The error and the empty state never appear together.
 - **Balances & totals** (`/app/groups/:id/balances`): everyone's balance, the debts list with a
   one-line note about simplified debts, and the spending charts (my share is never an invented
   amount; when some currencies had no rate, one muted line under my share names them: "Leaves

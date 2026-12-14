@@ -7,9 +7,10 @@ import type { UpdateGroupRequestBody } from "@chipin/core/generated/model"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
-import { useRouter } from "expo-router"
+import { usePreventRemove, useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, Pressable, Switch, TextInput, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
@@ -76,7 +77,47 @@ export default function NewGroupScreen() {
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  const insets = useSafeAreaInsets()
   const selectedCurrency = currency ?? me?.default_currency ?? DEFAULT_CURRENCY
+  const dirty =
+    name.trim().length > 0 ||
+    kind !== DEFAULT_GROUP_KIND ||
+    currency !== null ||
+    !simplifyDebts ||
+    splitMode !== "equal" ||
+    drafts.length > 0 ||
+    JSON.stringify(weights) !== JSON.stringify({ me: "1" })
+
+  const askDiscard = (onDiscard: () => void) => {
+    Alert.alert("Discard this group?", undefined, [
+      { style: "cancel", text: "Keep editing" },
+      { onPress: onDiscard, style: "destructive", text: "Discard" },
+    ])
+  }
+
+  const disablePrevention = usePreventRemove(
+    dirty || submitting,
+    ({ repeat }) => {
+      if (submitting) {
+        return
+      }
+      askDiscard(repeat)
+    }
+  )
+
+  const attemptClose = () => {
+    if (submitting) {
+      return
+    }
+    if (dirty) {
+      askDiscard(() => {
+        disablePrevention()
+        router.back()
+      })
+      return
+    }
+    router.back()
+  }
   const allDrafts: DraftMember[] = [{ key: "me", type: "me" }, ...drafts]
   const weightOf = (key: string) => parseWeight(weights[key] ?? "1")
   const previews = new Map(
@@ -199,7 +240,8 @@ export default function NewGroupScreen() {
       }
 
       void queryClient.invalidateQueries()
-      router.replace(`/group/${created.id}`)
+      disablePrevention()
+      router.replace(`/group/${created.id}?invite=1`)
       void askPushPermission()
     } catch (error) {
       setFormError(describeError(error))
@@ -209,13 +251,34 @@ export default function NewGroupScreen() {
   }
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        <View
+          style={{
+            backgroundColor: colors.page,
+            borderTopColor: colors.border,
+            borderTopWidth: 1,
+            paddingBottom: insets.bottom + 12,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+          }}
+        >
+          <View style={{ alignSelf: "center", maxWidth: 640, width: "100%" }}>
+            <Button
+              disabled={submitting || invalidWeights}
+              label={submitting ? "Creating…" : "Create group"}
+              onPress={() => void submit()}
+            />
+          </View>
+        </View>
+      }
+    >
       <ScreenHeader
         right={
           <HeaderAction
             accessibilityLabel="Cancel"
             label="Cancel"
-            onPress={() => router.back()}
+            onPress={attemptClose}
           />
         }
         title="New group"
@@ -443,12 +506,6 @@ export default function NewGroupScreen() {
           {formError}
         </AppText>
       ) : null}
-
-      <Button
-        disabled={submitting || invalidWeights}
-        label={submitting ? "Creating…" : "Create group"}
-        onPress={() => void submit()}
-      />
     </Screen>
   )
 }

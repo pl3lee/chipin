@@ -1,5 +1,6 @@
 import { Search, X } from "lucide-react"
 import { useMemo, useState } from "react"
+import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 
 import { ExpenseList, type ListExpensesParams } from "~/components/expense-list"
@@ -14,6 +15,7 @@ import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
 import { toDebtLines } from "./group-balance"
 import { GroupHeader } from "./group-header"
+import { GroupInviteCard } from "./group-invite-card"
 import { copyToClipboard } from "./group-links"
 import {
   GroupPageSkeleton,
@@ -25,10 +27,16 @@ import { useGroupArchive } from "./use-group-archive"
 import { useGroupInviteUrl } from "./use-invite-url"
 
 export function GroupDetail() {
-  const { balances, group, groupId, isLoading, me } = useGroupPage()
+  const { balances, group, groupId, groupNotFound, isLoading, me } =
+    useGroupPage()
+  const [searchParams] = useSearchParams()
+  const [inviteDismissed, setInviteDismissed] = useState(false)
   const expenseEditor = useExpenseEditor()
   const settleUp = useSettleUp()
-  const { isPending: isArchiving, setArchived } = useGroupArchive(groupId)
+  const { isPending: isArchiving, setArchived } = useGroupArchive(
+    groupId,
+    group?.name
+  )
   const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 250)
@@ -49,6 +57,7 @@ export function GroupDetail() {
 
     try {
       await copyToClipboard(inviteUrl)
+      setInviteDismissed(true)
       toast.success("Invite link copied.")
     } catch {
       toast.error("Could not copy the link. Open Settings to copy it.")
@@ -59,7 +68,7 @@ export function GroupDetail() {
     return <GroupPageSkeleton />
   }
 
-  if (!group) {
+  if (groupNotFound || !group) {
     return <GroupPageUnavailable />
   }
 
@@ -80,6 +89,19 @@ export function GroupDetail() {
           void setArchived(false)
         }}
       />
+
+      {searchParams.get("invite") === "1" && !inviteDismissed ? (
+        <div className="mt-5">
+          <GroupInviteCard
+            onShare={() => {
+              void copyInvite()
+            }}
+            placeholderNames={(group.members ?? [])
+              .filter((member) => member.is_placeholder)
+              .map((member) => member.name)}
+          />
+        </div>
+      ) : null}
 
       <GroupPosition
         debts={toDebtLines(balances?.debts)}

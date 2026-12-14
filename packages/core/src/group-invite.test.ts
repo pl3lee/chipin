@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest"
 
 import {
   absoluteInviteUrl,
+  formatInviteNameList,
   inviteChoice,
   inviteClaimBody,
   inviteClaimInfoBody,
   inviteJoinedMessage,
   inviteJoinLabel,
   inviteNewPersonDescription,
+  invitePeopleBody,
   NEW_INVITE_MEMBER,
 } from "./group-invite"
 
@@ -102,6 +104,34 @@ describe("absoluteInviteUrl", () => {
     expect(absoluteInviteUrl("/join/token", null)).toBe("/join/token")
     expect(absoluteInviteUrl("/join/token", "")).toBe("/join/token")
     expect(absoluteInviteUrl("", "https://chipin.example")).toBe("")
+  })
+})
+
+describe("formatInviteNameList", () => {
+  it("joins one, two and three names", () => {
+    expect(formatInviteNameList([])).toBe("")
+    expect(formatInviteNameList(["Noor"])).toBe("Noor")
+    expect(formatInviteNameList(["Noor", "Sam"])).toBe("Noor and Sam")
+    expect(formatInviteNameList(["A", "B", "C"])).toBe("A, B and C")
+  })
+
+  it("summarises more than three names with the first two", () => {
+    expect(formatInviteNameList(["A", "B", "C", "D"])).toBe("A, B and 2 others")
+    expect(formatInviteNameList(["A", "B", "C", "D", "E"])).toBe(
+      "A, B and 3 others"
+    )
+  })
+})
+
+describe("invitePeopleBody", () => {
+  it("names the placeholders who can join", () => {
+    expect(invitePeopleBody(["Noor", "Sam"])).toBe(
+      "Share a link so Noor and Sam can join."
+    )
+  })
+
+  it("falls back to people when there are no placeholders", () => {
+    expect(invitePeopleBody([])).toBe("Share a link so people can join.")
   })
 })
 

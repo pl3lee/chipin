@@ -26,6 +26,7 @@ import { Money } from "@/components/money"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
 import { Sheet } from "@/components/people/sheet"
 import { Screen } from "@/components/screen"
+import { SectionError } from "@/components/section-error"
 import { SectionLabel } from "@/components/section-label"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -74,7 +75,7 @@ export default function FriendScreen() {
   const meId = me?.id ?? ""
   const body = successData(balanceQuery.data?.data)
   const expenses = successData(expensesQuery.data?.data)?.expenses ?? []
-  const error = balanceQuery.error ?? expensesQuery.error
+  const error = balanceQuery.error
 
   const closeMore = () => setMoreOpen(false)
 
@@ -308,7 +309,18 @@ export default function FriendScreen() {
               </View>
             ))
           : null}
-        {!expensesQuery.isLoading && expenses.length === 0 ? (
+        {!expensesQuery.isLoading &&
+        expensesQuery.isError &&
+        !expensesQuery.data ? (
+          <SectionError
+            onRetry={() => void expensesQuery.refetch()}
+            retrying={expensesQuery.isFetching}
+            section="expenses"
+          />
+        ) : null}
+        {!expensesQuery.isLoading &&
+        expenses.length === 0 &&
+        !(expensesQuery.isError && !expensesQuery.data) ? (
           <EmptyState
             body={
               firstName ? `Add one and it shows up for both of you.` : undefined

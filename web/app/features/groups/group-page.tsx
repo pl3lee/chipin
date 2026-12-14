@@ -22,9 +22,15 @@ export type GroupPageData = {
   balances: GroupBalancesResponseBody | null
   group: GroupBody | null
   groupId: string
+  groupNotFound: boolean
   isLoading: boolean
   me: ShellMe
 }
+
+const isNotFound = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  (error as { status?: unknown }).status === 404
 
 export const useGroupPage = (): GroupPageData => {
   const { groupId, shell } = useOutletContext<GroupPageContext>()
@@ -36,6 +42,7 @@ export const useGroupPage = (): GroupPageData => {
       balancesQuery.data?.status === 200 ? balancesQuery.data.data : null,
     group: groupQuery.data?.status === 200 ? groupQuery.data.data : null,
     groupId,
+    groupNotFound: isNotFound(groupQuery.error),
     isLoading: groupQuery.isLoading || balancesQuery.isLoading,
     me: shell.me,
   }
@@ -77,7 +84,7 @@ export function GroupPageUnavailable() {
           </Button>
         }
         description="It may have been deleted, or you are not a member any more."
-        title="This group is not available"
+        title="This group is not available."
       />
     </div>
   )

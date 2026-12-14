@@ -1,10 +1,20 @@
 import type { CreateGroupRequestBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription } from "~/components/ui/alert"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -77,6 +87,8 @@ export function CreateGroupDialog({
   const [nameError, setNameError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [resetKey, setResetKey] = useState(0)
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const allowClose = useRef(false)
 
   const createGroup = usePostV1Groups()
 
@@ -91,8 +103,20 @@ export function CreateGroupDialog({
     setResetKey((value) => value + 1)
   }
 
+  const dirty =
+    name.trim().length > 0 ||
+    kind !== DEFAULT_GROUP_KIND ||
+    selectedCurrency !== currency ||
+    members.length > 0 ||
+    newPeople.length > 0
+
   const handleOpenChange = (next: boolean) => {
     if (!next) {
+      if (dirty && !allowClose.current) {
+        setDiscardOpen(true)
+        return
+      }
+      allowClose.current = false
       reset()
     }
     onOpenChange?.(next)
@@ -140,8 +164,9 @@ export function CreateGroupDialog({
 
       await queryClient.invalidateQueries()
       toast.success(`${response.data.name} created.`)
+      allowClose.current = true
       handleOpenChange(false)
-      navigate(`/app/groups/${response.data.id}`)
+      navigate(`/app/groups/${response.data.id}?invite=1`)
     } catch (submitError) {
       setFormError(errorMessage(submitError))
     }
@@ -363,7 +388,7 @@ export function CreateGroupDialog({
           ) : null}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="sticky bottom-0 bg-card">
           <Button
             onClick={() => handleOpenChange(false)}
             type="button"
@@ -382,6 +407,29 @@ export function CreateGroupDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      <AlertDialog onOpenChange={setDiscardOpen} open={discardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard this group?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The group you started will not be created.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={() => {
+                allowClose.current = true
+                setDiscardOpen(false)
+                handleOpenChange(false)
+              }}
+            >
+              Discard
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   )
 }
