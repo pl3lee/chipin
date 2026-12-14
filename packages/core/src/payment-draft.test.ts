@@ -609,6 +609,7 @@ describe("paymentForm", () => {
     meId: "me",
     people: [me, avery, sam],
     personId: null,
+    recorded: null as { fromId: string; toId: string } | null,
     selected: null,
     suggestions: [maple],
     thirdParty: false,
@@ -752,6 +753,49 @@ describe("paymentForm", () => {
     ).toBe(false)
   })
 
+  it("keeps a third-party edit third-party while its people change", () => {
+    const recorded = { fromId: "avery", toId: "sam" }
+    const thirdParty = (next: typeof draft) =>
+      paymentForm({ ...base, draft: next, editing: true, recorded })
+
+    expect(
+      thirdParty({ ...draft, fromId: "avery", toId: "sam" }).thirdPartyMode
+    ).toBe(true)
+    expect(
+      thirdParty({ ...draft, fromId: "", toId: "sam" }).thirdPartyMode
+    ).toBe(true)
+    expect(
+      thirdParty({ ...draft, fromId: "avery", toId: "" }).thirdPartyMode
+    ).toBe(true)
+    expect(thirdParty({ ...draft, fromId: "", toId: "" }).thirdPartyMode).toBe(
+      true
+    )
+  })
+
+  it("keeps the two pickers of a third-party edit, even when I am chosen", () => {
+    const view = paymentForm({
+      ...base,
+      draft: { ...draft, fromId: "me", toId: "sam" },
+      editing: true,
+      recorded: { fromId: "avery", toId: "sam" },
+    })
+
+    expect(view.thirdPartyMode).toBe(true)
+    expect(view.personPickerVisible).toBe(false)
+  })
+
+  it("keeps a personal edit personal", () => {
+    const view = paymentForm({
+      ...base,
+      draft: { ...draft, fromId: "avery", toId: "me" },
+      editing: true,
+      recorded: { fromId: "avery", toId: "me" },
+    })
+
+    expect(view.thirdPartyMode).toBe(false)
+    expect(view.personPickerVisible).toBe(true)
+  })
+
   it("names the other person even when they are not in the list", () => {
     const stranger = person("zoe", "Zoe")
     const view = paymentForm({
@@ -847,6 +891,79 @@ describe("pickedPerson", () => {
     })
 
     expect(saved(flipped)).toEqual({ from: "me", to: "sam" })
+  })
+
+  it("keeps the signed-in side when the other person is cleared and picked again", () => {
+    const incomingCleared = pickedPerson({
+      ...base,
+      draft: { ...draft, fromId: "avery", toId: "me" },
+      editing: true,
+      personId: "",
+    })
+    expect(incomingCleared).toEqual({ fromId: "", toId: "me" })
+    expect(
+      saved(
+        pickedPerson({
+          ...base,
+          draft: { ...draft, ...incomingCleared },
+          editing: true,
+          personId: "sam",
+        })
+      )
+    ).toEqual({ from: "sam", to: "me" })
+
+    const outgoingCleared = pickedPerson({
+      ...base,
+      draft: { ...draft, fromId: "me", toId: "avery" },
+      editing: true,
+      personId: "",
+    })
+    expect(outgoingCleared).toEqual({ fromId: "me", toId: "" })
+    expect(
+      saved(
+        pickedPerson({
+          ...base,
+          draft: { ...draft, ...outgoingCleared },
+          editing: true,
+          personId: "sam",
+        })
+      )
+    ).toEqual({ from: "me", to: "sam" })
+  })
+
+  it("keeps the flipped side when the other person is cleared and picked again", () => {
+    const flipped = swappedSides({ ...draft, fromId: "avery", toId: "me" })
+    const cleared = pickedPerson({
+      ...base,
+      directionPicked: true,
+      draft: { ...draft, ...flipped },
+      editing: true,
+      personId: "",
+    })
+    expect(cleared).toEqual({ fromId: "me", toId: "" })
+    expect(
+      saved(
+        pickedPerson({
+          ...base,
+          directionPicked: true,
+          draft: { ...draft, ...cleared },
+          editing: true,
+          personId: "sam",
+        })
+      )
+    ).toEqual({ from: "me", to: "sam" })
+  })
+
+  it("keeps the settling default for a new payment, cleared or not", () => {
+    expect(
+      saved(
+        pickedPerson({
+          ...base,
+          draft: { ...draft, fromId: "me", toId: "" },
+          personId: "avery",
+        })
+      )
+    ).toEqual({ from: "avery", to: "me" })
   })
 
   it("keeps a flip the user made while picking someone else", () => {
@@ -1074,6 +1191,7 @@ describe("thirdPartyToggle", () => {
         meId: "me",
         people: [me, avery],
         personId: "avery",
+        recorded: null,
         selected: null,
         suggestions: [],
         thirdParty: step.thirdParty,

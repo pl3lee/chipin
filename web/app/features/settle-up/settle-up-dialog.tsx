@@ -13,6 +13,7 @@ import {
   type PaymentDraft,
   type PersonalDraft,
   paymentForm,
+  paymentParties,
   paymentPeople,
   pickedPerson,
   recordedForPayment,
@@ -82,6 +83,19 @@ type PickerRowProps = {
   meId: string
   onChange: (personId: string) => void
   value: string
+}
+
+function SetupError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-muted-foreground text-sm">
+        ChipIn couldn't load your balances. Try again.
+      </p>
+      <Button onClick={onRetry} size="sm" type="button" variant="outline">
+        Try again
+      </Button>
+    </div>
+  )
 }
 
 function PaymentWarning({ children }: { children: ReactNode }) {
@@ -226,6 +240,7 @@ export function SettleUpDialog({
     meId,
     people: manualPeople,
     personId: options.personId ?? null,
+    recorded: editing ? paymentParties(editing) : null,
     selected,
     suggestions,
     thirdParty,
@@ -245,6 +260,9 @@ export function SettleUpDialog({
     thirdPartyMode,
     warnings,
   } = form
+  // An edit cannot tell a personal payment from someone else's until my
+  // identity lands, so it waits rather than showing the wrong switch.
+  const identityBlocked = editing !== null && meId === ""
   const setupReady =
     meId !== "" &&
     suggestionsQuery.isSuccess &&
@@ -471,21 +489,7 @@ export function SettleUpDialog({
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {!editing ? (
               <div className="space-y-2">
-                {setupError ? (
-                  <div className="space-y-2">
-                    <p className="text-muted-foreground text-sm">
-                      ChipIn couldn't load your balances. Try again.
-                    </p>
-                    <Button
-                      onClick={retrySetup}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      Try again
-                    </Button>
-                  </div>
-                ) : null}
+                {setupError ? <SetupError onRetry={retrySetup} /> : null}
                 {rowsReady ? (
                   visibleSuggestions.length === 0 ? (
                     <p className="text-muted-foreground text-sm">
@@ -558,7 +562,20 @@ export function SettleUpDialog({
               </div>
             ) : null}
 
-            {formVisible ? (
+            {formVisible && identityBlocked ? (
+              meQuery.isError ? (
+                <div className="border-border border-t pt-4">
+                  <SetupError onRetry={retrySetup} />
+                </div>
+              ) : (
+                <div className="space-y-2 border-border border-t pt-4">
+                  <Skeleton className="h-11 w-full rounded-md" />
+                  <Skeleton className="h-11 w-full rounded-md" />
+                </div>
+              )
+            ) : null}
+
+            {formVisible && !identityBlocked ? (
               <div className="space-y-3 border-border border-t pt-4">
                 {thirdPartyMode ? (
                   <div className="grid grid-cols-2 items-end gap-2">
@@ -816,7 +833,7 @@ export function SettleUpDialog({
                   aria-describedby={
                     check.ok ? undefined : "settle-up-validation"
                   }
-                  disabled={saving || !canSubmit}
+                  disabled={saving || !canSubmit || identityBlocked}
                   onClick={save}
                   type="button"
                 >

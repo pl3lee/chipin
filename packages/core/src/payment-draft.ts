@@ -411,6 +411,8 @@ export const blankDraft = (input: BlankDraftInput): DraftCommit =>
     input.groupId
   )
 
+// Which side is mine, when one is. The other side may still be empty: clearing
+// the person must not forget the direction the payment was recorded in.
 const personalPair = (
   draft: PaymentDraft,
   meId: string
@@ -418,10 +420,10 @@ const personalPair = (
   if (meId === "") {
     return null
   }
-  if (draft.fromId === meId && draft.toId !== "" && draft.toId !== meId) {
+  if (draft.fromId === meId && draft.toId !== meId) {
     return { fromId: meId, toId: draft.toId }
   }
-  if (draft.toId === meId && draft.fromId !== "" && draft.fromId !== meId) {
+  if (draft.toId === meId && draft.fromId !== meId) {
     return { fromId: draft.fromId, toId: meId }
   }
   return null
@@ -533,6 +535,18 @@ export type EditedPayment = {
   total_minor: number
 }
 
+export type PaymentParties = { fromId: string; toId: string }
+
+// The parties a recorded payment was saved with, which is what decides whether
+// its edit is a third-party one. They stay put while the draft changes.
+export const paymentParties = (payment: {
+  payers?: readonly { person: Person }[] | null
+  shares?: readonly { person: Person }[] | null
+}): PaymentParties => ({
+  fromId: payment.payers?.[0]?.person.id ?? "",
+  toId: payment.shares?.[0]?.person.id ?? "",
+})
+
 export const editDraft = (
   payment: EditedPayment,
   fallbackGroupId: string | null
@@ -542,9 +556,8 @@ export const editDraft = (
       amount: fromMinor(payment.total_minor, payment.currency),
       currency: payment.currency,
       date: payment.date,
-      fromId: payment.payers?.[0]?.person.id ?? "",
+      ...paymentParties(payment),
       notes: payment.notes,
-      toId: payment.shares?.[0]?.person.id ?? "",
     },
     payment.group_id ?? fallbackGroupId
   )
@@ -648,6 +661,10 @@ export type PaymentFormInput = {
   meId: string
   people: readonly Person[]
   personId: string | null
+  /** The parties the payment was recorded with; null for a new payment. The
+   * edit's mode comes from them, so changing an endpoint cannot swap a
+   * third-party edit for a personal one halfway. */
+  recorded: PaymentParties | null
   selected: SuggestionBody | null
   suggestions: readonly SuggestionBody[]
   thirdParty: boolean
@@ -672,13 +689,8 @@ export type PaymentForm = {
 export const paymentForm = (input: PaymentFormInput): PaymentForm => {
   const { draft, meId } = input
   const amount = evaluateAmountExpression(draft.amount, draft.currency)
-  const foreign =
-    draft.fromId !== "" &&
-    draft.toId !== "" &&
-    draft.fromId !== meId &&
-    draft.toId !== meId
   const meInvolved =
-    !foreign && meId !== "" && (draft.fromId === meId || draft.toId === meId)
+    meId !== "" && (draft.fromId === meId || draft.toId === meId)
   const iPaid = meInvolved ? draft.fromId === meId : true
   const otherId = meInvolved ? (iPaid ? draft.toId : draft.fromId) : ""
   const otherPerson =
@@ -707,7 +719,14 @@ export const paymentForm = (input: PaymentFormInput): PaymentForm => {
   const settles =
     balance !== null &&
     (iPaid ? balance.from.id === meId : balance.to.id === meId)
-  const thirdPartyMode = input.thirdParty || (input.editing && foreign)
+  // The mode of an edit is the one it was saved in: clearing a picker or
+  // choosing myself must not hand it to the personal switch halfway.
+  const recordedThirdParty =
+    input.recorded !== null &&
+    meId !== "" &&
+    input.recorded.fromId !== meId &&
+    input.recorded.toId !== meId
+  const thirdPartyMode = input.thirdParty || recordedThirdParty
 
   return {
     balance,
@@ -725,7 +744,6 @@ export const paymentForm = (input: PaymentFormInput): PaymentForm => {
     // screen that was opened for a person.
     personPickerVisible:
       !thirdPartyMode &&
-      !foreign &&
       (input.editing || input.manual) &&
       input.selected === null &&
       (input.editing ||

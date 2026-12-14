@@ -13,6 +13,7 @@ import {
   type PaymentDraft,
   type PersonalDraft,
   paymentForm,
+  paymentParties,
   paymentPeople,
   pickedPerson,
   recordedForPayment,
@@ -404,6 +405,7 @@ function SettleUpForm({
     meId,
     people,
     personId,
+    recorded: payment ? paymentParties(payment) : null,
     selected,
     suggestions,
     thirdParty,
@@ -429,6 +431,9 @@ function SettleUpForm({
     (groupId === null || groupsQuery.isSuccess)
   // Rows need my identity first: without it every row would read "owes you".
   const rowsReady = meId !== "" && suggestionsQuery.isSuccess
+  // An edit cannot tell a personal payment from someone else's until my
+  // identity lands, so it waits rather than showing the wrong switch.
+  const identityBlocked = payment !== null && meId === ""
 
   const setOtherId = (personId: string) => {
     setDraft(
@@ -789,7 +794,11 @@ function SettleUpForm({
             </View>
           ) : null}
 
-          {formVisible ? (
+          {formVisible && identityBlocked && !meQuery.error ? (
+            <SettleUpFormSkeleton />
+          ) : null}
+
+          {formVisible && !identityBlocked ? (
             <View
               onLayout={(event) => {
                 remember("form")(event)
@@ -1139,7 +1148,7 @@ function SettleUpForm({
                 accessibilityHint={
                   !check.ok && Platform.OS === "ios" ? check.message : undefined
                 }
-                disabled={!canSubmit || saving}
+                disabled={!canSubmit || saving || identityBlocked}
                 label={
                   payment
                     ? "Save payment"
