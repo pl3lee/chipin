@@ -85,12 +85,16 @@ type PickerRowProps = {
   value: string
 }
 
-function SetupError({ onRetry }: { onRetry: () => void }) {
+function SetupError({
+  message,
+  onRetry,
+}: {
+  message: string
+  onRetry: () => void
+}) {
   return (
     <div className="space-y-2">
-      <p className="text-muted-foreground text-sm">
-        ChipIn couldn't load your balances. Try again.
-      </p>
+      <p className="text-muted-foreground text-sm">{message}</p>
       <Button onClick={onRetry} size="sm" type="button" variant="outline">
         Try again
       </Button>
@@ -215,9 +219,10 @@ export function SettleUpDialog({
       paymentPeople({
         me: me ?? null,
         payment: editing,
-        people: contextGroup ? (contextGroup.members ?? []) : friends,
+        people:
+          paymentGroupId === null ? friends : (contextGroup?.members ?? []),
       }),
-    [contextGroup, editing, friends, me]
+    [contextGroup, editing, friends, me, paymentGroupId]
   )
 
   const { amount, currency, date, fromId, notes, toId } = draft
@@ -273,6 +278,25 @@ export function SettleUpDialog({
       friendsQuery.isError ||
       groupsQuery.isError ||
       suggestionsQuery.isError)
+  const participantsName =
+    paymentGroupId === null ? "your friends" : "this group's members"
+  const participantsError =
+    paymentGroupId === null ? friendsQuery.error : groupsQuery.error
+  const editParticipantsError =
+    editing !== null && meId !== "" && participantsError !== null
+      ? `ChipIn couldn't load ${participantsName}. Try again.`
+      : null
+  const retryParticipants = () => {
+    if (paymentGroupId === null) {
+      if (friendsQuery.isError) {
+        void friendsQuery.refetch()
+      }
+      return
+    }
+    if (groupsQuery.isError) {
+      void groupsQuery.refetch()
+    }
+  }
   // Rows need my identity first: without it every row would read "owes you".
   const rowsReady = meId !== "" && suggestionsQuery.isSuccess
   const retrySetup = () => {
@@ -489,7 +513,12 @@ export function SettleUpDialog({
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {!editing ? (
               <div className="space-y-2">
-                {setupError ? <SetupError onRetry={retrySetup} /> : null}
+                {setupError ? (
+                  <SetupError
+                    message="ChipIn couldn't load your balances. Try again."
+                    onRetry={retrySetup}
+                  />
+                ) : null}
                 {rowsReady ? (
                   visibleSuggestions.length === 0 ? (
                     <p className="text-muted-foreground text-sm">
@@ -565,7 +594,10 @@ export function SettleUpDialog({
             {formVisible && identityBlocked ? (
               meQuery.isError ? (
                 <div className="border-border border-t pt-4">
-                  <SetupError onRetry={retrySetup} />
+                  <SetupError
+                    message="ChipIn couldn't load your balances. Try again."
+                    onRetry={retrySetup}
+                  />
                 </div>
               ) : (
                 <div className="space-y-2 border-border border-t pt-4">
@@ -573,6 +605,15 @@ export function SettleUpDialog({
                   <Skeleton className="h-11 w-full rounded-md" />
                 </div>
               )
+            ) : null}
+
+            {formVisible && !identityBlocked && editParticipantsError ? (
+              <div className="border-border border-t pt-4">
+                <SetupError
+                  message={editParticipantsError}
+                  onRetry={retryParticipants}
+                />
+              </div>
             ) : null}
 
             {formVisible && !identityBlocked ? (

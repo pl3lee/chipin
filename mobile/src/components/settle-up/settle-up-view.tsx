@@ -390,9 +390,10 @@ function SettleUpForm({
       paymentPeople({
         me,
         payment,
-        people: contextGroup ? (contextGroup.members ?? []) : friends,
+        people:
+          paymentGroupId === null ? friends : (contextGroup?.members ?? []),
       }),
-    [contextGroup, friends, me, payment]
+    [contextGroup, friends, me, payment, paymentGroupId]
   )
   const amountResult = evaluateAmountExpression(amount, currency)
   const today = todayISO()
@@ -530,11 +531,29 @@ function SettleUpForm({
   const check = validatePaymentDraft(draft, paymentGroupId, meId || undefined)
   const canSubmit = formVisible && check.ok
 
+  const participantsName =
+    paymentGroupId === null ? "your friends" : "this group's members"
+  const participantsQuery = paymentGroupId === null ? friendsQuery : groupsQuery
   const loadError =
-    suggestionsQuery.error ??
-    meQuery.error ??
-    friendsQuery.error ??
-    groupsQuery.error
+    suggestionsQuery.error ?? meQuery.error ?? participantsQuery.error
+  const loadErrorMessage = !loadError
+    ? null
+    : meQuery.error
+      ? describeError(meQuery.error)
+      : participantsQuery.error
+        ? `ChipIn couldn't load ${participantsName}.`
+        : describeError(loadError)
+  const retryLoad = () => {
+    if (suggestionsQuery.error) {
+      void suggestionsQuery.refetch()
+    }
+    if (meQuery.error) {
+      void meQuery.refetch()
+    }
+    if (participantsQuery.error) {
+      void participantsQuery.refetch()
+    }
+  }
 
   const refresh = usePullToRefresh([
     suggestionsQuery.refetch,
@@ -695,11 +714,8 @@ function SettleUpForm({
             title={payment ? "Edit payment" : "Settle up"}
           />
 
-          {loadError ? (
-            <ErrorNotice
-              message={describeError(loadError)}
-              onRetry={refresh.retry}
-            />
+          {loadErrorMessage ? (
+            <ErrorNotice message={loadErrorMessage} onRetry={retryLoad} />
           ) : null}
 
           {payment === null && (suggestionsQuery.isLoading || meId === "") ? (

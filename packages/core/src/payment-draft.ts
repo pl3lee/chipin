@@ -192,11 +192,11 @@ export type PaymentWarningsInput = {
   currency: string
   date: string
   debt: SuggestionBody | null
-  groupName?: string | null
+  group: { name: string; simplified: boolean } | null
+  groupId: string | null
   iPaid: boolean
   meId: string
   otherName: string
-  simplified?: boolean
   today: string
 }
 
@@ -209,18 +209,19 @@ export type PaymentWarnings = {
 // A payment the other way round does not settle anything; it grows the balance.
 // A simplified group has no pair edge to name, so it names my side of the group.
 const reverseWarning = (input: PaymentWarningsInput): string => {
-  const where =
-    input.groupName === null || input.groupName === undefined
-      ? ""
-      : ` in ${input.groupName}`
-  if (input.simplified === true) {
-    return input.iPaid
-      ? `This payment increases what you are owed${where}.`
-      : `This payment increases what you owe${where}.`
-  }
-  return input.iPaid
+  const pair = input.iPaid
     ? `This payment increases what ${input.otherName} owes you.`
     : `This payment increases what you owe ${input.otherName}.`
+
+  if (input.groupId !== null && input.group === null) {
+    return "This payment increases the balance in this group."
+  }
+  if (input.group === null || !input.group.simplified) {
+    return pair
+  }
+  return input.iPaid
+    ? `This payment increases what you are owed in ${input.group.name}.`
+    : `This payment increases what you owe in ${input.group.name}.`
 }
 
 export const paymentWarnings = (
@@ -414,17 +415,17 @@ export const blankDraft = (input: BlankDraftInput): DraftCommit =>
 // Which side is mine, when one is. The other side may still be empty: clearing
 // the person must not forget the direction the payment was recorded in.
 const personalPair = (
-  draft: PaymentDraft,
+  parties: { fromId: string; toId: string },
   meId: string
 ): { fromId: string; toId: string } | null => {
   if (meId === "") {
     return null
   }
-  if (draft.fromId === meId && draft.toId !== meId) {
-    return { fromId: meId, toId: draft.toId }
+  if (parties.fromId === meId && parties.toId !== meId) {
+    return { fromId: meId, toId: parties.toId }
   }
-  if (draft.toId === meId && draft.fromId !== meId) {
-    return { fromId: draft.fromId, toId: meId }
+  if (parties.toId === meId && parties.fromId !== meId) {
+    return { fromId: parties.fromId, toId: meId }
   }
   return null
 }
@@ -562,10 +563,12 @@ export const editDraft = (
     payment.group_id ?? fallbackGroupId
   )
 
+// What "Someone else paid" has to give back: my two parties and whether I had
+// flipped them. Nothing else of the draft is set aside or restored.
 export type PersonalDraft = {
   directionPicked: boolean
-  draft: PaymentDraft
-  groupId: string | null
+  fromId: string
+  toId: string
 }
 
 export type ThirdPartyToggleInput = {
@@ -587,10 +590,9 @@ export type ThirdPartyStep = {
   toId: string
 }
 
-// "Someone else paid" keeps the personal draft aside and gives it back, with
-// its direction, when the user returns. Without one it falls back to the
-// person the screen was opened for, or to an empty counterparty so the picker
-// can ask for one.
+// "Someone else paid" keeps my parties and direction aside and gives them back
+// when the user returns. Without them it falls back to the person the screen
+// was opened for, or to an empty counterparty so the picker can ask for one.
 export const thirdPartyToggle = (
   input: ThirdPartyToggleInput
 ): ThirdPartyStep => {
@@ -600,8 +602,8 @@ export const thirdPartyToggle = (
       fromId: input.draft.fromId,
       personal: {
         directionPicked: input.directionPicked,
-        draft: input.draft,
-        groupId: input.groupId,
+        fromId: input.draft.fromId,
+        toId: input.draft.toId,
       },
       thirdParty: true,
       toId: input.draft.toId,
@@ -609,9 +611,7 @@ export const thirdPartyToggle = (
   }
 
   const restored =
-    input.personal === null
-      ? null
-      : personalPair(input.personal.draft, input.meId)
+    input.personal === null ? null : personalPair(input.personal, input.meId)
   if (input.personal !== null && restored !== null) {
     return {
       directionPicked: input.personal.directionPicked,
@@ -654,7 +654,6 @@ export type PaymentFormInput = {
   /** True while correcting a recorded payment: no balance line, because the
    * rows already count it, and no amount warning either. */
   editing: boolean
-  /** The payment's group when it is loaded; null leaves the wording pair-only. */
   group: { name: string; simplified: boolean } | null
   groupId: string | null
   manual: boolean
@@ -756,11 +755,11 @@ export const paymentForm = (input: PaymentFormInput): PaymentForm => {
       currency: draft.currency,
       date: draft.date,
       debt: balance,
-      groupName: input.group?.name ?? null,
+      group: input.group,
+      groupId: input.groupId,
       iPaid,
       meId,
       otherName: otherName ?? "",
-      simplified: input.group?.simplified === true,
       today: input.today,
     }),
   }
@@ -768,7 +767,6 @@ export const paymentForm = (input: PaymentFormInput): PaymentForm => {
 
 export type RecordedForPaymentInput = {
   currency: string
-  /** The group when loaded; null keeps the confirmation to the pair. */
   group: { name: string; simplified: boolean } | null
   groupId: string | null
   iPaid: boolean

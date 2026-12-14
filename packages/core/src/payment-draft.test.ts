@@ -198,6 +198,8 @@ describe("paymentWarnings", () => {
     currency: "USD",
     date: "2026-11-20",
     debt,
+    group: null,
+    groupId: null as string | null,
     iPaid: false,
     meId: "me",
     otherName: "Avery",
@@ -268,24 +270,59 @@ describe("paymentWarnings", () => {
     ).toBeNull()
   })
 
-  it("keeps a simplified group out of naming a pair edge", () => {
+  it("names only the group while its details are missing", () => {
+    const owed = suggestion({
+      amountMinor: 2000,
+      from: avery,
+      groupId: "maple",
+      to: me,
+    })
+    expect(
+      paymentWarnings({ ...base, debt: owed, groupId: "maple", iPaid: true })
+        .reverse
+    ).toBe("This payment increases the balance in this group.")
     expect(
       paymentWarnings({
         ...base,
-        groupName: "Sunday suppers",
+        debt: suggestion({
+          amountMinor: 2000,
+          from: me,
+          groupId: "maple",
+          to: avery,
+        }),
+        groupId: "maple",
+        iPaid: false,
+      }).reverse
+    ).toBe("This payment increases the balance in this group.")
+  })
+
+  it("keeps a simplified group out of naming a pair edge", () => {
+    const sunday = { name: "Sunday suppers", simplified: true }
+    expect(
+      paymentWarnings({
+        ...base,
+        group: sunday,
+        groupId: "sunday",
         iPaid: true,
-        simplified: true,
       }).reverse
     ).toBe("This payment increases what you are owed in Sunday suppers.")
     expect(
       paymentWarnings({
         ...base,
         debt: suggestion({ amountMinor: 1000, from: me, to: avery }),
-        groupName: "Sunday suppers",
+        group: sunday,
+        groupId: "sunday",
         iPaid: false,
-        simplified: true,
       }).reverse
     ).toBe("This payment increases what you owe in Sunday suppers.")
+    expect(
+      paymentWarnings({
+        ...base,
+        group: { name: "Maple Street", simplified: false },
+        groupId: "maple",
+        iPaid: true,
+      }).reverse
+    ).toBe("This payment increases what Avery owes you.")
   })
 })
 
@@ -678,9 +715,11 @@ describe("paymentForm", () => {
   })
 
   it("uses the amount shortcut only while the direction settles", () => {
+    const maple = { name: "Maple Street", simplified: false }
     const settling = paymentForm({
       ...base,
       draft: { ...draft, amount: "50", fromId: "avery", toId: "me" },
+      group: maple,
     })
 
     expect(settling.canUseBalance).toBe(true)
@@ -689,6 +728,7 @@ describe("paymentForm", () => {
     const reverse = paymentForm({
       ...base,
       draft: { ...draft, amount: "50", fromId: "me", toId: "avery" },
+      group: maple,
     })
 
     expect(reverse.canUseBalance).toBe(false)
@@ -807,6 +847,20 @@ describe("paymentForm", () => {
 
     expect(view.otherName).toBe("Zoe")
     expect(view.balance).toBeNull()
+  })
+
+  it("keeps the group's words for a reverse payment before its details load", () => {
+    const view = paymentForm({
+      ...base,
+      draft: { ...draft, amount: "10", fromId: "me", toId: "avery" },
+      group: null,
+      groupId: "maple",
+    })
+
+    expect(view.warnings.reverse).toBe(
+      "This payment increases the balance in this group."
+    )
+    expect(view.canUseBalance).toBe(false)
   })
 
   it("leaves the list unknown without a counterparty", () => {
@@ -1017,18 +1071,6 @@ describe("draft constructors", () => {
     expect(committed.baseline).toBe(draftKey(committed.draft, "sunday"))
   })
 
-  it("keeps the screen's group for a direct suggestion", () => {
-    const committed = suggestionDraft({
-      fallbackGroupId: "maple",
-      suggestion: suggestion({ amountMinor: 500, from: avery, to: me }),
-      today,
-    })
-
-    expect(committed.groupId).toBe("maple")
-    expect(committed.draft.fromId).toBe("avery")
-    expect(committed.draft.toId).toBe("me")
-  })
-
   it("starts a manual payment on the settling side of the scoped person", () => {
     const committed = manualDraft({
       groupCurrency: "EUR",
@@ -1132,28 +1174,33 @@ describe("thirdPartyToggle", () => {
     thirdParty: false,
   }
 
-  it("keeps the personal draft when someone else paid", () => {
+  it("keeps my parties and direction while someone else paid", () => {
     const step = thirdPartyToggle(base)
-
     expect(step.thirdParty).toBe(true)
-    expect(step.personal).toEqual({
-      directionPicked: false,
-      draft,
-      groupId: "maple",
-    })
     expect(step.fromId).toBe("me")
     expect(step.toId).toBe("avery")
+
+    const back = thirdPartyToggle({
+      ...base,
+      directionPicked: step.directionPicked,
+      draft: { ...draft, fromId: step.fromId, toId: step.toId },
+      personal: step.personal,
+      thirdParty: true,
+    })
+    expect(back).toEqual({
+      directionPicked: false,
+      fromId: "me",
+      personal: null,
+      thirdParty: false,
+      toId: "avery",
+    })
   })
 
   it("gives the personal counterparty and direction back", () => {
     const step = thirdPartyToggle({
       ...base,
       directionPicked: true,
-      personal: {
-        directionPicked: true,
-        draft: { ...draft, fromId: "avery", toId: "me" },
-        groupId: "maple",
-      },
+      personal: { directionPicked: true, fromId: "avery", toId: "me" },
       thirdParty: true,
     })
 
