@@ -302,7 +302,7 @@ export function FriendView() {
               ) ? (
                 <DropdownMenuItem onClick={() => setConvertOpen(true)}>
                   <ArrowLeftRight />
-                  Convert direct balance to one currency
+                  Convert balances
                 </DropdownMenuItem>
               ) : null}
               {canRemind(person) &&

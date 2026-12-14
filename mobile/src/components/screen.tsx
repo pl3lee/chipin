@@ -30,11 +30,13 @@ export function ContentColumn({
 export function Screen({
   children,
   contentStyle,
+  footer,
   refresh,
   scrollRef,
 }: {
   children: ReactNode
   contentStyle?: StyleProp<ViewStyle>
+  footer?: ReactNode
   refresh?: PullToRefresh
   // A form can pass its own scroll handle to bring a focused field into view.
   scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>
@@ -75,6 +77,7 @@ export function Screen({
             {children}
           </View>
         </ScrollView>
+        {footer}
       </View>
     </SafeAreaView>
   )

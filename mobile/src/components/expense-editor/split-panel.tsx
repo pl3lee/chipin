@@ -14,7 +14,13 @@ import type { EditorPerson } from "@chipin/core/person"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import type { Dispatch } from "react"
-import { Pressable, StyleSheet, TextInput, View } from "react-native"
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
@@ -38,6 +44,8 @@ export function SplitPanel({
   meId,
   pending,
   preview,
+  previewError,
+  onErrorLayout,
   state,
 }: {
   currency: string
@@ -48,6 +56,8 @@ export function SplitPanel({
   meId: string
   pending: boolean
   preview: Record<string, number> | null
+  previewError?: string | null
+  onErrorLayout?: (event: LayoutChangeEvent) => void
   state: ExpenseEditorState<EditorReceipt>
 }) {
   const { colors, fonts } = useTheme()
@@ -77,21 +87,6 @@ export function SplitPanel({
         options={methodOptions}
         value={state.splitMethod}
       />
-
-      {error ? (
-        <AppText
-          style={{
-            backgroundColor: colors.oweSoft,
-            borderRadius: 8,
-            paddingHorizontal: 8,
-            paddingVertical: 6,
-          }}
-          tone="owe"
-          variant="caption"
-        >
-          {error}
-        </AppText>
-      ) : null}
 
       {settingsGroup ? (
         <AppText tone="muted" variant="caption">
@@ -179,7 +174,7 @@ export function SplitPanel({
                         styles.amount,
                         {
                           backgroundColor: colors.card,
-                          borderColor: colors.border,
+                          borderColor: error ? colors.owe : colors.border,
                           color: colors.ink,
                           fontFamily: fonts.mono,
                         },
@@ -250,7 +245,7 @@ export function SplitPanel({
                   style={[
                     styles.itemName,
                     {
-                      borderColor: colors.border,
+                      borderColor: error ? colors.owe : colors.border,
                       color: colors.ink,
                       fontFamily: fonts.body,
                     },
@@ -273,7 +268,7 @@ export function SplitPanel({
                   style={[
                     styles.amount,
                     {
-                      borderColor: colors.border,
+                      borderColor: error ? colors.owe : colors.border,
                       color: colors.ink,
                       fontFamily: fonts.mono,
                     },
@@ -395,7 +390,7 @@ export function SplitPanel({
                   styles.amount,
                   {
                     backgroundColor: colors.card,
-                    borderColor: colors.border,
+                    borderColor: error ? colors.owe : colors.border,
                     color: colors.ink,
                     fontFamily: fonts.mono,
                   },
@@ -415,6 +410,18 @@ export function SplitPanel({
         </View>
       ) : null}
 
+      {error ? (
+        <View
+          onLayout={onErrorLayout}
+          style={{ alignItems: "center", flexDirection: "row", gap: 6 }}
+        >
+          <Ionicons color={colors.owe} name="alert-circle" size={14} />
+          <AppText tone="owe" variant="caption">
+            {error}
+          </AppText>
+        </View>
+      ) : null}
+
       <View
         style={{
           borderTopColor: colors.border,
@@ -431,7 +438,15 @@ export function SplitPanel({
             justifyContent: "space-between",
           }}
         >
-          <View style={{ flex: 1 }}>{remainingLabel(state)}</View>
+          <View style={{ flex: 1 }}>
+            {error ? null : previewError ? (
+              <AppText tone="muted" variant="caption">
+                {previewError}
+              </AppText>
+            ) : (
+              remainingLabel(state)
+            )}
+          </View>
           {total !== null ? (
             <AppText tone="muted" variant="caption">
               Total{" "}
@@ -487,11 +502,11 @@ const remainingLabel = (state: ExpenseEditorState<EditorReceipt>) => {
       }
       if (remaining.remainingMinor < 0) {
         return (
-          <AppText tone="owe" variant="caption">
+          <AppText tone="muted" variant="caption">
             <Money
               amountMinor={-remaining.remainingMinor}
               currency={state.currency}
-              tone="owe"
+              tone="muted"
               variant="caption"
             />{" "}
             over
@@ -513,11 +528,11 @@ const remainingLabel = (state: ExpenseEditorState<EditorReceipt>) => {
       }
 
       return (
-        <AppText tone="owe" variant="caption">
+        <AppText tone="muted" variant="caption">
           <Money
             amountMinor={remaining.remainingMinor}
             currency={state.currency}
-            tone="owe"
+            tone="muted"
             variant="caption"
           />{" "}
           left to assign
@@ -533,7 +548,7 @@ const remainingLabel = (state: ExpenseEditorState<EditorReceipt>) => {
         )
       }
       return (
-        <AppText tone="owe" variant="caption">
+        <AppText tone="muted" variant="caption">
           {Math.abs(remaining.remainingPercent).toLocaleString("en-US", {
             maximumFractionDigits: 4,
           })}

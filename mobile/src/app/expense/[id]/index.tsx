@@ -1,7 +1,10 @@
+import type { ClaimChange } from "@chipin/core/claim-changes"
+import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import type { CommentBody, Expense, Item } from "@chipin/core/generated/model"
-import { useQueryClient } from "@tanstack/react-query"
+import { paymentDetails } from "@chipin/core/payment"
+import { useIsMutating, useQueryClient } from "@tanstack/react-query"
 import * as Haptics from "expo-haptics"
-import { useLocalSearchParams, useRouter } from "expo-router"
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
@@ -18,11 +21,6 @@ import {
   CommentsSectionSkeleton,
 } from "@/components/expense-detail/comments-section"
 import {
-  ExpenseActions,
-  ExpenseActionsSkeleton,
-  expenseActionsFooterFrame,
-} from "@/components/expense-detail/expense-actions"
-import {
   ExpenseSummary,
   ExpenseSummarySkeleton,
 } from "@/components/expense-detail/expense-summary"
@@ -35,6 +33,10 @@ import {
   PayersSection,
   PayersSectionSkeleton,
 } from "@/components/expense-detail/payers-section"
+import {
+  PaymentNote,
+  PaymentParties,
+} from "@/components/expense-detail/payment-parties"
 import { ReceiptSection } from "@/components/expense-detail/receipt-section"
 import { RecurrenceSection } from "@/components/expense-detail/recurrence-section"
 import { DetailSection } from "@/components/expense-detail/section"
@@ -42,7 +44,9 @@ import {
   SharesSection,
   SharesSectionSkeleton,
 } from "@/components/expense-detail/shares-section"
+import { ActionSheet } from "@/components/groups/action-sheet"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { useKeyboardHeight } from "@/components/keyboard"
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
@@ -109,7 +113,12 @@ export default function ExpenseDetailScreen() {
 
   const addComment = usePostV1ExpensesByExpenseIdComments()
   const removeComment = useDeleteV1ExpensesByExpenseIdCommentsByCommentId()
-  const removeExpense = useDeleteV1ExpensesByExpenseId()
+  const navigation = useNavigation()
+  const removeExpense = useDeleteV1ExpensesByExpenseId({
+    mutation: { mutationKey: deleteExpenseMutationKey(expenseId) },
+  })
+  const deletePending =
+    useIsMutating({ mutationKey: deleteExpenseMutationKey(expenseId) }) > 0
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
   const stopRecurring = useDeleteV1RecurringByScheduleId()
   const claimItem = usePostV1ExpensesByExpenseIdItemsByItemIdClaims()
@@ -123,6 +132,7 @@ export default function ExpenseDetailScreen() {
   const unclaimItem =
     useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId()
 
+  const [menuOpen, setMenuOpen] = useState(false)
   const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
   const [claimSheetItemId, setClaimSheetItemId] = useState<string | null>(null)
   const [pendingClaimItemId, setPendingClaimItemId] = useState<string | null>(
@@ -132,6 +142,7 @@ export default function ExpenseDetailScreen() {
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
   const expense = successData(expenseQuery.data?.data)
+  const payment = expense ? paymentDetails(expense, meId) : null
   const serverComments = successData(commentsQuery.data?.data)?.comments ?? []
   const comments = [...serverComments, ...pendingComments]
   const activities = successData(historyQuery.data?.data)?.activities ?? []
@@ -190,9 +201,14 @@ export default function ExpenseDetailScreen() {
   }
 
   const remove = async (id: string) => {
+    if (deletePending) {
+      return
+    }
     try {
       await removeExpense.mutateAsync({ expenseId: id })
-      goBack()
+      if (navigation.isFocused()) {
+        goBack()
+      }
       void queryClient.invalidateQueries()
       Alert.alert("Expense deleted", undefined, [
         { text: "Undo", onPress: () => void restoreAfterDelete(id) },
@@ -204,6 +220,9 @@ export default function ExpenseDetailScreen() {
   }
 
   const confirmDelete = (id: string) => {
+    if (deletePending) {
+      return
+    }
     Alert.alert(
       "Delete this expense?",
       "Balances update for everyone who shares it.",
@@ -263,15 +282,36 @@ export default function ExpenseDetailScreen() {
     )
   }
 
+  const [savingMyClaims, setSavingMyClaims] = useState(false)
+  const claimsLocked =
+    savingMyClaims || pendingClaimItemId !== null || confirmItemClaims.isPending
+
+  const writeClaim = async (item: Item, personId: string, claimed: boolean) => {
+    if (!expense) {
+      return
+    }
+    const response = claimed
+      ? await claimItem.mutateAsync({
+          data: { person_id: personId },
+          expenseId: expense.id,
+          itemId: item.id,
+        })
+      : await unclaimItem.mutateAsync({
+          expenseId: expense.id,
+          itemId: item.id,
+          personId,
+        })
+    const saved = successData(response.data)
+    if (saved) {
+      cacheExpense(saved)
+    }
+  }
+
   const setClaim = async (
     item: Item,
     change: { personId: string; claimed: boolean } | { everyone: true }
   ) => {
-    if (
-      !expense ||
-      pendingClaimItemId !== null ||
-      confirmItemClaims.isPending
-    ) {
+    if (!expense || claimsLocked) {
       return
     }
     void Haptics.selectionAsync()
@@ -284,24 +324,18 @@ export default function ExpenseDetailScreen() {
     }
 
     try {
-      const response =
-        "personId" in change && !change.claimed
-          ? await unclaimItem.mutateAsync({
-              expenseId: expense.id,
-              itemId: item.id,
-              personId: change.personId,
-            })
-          : await claimItem.mutateAsync({
-              data:
-                "personId" in change
-                  ? { person_id: change.personId }
-                  : { everyone: true },
-              expenseId: expense.id,
-              itemId: item.id,
-            })
-      const saved = successData(response.data)
-      if (saved) {
-        cacheExpense(saved)
+      if ("personId" in change) {
+        await writeClaim(item, change.personId, change.claimed)
+      } else {
+        const response = await claimItem.mutateAsync({
+          data: { everyone: true },
+          expenseId: expense.id,
+          itemId: item.id,
+        })
+        const saved = successData(response.data)
+        if (saved) {
+          cacheExpense(saved)
+        }
       }
       void queryClient.invalidateQueries()
     } catch (caught) {
@@ -312,6 +346,42 @@ export default function ExpenseDetailScreen() {
     } finally {
       setPendingClaimItemId(null)
     }
+  }
+
+  const saveMyClaims = async (
+    changes: readonly ClaimChange<Item>[]
+  ): Promise<boolean> => {
+    if (!expense || claimsLocked) {
+      return false
+    }
+    setSavingMyClaims(true)
+    let savedCount = 0
+    try {
+      for (const change of changes) {
+        try {
+          await writeClaim(change.item, meId, change.claimed)
+        } catch {
+          break
+        }
+        savedCount += 1
+      }
+    } finally {
+      setSavingMyClaims(false)
+    }
+    void queryClient.invalidateQueries()
+    if (savedCount < changes.length) {
+      const failed = changes[savedCount]
+      Alert.alert(
+        "Some items did not save",
+        failed
+          ? savedCount === 0
+            ? `${failed.item.name} did not save.`
+            : `${failed.item.name} did not save. The earlier items did.`
+          : undefined
+      )
+      return false
+    }
+    return true
   }
 
   const submitComment = async (body: string) => {
@@ -383,15 +453,25 @@ export default function ExpenseDetailScreen() {
     >
       <ContentColumn style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
-          <ScreenHeader onBack={goBack} />
+          <ScreenHeader
+            onBack={goBack}
+            right={
+              expense && expense.deleted_at === null && !deletePending ? (
+                <HeaderAction
+                  accessibilityLabel="More actions"
+                  name="ellipsis-horizontal"
+                  onPress={() => setMenuOpen(true)}
+                />
+              ) : undefined
+            }
+          />
         </View>
 
         <ScrollView
           automaticallyAdjustKeyboardInsets
           contentContainerStyle={{
             gap: 24,
-            // Clears the Edit/Duplicate/Delete bar, which carries its own
-            // bottom inset, so the last split row scrolls fully into view.
+            // Clears the claim footer, so the last split row scrolls into view.
             paddingBottom: 40,
             paddingHorizontal: 20,
             paddingTop: 2,
@@ -432,38 +512,52 @@ export default function ExpenseDetailScreen() {
                 expense={expense}
                 meId={meId}
                 onRestore={() => void restore(expense.id)}
+                payment={payment}
                 restoring={restoreExpense.isPending}
                 viaAgent={createdViaAgent(activities)}
               />
-              <PayersSection expense={expense} meId={meId} />
-              {showsClaimLines(expense) ? (
-                <ClaimLines
-                  confirming={confirmItemClaims.isPending}
-                  expense={expense}
-                  meId={meId}
-                  onConfirm={() =>
-                    confirmItemClaims.mutate({ expenseId: expense.id })
-                  }
-                  onLongPress={(item) => setClaimSheetItemId(item.id)}
-                  onToggle={(item) =>
-                    void setClaim(item, {
-                      personId: meId,
-                      claimed: !(item.person_ids ?? []).includes(meId),
-                    })
-                  }
-                  people={claimPeople}
-                  pendingItemId={pendingClaimItemId}
-                />
-              ) : null}
-              <SharesSection expense={expense} meId={meId} />
-              {expense.split_method === "itemized" &&
-              !showsClaimLines(expense) ? (
-                <ItemsSection expense={expense} meId={meId} />
-              ) : null}
+              {payment ? (
+                <PaymentParties meId={meId} payment={payment} />
+              ) : (
+                <>
+                  <PayersSection expense={expense} meId={meId} />
+                  {showsClaimLines(expense) ? (
+                    <ClaimLines
+                      claimBusy={claimsLocked}
+                      expense={expense}
+                      meId={meId}
+                      onSaveMyClaims={saveMyClaims}
+                      savingMine={savingMyClaims}
+                      onConfirm={() => {
+                        if (!claimsLocked) {
+                          confirmItemClaims.mutate({ expenseId: expense.id })
+                        }
+                      }}
+                      onLongPress={(item) => setClaimSheetItemId(item.id)}
+                      onToggle={(item) =>
+                        void setClaim(item, {
+                          personId: meId,
+                          claimed: !(item.person_ids ?? []).includes(meId),
+                        })
+                      }
+                      people={claimPeople}
+                    />
+                  ) : null}
+                  <SharesSection expense={expense} meId={meId} />
+                  {expense.split_method === "itemized" &&
+                  !showsClaimLines(expense) ? (
+                    <ItemsSection expense={expense} meId={meId} />
+                  ) : null}
+                </>
+              )}
               {expense.notes.trim() !== "" ? (
-                <DetailSection title="Notes">
-                  <AppText variant="small">{expense.notes}</AppText>
-                </DetailSection>
+                payment ? (
+                  <PaymentNote note={expense.notes} />
+                ) : (
+                  <DetailSection title="Notes">
+                    <AppText variant="small">{expense.notes}</AppText>
+                  </DetailSection>
+                )
               ) : null}
               {expense.receipt_url ? (
                 <ReceiptSection expense={expense} />
@@ -507,43 +601,55 @@ export default function ExpenseDetailScreen() {
           ) : null}
         </ScrollView>
 
-        {loading ? (
-          <ExpenseActionsSkeleton />
-        ) : expense ? (
+        {!loading && expense && showsClaimLines(expense) ? (
           <View
-            style={[
-              expenseActionsFooterFrame(colors),
+            style={{
+              borderTopColor: colors.border,
+              borderTopWidth: 1,
+              paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
+              paddingHorizontal: 20,
+              paddingTop: 12,
+            }}
+          >
+            <ClaimShareFooter expense={expense} meId={meId} />
+          </View>
+        ) : null}
+
+        {expense && expense.deleted_at === null ? (
+          <ActionSheet
+            actions={[
               {
-                paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
+                label: "Edit",
+                onPress: () => {
+                  if (expense.kind === "payment") {
+                    router.push(
+                      `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
+                    )
+                    return
+                  }
+                  router.push(`/expense/${expense.id}/edit`)
+                },
+              },
+              ...(expense.kind !== "payment"
+                ? [
+                    {
+                      label: "Duplicate",
+                      onPress: () =>
+                        router.push(
+                          `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
+                        ),
+                    },
+                  ]
+                : []),
+              {
+                destructive: true,
+                label: "Delete",
+                onPress: () => confirmDelete(expense.id),
               },
             ]}
-          >
-            {showsClaimLines(expense) ? (
-              <ClaimShareFooter expense={expense} meId={meId} />
-            ) : null}
-            <ExpenseActions
-              canDuplicate={expense.kind !== "payment"}
-              deleted={expense.deleted_at !== null}
-              deleting={removeExpense.isPending}
-              onDelete={() => confirmDelete(expense.id)}
-              onDuplicate={() =>
-                router.push(
-                  `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
-                )
-              }
-              onEdit={() => {
-                if (expense.kind === "payment") {
-                  router.push(
-                    `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
-                  )
-                  return
-                }
-                router.push(`/expense/${expense.id}/edit`)
-              }}
-              onRestore={() => void restore(expense.id)}
-              restoring={restoreExpense.isPending}
-            />
-          </View>
+            onClose={() => setMenuOpen(false)}
+            visible={menuOpen}
+          />
         ) : null}
 
         <ClaimForSheet

@@ -672,8 +672,8 @@ export function GroupSettings({ group, meId }: GroupSettingsProps) {
           <Archive />
           <AlertTitle>This group is archived</AlertTitle>
           <AlertDescription>
-            Its expenses and balances are kept. Unarchive it to add new
-            expenses.
+            Its expenses and balances are kept, and you can still add expenses.
+            Unarchive it to show it in your groups again.
           </AlertDescription>
         </Alert>
       ) : null}

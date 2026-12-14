@@ -129,5 +129,13 @@ export function useScrollToFocused(height = 0) {
     []
   )
 
-  return { releaseOnBlur, remember, revealOnFocus, scrollRef }
+  const scrollToKey = useCallback((key: string) => {
+    const y = contentOffset(layouts.current, key)
+    if (y === undefined) {
+      return
+    }
+    scrollRef.current?.scrollTo({ animated: true, y: Math.max(0, y - 16) })
+  }, [])
+
+  return { releaseOnBlur, remember, revealOnFocus, scrollRef, scrollToKey }
 }

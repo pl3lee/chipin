@@ -4,17 +4,22 @@ import { AppText } from "./text"
 
 export function TextLink({
   children,
+  disabled,
   expanded,
   onPress,
+  tone = "muted",
 }: {
   children: string
+  disabled?: boolean
   expanded?: boolean
   onPress: () => void
+  tone?: "accent" | "muted"
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      accessibilityState={{ disabled: disabled === true, expanded }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         alignSelf: "flex-start",
@@ -23,7 +28,7 @@ export function TextLink({
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <AppText tone="muted" variant="small">
+      <AppText tone={tone} variant="small">
         {children}
       </AppText>
     </Pressable>

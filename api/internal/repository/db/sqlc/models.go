@@ -51,6 +51,7 @@ type CurrencyConversion struct {
 	CreatedByUserID  pgtype.UUID        `json:"created_by_user_id"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	DeletedAt        pgtype.Timestamptz `json:"deleted_at"`
+	RateDates        []byte             `json:"rate_dates"`
 }
 
 type Expense struct {

@@ -20,31 +20,47 @@ export function Notice({
   message: string
   onRetry?: () => void
   retryLabel?: string
-  tone: "error" | "success"
+  tone: "error" | "info" | "success"
 }) {
   const { colors } = useTheme()
   const failed = tone === "error"
+  const info = tone === "info"
 
   return (
     <View
       accessibilityLiveRegion="polite"
       style={{
         alignItems: "flex-start",
-        backgroundColor: failed ? colors.oweSoft : colors.owedSoft,
+        backgroundColor: failed
+          ? colors.oweSoft
+          : info
+            ? colors.accentSoft
+            : colors.owedSoft,
+        borderColor: info ? colors.accent : "transparent",
         borderRadius: radii.card,
+        borderWidth: info ? 1 : 0,
         flexDirection: "row",
         gap: 10,
         padding: 14,
       }}
     >
       <Ionicons
-        color={failed ? colors.owe : colors.owed}
-        name={failed ? "alert-circle" : "checkmark-circle"}
+        color={failed ? colors.owe : info ? colors.accent : colors.owed}
+        name={
+          failed
+            ? "alert-circle"
+            : info
+              ? "information-circle"
+              : "checkmark-circle"
+        }
         size={18}
         style={{ marginTop: 2 }}
       />
       <View style={{ flex: 1, gap: 8 }}>
-        <AppText tone={failed ? "owe" : "owed"} variant="small">
+        <AppText
+          tone={failed ? "owe" : info ? "accent" : "owed"}
+          variant="small"
+        >
           {message}
         </AppText>
         {onRetry ? (

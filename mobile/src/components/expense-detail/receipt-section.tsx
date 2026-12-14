@@ -7,7 +7,6 @@ import { useState } from "react"
 import { Alert, Modal, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { AppText } from "@/components/text"
-import { getGetV1ExpensesByExpenseIdReceiptUrl } from "@/generated/api/client"
 import { describeError } from "@/lib/errors"
 import { receiptExtension } from "@/lib/expense-detail"
 import { useSession } from "@/session/use-session"
@@ -24,14 +23,12 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
   const [sharing, setSharing] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
 
-  if (!session.origin) {
+  const receiptUrl = expense.receipt_url
+  if (!session.origin || !receiptUrl) {
     return null
   }
 
-  const uri = new URL(
-    getGetV1ExpensesByExpenseIdReceiptUrl(expense.id),
-    session.origin
-  ).toString()
+  const uri = new URL(receiptUrl, session.origin).toString()
   const headers = session.token
     ? { Authorization: `Bearer ${session.token}` }
     : undefined

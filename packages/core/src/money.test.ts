@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  currencySymbol,
   formatMoney,
   fromMinor,
   MoneyError,
@@ -138,6 +139,16 @@ describe("formatMoney", () => {
     } finally {
       prototype.formatToParts = formatToParts
     }
+  })
+})
+
+describe("currencySymbol", () => {
+  it("names the symbol the amount is drawn with", () => {
+    expect(currencySymbol("USD")).toBe("$")
+    expect(currencySymbol("usd")).toBe("$")
+    expect(currencySymbol("EUR")).toBe("€")
+    expect(currencySymbol("CAD")).toBe("CA$")
+    expect(currencySymbol("THB")).toBe("฿")
   })
 })
 

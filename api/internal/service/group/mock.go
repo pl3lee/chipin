@@ -516,7 +516,7 @@ func (_c *GroupRepositoryMock_IsMember_Call) RunAndReturn(run func(ctx context.C
 }
 
 // Join provides a mock function for the type GroupRepositoryMock
-func (_mock *GroupRepositoryMock) Join(ctx context.Context, input group.Join) (group.Group, error) {
+func (_mock *GroupRepositoryMock) Join(ctx context.Context, input group.Join) (group.Group, bool, error) {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
@@ -524,8 +524,9 @@ func (_mock *GroupRepositoryMock) Join(ctx context.Context, input group.Join) (g
 	}
 
 	var r0 group.Group
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, group.Join) (group.Group, error)); ok {
+	var r1 bool
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, group.Join) (group.Group, bool, error)); ok {
 		return returnFunc(ctx, input)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, group.Join) group.Group); ok {
@@ -533,12 +534,17 @@ func (_mock *GroupRepositoryMock) Join(ctx context.Context, input group.Join) (g
 	} else {
 		r0 = ret.Get(0).(group.Group)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, group.Join) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, group.Join) bool); ok {
 		r1 = returnFunc(ctx, input)
 	} else {
-		r1 = ret.Error(1)
+		r1 = ret.Get(1).(bool)
 	}
-	return r0, r1
+	if returnFunc, ok := ret.Get(2).(func(context.Context, group.Join) error); ok {
+		r2 = returnFunc(ctx, input)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
 }
 
 // GroupRepositoryMock_Join_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Join'
@@ -571,12 +577,12 @@ func (_c *GroupRepositoryMock_Join_Call) Run(run func(ctx context.Context, input
 	return _c
 }
 
-func (_c *GroupRepositoryMock_Join_Call) Return(group1 group.Group, err error) *GroupRepositoryMock_Join_Call {
-	_c.Call.Return(group1, err)
+func (_c *GroupRepositoryMock_Join_Call) Return(group1 group.Group, b bool, err error) *GroupRepositoryMock_Join_Call {
+	_c.Call.Return(group1, b, err)
 	return _c
 }
 
-func (_c *GroupRepositoryMock_Join_Call) RunAndReturn(run func(ctx context.Context, input group.Join) (group.Group, error)) *GroupRepositoryMock_Join_Call {
+func (_c *GroupRepositoryMock_Join_Call) RunAndReturn(run func(ctx context.Context, input group.Join) (group.Group, bool, error)) *GroupRepositoryMock_Join_Call {
 	_c.Call.Return(run)
 	return _c
 }

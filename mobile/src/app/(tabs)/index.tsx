@@ -1,13 +1,33 @@
 import {
+  FINISH_SETUP_BODY,
+  FINISH_SETUP_BUTTON,
+  FINISH_SETUP_DISMISS_LABEL,
+  FINISH_SETUP_TITLE,
+} from "@chipin/core/first-run"
+import {
+  HOME_CONVERSION_PREFIX,
+  HOME_CONVERSION_SEPARATOR,
+  HOME_CONVERSION_SUFFIX,
+  HOME_SOURCES_SEPARATOR,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
   type HomeSummaryEntry,
+  homeConversionLine,
+  homeConversionPartSuffix,
+  homeConversionParts,
   homeFigures,
   homePeople,
+  homePersonSourcesLine,
+  homePersonSourcesMixed,
   homeStanding,
   homeSummary,
+  SOURCE_DIRECTION_OWE,
+  SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
+import { formatMoney } from "@chipin/core/money"
+import { personAccessibleName } from "@chipin/core/person"
+import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
@@ -20,7 +40,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
-import { Screen } from "@/components/screen"
+import { contentColumn, Screen } from "@/components/screen"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
@@ -28,15 +48,17 @@ import {
   useGetV1Balances,
   useGetV1Groups,
   useGetV1Me,
-  useGetV1SettleUp,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { ratesSentence } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
+import { shouldShowFinishSetupCard } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { useLargeText, useStackedRows } from "@/theme/layout"
+import { clearSetupSkippedFor } from "@/session/store"
+import { useSession } from "@/session/use-session"
+import { useStackedRows } from "@/theme/layout"
 import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -107,15 +129,6 @@ function Headline({
           tone={converted.netMinor > 0 ? "owed" : "owe"}
           variant="title"
         />
-        {figures.mixedCurrencies ? (
-          <>
-            {" "}
-            <RatesNote
-              currency={converted.currency}
-              ratesDate={converted.ratesDate}
-            />
-          </>
-        ) : null}
       </AppText>
     )
   }
@@ -153,7 +166,7 @@ function Summary({ entries }: { entries: HomeSummaryEntry[] }) {
           tone="muted"
           variant="small"
         >
-          {index > 0 ? " · " : ""}
+          {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
           {index === 0
             ? capitalise(summaryLabels[entry.direction])
             : summaryLabels[entry.direction]}{" "}
@@ -168,26 +181,117 @@ function Summary({ entries }: { entries: HomeSummaryEntry[] }) {
   )
 }
 
-// Sits next to the converted total so the approximation reads with it.
-function RatesNote({
-  currency,
-  ratesDate,
-}: {
-  currency: string
-  ratesDate: string
-}) {
-  const sentence = ratesSentence(ratesDate)
-
+function ConversionLine({ figures }: { figures: HomeFigures }) {
+  const { colors } = useTheme()
+  const parts = homeConversionParts(figures)
+  const converted = figures.converted
+  const line = homeConversionLine(figures)
+  if (parts.length === 0 || converted === null || line === null) {
+    return null
+  }
+  const details = [
+    ratesSentence(converted.ratesDate),
+    ...parts.map(
+      (part) =>
+        formatMoney(part.amountMinor, part.currency) +
+        homeConversionPartSuffix(part, parts)
+    ),
+  ].join("\n")
   return (
-    <AppText
-      accessibilityLabel={sentence}
-      accessibilityRole="button"
-      onPress={() => Alert.alert(`Converted to ${currency}`, sentence)}
-      tone="muted"
-      variant="title"
+    <View
+      style={{
+        backgroundColor: colors.accentSoft,
+        borderRadius: radii.card,
+      }}
     >
-      ≈
-    </AppText>
+      <Pressable
+        accessibilityLabel={line}
+        accessibilityRole="button"
+        onPress={() =>
+          Alert.alert(`Converted to ${converted.currency}`, details)
+        }
+        style={({ pressed }) => ({
+          alignItems: "center",
+          flexDirection: "row",
+          gap: 6,
+          minHeight: 44,
+          opacity: pressed ? 0.65 : 1,
+          paddingHorizontal: 12,
+        })}
+      >
+        <Ionicons
+          color={colors.muted}
+          name="information-circle-outline"
+          size={18}
+        />
+        <AppText tone="muted" variant="small">
+          {HOME_CONVERSION_PREFIX}
+          {parts.map((part, index) => (
+            <AppText
+              key={`${part.currency}-${part.direction}`}
+              tone="muted"
+              variant="small"
+            >
+              {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
+              <Money
+                amountMinor={part.amountMinor}
+                currency={part.currency}
+                tone={part.direction === "owed" ? "owed" : "owe"}
+              />
+              {homeConversionPartSuffix(part, parts)}
+            </AppText>
+          ))}
+          {HOME_CONVERSION_SUFFIX}
+        </AppText>
+      </Pressable>
+    </View>
+  )
+}
+
+function FinishSetupCard({
+  onFinish,
+  onDismiss,
+}: {
+  onFinish: () => void
+  onDismiss: () => void
+}) {
+  const { colors } = useTheme()
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderColor: colors.border,
+        borderRadius: radii.card,
+        borderWidth: 1,
+        gap: 12,
+        padding: 16,
+      }}
+    >
+      <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}>
+        <View style={{ flex: 1, gap: 8 }}>
+          <AppText variant="heading">{FINISH_SETUP_TITLE}</AppText>
+          <AppText tone="muted" variant="small">
+            {FINISH_SETUP_BODY}
+          </AppText>
+        </View>
+        <Pressable
+          accessibilityLabel={FINISH_SETUP_DISMISS_LABEL}
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onDismiss}
+          style={({ pressed }) => ({
+            alignItems: "center",
+            justifyContent: "center",
+            minHeight: 44,
+            minWidth: 44,
+            opacity: pressed ? 0.65 : 1,
+          })}
+        >
+          <Ionicons color={colors.muted} name="close" size={22} />
+        </Pressable>
+      </View>
+      <Button label={FINISH_SETUP_BUTTON} onPress={onFinish} />
+    </View>
   )
 }
 
@@ -205,6 +309,7 @@ function PersonRow({
   // stacks the way the friends list does.
   const stacked = useStackedRows()
   const name = entry.person.name.trim() || "Someone"
+  const sourcesMixed = homePersonSourcesMixed(entry)
 
   const settleUp = (
     <Pressable
@@ -242,7 +347,11 @@ function PersonRow({
             size={AVATAR_SIZE}
           />
           <View style={{ flex: 1, gap: TEXT_GAP }}>
-            <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
+            <AppText
+              accessibilityLabel={personAccessibleName(entry.person)}
+              numberOfLines={stacked ? 2 : 1}
+              variant="heading"
+            >
               {name}
             </AppText>
             {entry.balances.map((balance) => (
@@ -258,9 +367,35 @@ function PersonRow({
               </AppText>
             ))}
             <ConvertedAmount converted={entry.converted} />
-            {entry.via.length > 0 ? (
-              <AppText tone="muted" variant="caption">
-                via {entry.via.join(", ")}
+            {entry.sources.length > 0 ? (
+              <AppText
+                accessibilityLabel={homePersonSourcesLine(entry)}
+                tone="muted"
+                variant="caption"
+              >
+                {entry.sources.map((source, index) => (
+                  <AppText
+                    key={`${source.groupId ?? "direct"}-${source.currency}`}
+                    tone="muted"
+                    variant="caption"
+                  >
+                    {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
+                    {source.label}
+                    {sourcesMixed
+                      ? `, ${
+                          source.amountMinor > 0
+                            ? SOURCE_DIRECTION_OWED
+                            : SOURCE_DIRECTION_OWE
+                        } `
+                      : " "}
+                    <Money
+                      amountMinor={Math.abs(source.amountMinor)}
+                      currency={source.currency}
+                      tone={source.amountMinor > 0 ? "owed" : "owe"}
+                      variant="caption"
+                    />
+                  </AppText>
+                ))}
               </AppText>
             ) : null}
           </View>
@@ -320,18 +455,14 @@ function HomeSkeleton() {
 }
 
 export default function HomeScreen() {
+  const { colors } = useTheme()
+  const session = useSession()
   const router = useRouter()
   const [settledOpen, setSettledOpen] = useState(false)
-  // Two half-width buttons leave "Add expense" two words at the largest text
-  // size, so they stack instead.
-  const stackedActions = useLargeText()
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const balancesQuery = useGetV1Balances({ query: { subscribed } })
-  const settleUpQuery = useGetV1SettleUp(undefined, {
-    query: { subscribed },
-  })
   const groupsQuery = useGetV1Groups(
     { include_archived: false },
     { query: { subscribed } }
@@ -340,44 +471,93 @@ export default function HomeScreen() {
   const me = successData(meQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
-  const suggestions = successData(settleUpQuery.data?.data)?.suggestions
   const friends = balances?.friends ?? []
   const meId = me?.id ?? ""
 
   const figures = homeFigures(balances)
-  const people = homePeople(friends, suggestions, groups, meId)
+  const people = homePeople(friends)
   const standing = homeStanding(figures, people)
   const summary = homeSummary(figures)
   const loading =
     balancesQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
   const isEmpty = groups.length === 0 && friends.length === 0
 
+  const showFinishSetup = shouldShowFinishSetupCard({
+    me,
+    origin: session.origin,
+    records: session.setupRecords,
+  })
+
   const refresh = usePullToRefresh([
     balancesQuery.refetch,
-    settleUpQuery.refetch,
     groupsQuery.refetch,
     meQuery.refetch,
   ])
 
   return (
-    <Screen refresh={refresh}>
+    <Screen
+      footer={
+        <View
+          pointerEvents="box-none"
+          style={{
+            alignItems: "center",
+            bottom: 16,
+            left: 0,
+            position: "absolute",
+            right: 0,
+          }}
+        >
+          <View
+            pointerEvents="box-none"
+            style={[
+              contentColumn,
+              { alignItems: "flex-end", paddingHorizontal: 20 },
+            ]}
+          >
+            <Pressable
+              accessibilityLabel="Add expense"
+              accessibilityRole="button"
+              onPress={() => router.push("/expense/new")}
+              style={({ pressed }) => ({
+                alignItems: "center",
+                backgroundColor: colors.accent,
+                borderRadius: radii.pill,
+                elevation: 6,
+                flexDirection: "row",
+                gap: 6,
+                minHeight: 48,
+                opacity: pressed ? 0.85 : 1,
+                paddingHorizontal: 18,
+              })}
+              testID="add-expense-pill"
+            >
+              <Ionicons color={colors.onAccent} name="add" size={20} />
+              <AppText tone="onAccent" variant="heading">
+                Add expense
+              </AppText>
+            </Pressable>
+          </View>
+        </View>
+      }
+      refresh={refresh}
+    >
       <ScreenHeader
         right={
-          <View style={{ flexDirection: "row", gap: 4 }}>
-            <HeaderAction
-              accessibilityLabel="Search expenses"
-              name="search-outline"
-              onPress={() => router.push("/expenses")}
-            />
-            <HeaderAction
-              accessibilityLabel="Add expense"
-              name="add"
-              onPress={() => router.push("/expense/new")}
-            />
-          </View>
+          <HeaderAction
+            accessibilityLabel="Search expenses"
+            name="search-outline"
+            onPress={() => router.push("/expenses")}
+          />
         }
         title="Home"
       />
+
+      {!loading && showFinishSetup ? (
+        <FinishSetupCard
+          onDismiss={() => clearSetupSkippedFor(meId)}
+          onFinish={() => router.push("/onboarding/about?standalone=1")}
+        />
+      ) : null}
 
       {loading ? <HomeSkeleton /> : null}
 
@@ -393,28 +573,15 @@ export default function HomeScreen() {
           <AppText tone="muted">
             Add a group or an expense and ChipIn keeps track of who owes whom.
           </AppText>
-          <View
-            style={{
-              flexDirection: stackedActions ? "column" : "row",
-              gap: 10,
-            }}
-          >
-            <Button
-              label="New group"
-              onPress={() => router.push("/group/new")}
-              style={stackedActions ? undefined : { flex: 1 }}
-              variant="secondary"
-            />
-            <Button
-              label="Add expense"
-              onPress={() => router.push("/expense/new")}
-              style={stackedActions ? undefined : { flex: 1 }}
-            />
-          </View>
+          <Button
+            label="New group"
+            onPress={() => router.push("/group/new")}
+            variant="secondary"
+          />
           <Pressable
             accessibilityRole="link"
             hitSlop={8}
-            onPress={() => router.push("/(tabs)/settings")}
+            onPress={() => router.push("/settings/import-export")}
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
           >
             <AppText
@@ -432,6 +599,7 @@ export default function HomeScreen() {
         <View style={{ gap: 6 }}>
           <Headline figures={figures} standing={standing} />
           <Summary entries={summary} />
+          <ConversionLine figures={figures} />
         </View>
       ) : null}
 
@@ -498,6 +666,8 @@ export default function HomeScreen() {
             : null}
         </View>
       ) : null}
+
+      <View style={{ height: 72 }} />
     </Screen>
   )
 }

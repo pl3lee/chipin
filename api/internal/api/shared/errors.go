@@ -3,14 +3,13 @@ package shared
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
-	"runtime/debug"
 
 	"github.com/danielgtaylor/huma/v2"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	"github.com/pl3lee/chipin/api/internal/errlog"
+	"github.com/pl3lee/chipin/api/internal/observability"
 )
 
 const internalErrorDetail = "Internal Server Error"
@@ -34,6 +33,7 @@ const (
 	ErrorKeyInvalidClientMetadata        ErrorKey = "invalid_client_metadata"
 	ErrorKeyInvalidRedirectURI           ErrorKey = "invalid_redirect_uri"
 
+	ErrorKeyRatesUnavailable  ErrorKey = "rates_unavailable"
 	ErrorKeyBalanceNotSettled ErrorKey = "balance_not_settled"
 	ErrorKeyInvalidName       ErrorKey = "invalid_name"
 	ErrorKeyInvalidConfirm    ErrorKey = "invalid_confirm"
@@ -122,19 +122,26 @@ func UnprocessableEntity(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusUnprocessableEntity, key, detail)
 }
 
+func ServiceUnavailable(key ErrorKey, detail string) huma.StatusError {
+	return newError(http.StatusServiceUnavailable, key, detail)
+}
+
 func InternalError(ctx context.Context, err error) huma.StatusError {
 	errlog.LogInternalError(ctx, err)
 	return newError(http.StatusInternalServerError, ErrorKeyInternalError, internalErrorDetail)
 }
 
-// LogPanic records a panic the recovery middleware caught: the stack in the log,
-// the panic message as an exception report.
+// LogPanic records a panic the recovery middleware caught: safe stack frames
+// in the log and the stable panic class as an exception report.
 func LogPanic(ctx context.Context, recovered any) {
-	message := fmt.Sprint(recovered)
-	slog.ErrorContext(ctx, "panic", "panic", message, "stack", string(debug.Stack()))
+	attrs := []any{"error_class", "panic", "stack", observability.StackFrames()}
+	if id := observability.RequestID(ctx); id != "" {
+		attrs = append(attrs, "request_id", id)
+	}
+	slog.ErrorContext(ctx, observability.PanicMessage, attrs...)
 	errlog.ReportException(ctx, domainanalytics.ServerError{
 		Kind:    domainanalytics.ServerErrorKindPanic,
-		Message: message,
+		Message: "panic",
 	})
 }
 

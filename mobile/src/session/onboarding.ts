@@ -11,6 +11,8 @@ import {
   sendCompletion,
 } from "@/lib/onboarding"
 
+import { reportOnce } from "@/telemetry/report"
+
 import { clearOnboardingDone, getSession, markOnboardingDone } from "./store"
 
 /**
@@ -31,6 +33,10 @@ export const useFinishOnboarding = (): ((
     if (sent !== null) {
       markOnboardingDone(sent.personId)
       noteCompletionSent(sent)
+      void reportOnce(
+        `onboarding\u0000${sent.origin}\u0000${sent.personId}`,
+        "onboarding_completed"
+      )
     }
 
     void sendCompletion(

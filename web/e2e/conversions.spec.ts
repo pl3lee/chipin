@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test"
 
-import { expectToast, groupPath, openApp, seededGroup } from "./support/app"
+import {
+  clickToastAction,
+  closeDialog,
+  expectToast,
+  groupPath,
+  openApp,
+  seededGroup,
+} from "./support/app"
 import { todayIso } from "./support/dates"
 import { apiFetch, apiJson, devApi, resetSeed } from "./support/harness"
 
@@ -57,16 +64,38 @@ test.describe("conversions", () => {
   test("converts the balances of a group and undoes it", async ({ page }) => {
     await addForeignBalance()
     await openApp(page, `${await groupPath("Maple Street")}/balances`)
-    await page
-      .getByRole("button", { name: "Convert balances to one currency" })
-      .click()
+    await page.getByRole("button", { name: "Convert balances" }).click()
     const dialog = page.getByRole("dialog", { name: "Convert balances" })
     await expect(dialog).toBeVisible()
     await dialog.getByRole("button", { name: "Preview" }).click()
-    await expect(dialog.getByText("CA$50.00", { exact: true })).toBeVisible()
-    await dialog.getByRole("button", { name: "Convert to USD" }).click()
+    await expect(dialog.getByText(/CA\$50\.00/).first()).toBeVisible()
 
-    await expectToast(page, "Balances converted to USD.")
+    let heldBalances = 0
+    let continuedBalances = 0
+    let releaseBalances = () => {}
+    const balancesGate = new Promise<void>((resolve) => {
+      releaseBalances = resolve
+    })
+    await page.route("**/v1/groups/*/balances", async (route) => {
+      heldBalances += 1
+      await balancesGate
+      await route.continue()
+      continuedBalances += 1
+    })
+    try {
+      await dialog.getByRole("button", { name: "Convert to USD" }).click()
+      await expect.poll(() => heldBalances).toBeGreaterThan(0)
+      await expectToast(page, "Balances are in USD.")
+    } finally {
+      releaseBalances()
+      await expect.poll(() => continuedBalances).toBeGreaterThan(0)
+      await page.unroute("**/v1/groups/*/balances")
+    }
+
+    await clickToastAction(page, "View")
+    const viewed = page.getByRole("dialog", { name: "Converted to USD" })
+    await expect(viewed).toBeVisible()
+    await closeDialog(page)
     const rows = await conversionRows()
     const conversion = rows.expenses.find((row) => row.deleted_at === null)
     expect(conversion?.description).toBe("Converted to USD")
@@ -78,7 +107,7 @@ test.describe("conversions", () => {
       .click()
     const detail = page.getByRole("dialog", { name: "Converted to USD" })
     await expect(detail.getByText("Rates of 15 Jan 2026.")).toBeVisible()
-    await detail.getByRole("button", { name: "Delete" }).click()
+    await detail.getByRole("button", { name: "Undo conversion" }).click()
     await page
       .getByRole("alertdialog", { name: "Undo this conversion?" })
       .getByRole("button", { name: "Undo conversion" })
@@ -117,17 +146,13 @@ test.describe("conversions", () => {
       .getByRole("link")
       .click()
     await page.getByRole("button", { name: "More actions" }).click()
-    await page
-      .getByRole("menuitem", { name: "Convert direct balance to one currency" })
-      .click()
+    await page.getByRole("menuitem", { name: "Convert balances" }).click()
 
-    const dialog = page.getByRole("dialog", { name: "Convert direct balance" })
+    const dialog = page.getByRole("dialog", { name: "Convert balances" })
     await dialog.getByRole("button", { name: "Preview" }).click()
-    await expect(
-      dialog.getByText("CA$200.00", { exact: true }).first()
-    ).toBeVisible()
+    await expect(dialog.getByText(/CA\$200\.00/).first()).toBeVisible()
     await dialog.getByRole("button", { name: "Convert to USD" }).click()
-    await expectToast(page, "Balances converted to USD.")
+    await expectToast(page, "Balances are in USD.")
     await expect(
       page.getByRole("link", { name: /Converted to USD/ }).first()
     ).toBeVisible()
@@ -148,9 +173,7 @@ test.describe("conversions", () => {
 
     await addForeignBalance()
     await openApp(page, `${await groupPath("Maple Street")}/balances`)
-    await page
-      .getByRole("button", { name: "Convert balances to one currency" })
-      .click()
+    await page.getByRole("button", { name: "Convert balances" }).click()
     const dialog = page.getByRole("dialog", { name: "Convert balances" })
     await dialog.getByRole("combobox", { name: "Target currency" }).click()
     await page.getByRole("option", { name: /GBP/ }).click()
@@ -162,5 +185,80 @@ test.describe("conversions", () => {
     await expect(
       dialog.getByRole("button", { name: "Convert to GBP" })
     ).toBeDisabled()
+    await expect(dialog.getByRole("button", { name: "Retry" })).toBeHidden()
+  })
+
+  test("offers Retry when the rates service is unavailable", async ({
+    page,
+  }) => {
+    await addForeignBalance()
+    await page.route("**/v1/conversions/preview*", async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({
+          detail: "Exchange rates are unavailable right now. Try again later.",
+        }),
+        contentType: "application/json",
+        status: 503,
+      })
+    })
+    await openApp(page, `${await groupPath("Maple Street")}/balances`)
+    await page.getByRole("button", { name: "Convert balances" }).click()
+    const dialog = page.getByRole("dialog", { name: "Convert balances to USD" })
+    await dialog.getByRole("button", { name: "Preview" }).click()
+    await expect(dialog.getByRole("alert")).toContainText(
+      "Exchange rates are unavailable"
+    )
+    await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible()
+    await page.unroute("**/v1/conversions/preview*")
+    await dialog.getByRole("button", { name: "Retry" }).click()
+    await expect(
+      dialog.getByText(
+        "You will owe in US dollars instead of Canadian dollars."
+      )
+    ).toBeVisible()
+  })
+
+  test("an offline preview cannot queue a conversion", async ({ page }) => {
+    await addForeignBalance()
+    await openApp(page, `${await groupPath("Maple Street")}/balances`)
+    await page.getByRole("button", { name: "Convert balances" }).click()
+    const dialog = page.getByRole("dialog", {
+      name: "Convert balances to USD",
+    })
+    await dialog.getByRole("button", { name: "Preview" }).click()
+    await expect(
+      dialog.getByText(
+        "You will owe in US dollars instead of Canadian dollars."
+      )
+    ).toBeVisible()
+
+    const liveBefore = (await conversionRows()).expenses.filter(
+      (row) => row.deleted_at === null
+    ).length
+    await page.context().setOffline(true)
+    await dialog.getByRole("button", { name: "Convert to USD" }).click()
+    await expect(dialog.getByRole("alert")).toBeVisible()
+    await page.context().setOffline(false)
+    const offlineSince = Date.now()
+    await expect
+      .poll(
+        async () => {
+          const live = (await conversionRows()).expenses.filter(
+            (row) => row.deleted_at === null
+          ).length
+          return (
+            live === liveBefore &&
+            Date.now() - offlineSince >= 1500 &&
+            (await dialog.getByRole("alert").isVisible())
+          )
+        },
+        { intervals: [250], timeout: 10000 }
+      )
+      .toBe(true)
+    await expect(dialog).toBeVisible()
+    const liveAfter = (await conversionRows()).expenses.filter(
+      (row) => row.deleted_at === null
+    ).length
+    expect(liveAfter).toBe(liveBefore)
   })
 })

@@ -1,3 +1,11 @@
+import { diagnosticEvents } from "@chipin/core/telemetry"
+
+import {
+  getCurrentTelemetry,
+  getTelemetryGeneration,
+  sendTelemetryReport,
+} from "~/lib/telemetry-relay"
+
 const NO_BODY_STATUS_CODES = new Set([204, 205, 304])
 
 const getErrorDetail = (data: unknown) => {
@@ -62,14 +70,76 @@ export class ApiError<ErrorData = unknown> extends Error {
   }
 }
 
+const now = (): number =>
+  typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now()
+
+const isAbort = (error: unknown): boolean =>
+  error instanceof DOMException && error.name === "AbortError"
+
+type ReportContext = {
+  config: ReturnType<typeof getCurrentTelemetry>
+  generation: number
+  method: string
+  path: string
+  startedAt: number
+}
+
+const reportDiagnostics = (
+  context: ReportContext,
+  status: number | null,
+  requestId: string | undefined
+): void => {
+  try {
+    if (context.generation !== getTelemetryGeneration()) {
+      return
+    }
+    const durationMs = Math.max(0, Math.round(now() - context.startedAt))
+    const events = diagnosticEvents(
+      context.method,
+      context.path,
+      status,
+      durationMs
+    )
+    for (const event of events) {
+      void sendTelemetryReport(context.config, "web", event, {
+        duration_ms: durationMs,
+        ...(requestId !== undefined ? { request_id: requestId } : {}),
+        ...(status !== null ? { status } : {}),
+      })
+    }
+  } catch {
+    // Diagnostics never break the call they describe.
+  }
+}
+
 export const customFetch = async <T>(
   url: string,
   init?: RequestInit
 ): Promise<T> => {
-  const response = await fetch(url, {
-    credentials: "include",
-    ...init,
-  })
+  const context: ReportContext = {
+    config: getCurrentTelemetry(),
+    generation: getTelemetryGeneration(),
+    method: init?.method ?? "GET",
+    path: url,
+    startedAt: now(),
+  }
+  let response: Response
+  try {
+    response = await fetch(url, {
+      credentials: "include",
+      ...init,
+    })
+  } catch (error) {
+    if (!isAbort(error)) {
+      reportDiagnostics(context, null, undefined)
+    }
+    throw error
+  }
+  const requestId = response.headers.get("x-request-id") ?? undefined
+  // Report before reading the body: a slow body is not a call failure.
+  reportDiagnostics(context, response.status, requestId)
   const data = await parseResponseData(response)
 
   if (!response.ok) {

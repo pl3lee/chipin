@@ -1,3 +1,5 @@
+import { isNetworkError, networkFailureMessage } from "@chipin/core/errors"
+
 import { ApiError } from "@/api/api-error"
 
 export const isNotFoundError = (error: unknown): boolean =>
@@ -15,12 +17,8 @@ export const describeError = (
   }
 
   if (error instanceof Error) {
-    if (
-      error.message === "Network request failed" ||
-      error.message.includes("Failed to fetch") ||
-      error.message.includes("NetworkError")
-    ) {
-      return "Can't reach your server. Check that it is running."
+    if (isNetworkError(error)) {
+      return networkFailureMessage
     }
     return error.message === "" ? fallback : error.message
   }

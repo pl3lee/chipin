@@ -51,15 +51,18 @@ type MonthAmount struct {
 }
 
 // InsightsOutput is my spending in my default currency. Approximate is true when
-// a foreign currency was converted.
+// a foreign currency was converted. LeftOutCurrencies lists, sorted, the currencies
+// whose amounts no rate could convert; those amounts are in no figure of this output.
+// It is nil when nothing was left out.
 type InsightsOutput struct {
-	Currency     money.Currency
-	Approximate  bool
-	MyShareMinor int64
-	PaidMinor    int64
-	ByCategory   []CategoryAmount
-	ByMonth      []MonthAmount
-	TopExpenses  []domainexpense.Expense
+	Currency          money.Currency
+	LeftOutCurrencies []money.Currency
+	Approximate       bool
+	MyShareMinor      int64
+	PaidMinor         int64
+	ByCategory        []CategoryAmount
+	ByMonth           []MonthAmount
+	TopExpenses       []domainexpense.Expense
 }
 
 type GroupTotalsInput struct {

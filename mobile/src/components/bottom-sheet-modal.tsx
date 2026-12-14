@@ -20,6 +20,7 @@ import {
 } from "react-native"
 
 import { createSheetPresses } from "@/lib/sheet-presses"
+import { noteModalClosed, noteModalOpened } from "@/telemetry/replay"
 import { useTheme } from "@/theme/use-theme"
 
 const OPEN_MS = 250
@@ -101,6 +102,18 @@ export function BottomSheetModal({
     setMounted(true)
     presses.opened()
   }, [presses, visible])
+
+  // Session replay stops while a sheet is mounted: sheet content is never
+  // recorded, whatever route sits underneath it.
+  useEffect(() => {
+    if (!mounted) {
+      return
+    }
+    noteModalOpened()
+    return () => {
+      noteModalClosed()
+    }
+  }, [mounted])
 
   useEffect(() => {
     if (!visible && !mounted) {
