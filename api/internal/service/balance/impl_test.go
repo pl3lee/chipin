@@ -117,13 +117,29 @@ func TestGetBalances(t *testing.T) {
 			Currency: "USD", OwedToMeMinor: 6400, IOweMinor: 0, NetMinor: 6400, RatesDate: "2026-11-19",
 		},
 		Friends: []PersonBalances{
-			{Person: testUser(beaID, "Bea"), Balances: []money.Money{{Currency: "USD", AmountMinor: 2000}}},
+			{
+				Person:   testUser(beaID, "Bea"),
+				Balances: []money.Money{{Currency: "USD", AmountMinor: 2000}},
+				Groups: []GroupBalanceLine{
+					{GroupID: flatID, GroupName: "Flat", Balances: []money.Money{{Currency: "USD", AmountMinor: 5000}}},
+				},
+				Direct: []money.Money{{Currency: "USD", AmountMinor: -3000}},
+			},
 			{
 				Person:    testUser(cyID, "Cy"),
 				Balances:  []money.Money{{Currency: "EUR", AmountMinor: 4000}},
 				Converted: &ConvertedBalances{Currency: "USD", AmountMinor: 4400, RatesDate: "2026-11-19"},
+				Groups: []GroupBalanceLine{
+					{GroupID: lisbonID, GroupName: "Lisbon", Balances: []money.Money{{Currency: "EUR", AmountMinor: 4000}}},
+				},
+				Direct: []money.Money{},
 			},
-			{Person: testUser(deeID, "Dee"), Balances: []money.Money{}},
+			{
+				Person:   testUser(deeID, "Dee"),
+				Balances: []money.Money{},
+				Groups:   []GroupBalanceLine{},
+				Direct:   []money.Money{},
+			},
 		},
 		Groups: []GroupPosition{
 			{GroupID: flatID, Balances: []money.Money{{Currency: "USD", AmountMinor: 5000}}},

@@ -4,12 +4,10 @@ import type {
   FriendBalanceBody,
   MoneyBody,
   Person,
-  SuggestionBody,
 } from "./generated/model"
 
 import {
   type HomeBalances,
-  type HomeGroup,
   homeConversionLine,
   homeConversionParts,
   homeFigures,
@@ -19,8 +17,6 @@ import {
   homeSummary,
 } from "./home"
 
-const meId = "01a2170c-a600-7820-9233-aa834afaa0f4"
-
 const person = (id: string, name: string): Person => ({
   avatar_url: "",
   email: null,
@@ -29,13 +25,6 @@ const person = (id: string, name: string): Person => ({
   is_placeholder: false,
   name,
 })
-
-const me = person(meId, "Dev User")
-
-const groups: HomeGroup[] = [
-  { id: "g1", name: "Lisbon trip" },
-  { id: "g2", name: "Maple Street" },
-]
 
 const total = (
   currency: string,
@@ -70,20 +59,6 @@ const friend = (
   person: person(id, name),
 })
 
-const suggestion = (
-  from: Person,
-  to: Person,
-  amountMinor: number,
-  groupId: string | null,
-  currency = "USD"
-): SuggestionBody => ({
-  amount_minor: amountMinor,
-  currency,
-  from,
-  group_id: groupId,
-  to,
-})
-
 describe("homeFigures", () => {
   it("keeps the converted totals and the currencies with money in them", () => {
     const figures = homeFigures(
@@ -111,15 +86,13 @@ describe("homeFigures", () => {
       ratesDate: "2026-11-26",
     })
     expect(figures.rows.map((row) => row.currency)).toEqual(["USD", "EUR"])
-    expect(figures.mixedCurrencies).toBe(true)
   })
 
-  it("is not mixed when only one currency holds money", () => {
+  it("drops currencies with no money", () => {
     const figures = homeFigures(
       balances({ totals: [total("USD", 1000, 0, 1000), total("EUR", 0, 0, 0)] })
     )
 
-    expect(figures.mixedCurrencies).toBe(false)
     expect(figures.rows).toHaveLength(1)
   })
 
@@ -139,7 +112,6 @@ describe("homeFigures", () => {
       homeFigures(balances({ converted: null, totals: [] }))
     ).toMatchObject({
       converted: null,
-      mixedCurrencies: false,
       rows: [],
     })
     expect(homeFigures(null).rows).toEqual([])
@@ -192,25 +164,47 @@ describe("homeSummary", () => {
 })
 
 describe("homePeople", () => {
-  const friends = [
-    friend("f1", "Sam Rivera", [{ amount_minor: 4210, currency: "USD" }]),
-    friend("f2", "Alex Chen", [
-      { amount_minor: 12773, currency: "EUR" },
-      { amount_minor: -78031, currency: "USD" },
-    ]),
+  const friends: FriendBalanceBody[] = [
+    {
+      balances: [{ amount_minor: 4210, currency: "USD" }],
+      groups: [
+        {
+          balances: [{ amount_minor: 4210, currency: "USD" }],
+          group_id: "g1",
+          group_name: "Lisbon trip",
+        },
+      ],
+      person: person("f1", "Sam Rivera"),
+    },
+    {
+      balances: [
+        { amount_minor: 12773, currency: "EUR" },
+        { amount_minor: -78031, currency: "USD" },
+      ],
+      groups: [
+        {
+          balances: [{ amount_minor: 12773, currency: "EUR" }],
+          group_id: "g1",
+          group_name: "Lisbon trip",
+        },
+        {
+          balances: [{ amount_minor: -78031, currency: "USD" }],
+          group_id: "g2",
+          group_name: "Maple Street",
+        },
+      ],
+      person: person("f2", "Alex Chen"),
+    },
     friend("f3", "Priya Nair", [{ amount_minor: 0, currency: "USD" }]),
-    friend("f4", "Jordan Blake", [{ amount_minor: 1299, currency: "USD" }]),
-  ]
-
-  const suggestions = [
-    suggestion(person("f1", "Sam Rivera"), me, 4210, "g1"),
-    suggestion(person("f2", "Alex Chen"), me, 12773, "g1", "EUR"),
-    suggestion(me, person("f2", "Alex Chen"), 78031, "g2"),
-    suggestion(person("f4", "Jordan Blake"), me, 1299, null),
+    {
+      balances: [{ amount_minor: 1299, currency: "USD" }],
+      direct: [{ amount_minor: 1299, currency: "USD" }],
+      person: person("f4", "Jordan Blake"),
+    },
   ]
 
   it("lists people with money once, largest first", () => {
-    const people = homePeople(friends, suggestions, groups, meId)
+    const people = homePeople(friends)
 
     expect(people.active.map((entry) => entry.person.name)).toEqual([
       "Alex Chen",
@@ -221,7 +215,7 @@ describe("homePeople", () => {
   })
 
   it("keeps every currency and both directions on one row", () => {
-    const people = homePeople(friends, suggestions, groups, meId)
+    const people = homePeople(friends)
 
     expect(people.active[0]?.balances).toEqual([
       { amountMinor: 12773, currency: "EUR" },
@@ -229,31 +223,46 @@ describe("homePeople", () => {
     ])
   })
 
-  it("names the groups behind a balance once, in suggestion order", () => {
-    const people = homePeople(friends, suggestions, groups, meId)
+  it("builds sources from the breakdown, keyed by group id, signed, largest first", () => {
+    const people = homePeople(friends)
+    const alex = people.active[0]
+    if (!alex) {
+      throw new Error("Alex Chen row missing")
+    }
 
-    expect(people.active[0]?.via).toEqual(["Lisbon trip", "Maple Street"])
-    expect(people.active[1]?.via).toEqual(["Lisbon trip"])
-    expect(people.active[2]?.via).toEqual(["Direct"])
+    expect(alex.sources).toEqual([
+      {
+        amountMinor: -78031,
+        currency: "USD",
+        groupId: "g2",
+        label: "Maple Street",
+      },
+      {
+        amountMinor: 12773,
+        currency: "EUR",
+        groupId: "g1",
+        label: "Lisbon trip",
+      },
+    ])
+    expect(homePersonSourcesLine(alex)).toBe(
+      "Maple Street $780.31 · Lisbon trip €127.73"
+    )
+    expect(people.active[2]?.sources).toEqual([
+      { amountMinor: 1299, currency: "USD", groupId: null, label: "Direct" },
+    ])
   })
 
-  it("has no via names for a person without a suggestion", () => {
-    const people = homePeople(
-      [friend("f1", "Sam Rivera", [{ amount_minor: 500, currency: "USD" }])],
-      [],
-      groups,
-      meId
-    )
+  it("has no sources without a breakdown", () => {
+    const people = homePeople([
+      friend("f1", "Sam Rivera", [{ amount_minor: 500, currency: "USD" }]),
+    ])
 
-    expect(people.active[0]?.via).toEqual([])
+    expect(people.active[0]?.sources).toEqual([])
   })
 
   it("is empty with no friends", () => {
-    expect(homePeople([], [], groups, meId)).toEqual({
-      active: [],
-      settled: [],
-    })
-    expect(homePeople(null, null, groups, meId).active).toEqual([])
+    expect(homePeople([])).toEqual({ active: [], settled: [] })
+    expect(homePeople(null).active).toEqual([])
   })
 })
 
@@ -268,67 +277,37 @@ describe("homePeople with two people called Noor Haddad", () => {
       is_placeholder: true,
     }
     const friends: FriendBalanceBody[] = [
-      { balances: [{ amount_minor: 6000, currency: "USD" }], person: member },
+      {
+        balances: [{ amount_minor: 6000, currency: "USD" }],
+        groups: [
+          {
+            balances: [{ amount_minor: 6000, currency: "USD" }],
+            group_id: "g1",
+            group_name: "Sunset apartment",
+          },
+        ],
+        person: member,
+      },
       {
         balances: [{ amount_minor: 4000, currency: "USD" }],
+        direct: [{ amount_minor: 4000, currency: "USD" }],
         person: placeholder,
       },
     ]
-    const suggestions = [
-      suggestion(member, me, 6000, "g1"),
-      suggestion(placeholder, me, 4000, null),
-    ]
 
-    const people = homePeople(friends, suggestions, groups, meId)
+    const people = homePeople(friends)
+    const [signedUp, nameOnly] = people.active
+    if (!signedUp || !nameOnly) {
+      throw new Error("both Noor rows missing")
+    }
 
-    expect(people.active).toHaveLength(2)
     expect(people.active.map((entry) => entry.person.id)).toEqual([
       "member-noor",
       "placeholder-noor",
     ])
-    expect(people.active[1]?.person.is_placeholder).toBe(true)
-    expect(people.active[0]?.balances).toEqual([
-      { amountMinor: 6000, currency: "USD" },
-    ])
-    expect(people.active[1]?.balances).toEqual([
-      { amountMinor: 4000, currency: "USD" },
-    ])
-    expect(homePersonSourcesLine(people.active[0] as never)).toBe(
-      "Lisbon trip $60.00"
-    )
-    expect(homePersonSourcesLine(people.active[1] as never)).toBe(
-      "Direct $40.00"
-    )
-  })
-
-  it("does not merge two records that share an email", () => {
-    const member: Person = {
-      ...person("member-noor", "Noor Haddad"),
-      email: "noor@example.com",
-    }
-    const placeholder: Person = {
-      ...person("placeholder-noor", "Noor Haddad"),
-      email: "noor@example.com",
-      is_placeholder: true,
-    }
-
-    const people = homePeople(
-      [
-        { balances: [{ amount_minor: 1000, currency: "USD" }], person: member },
-        {
-          balances: [{ amount_minor: 2000, currency: "USD" }],
-          person: placeholder,
-        },
-      ],
-      [],
-      groups,
-      meId
-    )
-
-    expect(people.active.map((entry) => entry.person.id)).toEqual([
-      "placeholder-noor",
-      "member-noor",
-    ])
+    expect(nameOnly.person.is_placeholder).toBe(true)
+    expect(homePersonSourcesLine(signedUp)).toBe("Sunset apartment $60.00")
+    expect(homePersonSourcesLine(nameOnly)).toBe("Direct $40.00")
   })
 })
 
@@ -388,23 +367,15 @@ describe("homeConversionLine", () => {
 })
 
 describe("homeStanding", () => {
-  const cancellingDebts = homePeople(
-    [
-      friend("a", "Alice", [{ amount_minor: 2000, currency: "USD" }]),
-      friend("b", "Bob", [{ amount_minor: -2000, currency: "USD" }]),
-    ],
-    [],
-    groups,
-    meId
-  )
+  const cancellingDebts = homePeople([
+    friend("a", "Alice", [{ amount_minor: 2000, currency: "USD" }]),
+    friend("b", "Bob", [{ amount_minor: -2000, currency: "USD" }]),
+  ])
 
   it("is settled when nobody carries a balance", () => {
-    const people = homePeople(
-      [friend("a", "Alice", [{ amount_minor: 0, currency: "USD" }])],
-      [],
-      groups,
-      meId
-    )
+    const people = homePeople([
+      friend("a", "Alice", [{ amount_minor: 0, currency: "USD" }]),
+    ])
 
     expect(homeStanding(homeFigures(balances({ totals: [] })), people)).toBe(
       "settled"

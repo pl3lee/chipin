@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  addFriendDestination,
-  addFriendRequested,
+  aboutSavedStorageKey,
   appReturnTo,
   profileErrorMessage,
   setupSkippedStorageKey,
@@ -79,14 +78,7 @@ describe("profileErrorMessage", () => {
 
 describe("welcomeIntent", () => {
   it("reads only the buttons the page draws", () => {
-    for (const intent of [
-      "save",
-      "complete",
-      "friend",
-      "group",
-      "skipAbout",
-      "standaloneSkip",
-    ]) {
+    for (const intent of ["save", "complete", "friend", "group", "skipAbout"]) {
       expect(welcomeIntent(intent)).toBe(intent)
     }
   })
@@ -118,25 +110,34 @@ describe("welcomeDestination", () => {
   })
 })
 
-describe("addFriendRequested", () => {
-  it("reads the one link both sides use", () => {
-    expect(addFriendDestination()).toBe("/app/friends?addFriend=1")
-    expect(addFriendRequested("1")).toBe(true)
-    expect(addFriendRequested("0")).toBe(false)
-    expect(addFriendRequested(null)).toBe(false)
-  })
-})
-
 describe("shouldShowFinishSetupCard", () => {
-  it("shows only for the person whose record this device kept", () => {
+  it("shows only for the person whose record this device kept, until About you is saved", () => {
     expect(setupSkippedStorageKey("user-1")).toBe("chipin.setupSkipped.user-1")
-    expect(shouldShowFinishSetupCard({ stored: "1", userId: "user-1" })).toBe(
-      true
-    )
-    expect(shouldShowFinishSetupCard({ stored: null, userId: "user-1" })).toBe(
-      false
-    )
-    expect(shouldShowFinishSetupCard({ stored: "1", userId: "" })).toBe(false)
+    expect(aboutSavedStorageKey("user-1")).toBe("chipin.aboutSaved.user-1")
+    expect(
+      shouldShowFinishSetupCard({
+        aboutSaved: null,
+        stored: "1",
+        userId: "user-1",
+      })
+    ).toBe(true)
+    expect(
+      shouldShowFinishSetupCard({
+        aboutSaved: null,
+        stored: null,
+        userId: "user-1",
+      })
+    ).toBe(false)
+    expect(
+      shouldShowFinishSetupCard({
+        aboutSaved: "1",
+        stored: "1",
+        userId: "user-1",
+      })
+    ).toBe(false)
+    expect(
+      shouldShowFinishSetupCard({ aboutSaved: null, stored: "1", userId: "" })
+    ).toBe(false)
   })
 })
 

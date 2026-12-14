@@ -1,11 +1,23 @@
 import {
+  FINISH_SETUP_BODY,
+  FINISH_SETUP_BUTTON,
+  FINISH_SETUP_DISMISS_LABEL,
+  FINISH_SETUP_TITLE,
+} from "@chipin/core/first-run"
+import {
+  HOME_CONVERSION_PREFIX,
+  HOME_CONVERSION_SEPARATOR,
+  HOME_CONVERSION_SUFFIX,
+  HOME_SOURCES_SEPARATOR,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
   type HomeSummaryEntry,
+  homeConversionLine,
   homeConversionParts,
   homeFigures,
   homePeople,
+  homePersonSourcesLine,
   homeStanding,
   homeSummary,
 } from "@chipin/core/home"
@@ -27,13 +39,14 @@ import { convertedAtRates } from "~/features/conversion/conversion"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { CreateGroupDialog } from "~/features/groups/create-group-dialog"
 import {
+  aboutSavedStorageKey,
   SETUP_FINISHED_PARAM,
   setupSkippedStorageKey,
   shouldShowFinishSetupCard,
 } from "~/features/onboarding/welcome"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import type { ShellData } from "~/features/shell/shell-data"
-import { useGetV1Balances, useGetV1SettleUp } from "~/generated/api/client"
+import { useGetV1Balances } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 import { pluralize } from "~/lib/plural"
 
@@ -45,36 +58,50 @@ const summaryLabels: Record<HomeSummaryEntry["direction"], string> = {
 function ConversionLine({ figures }: { figures: HomeFigures }) {
   const parts = homeConversionParts(figures)
   const converted = figures.converted
-  if (parts.length === 0 || converted === null) {
+  const line = homeConversionLine(figures)
+  if (parts.length === 0 || converted === null || line === null) {
     return null
   }
   return (
     <Popover>
-      <PopoverTrigger
-        aria-label={`Converted to ${converted.currency}. ${convertedAtRates(converted.ratesDate)}`}
-        className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-      >
-        <Info className="size-4 shrink-0" />
-        <span>
-          Includes{" "}
-          {parts.map((part, index) => (
-            <span key={part.currency}>
-              {index > 0 ? " and " : ""}
-              <Money
-                amountMinor={part.amountMinor}
-                currency={part.currency}
-                tone="muted"
-              />
-            </span>
-          ))}{" "}
-          converted at today&apos;s rate
-        </span>
-      </PopoverTrigger>
+      <div className="mt-2 rounded-[10px] bg-primary/10">
+        <PopoverTrigger
+          aria-label={line}
+          className="flex min-h-11 w-full items-center gap-1.5 px-3 text-left text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          <Info className="size-4 shrink-0" />
+          <span>
+            {HOME_CONVERSION_PREFIX}
+            {parts.map((part, index) => (
+              <span key={part.currency}>
+                {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
+                <Money
+                  amountMinor={part.amountMinor}
+                  currency={part.currency}
+                  tone="muted"
+                />
+              </span>
+            ))}
+            {HOME_CONVERSION_SUFFIX}
+          </span>
+        </PopoverTrigger>
+      </div>
       <PopoverContent align="start">
         <p className="font-medium">Converted to {converted.currency}</p>
         <p className="mt-1 text-muted-foreground">
           {convertedAtRates(converted.ratesDate)}
         </p>
+        <ul className="mt-2 space-y-1">
+          {parts.map((part) => (
+            <li key={part.currency}>
+              <Money
+                amountMinor={part.amountMinor}
+                currency={part.currency}
+                tone="muted"
+              />
+            </li>
+          ))}
+        </ul>
       </PopoverContent>
     </Popover>
   )
@@ -86,14 +113,14 @@ function FinishSetupCard({ onDismiss }: { onDismiss: () => void }) {
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="font-heading font-semibold text-base">
-            Finish setting up
+            {FINISH_SETUP_TITLE}
           </h2>
           <p className="mt-1 text-muted-foreground text-sm">
-            Add your name and default currency.
+            {FINISH_SETUP_BODY}
           </p>
         </div>
         <button
-          aria-label="Dismiss finish setting up"
+          aria-label={FINISH_SETUP_DISMISS_LABEL}
           className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           onClick={onDismiss}
           type="button"
@@ -105,7 +132,7 @@ function FinishSetupCard({ onDismiss }: { onDismiss: () => void }) {
         className={buttonVariants({ className: "mt-4" })}
         to="/welcome?step=about&standalone=1"
       >
-        Finish setting up
+        {FINISH_SETUP_BUTTON}
       </Link>
     </section>
   )
@@ -249,9 +276,13 @@ function PersonRow({ entry }: { entry: HomePerson }) {
           <ApproxAmount className="mt-0.5 block" converted={entry.converted} />
           {entry.sources.length > 0 ? (
             <span className="mt-0.5 block text-muted-foreground text-xs">
+              <span className="sr-only">{homePersonSourcesLine(entry)}</span>
               {entry.sources.map((source, index) => (
-                <span key={`${source.label}-${source.currency}`}>
-                  {index > 0 ? " · " : ""}
+                <span
+                  aria-hidden="true"
+                  key={`${source.label}-${source.currency}`}
+                >
+                  {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
                   {source.label}{" "}
                   <Money
                     amountMinor={Math.abs(source.amountMinor)}
@@ -380,15 +411,16 @@ function FirstRun({ defaultCurrency }: { defaultCurrency: string }) {
 
 export function Home({ shell }: { shell: ShellData }) {
   const balancesQuery = useGetV1Balances()
-  const settleUpQuery = useGetV1SettleUp()
   const balances = successData(balancesQuery.data?.data)
   const [searchParams, setSearchParams] = useSearchParams()
   const [showFinishSetup, setShowFinishSetup] = useState(false)
   const skippedKey = setupSkippedStorageKey(shell.me.id)
+  const savedKey = aboutSavedStorageKey(shell.me.id)
 
   useEffect(() => {
     if (searchParams.get(SETUP_FINISHED_PARAM) === "1") {
       try {
+        window.localStorage.setItem(savedKey, "1")
         window.localStorage.removeItem(skippedKey)
       } catch {
         // The card stays hidden below either way.
@@ -400,15 +432,18 @@ export function Home({ shell }: { shell: ShellData }) {
       return
     }
     let stored: string | null = null
+    let aboutSaved: string | null = null
     try {
       stored = window.localStorage.getItem(skippedKey)
+      aboutSaved = window.localStorage.getItem(savedKey)
     } catch {
       stored = null
+      aboutSaved = null
     }
     setShowFinishSetup(
-      shouldShowFinishSetupCard({ stored, userId: shell.me.id })
+      shouldShowFinishSetupCard({ aboutSaved, stored, userId: shell.me.id })
     )
-  }, [searchParams, setSearchParams, shell.me.id, skippedKey])
+  }, [savedKey, searchParams, setSearchParams, shell.me.id, skippedKey])
 
   const dismissFinishSetup = () => {
     try {
@@ -446,12 +481,7 @@ export function Home({ shell }: { shell: ShellData }) {
   }
 
   const figures = homeFigures(balances)
-  const people = homePeople(
-    balances?.friends,
-    successData(settleUpQuery.data?.data)?.suggestions,
-    shell.groups,
-    shell.me.id
-  )
+  const people = homePeople(balances?.friends)
   const standing = homeStanding(figures, people)
 
   return (
@@ -461,8 +491,8 @@ export function Home({ shell }: { shell: ShellData }) {
         <h1 className="font-heading font-semibold text-2xl tracking-tight sm:text-3xl">
           <Headline figures={figures} standing={standing} />
         </h1>
-        <ConversionLine figures={figures} />
         <Summary figures={figures} />
+        <ConversionLine figures={figures} />
       </header>
 
       {people.active.length > 0 ? <PeopleList people={people.active} /> : null}

@@ -1,3 +1,4 @@
+import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
 import { outstandingBalances } from "@chipin/core/friend"
 import type { FriendBalanceBody } from "@chipin/core/generated/model"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -13,7 +14,6 @@ import { Screen } from "@/components/screen"
 import { useGetV1Balances, useGetV1Friends } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import { ADD_FRIEND_PARAM, addFriendRequested } from "@/lib/onboarding"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 

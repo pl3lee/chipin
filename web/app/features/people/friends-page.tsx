@@ -1,4 +1,5 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
+import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
 import { outstandingBalances } from "@chipin/core/friend"
 import { UserPlus, UsersRound } from "lucide-react"
 import { useState } from "react"
@@ -9,10 +10,6 @@ import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
-import {
-  ADD_FRIEND_PARAM,
-  addFriendRequested,
-} from "~/features/onboarding/welcome"
 import { AddFriendDialog } from "~/features/people/add-friend-dialog"
 import { useGetV1Balances, useGetV1Friends } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"

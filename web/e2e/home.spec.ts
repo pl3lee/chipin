@@ -21,7 +21,7 @@ test.describe("home", () => {
     await expect(main).toContainText(
       /Includes CA\$200\.00 and €127\.73 .* converted at today's rate/
     )
-    await page.getByRole("button", { name: /Converted to USD/ }).click()
+    await page.getByRole("button", { name: /Includes CA\$200\.00/ }).click()
     await expect(
       page.getByText("Converted at rates of 15 Jan 2026", { exact: true })
     ).toBeVisible()

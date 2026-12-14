@@ -908,6 +908,18 @@ components:
             - "null"
         converted:
           $ref: "#/components/schemas/ConvertedBalancesBody"
+        direct:
+          items:
+            $ref: "#/components/schemas/MoneyBody"
+          type:
+            - array
+            - "null"
+        groups:
+          items:
+            $ref: "#/components/schemas/GroupBalanceLineBody"
+          type:
+            - array
+            - "null"
         person:
           $ref: "#/components/schemas/Person"
       required:

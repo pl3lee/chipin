@@ -50,8 +50,9 @@ tags: [onboarding]
     visible: "New group"
     timeout: 30000
 
-# Leaving the group editor lands in the app: Back cannot reopen setup.
-- back
+# Cancel closes the editor (Android Back only dismisses its autofocus
+# keyboard); leaving it lands in the app, and Back cannot reopen setup.
+- tapOn: "Cancel"
 - extendedWaitUntil:
     visible: "Overall, you owe [$]741[.]86"
     timeout: 60000

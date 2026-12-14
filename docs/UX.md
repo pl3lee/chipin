@@ -65,8 +65,9 @@ dots) and "New group"; bottom: account menu (settings, connected agents, import/
 sign out). Friends are not listed one by one in the sidebar.
 
 Mobile (< 768px): no hamburger needed for primary navigation; bottom tab bar with Home, Groups,
-Friends, Activity; Home floats a labelled **+ Add expense** pill at the bottom right above the tabs, at least 44dp tall, with the list padded so it never covers the last row; account menu from the avatar in the
-top bar.
+Friends, Activity; a floating **+** adds an expense; account menu from the avatar in the
+top bar. The app's Home instead floats a labelled **+ Add expense** pill at the bottom right
+above the tabs, at least 44dp tall, with the list padded so it never covers the last row.
 On a tablet the app keeps the phone layout inside a 640dp column down the middle of the screen and
 the tab bar stays a cluster under it, rather than stretching a phone column across the display.
 
@@ -166,8 +167,9 @@ Both clients then ask the same two questions, web at `/welcome` and mobile as a 
   and on the stored one on web. **Continue** saves through `PATCH /v1/me`; **Skip** finishes the
   flow without saving. A name that fails the server's rule is answered in place, with what was
   typed kept. On mobile the card also carries a **Notify me when someone adds an expense** switch
-  (on by default; web has no push, so it has no switch): **Continue** asks for the system
-  permission only when the switch is on and the phone has never been asked, and with it off the
+  (shown only when the phone has never been asked for notification permission, on by default;
+  web has no push, so it has no switch): **Continue** asks for the system permission only when
+  the switch is on, on every save including a standalone About you from the Home card, and with it off the
   app asks again later after the first action with other people. The invite path hides the switch
   and keeps its rule: the join screen asks after joining.
 - **Start with something** — three choices: **Create a group** (a household, a trip, or a couple),
@@ -227,17 +229,19 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 
 - One headline sentence with the net position in my default currency: "Overall, you owe
   **$951.27**" (or "you are owed", or "You're all settled up"). Under it, one muted line:
-  "You owe $1,166.52 · you're owed $215.25". When part of the total was converted, one muted
-  line under the headline names that part in its original currency — "Includes €40.00 converted
-  at today's rate" (several currencies joined by " and ") — with an info icon, the whole line a
-  44dp tap target showing the rates; there is no "≈" glyph.
+  "You owe $1,166.52 · you're owed $215.25". Below that line, when part of the total was
+  converted, a tinted strip names that part in its original currency — "Includes €40.00
+  converted at today's rate" (several currencies joined by " and ") — with an info icon; the
+  whole strip is a 44dp tap target showing the rate date and each converted amount, and its
+  accessible name is the visible sentence. There is no "≈" glyph.
 - One list of people with a non-zero balance, largest first, one row per person record — two
   people who share a name (a signed-up Noor and a name-only placeholder Noor) stay two rows, the
   placeholder's dashed avatar and its accessible name ("Noor Haddad, not signed up yet") saying
   which is which. Each row: avatar, name, one sentence per currency
   ("you owe $780.31", "owes you €127.73") and, under the amount, one muted line listing every
-  source with its amount ("Sunset apartment $639.85 · Direct $60.00"; each group, and Direct for
-  non-group expenses). The row opens the friend page; a **Settle up** button appears on the row (on
+  source with its amount, largest first ("Sunset apartment $639.85 · Direct $60.00"; each group
+  from the balance breakdown by group id, archived groups included, and Direct for non-group
+  expenses). The row opens the friend page; a **Settle up** button appears on the row (on
   hover on desktop, always on mobile).
 - Below the list, a muted link "Show 1 settled friend". No separate settle-up strip, no
   owe/owed columns.

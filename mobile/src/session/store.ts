@@ -3,7 +3,9 @@ import * as SecureStore from "expo-secure-store"
 import {
   type OnboardingDone,
   resetOpenedPushPaths,
-  type SetupSkipped,
+  type SetupRecord,
+  type SetupRecords,
+  setupRecordKey,
 } from "@/lib/onboarding"
 import type { PendingPushPath } from "@/lib/push-path"
 import type { Discovery, DiscoveryMode, SignupMode } from "./api"
@@ -18,6 +20,7 @@ const PENDING_INVITE_KEY = "chipin.pendingInvite"
 const PENDING_PUSH_PATH_KEY = "chipin.pendingPushPath"
 const ONBOARDING_DONE_KEY = "chipin.onboardingDone"
 const ONBOARDING_SKIPPED_KEY = "chipin.onboardingSkipped"
+const SETUP_RECORDS_KEY = "chipin.setupRecords"
 // Written by older builds for the persisted PostHog target. Current builds
 // never read or write it; hydration deletes whatever an upgrade left behind.
 const LEGACY_ANALYTICS_KEY = "chipin.analytics"
@@ -30,11 +33,12 @@ export type SessionState = {
   message: string | null
   notice: string | null
   onboardingDone: OnboardingDone | null
-  onboardingSkipped: SetupSkipped | null
   origin: string | null
+  pendingSetupSkip: boolean
   pendingInvite: string | null
   pendingPushPath: PendingPushPath | null
   phase: SessionPhase
+  setupRecords: SetupRecords
   signIn: DiscoveryMode | null
   signup: SignupMode
   token: string | null
@@ -46,11 +50,12 @@ let state: SessionState = {
   message: null,
   notice: null,
   onboardingDone: null,
-  onboardingSkipped: null,
   origin: null,
+  pendingSetupSkip: false,
   pendingInvite: null,
   pendingPushPath: null,
   phase: "loading",
+  setupRecords: {},
   signIn: null,
   signup: "open",
   token: null,
@@ -145,26 +150,62 @@ export const clearOnboardingDone = (): void => {
   SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY).catch(() => undefined)
 }
 
-/** Records that this person skipped About you on this server, for the Home card. */
-export const markOnboardingSkipped = (personId: string): void => {
+const persistSetupRecords = (records: SetupRecords): void => {
+  SecureStore.setItemAsync(SETUP_RECORDS_KEY, JSON.stringify(records)).catch(
+    () => undefined
+  )
+}
+
+const updateSetupRecord = (
+  personId: string,
+  patch: Partial<SetupRecord>
+): void => {
   const { origin } = state
   if (origin === null || personId === "") {
     return
   }
-  const skipped: SetupSkipped = { origin, personId }
-  update({ onboardingSkipped: skipped })
-  SecureStore.setItemAsync(
-    ONBOARDING_SKIPPED_KEY,
-    JSON.stringify(skipped)
-  ).catch(() => undefined)
+  const key = setupRecordKey(origin, personId)
+  const current = state.setupRecords[key] ?? {
+    aboutSaved: false,
+    origin,
+    personId,
+    skipped: false,
+  }
+  const next = { ...state.setupRecords, [key]: { ...current, ...patch } }
+  update({ setupRecords: next })
+  persistSetupRecords(next)
 }
 
-export const clearOnboardingSkipped = (): void => {
-  if (state.onboardingSkipped === null) {
+/** Records that this person skipped setup on this server, unless About you was saved. */
+export const recordSetupSkipped = (personId: string): void => {
+  const { origin } = state
+  if (origin === null || personId === "") {
     return
   }
-  update({ onboardingSkipped: null })
-  SecureStore.deleteItemAsync(ONBOARDING_SKIPPED_KEY).catch(() => undefined)
+  if (state.setupRecords[setupRecordKey(origin, personId)]?.aboutSaved) {
+    return
+  }
+  updateSetupRecord(personId, { skipped: true })
+}
+
+/** Records that this person saved About you: no card, whatever a later Skip does. */
+export const recordAboutSaved = (personId: string): void => {
+  updateSetupRecord(personId, { aboutSaved: true, skipped: false })
+}
+
+/** Clears only this account's card record, on this server. */
+export const clearSetupSkippedFor = (personId: string): void => {
+  updateSetupRecord(personId, { skipped: false })
+}
+
+export const markPendingSetupSkip = (): void => {
+  update({ pendingSetupSkip: true })
+}
+
+export const clearPendingSetupSkip = (): void => {
+  if (state.pendingSetupSkip) {
+    update({ pendingSetupSkip: false })
+  }
 }
 
 export const keepPendingInvite = (invite: string): void => {
@@ -236,14 +277,12 @@ export const adoptServer = async (
       ? SecureStore.deleteItemAsync(TOKEN_KEY)
       : SecureStore.setItemAsync(TOKEN_KEY, token),
     SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY),
-    SecureStore.deleteItemAsync(ONBOARDING_SKIPPED_KEY),
   ])
   update({
     telemetry: discovery.telemetry,
     authProviders: discovery.authProviders,
     message: null,
     onboardingDone: null,
-    onboardingSkipped: null,
     origin,
     phase: token === null ? "needs-sign-in" : "ready",
     signIn: discovery.signIn,
@@ -265,7 +304,6 @@ export const clearServer = async (): Promise<void> => {
     SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
     SecureStore.deleteItemAsync(PENDING_PUSH_PATH_KEY),
     SecureStore.deleteItemAsync(ONBOARDING_DONE_KEY),
-    SecureStore.deleteItemAsync(ONBOARDING_SKIPPED_KEY),
     SecureStore.deleteItemAsync(LEGACY_ANALYTICS_KEY),
   ])
   update({
@@ -273,7 +311,6 @@ export const clearServer = async (): Promise<void> => {
     authProviders: [],
     message: null,
     onboardingDone: null,
-    onboardingSkipped: null,
     origin: null,
     pendingInvite: null,
     pendingPushPath: null,
@@ -327,8 +364,8 @@ type StoredSession = {
   authProviders: string[] | null
   mode: DiscoveryMode | null
   onboardingDone: OnboardingDone | null
-  onboardingSkipped: SetupSkipped | null
   origin: string | null
+  setupRecords: SetupRecords
   pendingInvite: string | null
   pendingPushPath: PendingPushPath | null
   signup: SignupMode
@@ -383,6 +420,52 @@ const readStoredOnboardingDone = (
   return null
 }
 
+const readStoredSetupRecords = (
+  value: string | null,
+  legacyValue: string | null
+): SetupRecords => {
+  const records: Record<string, SetupRecord> = {}
+  if (value !== null) {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (typeof parsed === "object" && parsed !== null) {
+        for (const entry of Object.values(parsed)) {
+          if (typeof entry !== "object" || entry === null) {
+            continue
+          }
+          const record = entry as Partial<SetupRecord>
+          if (
+            typeof record.origin === "string" &&
+            record.origin !== "" &&
+            typeof record.personId === "string" &&
+            record.personId !== ""
+          ) {
+            records[setupRecordKey(record.origin, record.personId)] = {
+              aboutSaved: record.aboutSaved === true,
+              origin: record.origin,
+              personId: record.personId,
+              skipped: record.skipped === true,
+            }
+          }
+        }
+      }
+    } catch {
+      return {}
+    }
+  }
+  const legacy = readStoredOnboardingDone(legacyValue)
+  if (legacy !== null) {
+    const key = setupRecordKey(legacy.origin, legacy.personId)
+    records[key] ??= {
+      aboutSaved: false,
+      origin: legacy.origin,
+      personId: legacy.personId,
+      skipped: true,
+    }
+  }
+  return records
+}
+
 const readStoredPushPath = (value: string | null): PendingPushPath | null => {
   if (value === null) {
     return null
@@ -415,6 +498,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     storedPushPath,
     onboardingDone,
     onboardingSkipped,
+    setupRecords,
   ] = await Promise.all([
     SecureStore.getItemAsync(ORIGIN_KEY),
     SecureStore.getItemAsync(TOKEN_KEY),
@@ -425,13 +509,14 @@ const readStoredSession = async (): Promise<StoredSession> => {
     SecureStore.getItemAsync(PENDING_PUSH_PATH_KEY),
     SecureStore.getItemAsync(ONBOARDING_DONE_KEY),
     SecureStore.getItemAsync(ONBOARDING_SKIPPED_KEY),
+    SecureStore.getItemAsync(SETUP_RECORDS_KEY),
   ])
 
   return {
     authProviders: readStoredProviders(providers),
     mode: mode === "google" || mode === "local-bypass" ? mode : null,
     onboardingDone: readStoredOnboardingDone(onboardingDone),
-    onboardingSkipped: readStoredOnboardingDone(onboardingSkipped),
+    setupRecords: readStoredSetupRecords(setupRecords, onboardingSkipped),
     origin,
     pendingInvite,
     pendingPushPath: readStoredPushPath(storedPushPath),
@@ -513,10 +598,7 @@ const hydrate = async (): Promise<void> => {
       stored.onboardingDone?.origin === stored.origin
         ? stored.onboardingDone
         : null,
-    onboardingSkipped:
-      stored.onboardingSkipped?.origin === stored.origin
-        ? stored.onboardingSkipped
-        : null,
+    setupRecords: stored.setupRecords,
     origin: stored.origin,
     pendingInvite: state.pendingInvite ?? stored.pendingInvite,
     pendingPushPath: state.pendingPushPath ?? stored.pendingPushPath,

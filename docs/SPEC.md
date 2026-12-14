@@ -776,10 +776,14 @@ lines is read from its items. Rules:
 
 - `GET /v1/balances` → `{ totals: [{ currency, owed_to_me_minor, i_owe_minor, net_minor }],
   converted: { currency, owed_to_me_minor, i_owe_minor, net_minor, rates_date } | null,
-  friends: [{ person, balances: [Money], converted }],
+  friends: [{ person, balances: [Money], converted, groups?: [{ group_id, group_name, balances: [Money] }],
+  direct?: [Money] }],
   groups: [{ group_id, balances: [Money], converted }] }`.
   `friends` includes everyone with a non-zero balance plus every friend (zero balances empty).
   `converted` uses my default currency and the FX gateway; null if rates are unavailable.
+  A friend row's optional `groups` and `direct` are the same per-group and direct breakdown the
+  Balance Explanation returns, signed like the row's `balances` and summing to it per currency;
+  archived groups are included. The fields are absent when the breakdown is empty.
 - A row's `converted` is `{ currency, amount_minor, rates_date }`: the row's balance in my
   default currency, signed like the row's balances. It is present only when the row has a non-zero
   balance in at least one currency other than my default and the rates are available. One rates

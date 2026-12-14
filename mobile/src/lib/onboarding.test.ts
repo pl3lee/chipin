@@ -6,7 +6,6 @@ import {
   aboutPrefill,
   aboutSkip,
   addFriendPath,
-  addFriendRequested,
   changeServerConfirmation,
   choiceDestination,
   completionLanded,
@@ -24,6 +23,7 @@ import {
   onboardingDoneFor,
   resetOpenedPushPaths,
   sendCompletion,
+  setupRecordKey,
   shouldAskPushPermission,
   shouldShowFinishSetupCard,
   shouldShowFlow,
@@ -633,14 +633,21 @@ describe("shouldAskPushPermission", () => {
 })
 
 describe("shouldShowFinishSetupCard", () => {
-  const skipped = { origin: "https://chipin.example", personId: "person-a" }
+  const records = {
+    [setupRecordKey("https://chipin.example", "person-a")]: {
+      aboutSaved: false,
+      origin: "https://chipin.example",
+      personId: "person-a",
+      skipped: true,
+    },
+  }
 
   it("shows for the person who skipped on this server", () => {
     expect(
       shouldShowFinishSetupCard({
         me: person(),
         origin: "https://chipin.example",
-        skipped,
+        records,
       })
     ).toBe(true)
   })
@@ -650,28 +657,45 @@ describe("shouldShowFinishSetupCard", () => {
       shouldShowFinishSetupCard({
         me: person(),
         origin: "https://chipin.example",
-        skipped: null,
+        records: {},
       })
     ).toBe(false)
     expect(
       shouldShowFinishSetupCard({
         me: person({ id: "person-b" }),
         origin: "https://chipin.example",
-        skipped,
+        records,
       })
     ).toBe(false)
     expect(
       shouldShowFinishSetupCard({
         me: person(),
         origin: "https://other.example",
-        skipped,
+        records,
       })
     ).toBe(false)
     expect(
       shouldShowFinishSetupCard({
         me: null,
         origin: "https://chipin.example",
-        skipped,
+        records,
+      })
+    ).toBe(false)
+  })
+
+  it("never shows once About you was saved, even after a later Skip", () => {
+    expect(
+      shouldShowFinishSetupCard({
+        me: person(),
+        origin: "https://chipin.example",
+        records: {
+          [setupRecordKey("https://chipin.example", "person-a")]: {
+            aboutSaved: true,
+            origin: "https://chipin.example",
+            personId: "person-a",
+            skipped: true,
+          },
+        },
       })
     ).toBe(false)
   })
@@ -690,12 +714,9 @@ describe("changeServerConfirmation", () => {
   })
 })
 
-describe("addFriendRequested", () => {
-  it("reads the one link both sides use", () => {
+describe("addFriendPath", () => {
+  it("writes the shared add-friend link for this client", () => {
     expect(addFriendPath()).toBe("/(tabs)/friends?addFriend=1")
-    expect(addFriendRequested("1")).toBe(true)
-    expect(addFriendRequested("0")).toBe(false)
-    expect(addFriendRequested(undefined)).toBe(false)
   })
 })
 

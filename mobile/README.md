@@ -90,6 +90,9 @@ deliberate exceptions:
   `/welcome`, so web's Settings has no such row: there is no introduction to replay. The app also
   starts the default currency on the phone's locale, which a page served by the server does not
   read for a signed-in person.
+- **Floating Add expense pill** — mobile only. Home floats a labelled **+ Add expense** pill at
+  the bottom right above the tab bar; web's narrow layout keeps its icon-only floating **+**
+  (labelled **Add expense** in the desktop sidebar), so web needs no second labelled button.
 - **Notification switch on About you** — mobile only. The first-run card's "Notify me when
   someone adds an expense" switch can only ask for a phone permission, and web has no push, so
   web's About you is the same screen without the switch.

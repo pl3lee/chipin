@@ -5,7 +5,6 @@ import type {
   CurrencyTotalBody,
   FriendBalanceBody,
   Person,
-  SuggestionBody,
 } from "./generated/model"
 import { formatMoney } from "./money"
 
@@ -20,7 +19,6 @@ export type HomeConvertedFigure = HomeFigure & { ratesDate: string }
 
 export type HomeFigures = {
   converted: HomeConvertedFigure | null
-  mixedCurrencies: boolean
   rows: HomeFigure[]
 }
 
@@ -29,26 +27,21 @@ export type HomeBalances = {
   totals: readonly CurrencyTotalBody[] | null | undefined
 }
 
-export type HomeGroup = {
-  id: string
-  name: string
-}
-
 export type HomePerson = {
-  balances: HomePersonBalance[]
+  balances: HomeMoney[]
   converted: ConvertedAmount | null
   person: Person
   sources: HomePersonSource[]
-  via: string[]
 }
 
 export type HomePersonSource = {
   amountMinor: number
   currency: string
+  groupId: string | null
   label: string
 }
 
-export type HomePersonBalance = {
+export type HomeMoney = {
   amountMinor: number
   currency: string
 }
@@ -89,7 +82,6 @@ export const homeFigures = (
     converted: converted
       ? { ...toFigure(converted), ratesDate: converted.rates_date }
       : null,
-    mixedCurrencies: rows.length > 1,
     rows,
   }
 }
@@ -119,63 +111,68 @@ export const homeSummary = (figures: HomeFigures): HomeSummaryEntry[] => {
   ])
 }
 
-const sourcesByPerson = (
-  suggestions: readonly SuggestionBody[] | null | undefined,
-  groups: readonly HomeGroup[],
-  meId: string
-) => {
-  const names = new Map(groups.map((group) => [group.id, group.name]))
-  const byPerson = new Map<string, HomePersonSource[]>()
+export const HOME_SOURCES_SEPARATOR = " · "
 
-  for (const suggestion of suggestions ?? []) {
-    const fromMe = suggestion.from.id === meId
-    if (!fromMe && suggestion.to.id !== meId) {
-      continue
-    }
-    const other = fromMe ? suggestion.to : suggestion.from
-    const label = suggestion.group_id
-      ? (names.get(suggestion.group_id) ?? "Group")
-      : "Direct"
-    const signed = fromMe ? -suggestion.amount_minor : suggestion.amount_minor
-    const known = byPerson.get(other.id) ?? []
-    const at = known.findIndex(
-      (source) =>
-        source.label === label && source.currency === suggestion.currency
-    )
-    const existing = at >= 0 ? known[at] : undefined
-    if (existing) {
-      known[at] = { ...existing, amountMinor: existing.amountMinor + signed }
-    } else {
-      known.push({
-        amountMinor: signed,
-        currency: suggestion.currency,
-        label,
+export const HOME_CONVERSION_PREFIX = "Includes "
+export const HOME_CONVERSION_SEPARATOR = " and "
+export const HOME_CONVERSION_SUFFIX = " converted at today's rate"
+
+export const DIRECT_SOURCE_LABEL = "Direct"
+
+const sourcesFor = (friend: FriendBalanceBody): HomePersonSource[] => {
+  const sources: HomePersonSource[] = []
+  for (const group of friend.groups ?? []) {
+    for (const balance of group.balances ?? []) {
+      if (balance.amount_minor === 0) {
+        continue
+      }
+      sources.push({
+        amountMinor: balance.amount_minor,
+        currency: balance.currency,
+        groupId: group.group_id,
+        label: group.group_name?.trim() ? group.group_name : "Group",
       })
     }
-    byPerson.set(other.id, known)
   }
-
-  for (const [personId, sources] of byPerson) {
-    byPerson.set(
-      personId,
-      sources.filter((source) => source.amountMinor !== 0)
-    )
+  for (const balance of friend.direct ?? []) {
+    if (balance.amount_minor === 0) {
+      continue
+    }
+    sources.push({
+      amountMinor: balance.amount_minor,
+      currency: balance.currency,
+      groupId: null,
+      label: DIRECT_SOURCE_LABEL,
+    })
   }
-
-  return byPerson
+  return sources.sort((left, right) => {
+    const byAmount = Math.abs(right.amountMinor) - Math.abs(left.amountMinor)
+    if (byAmount !== 0) {
+      return byAmount
+    }
+    const byLabel = left.label.localeCompare(right.label)
+    if (byLabel !== 0) {
+      return byLabel
+    }
+    const byCurrency = left.currency.localeCompare(right.currency)
+    if (byCurrency !== 0) {
+      return byCurrency
+    }
+    return (left.groupId ?? "").localeCompare(right.groupId ?? "")
+  })
 }
 
 export const homePersonSourcesLine = (entry: HomePerson): string =>
   entry.sources
     .map(
       (source) =>
-        `${source.label} ${formatMoney(Math.abs(source.amountMinor), source.currency)}`
+        source.label +
+        " " +
+        formatMoney(Math.abs(source.amountMinor), source.currency)
     )
-    .join(" · ")
+    .join(HOME_SOURCES_SEPARATOR)
 
-export const homeConversionParts = (
-  figures: HomeFigures
-): HomePersonBalance[] => {
+export const homeConversionParts = (figures: HomeFigures): HomeMoney[] => {
   if (!figures.converted) {
     return []
   }
@@ -195,8 +192,8 @@ export const homeConversionLine = (figures: HomeFigures): string | null => {
   }
   const listed = parts
     .map((part) => formatMoney(part.amountMinor, part.currency))
-    .join(" and ")
-  return `Includes ${listed} converted at today's rate`
+    .join(HOME_CONVERSION_SEPARATOR)
+  return HOME_CONVERSION_PREFIX + listed + HOME_CONVERSION_SUFFIX
 }
 
 const magnitude = (entry: HomePerson) =>
@@ -206,17 +203,12 @@ const magnitude = (entry: HomePerson) =>
   )
 
 export const homePeople = (
-  friends: readonly FriendBalanceBody[] | null | undefined,
-  suggestions: readonly SuggestionBody[] | null | undefined,
-  groups: readonly HomeGroup[],
-  meId: string
+  friends: readonly FriendBalanceBody[] | null | undefined
 ): HomePeople => {
-  const sources = sourcesByPerson(suggestions, groups, meId)
   const active: HomePerson[] = []
   const settled: Person[] = []
 
   for (const friend of friends ?? []) {
-    const personSources = sources.get(friend.person.id) ?? []
     const balances = outstandingBalances(friend.balances).map((balance) => ({
       amountMinor: balance.amount_minor,
       currency: balance.currency,
@@ -229,8 +221,7 @@ export const homePeople = (
       balances,
       converted: toConvertedAmount(friend.converted),
       person: friend.person,
-      sources: personSources,
-      via: [...new Set(personSources.map((source) => source.label))],
+      sources: sourcesFor(friend),
     })
   }
 

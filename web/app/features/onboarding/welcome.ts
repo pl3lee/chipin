@@ -1,3 +1,5 @@
+import { addFriendQuery } from "@chipin/core/first-run"
+
 import { safeReturnToPath } from "~/lib/return-to"
 
 const APP_HOME = "/app"
@@ -28,7 +30,6 @@ export type WelcomeIntent =
   | "group"
   | "save"
   | "skipAbout"
-  | "standaloneSkip"
 
 /** Reads the button a form was submitted with; anything else is not an intent. */
 export const welcomeIntent = (value: unknown): WelcomeIntent | null => {
@@ -38,7 +39,6 @@ export const welcomeIntent = (value: unknown): WelcomeIntent | null => {
     case "friend":
     case "group":
     case "skipAbout":
-    case "standaloneSkip":
       return value
     default:
       return null
@@ -57,28 +57,28 @@ export const welcomeDestination = (
     case "save":
     case "complete":
     case "skipAbout":
-    case "standaloneSkip":
       return returnTo
   }
 }
 
-export const ADD_FRIEND_PARAM = "addFriend"
-
 export const addFriendDestination = (): string =>
-  `/app/friends?${ADD_FRIEND_PARAM}=1`
-
-export const addFriendRequested = (value: string | null): boolean =>
-  value === "1"
+  `/app/friends?${addFriendQuery()}`
 
 export const setupSkippedStorageKey = (userId: string): string =>
   `chipin.setupSkipped.${userId}`
 
+export const aboutSavedStorageKey = (userId: string): string =>
+  `chipin.aboutSaved.${userId}`
+
 export const shouldShowFinishSetupCard = (input: {
+  aboutSaved: string | null
   stored: string | null
   userId: string
-}): boolean => input.stored === "1" && input.userId !== ""
+}): boolean =>
+  input.stored === "1" && input.aboutSaved !== "1" && input.userId !== ""
 
 export const SETUP_FINISHED_PARAM = "finishSetup"
+export const ABOUT_SAVED_PARAM = "aboutSaved"
 
 export type WelcomeStep = "about" | "start"
 

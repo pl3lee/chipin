@@ -1,7 +1,13 @@
+import {
+  ABOUT_YOU_BODY,
+  ABOUT_YOU_FOOTER,
+  ABOUT_YOU_TITLE,
+  NOTIFY_EXPENSE_LABEL,
+} from "@chipin/core/first-run"
 import type { MeResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams } from "expo-router"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { ViewStyle } from "react-native"
 import { ScrollView, Switch, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
@@ -32,6 +38,7 @@ import {
   aboutSkip,
   shouldAskPushPermission,
 } from "@/lib/onboarding"
+import type { PushPermissionState } from "@/lib/push-permission"
 import {
   MAX_PROFILE_NAME_LENGTH,
   validateProfileName,
@@ -42,7 +49,7 @@ import {
   readPushPermission,
 } from "@/notifications/push-devices"
 import { useFinishOnboarding } from "@/session/onboarding"
-import { clearOnboardingSkipped, markOnboardingSkipped } from "@/session/store"
+import { recordAboutSaved, recordSetupSkipped } from "@/session/store"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -144,6 +151,11 @@ function AboutForm({
   const [name, setName] = useState(prefill.name)
   const [currency, setCurrency] = useState(prefill.currency)
   const [notify, setNotify] = useState(true)
+  const [permission, setPermission] = useState<PushPermissionState | null>(null)
+
+  useEffect(() => {
+    void readPushPermission().then(setPermission)
+  }, [])
   const [nameError, setNameError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -163,20 +175,16 @@ function AboutForm({
       })
       queryClient.setQueryData<getV1MeResponse>(getGetV1MeQueryKey(), updated)
       void queryClient.invalidateQueries()
-      clearOnboardingSkipped()
+      recordAboutSaved(me.id)
       if (invite !== null) {
         finish(me)
-      } else if (standalone) {
-        finish(me)
-      } else {
-        if (
-          shouldAskPushPermission({
-            notify,
-            permission: await readPushPermission(),
-          })
-        ) {
-          await askPushPermission()
-        }
+      } else if (
+        shouldAskPushPermission({
+          notify,
+          permission: await readPushPermission(),
+        })
+      ) {
+        await askPushPermission()
       }
       target(aboutNext({ invite, standalone }))
     } catch (caught) {
@@ -194,9 +202,7 @@ function AboutForm({
       return
     }
     finish(me)
-    if (invite === null) {
-      markOnboardingSkipped(me.id)
-    }
+    recordSetupSkipped(me.id)
     target(aboutSkip({ invite, standalone }))
   }
 
@@ -233,7 +239,7 @@ function AboutForm({
           value={currency}
         />
 
-        {invite === null ? (
+        {invite === null && permission === "undetermined" ? (
           <View
             style={{
               alignItems: "center",
@@ -243,10 +249,10 @@ function AboutForm({
             }}
           >
             <AppText style={{ flex: 1 }} variant="body">
-              Notify me when someone adds an expense
+              {NOTIFY_EXPENSE_LABEL}
             </AppText>
             <Switch
-              accessibilityLabel="Notify me when someone adds an expense"
+              accessibilityLabel={NOTIFY_EXPENSE_LABEL}
               disabled={saving}
               ios_backgroundColor={colors.cardAlt}
               onValueChange={setNotify}
@@ -276,7 +282,7 @@ function AboutForm({
           />
         </View>
         <AppText tone="muted" variant="caption">
-          You can change these in Settings.
+          {ABOUT_YOU_FOOTER}
         </AppText>
       </View>
     </View>
@@ -286,10 +292,8 @@ function AboutForm({
 function AboutHeader() {
   return (
     <View style={{ gap: 8 }}>
-      <AppText variant="display">About you</AppText>
-      <AppText tone="muted">
-        The name on your expenses, and the currency new groups start in.
-      </AppText>
+      <AppText variant="display">{ABOUT_YOU_TITLE}</AppText>
+      <AppText tone="muted">{ABOUT_YOU_BODY}</AppText>
     </View>
   )
 }

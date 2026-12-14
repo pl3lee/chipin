@@ -1,19 +1,29 @@
+import {
+  ABOUT_YOU_BODY,
+  ABOUT_YOU_FOOTER,
+  ABOUT_YOU_TITLE,
+} from "@chipin/core/first-run"
 import { ArrowRight, DoorOpen, UserPlus, UsersRound } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
 import {
   data,
   Form,
+  Link,
   redirect,
   useFetcher,
   useLoaderData,
+  useNavigate,
   useNavigation,
+  useSearchParams,
 } from "react-router"
 
-import { Button } from "~/components/ui/button"
+import { Button, buttonVariants } from "~/components/ui/button"
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import {
+  ABOUT_SAVED_PARAM,
+  aboutSavedStorageKey,
   appReturnTo,
   profileErrorMessage,
   SETUP_FINISHED_PARAM,
@@ -161,7 +171,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return redirect(`/app?${SETUP_FINISHED_PARAM}=1`, { headers })
     }
 
-    const next = new URLSearchParams({ return_to: returnTo, step: "start" })
+    const next = new URLSearchParams({
+      [ABOUT_SAVED_PARAM]: "1",
+      return_to: returnTo,
+      step: "start",
+    })
 
     return redirect(`/welcome?${next.toString()}`, { headers })
   }
@@ -211,7 +225,9 @@ function AboutStep({
 
   const noteSkipped = () => {
     try {
-      window.localStorage.setItem(setupSkippedStorageKey(me.id), "1")
+      if (window.localStorage.getItem(aboutSavedStorageKey(me.id)) !== "1") {
+        window.localStorage.setItem(setupSkippedStorageKey(me.id), "1")
+      }
     } catch {
       return
     }
@@ -220,10 +236,10 @@ function AboutStep({
   return (
     <div className="mt-8">
       <h1 className="font-heading font-semibold text-3xl tracking-tight">
-        About you
+        {ABOUT_YOU_TITLE}
       </h1>
       <p className="mt-2 max-w-md text-muted-foreground text-sm">
-        The name on your expenses, and the currency new groups start in.
+        {ABOUT_YOU_BODY}
       </p>
 
       <fetcher.Form className="mt-6 flex max-w-md flex-col gap-5" method="post">
@@ -267,7 +283,15 @@ function AboutStep({
               <ArrowRight />
             </Button>
             {standalone ? (
-              <SkipButton label="Skip" value="standaloneSkip" />
+              <Link
+                className={buttonVariants({
+                  className: "text-muted-foreground",
+                  variant: "ghost",
+                })}
+                to={returnTo}
+              >
+                Skip
+              </Link>
             ) : (
               <SkipButton
                 label="Skip"
@@ -276,9 +300,7 @@ function AboutStep({
               />
             )}
           </div>
-          <p className="text-muted-foreground text-sm">
-            You can change these in Settings.
-          </p>
+          <p className="text-muted-foreground text-sm">{ABOUT_YOU_FOOTER}</p>
         </div>
       </fetcher.Form>
     </div>
@@ -314,9 +336,26 @@ function StartChoice({
   )
 }
 
-function StartStep({ returnTo }: { returnTo: string }) {
+function StartStep({ meId, returnTo }: { meId: string; returnTo: string }) {
   const navigation = useNavigation()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const pending = navigation.state !== "idle"
+
+  useEffect(() => {
+    if (searchParams.get(ABOUT_SAVED_PARAM) !== "1") {
+      return
+    }
+    try {
+      window.localStorage.setItem(aboutSavedStorageKey(meId), "1")
+      window.localStorage.removeItem(setupSkippedStorageKey(meId))
+    } catch {
+      return
+    }
+    const next = new URLSearchParams(searchParams)
+    next.delete(ABOUT_SAVED_PARAM)
+    void navigate(`?${next.toString()}`, { replace: true })
+  }, [meId, navigate, searchParams])
 
   return (
     <div className="mt-8">
@@ -379,7 +418,7 @@ export default function WelcomeRoute() {
         </span>
 
         {step === "start" ? (
-          <StartStep returnTo={returnTo} />
+          <StartStep meId={me.id} returnTo={returnTo} />
         ) : (
           <AboutStep me={me} returnTo={returnTo} standalone={standalone} />
         )}

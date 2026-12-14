@@ -1,14 +1,27 @@
 import {
+  FINISH_SETUP_BODY,
+  FINISH_SETUP_BUTTON,
+  FINISH_SETUP_DISMISS_LABEL,
+  FINISH_SETUP_TITLE,
+} from "@chipin/core/first-run"
+import {
+  HOME_CONVERSION_PREFIX,
+  HOME_CONVERSION_SEPARATOR,
+  HOME_CONVERSION_SUFFIX,
+  HOME_SOURCES_SEPARATOR,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
   type HomeSummaryEntry,
+  homeConversionLine,
   homeConversionParts,
   homeFigures,
   homePeople,
+  homePersonSourcesLine,
   homeStanding,
   homeSummary,
 } from "@chipin/core/home"
+import { formatMoney } from "@chipin/core/money"
 import { personAccessibleName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
@@ -31,7 +44,6 @@ import {
   useGetV1Balances,
   useGetV1Groups,
   useGetV1Me,
-  useGetV1SettleUp,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { ratesSentence } from "@/lib/conversion"
@@ -40,7 +52,7 @@ import { shouldShowFinishSetupCard } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { clearOnboardingSkipped } from "@/session/store"
+import { clearSetupSkippedFor } from "@/session/store"
 import { useSession } from "@/session/use-session"
 import { useStackedRows } from "@/theme/layout"
 import { radii, type ThemeColors } from "@/theme/tokens"
@@ -150,7 +162,7 @@ function Summary({ entries }: { entries: HomeSummaryEntry[] }) {
           tone="muted"
           variant="small"
         >
-          {index > 0 ? " · " : ""}
+          {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
           {index === 0
             ? capitalise(summaryLabels[entry.direction])
             : summaryLabels[entry.direction]}{" "}
@@ -169,45 +181,57 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
   const { colors } = useTheme()
   const parts = homeConversionParts(figures)
   const converted = figures.converted
-  if (parts.length === 0 || converted === null) {
+  const line = homeConversionLine(figures)
+  if (parts.length === 0 || converted === null || line === null) {
     return null
   }
-  const sentence = ratesSentence(converted.ratesDate)
+  const details = [
+    ratesSentence(converted.ratesDate),
+    ...parts.map((part) => formatMoney(part.amountMinor, part.currency)),
+  ].join("\n")
   return (
-    <Pressable
-      accessibilityLabel={sentence}
-      accessibilityRole="button"
-      onPress={() =>
-        Alert.alert(`Converted to ${converted.currency}`, sentence)
-      }
-      style={({ pressed }) => ({
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 6,
-        minHeight: 44,
-        opacity: pressed ? 0.65 : 1,
-      })}
+    <View
+      style={{
+        backgroundColor: colors.accentSoft,
+        borderRadius: radii.card,
+      }}
     >
-      <Ionicons
-        color={colors.muted}
-        name="information-circle-outline"
-        size={18}
-      />
-      <AppText tone="muted" variant="small">
-        Includes{" "}
-        {parts.map((part, index) => (
-          <AppText key={part.currency} tone="muted" variant="small">
-            {index > 0 ? " and " : ""}
-            <Money
-              amountMinor={part.amountMinor}
-              currency={part.currency}
-              tone="muted"
-            />
-          </AppText>
-        ))}{" "}
-        converted at today&apos;s rate
-      </AppText>
-    </Pressable>
+      <Pressable
+        accessibilityLabel={line}
+        accessibilityRole="button"
+        onPress={() =>
+          Alert.alert(`Converted to ${converted.currency}`, details)
+        }
+        style={({ pressed }) => ({
+          alignItems: "center",
+          flexDirection: "row",
+          gap: 6,
+          minHeight: 44,
+          opacity: pressed ? 0.65 : 1,
+          paddingHorizontal: 12,
+        })}
+      >
+        <Ionicons
+          color={colors.muted}
+          name="information-circle-outline"
+          size={18}
+        />
+        <AppText tone="muted" variant="small">
+          {HOME_CONVERSION_PREFIX}
+          {parts.map((part, index) => (
+            <AppText key={part.currency} tone="muted" variant="small">
+              {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
+              <Money
+                amountMinor={part.amountMinor}
+                currency={part.currency}
+                tone="muted"
+              />
+            </AppText>
+          ))}
+          {HOME_CONVERSION_SUFFIX}
+        </AppText>
+      </Pressable>
+    </View>
   )
 }
 
@@ -232,13 +256,13 @@ function FinishSetupCard({
     >
       <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 1, gap: 8 }}>
-          <AppText variant="heading">Finish setting up</AppText>
+          <AppText variant="heading">{FINISH_SETUP_TITLE}</AppText>
           <AppText tone="muted" variant="small">
-            Add your name and default currency.
+            {FINISH_SETUP_BODY}
           </AppText>
         </View>
         <Pressable
-          accessibilityLabel="Dismiss finish setting up"
+          accessibilityLabel={FINISH_SETUP_DISMISS_LABEL}
           accessibilityRole="button"
           hitSlop={8}
           onPress={onDismiss}
@@ -253,7 +277,7 @@ function FinishSetupCard({
           <Ionicons color={colors.muted} name="close" size={22} />
         </Pressable>
       </View>
-      <Button label="Finish setting up" onPress={onFinish} />
+      <Button label={FINISH_SETUP_BUTTON} onPress={onFinish} />
     </View>
   )
 }
@@ -330,14 +354,18 @@ function PersonRow({
             ))}
             <ConvertedAmount converted={entry.converted} />
             {entry.sources.length > 0 ? (
-              <AppText tone="muted" variant="caption">
+              <AppText
+                accessibilityLabel={homePersonSourcesLine(entry)}
+                tone="muted"
+                variant="caption"
+              >
                 {entry.sources.map((source, index) => (
                   <AppText
                     key={`${source.label}-${source.currency}`}
                     tone="muted"
                     variant="caption"
                   >
-                    {index > 0 ? " · " : ""}
+                    {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
                     {source.label}{" "}
                     <Money
                       amountMinor={Math.abs(source.amountMinor)}
@@ -414,9 +442,6 @@ export default function HomeScreen() {
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const balancesQuery = useGetV1Balances({ query: { subscribed } })
-  const settleUpQuery = useGetV1SettleUp(undefined, {
-    query: { subscribed },
-  })
   const groupsQuery = useGetV1Groups(
     { include_archived: false },
     { query: { subscribed } }
@@ -425,12 +450,11 @@ export default function HomeScreen() {
   const me = successData(meQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
-  const suggestions = successData(settleUpQuery.data?.data)?.suggestions
   const friends = balances?.friends ?? []
   const meId = me?.id ?? ""
 
   const figures = homeFigures(balances)
-  const people = homePeople(friends, suggestions, groups, meId)
+  const people = homePeople(friends)
   const standing = homeStanding(figures, people)
   const summary = homeSummary(figures)
   const loading =
@@ -440,12 +464,11 @@ export default function HomeScreen() {
   const showFinishSetup = shouldShowFinishSetupCard({
     me,
     origin: session.origin,
-    skipped: session.onboardingSkipped,
+    records: session.setupRecords,
   })
 
   const refresh = usePullToRefresh([
     balancesQuery.refetch,
-    settleUpQuery.refetch,
     groupsQuery.refetch,
     meQuery.refetch,
   ])
@@ -496,7 +519,7 @@ export default function HomeScreen() {
 
       {!loading && showFinishSetup ? (
         <FinishSetupCard
-          onDismiss={clearOnboardingSkipped}
+          onDismiss={() => clearSetupSkippedFor(meId)}
           onFinish={() => router.push("/onboarding/about?standalone=1")}
         />
       ) : null}
@@ -540,8 +563,8 @@ export default function HomeScreen() {
       {!loading && !isEmpty ? (
         <View style={{ gap: 6 }}>
           <Headline figures={figures} standing={standing} />
-          <ConversionLine figures={figures} />
           <Summary entries={summary} />
+          <ConversionLine figures={figures} />
         </View>
       ) : null}
 

@@ -1,3 +1,5 @@
+import { addFriendQuery } from "@chipin/core/first-run"
+
 import type { OnboardingTarget } from "./onboarding-target"
 import { type PendingPushPath, pushPathMatches } from "./push-path"
 import type { PushPermissionState } from "./push-permission"
@@ -245,24 +247,29 @@ export const shouldAskPushPermission = (input: {
   permission: PushPermissionState | null
 }): boolean => input.notify && input.permission === "undetermined"
 
-export type SetupSkipped = OnboardingDone
+export type SetupRecord = {
+  aboutSaved: boolean
+  origin: string
+  personId: string
+  skipped: boolean
+}
 
-export const setupSkippedFor = (
-  skipped: SetupSkipped | null,
-  me: { id: string } | null,
-  origin: string | null
-): boolean =>
-  skipped !== null &&
-  me !== null &&
-  origin !== null &&
-  skipped.personId === me.id &&
-  skipped.origin === origin
+export type SetupRecords = Readonly<Record<string, SetupRecord>>
+
+export const setupRecordKey = (origin: string, personId: string): string =>
+  `${origin}\u0000${personId}`
 
 export const shouldShowFinishSetupCard = (input: {
   me: { id: string } | null
   origin: string | null
-  skipped: SetupSkipped | null
-}): boolean => setupSkippedFor(input.skipped, input.me, input.origin)
+  records: SetupRecords
+}): boolean => {
+  if (input.me === null || input.origin === null) {
+    return false
+  }
+  const record = input.records[setupRecordKey(input.origin, input.me.id)]
+  return record?.skipped === true && record.aboutSaved !== true
+}
 
 export type ChangeServerConfirmation = {
   body: string
@@ -279,14 +286,7 @@ export const changeServerConfirmation = (
         title: "Change server?",
       }
 
-export const ADD_FRIEND_PARAM = "addFriend"
-
-export const addFriendPath = (): string =>
-  `/(tabs)/friends?${ADD_FRIEND_PARAM}=1`
-
-export const addFriendRequested = (
-  value: string | string[] | undefined
-): boolean => value === "1"
+export const addFriendPath = (): string => `/(tabs)/friends?${addFriendQuery()}`
 
 export type OnboardingChoice = "friend" | "group" | "look"
 
