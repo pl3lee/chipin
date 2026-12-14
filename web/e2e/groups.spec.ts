@@ -93,7 +93,7 @@ test.describe("groups", () => {
     ).toBeVisible()
     await expect(
       page.getByRole("link", {
-        name: /Movie night snacks Alex Chen paid \$21\.40.*you borrowed \$10\.70/,
+        name: /Movie night snacks Alex Chen paid \$21\.40.*You borrowed \$10\.70/,
       })
     ).toBeVisible()
   })
