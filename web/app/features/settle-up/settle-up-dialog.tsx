@@ -3,22 +3,30 @@ import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
 import { todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
 import type { Person, SuggestionBody } from "@chipin/core/generated/model"
-import { currencySymbol, formatMoney, fromMinor } from "@chipin/core/money"
 import {
-  debtForPair,
-  pairBalanceMinor,
+  currencySymbol,
+  DEFAULT_CURRENCY,
+  formatMoney,
+  fromMinor,
+} from "@chipin/core/money"
+import {
+  draftKey,
+  isDraftDirty,
+  type PaymentDraft,
+  paymentCurrency,
+  paymentForm,
   paymentPeople,
-  paymentWarnings,
-  recordedPaymentLine,
-  settlingDirection,
+  pickedPerson,
+  recordedForPayment,
   suggestionLine,
+  suggestionsForPerson,
+  swappedSides,
   validatePaymentDraft,
 } from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Check, Loader2, TriangleAlert } from "lucide-react"
-import { useMemo, useState } from "react"
-import { toast } from "sonner"
+import { ArrowRight, Loader2, TriangleAlert } from "lucide-react"
+import { type ReactNode, useMemo, useState } from "react"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import {
@@ -42,6 +50,7 @@ import {
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
 import { Skeleton } from "~/components/ui/skeleton"
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useGetV1Friends,
@@ -54,6 +63,7 @@ import {
 import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { cn } from "~/lib/utils"
+import { showRecordedToast } from "./recorded-toast"
 import type { SettleUpOpenOptions } from "./settle-up-context"
 
 export type SettleUpDialogProps = {
@@ -66,6 +76,7 @@ const EXPRESSION_PATTERN = /[+\-*/()]/
 
 type PickerRowProps = {
   people: Person[]
+  disabled?: boolean
   disabledId?: string
   label: string
   meId: string
@@ -73,7 +84,17 @@ type PickerRowProps = {
   value: string
 }
 
+function PaymentWarning({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 text-sm dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+      <p>{children}</p>
+    </div>
+  )
+}
+
 function PersonSelect({
+  disabled,
   disabledId,
   label,
   meId,
@@ -97,6 +118,7 @@ function PersonSelect({
       <span className="text-muted-foreground text-xs">{label}</span>
       <select
         className="h-10 w-full rounded-md border border-input bg-card px-2 text-sm"
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
         value={value}
       >
@@ -127,10 +149,7 @@ export function SettleUpDialog({
   )
   const editing = options.payment ?? null
   const suggestionsQuery = useGetV1SettleUp(
-    {
-      group_id: options.groupId,
-      person_id: options.personId,
-    },
+    { group_id: options.groupId },
     { query: { enabled: open && !editing } }
   )
 
@@ -139,37 +158,45 @@ export function SettleUpDialog({
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
   const suggestions =
     successData(suggestionsQuery.data?.data)?.suggestions ?? []
-  const [today] = useState(() => todayISO())
+  const visibleSuggestions = suggestionsForPerson(
+    suggestions,
+    options.personId ?? null
+  )
+  const today = todayISO()
   const [manual, setManual] = useState(false)
   const [selected, setSelected] = useState<SuggestionBody | null>(null)
-  const [fromId, setFromId] = useState(editing?.payers?.[0]?.person.id ?? "")
-  const [toId, setToId] = useState(editing?.shares?.[0]?.person.id ?? "")
-  const [amount, setAmount] = useState(
-    editing ? fromMinor(editing.total_minor, editing.currency) : ""
-  )
-  const [currency, setCurrency] = useState(editing?.currency ?? "USD")
-  const [date, setDate] = useState(editing?.date ?? today)
-  const [notes, setNotes] = useState(editing?.notes ?? "")
+  const [initial] = useState<{
+    draft: PaymentDraft
+    groupId: string | null
+  }>(() => ({
+    draft: {
+      amount: editing ? fromMinor(editing.total_minor, editing.currency) : "",
+      currency: editing?.currency ?? DEFAULT_CURRENCY,
+      date: editing?.date ?? todayISO(),
+      fromId: editing?.payers?.[0]?.person.id ?? "",
+      notes: editing?.notes ?? "",
+      toId: editing?.shares?.[0]?.person.id ?? "",
+    },
+    groupId: editing?.group_id ?? options.groupId ?? null,
+  }))
+  const [fromId, setFromId] = useState(initial.draft.fromId)
+  const [toId, setToId] = useState(initial.draft.toId)
+  const [amount, setAmount] = useState(initial.draft.amount)
+  const [currency, setCurrency] = useState(initial.draft.currency)
+  const [date, setDate] = useState(initial.draft.date)
+  const [notes, setNotes] = useState(initial.draft.notes)
   const [paymentGroupId, setPaymentGroupId] = useState<string | null>(
-    editing?.group_id ?? options.groupId ?? null
+    initial.groupId
   )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [snapshot, setSnapshot] = useState<string | null>(() =>
-    editing
-      ? JSON.stringify({
-          amount,
-          currency,
-          date,
-          fromId,
-          notes,
-          paymentGroupId,
-          toId,
-        })
-      : null
+    editing ? draftKey(initial.draft, initial.groupId) : null
   )
   const [discardOpen, setDiscardOpen] = useState(false)
+  const [pending, setPending] = useState<(() => void) | null>(null)
   const [directionPicked, setDirectionPicked] = useState(false)
+  const [thirdParty, setThirdParty] = useState(false)
 
   const createPayment = usePostV1Payments()
   const updatePayment = usePutV1PaymentsByExpenseId()
@@ -189,80 +216,53 @@ export function SettleUpDialog({
   const amountResult = evaluateAmountExpression(amount, effectiveCurrency)
   const showEvaluated = EXPRESSION_PATTERN.test(amount)
   const meId = me?.id ?? ""
-  const editingForeign = Boolean(
-    editing &&
-      meId !== "" &&
-      editing.payers?.[0]?.person.id !== meId &&
-      editing.shares?.[0]?.person.id !== meId
-  )
-  const meInvolved =
-    !editingForeign && meId !== "" && (fromId === meId || toId === meId)
-  const iPaid = meInvolved ? fromId === meId : true
-  const otherId = meInvolved ? (iPaid ? toId : fromId) : ""
-  const fromSuggestions =
-    suggestions.find((suggestion) => suggestion.from.id === otherId)?.from ??
-    suggestions.find((suggestion) => suggestion.to.id === otherId)?.to
-  const otherPerson =
-    manualPeople.find((person) => person.id === otherId) ??
-    (selected?.from.id === otherId
-      ? selected.from
-      : selected?.to.id === otherId
-        ? selected.to
-        : undefined) ??
-    fromSuggestions ??
-    null
-  const otherName = otherPerson ? displayName(otherPerson, meId) : null
-  const balanceDebt =
-    meInvolved && otherId !== ""
-      ? debtForPair(
-          suggestions,
-          meId,
-          otherId,
-          effectiveCurrency,
-          paymentGroupId
-        )
-      : null
-  const balanceLine = balanceDebt ? suggestionLine(balanceDebt, meId) : null
-  const settlesDebt = Boolean(
-    balanceDebt &&
-      ((iPaid && balanceDebt.from.id === meId) ||
-        (!iPaid && balanceDebt.to.id === meId))
-  )
-  const warnings = paymentWarnings({
-    amountMinor: amountResult.ok ? amountResult.amountMinor : null,
-    currency: effectiveCurrency,
-    date,
-    expectedMinor: settlesDebt && balanceDebt ? balanceDebt.amount_minor : null,
-    otherName: otherName ?? "",
-    owedByMe: iPaid,
+  const form = paymentForm({
+    draft: { amount, currency, date, fromId, notes, toId },
+    editing: editing !== null,
+    groupId: paymentGroupId,
+    manual,
+    meId,
+    people: manualPeople,
+    selected,
+    suggestions,
     today,
   })
-  const overWarnings = warnings.filter(
-    (warning) => warning !== "This date is in the future."
-  )
-  const futureWarning = warnings.includes("This date is in the future.")
-    ? "This date is in the future."
-    : null
+  const {
+    balance: balanceDebt,
+    balanceLine,
+    iPaid,
+    meInvolved,
+    otherId,
+    otherName,
+    otherPerson,
+    warnings,
+  } = form
+  const setupReady =
+    meId !== "" &&
+    suggestionsQuery.isSuccess &&
+    (options.groupId === undefined || groupsQuery.isSuccess)
 
-  const setOtherId = (id: string) => {
-    if (!directionPicked && meId !== "") {
-      const debt = debtForPair(
-        suggestions,
-        meId,
-        id,
-        effectiveCurrency,
-        paymentGroupId
-      )
-      const nextIpaid = settlingDirection(debt, meId)
-      setFromId(nextIpaid ? meId : id)
-      setToId(nextIpaid ? id : meId)
+  const setOtherId = (personId: string) => {
+    const sides = pickedPerson({
+      directionPicked,
+      draft: { amount, currency, date, fromId, notes, toId },
+      groupId: paymentGroupId,
+      meId,
+      personId,
+      suggestions,
+    })
+    setFromId(sides.fromId)
+    setToId(sides.toId)
+  }
+
+  const toggleThirdParty = () => {
+    if (!thirdParty) {
+      setThirdParty(true)
       return
     }
-    if (iPaid) {
-      setToId(id)
-    } else {
-      setFromId(id)
-    }
+    setThirdParty(false)
+    setDirectionPicked(false)
+    setOtherId(otherId)
   }
 
   const setDirection = (nextIpaid: boolean) => {
@@ -270,89 +270,129 @@ export function SettleUpDialog({
       return
     }
     setDirectionPicked(true)
-    setFromId(toId)
-    setToId(fromId)
+    const sides = swappedSides({ amount, currency, date, fromId, notes, toId })
+    setFromId(sides.fromId)
+    setToId(sides.toId)
   }
 
-  const draftKey = JSON.stringify({
+  const draft: PaymentDraft = {
     amount,
-    currency: effectiveCurrency,
+    currency,
     date,
     fromId,
     notes,
-    paymentGroupId,
     toId,
-  })
-  const dirty = snapshot !== null && draftKey !== snapshot
+  }
+  const dirty = isDraftDirty(snapshot, draft, paymentGroupId)
 
   const attemptClose = () => {
+    if (saving) {
+      return
+    }
     if (dirty) {
+      setPending(() => onClose)
       setDiscardOpen(true)
       return
     }
     onClose()
   }
 
-  const applySuggestion = (suggestion: SuggestionBody) => {
-    const nextGroupId = suggestion.group_id ?? options.groupId ?? null
-    const fields = {
-      amount: fromMinor(suggestion.amount_minor, suggestion.currency),
-      currency: suggestion.currency,
-      date,
-      fromId: suggestion.from.id,
-      notes,
-      paymentGroupId: nextGroupId,
-      toId: suggestion.to.id,
+  const runOrAsk = (action: () => void) => {
+    if (saving) {
+      return
     }
-    setSelected(suggestion)
-    setManual(false)
-    setDirectionPicked(false)
-    setFromId(suggestion.from.id)
-    setToId(suggestion.to.id)
-    setCurrency(suggestion.currency)
-    setAmount(fields.amount)
-    setPaymentGroupId(nextGroupId)
-    setSnapshot(JSON.stringify(fields))
-    setError(null)
+    if (dirty) {
+      setPending(() => action)
+      setDiscardOpen(true)
+      return
+    }
+    action()
+  }
+
+  const isSelected = (suggestion: SuggestionBody) =>
+    selected !== null &&
+    selected.from.id === suggestion.from.id &&
+    selected.to.id === suggestion.to.id &&
+    selected.currency === suggestion.currency &&
+    selected.group_id === suggestion.group_id &&
+    selected.amount_minor === suggestion.amount_minor
+
+  const applySuggestion = (suggestion: SuggestionBody) => {
+    if (isSelected(suggestion)) {
+      return
+    }
+    runOrAsk(() => {
+      const nextGroupId = suggestion.group_id ?? options.groupId ?? null
+      const fields: PaymentDraft = {
+        amount: fromMinor(suggestion.amount_minor, suggestion.currency),
+        currency: suggestion.currency,
+        date: today,
+        fromId: suggestion.from.id,
+        notes: "",
+        toId: suggestion.to.id,
+      }
+      setSelected(suggestion)
+      setManual(false)
+      setThirdParty(false)
+      setDirectionPicked(false)
+      setFromId(fields.fromId)
+      setToId(fields.toId)
+      setCurrency(fields.currency)
+      setAmount(fields.amount)
+      setDate(fields.date)
+      setNotes(fields.notes)
+      setPaymentGroupId(nextGroupId)
+      setSnapshot(draftKey(fields, nextGroupId))
+      setError(null)
+    })
   }
 
   const startManual = () => {
-    const manualGroupId = options.groupId ?? null
-    const manualGroup = groups.find((group) => group.id === manualGroupId)
-    const personId = options.personId ?? ""
-    const manualCurrency =
-      manualGroup?.default_currency ?? me?.default_currency ?? "USD"
-    const nextIpaid = settlingDirection(
-      personId !== "" && meId !== ""
-        ? debtForPair(
-            suggestions,
-            meId,
-            personId,
-            manualCurrency,
-            manualGroupId
-          )
-        : null,
-      meId
-    )
-    const fields = {
-      amount: "",
-      currency: manualCurrency,
-      date,
-      fromId: nextIpaid ? meId : personId,
-      notes,
-      paymentGroupId: manualGroupId,
-      toId: nextIpaid ? personId : meId,
-    }
-    setManual(true)
-    setSelected(null)
-    setDirectionPicked(false)
-    setFromId(fields.fromId)
-    setToId(fields.toId)
-    setCurrency(fields.currency)
-    setAmount("")
-    setPaymentGroupId(manualGroupId)
-    setSnapshot(JSON.stringify(fields))
-    setError(null)
+    runOrAsk(() => {
+      const manualGroupId = options.groupId ?? null
+      const manualGroup = groups.find((group) => group.id === manualGroupId)
+      const personId = options.personId ?? ""
+      const manualCurrency = paymentCurrency(
+        manualGroup?.default_currency,
+        me?.default_currency
+      )
+      const sides = pickedPerson({
+        directionPicked: false,
+        draft: {
+          amount: "",
+          currency: manualCurrency,
+          date: today,
+          fromId: "",
+          notes: "",
+          toId: "",
+        },
+        groupId: manualGroupId,
+        meId,
+        personId,
+        suggestions,
+      })
+      const fields: PaymentDraft = {
+        amount: "",
+        currency: manualCurrency,
+        date: today,
+        fromId: sides.fromId,
+        notes: "",
+        toId: sides.toId,
+      }
+      setManual(true)
+      setSelected(null)
+      setThirdParty(false)
+      setDirectionPicked(false)
+      setFromId(fields.fromId)
+      setToId(fields.toId)
+      setCurrency(fields.currency)
+      setAmount(fields.amount)
+      setDate(fields.date)
+      setNotes(fields.notes)
+      setPaymentGroupId(manualGroupId)
+      setSnapshot(draftKey(fields, manualGroupId))
+      setError(null)
+    })
   }
 
   const check = validatePaymentDraft(
@@ -385,35 +425,27 @@ export function SettleUpDialog({
       }
 
       void queryClient.invalidateQueries()
-      const line = editing
-        ? null
-        : recordedPaymentLine({
-            balanceMinor: balanceDebt
-              ? pairBalanceMinor(balanceDebt, meId)
-              : null,
-            currency: body.currency,
-            iPaid,
-            otherName: otherName ?? "",
-            paymentMinor: body.amount_minor,
-          })
-      toast.success(
-        <span>
-          {line ? line.prefix : "Payment updated"}
-          {line?.amount ? (
-            <span className="font-mono tabular-nums">{line.amount}</span>
-          ) : null}
-          {line?.suffix ?? ""}
-        </span>,
-        {
-          closeButton: false,
-          icon: <Check className="size-4" style={{ color: "var(--owed)" }} />,
-          style: {
-            background: "var(--foreground)",
-            border: "none",
-            borderRadius: "10px",
-            color: "var(--background)",
-          },
-        }
+      const paidGroup = groups.find((group) => group.id === paymentGroupId)
+      showRecordedToast(
+        editing
+          ? null
+          : recordedForPayment({
+              currency: body.currency,
+              group: paidGroup
+                ? {
+                    name: paidGroup.name,
+                    simplified: paidGroup.simplify_debts === true,
+                  }
+                : null,
+              groupId: paymentGroupId,
+              iPaid,
+              meId,
+              otherId,
+              otherName: otherName ?? "",
+              paymentMinor: body.amount_minor,
+              personal: meInvolved,
+              suggestions: suggestionsQuery.isSuccess ? suggestions : null,
+            })
       )
       onClose()
     } catch (caught) {
@@ -454,22 +486,32 @@ export function SettleUpDialog({
                     <Skeleton className="h-12 w-full rounded-md" />
                     <Skeleton className="h-12 w-full rounded-md" />
                   </div>
-                ) : suggestions.length === 0 ? (
+                ) : suggestionsQuery.isError ? (
+                  <div className="space-y-2">
+                    <p className="text-muted-foreground text-sm">
+                      ChipIn couldn't load the balances. Try again.
+                    </p>
+                    <Button
+                      onClick={() => void suggestionsQuery.refetch()}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                ) : visibleSuggestions.length === 0 ? (
                   <p className="text-muted-foreground text-sm">
                     Nothing outstanding right now.
                   </p>
                 ) : (
-                  suggestions.map((suggestion) => {
+                  visibleSuggestions.map((suggestion) => {
                     const line = suggestionLine(suggestion, me?.id ?? "")
-                    const active =
-                      selected?.from.id === suggestion.from.id &&
-                      selected?.to.id === suggestion.to.id &&
-                      selected?.currency === suggestion.currency &&
-                      selected?.group_id === suggestion.group_id &&
-                      selected?.amount_minor === suggestion.amount_minor
+                    const active = isSelected(suggestion)
                     return (
                       <button
                         aria-pressed={active}
+                        disabled={saving}
                         className={cn(
                           "flex w-full items-center gap-2.5 rounded-lg border border-border px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
                           active && "border-primary/40 bg-accent/50"
@@ -512,6 +554,7 @@ export function SettleUpDialog({
                   })
                 )}
                 <Button
+                  disabled={!setupReady || saving}
                   onClick={startManual}
                   size="sm"
                   type="button"
@@ -524,9 +567,10 @@ export function SettleUpDialog({
 
             {formVisible ? (
               <div className="space-y-3 border-border border-t pt-4">
-                {editingForeign ? (
-                  <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+                {form.editingForeign || thirdParty ? (
+                  <div className="grid grid-cols-2 items-end gap-2">
                     <PersonSelect
+                      disabled={saving}
                       disabledId={toId}
                       label="From"
                       meId={meId}
@@ -534,8 +578,8 @@ export function SettleUpDialog({
                       people={manualPeople}
                       value={fromId}
                     />
-                    <ArrowRight className="mb-2.5 size-4 text-muted-foreground" />
                     <PersonSelect
+                      disabled={saving}
                       disabledId={fromId}
                       label="To"
                       meId={meId}
@@ -546,33 +590,34 @@ export function SettleUpDialog({
                   </div>
                 ) : (
                   <>
-                    <fieldset className="grid grid-cols-2 gap-1 rounded-lg border border-input bg-muted/50 p-1">
-                      <legend className="sr-only">Who paid</legend>
-                      <button
-                        aria-pressed={iPaid}
-                        className={cn(
-                          "h-9 rounded-md px-2 text-sm",
-                          iPaid && "bg-card font-medium shadow-sm"
-                        )}
-                        onClick={() => setDirection(true)}
-                        type="button"
+                    <ToggleGroup
+                      aria-label="Who paid"
+                      className="w-full"
+                      disabled={saving}
+                      onValueChange={(value) => {
+                        const next = value[0]
+                        if (next) {
+                          setDirection(next === "paid")
+                        }
+                      }}
+                      value={[iPaid ? "paid" : "paidMe"]}
+                    >
+                      <ToggleGroupItem
+                        className="h-9 flex-1 px-2 font-normal"
+                        value="paid"
                       >
                         I paid {otherName ?? "them"}
-                      </button>
-                      <button
-                        aria-pressed={!iPaid}
-                        className={cn(
-                          "h-9 rounded-md px-2 text-sm",
-                          !iPaid && "bg-card font-medium shadow-sm"
-                        )}
-                        onClick={() => setDirection(false)}
-                        type="button"
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        className="h-9 flex-1 px-2 font-normal"
+                        value="paidMe"
                       >
                         {otherName ?? "They"} paid me
-                      </button>
-                    </fieldset>
-                    {manual && !selected && !options.personId ? (
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                    {!selected && !options.personId && (manual || editing) ? (
                       <PersonSelect
+                        disabled={saving}
                         disabledId={meId}
                         label={iPaid ? "Who you paid" : "Who paid you"}
                         meId={meId}
@@ -610,6 +655,7 @@ export function SettleUpDialog({
                         </span>
                         <button
                           className="shrink-0 text-primary text-sm underline underline-offset-2 hover:text-foreground"
+                          disabled={saving}
                           onClick={() =>
                             setAmount(
                               fromMinor(
@@ -630,6 +676,19 @@ export function SettleUpDialog({
                     ) : null}
                   </>
                 )}
+
+                {manual && !selected && !editing && paymentGroupId !== null ? (
+                  <button
+                    className="text-primary text-xs underline underline-offset-2 hover:text-foreground"
+                    disabled={saving}
+                    onClick={toggleThirdParty}
+                    type="button"
+                  >
+                    {thirdParty
+                      ? "Paid between me and them"
+                      : "Someone else paid"}
+                  </button>
+                ) : null}
 
                 <div className="grid grid-cols-[1fr_7rem] items-end gap-2">
                   <div className="block min-w-0 space-y-1">
@@ -654,6 +713,7 @@ export function SettleUpDialog({
                               ? "pl-12"
                               : "pl-8")
                         )}
+                        disabled={saving}
                         inputMode="decimal"
                         onChange={(event) => setAmount(event.target.value)}
                         placeholder="0.00"
@@ -664,6 +724,7 @@ export function SettleUpDialog({
                   <select
                     aria-label="Currency"
                     className="h-10 w-full rounded-md border border-input bg-card px-2 font-mono text-sm"
+                    disabled={saving}
                     onChange={(event) => setCurrency(event.target.value)}
                     value={effectiveCurrency}
                   >
@@ -679,15 +740,8 @@ export function SettleUpDialog({
                     = {formatMoney(amountResult.amountMinor, effectiveCurrency)}
                   </p>
                 ) : null}
-                {overWarnings.length > 0 ? (
-                  <div className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 text-sm dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-                    <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                    <div>
-                      {overWarnings.map((warning) => (
-                        <p key={warning}>{warning}</p>
-                      ))}
-                    </div>
-                  </div>
+                {warnings.amount ? (
+                  <PaymentWarning>{warnings.amount}</PaymentWarning>
                 ) : null}
 
                 <div className="space-y-1">
@@ -701,6 +755,7 @@ export function SettleUpDialog({
                     <input
                       aria-label="Payment date"
                       className="h-10 min-w-0 flex-1 basis-36 appearance-none rounded-md border border-input bg-card px-2 text-sm"
+                      disabled={saving}
                       id="settle-up-date"
                       onChange={(event) => setDate(event.target.value)}
                       type="date"
@@ -708,6 +763,7 @@ export function SettleUpDialog({
                     />
                     <div className="flex shrink-0 gap-1">
                       <Button
+                        disabled={saving}
                         onClick={() => setDate(today)}
                         size="xs"
                         type="button"
@@ -716,6 +772,7 @@ export function SettleUpDialog({
                         Today
                       </Button>
                       <Button
+                        disabled={saving}
                         onClick={() => setDate(offsetDateISO(-1))}
                         size="xs"
                         type="button"
@@ -727,17 +784,15 @@ export function SettleUpDialog({
                       </Button>
                     </div>
                   </div>
-                  {futureWarning ? (
-                    <div className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 text-sm dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-                      <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                      <p>{futureWarning}</p>
-                    </div>
+                  {warnings.date ? (
+                    <PaymentWarning>{warnings.date}</PaymentWarning>
                   ) : null}
                 </div>
 
                 <Input
                   aria-label="Note"
                   className="h-10"
+                  disabled={saving}
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Note (optional)"
                   value={notes}
@@ -749,34 +804,43 @@ export function SettleUpDialog({
             ) : null}
           </div>
 
-          <DialogFooter className="shrink-0 flex-row flex-wrap justify-end border-border border-t px-5 py-3">
+          <DialogFooter className="shrink-0 flex-col items-stretch gap-2 border-border border-t px-5 py-3 sm:flex-row sm:flex-wrap sm:justify-end">
+            <div className="flex justify-end gap-2">
+              <Button
+                disabled={saving}
+                onClick={attemptClose}
+                type="button"
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              {formVisible ? (
+                <Button
+                  aria-describedby={
+                    check.ok ? undefined : "settle-up-validation"
+                  }
+                  disabled={saving || !canSubmit}
+                  onClick={save}
+                  type="button"
+                >
+                  {saving ? <Loader2 className="animate-spin" /> : null}
+                  {editing
+                    ? "Save payment"
+                    : check.ok && amountResult.ok
+                      ? `Record ${formatMoney(amountResult.amountMinor, effectiveCurrency)} payment`
+                      : "Record payment"}
+                </Button>
+              ) : null}
+            </div>
             {formVisible && !check.ok ? (
               <p
-                className="w-full text-muted-foreground text-sm"
+                className="w-full text-center text-muted-foreground text-sm"
                 id="settle-up-validation"
                 role="status"
               >
                 {check.message}
               </p>
             ) : null}
-            <Button onClick={attemptClose} type="button" variant="outline">
-              Cancel
-            </Button>
-            <Button
-              aria-describedby={
-                formVisible && !check.ok ? "settle-up-validation" : undefined
-              }
-              disabled={saving || !canSubmit}
-              onClick={save}
-              type="button"
-            >
-              {saving ? <Loader2 className="animate-spin" /> : null}
-              {editing
-                ? "Save payment"
-                : check.ok && amountResult.ok
-                  ? `Record ${formatMoney(amountResult.amountMinor, effectiveCurrency)} payment`
-                  : "Record payment"}
-            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -789,12 +853,16 @@ export function SettleUpDialog({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel onClick={() => setPending(null)}>
+              Keep editing
+            </AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={() => {
+                const action = pending
                 setDiscardOpen(false)
-                onClose()
+                setPending(null)
+                action?.()
               }}
             >
               Discard

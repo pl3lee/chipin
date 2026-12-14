@@ -151,6 +151,12 @@ tags: [people]
     visible: "Sam owes you THB.600[.]00"
     timeout: 20000
 
+# Android's hardware Back asks before it drops a changed settle-up form.
+- runFlow:
+    file: ../subflows/android-back-discard.yaml
+    when:
+      platform: Android
+
 # A manual payment of $15 makes the person it was paid to owe it back.
 - tapOn: "Settle up"
 - extendedWaitUntil:

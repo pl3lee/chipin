@@ -1,0 +1,49 @@
+appId: app.chipin.mobile
+---
+# Android only, from Sam's friend detail with the balance after the $386.21
+# payment on screen. The settle-up form guards removal through the router's
+# removal prevention, so the key Android sends has to ask before it drops a
+# changed form; the header chevron is a different path.
+- tapOn: "Settle up"
+- extendedWaitUntil:
+    visible: "Other payment"
+    timeout: 20000
+- tapOn: "Other payment"
+- scrollUntilVisible:
+    element:
+      id: "Amount"
+    direction: DOWN
+    speed: 60
+    timeout: 20000
+- tapOn:
+    id: "Amount"
+- inputText: "23"
+- pressKey: Enter
+# A covered footer would swallow the key, so put the keyboard away first.
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Record [$]23[.]00 payment"
+    timeout: 20000
+- pressKey: BACK
+- extendedWaitUntil:
+    visible: "Discard this payment[?]"
+    timeout: 20000
+- tapOn: "Keep editing"
+- waitForAnimationToEnd
+- assertVisible: "Record [$]23[.]00 payment"
+- pressKey: BACK
+- extendedWaitUntil:
+    visible: "Discard this payment[?]"
+    timeout: 20000
+- tapOn: "Discard"
+# The friend detail's own balance, because the modal's title is "Settle up" too.
+- extendedWaitUntil:
+    visible: "Sam owes you THB.600[.]00"
+    timeout: 20000
+# Discard records nothing: the list is drawn (the $386.21 payment is in it) and
+# the $23.00 payment is not.
+- extendedWaitUntil:
+    visible: "You paid Sam Rivera [$]386[.]21(, .*)?"
+    timeout: 20000
+- assertNotVisible:
+    text: "You paid Sam Rivera [$]23[.]00(, .*)?"

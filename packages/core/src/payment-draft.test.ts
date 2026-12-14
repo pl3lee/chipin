@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest"
 
-import type { Person } from "./generated/model"
+import type { Person, SuggestionBody } from "./generated/model"
 import {
   debtForPair,
+  draftKey,
+  isDraftDirty,
+  paymentBalance,
+  paymentCurrency,
+  paymentForm,
   paymentPeople,
   paymentWarnings,
-  recordedPaymentLine,
-  recordedPaymentMessage,
+  pickedPerson,
+  recordedForPayment,
+  recordedPayment,
   settlingDirection,
   suggestionLine,
+  suggestionsForPerson,
+  swappedSides,
   validatePaymentDraft,
 } from "./payment-draft"
 
@@ -156,141 +164,326 @@ describe("validatePaymentDraft", () => {
     expect(result.ok && result.body.amount_minor).toBe(500)
   })
 })
+
+const me = person("me", "Dev User")
+const avery = person("avery", "Avery")
+const sam = person("sam", "Sam Rivera")
+const blair = person("blair", "Blair")
+
+type SuggestionInput = {
+  amountMinor: number
+  currency?: string
+  from: Person
+  groupId?: string | null
+  to: Person
+}
+
+const suggestion = (input: SuggestionInput): SuggestionBody => ({
+  amount_minor: input.amountMinor,
+  currency: input.currency ?? "USD",
+  from: input.from,
+  group_id: input.groupId ?? null,
+  to: input.to,
+})
+
 describe("paymentWarnings", () => {
+  const debt = suggestion({ amountMinor: 17334, from: avery, to: me })
   const base = {
     amountMinor: 20000,
     currency: "USD",
     date: "2026-11-20",
-    expectedMinor: 17334,
+    debt,
+    iPaid: false,
+    meId: "me",
     otherName: "Avery",
-    owedByMe: false,
     today: "2026-11-20",
   }
 
-  it("warns by the extra over what the other person owes", () => {
-    expect(paymentWarnings(base)).toEqual([
-      "That is $26.66 more than Avery owes",
-    ])
-    expect(paymentWarnings({ ...base, owedByMe: true })).toEqual([
-      "That is $26.66 more than you owe Avery",
-    ])
-  })
-
-  it("stays quiet at or under the owed amount, and without one", () => {
-    expect(paymentWarnings({ ...base, amountMinor: 17334 })).toEqual([])
-    expect(paymentWarnings({ ...base, amountMinor: null })).toEqual([])
-    expect(paymentWarnings({ ...base, expectedMinor: null })).toEqual([])
-  })
-
-  it("warns about a future date without blocking", () => {
+  it("names the overpay only when the direction settles the debt", () => {
+    expect(paymentWarnings(base)).toEqual({
+      amount: "That is $26.66 more than Avery owes",
+      date: null,
+    })
+    expect(paymentWarnings({ ...base, iPaid: true }).amount).toBeNull()
     expect(
-      paymentWarnings({ ...base, amountMinor: 17334, date: "2026-11-21" })
-    ).toEqual(["This date is in the future."])
-  })
-})
-
-describe("recordedPaymentMessage", () => {
-  const base = {
-    balanceMinor: 17334,
-    currency: "USD",
-    otherName: "Avery",
-    paymentMinor: 20000,
-  }
-
-  it("names the new balance after an overpayment", () => {
-    expect(recordedPaymentMessage({ ...base, iPaid: false })).toBe(
-      "Recorded \u00b7 You owe Avery $26.66 now"
-    )
-  })
-
-  it("names the new balance after paying what I owe", () => {
-    expect(
-      recordedPaymentMessage({
-        balanceMinor: -17334,
-        currency: "USD",
+      paymentWarnings({
+        ...base,
+        debt: suggestion({ amountMinor: 17334, from: me, to: avery }),
         iPaid: true,
-        otherName: "Avery",
-        paymentMinor: 10000,
-      })
-    ).toBe("Recorded \u00b7 You owe Avery $73.34 now")
+      }).amount
+    ).toBe("That is $26.66 more than you owe Avery")
   })
 
-  it("says settled up when the payment clears the balance", () => {
-    expect(
-      recordedPaymentMessage({ ...base, iPaid: false, paymentMinor: 17334 })
-    ).toBe("Recorded \u00b7 You and Avery are settled up")
-    expect(
-      recordedPaymentMessage({
-        balanceMinor: -17334,
-        currency: "USD",
-        iPaid: true,
-        otherName: "Avery",
-        paymentMinor: 17334,
-      })
-    ).toBe("Recorded \u00b7 You and Avery are settled up")
-  })
-
-  it("says the other person owes me after I pay them more", () => {
-    expect(recordedPaymentMessage({ ...base, iPaid: true })).toBe(
-      "Recorded \u00b7 Avery owes you $373.34 now"
-    )
-  })
-
-  it("falls back to a plain recorded message without a known balance", () => {
-    expect(
-      recordedPaymentMessage({ ...base, balanceMinor: null, iPaid: true })
-    ).toBe("Recorded")
-  })
-})
-
-describe("recordedPaymentLine", () => {
-  const base = {
-    balanceMinor: 17334,
-    currency: "USD",
-    otherName: "Avery",
-    paymentMinor: 20000,
-  }
-
-  it("splits the money out of the message", () => {
-    expect(recordedPaymentLine({ ...base, iPaid: false })).toEqual({
-      amount: "$26.66",
-      prefix: "Recorded \u00b7 You owe Avery ",
-      suffix: " now",
-      text: "Recorded \u00b7 You owe Avery $26.66 now",
+  it("stays quiet at or under the settling amount, and without a debt", () => {
+    expect(paymentWarnings({ ...base, amountMinor: 17334 })).toEqual({
+      amount: null,
+      date: null,
+    })
+    expect(paymentWarnings({ ...base, amountMinor: null })).toEqual({
+      amount: null,
+      date: null,
+    })
+    expect(paymentWarnings({ ...base, debt: null })).toEqual({
+      amount: null,
+      date: null,
     })
   })
 
-  it("has no money when settled up or without a known balance", () => {
+  it("names a future date in its own slot", () => {
     expect(
-      recordedPaymentLine({ ...base, iPaid: false, paymentMinor: 17334 })
+      paymentWarnings({ ...base, amountMinor: 17334, date: "2026-11-21" })
+    ).toEqual({ amount: null, date: "This date is in the future." })
+  })
+})
+
+describe("paymentBalance", () => {
+  it("adds up my direct balance in one currency", () => {
+    const owed = suggestion({ amountMinor: 38621, from: me, to: sam })
+    const otherCurrency = suggestion({
+      amountMinor: 60000,
+      currency: "THB",
+      from: sam,
+      to: me,
+    })
+    const input = {
+      currency: "USD",
+      groupId: null,
+      meId: "me",
+      otherId: sam.id,
+      simplified: false,
+    }
+
+    expect(
+      paymentBalance({ ...input, suggestions: [owed, otherCurrency] })
+    ).toBe(-38621)
+    expect(paymentBalance({ ...input, suggestions: [] })).toBe(0)
+  })
+
+  it("is unknown when the suggestions are not loaded", () => {
+    expect(
+      paymentBalance({
+        currency: "USD",
+        groupId: null,
+        meId: "me",
+        otherId: sam.id,
+        simplified: false,
+        suggestions: null,
+      })
+    ).toBeNull()
+  })
+
+  it("uses the pair inside an unsimplified group", () => {
+    const maple = suggestion({
+      amountMinor: 78031,
+      from: me,
+      groupId: "maple",
+      to: avery,
+    })
+    const lisbon = suggestion({
+      amountMinor: 50000,
+      from: me,
+      groupId: "lisbon",
+      to: avery,
+    })
+
+    expect(
+      paymentBalance({
+        currency: "USD",
+        groupId: "maple",
+        meId: "me",
+        otherId: avery.id,
+        simplified: false,
+        suggestions: [maple, lisbon],
+      })
+    ).toBe(-78031)
+  })
+
+  it("uses my net inside a simplified group", () => {
+    const tripAvery = suggestion({
+      amountMinor: 3000,
+      from: me,
+      groupId: "trip",
+      to: avery,
+    })
+    const tripBlair = suggestion({
+      amountMinor: 1000,
+      from: me,
+      groupId: "trip",
+      to: blair,
+    })
+    const someoneElse = suggestion({
+      amountMinor: 20000,
+      from: avery,
+      groupId: "trip",
+      to: blair,
+    })
+
+    expect(
+      paymentBalance({
+        currency: "USD",
+        groupId: "trip",
+        meId: "me",
+        otherId: avery.id,
+        simplified: true,
+        suggestions: [tripAvery, tripBlair, someoneElse],
+      })
+    ).toBe(-4000)
+  })
+})
+
+describe("recordedPayment", () => {
+  it("names the pair in a direct scope", () => {
+    expect(
+      recordedPayment({
+        balance: -38621,
+        currency: "USD",
+        iPaid: true,
+        otherName: "Sam",
+        paymentMinor: 10000,
+        scope: { groupName: null, kind: "pair" },
+      })
+    ).toEqual({
+      amount: "$286.21",
+      prefix: "Recorded \u00b7 You owe Sam ",
+      suffix: " now",
+    })
+    expect(
+      recordedPayment({
+        balance: 0,
+        currency: "USD",
+        iPaid: true,
+        otherName: "Sam",
+        paymentMinor: 10000,
+        scope: { groupName: null, kind: "pair" },
+      })
+    ).toEqual({
+      amount: "$100.00",
+      prefix: "Recorded \u00b7 Sam owes you ",
+      suffix: " now",
+    })
+  })
+
+  it("names the group when the pair sits inside one", () => {
+    expect(
+      recordedPayment({
+        balance: -78031,
+        currency: "USD",
+        iPaid: true,
+        otherName: "Alex Chen",
+        paymentMinor: 20000,
+        scope: { groupName: "Maple Street", kind: "pair" },
+      })
+    ).toEqual({
+      amount: "$580.31",
+      prefix: "Recorded \u00b7 You owe Alex Chen ",
+      suffix: " in Maple Street now",
+    })
+  })
+
+  it("names my net in a simplified group", () => {
+    expect(
+      recordedPayment({
+        balance: -4000,
+        currency: "USD",
+        iPaid: true,
+        otherName: "Avery",
+        paymentMinor: 2000,
+        scope: { groupName: "Trip", kind: "group" },
+      })
+    ).toEqual({
+      amount: "$20.00",
+      prefix: "Recorded \u00b7 You owe ",
+      suffix: " in Trip now",
+    })
+  })
+
+  it("says who is owed in a simplified group", () => {
+    expect(
+      recordedPayment({
+        balance: 4000,
+        currency: "USD",
+        iPaid: false,
+        otherName: "Avery",
+        paymentMinor: 2000,
+        scope: { groupName: "Trip", kind: "group" },
+      }).prefix
+    ).toBe("Recorded \u00b7 You are owed ")
+  })
+
+  it("says settled up in zero and settled cases", () => {
+    expect(
+      recordedPayment({
+        balance: 17334,
+        currency: "USD",
+        iPaid: false,
+        otherName: "Avery",
+        paymentMinor: 17334,
+        scope: { groupName: null, kind: "pair" },
+      })
     ).toEqual({
       amount: null,
       prefix: "Recorded \u00b7 You and Avery are settled up",
       suffix: "",
-      text: "Recorded \u00b7 You and Avery are settled up",
     })
     expect(
-      recordedPaymentLine({ ...base, balanceMinor: null, iPaid: true })
-    ).toEqual({
-      amount: null,
-      prefix: "Recorded",
-      suffix: "",
-      text: "Recorded",
-    })
+      recordedPayment({
+        balance: 17334,
+        currency: "USD",
+        iPaid: false,
+        otherName: "Avery",
+        paymentMinor: 17334,
+        scope: { groupName: "Trip", kind: "group" },
+      }).prefix
+    ).toBe("Recorded \u00b7 You are settled up in Trip")
+  })
+
+  it("says a plain recorded without a known balance", () => {
+    expect(
+      recordedPayment({
+        balance: null,
+        currency: "USD",
+        iPaid: true,
+        otherName: "Avery",
+        paymentMinor: 1000,
+        scope: { groupName: null, kind: "pair" },
+      })
+    ).toEqual({ amount: null, prefix: "Recorded", suffix: "" })
+  })
+})
+
+describe("suggestionsForPerson", () => {
+  const forSam = suggestion({ amountMinor: 38621, from: me, to: sam })
+  const forAvery = suggestion({ amountMinor: 78031, from: me, to: avery })
+
+  it("keeps the rows one person is part of", () => {
+    expect(suggestionsForPerson([forSam, forAvery], "sam")).toEqual([forSam])
+    expect(suggestionsForPerson([forSam, forAvery], null)).toEqual([
+      forSam,
+      forAvery,
+    ])
+  })
+})
+
+describe("paymentCurrency", () => {
+  it("uses the group currency when it is a known one", () => {
+    expect(paymentCurrency("EUR", "USD")).toBe("EUR")
+  })
+
+  it("falls back from a missing or unknown group currency", () => {
+    expect(paymentCurrency(null, "CAD")).toBe("CAD")
+    expect(paymentCurrency("XYZ", "CAD")).toBe("CAD")
+    expect(paymentCurrency(undefined, undefined)).toBe("USD")
   })
 })
 
 describe("debtForPair", () => {
-  const me = person("me", "Dev User")
-  const avery = person("avery", "Avery")
-  const direct = {
-    amount_minor: 17334,
-    currency: "USD",
+  const direct = suggestion({ amountMinor: 17334, from: avery, to: me })
+  const maple = suggestion({
+    amountMinor: 17334,
     from: avery,
-    group_id: null,
+    groupId: "maple",
     to: me,
-  }
-  const maple = { ...direct, group_id: "maple" }
+  })
 
   it("finds the debt in one counterparty, group and currency", () => {
     expect(debtForPair([direct], "me", "avery", "USD", null)).toBe(direct)
@@ -300,7 +493,12 @@ describe("debtForPair", () => {
   })
 
   it("keeps two groups with the same currency and amount apart", () => {
-    const lisbon = { ...direct, group_id: "lisbon" }
+    const lisbon = suggestion({
+      amountMinor: 17334,
+      from: avery,
+      groupId: "lisbon",
+      to: me,
+    })
 
     expect(debtForPair([maple, lisbon], "me", "avery", "USD", "maple")).toBe(
       maple
@@ -317,29 +515,10 @@ describe("debtForPair", () => {
       debtForPair([maple, direct], "me", "avery", "USD", "lisbon")
     ).toBeNull()
   })
-
-  it("treats a missing group as the direct debt", () => {
-    const absent = {
-      amount_minor: 17334,
-      currency: "USD",
-      from: avery,
-      to: me,
-    }
-
-    expect(debtForPair([absent], "me", "avery", "USD", null)).toBe(absent)
-  })
 })
 
 describe("settlingDirection", () => {
-  const me = person("me", "Dev User")
-  const avery = person("avery", "Avery")
-  const theyPaid = {
-    amount_minor: 17334,
-    currency: "USD",
-    from: avery,
-    group_id: null,
-    to: me,
-  }
+  const theyPaid = suggestion({ amountMinor: 17334, from: avery, to: me })
 
   it("settles on the side the debt runs", () => {
     expect(settlingDirection(theyPaid, "me")).toBe(false)
@@ -350,5 +529,290 @@ describe("settlingDirection", () => {
 
   it("defaults to I paid without a debt", () => {
     expect(settlingDirection(null, "me")).toBe(true)
+  })
+})
+
+describe("paymentForm", () => {
+  const draft = {
+    amount: "",
+    currency: "USD",
+    date: "2026-11-20",
+    fromId: "",
+    notes: "",
+    toId: "",
+  }
+  const maple = suggestion({
+    amountMinor: 17334,
+    from: avery,
+    groupId: "maple",
+    to: me,
+  })
+  const base = {
+    draft,
+    editing: false,
+    groupId: "maple" as string | null,
+    manual: false,
+    meId: "me",
+    people: [me, avery, sam],
+    selected: null,
+    suggestions: [maple],
+    today: "2026-11-20",
+  }
+
+  it("reads the debt, the line and the direction of the draft", () => {
+    const view = paymentForm({
+      ...base,
+      draft: { ...draft, fromId: "avery", toId: "me" },
+    })
+
+    expect(view.meInvolved).toBe(true)
+    expect(view.iPaid).toBe(false)
+    expect(view.otherId).toBe("avery")
+    expect(view.otherName).toBe("Avery")
+    expect(view.balance).toBe(maple)
+    expect(view.balanceLine?.afterName).toBe("owes you")
+    expect(view.warnings).toEqual({ amount: null, date: null })
+  })
+
+  it("starts on I paid when nothing settles", () => {
+    const view = paymentForm({
+      ...base,
+      draft: { ...draft, fromId: "me", toId: "sam" },
+    })
+
+    expect(view.iPaid).toBe(true)
+    expect(view.balance).toBeNull()
+    expect(view.formVisible).toBe(false)
+  })
+
+  it("keeps both sides of a payment I am not part of", () => {
+    const view = paymentForm({
+      ...base,
+      draft: { ...draft, fromId: "avery", toId: "sam" },
+    })
+
+    expect(view.meInvolved).toBe(false)
+    expect(view.otherId).toBe("")
+    expect(view.otherName).toBeNull()
+    expect(view.balance).toBeNull()
+  })
+
+  it("omits the balance while editing, because the rows already count the payment", () => {
+    const view = paymentForm({
+      ...base,
+      draft: { ...draft, fromId: "avery", toId: "me" },
+      editing: true,
+    })
+
+    expect(view.balance).toBeNull()
+    expect(view.balanceLine).toBeNull()
+    expect(view.formVisible).toBe(true)
+    expect(view.warnings.date).toBeNull()
+  })
+
+  it("keeps the future date warning while editing", () => {
+    const view = paymentForm({
+      ...base,
+      draft: { ...draft, date: "2026-11-21", fromId: "avery", toId: "me" },
+      editing: true,
+    })
+
+    expect(view.warnings.date).toBe("This date is in the future.")
+  })
+
+  it("opens the form on a manual payment or a picked row", () => {
+    expect(paymentForm({ ...base, manual: true }).formVisible).toBe(true)
+    expect(paymentForm({ ...base, selected: maple }).formVisible).toBe(true)
+  })
+
+  it("names the other person even when they are not in the list", () => {
+    const stranger = person("zoe", "Zoe")
+    const view = paymentForm({
+      ...base,
+      draft: { ...draft, fromId: "me", toId: "zoe" },
+      people: [me],
+      suggestions: [suggestion({ amountMinor: 500, from: me, to: stranger })],
+    })
+
+    expect(view.otherName).toBe("Zoe")
+    expect(view.balance).toBeNull()
+  })
+
+  it("leaves the list unknown without a counterparty", () => {
+    const view = paymentForm({ ...base, manual: true })
+
+    expect(view.otherId).toBe("")
+    expect(view.balance).toBeNull()
+    expect(view.iPaid).toBe(true)
+  })
+})
+
+describe("pickedPerson", () => {
+  const draft = {
+    amount: "",
+    currency: "USD",
+    date: "2026-11-20",
+    fromId: "",
+    notes: "",
+    toId: "",
+  }
+  const theyOwe = suggestion({ amountMinor: 17334, from: avery, to: me })
+  const base = {
+    directionPicked: false,
+    groupId: null,
+    meId: "me",
+    personId: "avery",
+    suggestions: [theyOwe],
+  }
+
+  it("settles the side the picked person's debt runs", () => {
+    expect(pickedPerson({ ...base, draft })).toEqual({
+      fromId: "avery",
+      toId: "me",
+    })
+    expect(
+      pickedPerson({
+        ...base,
+        draft,
+        suggestions: [suggestion({ amountMinor: 900, from: me, to: avery })],
+      })
+    ).toEqual({ fromId: "me", toId: "avery" })
+  })
+
+  it("fills the other side when I already paid", () => {
+    expect(
+      pickedPerson({
+        ...base,
+        directionPicked: true,
+        draft: { ...draft, fromId: "me", toId: "" },
+      })
+    ).toEqual({ fromId: "me", toId: "avery" })
+    expect(
+      pickedPerson({
+        ...base,
+        directionPicked: true,
+        draft: { ...draft, fromId: "", toId: "me" },
+      })
+    ).toEqual({ fromId: "avery", toId: "me" })
+  })
+
+  it("keeps a flip the user made", () => {
+    expect(
+      pickedPerson({
+        ...base,
+        directionPicked: true,
+        draft: { ...draft, fromId: "avery", toId: "me" },
+      })
+    ).toEqual({ fromId: "avery", toId: "me" })
+  })
+})
+
+describe("swappedSides", () => {
+  it("swaps who paid", () => {
+    expect(
+      swappedSides({
+        amount: "10",
+        currency: "USD",
+        date: "2026-11-20",
+        fromId: "me",
+        notes: "",
+        toId: "avery",
+      })
+    ).toEqual({ fromId: "avery", toId: "me" })
+  })
+})
+
+describe("isDraftDirty", () => {
+  const draft = {
+    amount: "10",
+    currency: "USD",
+    date: "2026-11-20",
+    fromId: "me",
+    notes: "",
+    toId: "avery",
+  }
+
+  it("stays clean until a field or the group changes", () => {
+    const snapshot = draftKey(draft, null)
+
+    expect(isDraftDirty(snapshot, draft, null)).toBe(false)
+    expect(isDraftDirty(snapshot, { ...draft, amount: "11" }, null)).toBe(true)
+    expect(isDraftDirty(snapshot, draft, "maple")).toBe(true)
+    expect(isDraftDirty(null, draft, null)).toBe(false)
+  })
+})
+
+describe("recordedForPayment", () => {
+  const base = {
+    currency: "USD",
+    group: null,
+    groupId: null,
+    iPaid: true,
+    meId: "me",
+    otherId: "sam",
+    otherName: "Sam",
+    paymentMinor: 10000,
+    personal: true,
+    suggestions: [suggestion({ amountMinor: 38621, from: me, to: sam })],
+  }
+
+  it("names my net in a simplified group", () => {
+    expect(
+      recordedForPayment({
+        ...base,
+        group: { name: "Trip", simplified: true },
+        groupId: "trip",
+        otherId: "avery",
+        otherName: "Avery",
+        paymentMinor: 2000,
+        suggestions: [
+          suggestion({
+            amountMinor: 1000,
+            from: me,
+            groupId: "trip",
+            to: avery,
+          }),
+          suggestion({
+            amountMinor: 2000,
+            from: me,
+            groupId: "trip",
+            to: blair,
+          }),
+        ],
+      })
+    ).toEqual({
+      amount: "$10.00",
+      prefix: "Recorded \u00b7 You owe ",
+      suffix: " in Trip now",
+    })
+  })
+
+  it("says a plain recorded for a payment that is not mine", () => {
+    expect(
+      recordedForPayment({
+        ...base,
+        group: { name: "Trip", simplified: true },
+        groupId: "trip",
+        personal: false,
+      })
+    ).toEqual({ amount: null, prefix: "Recorded", suffix: "" })
+  })
+
+  it("says a plain recorded while the rows are unknown", () => {
+    expect(recordedForPayment({ ...base, suggestions: null })).toEqual({
+      amount: null,
+      prefix: "Recorded",
+      suffix: "",
+    })
+  })
+
+  it("does not name a group it could not load", () => {
+    expect(
+      recordedForPayment({
+        ...base,
+        group: null,
+        groupId: "trip",
+      })
+    ).toEqual({ amount: null, prefix: "Recorded", suffix: "" })
   })
 })
