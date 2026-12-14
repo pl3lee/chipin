@@ -6,9 +6,10 @@ tags: [home]
 
 # TWD has no rate at the primary provider, so the fallback provider's rate is
 # what lets the headline show one total instead of a sentence per currency.
-- assertVisible: "Overall, you owe [$]741[.]86( *≈)?"
+- assertVisible: "Overall, you owe [$]741[.]86"
 - assertVisible: "Add expense"
 - assertVisible: "You owe [$]1,166[.]52 · you.re owed [$]424[.]66"
+- assertVisible: "Includes CA[$]200[.]00 and €127[.]73 and ¥2,400 and ฿600[.]00 and NT[$]480[.]00 converted at today.s rate"
 - assertVisible: ".*Converted at rates of January 15, 2026.*"
 
 # Every friend with a balance, in each currency they hold and the groups it
@@ -36,7 +37,19 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "via .*Maple Street.*"
+      VALUE: "Maple Street [$]780[.]31"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Alex Chen"
+      VALUE: "Lisbon trip €127[.]73"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Alex Chen"
+      VALUE: "Direct CA[$]200[.]00"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -92,9 +105,9 @@ tags: [home]
     env:
       ROW: "suggestion-row"
       NAME: "You owe Sam Rivera [$]386[.]21"
-- runFlow: ../subflows/back.yaml
+- back
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86( *≈)?"
+    visible: "Overall, you owe [$]741[.]86"
     timeout: 20000
 
 # A row opens the person behind it.
@@ -107,9 +120,9 @@ tags: [home]
 - extendedWaitUntil:
     visible: "Alex owes you CA[$]200[.]00 and Alex owes you €127[.]73 and you owe Alex [$]780[.]31"
     timeout: 20000
-- runFlow: ../subflows/back.yaml
+- back
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86( *≈)?"
+    visible: "Overall, you owe [$]741[.]86"
     timeout: 20000
 
 # Settled friends stay behind a link.
@@ -126,3 +139,13 @@ tags: [home]
     file: ../subflows/down.yaml
     env:
       TARGET: "(Grandma|Grandma, .*)"
+
+# The floating pill opens the expense editor.
+- tapOn: "Add expense"
+- extendedWaitUntil:
+    visible: "Add expense"
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    visible: "Overall, you owe [$]741[.]86"
+    timeout: 20000

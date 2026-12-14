@@ -214,22 +214,79 @@ export const introNext = (replay: boolean): OnboardingTarget =>
 export const introSkip = (replay: boolean): OnboardingTarget =>
   replay ? { kind: "back" } : { kind: "dismissTo", path: "/(tabs)" }
 
-export const aboutNext = (
-  invite: string | null,
-  permission: PushPermissionState | null
-): OnboardingTarget => {
-  if (invite !== null) {
-    return { kind: "replace", path: `/join/${invite}` }
+export const aboutNext = (input: {
+  invite: string | null
+  standalone: boolean
+}): OnboardingTarget => {
+  if (input.standalone) {
+    return { kind: "dismissTo", path: "/(tabs)" }
   }
-  return permission === "undetermined"
-    ? { kind: "push", path: "/onboarding/notifications" }
-    : { kind: "push", path: "/onboarding/start" }
+  if (input.invite !== null) {
+    return { kind: "replace", path: `/join/${input.invite}` }
+  }
+  return { kind: "push", path: "/onboarding/start" }
 }
 
-export const aboutSkip = (invite: string | null): OnboardingTarget =>
-  invite === null
-    ? { kind: "dismissTo", path: "/(tabs)" }
-    : { kind: "replace", path: `/join/${invite}` }
+export const aboutSkip = (input: {
+  invite: string | null
+  standalone: boolean
+}): OnboardingTarget => {
+  if (input.standalone) {
+    return { kind: "back" }
+  }
+  if (input.invite !== null) {
+    return { kind: "replace", path: `/join/${input.invite}` }
+  }
+  return { kind: "dismissTo", path: "/(tabs)" }
+}
+
+export const shouldAskPushPermission = (input: {
+  notify: boolean
+  permission: PushPermissionState | null
+}): boolean => input.notify && input.permission === "undetermined"
+
+export type SetupSkipped = OnboardingDone
+
+export const setupSkippedFor = (
+  skipped: SetupSkipped | null,
+  me: { id: string } | null,
+  origin: string | null
+): boolean =>
+  skipped !== null &&
+  me !== null &&
+  origin !== null &&
+  skipped.personId === me.id &&
+  skipped.origin === origin
+
+export const shouldShowFinishSetupCard = (input: {
+  me: { id: string } | null
+  origin: string | null
+  skipped: SetupSkipped | null
+}): boolean => setupSkippedFor(input.skipped, input.me, input.origin)
+
+export type ChangeServerConfirmation = {
+  body: string
+  title: string
+}
+
+export const changeServerConfirmation = (
+  pendingInvite: string | null
+): ChangeServerConfirmation | null =>
+  pendingInvite === null
+    ? null
+    : {
+        body: "The group invite you opened will be dropped.",
+        title: "Change server?",
+      }
+
+export const ADD_FRIEND_PARAM = "addFriend"
+
+export const addFriendPath = (): string =>
+  `/(tabs)/friends?${ADD_FRIEND_PARAM}=1`
+
+export const addFriendRequested = (
+  value: string | string[] | undefined
+): boolean => value === "1"
 
 export type OnboardingChoice = "friend" | "group" | "look"
 
@@ -240,7 +297,7 @@ export const choiceDestination = (
     case "group":
       return { kind: "replace", path: "/group/new" }
     case "friend":
-      return { kind: "dismissTo", path: "/(tabs)/friends?addFriend=1" }
+      return { kind: "dismissTo", path: addFriendPath() }
     case "look":
       return { kind: "dismissTo", path: "/(tabs)" }
   }

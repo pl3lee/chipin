@@ -11,11 +11,13 @@ import {
 } from "react-router"
 
 import { Button } from "~/components/ui/button"
-import { Field, FieldDescription, FieldLabel } from "~/components/ui/field"
+import { Field, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import {
   appReturnTo,
   profileErrorMessage,
+  SETUP_FINISHED_PARAM,
+  setupSkippedStorageKey,
   welcomeDestination,
   welcomeIntent,
   welcomeNameError,
@@ -33,6 +35,7 @@ import { clearWelcomeSkipped, skipWelcomeFor } from "~/lib/session.server"
 type WelcomeData = {
   me: CurrentPerson
   returnTo: string
+  standalone: boolean
   step: "about" | "start"
 }
 
@@ -61,18 +64,24 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     throw redirect("/", { headers })
   }
 
-  // A finished or skipped person has nothing to see here.
-  if (!user.needs_onboarding || (await welcomeSkippedFor(request, user))) {
+  const url = new URL(request.url)
+  const standalone = url.searchParams.get("standalone") === "1"
+
+  // A finished or skipped person has nothing to see here, unless the Home
+  // card opened About you on its own to finish setting up.
+  if (
+    !standalone &&
+    (!user.needs_onboarding || (await welcomeSkippedFor(request, user)))
+  ) {
     throw redirect("/app", { headers })
   }
-
-  const url = new URL(request.url)
 
   return data(
     {
       me: user,
       returnTo: appReturnTo(url.searchParams.get("return_to")),
-      step: welcomeStep(url.searchParams.get("step")),
+      standalone,
+      step: standalone ? "about" : welcomeStep(url.searchParams.get("step")),
     } satisfies WelcomeData,
     { headers }
   )
@@ -148,6 +157,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       headers.append("Set-Cookie", result.sessionCookie)
     }
 
+    if (form.get("standalone") === "1") {
+      return redirect(`/app?${SETUP_FINISHED_PARAM}=1`, { headers })
+    }
+
     const next = new URLSearchParams({ return_to: returnTo, step: "start" })
 
     return redirect(`/welcome?${next.toString()}`, { headers })
@@ -158,13 +171,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   })
 }
 
-function SkipButton({ label }: { label: string }) {
+function SkipButton({
+  label,
+  onClick,
+  value = "complete",
+}: {
+  label: string
+  onClick?: () => void
+  value?: string
+}) {
   return (
     <Button
       className="text-muted-foreground"
       name="intent"
+      onClick={onClick}
       type="submit"
-      value="complete"
+      value={value}
       variant="ghost"
     >
       {label}
@@ -172,67 +194,91 @@ function SkipButton({ label }: { label: string }) {
   )
 }
 
-function AboutStep({ me, returnTo }: { me: CurrentPerson; returnTo: string }) {
+function AboutStep({
+  me,
+  returnTo,
+  standalone,
+}: {
+  me: CurrentPerson
+  returnTo: string
+  standalone: boolean
+}) {
   const fetcher = useFetcher<WelcomeActionData>()
   const [name, setName] = useState(me.name)
   const [currency, setCurrency] = useState(me.default_currency)
   const pending = fetcher.state !== "idle"
   const nameError = fetcher.data && !fetcher.data.ok ? fetcher.data.error : null
 
+  const noteSkipped = () => {
+    try {
+      window.localStorage.setItem(setupSkippedStorageKey(me.id), "1")
+    } catch {
+      return
+    }
+  }
+
   return (
     <div className="mt-8">
       <h1 className="font-heading font-semibold text-3xl tracking-tight">
         About you
       </h1>
-      <p className="mt-2 text-muted-foreground text-sm">
-        The name on your expenses, and the currency new groups and expenses
-        start in.
+      <p className="mt-2 max-w-md text-muted-foreground text-sm">
+        The name on your expenses, and the currency new groups start in.
       </p>
 
       <fetcher.Form className="mt-6 flex max-w-md flex-col gap-5" method="post">
         <input name="return_to" type="hidden" value={returnTo} />
+        <input name="standalone" type="hidden" value={standalone ? "1" : ""} />
 
-        <Field data-invalid={Boolean(nameError)}>
-          <FieldLabel htmlFor="welcome-name">Name</FieldLabel>
-          <Input
-            aria-invalid={Boolean(nameError)}
-            autoComplete="name"
-            id="welcome-name"
-            maxLength={80}
-            name="name"
-            onChange={(event) => setName(event.target.value)}
-            value={name}
-          />
-          {nameError ? (
-            <p className="text-destructive text-sm" role="alert">
-              {nameError}
-            </p>
-          ) : (
-            <FieldDescription>
-              Everyone you share expenses with sees this name.
-            </FieldDescription>
-          )}
-        </Field>
+        <div className="flex flex-col gap-5 rounded-[10px] border border-border bg-card p-5">
+          <Field data-invalid={Boolean(nameError)}>
+            <FieldLabel htmlFor="welcome-name">Name</FieldLabel>
+            <Input
+              aria-invalid={Boolean(nameError)}
+              autoComplete="name"
+              id="welcome-name"
+              maxLength={80}
+              name="name"
+              onChange={(event) => setName(event.target.value)}
+              value={name}
+            />
+            {nameError ? (
+              <p className="text-destructive text-sm" role="alert">
+                {nameError}
+              </p>
+            ) : null}
+          </Field>
 
-        <Field>
-          <FieldLabel htmlFor="welcome-currency">Default currency</FieldLabel>
-          <CurrencyCombobox
-            disabled={pending}
-            onChange={setCurrency}
-            value={currency}
-          />
-          <input name="default_currency" type="hidden" value={currency} />
-          <FieldDescription>
-            You can change both later in Settings.
-          </FieldDescription>
-        </Field>
+          <Field>
+            <FieldLabel htmlFor="welcome-currency">Default currency</FieldLabel>
+            <CurrencyCombobox
+              disabled={pending}
+              onChange={setCurrency}
+              value={currency}
+            />
+            <input name="default_currency" type="hidden" value={currency} />
+          </Field>
+        </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={pending} name="intent" type="submit" value="save">
-            {pending ? "Saving..." : "Continue"}
-            <ArrowRight />
-          </Button>
-          <SkipButton label="Skip" />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button disabled={pending} name="intent" type="submit" value="save">
+              {pending ? "Saving..." : "Continue"}
+              <ArrowRight />
+            </Button>
+            {standalone ? (
+              <SkipButton label="Skip" value="standaloneSkip" />
+            ) : (
+              <SkipButton
+                label="Skip"
+                onClick={noteSkipped}
+                value="skipAbout"
+              />
+            )}
+          </div>
+          <p className="text-muted-foreground text-sm">
+            You can change these in Settings.
+          </p>
         </div>
       </fetcher.Form>
     </div>
@@ -318,7 +364,7 @@ function StartStep({ returnTo }: { returnTo: string }) {
 }
 
 export default function WelcomeRoute() {
-  const { me, returnTo, step } = useLoaderData<WelcomeData>()
+  const { me, returnTo, standalone, step } = useLoaderData<WelcomeData>()
 
   return (
     <main className="min-h-svh bg-background text-foreground">
@@ -335,7 +381,7 @@ export default function WelcomeRoute() {
         {step === "start" ? (
           <StartStep returnTo={returnTo} />
         ) : (
-          <AboutStep me={me} returnTo={returnTo} />
+          <AboutStep me={me} returnTo={returnTo} standalone={standalone} />
         )}
       </div>
     </main>

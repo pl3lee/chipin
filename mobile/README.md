@@ -61,7 +61,9 @@ covers `DEV_HOST`, Tailscale, the second user and the database the run uses.
   filter, a "New since your last visit" block that stays unread until you leave the tab,
   mark read or mark all read, and a tap opens the expense, group or person behind the entry.
 - **First run** — an introduction of three pages, then the name and default currency with the
-  phone's currency already chosen, then a first group, a first friend, or a look around. The phone's
+  phone's currency already chosen and a notification switch, then a first group, a first friend,
+  or a look around. Skipping the introduction or About you leaves a Finish setting up card on
+  Home. The phone's
   back button walks the pager back and leaves the app from its first page. Leaving the flow records
   the completion on the device and sends it in the background, and a call that did not get through
   is sent again at the next start. Settings keeps **Show introduction** to play the introduction
@@ -88,6 +90,9 @@ deliberate exceptions:
   `/welcome`, so web's Settings has no such row: there is no introduction to replay. The app also
   starts the default currency on the phone's locale, which a page served by the server does not
   read for a signed-in person.
+- **Notification switch on About you** — mobile only. The first-run card's "Notify me when
+  someone adds an expense" switch can only ask for a phone permission, and web has no push, so
+  web's About you is the same screen without the switch.
 - **Leaving a half-finished flow without the server** — the app keeps the completion in SecureStore
   under the person's id and sends it at the next start; web lets that person into `/app` through an
   HttpOnly cookie and retries the call at the next page load. The two stores are the clients' own,

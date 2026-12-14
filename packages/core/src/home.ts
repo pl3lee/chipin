@@ -7,6 +7,7 @@ import type {
   Person,
   SuggestionBody,
 } from "./generated/model"
+import { formatMoney } from "./money"
 
 export type HomeFigure = {
   currency: string
@@ -37,7 +38,14 @@ export type HomePerson = {
   balances: HomePersonBalance[]
   converted: ConvertedAmount | null
   person: Person
+  sources: HomePersonSource[]
   via: string[]
+}
+
+export type HomePersonSource = {
+  amountMinor: number
+  currency: string
+  label: string
 }
 
 export type HomePersonBalance = {
@@ -111,28 +119,84 @@ export const homeSummary = (figures: HomeFigures): HomeSummaryEntry[] => {
   ])
 }
 
-const viaByPerson = (
+const sourcesByPerson = (
   suggestions: readonly SuggestionBody[] | null | undefined,
   groups: readonly HomeGroup[],
   meId: string
 ) => {
   const names = new Map(groups.map((group) => [group.id, group.name]))
-  const via = new Map<string, string[]>()
+  const byPerson = new Map<string, HomePersonSource[]>()
 
   for (const suggestion of suggestions ?? []) {
-    if (!suggestion.group_id) {
+    const fromMe = suggestion.from.id === meId
+    if (!fromMe && suggestion.to.id !== meId) {
       continue
     }
-
-    const other = suggestion.from.id === meId ? suggestion.to : suggestion.from
-    const label = names.get(suggestion.group_id) ?? "Group"
-    const known = via.get(other.id) ?? []
-    if (!known.includes(label)) {
-      via.set(other.id, [...known, label])
+    const other = fromMe ? suggestion.to : suggestion.from
+    const label = suggestion.group_id
+      ? (names.get(suggestion.group_id) ?? "Group")
+      : "Direct"
+    const signed = fromMe ? -suggestion.amount_minor : suggestion.amount_minor
+    const known = byPerson.get(other.id) ?? []
+    const at = known.findIndex(
+      (source) =>
+        source.label === label && source.currency === suggestion.currency
+    )
+    const existing = at >= 0 ? known[at] : undefined
+    if (existing) {
+      known[at] = { ...existing, amountMinor: existing.amountMinor + signed }
+    } else {
+      known.push({
+        amountMinor: signed,
+        currency: suggestion.currency,
+        label,
+      })
     }
+    byPerson.set(other.id, known)
   }
 
-  return via
+  for (const [personId, sources] of byPerson) {
+    byPerson.set(
+      personId,
+      sources.filter((source) => source.amountMinor !== 0)
+    )
+  }
+
+  return byPerson
+}
+
+export const homePersonSourcesLine = (entry: HomePerson): string =>
+  entry.sources
+    .map(
+      (source) =>
+        `${source.label} ${formatMoney(Math.abs(source.amountMinor), source.currency)}`
+    )
+    .join(" · ")
+
+export const homeConversionParts = (
+  figures: HomeFigures
+): HomePersonBalance[] => {
+  if (!figures.converted) {
+    return []
+  }
+  const target = figures.converted.currency
+  return figures.rows
+    .filter((row) => row.currency !== target && row.netMinor !== 0)
+    .map((row) => ({
+      amountMinor: Math.abs(row.netMinor),
+      currency: row.currency,
+    }))
+}
+
+export const homeConversionLine = (figures: HomeFigures): string | null => {
+  const parts = homeConversionParts(figures)
+  if (parts.length === 0) {
+    return null
+  }
+  const listed = parts
+    .map((part) => formatMoney(part.amountMinor, part.currency))
+    .join(" and ")
+  return `Includes ${listed} converted at today's rate`
 }
 
 const magnitude = (entry: HomePerson) =>
@@ -147,11 +211,12 @@ export const homePeople = (
   groups: readonly HomeGroup[],
   meId: string
 ): HomePeople => {
-  const via = viaByPerson(suggestions, groups, meId)
+  const sources = sourcesByPerson(suggestions, groups, meId)
   const active: HomePerson[] = []
   const settled: Person[] = []
 
   for (const friend of friends ?? []) {
+    const personSources = sources.get(friend.person.id) ?? []
     const balances = outstandingBalances(friend.balances).map((balance) => ({
       amountMinor: balance.amount_minor,
       currency: balance.currency,
@@ -160,12 +225,12 @@ export const homePeople = (
       settled.push(friend.person)
       continue
     }
-
     active.push({
       balances,
       converted: toConvertedAmount(friend.converted),
       person: friend.person,
-      via: via.get(friend.person.id) ?? [],
+      sources: personSources,
+      via: [...new Set(personSources.map((source) => source.label))],
     })
   }
 

@@ -3,11 +3,14 @@ import {
   type HomePerson,
   type HomeStanding,
   type HomeSummaryEntry,
+  homeConversionParts,
   homeFigures,
   homePeople,
   homeStanding,
   homeSummary,
 } from "@chipin/core/home"
+import { personAccessibleName } from "@chipin/core/person"
+import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
@@ -20,7 +23,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
-import { contentColumn, Screen } from "@/components/screen"
+import { Screen } from "@/components/screen"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
@@ -33,9 +36,12 @@ import {
 import { successData } from "@/lib/api-response"
 import { ratesSentence } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
+import { shouldShowFinishSetupCard } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { clearOnboardingSkipped } from "@/session/store"
+import { useSession } from "@/session/use-session"
 import { useStackedRows } from "@/theme/layout"
 import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -107,15 +113,6 @@ function Headline({
           tone={converted.netMinor > 0 ? "owed" : "owe"}
           variant="title"
         />
-        {figures.mixedCurrencies ? (
-          <>
-            {" "}
-            <RatesNote
-              currency={converted.currency}
-              ratesDate={converted.ratesDate}
-            />
-          </>
-        ) : null}
       </AppText>
     )
   }
@@ -168,26 +165,96 @@ function Summary({ entries }: { entries: HomeSummaryEntry[] }) {
   )
 }
 
-// Sits next to the converted total so the approximation reads with it.
-function RatesNote({
-  currency,
-  ratesDate,
-}: {
-  currency: string
-  ratesDate: string
-}) {
-  const sentence = ratesSentence(ratesDate)
-
+function ConversionLine({ figures }: { figures: HomeFigures }) {
+  const { colors } = useTheme()
+  const parts = homeConversionParts(figures)
+  const converted = figures.converted
+  if (parts.length === 0 || converted === null) {
+    return null
+  }
+  const sentence = ratesSentence(converted.ratesDate)
   return (
-    <AppText
+    <Pressable
       accessibilityLabel={sentence}
       accessibilityRole="button"
-      onPress={() => Alert.alert(`Converted to ${currency}`, sentence)}
-      tone="muted"
-      variant="title"
+      onPress={() =>
+        Alert.alert(`Converted to ${converted.currency}`, sentence)
+      }
+      style={({ pressed }) => ({
+        alignItems: "center",
+        flexDirection: "row",
+        gap: 6,
+        minHeight: 44,
+        opacity: pressed ? 0.65 : 1,
+      })}
     >
-      ≈
-    </AppText>
+      <Ionicons
+        color={colors.muted}
+        name="information-circle-outline"
+        size={18}
+      />
+      <AppText tone="muted" variant="small">
+        Includes{" "}
+        {parts.map((part, index) => (
+          <AppText key={part.currency} tone="muted" variant="small">
+            {index > 0 ? " and " : ""}
+            <Money
+              amountMinor={part.amountMinor}
+              currency={part.currency}
+              tone="muted"
+            />
+          </AppText>
+        ))}{" "}
+        converted at today&apos;s rate
+      </AppText>
+    </Pressable>
+  )
+}
+
+function FinishSetupCard({
+  onFinish,
+  onDismiss,
+}: {
+  onFinish: () => void
+  onDismiss: () => void
+}) {
+  const { colors } = useTheme()
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderColor: colors.border,
+        borderRadius: radii.card,
+        borderWidth: 1,
+        gap: 12,
+        padding: 16,
+      }}
+    >
+      <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}>
+        <View style={{ flex: 1, gap: 8 }}>
+          <AppText variant="heading">Finish setting up</AppText>
+          <AppText tone="muted" variant="small">
+            Add your name and default currency.
+          </AppText>
+        </View>
+        <Pressable
+          accessibilityLabel="Dismiss finish setting up"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onDismiss}
+          style={({ pressed }) => ({
+            alignItems: "center",
+            justifyContent: "center",
+            minHeight: 44,
+            minWidth: 44,
+            opacity: pressed ? 0.65 : 1,
+          })}
+        >
+          <Ionicons color={colors.muted} name="close" size={22} />
+        </Pressable>
+      </View>
+      <Button label="Finish setting up" onPress={onFinish} />
+    </View>
   )
 }
 
@@ -242,7 +309,11 @@ function PersonRow({
             size={AVATAR_SIZE}
           />
           <View style={{ flex: 1, gap: TEXT_GAP }}>
-            <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
+            <AppText
+              accessibilityLabel={personAccessibleName(entry.person)}
+              numberOfLines={stacked ? 2 : 1}
+              variant="heading"
+            >
               {name}
             </AppText>
             {entry.balances.map((balance) => (
@@ -258,9 +329,24 @@ function PersonRow({
               </AppText>
             ))}
             <ConvertedAmount converted={entry.converted} />
-            {entry.via.length > 0 ? (
+            {entry.sources.length > 0 ? (
               <AppText tone="muted" variant="caption">
-                via {entry.via.join(", ")}
+                {entry.sources.map((source, index) => (
+                  <AppText
+                    key={`${source.label}-${source.currency}`}
+                    tone="muted"
+                    variant="caption"
+                  >
+                    {index > 0 ? " · " : ""}
+                    {source.label}{" "}
+                    <Money
+                      amountMinor={Math.abs(source.amountMinor)}
+                      currency={source.currency}
+                      tone="muted"
+                      variant="caption"
+                    />
+                  </AppText>
+                ))}
               </AppText>
             ) : null}
           </View>
@@ -320,6 +406,8 @@ function HomeSkeleton() {
 }
 
 export default function HomeScreen() {
+  const { colors } = useTheme()
+  const session = useSession()
   const router = useRouter()
   const [settledOpen, setSettledOpen] = useState(false)
 
@@ -349,6 +437,12 @@ export default function HomeScreen() {
     balancesQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
   const isEmpty = groups.length === 0 && friends.length === 0
 
+  const showFinishSetup = shouldShowFinishSetupCard({
+    me,
+    origin: session.origin,
+    skipped: session.onboardingSkipped,
+  })
+
   const refresh = usePullToRefresh([
     balancesQuery.refetch,
     settleUpQuery.refetch,
@@ -360,19 +454,31 @@ export default function HomeScreen() {
     <Screen
       footer={
         <View
-          style={[
-            contentColumn,
-            {
-              alignItems: "flex-end",
-              paddingHorizontal: 20,
-              paddingVertical: 8,
-            },
-          ]}
+          pointerEvents="box-none"
+          style={{ bottom: 16, position: "absolute", right: 20 }}
         >
-          <Button
-            label="Add expense"
+          <Pressable
+            accessibilityLabel="Add expense"
+            accessibilityRole="button"
             onPress={() => router.push("/expense/new")}
-          />
+            style={({ pressed }) => ({
+              alignItems: "center",
+              backgroundColor: colors.accent,
+              borderRadius: radii.pill,
+              elevation: 6,
+              flexDirection: "row",
+              gap: 6,
+              minHeight: 48,
+              opacity: pressed ? 0.85 : 1,
+              paddingHorizontal: 18,
+            })}
+            testID="add-expense-pill"
+          >
+            <Ionicons color={colors.onAccent} name="add" size={20} />
+            <AppText tone="onAccent" variant="heading">
+              Add expense
+            </AppText>
+          </Pressable>
         </View>
       }
       refresh={refresh}
@@ -387,6 +493,13 @@ export default function HomeScreen() {
         }
         title="Home"
       />
+
+      {!loading && showFinishSetup ? (
+        <FinishSetupCard
+          onDismiss={clearOnboardingSkipped}
+          onFinish={() => router.push("/onboarding/about?standalone=1")}
+        />
+      ) : null}
 
       {loading ? <HomeSkeleton /> : null}
 
@@ -427,6 +540,7 @@ export default function HomeScreen() {
       {!loading && !isEmpty ? (
         <View style={{ gap: 6 }}>
           <Headline figures={figures} standing={standing} />
+          <ConversionLine figures={figures} />
           <Summary entries={summary} />
         </View>
       ) : null}
@@ -494,6 +608,8 @@ export default function HomeScreen() {
             : null}
         </View>
       ) : null}
+
+      <View style={{ height: 72 }} />
     </Screen>
   )
 }

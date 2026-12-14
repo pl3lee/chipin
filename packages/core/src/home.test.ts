@@ -10,8 +10,11 @@ import type {
 import {
   type HomeBalances,
   type HomeGroup,
+  homeConversionLine,
+  homeConversionParts,
   homeFigures,
   homePeople,
+  homePersonSourcesLine,
   homeStanding,
   homeSummary,
 } from "./home"
@@ -231,7 +234,7 @@ describe("homePeople", () => {
 
     expect(people.active[0]?.via).toEqual(["Lisbon trip", "Maple Street"])
     expect(people.active[1]?.via).toEqual(["Lisbon trip"])
-    expect(people.active[2]?.via).toEqual([])
+    expect(people.active[2]?.via).toEqual(["Direct"])
   })
 
   it("has no via names for a person without a suggestion", () => {
@@ -251,6 +254,136 @@ describe("homePeople", () => {
       settled: [],
     })
     expect(homePeople(null, null, groups, meId).active).toEqual([])
+  })
+})
+
+describe("homePeople with two people called Noor Haddad", () => {
+  it("lists the signed-up Noor and the name-only placeholder as two rows", () => {
+    const member: Person = {
+      ...person("member-noor", "Noor Haddad"),
+      email: "noor@example.com",
+    }
+    const placeholder: Person = {
+      ...person("placeholder-noor", "Noor Haddad"),
+      is_placeholder: true,
+    }
+    const friends: FriendBalanceBody[] = [
+      { balances: [{ amount_minor: 6000, currency: "USD" }], person: member },
+      {
+        balances: [{ amount_minor: 4000, currency: "USD" }],
+        person: placeholder,
+      },
+    ]
+    const suggestions = [
+      suggestion(member, me, 6000, "g1"),
+      suggestion(placeholder, me, 4000, null),
+    ]
+
+    const people = homePeople(friends, suggestions, groups, meId)
+
+    expect(people.active).toHaveLength(2)
+    expect(people.active.map((entry) => entry.person.id)).toEqual([
+      "member-noor",
+      "placeholder-noor",
+    ])
+    expect(people.active[1]?.person.is_placeholder).toBe(true)
+    expect(people.active[0]?.balances).toEqual([
+      { amountMinor: 6000, currency: "USD" },
+    ])
+    expect(people.active[1]?.balances).toEqual([
+      { amountMinor: 4000, currency: "USD" },
+    ])
+    expect(homePersonSourcesLine(people.active[0] as never)).toBe(
+      "Lisbon trip $60.00"
+    )
+    expect(homePersonSourcesLine(people.active[1] as never)).toBe(
+      "Direct $40.00"
+    )
+  })
+
+  it("does not merge two records that share an email", () => {
+    const member: Person = {
+      ...person("member-noor", "Noor Haddad"),
+      email: "noor@example.com",
+    }
+    const placeholder: Person = {
+      ...person("placeholder-noor", "Noor Haddad"),
+      email: "noor@example.com",
+      is_placeholder: true,
+    }
+
+    const people = homePeople(
+      [
+        { balances: [{ amount_minor: 1000, currency: "USD" }], person: member },
+        {
+          balances: [{ amount_minor: 2000, currency: "USD" }],
+          person: placeholder,
+        },
+      ],
+      [],
+      groups,
+      meId
+    )
+
+    expect(people.active.map((entry) => entry.person.id)).toEqual([
+      "placeholder-noor",
+      "member-noor",
+    ])
+  })
+})
+
+describe("homeConversionLine", () => {
+  it("names the converted part in its original currency", () => {
+    const figures = homeFigures(
+      balances({
+        converted: {
+          currency: "USD",
+          i_owe_minor: 0,
+          net_minor: -95179,
+          owed_to_me_minor: 0,
+          rates_date: "2026-11-26",
+        },
+        totals: [total("USD", 0, 100000, -100000), total("EUR", 4000, 0, 4821)],
+      })
+    )
+
+    expect(homeConversionParts(figures)).toEqual([
+      { amountMinor: 4821, currency: "EUR" },
+    ])
+    expect(homeConversionLine(figures)).toBe(
+      "Includes €48.21 converted at today's rate"
+    )
+  })
+
+  it("joins several converted currencies with and", () => {
+    const figures = homeFigures(
+      balances({
+        totals: [
+          total("USD", 0, 1000, -1000),
+          total("EUR", 4000, 0, 4000),
+          total("GBP", 0, 1000, -1000),
+        ],
+      })
+    )
+
+    expect(homeConversionLine(figures)).toBe(
+      "Includes €40.00 and £10.00 converted at today's rate"
+    )
+  })
+
+  it("is absent when nothing was converted", () => {
+    const onlyTarget = homeFigures(
+      balances({ totals: [total("USD", 1000, 0, 1000)] })
+    )
+    const notConverted = homeFigures(
+      balances({
+        converted: null,
+        totals: [total("EUR", 4000, 0, 4000)],
+      })
+    )
+
+    expect(homeConversionLine(onlyTarget)).toBeNull()
+    expect(homeConversionLine(notConverted)).toBeNull()
   })
 })
 

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from "expo-router"
-import { useState } from "react"
-import { View } from "react-native"
+import { useEffect, useState } from "react"
+import { BackHandler, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -69,6 +69,21 @@ export default function ConnectScreen() {
     setError(null)
     setOwnServer(false)
   }
+
+  useEffect(() => {
+    if (!ownServer || officialOrigin === null) {
+      return undefined
+    }
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        setOwnServer(false)
+        setError(null)
+        return true
+      }
+    )
+    return () => subscription.remove()
+  }, [ownServer])
 
   return (
     <Screen contentStyle={{ justifyContent: "center" }}>

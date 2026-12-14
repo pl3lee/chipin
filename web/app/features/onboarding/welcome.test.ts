@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  addFriendDestination,
+  addFriendRequested,
   appReturnTo,
   profileErrorMessage,
+  setupSkippedStorageKey,
+  shouldShowFinishSetupCard,
   welcomeDestination,
   welcomeIntent,
   welcomeNameError,
@@ -75,7 +79,14 @@ describe("profileErrorMessage", () => {
 
 describe("welcomeIntent", () => {
   it("reads only the buttons the page draws", () => {
-    for (const intent of ["save", "complete", "friend", "group"]) {
+    for (const intent of [
+      "save",
+      "complete",
+      "friend",
+      "group",
+      "skipAbout",
+      "standaloneSkip",
+    ]) {
       expect(welcomeIntent(intent)).toBe(intent)
     }
   })
@@ -104,6 +115,28 @@ describe("welcomeDestination", () => {
       "/app/groups/1?tab=x"
     )
     expect(welcomeDestination("save", "/app")).toBe("/app")
+  })
+})
+
+describe("addFriendRequested", () => {
+  it("reads the one link both sides use", () => {
+    expect(addFriendDestination()).toBe("/app/friends?addFriend=1")
+    expect(addFriendRequested("1")).toBe(true)
+    expect(addFriendRequested("0")).toBe(false)
+    expect(addFriendRequested(null)).toBe(false)
+  })
+})
+
+describe("shouldShowFinishSetupCard", () => {
+  it("shows only for the person whose record this device kept", () => {
+    expect(setupSkippedStorageKey("user-1")).toBe("chipin.setupSkipped.user-1")
+    expect(shouldShowFinishSetupCard({ stored: "1", userId: "user-1" })).toBe(
+      true
+    )
+    expect(shouldShowFinishSetupCard({ stored: null, userId: "user-1" })).toBe(
+      false
+    )
+    expect(shouldShowFinishSetupCard({ stored: "1", userId: "" })).toBe(false)
   })
 })
 

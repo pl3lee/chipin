@@ -9,6 +9,10 @@ import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
+import {
+  ADD_FRIEND_PARAM,
+  addFriendRequested,
+} from "~/features/onboarding/welcome"
 import { AddFriendDialog } from "~/features/people/add-friend-dialog"
 import { useGetV1Balances, useGetV1Friends } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
@@ -18,7 +22,9 @@ export function FriendsPage() {
   const balancesQuery = useGetV1Balances()
   const [addFriendOpen, setAddFriendOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
-  const addFriendRequested = searchParams.get("addFriend") === "1"
+  const friendFormRequested = addFriendRequested(
+    searchParams.get(ADD_FRIEND_PARAM)
+  )
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const balances = successData(balancesQuery.data?.data)?.friends ?? []
   const balancesByPerson = new Map(
@@ -117,13 +123,13 @@ export function FriendsPage() {
       <AddFriendDialog
         onOpenChange={(open) => {
           setAddFriendOpen(open)
-          if (!open && addFriendRequested) {
+          if (!open && friendFormRequested) {
             const next = new URLSearchParams(searchParams)
-            next.delete("addFriend")
+            next.delete(ADD_FRIEND_PARAM)
             setSearchParams(next, { preventScrollReset: true, replace: true })
           }
         }}
-        open={addFriendOpen || addFriendRequested}
+        open={addFriendOpen || friendFormRequested}
       />
     </div>
   )

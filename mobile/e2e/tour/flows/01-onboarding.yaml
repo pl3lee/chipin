@@ -49,12 +49,13 @@ name: Tour - first run, connect and the onboarding steps
     speed: 40
     timeout: 20000
 - tapOn: "Continue"
-- extendedWaitUntil:
-    visible: "Get notified"
-    timeout: 30000
-- waitForAnimationToEnd
-- takeScreenshot: 05b-onboarding-notifications
-- tapOn: "Not now"
+# The notification switch is on and the phone was never asked, so the system
+# permission dialog may appear; allowing it goes straight to the next step.
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000

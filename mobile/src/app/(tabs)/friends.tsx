@@ -13,6 +13,7 @@ import { Screen } from "@/components/screen"
 import { useGetV1Balances, useGetV1Friends } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
+import { ADD_FRIEND_PARAM, addFriendRequested } from "@/lib/onboarding"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
@@ -100,11 +101,11 @@ export default function FriendsScreen() {
       <FriendFormSheet
         onClose={() => {
           setAddOpen(false)
-          if (addFriend === "1") {
-            router.setParams({ addFriend: undefined })
+          if (addFriendRequested(addFriend)) {
+            router.setParams({ [ADD_FRIEND_PARAM]: undefined })
           }
         }}
-        visible={addOpen || addFriend === "1"}
+        visible={addOpen || addFriendRequested(addFriend)}
       />
     </Screen>
   )

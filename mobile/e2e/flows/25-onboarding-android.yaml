@@ -43,6 +43,9 @@ tags: [onboarding]
     timeout: 30000
 - assertVisible: "Dev User"
 - assertVisible: "Default currency"
+- assertVisible: "The name on your expenses, and the currency new groups start in[.]"
+- assertVisible: "Notify me when someone adds an expense"
+- assertVisible: "You can change these in Settings[.]"
 - back
 - extendedWaitUntil:
     visible: "Every amount keeps its own currency[.] ChipIn converts at a rate you can see and undo[.]"
@@ -70,14 +73,15 @@ tags: [onboarding]
     timeout: 20000
 - tapOn: "Continue"
 
-# Step c: the notification offer. Not now goes on without a system alert.
-- extendedWaitUntil:
-    visible: "Get notified"
-    timeout: 30000
-- assertVisible: "Know when someone adds an expense with you, pays you, or comments[.] You can change this in Settings at any time[.]"
-- tapOn: "Not now"
+# The notification switch is on and the phone was never asked, so Continue shows
+# the system permission dialog; allowing it goes straight to the next step.
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
 
-# Step d: a way into the app. Back returns to the step before it.
+# Step c: a way into the app. Back returns to About you.
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000
@@ -86,10 +90,10 @@ tags: [onboarding]
 - assertVisible: "Look around(, .*)?"
 - back
 - extendedWaitUntil:
-    visible: "Get notified"
+    visible: "About you"
     timeout: 30000
 - assertNotVisible: "Start with something"
-- tapOn: "Not now"
+- tapOn: "Continue"
 - extendedWaitUntil:
     visible: "Start with something"
     timeout: 30000
@@ -103,7 +107,7 @@ tags: [onboarding]
 - assertNotVisible: "Email [(]optional[)]"
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86( *≈)?"
+    visible: "Overall, you owe [$]741[.]86"
     timeout: 60000
 - back
 - assertNotVisible: "Start with something"
@@ -114,7 +118,7 @@ tags: [onboarding]
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86( *≈)?"
+    visible: "Overall, you owe [$]741[.]86"
     timeout: 60000
 - assertNotVisible: "Split anything"
 

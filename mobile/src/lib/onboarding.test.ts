@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from "vitest"
 
-import type {
-  OnboardingDone,
-  OnboardingMe,
-  OnboardingTarget,
-} from "./onboarding"
+import type { OnboardingDone, OnboardingMe } from "./onboarding"
 import {
   aboutNext,
   aboutPrefill,
   aboutSkip,
+  addFriendPath,
+  addFriendRequested,
+  changeServerConfirmation,
   choiceDestination,
   completionLanded,
   completionPending,
@@ -25,9 +24,10 @@ import {
   onboardingDoneFor,
   resetOpenedPushPaths,
   sendCompletion,
+  shouldAskPushPermission,
+  shouldShowFinishSetupCard,
   shouldShowFlow,
 } from "./onboarding"
-import type { PushPermissionState } from "./push-permission"
 
 const person = (overrides: Record<string, unknown> = {}) => ({
   default_currency: "USD",
@@ -571,53 +571,131 @@ describe("introNext and introSkip", () => {
 })
 
 describe("aboutNext", () => {
-  const cases: readonly {
-    expected: OnboardingTarget
-    invite: string | null
-    label: string
-    permission: PushPermissionState | null
-  }[] = [
-    {
-      expected: { kind: "push", path: "/onboarding/notifications" },
-      invite: null,
-      label: "offers notifications to a phone that was never asked",
-      permission: "undetermined",
-    },
-    {
-      expected: { kind: "push", path: "/onboarding/start" },
-      invite: null,
-      label: "walks on once this phone allowed notifications",
-      permission: "granted",
-    },
-    {
-      expected: { kind: "push", path: "/onboarding/start" },
-      invite: null,
-      label: "walks on once this phone refused notifications",
-      permission: "denied",
-    },
-    {
-      expected: { kind: "replace", path: "/join/tok_123" },
-      invite: "tok_123",
-      label: "hands an invited person to the join screen without asking",
-      permission: null,
-    },
-  ]
+  it("walks on to the start step for a person with no invite", () => {
+    expect(aboutNext({ invite: null, standalone: false })).toEqual({
+      kind: "push",
+      path: "/onboarding/start",
+    })
+  })
 
-  it.each(cases)("$label", ({ expected, invite, permission }) => {
-    expect(aboutNext(invite, permission)).toEqual(expected)
+  it("hands an invited person to the join screen", () => {
+    expect(aboutNext({ invite: "tok_123", standalone: false })).toEqual({
+      kind: "replace",
+      path: "/join/tok_123",
+    })
+  })
+
+  it("returns a standalone About you to Home", () => {
+    expect(aboutNext({ invite: null, standalone: true })).toEqual({
+      kind: "dismissTo",
+      path: "/(tabs)",
+    })
   })
 })
 
 describe("aboutSkip", () => {
   it("finishes the flow without saving for a person with no invite", () => {
-    expect(aboutSkip(null)).toEqual({ kind: "dismissTo", path: "/(tabs)" })
+    expect(aboutSkip({ invite: null, standalone: false })).toEqual({
+      kind: "dismissTo",
+      path: "/(tabs)",
+    })
   })
 
   it("hands an invited person to the join screen too", () => {
-    expect(aboutSkip("tok_123")).toEqual({
+    expect(aboutSkip({ invite: "tok_123", standalone: false })).toEqual({
       kind: "replace",
       path: "/join/tok_123",
     })
+  })
+
+  it("goes back from a standalone About you and keeps the card for Home", () => {
+    expect(aboutSkip({ invite: null, standalone: true })).toEqual({
+      kind: "back",
+    })
+  })
+})
+
+describe("shouldAskPushPermission", () => {
+  it("asks only when the switch is on and the phone was never asked", () => {
+    expect(
+      shouldAskPushPermission({ notify: true, permission: "undetermined" })
+    ).toBe(true)
+    expect(
+      shouldAskPushPermission({ notify: false, permission: "undetermined" })
+    ).toBe(false)
+    expect(
+      shouldAskPushPermission({ notify: true, permission: "granted" })
+    ).toBe(false)
+    expect(shouldAskPushPermission({ notify: true, permission: null })).toBe(
+      false
+    )
+  })
+})
+
+describe("shouldShowFinishSetupCard", () => {
+  const skipped = { origin: "https://chipin.example", personId: "person-a" }
+
+  it("shows for the person who skipped on this server", () => {
+    expect(
+      shouldShowFinishSetupCard({
+        me: person(),
+        origin: "https://chipin.example",
+        skipped,
+      })
+    ).toBe(true)
+  })
+
+  it("never shows without a record, for another person or another server", () => {
+    expect(
+      shouldShowFinishSetupCard({
+        me: person(),
+        origin: "https://chipin.example",
+        skipped: null,
+      })
+    ).toBe(false)
+    expect(
+      shouldShowFinishSetupCard({
+        me: person({ id: "person-b" }),
+        origin: "https://chipin.example",
+        skipped,
+      })
+    ).toBe(false)
+    expect(
+      shouldShowFinishSetupCard({
+        me: person(),
+        origin: "https://other.example",
+        skipped,
+      })
+    ).toBe(false)
+    expect(
+      shouldShowFinishSetupCard({
+        me: null,
+        origin: "https://chipin.example",
+        skipped,
+      })
+    ).toBe(false)
+  })
+})
+
+describe("changeServerConfirmation", () => {
+  it("asks before dropping a pending invite", () => {
+    expect(changeServerConfirmation("tok_123")).toEqual({
+      body: "The group invite you opened will be dropped.",
+      title: "Change server?",
+    })
+  })
+
+  it("does not ask without a pending invite", () => {
+    expect(changeServerConfirmation(null)).toBeNull()
+  })
+})
+
+describe("addFriendRequested", () => {
+  it("reads the one link both sides use", () => {
+    expect(addFriendPath()).toBe("/(tabs)/friends?addFriend=1")
+    expect(addFriendRequested("1")).toBe(true)
+    expect(addFriendRequested("0")).toBe(false)
+    expect(addFriendRequested(undefined)).toBe(false)
   })
 })
 

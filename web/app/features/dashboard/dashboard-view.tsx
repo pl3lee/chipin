@@ -3,26 +3,34 @@ import {
   type HomePerson,
   type HomeStanding,
   type HomeSummaryEntry,
+  homeConversionParts,
   homeFigures,
   homePeople,
   homeStanding,
   homeSummary,
 } from "@chipin/core/home"
-import { Plus, UsersRound } from "lucide-react"
-import { useState } from "react"
-import { Link } from "react-router"
+import { personAccessibleName } from "@chipin/core/person"
+import { Info, Plus, UsersRound, X } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Link, useSearchParams } from "react-router"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
-import { Button } from "~/components/ui/button"
-import { Skeleton } from "~/components/ui/skeleton"
+import { Button, buttonVariants } from "~/components/ui/button"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip"
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "~/components/ui/popover"
+import { Skeleton } from "~/components/ui/skeleton"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
+import { convertedAtRates } from "~/features/conversion/conversion"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { CreateGroupDialog } from "~/features/groups/create-group-dialog"
+import {
+  SETUP_FINISHED_PARAM,
+  setupSkippedStorageKey,
+  shouldShowFinishSetupCard,
+} from "~/features/onboarding/welcome"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import type { ShellData } from "~/features/shell/shell-data"
 import { useGetV1Balances, useGetV1SettleUp } from "~/generated/api/client"
@@ -34,19 +42,72 @@ const summaryLabels: Record<HomeSummaryEntry["direction"], string> = {
   owed: "you're owed",
 }
 
-function Approximate({ currency }: { currency: string }) {
+function ConversionLine({ figures }: { figures: HomeFigures }) {
+  const parts = homeConversionParts(figures)
+  const converted = figures.converted
+  if (parts.length === 0 || converted === null) {
+    return null
+  }
   return (
-    <Tooltip>
-      <TooltipTrigger
-        aria-label={`Converted to ${currency} at today's rates`}
-        className="cursor-help self-center font-normal text-muted-foreground text-sm"
+    <Popover>
+      <PopoverTrigger
+        aria-label={`Converted to ${converted.currency}. ${convertedAtRates(converted.ratesDate)}`}
+        className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       >
-        ≈
-      </TooltipTrigger>
-      <TooltipContent>
-        Converted to {currency} at today&apos;s rates
-      </TooltipContent>
-    </Tooltip>
+        <Info className="size-4 shrink-0" />
+        <span>
+          Includes{" "}
+          {parts.map((part, index) => (
+            <span key={part.currency}>
+              {index > 0 ? " and " : ""}
+              <Money
+                amountMinor={part.amountMinor}
+                currency={part.currency}
+                tone="muted"
+              />
+            </span>
+          ))}{" "}
+          converted at today&apos;s rate
+        </span>
+      </PopoverTrigger>
+      <PopoverContent align="start">
+        <p className="font-medium">Converted to {converted.currency}</p>
+        <p className="mt-1 text-muted-foreground">
+          {convertedAtRates(converted.ratesDate)}
+        </p>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function FinishSetupCard({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <section className="mb-6 rounded-[10px] border border-border bg-card p-5">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-heading font-semibold text-base">
+            Finish setting up
+          </h2>
+          <p className="mt-1 text-muted-foreground text-sm">
+            Add your name and default currency.
+          </p>
+        </div>
+        <button
+          aria-label="Dismiss finish setting up"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          onClick={onDismiss}
+          type="button"
+        >
+          <X className="size-5" />
+        </button>
+      </div>
+      <Link
+        className={buttonVariants({ className: "mt-4" })}
+        to="/welcome?step=about&standalone=1"
+      >
+        Finish setting up
+      </Link>
+    </section>
   )
 }
 
@@ -152,7 +213,16 @@ function PersonRow({ entry }: { entry: HomePerson }) {
         />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-sm">
-            {entry.person.name}
+            {entry.person.is_placeholder ? (
+              <>
+                <span aria-hidden="true">{entry.person.name}</span>
+                <span className="sr-only">
+                  {personAccessibleName(entry.person)}
+                </span>
+              </>
+            ) : (
+              entry.person.name
+            )}
           </span>
           <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-sm">
             {entry.balances.map((balance, index) => (
@@ -177,9 +247,19 @@ function PersonRow({ entry }: { entry: HomePerson }) {
             ))}
           </span>
           <ApproxAmount className="mt-0.5 block" converted={entry.converted} />
-          {entry.via.length > 0 ? (
+          {entry.sources.length > 0 ? (
             <span className="mt-0.5 block text-muted-foreground text-xs">
-              via {entry.via.join(", ")}
+              {entry.sources.map((source, index) => (
+                <span key={`${source.label}-${source.currency}`}>
+                  {index > 0 ? " · " : ""}
+                  {source.label}{" "}
+                  <Money
+                    amountMinor={Math.abs(source.amountMinor)}
+                    currency={source.currency}
+                    tone="muted"
+                  />
+                </span>
+              ))}
             </span>
           ) : null}
         </span>
@@ -302,6 +382,46 @@ export function Home({ shell }: { shell: ShellData }) {
   const balancesQuery = useGetV1Balances()
   const settleUpQuery = useGetV1SettleUp()
   const balances = successData(balancesQuery.data?.data)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [showFinishSetup, setShowFinishSetup] = useState(false)
+  const skippedKey = setupSkippedStorageKey(shell.me.id)
+
+  useEffect(() => {
+    if (searchParams.get(SETUP_FINISHED_PARAM) === "1") {
+      try {
+        window.localStorage.removeItem(skippedKey)
+      } catch {
+        // The card stays hidden below either way.
+      }
+      setShowFinishSetup(false)
+      const next = new URLSearchParams(searchParams)
+      next.delete(SETUP_FINISHED_PARAM)
+      setSearchParams(next, { preventScrollReset: true, replace: true })
+      return
+    }
+    let stored: string | null = null
+    try {
+      stored = window.localStorage.getItem(skippedKey)
+    } catch {
+      stored = null
+    }
+    setShowFinishSetup(
+      shouldShowFinishSetupCard({ stored, userId: shell.me.id })
+    )
+  }, [searchParams, setSearchParams, shell.me.id, skippedKey])
+
+  const dismissFinishSetup = () => {
+    try {
+      window.localStorage.removeItem(skippedKey)
+    } catch {
+      return
+    }
+    setShowFinishSetup(false)
+  }
+
+  const finishSetupCard = showFinishSetup ? (
+    <FinishSetupCard onDismiss={dismissFinishSetup} />
+  ) : null
 
   if (balancesQuery.isPending) {
     return <HomeSkeleton />
@@ -317,7 +437,12 @@ export function Home({ shell }: { shell: ShellData }) {
 
   const friends = balances?.friends ?? []
   if (shell.groups.length === 0 && friends.length === 0) {
-    return <FirstRun defaultCurrency={shell.me.defaultCurrency} />
+    return (
+      <div className="py-5 lg:py-8">
+        {finishSetupCard}
+        <FirstRun defaultCurrency={shell.me.defaultCurrency} />
+      </div>
+    )
   }
 
   const figures = homeFigures(balances)
@@ -331,15 +456,12 @@ export function Home({ shell }: { shell: ShellData }) {
 
   return (
     <div className="py-5 lg:py-8">
+      {finishSetupCard}
       <header>
-        <div className="flex items-center gap-2">
-          <h1 className="font-heading font-semibold text-2xl tracking-tight sm:text-3xl">
-            <Headline figures={figures} standing={standing} />
-          </h1>
-          {figures.converted && figures.mixedCurrencies ? (
-            <Approximate currency={figures.converted.currency} />
-          ) : null}
-        </div>
+        <h1 className="font-heading font-semibold text-2xl tracking-tight sm:text-3xl">
+          <Headline figures={figures} standing={standing} />
+        </h1>
+        <ConversionLine figures={figures} />
         <Summary figures={figures} />
       </header>
 

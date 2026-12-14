@@ -19,6 +19,7 @@ import { successData } from "@/lib/api-response"
 import { introNext, introSkip, ONBOARDING_INTRO_PAGES } from "@/lib/onboarding"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useFinishOnboarding } from "@/session/onboarding"
+import { markOnboardingSkipped } from "@/session/store"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -42,6 +43,9 @@ export default function IntroScreen() {
   const leave = () => {
     if (!replay) {
       finish(me)
+      if (me !== null) {
+        markOnboardingSkipped(me.id)
+      }
     }
     target(introSkip(replay))
   }

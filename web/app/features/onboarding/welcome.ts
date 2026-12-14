@@ -22,7 +22,13 @@ export const appReturnTo = (value: unknown): string => {
   return `${url.pathname}${url.search}`
 }
 
-export type WelcomeIntent = "complete" | "friend" | "group" | "save"
+export type WelcomeIntent =
+  | "complete"
+  | "friend"
+  | "group"
+  | "save"
+  | "skipAbout"
+  | "standaloneSkip"
 
 /** Reads the button a form was submitted with; anything else is not an intent. */
 export const welcomeIntent = (value: unknown): WelcomeIntent | null => {
@@ -31,6 +37,8 @@ export const welcomeIntent = (value: unknown): WelcomeIntent | null => {
     case "complete":
     case "friend":
     case "group":
+    case "skipAbout":
+    case "standaloneSkip":
       return value
     default:
       return null
@@ -45,12 +53,32 @@ export const welcomeDestination = (
     case "group":
       return "/app/groups/new"
     case "friend":
-      return "/app/friends?addFriend=1"
+      return addFriendDestination()
     case "save":
     case "complete":
+    case "skipAbout":
+    case "standaloneSkip":
       return returnTo
   }
 }
+
+export const ADD_FRIEND_PARAM = "addFriend"
+
+export const addFriendDestination = (): string =>
+  `/app/friends?${ADD_FRIEND_PARAM}=1`
+
+export const addFriendRequested = (value: string | null): boolean =>
+  value === "1"
+
+export const setupSkippedStorageKey = (userId: string): string =>
+  `chipin.setupSkipped.${userId}`
+
+export const shouldShowFinishSetupCard = (input: {
+  stored: string | null
+  userId: string
+}): boolean => input.stored === "1" && input.userId !== ""
+
+export const SETUP_FINISHED_PARAM = "finishSetup"
 
 export type WelcomeStep = "about" | "start"
 

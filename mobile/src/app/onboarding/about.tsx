@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
-import { ScrollView, View } from "react-native"
+import { ScrollView, Switch, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
@@ -26,14 +26,24 @@ import {
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { deviceCurrency } from "@/lib/locale-currency"
-import { aboutNext, aboutPrefill, aboutSkip } from "@/lib/onboarding"
+import {
+  aboutNext,
+  aboutPrefill,
+  aboutSkip,
+  shouldAskPushPermission,
+} from "@/lib/onboarding"
 import {
   MAX_PROFILE_NAME_LENGTH,
   validateProfileName,
 } from "@/lib/settings-profile"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { readPushPermission } from "@/notifications/push-devices"
+import {
+  askPushPermission,
+  readPushPermission,
+} from "@/notifications/push-devices"
 import { useFinishOnboarding } from "@/session/onboarding"
+import { clearOnboardingSkipped, markOnboardingSkipped } from "@/session/store"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 const FORM_GAP = 20
@@ -49,11 +59,15 @@ const buttonRow: ViewStyle = {
 }
 
 export default function AboutScreen() {
-  const params = useLocalSearchParams<{ invite?: string }>()
+  const params = useLocalSearchParams<{
+    invite?: string
+    standalone?: string
+  }>()
   const invite =
     typeof params.invite === "string" && params.invite !== ""
       ? params.invite
       : null
+  const standalone = params.standalone === "1"
   const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
@@ -89,7 +103,14 @@ export default function AboutScreen() {
             />
           ) : null}
 
-          {me ? <AboutForm invite={invite} key={me.id} me={me} /> : null}
+          {me ? (
+            <AboutForm
+              invite={invite}
+              key={me.id}
+              me={me}
+              standalone={standalone}
+            />
+          ) : null}
 
           {!meQuery.isLoading && me === null && !meQuery.error ? (
             <EmptyState
@@ -108,10 +129,13 @@ export default function AboutScreen() {
 function AboutForm({
   invite,
   me,
+  standalone,
 }: {
   invite: string | null
   me: MeResponseBody
+  standalone: boolean
 }) {
+  const { colors } = useTheme()
   const queryClient = useQueryClient()
   const updateMe = usePatchV1Me()
   const finish = useFinishOnboarding()
@@ -119,6 +143,7 @@ function AboutForm({
   const [prefill] = useState(() => aboutPrefill(me, deviceCurrency()))
   const [name, setName] = useState(prefill.name)
   const [currency, setCurrency] = useState(prefill.currency)
+  const [notify, setNotify] = useState(true)
   const [nameError, setNameError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -138,12 +163,22 @@ function AboutForm({
       })
       queryClient.setQueryData<getV1MeResponse>(getGetV1MeQueryKey(), updated)
       void queryClient.invalidateQueries()
+      clearOnboardingSkipped()
       if (invite !== null) {
         finish(me)
-        target(aboutNext(invite, null))
+      } else if (standalone) {
+        finish(me)
       } else {
-        target(aboutNext(null, await readPushPermission()))
+        if (
+          shouldAskPushPermission({
+            notify,
+            permission: await readPushPermission(),
+          })
+        ) {
+          await askPushPermission()
+        }
       }
+      target(aboutNext({ invite, standalone }))
     } catch (caught) {
       setNotice(
         describeError(caught, "Your details were not saved. Try again.")
@@ -154,49 +189,95 @@ function AboutForm({
   }
 
   const skip = () => {
+    if (standalone) {
+      target(aboutSkip({ invite, standalone }))
+      return
+    }
     finish(me)
-    target(aboutSkip(invite))
+    if (invite === null) {
+      markOnboardingSkipped(me.id)
+    }
+    target(aboutSkip({ invite, standalone }))
   }
 
   return (
     <View style={{ gap: FORM_GAP }}>
       <AboutHeader />
 
-      <TextField
-        autoCapitalize="words"
-        error={nameError}
-        hint="Everyone you share expenses with sees this name."
-        label="Name"
-        maxLength={MAX_PROFILE_NAME_LENGTH}
-        onChangeText={(value) => {
-          setName(value)
-          setNameError(null)
+      <View
+        style={{
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          borderRadius: radii.card,
+          borderWidth: 1,
+          gap: 16,
+          padding: 16,
         }}
-        placeholder="Ada Lovelace"
-        value={name}
-      />
+      >
+        <TextField
+          autoCapitalize="words"
+          error={nameError}
+          label="Name"
+          maxLength={MAX_PROFILE_NAME_LENGTH}
+          onChangeText={(value) => {
+            setName(value)
+            setNameError(null)
+          }}
+          placeholder="Ada Lovelace"
+          value={name}
+        />
 
-      <View style={{ gap: 6 }}>
         <CurrencyPicker
           disabled={saving}
           onChange={setCurrency}
           value={currency}
         />
-        <AppText tone="muted" variant="caption">
-          You can change both later in Settings.
-        </AppText>
+
+        {invite === null ? (
+          <View
+            style={{
+              alignItems: "center",
+              flexDirection: "row",
+              gap: 12,
+              minHeight: 44,
+            }}
+          >
+            <AppText style={{ flex: 1 }} variant="body">
+              Notify me when someone adds an expense
+            </AppText>
+            <Switch
+              accessibilityLabel="Notify me when someone adds an expense"
+              disabled={saving}
+              ios_backgroundColor={colors.cardAlt}
+              onValueChange={setNotify}
+              thumbColor={notify ? colors.accent : colors.card}
+              trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
+              value={notify}
+            />
+          </View>
+        ) : null}
       </View>
 
       {notice ? <Notice message={notice} tone="error" /> : null}
 
-      <View style={buttonRow}>
-        <Button
-          label={saving ? "Saving…" : "Continue"}
-          loading={saving}
-          onPress={() => void save()}
-          style={{ flex: 1 }}
-        />
-        <Button disabled={saving} label="Skip" onPress={skip} variant="ghost" />
+      <View style={{ gap: 8 }}>
+        <View style={buttonRow}>
+          <Button
+            label={saving ? "Saving…" : "Continue"}
+            loading={saving}
+            onPress={() => void save()}
+            style={{ flex: 1 }}
+          />
+          <Button
+            disabled={saving}
+            label="Skip"
+            onPress={skip}
+            variant="ghost"
+          />
+        </View>
+        <AppText tone="muted" variant="caption">
+          You can change these in Settings.
+        </AppText>
       </View>
     </View>
   )
@@ -207,8 +288,7 @@ function AboutHeader() {
     <View style={{ gap: 8 }}>
       <AppText variant="display">About you</AppText>
       <AppText tone="muted">
-        The name on your expenses, and the currency new groups and expenses
-        start in.
+        The name on your expenses, and the currency new groups start in.
       </AppText>
     </View>
   )
@@ -221,7 +301,6 @@ function AboutFormSkeleton() {
 
       <View style={{ gap: FIELD_GAP }}>
         <TextFieldSkeleton label={NAME_LABEL_WIDTH} />
-        <SkeletonText variant="small" width="85%" />
       </View>
 
       <View style={{ gap: FIELD_GAP }}>

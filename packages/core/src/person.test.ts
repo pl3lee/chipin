@@ -6,6 +6,7 @@ import {
   expensePeople,
   isSignInMethodsUnavailable,
   midSentenceName,
+  personAccessibleName,
 } from "./person"
 
 const meId = "01a21730-18ca-7bbb-8b16-a1190458f744"
@@ -28,6 +29,20 @@ describe("isSignInMethodsUnavailable", () => {
       })
     ).toBe(false)
     expect(isSignInMethodsUnavailable(new Error("offline"))).toBe(false)
+  })
+})
+
+describe("personAccessibleName", () => {
+  it("marks a placeholder as not signed up yet", () => {
+    expect(
+      personAccessibleName({ is_placeholder: true, name: " Noor Haddad " })
+    ).toBe("Noor Haddad, not signed up yet")
+  })
+
+  it("leaves a signed-up person plain", () => {
+    expect(
+      personAccessibleName({ is_placeholder: false, name: "Noor Haddad" })
+    ).toBe("Noor Haddad")
   })
 })
 
