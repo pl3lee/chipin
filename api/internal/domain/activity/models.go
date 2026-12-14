@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 )
 
 type Kind string
@@ -29,6 +30,14 @@ const (
 	KindConversionDeleted  Kind = "conversion_deleted"
 	KindConversionRestored Kind = "conversion_restored"
 )
+
+// SubjectExpense is the subject expense as it is now, visible to the caller
+// only while they can still access that expense.
+type SubjectExpense struct {
+	Currency   string
+	TotalMinor int64
+	Kind       domainexpense.Kind
+}
 
 // Payload is the typed event body stored in activities.payload as JSONB. Every
 // field is optional: each kind fills in the ones its readers need.

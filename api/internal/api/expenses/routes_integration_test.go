@@ -94,16 +94,17 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 	for _, kind := range []string{"item_claimed", "item_unclaimed"} {
 		activity := historyActivity(t, history, kind, "Wine")
 		wantActivity := activityapi.ActivityBody{
-			ID:            activity.ID,
-			Kind:          kind,
-			Actor:         &alexPerson,
-			GroupID:       &group.ID,
-			GroupName:     "Home",
-			ExpenseID:     &created.ID,
-			Payload:       winePayload,
-			MyEffectMinor: 2710,
-			CreatedAt:     activity.CreatedAt,
-			Read:          true,
+			ID:             activity.ID,
+			Kind:           kind,
+			Actor:          &alexPerson,
+			GroupID:        &group.ID,
+			GroupName:      "Home",
+			ExpenseID:      &created.ID,
+			Payload:        winePayload,
+			SubjectExpense: &activityapi.SubjectExpenseBody{Currency: "USD", TotalMinor: 5420, Kind: "expense"},
+			MyEffectMinor:  2710,
+			CreatedAt:      activity.CreatedAt,
+			Read:           true,
 		}
 		if diff := cmp.Diff(wantActivity, activity); diff != "" {
 			t.Errorf("%s activity mismatch (-want +got):\n%s", kind, diff)
@@ -176,9 +177,10 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 			ItemName:           "Dessert",
 			SubjectPerson:      &grandmaPerson,
 		},
-		MyEffectMinor: 5420,
-		CreatedAt:     dessertActivity.CreatedAt,
-		Read:          true,
+		SubjectExpense: &activityapi.SubjectExpenseBody{Currency: "USD", TotalMinor: 5420, Kind: "expense"},
+		MyEffectMinor:  5420,
+		CreatedAt:      dessertActivity.CreatedAt,
+		Read:           true,
 	}
 	if diff := cmp.Diff(wantDessert, dessertActivity); diff != "" {
 		t.Errorf("placeholder item_claimed activity mismatch (-want +got):\n%s", diff)

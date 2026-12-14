@@ -178,6 +178,36 @@ describe("ActivityReads", () => {
     expect(adapter.count).toBe(0)
   })
 
+  it("flushes the union of unread rows shown across filter changes, then clears it", async () => {
+    const adapter = new FakeAdapter()
+    adapter.pages = [[row("a1"), row("a2")]]
+    const reads = new ActivityReads(adapter)
+
+    reads.noteShown([row("a1"), row("a2")])
+    reads.noteShown([row("a2"), row("a3")])
+    await reads.markShownRead()
+
+    expect(adapter.posts).toEqual([
+      { ids: ["a1", "a2", "a3"], keepalive: false },
+    ])
+    await reads.markShownRead()
+    expect(adapter.posts).toHaveLength(1)
+  })
+
+  it("clears shown ids a manual open already sent", async () => {
+    const adapter = new FakeAdapter()
+    const reads = new ActivityReads(adapter)
+
+    reads.noteShown([row("a1"), row("a2")])
+    await reads.markRead(["a1"])
+    await reads.markShownRead()
+
+    expect(adapter.posts).toEqual([
+      { ids: ["a1"], keepalive: false },
+      { ids: ["a2"], keepalive: false },
+    ])
+  })
+
   it("does nothing for an empty id list", async () => {
     const adapter = new FakeAdapter()
     const reads = new ActivityReads(adapter)

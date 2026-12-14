@@ -206,20 +206,28 @@ func TestActivityRoutes_ListOmitsSubjectExpense(t *testing.T) {
 
 	handler := newHandler(t, service, newAuth(t))
 
-	var body struct {
-		Activities []map[string]json.RawMessage `json:"activities"`
-	}
+	var body map[string]any
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/activity", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, body.Activities, 1)
+
+	rows, ok := body["activities"].([]any)
+	require.True(t, ok)
+	require.Len(t, rows, 1)
+	row, ok := rows[0].(map[string]any)
+	require.True(t, ok)
+	_, present := row["subject_expense"]
+	require.False(t, present)
 
 	expectedBody := sampleActivityBody()
 	expectedBody.SubjectExpense = nil
-	expectedJSON, err := json.Marshal(expectedBody)
+	expectedJSON, err := json.Marshal(activityapi.ListActivitiesResponseBody{
+		Activities: []activityapi.ActivityBody{expectedBody},
+	})
 	require.NoError(t, err)
-	var expectedRow map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(expectedJSON, &expectedRow))
-	require.Empty(t, cmp.Diff(expectedRow, body.Activities[0]))
+	var expected map[string]any
+	require.NoError(t, json.Unmarshal(expectedJSON, &expected))
+	expected["$schema"] = "https://example.com/schemas/ListActivitiesResponseBody.json"
+	require.Empty(t, cmp.Diff(expected, body))
 }
 
 func TestActivityRoutes_UnreadCount(t *testing.T) {

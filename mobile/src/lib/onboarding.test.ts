@@ -310,7 +310,10 @@ describe("firstRunAction", () => {
       gate({
         me: finished,
         pathname: "/(tabs)",
-        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
       })
     ).toEqual({
       kind: "push",
@@ -320,12 +323,41 @@ describe("firstRunAction", () => {
       gate({
         decided: true,
         me: finished,
-        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 4444,
+        },
       })
     ).toEqual({
       kind: "push",
       path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
     })
+  })
+
+  it("opens a given stored push path at most once", () => {
+    const finished = person({ needs_onboarding: false })
+    const stored = {
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      storedAt: 2222,
+    }
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "push",
+      path: stored.path,
+    })
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "none",
+    })
+    expect(
+      gate({
+        me: finished,
+        pathname: "/(tabs)",
+        pushPath: { path: stored.path, storedAt: 3333 },
+      })
+    ).toEqual({ kind: "push", path: stored.path })
   })
 
   it("puts a pending invite and the first run ahead of a push path", () => {
@@ -334,11 +366,19 @@ describe("firstRunAction", () => {
       gate({
         invite: "tok_123",
         me: finished,
-        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
       })
     ).toEqual({ kind: "join", invite: "tok_123" })
     expect(
-      gate({ pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90" })
+      gate({
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
+      })
     ).toEqual({
       kind: "intro",
     })
@@ -350,13 +390,16 @@ describe("firstRunAction", () => {
       gate({
         me: finished,
         pathname: "/activity",
-        pushPath: "/(tabs)/activity",
+        pushPath: { path: "/(tabs)/activity", storedAt: 5555 },
       })
     ).toEqual({ kind: "none" })
     expect(
       gate({
         me: finished,
-        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
         signedIn: false,
       })
     ).toEqual({
@@ -365,7 +408,10 @@ describe("firstRunAction", () => {
     expect(
       gate({
         me: null,
-        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
       })
     ).toEqual({
       kind: "wait",

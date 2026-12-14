@@ -1,8 +1,4 @@
-import {
-  ACTIVITY_LABELS,
-  activityReadBatches,
-  activityTarget,
-} from "@chipin/core/activity"
+import { ACTIVITY_LABELS, activityTarget } from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
 import {
   type InfiniteData,
@@ -87,7 +83,6 @@ export default function ActivityScreen() {
   const navigation = useNavigation()
   const [fromOthers, setFromOthers] = useState(false)
   const [markAllPending, setMarkAllPending] = useState(false)
-  const activitiesRef = useRef<ActivityBody[]>([])
   const flushRef = useRef<() => void>(() => undefined)
   const tabSelectedRef = useRef(false)
 
@@ -113,9 +108,7 @@ export default function ActivityScreen() {
     ) ?? []
 
   const flushRead = () => {
-    for (const batch of activityReadBatches(activitiesRef.current)) {
-      void reads.markRead(batch).catch(() => undefined)
-    }
+    void reads.markShownRead().catch(() => undefined)
   }
 
   useEffect(() => {
@@ -158,8 +151,8 @@ export default function ActivityScreen() {
   }, [])
 
   useEffect(() => {
-    activitiesRef.current = activities
-  }, [activities])
+    reads.noteShown(activities)
+  }, [activities, reads])
 
   const fresh = activities.filter((activity) => !activity.read)
   const rest = activities.filter((activity) => activity.read)

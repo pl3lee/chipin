@@ -1,7 +1,6 @@
 import {
   ACTIVITY_LABELS,
   activityAmountLabel,
-  activityReadBatches,
   activityTarget,
   describeActivity,
 } from "@chipin/core/activity"
@@ -191,14 +190,11 @@ export function ActivityView() {
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
   const [fromOthers, setFromOthers] = useState(false)
   const [markAllPending, setMarkAllPending] = useState(false)
-  const activitiesRef = useRef<ActivityBody[]>([])
   const flushRef = useRef<() => void>(() => undefined)
   const skipFlushRef = useRef(false)
 
   const flushRead = () => {
-    for (const batch of activityReadBatches(activitiesRef.current)) {
-      void reads.markRead(batch, { keepalive: true }).catch(() => undefined)
-    }
+    void reads.markShownRead({ keepalive: true }).catch(() => undefined)
   }
 
   useEffect(() => {
@@ -256,8 +252,8 @@ export function ActivityView() {
     ) ?? []
 
   useEffect(() => {
-    activitiesRef.current = activities
-  }, [activities])
+    reads.noteShown(activities)
+  }, [activities, reads])
 
   const fresh = activities.filter((activity) => !activity.read)
   const rest = activities.filter((activity) => activity.read)

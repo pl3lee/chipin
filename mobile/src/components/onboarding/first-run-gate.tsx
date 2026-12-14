@@ -23,7 +23,7 @@ export function FirstRunGate() {
   const finish = useFinishOnboarding()
   const signedIn = session.token !== null
   const invite = session.pendingInvite
-  const pushPath = session.pendingPushPath?.path ?? null
+  const pushPath = session.pendingPushPath
   const meQuery = useGetV1Me({ query: { enabled: signedIn, retry: false } })
   const me = successData(meQuery.data?.data)
   const decided = useRef(false)

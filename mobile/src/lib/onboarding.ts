@@ -1,5 +1,5 @@
 import type { OnboardingTarget } from "./onboarding-target"
-import { pushPathMatches } from "./push-path"
+import { type PendingPushPath, pushPathMatches } from "./push-path"
 import type { PushPermissionState } from "./push-permission"
 
 export type { OnboardingTarget } from "./onboarding-target"
@@ -91,7 +91,7 @@ export const firstRunAction = (input: {
   me: OnboardingMe | null
   origin: string | null
   pathname: string
-  pushPath: string | null
+  pushPath: PendingPushPath | null
   signedIn: boolean
 }): FirstRunAction => {
   if (
@@ -124,9 +124,11 @@ export const firstRunAction = (input: {
   if (
     !flow &&
     input.pushPath !== null &&
-    !pushPathMatches(input.pathname, input.pushPath)
+    !openedPushPaths.has(input.pushPath.storedAt) &&
+    !pushPathMatches(input.pathname, input.pushPath.path)
   ) {
-    return { kind: "push", path: input.pushPath }
+    openedPushPaths.add(input.pushPath.storedAt)
+    return { kind: "push", path: input.pushPath.path }
   }
 
   if (input.decided) {
@@ -135,6 +137,8 @@ export const firstRunAction = (input: {
 
   return flow ? { kind: "intro" } : { kind: "none" }
 }
+
+const openedPushPaths = new Set<number>()
 
 const sentThisLaunch = new Set<string>()
 

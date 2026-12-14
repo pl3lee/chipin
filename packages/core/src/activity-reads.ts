@@ -1,4 +1,8 @@
-import { nextUnreadCount, setActivitiesRead } from "./activity"
+import {
+  ACTIVITY_READ_CAP,
+  nextUnreadCount,
+  setActivitiesRead,
+} from "./activity"
 import type { ActivityBody } from "./generated/model"
 
 export type ActivityReadsAdapter = {
@@ -15,6 +19,7 @@ export class ActivityReads {
   #pending = 0
   #waiters: Array<() => void> = []
   #lastServerCount: number | undefined
+  #shown = new Set<string>()
 
   constructor(adapter: ActivityReadsAdapter) {
     this.#adapter = adapter
@@ -29,6 +34,28 @@ export class ActivityReads {
 
   markAll(options?: { keepalive?: boolean }): Promise<void> {
     return this.#send(null, options?.keepalive ?? false)
+  }
+
+  noteShown(activities: readonly ActivityBody[]): void {
+    for (const activity of activities) {
+      if (!activity.read) {
+        this.#shown.add(activity.id)
+      }
+    }
+  }
+
+  async markShownRead(options?: { keepalive?: boolean }): Promise<void> {
+    const ids = [...this.#shown]
+    const sends: Array<Promise<void>> = []
+    for (let index = 0; index < ids.length; index += ACTIVITY_READ_CAP) {
+      sends.push(
+        this.#send(
+          ids.slice(index, index + ACTIVITY_READ_CAP),
+          options?.keepalive ?? false
+        )
+      )
+    }
+    await Promise.all(sends)
   }
 
   whenIdle(): Promise<void> {
@@ -89,6 +116,13 @@ export class ActivityReads {
       this.#waiters = []
       for (const resolve of waiters) {
         resolve()
+      }
+    }
+    if (ids === null) {
+      this.#shown.clear()
+    } else {
+      for (const id of ids) {
+        this.#shown.delete(id)
       }
     }
     if (failed) {
