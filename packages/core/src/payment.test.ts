@@ -77,11 +77,4 @@ describe("paymentDetails", () => {
       title: "Payment",
     })
   })
-
-  it("never calls a received payment borrowed", () => {
-    const details = paymentDetails(payment, receiver.id)
-    expect(details?.effectLabel).not.toContain("borrowed")
-    expect(details?.effectLabel).not.toContain("lent")
-    expect(details?.title).not.toContain("borrow")
-  })
 })

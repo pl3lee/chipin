@@ -23,6 +23,11 @@ const firstName = (
   return name === "" || name === undefined ? fallback : name
 }
 
+/**
+ * The detail for a payment: sender is payers[0], receiver shares[0]. The title
+ * is "<sender> paid you", "You paid <receiver>" or "<sender> paid <receiver>"
+ * (first names; "You" for me) and the effect is null for a third party.
+ */
 export const paymentDetails = (
   expense: Pick<Expense, "kind" | "payers" | "shares">,
   meId: string

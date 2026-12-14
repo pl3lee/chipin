@@ -9,6 +9,28 @@ import { useTheme } from "@/theme/use-theme"
 
 import { PersonLine } from "./person-line"
 
+export function PaymentNote({ note }: { note: string }) {
+  const { colors } = useTheme()
+
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderColor: colors.border,
+        borderRadius: radii.card,
+        borderWidth: 1,
+        gap: 6,
+        padding: 16,
+      }}
+    >
+      <AppText tone="muted" variant="caption">
+        Note
+      </AppText>
+      <AppText variant="small">{note}</AppText>
+    </View>
+  )
+}
+
 export function PaymentParties({
   meId,
   payment,

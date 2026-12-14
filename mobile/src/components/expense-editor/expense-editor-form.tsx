@@ -144,6 +144,7 @@ export function ExpenseEditorForm({
   initialState,
   me,
   onClose,
+  onSaved,
   previousExpense,
   seedPeople = [],
 }: {
@@ -151,6 +152,7 @@ export function ExpenseEditorForm({
   initialState: ExpenseEditorState<EditorReceipt>
   me: EditorPerson
   onClose: () => void
+  onSaved?: (saved: Expense) => void
   previousExpense: Expense | null
   seedPeople?: EditorPerson[]
 }) {
@@ -598,10 +600,10 @@ export function ExpenseEditorForm({
           kind: editing ? "edit" : "new",
         })
         const duplicate = state.mode === "duplicate"
-        if (duplicate) {
-          router.back()
-          router.replace(`/expense/${saved.id}`)
-        } else if (mountedRef.current) {
+        const stillHere = mountedRef.current
+        if (stillHere && onSaved) {
+          onSaved(saved)
+        } else if (stillHere) {
           onClose()
         }
         const text = savedExpenseText(
@@ -617,7 +619,7 @@ export function ExpenseEditorForm({
               label: "Undo",
               onPress: () => void runUndo(saved.id, undoPlan),
             },
-            ...(duplicate
+            ...(duplicate && stillHere && onSaved
               ? []
               : [
                   {
@@ -766,23 +768,15 @@ export function ExpenseEditorForm({
                 onAddPerson={(name) => void addPerson(name)}
                 onChange={(personIds, groupId) => {
                   if (groupId === null && state.groupId !== null) {
-                    const groupName =
-                      directoryQuery.groups.find(
-                        (group) => group.id === state.groupId
-                      )?.name ?? "This group"
-                    const warning = groupRemovalWarning(state, groupName)
+                    const warning = groupRemovalWarning(state)
                     if (warning !== null) {
                       Alert.alert("Remove the group?", warning, [
                         { style: "cancel", text: "Keep group" },
                         {
                           onPress: () =>
                             dispatch({
-                              groupId: null,
-                              members: personIds.map((id) => ({
-                                id,
-                                weight: null,
-                              })),
-                              type: "setGroup",
+                              personIds,
+                              type: "removeGroup",
                             }),
                           style: "destructive",
                           text: "Remove items",

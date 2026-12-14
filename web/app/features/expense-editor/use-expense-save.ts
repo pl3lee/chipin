@@ -198,7 +198,7 @@ export function useExpenseSave({
       if (mountedRef.current) {
         onClose()
       }
-      if (state.mode === "duplicate") {
+      if (state.mode === "duplicate" && mountedRef.current) {
         view()
       }
       showExpenseSaveToast({

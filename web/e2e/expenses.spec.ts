@@ -35,7 +35,7 @@ test.describe("expenses", () => {
 
     const row = page.getByRole("link", { name: /E2E equal lunch/ }).first()
     await expect(row).toContainText("You paid $30.00")
-    await expect(row).toContainText("you lent")
+    await expect(row).toContainText("You lent")
     await expect(row).toContainText("$15.00")
 
     const detail = await openExpenseDetail(page, "E2E equal lunch")
@@ -320,6 +320,8 @@ test.describe("expenses", () => {
   test("duplicates an expense", async ({ page }) => {
     await openApp(page, await groupPath("Maple Street"))
     const detail = await openExpenseDetail(page, "Household supplies")
+    const sourceId = new URL(page.url()).searchParams.get("expense")
+    expect(sourceId).toBeTruthy()
     await detail.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Duplicate" }).click()
 
@@ -334,6 +336,9 @@ test.describe("expenses", () => {
       page.getByRole("dialog", { name: "Household supplies" })
     ).toBeVisible()
     await expect(page).toHaveURL(/expense=/)
+    const copyId = new URL(page.url()).searchParams.get("expense")
+    expect(copyId).toBeTruthy()
+    expect(copyId).not.toBe(sourceId)
     await page.keyboard.press("Escape")
     await expect(
       page.getByRole("link", { name: /Household supplies/ })
@@ -399,7 +404,7 @@ test.describe("expenses", () => {
     const directRow = page
       .getByRole("link", { name: /E2E direct cinema/ })
       .first()
-    await expect(directRow).toContainText("you lent")
+    await expect(directRow).toContainText("You lent")
     await expect(directRow).toContainText("$25.00")
   })
 

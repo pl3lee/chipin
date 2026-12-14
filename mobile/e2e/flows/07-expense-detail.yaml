@@ -229,3 +229,30 @@ tags: [expenses]
     file: ../subflows/down.yaml
     env:
       TARGET: "You updated Time Out Market lunch.*\\(date\\)"
+
+# Duplicate lands on the copy, and Back returns to the source.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Time Out Market lunch"
+- tapOn: "More actions"
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Duplicate expense"
+    timeout: 20000
+- tapOn: "What was it for[?]"
+- inputText: " copy"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Save"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: ".*copy.*"
+    timeout: 30000
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Time Out Market lunch"
+    timeout: 20000
+- assertNotVisible: ".*copy.*"

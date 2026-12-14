@@ -2,11 +2,14 @@ import type { Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
-import { BottomSheetModal } from "@/components/bottom-sheet-modal"
+import {
+  BottomSheetModal,
+  useSheetAction,
+} from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
@@ -47,30 +50,35 @@ const nameOf = (
  * The lines of an itemized group expense as a checklist: the whole row toggles my
  * claim, a long press claims the line for someone else.
  */
+export type MyClaimChange = { claimed: boolean; item: Item }
+
 export function ClaimLines({
   confirming,
   expense,
   meId,
-  onClaimMine,
   onConfirm,
   onLongPress,
+  onSaveMyClaims,
   onToggle,
   people,
   pendingItemId,
+  savingMine,
 }: {
   confirming: boolean
   expense: Expense
   meId: string
-  onClaimMine: () => void
   onConfirm: () => void
   onLongPress: (item: Item) => void
+  onSaveMyClaims: (changes: readonly MyClaimChange[]) => Promise<boolean>
   onToggle: (item: Item) => void
   people: readonly ClaimablePerson[]
   pendingItemId: string | null
+  savingMine: boolean
 }) {
   const notice = unclaimedLinesNotice(expense, meId)
-  const busy = confirming || pendingItemId !== null
+  const busy = confirming || pendingItemId !== null || savingMine
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [mineOpen, setMineOpen] = useState(false)
 
   return (
     <>
@@ -91,19 +99,19 @@ export function ClaimLines({
           ))}
           <ItemsExtrasLine expense={expense} />
         </View>
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           <Button
             disabled={busy}
             label="Claim my items"
-            onPress={onClaimMine}
-            style={{ flex: 1 }}
+            onPress={() => setMineOpen(true)}
+            style={{ flexBasis: 170, flexGrow: 1, flexShrink: 1 }}
+            variant="secondary"
           />
           <Button
             disabled={busy}
             label="Claim for someone else"
             onPress={() => setPickerOpen(true)}
-            style={{ flex: 1 }}
-            variant="secondary"
+            style={{ flexBasis: 170, flexGrow: 1, flexShrink: 1 }}
           />
         </View>
         {notice ? (
@@ -128,11 +136,16 @@ export function ClaimLines({
       <ClaimLinePickerSheet
         expense={expense}
         onClose={() => setPickerOpen(false)}
-        onPick={(item) => {
-          setPickerOpen(false)
-          onLongPress(item)
-        }}
+        onPick={onLongPress}
         visible={pickerOpen}
+      />
+      <ClaimMineSheet
+        expense={expense}
+        meId={meId}
+        onClose={() => setMineOpen(false)}
+        onSave={onSaveMyClaims}
+        saving={savingMine}
+        visible={mineOpen}
       />
     </>
   )
@@ -150,6 +163,7 @@ function ClaimLinePickerSheet({
   visible: boolean
 }) {
   const { colors } = useTheme()
+  const { height } = useWindowDimensions()
 
   return (
     <BottomSheetModal onClose={onClose} visible={visible}>
@@ -160,6 +174,7 @@ function ClaimLinePickerSheet({
           backgroundColor: colors.page,
           borderTopLeftRadius: 18,
           borderTopRightRadius: 18,
+          maxHeight: height * 0.7,
           maxWidth: 560,
           width: "100%",
         }}
@@ -169,27 +184,160 @@ function ClaimLinePickerSheet({
           <AppText tone="muted" variant="small">
             Choose a line.
           </AppText>
-          {(expense.items ?? []).map((item) => (
-            <Pressable
-              accessibilityRole="button"
-              key={item.id}
-              onPress={() => onPick(item)}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 10,
-                justifyContent: "space-between",
-                minHeight: 52,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <AppText variant="small">{item.name}</AppText>
-              <PlainMoney
-                amountMinor={item.amount_minor}
+          <ScrollView>
+            {(expense.items ?? []).map((item) => (
+              <ClaimPickerRow
                 currency={expense.currency}
+                item={item}
+                key={item.id}
+                onPick={onPick}
               />
-            </Pressable>
-          ))}
+            ))}
+          </ScrollView>
+        </View>
+      </SafeAreaView>
+    </BottomSheetModal>
+  )
+}
+
+function ClaimPickerRow({
+  currency,
+  item,
+  onPick,
+}: {
+  currency: string
+  item: Item
+  onPick: (item: Item) => void
+}) {
+  const runInSheet = useSheetAction()
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => runInSheet(() => onPick(item))}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        flexDirection: "row",
+        gap: 10,
+        justifyContent: "space-between",
+        minHeight: 52,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <AppText variant="small">{item.name}</AppText>
+      <PlainMoney amountMinor={item.amount_minor} currency={currency} />
+    </Pressable>
+  )
+}
+
+function ClaimMineSheet({
+  expense,
+  meId,
+  onClose,
+  onSave,
+  saving,
+  visible,
+}: {
+  expense: Expense
+  meId: string
+  onClose: () => void
+  onSave: (changes: readonly MyClaimChange[]) => Promise<boolean>
+  saving: boolean
+  visible: boolean
+}) {
+  const { colors } = useTheme()
+  const { height } = useWindowDimensions()
+  const [selected, setSelected] = useState<readonly string[]>([])
+
+  useEffect(() => {
+    if (visible) {
+      setSelected(
+        (expense.items ?? [])
+          .filter((item) => linePeople(item).includes(meId))
+          .map((item) => item.id)
+      )
+    }
+  }, [expense.items, meId, visible])
+
+  const toggle = (item: Item) =>
+    setSelected((current) =>
+      current.includes(item.id)
+        ? current.filter((id) => id !== item.id)
+        : [...current, item.id]
+    )
+
+  const save = async () => {
+    const changes: MyClaimChange[] = []
+    for (const item of expense.items ?? []) {
+      const claimed = selected.includes(item.id)
+      if (claimed !== linePeople(item).includes(meId)) {
+        changes.push({ claimed, item })
+      }
+    }
+    if (await onSave(changes)) {
+      onClose()
+    }
+  }
+
+  return (
+    <BottomSheetModal onClose={onClose} visible={visible}>
+      <SafeAreaView
+        edges={["bottom", "left", "right"]}
+        style={{
+          alignSelf: "center",
+          backgroundColor: colors.page,
+          borderTopLeftRadius: 18,
+          borderTopRightRadius: 18,
+          maxHeight: height * 0.7,
+          maxWidth: 560,
+          width: "100%",
+        }}
+      >
+        <View style={{ gap: 12, padding: 20 }}>
+          <AppText variant="title">Claim my items</AppText>
+          <AppText tone="muted" variant="small">
+            Tick the lines you had.
+          </AppText>
+          <ScrollView>
+            {(expense.items ?? []).map((item) => {
+              const ticked = selected.includes(item.id)
+              return (
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: ticked, disabled: saving }}
+                  disabled={saving}
+                  key={item.id}
+                  onPress={() => toggle(item)}
+                  style={({ pressed }) => ({
+                    alignItems: "center",
+                    flexDirection: "row",
+                    gap: 10,
+                    minHeight: 52,
+                    opacity: pressed || saving ? 0.6 : 1,
+                  })}
+                >
+                  <Ionicons
+                    color={ticked ? colors.accent : colors.muted}
+                    name={ticked ? "checkbox" : "square-outline"}
+                    size={CHECK_SIZE}
+                  />
+                  <AppText style={{ flex: 1 }} variant="small">
+                    {item.name}
+                  </AppText>
+                  <PlainMoney
+                    amountMinor={item.amount_minor}
+                    currency={expense.currency}
+                  />
+                </Pressable>
+              )
+            })}
+          </ScrollView>
+          <Button
+            disabled={saving}
+            label="Save"
+            loading={saving}
+            onPress={() => void save()}
+          />
         </View>
       </SafeAreaView>
     </BottomSheetModal>

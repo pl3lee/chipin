@@ -19,11 +19,6 @@ import {
   CommentsSectionSkeleton,
 } from "@/components/expense-detail/comments-section"
 import {
-  ExpenseActions,
-  ExpenseActionsSkeleton,
-  expenseActionsFooterFrame,
-} from "@/components/expense-detail/expense-actions"
-import {
   ExpenseSummary,
   ExpenseSummarySkeleton,
 } from "@/components/expense-detail/expense-summary"
@@ -36,7 +31,10 @@ import {
   PayersSection,
   PayersSectionSkeleton,
 } from "@/components/expense-detail/payers-section"
-import { PaymentParties } from "@/components/expense-detail/payment-parties"
+import {
+  PaymentNote,
+  PaymentParties,
+} from "@/components/expense-detail/payment-parties"
 import { ReceiptSection } from "@/components/expense-detail/receipt-section"
 import { RecurrenceSection } from "@/components/expense-detail/recurrence-section"
 import { DetailSection } from "@/components/expense-detail/section"
@@ -320,15 +318,60 @@ export default function ExpenseDetailScreen() {
     }
   }
 
-  const claimAllMine = async () => {
+  const [savingMyClaims, setSavingMyClaims] = useState(false)
+
+  const writeClaim = async (item: Item, claimed: boolean) => {
     if (!expense) {
       return
     }
-    for (const item of expense.items ?? []) {
-      if (!(item.person_ids ?? []).includes(meId)) {
-        await setClaim(item, { personId: meId, claimed: true })
-      }
+    const response = claimed
+      ? await claimItem.mutateAsync({
+          data: { person_id: meId },
+          expenseId: expense.id,
+          itemId: item.id,
+        })
+      : await unclaimItem.mutateAsync({
+          expenseId: expense.id,
+          itemId: item.id,
+          personId: meId,
+        })
+    const saved = successData(response.data)
+    if (saved) {
+      cacheExpense(saved)
     }
+  }
+
+  const saveMyClaims = async (
+    changes: readonly { claimed: boolean; item: Item }[]
+  ): Promise<boolean> => {
+    if (!expense || savingMyClaims) {
+      return false
+    }
+    setSavingMyClaims(true)
+    let savedCount = 0
+    try {
+      for (const change of changes) {
+        patchClaim(change.item, meId, change.claimed)
+        try {
+          await writeClaim(change.item, change.claimed)
+        } catch {
+          break
+        }
+        savedCount += 1
+      }
+    } finally {
+      setSavingMyClaims(false)
+    }
+    void queryClient.invalidateQueries()
+    if (savedCount < changes.length) {
+      const failed = changes[savedCount]
+      Alert.alert(
+        "Some items did not save",
+        failed ? `Changes from ${failed.item.name} on did not save.` : undefined
+      )
+      return false
+    }
+    return true
   }
 
   const submitComment = async (body: string) => {
@@ -474,7 +517,8 @@ export default function ExpenseDetailScreen() {
                       confirming={confirmItemClaims.isPending}
                       expense={expense}
                       meId={meId}
-                      onClaimMine={() => void claimAllMine()}
+                      onSaveMyClaims={saveMyClaims}
+                      savingMine={savingMyClaims}
                       onConfirm={() =>
                         confirmItemClaims.mutate({ expenseId: expense.id })
                       }
@@ -497,9 +541,13 @@ export default function ExpenseDetailScreen() {
                 </>
               )}
               {expense.notes.trim() !== "" ? (
-                <DetailSection title={payment ? "Note" : "Notes"}>
-                  <AppText variant="small">{expense.notes}</AppText>
-                </DetailSection>
+                payment ? (
+                  <PaymentNote note={expense.notes} />
+                ) : (
+                  <DetailSection title="Notes">
+                    <AppText variant="small">{expense.notes}</AppText>
+                  </DetailSection>
+                )
               ) : null}
               {expense.receipt_url ? (
                 <ReceiptSection expense={expense} />
@@ -543,26 +591,17 @@ export default function ExpenseDetailScreen() {
           ) : null}
         </ScrollView>
 
-        {loading ? (
-          <ExpenseActionsSkeleton />
-        ) : expense &&
-          (showsClaimLines(expense) || expense.deleted_at !== null) ? (
+        {!loading && expense && showsClaimLines(expense) ? (
           <View
-            style={[
-              expenseActionsFooterFrame(colors),
-              {
-                paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
-              },
-            ]}
+            style={{
+              borderTopColor: colors.border,
+              borderTopWidth: 1,
+              paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
+              paddingHorizontal: 20,
+              paddingTop: 12,
+            }}
           >
-            {showsClaimLines(expense) ? (
-              <ClaimShareFooter expense={expense} meId={meId} />
-            ) : null}
-            <ExpenseActions
-              deleted={expense.deleted_at !== null}
-              onRestore={() => void restore(expense.id)}
-              restoring={restoreExpense.isPending}
-            />
+            <ClaimShareFooter expense={expense} meId={meId} />
           </View>
         ) : null}
 

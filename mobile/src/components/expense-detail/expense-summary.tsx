@@ -1,3 +1,4 @@
+import { expenseEffect } from "@chipin/core/expense-effect"
 import type { Expense } from "@chipin/core/generated/model"
 import type { PaymentDetails } from "@chipin/core/payment"
 import { View } from "react-native"
@@ -7,7 +8,6 @@ import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { convertedExpenseLine } from "@/lib/conversion"
 import { addedByLine, expenseSubtitle } from "@/lib/expense-detail"
-import { expenseEffect } from "@/lib/expense-effect"
 import { radii } from "@/theme/tokens"
 
 import { DeletedBanner } from "./deleted-banner"

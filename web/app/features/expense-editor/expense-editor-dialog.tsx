@@ -702,11 +702,7 @@ function ExpenseEditorForm({
             onAddPerson={addPerson}
             onChange={(personIds, groupId) => {
               if (groupId === null && state.groupId !== null) {
-                const groupName =
-                  directoryQuery.groups.find(
-                    (group) => group.id === state.groupId
-                  )?.name ?? "This group"
-                const warning = groupRemovalWarning(state, groupName)
+                const warning = groupRemovalWarning(state)
                 if (warning !== null) {
                   setPendingGroupRemoval({ personIds, warning })
                   return
@@ -1002,8 +998,11 @@ function ExpenseEditorForm({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep group</AlertDialogCancel>
+            <AlertDialogCancel className="border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground">
+              Keep group
+            </AlertDialogCancel>
             <AlertDialogAction
+              className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
               onClick={() => {
                 const pending = pendingGroupRemoval
                 setPendingGroupRemoval(null)
@@ -1011,15 +1010,11 @@ function ExpenseEditorForm({
                   return
                 }
                 dispatch({
-                  groupId: null,
-                  members: pending.personIds.map((id) => ({
-                    id,
-                    weight: null,
-                  })),
-                  type: "setGroup",
+                  personIds: pending.personIds,
+                  type: "removeGroup",
                 })
               }}
-              variant="destructive"
+              variant="outline"
             >
               Remove items
             </AlertDialogAction>

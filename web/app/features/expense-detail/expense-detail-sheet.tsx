@@ -1,6 +1,7 @@
 import { describeActivity } from "@chipin/core/activity"
 import { localDateISO } from "@chipin/core/date"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
+import { expenseEffect } from "@chipin/core/expense-effect"
 import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
 import { type PaymentDetails, paymentDetails } from "@chipin/core/payment"
 import { displayName, midSentenceName } from "@chipin/core/person"
@@ -278,12 +279,7 @@ function ExpenseDetail({
   const isPayment = payment !== null
   const deleted = expense.deleted_at !== null
 
-  const effect =
-    expense.my_effect_minor > 0
-      ? { label: "You lent", tone: "owed" as const }
-      : expense.my_effect_minor < 0
-        ? { label: "You borrowed", tone: "owe" as const }
-        : null
+  const effect = expenseEffect(expense, meId)
 
   const submitComment = async () => {
     const body = commentDraft.trim()
@@ -429,12 +425,9 @@ function ExpenseDetail({
         <div className="flex flex-wrap items-end gap-3">
           <Money
             amountMinor={expense.total_minor}
-            className={cn(
-              "font-heading font-semibold text-3xl tracking-tight",
-              isPayment && !deleted && "text-foreground"
-            )}
+            className="font-heading font-semibold text-3xl tracking-tight"
             currency={expense.currency}
-            tone={deleted || isPayment ? "muted" : "auto"}
+            tone={deleted ? "muted" : isPayment ? "ink" : "auto"}
           />
           {payment?.effectLabel ? (
             <span
@@ -456,7 +449,7 @@ function ExpenseDetail({
               />
             </span>
           ) : null}
-          {!isPayment && effect ? (
+          {!isPayment && effect && effect.tone !== "muted" ? (
             <span
               className={cn(
                 "flex items-baseline gap-1 pb-1 text-sm",
@@ -620,12 +613,17 @@ function ExpenseDetail({
         )}
 
         {expense.notes ? (
-          <section className="space-y-1">
-            <h3 className="font-medium text-sm">
-              {payment ? "Note" : "Notes"}
-            </h3>
-            <p className="whitespace-pre-wrap text-sm">{expense.notes}</p>
-          </section>
+          payment ? (
+            <section className="space-y-1 rounded-md border border-border p-4">
+              <h3 className="text-muted-foreground text-xs">Note</h3>
+              <p className="whitespace-pre-wrap text-sm">{expense.notes}</p>
+            </section>
+          ) : (
+            <section className="space-y-1">
+              <h3 className="font-medium text-sm">Notes</h3>
+              <p className="whitespace-pre-wrap text-sm">{expense.notes}</p>
+            </section>
+          )
         ) : null}
 
         {expense.receipt_url ? (
