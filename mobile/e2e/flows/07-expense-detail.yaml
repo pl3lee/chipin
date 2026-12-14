@@ -127,11 +127,8 @@ tags: [expenses]
     env:
       TARGET: "You added Taberna do Mar dinner.*"
 
-# Delete offers Undo, which puts the expense back.
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Delete"
+# Delete lives in the header menu and offers Undo, which puts the expense back.
+- tapOn: "More actions"
 - tapOn: "Delete"
 - tapOn:
     text: "Delete"
@@ -202,11 +199,8 @@ tags: [expenses]
       NAME: "Sam Rivera"
       VALUE: "€16[.]92"
 
-# Edit moves the expense to yesterday, and the detail screen follows.
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Edit"
+# Edit lives in the header menu and moves the expense to yesterday.
+- tapOn: "More actions"
 - tapOn: "Edit"
 - extendedWaitUntil:
     visible: "Edit expense"

@@ -1,10 +1,13 @@
 import type { PaymentDetails } from "@chipin/core/payment"
 import { displayName } from "@chipin/core/person"
+import { Ionicons } from "@expo/vector-icons"
+import { Fragment } from "react"
 import { View } from "react-native"
 import { AppText } from "@/components/text"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
 
 import { PersonLine } from "./person-line"
-import { DetailSection } from "./section"
 
 export function PaymentParties({
   meId,
@@ -13,28 +16,47 @@ export function PaymentParties({
   meId: string
   payment: PaymentDetails
 }) {
+  const { colors } = useTheme()
   const parties = [
     { label: "From", person: payment.sender },
     { label: "To", person: payment.receiver },
   ]
 
   return (
-    <View style={{ gap: 12 }}>
-      {parties.map(({ label, person }) => (
-        <DetailSection key={label} title={label}>
-          {person ? (
-            <PersonLine
-              label={displayName(person, meId)}
-              person={person}
-              trailing={null}
-            />
-          ) : (
-            <AppText tone="muted" variant="small">
-              Unknown
-            </AppText>
-          )}
-        </DetailSection>
-      ))}
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderColor: colors.border,
+        borderRadius: radii.card,
+        borderWidth: 1,
+        padding: 16,
+      }}
+    >
+      <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+        {parties.map(({ label, person }, index) => (
+          <Fragment key={label}>
+            {index > 0 ? (
+              <Ionicons color={colors.muted} name="arrow-forward" size={20} />
+            ) : null}
+            <View style={{ flex: 1, gap: 6 }}>
+              <AppText tone="muted" variant="caption">
+                {label}
+              </AppText>
+              {person ? (
+                <PersonLine
+                  label={displayName(person, meId)}
+                  person={person}
+                  trailing={null}
+                />
+              ) : (
+                <AppText tone="muted" variant="small">
+                  Unknown
+                </AppText>
+              )}
+            </View>
+          </Fragment>
+        ))}
+      </View>
     </View>
   )
 }

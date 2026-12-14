@@ -2,6 +2,7 @@ import type { Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
+import { useState } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
@@ -50,6 +51,7 @@ export function ClaimLines({
   confirming,
   expense,
   meId,
+  onClaimMine,
   onConfirm,
   onLongPress,
   onToggle,
@@ -59,6 +61,7 @@ export function ClaimLines({
   confirming: boolean
   expense: Expense
   meId: string
+  onClaimMine: () => void
   onConfirm: () => void
   onLongPress: (item: Item) => void
   onToggle: (item: Item) => void
@@ -66,44 +69,130 @@ export function ClaimLines({
   pendingItemId: string | null
 }) {
   const notice = unclaimedLinesNotice(expense, meId)
+  const busy = confirming || pendingItemId !== null
+  const [pickerOpen, setPickerOpen] = useState(false)
 
   return (
-    <DetailSection title="Items">
-      <View style={{ gap: 2 }}>
-        {(expense.items ?? []).map((item) => (
-          <ClaimLine
-            claimed={linePeople(item).includes(meId)}
-            currency={expense.currency}
-            item={item}
-            key={item.id}
-            meId={meId}
-            onLongPress={() => onLongPress(item)}
-            onToggle={() => onToggle(item)}
-            people={people}
-            pending={confirming || pendingItemId !== null}
-          />
-        ))}
-        <ItemsExtrasLine expense={expense} />
-      </View>
-      {notice ? (
-        <AppText tone="muted" variant="caption">
-          {notice}
-        </AppText>
-      ) : null}
-      {expense.let_people_claim_items && expense.deleted_at === null ? (
-        expense.needs_item_claim_confirmation ? (
+    <>
+      <DetailSection title="Items">
+        <View style={{ gap: 2 }}>
+          {(expense.items ?? []).map((item) => (
+            <ClaimLine
+              claimed={linePeople(item).includes(meId)}
+              currency={expense.currency}
+              item={item}
+              key={item.id}
+              meId={meId}
+              onLongPress={() => onLongPress(item)}
+              onToggle={() => onToggle(item)}
+              people={people}
+              pending={confirming || pendingItemId !== null}
+            />
+          ))}
+          <ItemsExtrasLine expense={expense} />
+        </View>
+        <View style={{ flexDirection: "row", gap: 10 }}>
           <Button
-            disabled={confirming || pendingItemId !== null}
-            label="Done claiming"
-            onPress={onConfirm}
+            disabled={busy}
+            label="Claim my items"
+            onPress={onClaimMine}
+            style={{ flex: 1 }}
           />
-        ) : (
+          <Button
+            disabled={busy}
+            label="Claim for someone else"
+            onPress={() => setPickerOpen(true)}
+            style={{ flex: 1 }}
+            variant="secondary"
+          />
+        </View>
+        {notice ? (
           <AppText tone="muted" variant="caption">
-            Claims confirmed
+            {notice}
           </AppText>
-        )
-      ) : null}
-    </DetailSection>
+        ) : null}
+        {expense.let_people_claim_items && expense.deleted_at === null ? (
+          expense.needs_item_claim_confirmation ? (
+            <Button
+              disabled={confirming || pendingItemId !== null}
+              label="Done claiming"
+              onPress={onConfirm}
+            />
+          ) : (
+            <AppText tone="muted" variant="caption">
+              Claims confirmed
+            </AppText>
+          )
+        ) : null}
+      </DetailSection>
+      <ClaimLinePickerSheet
+        expense={expense}
+        onClose={() => setPickerOpen(false)}
+        onPick={(item) => {
+          setPickerOpen(false)
+          onLongPress(item)
+        }}
+        visible={pickerOpen}
+      />
+    </>
+  )
+}
+
+function ClaimLinePickerSheet({
+  expense,
+  onClose,
+  onPick,
+  visible,
+}: {
+  expense: Expense
+  onClose: () => void
+  onPick: (item: Item) => void
+  visible: boolean
+}) {
+  const { colors } = useTheme()
+
+  return (
+    <BottomSheetModal onClose={onClose} visible={visible}>
+      <SafeAreaView
+        edges={["bottom", "left", "right"]}
+        style={{
+          alignSelf: "center",
+          backgroundColor: colors.page,
+          borderTopLeftRadius: 18,
+          borderTopRightRadius: 18,
+          maxWidth: 560,
+          width: "100%",
+        }}
+      >
+        <View style={{ gap: 8, padding: 20 }}>
+          <AppText variant="title">Claim for someone else</AppText>
+          <AppText tone="muted" variant="small">
+            Choose a line.
+          </AppText>
+          {(expense.items ?? []).map((item) => (
+            <Pressable
+              accessibilityRole="button"
+              key={item.id}
+              onPress={() => onPick(item)}
+              style={({ pressed }) => ({
+                alignItems: "center",
+                flexDirection: "row",
+                gap: 10,
+                justifyContent: "space-between",
+                minHeight: 52,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <AppText variant="small">{item.name}</AppText>
+              <PlainMoney
+                amountMinor={item.amount_minor}
+                currency={expense.currency}
+              />
+            </Pressable>
+          ))}
+        </View>
+      </SafeAreaView>
+    </BottomSheetModal>
   )
 }
 

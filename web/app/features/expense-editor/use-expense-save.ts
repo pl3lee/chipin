@@ -198,6 +198,9 @@ export function useExpenseSave({
       if (mountedRef.current) {
         onClose()
       }
+      if (state.mode === "duplicate") {
+        view()
+      }
       showExpenseSaveToast({
         onUndo: () => void runExpenseUndo(queryClient, saved.id, undoPlan),
         onView: view,

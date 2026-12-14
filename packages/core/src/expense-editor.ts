@@ -1108,6 +1108,37 @@ export const hasUnclaimedLines = (state: ExpenseEditorState): boolean =>
   state.splitMethod === "itemized" &&
   namedItems(state).some((item) => item.personIds.length === 0)
 
+export const groupRemovalWarning = (
+  state: ExpenseEditorState,
+  groupName: string
+): string | null => {
+  if (state.groupId === null || state.splitMethod !== "itemized") {
+    return null
+  }
+  const itemCount = namedItems(state).length
+  const hasTax = (parseMinor(state.extras, state.currency) ?? 0) > 0
+  if (itemCount === 0 && !hasTax) {
+    return null
+  }
+  const items =
+    itemCount === 0
+      ? null
+      : `${itemCount} ${itemCount === 1 ? "item" : "items"}`
+  const lost =
+    items !== null && hasTax
+      ? "the items and tax are"
+      : items !== null
+        ? "the items are"
+        : "the tax is"
+  const held =
+    items !== null && hasTax
+      ? `${items} and tax`
+      : items !== null
+        ? items
+        : "tax"
+  return `${groupName} has ${held}. Without a group ${lost} removed and it is split equally.`
+}
+
 export const payerIds = (state: ExpenseEditorState): string[] => {
   if (!state.multiplePayers) {
     return state.payers.slice(0, 1).map((payer) => payer.personId)

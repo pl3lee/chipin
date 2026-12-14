@@ -280,12 +280,17 @@ Right-side sheet (full screen on mobile): category icon, description, total, dat
 person's share with method shown ("split by percent"), itemized lines with assignees (above the
 shares while they are a claim checklist), notes, receipt preview (image inline, PDF
 link), recurrence ("repeats monthly, next on Dec 20 · Stop"), comments thread with composer,
-history timeline (from `/history`), actions Edit, Delete (with undo toast that calls restore),
-Duplicate.
+history timeline (from `/history`). Edit, Delete (with its confirm on mobile, and an undo toast
+that calls restore) and Duplicate live in a "⋯" More actions menu in the header, never as
+buttons on the page. A deleted expense shows its restore action in place.
 
-**Payment detail** (web and mobile). Show the amount once, led by "You paid" for the sender or
-"You received" for the recipient. List the sender under **From** and the recipient under **To**
-in place of the expense split. Other group members see the same two people and a neutral amount.
+**Payment detail** (web and mobile). The title names the direction: "Avery paid you" when I
+received, "You paid Avery" when I paid, "Avery paid Sam" between two other people. Beside the
+big amount, in the money font and the owed/lent colour, "You received $120.00" or "You paid
+$120.00"; no effect line when I am neither party, and never "borrowed" or "lent" for a payment.
+A card lists the sender under **From** and the recipient under **To**, with an arrow between
+them, in place of Paid by and Split. Other group members see the same two people and a neutral
+amount. A payment's note card is titled "Note".
 
 **Claim lines** (itemized group expense). The lines section reads as a checklist, each row: the
 line name, its amount in mono, and the people on it as small avatars, or a muted "Unclaimed".
@@ -298,6 +303,9 @@ position in your expense lists. You can confirm with zero items.
   for me at once, optimistically, and rolls back with a toast on failure.
 - "Claim for…" in a row's `⋯` menu (web) or on long-press (mobile, opens a people sheet) claims
   or unclaims for another member, such as a placeholder.
+- Two buttons under the lines (mobile): **Claim my items** claims every line for me at once, and
+  **Claim for someone else** opens the line list, then the people sheet for the line picked.
+  Long-press stays as a shortcut. The tax line sits with the items above them.
 - **Everyone** under **Claim for…** adds every current group member to that line. Each
   person can uncheck the line afterwards to opt out.
 - Under the lines, while any line is unclaimed: "4 of 11 lines unclaimed · they count toward
@@ -314,7 +322,12 @@ common case and nothing else until asked.
 
 1. **With**: chip input. Choosing a group shows one chip for the group ("Maple Street · 2
    people"), not a chip per member; individual people appear as chips only for direct
-   expenses. Prefilled from context; the dialog title is just "Add expense" (no subtitle).
+   expenses. Removing the group chip from an itemized expense that has items or tax first asks
+   "Remove the group?" — "Tasting menu has 6 items and tax. Without a group the items and tax
+   are removed and it is split equally." — with **Keep group** (primary) and **Remove items**
+   (destructive). Keep group changes nothing; with no items and no tax, removing needs no dialog.
+   Saving a duplicate opens the new copy's detail in place of the editor. Prefilled from context;
+   the dialog title is just "Add expense" (no subtitle).
    Adding someone creates the friend first: while that request runs the two save actions are
    unavailable, Save shows no progress of its own, Cancel stays available, and the person joins
    the list in hand, so the expense that follows includes them. A membership refusal lands on

@@ -114,10 +114,10 @@ test.describe("activity", () => {
     await openApp(page, "/app/activity")
     await page.getByRole("link", { name: /you received \$42\.15/ }).click()
 
-    const detail = page.getByRole("dialog", { name: "Payment" })
-    const amountLabel = detail.getByText("You received", { exact: true })
-    await expect(amountLabel).toBeVisible()
-    await expect(amountLabel.locator("..")).toContainText("$42.15")
+    const detail = page.getByRole("dialog", { name: "Alex paid you" })
+    await expect(detail.getByText(/You received/)).toBeVisible()
+    await expect(detail).toContainText("You received")
+    await expect(detail.getByText("$42.15").first()).toBeVisible()
     const parties = detail.locator("dl")
     await expect(
       parties.getByText("From", { exact: true }).locator("..")

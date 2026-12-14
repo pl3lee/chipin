@@ -63,9 +63,10 @@ test.describe("payments", () => {
     await page
       .getByRole("link", { name: /You paid Alex Chen \$120\.00/ })
       .click()
-    const detail = page.getByRole("dialog", { name: "Payment" })
+    const detail = page.getByRole("dialog", { name: "You paid Alex" })
     await expect(detail).toBeVisible()
-    await detail.getByRole("button", { name: "Edit" }).click()
+    await detail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
 
     const editor = page.getByRole("dialog", { name: "Edit payment" })
     await expect(editor.getByLabel("Amount")).toHaveValue("120.00")
@@ -79,10 +80,15 @@ test.describe("payments", () => {
     await page
       .getByRole("link", { name: /You paid Alex Chen \$125\.00/ })
       .click()
-    const updatedDetail = page.getByRole("dialog", { name: "Payment" })
-    await updatedDetail.getByRole("button", { name: "Delete" }).click()
+    const updatedDetail = page.getByRole("dialog", { name: "You paid Alex" })
+    await updatedDetail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Delete" }).click()
     await expectToast(page, "Expense deleted")
-    await page.getByRole("button", { name: "Undo" }).click()
+    await page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "Expense deleted" })
+      .getByRole("button", { name: "Undo" })
+      .click()
     await expectToast(page, "Expense restored")
     await expect(
       page.getByRole("link", { name: /You paid Alex Chen \$125\.00/ })

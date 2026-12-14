@@ -8,6 +8,7 @@ import {
   editorTotalMinor,
   expenseEditorReducer,
   groupDefaultSplit,
+  groupRemovalWarning,
   groupSuggestions,
   hasUnclaimedLines,
   initialState,
@@ -1111,6 +1112,62 @@ describe("unclaimedLinesError", () => {
 
     expect(unclaimedLinesError(state)).toBeNull()
     expect(hasUnclaimedLines(state)).toBe(false)
+  })
+})
+
+describe("groupRemovalWarning", () => {
+  const itemizedState = (patch: Partial<ExpenseEditorState> = {}) => {
+    let state = expenseEditorReducer(
+      { ...stateFor(), amount: "0", description: "Dinner", groupId: "g-1" },
+      { type: "setSplitMethod", method: "itemized" }
+    )
+    state = expenseEditorReducer(state, { type: "addItem" })
+    state = expenseEditorReducer(state, {
+      type: "setItem",
+      key: state.items[0]?.key ?? "",
+      patch: { amount: "24.00", name: "Pasta" },
+    })
+    return { ...state, ...patch }
+  }
+
+  it("warns that items and tax go with the group", () => {
+    expect(
+      groupRemovalWarning(itemizedState({ extras: "3.00" }), "Tasting menu")
+    ).toBe(
+      "Tasting menu has 1 item and tax. Without a group the items and tax are removed and it is split equally."
+    )
+  })
+
+  it("warns about items alone", () => {
+    expect(groupRemovalWarning(itemizedState(), "Tasting menu")).toBe(
+      "Tasting menu has 1 item. Without a group the items are removed and it is split equally."
+    )
+  })
+
+  it("warns about tax alone", () => {
+    expect(
+      groupRemovalWarning(
+        itemizedState({ items: [], extras: "3.00" }),
+        "Tasting menu"
+      )
+    ).toBe(
+      "Tasting menu has tax. Without a group the tax is removed and it is split equally."
+    )
+  })
+
+  it("stays silent when nothing would be lost", () => {
+    expect(
+      groupRemovalWarning(itemizedState({ items: [] }), "Tasting menu")
+    ).toBeNull()
+    expect(
+      groupRemovalWarning(
+        itemizedState({ splitMethod: "equal" }),
+        "Tasting menu"
+      )
+    ).toBeNull()
+    expect(
+      groupRemovalWarning(itemizedState({ groupId: null }), "Tasting menu")
+    ).toBeNull()
   })
 })
 

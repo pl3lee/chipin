@@ -124,6 +124,35 @@ describe("expenseEffect", () => {
     ).toEqual({ label: "not involved", tone: "muted" })
   })
 
+  it("never calls a payment borrowed or lent", () => {
+    expect(
+      expenseEffect(
+        {
+          ...expense({
+            myEffectMinor: 12000,
+            payers: [payer(ALEX, 12000)],
+            shares: [share(ME, 12000)],
+          }),
+          kind: "payment",
+        },
+        ME
+      )
+    ).toBeNull()
+    expect(
+      expenseEffect(
+        {
+          ...expense({
+            myEffectMinor: -12000,
+            payers: [payer(ME, 12000)],
+            shares: [share(ALEX, 12000)],
+          }),
+          kind: "payment",
+        },
+        ME
+      )
+    ).toBeNull()
+  })
+
   it("treats missing payers and shares as not involved", () => {
     expect(
       expenseEffect(

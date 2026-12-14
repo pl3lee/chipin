@@ -9,6 +9,9 @@ export const expenseEffect = (
   expense: Expense,
   meId: string
 ): ExpenseEffect | null => {
+  if (expense.kind === "payment") {
+    return null
+  }
   if (expense.my_effect_minor > 0) {
     return { label: "You lent", tone: "owed" }
   }

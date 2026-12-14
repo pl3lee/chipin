@@ -9,6 +9,7 @@ import {
   type ExpenseEditorState,
   expenseEditorReducer,
   type FieldError,
+  groupRemovalWarning,
   itemTotalMinor,
   liveMembers,
   nextExpenseState,
@@ -596,7 +597,11 @@ export function ExpenseEditorForm({
           expenseId: saved.id,
           kind: editing ? "edit" : "new",
         })
-        if (mountedRef.current) {
+        const duplicate = state.mode === "duplicate"
+        if (duplicate) {
+          router.back()
+          router.replace(`/expense/${saved.id}`)
+        } else if (mountedRef.current) {
           onClose()
         }
         const text = savedExpenseText(
@@ -612,10 +617,14 @@ export function ExpenseEditorForm({
               label: "Undo",
               onPress: () => void runUndo(saved.id, undoPlan),
             },
-            {
-              label: "View",
-              onPress: () => router.push(`/expense/${saved.id}`),
-            },
+            ...(duplicate
+              ? []
+              : [
+                  {
+                    label: "View",
+                    onPress: () => router.push(`/expense/${saved.id}`),
+                  },
+                ]),
           ],
           amount: text.amount,
           message: text.lead,
@@ -756,6 +765,32 @@ export function ExpenseEditorForm({
                 meId={me.id}
                 onAddPerson={(name) => void addPerson(name)}
                 onChange={(personIds, groupId) => {
+                  if (groupId === null && state.groupId !== null) {
+                    const groupName =
+                      directoryQuery.groups.find(
+                        (group) => group.id === state.groupId
+                      )?.name ?? "This group"
+                    const warning = groupRemovalWarning(state, groupName)
+                    if (warning !== null) {
+                      Alert.alert("Remove the group?", warning, [
+                        { style: "cancel", text: "Keep group" },
+                        {
+                          onPress: () =>
+                            dispatch({
+                              groupId: null,
+                              members: personIds.map((id) => ({
+                                id,
+                                weight: null,
+                              })),
+                              type: "setGroup",
+                            }),
+                          style: "destructive",
+                          text: "Remove items",
+                        },
+                      ])
+                      return
+                    }
+                  }
                   if (groupId !== state.groupId) {
                     const group = groupId
                       ? directoryQuery.groups.find(

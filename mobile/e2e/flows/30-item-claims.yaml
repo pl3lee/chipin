@@ -97,12 +97,20 @@ tags: [expenses]
     visible: "Your share so far [$]10[.]00 incl[.] tax and tip"
     timeout: 20000
 
-# A long press opens the menu for splitting the second line among everyone.
+# Both claim buttons sit under the lines; the second opens the picker for splitting
+# the second line among everyone. Long-press still works as a shortcut.
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Wine, [$]20[.]00, Unclaimed"
-- longPressOn: "Wine, [$]20[.]00, Unclaimed"
+      TARGET: "Claim my items"
+- assertVisible: "Claim for someone else"
+- tapOn: "Claim for someone else"
+- extendedWaitUntil:
+    visible: "Choose a line[.]"
+    timeout: 20000
+- tapOn:
+    text: "Wine"
+    below: "Choose a line[.]"
 - extendedWaitUntil:
     visible: "Claim for.*"
     timeout: 20000

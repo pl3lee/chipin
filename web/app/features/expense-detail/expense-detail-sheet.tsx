@@ -6,9 +6,12 @@ import { type PaymentDetails, paymentDetails } from "@chipin/core/payment"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
+  ArrowRight,
   ChevronDown,
+  Copy,
   FileText,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Repeat,
   RotateCcw,
@@ -22,6 +25,12 @@ import { CategoryIcon } from "~/components/category-icon"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu"
 import { Input } from "~/components/ui/input"
 import { Separator } from "~/components/ui/separator"
 import {
@@ -197,24 +206,36 @@ function PaymentParties({
   ]
 
   return (
-    <dl className="space-y-2 text-sm">
-      {parties.map(({ label, person }) => (
-        <div className="flex items-center gap-2" key={label}>
-          <dt className="min-w-10 text-muted-foreground">{label}</dt>
-          <dd className="flex min-w-0 items-center gap-2">
-            {person ? (
-              <PersonAvatar
-                id={person.id}
-                isPlaceholder={person.is_placeholder}
-                name={person.name}
-                size="sm"
+    <div className="rounded-md border border-border p-4">
+      <dl className="flex items-center gap-3 text-sm">
+        {parties.map(({ label, person }, index) => (
+          <div className="flex min-w-0 flex-1 items-center gap-3" key={label}>
+            {index > 0 ? (
+              <ArrowRight
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground"
               />
             ) : null}
-            {displayName(person, meId, "Unknown")}
-          </dd>
-        </div>
-      ))}
-    </dl>
+            <div className="min-w-0">
+              <dt className="text-muted-foreground text-xs">{label}</dt>
+              <dd className="flex min-w-0 items-center gap-2">
+                {person ? (
+                  <PersonAvatar
+                    id={person.id}
+                    isPlaceholder={person.is_placeholder}
+                    name={person.name}
+                    size="sm"
+                  />
+                ) : null}
+                <span className="truncate">
+                  {displayName(person, meId, "Unknown")}
+                </span>
+              </dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }
 
@@ -345,20 +366,67 @@ function ExpenseDetail({
           <CategoryIcon category={expense.category} size="md" />
           <div className="min-w-0 flex-1">
             <SheetTitle className="truncate text-xl">
-              {isPayment ? "Payment" : expense.description}
+              {payment ? payment.title : expense.description}
             </SheetTitle>
             <SheetDescription className="truncate">
               {formatDate(expense.date)}
               {expense.group_name ? ` · ${expense.group_name}` : " · Direct"}
             </SheetDescription>
           </div>
+          {!deleted ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    aria-label="More actions"
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                  />
+                }
+              >
+                <MoreHorizontal />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  disabled={!editor}
+                  onClick={() => {
+                    if (isPayment) {
+                      settleUp?.open({ payment: expense })
+                    } else {
+                      editor?.open({ expenseId: expense.id })
+                    }
+                    onClose()
+                  }}
+                >
+                  <Pencil />
+                  Edit
+                </DropdownMenuItem>
+                {!isPayment ? (
+                  <DropdownMenuItem
+                    disabled={!editor}
+                    onClick={() => {
+                      editor?.open({ duplicateOfId: expense.id })
+                      onClose()
+                    }}
+                  >
+                    <Copy />
+                    Duplicate
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  className="text-destructive"
+                  disabled={deleteExpense.isPending}
+                  onClick={() => void deleteExpenseWithUndo()}
+                >
+                  <Trash2 />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          {payment?.amountLabel ? (
-            <span className="pb-1 text-muted-foreground text-sm">
-              {payment.amountLabel}
-            </span>
-          ) : null}
           <Money
             amountMinor={expense.total_minor}
             className={cn(
@@ -368,6 +436,26 @@ function ExpenseDetail({
             currency={expense.currency}
             tone={deleted || isPayment ? "muted" : "auto"}
           />
+          {payment?.effectLabel ? (
+            <span
+              className={cn(
+                "flex items-baseline gap-1 pb-1 text-sm",
+                deleted
+                  ? "text-muted-foreground"
+                  : payment.effectTone === "owed"
+                    ? "text-owed"
+                    : "text-owe"
+              )}
+            >
+              {payment.effectLabel}
+              <Money
+                amountMinor={expense.total_minor}
+                className="font-medium"
+                currency={expense.currency}
+                tone={deleted ? "muted" : (payment.effectTone ?? "muted")}
+              />
+            </span>
+          ) : null}
           {!isPayment && effect ? (
             <span
               className={cn(
@@ -533,7 +621,9 @@ function ExpenseDetail({
 
         {expense.notes ? (
           <section className="space-y-1">
-            <h3 className="font-medium text-sm">Notes</h3>
+            <h3 className="font-medium text-sm">
+              {payment ? "Note" : "Notes"}
+            </h3>
             <p className="whitespace-pre-wrap text-sm">{expense.notes}</p>
           </section>
         ) : null}
@@ -720,59 +810,6 @@ function ExpenseDetail({
             ) : null}
           </section>
         ) : null}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2 border-border border-t px-5 py-3">
-        <Button
-          disabled={!editor || deleted}
-          onClick={() => {
-            if (isPayment) {
-              settleUp?.open({ payment: expense })
-            } else {
-              editor?.open({ expenseId: expense.id })
-            }
-            onClose()
-          }}
-          size="sm"
-          variant="outline"
-        >
-          <Pencil />
-          Edit
-        </Button>
-        {!isPayment && !deleted ? (
-          <Button
-            disabled={!editor}
-            onClick={() => {
-              editor?.open({ duplicateOfId: expense.id })
-              onClose()
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Duplicate
-          </Button>
-        ) : null}
-        <span className="ml-auto" />
-        {deleted ? (
-          <Button
-            disabled={restoreExpense.isPending}
-            onClick={() => void restoreWithRefresh()}
-            size="sm"
-          >
-            <RotateCcw />
-            Restore
-          </Button>
-        ) : (
-          <Button
-            disabled={deleteExpense.isPending}
-            onClick={() => void deleteExpenseWithUndo()}
-            size="sm"
-            variant="destructive"
-          >
-            <Trash2 />
-            Delete
-          </Button>
-        )}
       </div>
     </div>
   )

@@ -44,7 +44,9 @@ import {
   SharesSection,
   SharesSectionSkeleton,
 } from "@/components/expense-detail/shares-section"
+import { ActionSheet } from "@/components/groups/action-sheet"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { useKeyboardHeight } from "@/components/keyboard"
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
@@ -125,6 +127,7 @@ export default function ExpenseDetailScreen() {
   const unclaimItem =
     useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId()
 
+  const [menuOpen, setMenuOpen] = useState(false)
   const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
   const [claimSheetItemId, setClaimSheetItemId] = useState<string | null>(null)
   const [pendingClaimItemId, setPendingClaimItemId] = useState<string | null>(
@@ -317,6 +320,17 @@ export default function ExpenseDetailScreen() {
     }
   }
 
+  const claimAllMine = async () => {
+    if (!expense) {
+      return
+    }
+    for (const item of expense.items ?? []) {
+      if (!(item.person_ids ?? []).includes(meId)) {
+        await setClaim(item, { personId: meId, claimed: true })
+      }
+    }
+  }
+
   const submitComment = async (body: string) => {
     if (!expense) {
       return
@@ -386,7 +400,18 @@ export default function ExpenseDetailScreen() {
     >
       <ContentColumn style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
-          <ScreenHeader onBack={goBack} />
+          <ScreenHeader
+            onBack={goBack}
+            right={
+              expense && expense.deleted_at === null ? (
+                <HeaderAction
+                  accessibilityLabel="More actions"
+                  name="ellipsis-horizontal"
+                  onPress={() => setMenuOpen(true)}
+                />
+              ) : undefined
+            }
+          />
         </View>
 
         <ScrollView
@@ -449,6 +474,7 @@ export default function ExpenseDetailScreen() {
                       confirming={confirmItemClaims.isPending}
                       expense={expense}
                       meId={meId}
+                      onClaimMine={() => void claimAllMine()}
                       onConfirm={() =>
                         confirmItemClaims.mutate({ expenseId: expense.id })
                       }
@@ -471,7 +497,7 @@ export default function ExpenseDetailScreen() {
                 </>
               )}
               {expense.notes.trim() !== "" ? (
-                <DetailSection title="Notes">
+                <DetailSection title={payment ? "Note" : "Notes"}>
                   <AppText variant="small">{expense.notes}</AppText>
                 </DetailSection>
               ) : null}
@@ -519,7 +545,8 @@ export default function ExpenseDetailScreen() {
 
         {loading ? (
           <ExpenseActionsSkeleton />
-        ) : expense ? (
+        ) : expense &&
+          (showsClaimLines(expense) || expense.deleted_at !== null) ? (
           <View
             style={[
               expenseActionsFooterFrame(colors),
@@ -532,28 +559,48 @@ export default function ExpenseDetailScreen() {
               <ClaimShareFooter expense={expense} meId={meId} />
             ) : null}
             <ExpenseActions
-              canDuplicate={expense.kind !== "payment"}
               deleted={expense.deleted_at !== null}
-              deleting={removeExpense.isPending}
-              onDelete={() => confirmDelete(expense.id)}
-              onDuplicate={() =>
-                router.push(
-                  `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
-                )
-              }
-              onEdit={() => {
-                if (expense.kind === "payment") {
-                  router.push(
-                    `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
-                  )
-                  return
-                }
-                router.push(`/expense/${expense.id}/edit`)
-              }}
               onRestore={() => void restore(expense.id)}
               restoring={restoreExpense.isPending}
             />
           </View>
+        ) : null}
+
+        {expense && expense.deleted_at === null ? (
+          <ActionSheet
+            actions={[
+              {
+                label: "Edit",
+                onPress: () => {
+                  if (expense.kind === "payment") {
+                    router.push(
+                      `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
+                    )
+                    return
+                  }
+                  router.push(`/expense/${expense.id}/edit`)
+                },
+              },
+              ...(expense.kind !== "payment"
+                ? [
+                    {
+                      label: "Duplicate",
+                      onPress: () =>
+                        router.push(
+                          `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
+                        ),
+                    },
+                  ]
+                : []),
+              {
+                destructive: true,
+                label: "Delete",
+                onPress: () => confirmDelete(expense.id),
+              },
+            ]}
+            onClose={() => setMenuOpen(false)}
+            visible={menuOpen}
+          />
         ) : null}
 
         <ClaimForSheet

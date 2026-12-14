@@ -51,11 +51,11 @@ export function ExpenseSummary({
         <CategoryIcon category={expense.category} size={ICON_SIZE} />
         <View style={{ flex: 1, gap: 3, paddingTop: 2 }}>
           <AppText variant="title">
-            {expense.description.trim()
-              ? expense.description
-              : payment
-                ? "Payment"
-                : "Expense"}
+            {payment
+              ? payment.title
+              : expense.description.trim() === ""
+                ? "Expense"
+                : expense.description}
           </AppText>
           <AppText tone="muted" variant="small">
             {expenseSubtitle(expense)}
@@ -64,17 +64,34 @@ export function ExpenseSummary({
       </View>
 
       <View style={AMOUNT_ROW}>
-        {payment?.amountLabel ? (
-          <AppText style={{ paddingBottom: 4 }} tone="muted" variant="small">
-            {payment.amountLabel}
-          </AppText>
-        ) : null}
         <Money
           amountMinor={expense.total_minor}
           currency={expense.currency}
           tone={deleted ? "muted" : "ink"}
           variant="moneyLarge"
         />
+        {payment?.effectLabel ? (
+          <View
+            style={{
+              alignItems: "baseline",
+              flexDirection: "row",
+              gap: 4,
+              paddingBottom: 4,
+            }}
+          >
+            <AppText
+              tone={deleted ? "muted" : (payment.effectTone ?? "muted")}
+              variant="small"
+            >
+              {payment.effectLabel}
+            </AppText>
+            <Money
+              amountMinor={expense.total_minor}
+              currency={expense.currency}
+              tone={deleted ? "muted" : (payment.effectTone ?? "muted")}
+            />
+          </View>
+        ) : null}
         {effect !== null && effect.tone !== "muted" ? (
           <View
             style={{
