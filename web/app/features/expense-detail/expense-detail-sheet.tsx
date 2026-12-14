@@ -403,7 +403,6 @@ function ExpenseDetail({
                     disabled={!editor}
                     onClick={() => {
                       editor?.open({ duplicateOfId: expense.id })
-                      onClose()
                     }}
                   >
                     <Copy />
@@ -429,27 +428,7 @@ function ExpenseDetail({
             currency={expense.currency}
             tone={deleted ? "muted" : isPayment ? "ink" : "auto"}
           />
-          {payment?.effectLabel ? (
-            <span
-              className={cn(
-                "flex items-baseline gap-1 pb-1 text-sm",
-                deleted
-                  ? "text-muted-foreground"
-                  : payment.effectTone === "owed"
-                    ? "text-owed"
-                    : "text-owe"
-              )}
-            >
-              {payment.effectLabel}
-              <Money
-                amountMinor={expense.total_minor}
-                className="font-medium"
-                currency={expense.currency}
-                tone={deleted ? "muted" : (payment.effectTone ?? "muted")}
-              />
-            </span>
-          ) : null}
-          {!isPayment && effect && effect.tone !== "muted" ? (
+          {effect && effect.tone !== "muted" ? (
             <span
               className={cn(
                 "flex items-baseline gap-1 pb-1 text-sm",
@@ -462,7 +441,7 @@ function ExpenseDetail({
             >
               {effect.label}
               <Money
-                amountMinor={Math.abs(expense.my_effect_minor)}
+                amountMinor={effect.amountMinor}
                 className="font-medium"
                 currency={expense.currency}
                 tone={deleted ? "muted" : effect.tone}

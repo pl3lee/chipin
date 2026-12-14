@@ -240,7 +240,7 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Duplicate expense"
     timeout: 20000
-- tapOn: "What was it for[?]"
+- tapOn: "Description"
 - inputText: " copy"
 - pressKey: Enter
 - runFlow:
@@ -249,10 +249,13 @@ tags: [expenses]
       TARGET: "Save"
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: ".*copy.*"
+    visible: "^Time Out Market lunch copy$"
     timeout: 30000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Time Out Market lunch"
+    visible: "^Time Out Market lunch$"
     timeout: 20000
-- assertNotVisible: ".*copy.*"
+- extendedWaitUntil:
+    notVisible: "Added"
+    timeout: 20000
+- assertNotVisible: "^Time Out Market lunch copy$"

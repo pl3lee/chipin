@@ -246,8 +246,8 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   (`/app/groups/:id/settings`): as before. No tab bar on the group page.
 - Expense rows (shared with every list): category icon; description; muted second line "You
   paid $36.75" (plus "· Maple Street" outside a group page); on the right my effect as one
-  colored amount with a small muted word above it ("you lent" / "you borrowed"); not involved →
-  muted "not involved" with no amount. The date is a muted "Nov 24" in the second line, not a
+  colored amount with a small muted word above it ("You lent" / "You borrowed"); not involved →
+  muted "Not involved" with no amount. The date is a muted "Nov 24" in the second line, not a
   boxed date stub. Payments: one line "You paid Alex Chen $120.00", muted icon. An itemized
   group expense with unclaimed lines adds a small accent pill "3 to claim" after the
   description. Expenses that still need your confirmation float to the top of the expense list.

@@ -42,7 +42,7 @@ export function ExpenseSummary({
   viaAgent: boolean
 }) {
   const deleted = expense.deleted_at !== null
-  const effect = payment ? null : expenseEffect(expense, meId)
+  const effect = expenseEffect(expense, meId)
   const effectTone = deleted ? "muted" : effect?.tone
 
   return (
@@ -70,28 +70,6 @@ export function ExpenseSummary({
           tone={deleted ? "muted" : "ink"}
           variant="moneyLarge"
         />
-        {payment?.effectLabel ? (
-          <View
-            style={{
-              alignItems: "baseline",
-              flexDirection: "row",
-              gap: 4,
-              paddingBottom: 4,
-            }}
-          >
-            <AppText
-              tone={deleted ? "muted" : (payment.effectTone ?? "muted")}
-              variant="small"
-            >
-              {payment.effectLabel}
-            </AppText>
-            <Money
-              amountMinor={expense.total_minor}
-              currency={expense.currency}
-              tone={deleted ? "muted" : (payment.effectTone ?? "muted")}
-            />
-          </View>
-        ) : null}
         {effect !== null && effect.tone !== "muted" ? (
           <View
             style={{
@@ -108,7 +86,7 @@ export function ExpenseSummary({
               {effect.label}
             </AppText>
             <Money
-              amountMinor={Math.abs(expense.my_effect_minor)}
+              amountMinor={effect.amountMinor}
               currency={expense.currency}
               tone={effectTone === "muted" ? "muted" : effect.tone}
             />

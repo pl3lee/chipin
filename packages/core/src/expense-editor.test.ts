@@ -1137,7 +1137,6 @@ describe("groupRemovalWarning", () => {
     expect(warning).toBe(
       "Tasting menu has 1 item and tax. Without a group the items are removed and it is split equally."
     )
-    expect(warning).not.toContain("Lisbon trip")
   })
 
   it("warns about items alone", () => {
@@ -1185,6 +1184,7 @@ describe("groupRemovalWarning", () => {
     expect(removed.groupId).toBeNull()
     expect(removed.items).toEqual([])
     expect(removed.extras).toBe("")
+    expect(removed.amount).toBe("27.00")
     expect(removed.splitMethod).toBe("equal")
     const reItemized = expenseEditorReducer(removed, {
       method: "itemized",

@@ -97,7 +97,7 @@ tags: [expenses]
     visible: "Your share so far [$]10[.]00 incl[.] tax and tip"
     timeout: 20000
 
-# Both claim buttons sit under the lines; the second opens the picker for splitting
+# Both claim buttons sit under the lines; the top one opens the picker for splitting
 # the second line among everyone. Long-press still works as a shortcut.
 - runFlow:
     file: ../subflows/down.yaml
@@ -123,6 +123,21 @@ tags: [expenses]
     visible: "Your share so far [$]20[.]00 incl[.] tax and tip"
     timeout: 20000
 - tapOn: "Wine, [$]20[.]00, .*"
+- extendedWaitUntil:
+    visible: "Your share so far [$]10[.]00 incl[.] tax and tip"
+    timeout: 20000
+
+# Claim my items: Pasta alone starts ticked; untick it, save, and claim it back.
+- tapOn: "Claim my items"
+- extendedWaitUntil:
+    visible: "Pasta, [$]10[.]00, Claimed by you"
+    timeout: 20000
+- tapOn: "Pasta, [$]10[.]00, Claimed by you"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Your share so far [$]0[.]00 incl[.] tax and tip"
+    timeout: 20000
+- tapOn: "Pasta, [$]10[.]00, Unclaimed"
 - extendedWaitUntil:
     visible: "Your share so far [$]10[.]00 incl[.] tax and tip"
     timeout: 20000

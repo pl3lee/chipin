@@ -267,6 +267,29 @@ export default function ExpenseDetailScreen() {
     )
   }
 
+  const [savingMyClaims, setSavingMyClaims] = useState(false)
+
+  const writeClaim = async (item: Item, personId: string, claimed: boolean) => {
+    if (!expense) {
+      return
+    }
+    const response = claimed
+      ? await claimItem.mutateAsync({
+          data: { person_id: personId },
+          expenseId: expense.id,
+          itemId: item.id,
+        })
+      : await unclaimItem.mutateAsync({
+          expenseId: expense.id,
+          itemId: item.id,
+          personId,
+        })
+    const saved = successData(response.data)
+    if (saved) {
+      cacheExpense(saved)
+    }
+  }
+
   const setClaim = async (
     item: Item,
     change: { personId: string; claimed: boolean } | { everyone: true }
@@ -274,7 +297,8 @@ export default function ExpenseDetailScreen() {
     if (
       !expense ||
       pendingClaimItemId !== null ||
-      confirmItemClaims.isPending
+      confirmItemClaims.isPending ||
+      savingMyClaims
     ) {
       return
     }
@@ -288,24 +312,18 @@ export default function ExpenseDetailScreen() {
     }
 
     try {
-      const response =
-        "personId" in change && !change.claimed
-          ? await unclaimItem.mutateAsync({
-              expenseId: expense.id,
-              itemId: item.id,
-              personId: change.personId,
-            })
-          : await claimItem.mutateAsync({
-              data:
-                "personId" in change
-                  ? { person_id: change.personId }
-                  : { everyone: true },
-              expenseId: expense.id,
-              itemId: item.id,
-            })
-      const saved = successData(response.data)
-      if (saved) {
-        cacheExpense(saved)
+      if ("personId" in change) {
+        await writeClaim(item, change.personId, change.claimed)
+      } else {
+        const response = await claimItem.mutateAsync({
+          data: { everyone: true },
+          expenseId: expense.id,
+          itemId: item.id,
+        })
+        const saved = successData(response.data)
+        if (saved) {
+          cacheExpense(saved)
+        }
       }
       void queryClient.invalidateQueries()
     } catch (caught) {
@@ -318,42 +336,23 @@ export default function ExpenseDetailScreen() {
     }
   }
 
-  const [savingMyClaims, setSavingMyClaims] = useState(false)
-
-  const writeClaim = async (item: Item, claimed: boolean) => {
-    if (!expense) {
-      return
-    }
-    const response = claimed
-      ? await claimItem.mutateAsync({
-          data: { person_id: meId },
-          expenseId: expense.id,
-          itemId: item.id,
-        })
-      : await unclaimItem.mutateAsync({
-          expenseId: expense.id,
-          itemId: item.id,
-          personId: meId,
-        })
-    const saved = successData(response.data)
-    if (saved) {
-      cacheExpense(saved)
-    }
-  }
-
   const saveMyClaims = async (
     changes: readonly { claimed: boolean; item: Item }[]
   ): Promise<boolean> => {
-    if (!expense || savingMyClaims) {
+    if (
+      !expense ||
+      savingMyClaims ||
+      pendingClaimItemId !== null ||
+      confirmItemClaims.isPending
+    ) {
       return false
     }
     setSavingMyClaims(true)
     let savedCount = 0
     try {
       for (const change of changes) {
-        patchClaim(change.item, meId, change.claimed)
         try {
-          await writeClaim(change.item, change.claimed)
+          await writeClaim(change.item, meId, change.claimed)
         } catch {
           break
         }
@@ -367,7 +366,11 @@ export default function ExpenseDetailScreen() {
       const failed = changes[savedCount]
       Alert.alert(
         "Some items did not save",
-        failed ? `Changes from ${failed.item.name} on did not save.` : undefined
+        failed
+          ? savedCount === 0
+            ? `${failed.item.name} did not save.`
+            : `${failed.item.name} did not save. The earlier items did.`
+          : undefined
       )
       return false
     }
@@ -461,8 +464,7 @@ export default function ExpenseDetailScreen() {
           automaticallyAdjustKeyboardInsets
           contentContainerStyle={{
             gap: 24,
-            // Clears the Edit/Duplicate/Delete bar, which carries its own
-            // bottom inset, so the last split row scrolls fully into view.
+            // Clears the claim footer, so the last split row scrolls into view.
             paddingBottom: 40,
             paddingHorizontal: 20,
             paddingTop: 2,
@@ -519,9 +521,11 @@ export default function ExpenseDetailScreen() {
                       meId={meId}
                       onSaveMyClaims={saveMyClaims}
                       savingMine={savingMyClaims}
-                      onConfirm={() =>
-                        confirmItemClaims.mutate({ expenseId: expense.id })
-                      }
+                      onConfirm={() => {
+                        if (!savingMyClaims) {
+                          confirmItemClaims.mutate({ expenseId: expense.id })
+                        }
+                      }}
                       onLongPress={(item) => setClaimSheetItemId(item.id)}
                       onToggle={(item) =>
                         void setClaim(item, {

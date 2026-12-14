@@ -339,6 +339,11 @@ test.describe("expenses", () => {
     const copyId = new URL(page.url()).searchParams.get("expense")
     expect(copyId).toBeTruthy()
     expect(copyId).not.toBe(sourceId)
+    await page.goBack()
+    await expect(page).toHaveURL(new RegExp(`expense=${sourceId}`))
+    await expect(
+      page.getByRole("dialog", { name: "Household supplies" })
+    ).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(
       page.getByRole("link", { name: /Household supplies/ })

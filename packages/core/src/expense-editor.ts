@@ -574,6 +574,7 @@ const reduceExpenseEditor = <R>(
       })
       return markDirty({
         ...next,
+        amount: fromMinor(itemTotalMinor(state), state.currency),
         extras: "",
         items: [],
         splitMethod: "equal",

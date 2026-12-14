@@ -2,7 +2,7 @@ import type { Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
@@ -46,11 +46,12 @@ const nameOf = (
     "Someone"
   )
 
+export type MyClaimChange = { claimed: boolean; item: Item }
+
 /**
  * The lines of an itemized group expense as a checklist: the whole row toggles my
  * claim, a long press claims the line for someone else.
  */
-export type MyClaimChange = { claimed: boolean; item: Item }
 
 export function ClaimLines({
   confirming,
@@ -94,24 +95,22 @@ export function ClaimLines({
               onLongPress={() => onLongPress(item)}
               onToggle={() => onToggle(item)}
               people={people}
-              pending={confirming || pendingItemId !== null}
+              pending={busy}
             />
           ))}
           <ItemsExtrasLine expense={expense} />
         </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          <Button
-            disabled={busy}
-            label="Claim my items"
-            onPress={() => setMineOpen(true)}
-            style={{ flexBasis: 170, flexGrow: 1, flexShrink: 1 }}
-            variant="secondary"
-          />
+        <View style={{ gap: 10 }}>
           <Button
             disabled={busy}
             label="Claim for someone else"
             onPress={() => setPickerOpen(true)}
-            style={{ flexBasis: 170, flexGrow: 1, flexShrink: 1 }}
+          />
+          <Button
+            disabled={busy}
+            label="Claim my items"
+            onPress={() => setMineOpen(true)}
+            variant="secondary"
           />
         </View>
         {notice ? (
@@ -121,11 +120,7 @@ export function ClaimLines({
         ) : null}
         {expense.let_people_claim_items && expense.deleted_at === null ? (
           expense.needs_item_claim_confirmation ? (
-            <Button
-              disabled={confirming || pendingItemId !== null}
-              label="Done claiming"
-              onPress={onConfirm}
-            />
+            <Button disabled={busy} label="Done claiming" onPress={onConfirm} />
           ) : (
             <AppText tone="muted" variant="caption">
               Claims confirmed
@@ -142,8 +137,13 @@ export function ClaimLines({
       <ClaimMineSheet
         expense={expense}
         meId={meId}
-        onClose={() => setMineOpen(false)}
+        onClose={() => {
+          if (!savingMine) {
+            setMineOpen(false)
+          }
+        }}
         onSave={onSaveMyClaims}
+        onSaved={() => setMineOpen(false)}
         saving={savingMine}
         visible={mineOpen}
       />
@@ -184,7 +184,7 @@ function ClaimLinePickerSheet({
           <AppText tone="muted" variant="small">
             Choose a line.
           </AppText>
-          <ScrollView>
+          <ScrollView style={{ flexShrink: 1 }}>
             {(expense.items ?? []).map((item) => (
               <ClaimPickerRow
                 currency={expense.currency}
@@ -235,6 +235,7 @@ function ClaimMineSheet({
   meId,
   onClose,
   onSave,
+  onSaved,
   saving,
   visible,
 }: {
@@ -242,21 +243,24 @@ function ClaimMineSheet({
   meId: string
   onClose: () => void
   onSave: (changes: readonly MyClaimChange[]) => Promise<boolean>
+  onSaved: () => void
   saving: boolean
   visible: boolean
 }) {
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
   const [selected, setSelected] = useState<readonly string[]>([])
+  const wasVisible = useRef(false)
 
   useEffect(() => {
-    if (visible) {
+    if (visible && !wasVisible.current) {
       setSelected(
         (expense.items ?? [])
           .filter((item) => linePeople(item).includes(meId))
           .map((item) => item.id)
       )
     }
+    wasVisible.current = visible
   }, [expense.items, meId, visible])
 
   const toggle = (item: Item) =>
@@ -275,7 +279,7 @@ function ClaimMineSheet({
       }
     }
     if (await onSave(changes)) {
-      onClose()
+      onSaved()
     }
   }
 
@@ -298,11 +302,12 @@ function ClaimMineSheet({
           <AppText tone="muted" variant="small">
             Tick the lines you had.
           </AppText>
-          <ScrollView>
+          <ScrollView style={{ flexShrink: 1 }}>
             {(expense.items ?? []).map((item) => {
               const ticked = selected.includes(item.id)
               return (
                 <Pressable
+                  accessibilityLabel={`${item.name}, ${formatMoney(item.amount_minor, expense.currency)}, ${ticked ? "Claimed by you" : "Unclaimed by you"}`}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: ticked, disabled: saving }}
                   disabled={saving}
