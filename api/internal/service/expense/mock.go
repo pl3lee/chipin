@@ -7,6 +7,7 @@ package expense
 import (
 	"context"
 	"io"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/pl3lee/chipin/api/internal/domain/activity"
@@ -1009,8 +1010,8 @@ func (_c *ExpenseRepositoryMock_SetItemClaims_Call) RunAndReturn(run func(ctx co
 }
 
 // UpdateExpense provides a mock function for the type ExpenseRepositoryMock
-func (_mock *ExpenseRepositoryMock) UpdateExpense(ctx context.Context, input expense.Expense, record activity.NewActivity) (expense.Expense, error) {
-	ret := _mock.Called(ctx, input, record)
+func (_mock *ExpenseRepositoryMock) UpdateExpense(ctx context.Context, input expense.Expense, expectedUpdatedAt *time.Time, record activity.NewActivity) (expense.Expense, error) {
+	ret := _mock.Called(ctx, input, expectedUpdatedAt, record)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateExpense")
@@ -1018,16 +1019,16 @@ func (_mock *ExpenseRepositoryMock) UpdateExpense(ctx context.Context, input exp
 
 	var r0 expense.Expense
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.Expense, activity.NewActivity) (expense.Expense, error)); ok {
-		return returnFunc(ctx, input, record)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.Expense, *time.Time, activity.NewActivity) (expense.Expense, error)); ok {
+		return returnFunc(ctx, input, expectedUpdatedAt, record)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.Expense, activity.NewActivity) expense.Expense); ok {
-		r0 = returnFunc(ctx, input, record)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, expense.Expense, *time.Time, activity.NewActivity) expense.Expense); ok {
+		r0 = returnFunc(ctx, input, expectedUpdatedAt, record)
 	} else {
 		r0 = ret.Get(0).(expense.Expense)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, expense.Expense, activity.NewActivity) error); ok {
-		r1 = returnFunc(ctx, input, record)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, expense.Expense, *time.Time, activity.NewActivity) error); ok {
+		r1 = returnFunc(ctx, input, expectedUpdatedAt, record)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1042,12 +1043,13 @@ type ExpenseRepositoryMock_UpdateExpense_Call struct {
 // UpdateExpense is a helper method to define mock.On call
 //   - ctx context.Context
 //   - input expense.Expense
+//   - expectedUpdatedAt *time.Time
 //   - record activity.NewActivity
-func (_e *ExpenseRepositoryMock_Expecter) UpdateExpense(ctx any, input any, record any) *ExpenseRepositoryMock_UpdateExpense_Call {
-	return &ExpenseRepositoryMock_UpdateExpense_Call{Call: _e.mock.On("UpdateExpense", ctx, input, record)}
+func (_e *ExpenseRepositoryMock_Expecter) UpdateExpense(ctx any, input any, expectedUpdatedAt any, record any) *ExpenseRepositoryMock_UpdateExpense_Call {
+	return &ExpenseRepositoryMock_UpdateExpense_Call{Call: _e.mock.On("UpdateExpense", ctx, input, expectedUpdatedAt, record)}
 }
 
-func (_c *ExpenseRepositoryMock_UpdateExpense_Call) Run(run func(ctx context.Context, input expense.Expense, record activity.NewActivity)) *ExpenseRepositoryMock_UpdateExpense_Call {
+func (_c *ExpenseRepositoryMock_UpdateExpense_Call) Run(run func(ctx context.Context, input expense.Expense, expectedUpdatedAt *time.Time, record activity.NewActivity)) *ExpenseRepositoryMock_UpdateExpense_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1057,14 +1059,19 @@ func (_c *ExpenseRepositoryMock_UpdateExpense_Call) Run(run func(ctx context.Con
 		if args[1] != nil {
 			arg1 = args[1].(expense.Expense)
 		}
-		var arg2 activity.NewActivity
+		var arg2 *time.Time
 		if args[2] != nil {
-			arg2 = args[2].(activity.NewActivity)
+			arg2 = args[2].(*time.Time)
+		}
+		var arg3 activity.NewActivity
+		if args[3] != nil {
+			arg3 = args[3].(activity.NewActivity)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -1075,7 +1082,7 @@ func (_c *ExpenseRepositoryMock_UpdateExpense_Call) Return(expense1 expense.Expe
 	return _c
 }
 
-func (_c *ExpenseRepositoryMock_UpdateExpense_Call) RunAndReturn(run func(ctx context.Context, input expense.Expense, record activity.NewActivity) (expense.Expense, error)) *ExpenseRepositoryMock_UpdateExpense_Call {
+func (_c *ExpenseRepositoryMock_UpdateExpense_Call) RunAndReturn(run func(ctx context.Context, input expense.Expense, expectedUpdatedAt *time.Time, record activity.NewActivity) (expense.Expense, error)) *ExpenseRepositoryMock_UpdateExpense_Call {
 	_c.Call.Return(run)
 	return _c
 }

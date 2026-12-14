@@ -386,3 +386,36 @@ func TestInputValidatedRejectsPaymentCategoryOnExpense(t *testing.T) {
 		t.Fatalf("error %v is not ErrInvalidCategory", err)
 	}
 }
+
+func TestExpenseInvolvedPeople(t *testing.T) {
+	t.Parallel()
+
+	third := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-000000007001"), Name: "Third"}
+	first := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-000000007002"), Name: "First"}
+	second := domainuser.User{ID: uuid.MustParse("0195df03-b401-7000-8000-000000007003"), Name: "Second"}
+
+	expense := domainexpense.Expense{
+		Payers: []domainexpense.Payer{{Person: third, PaidMinor: 100}},
+		Shares: []domainexpense.Share{
+			{Person: first, OwedMinor: 50},
+			{Person: third, OwedMinor: 50},
+		},
+		Items: []domainexpense.Item{
+			{ID: uuid.MustParse("0195df03-b401-7000-8000-000000007004"), People: []domainuser.User{second, first}},
+			{People: []domainuser.User{{Name: "No ID"}}},
+		},
+	}
+
+	if diff := cmp.Diff([]domainuser.User{third, first, second}, expense.InvolvedPeople()); diff != "" {
+		t.Fatalf("InvolvedPeople() mismatch (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]uuid.UUID{third.ID, first.ID, second.ID}, expense.InvolvedPersonIDs()); diff != "" {
+		t.Fatalf("InvolvedPersonIDs() mismatch (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]domainuser.User{}, domainexpense.Expense{}.InvolvedPeople()); diff != "" {
+		t.Fatalf("empty InvolvedPeople() mismatch (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]uuid.UUID{}, domainexpense.Expense{}.InvolvedPersonIDs()); diff != "" {
+		t.Fatalf("empty InvolvedPersonIDs() mismatch (-want +got):\n%s", diff)
+	}
+}

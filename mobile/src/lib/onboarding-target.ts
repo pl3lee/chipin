@@ -1,7 +1,6 @@
-// Where an onboarding screen goes next: "navigate" returns to a screen already
-// under the flow, "replace" swaps the flow's own screen, "push" adds a step.
+// dismissTo pops back to a screen already in the stack and drops everything above it, replace swaps this screen for its destination so Back skips it, and push adds a screen Back returns from.
 export type OnboardingTarget =
   | { kind: "back" }
-  | { kind: "navigate"; path: string }
+  | { kind: "dismissTo"; path: string }
   | { kind: "push"; path: string }
   | { kind: "replace"; path: string }

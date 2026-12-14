@@ -355,6 +355,7 @@ func (s *AuthServiceImpl) signIn(ctx context.Context, request signInRequest) (Lo
 	}
 
 	s.reportSignUp(ctx, resolved, request.identity.Provider)
+	domainanalytics.RecordWithProperties(ctx, s.analytics, resolved.User.ID.String(), domainanalytics.EventSignInCompleted, "", domainanalytics.EventProperties{Provider: string(request.identity.Provider)})
 
 	return LoginOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
 }

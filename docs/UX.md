@@ -65,7 +65,9 @@ dots) and "New group"; bottom: account menu (settings, connected agents, import/
 sign out). Friends are not listed one by one in the sidebar.
 
 Mobile (< 768px): no hamburger needed for primary navigation; bottom tab bar with Home, Groups,
-Friends, Activity; a floating **+** adds an expense; account menu from the avatar in the top bar.
+Friends, Activity; a floating **+** adds an expense; account menu from the avatar in the
+top bar. The app's Home instead floats a labelled **+ Add expense** pill at the bottom right
+above the tabs, at least 44dp tall, with the list padded so it never covers the last row.
 On a tablet the app keeps the phone layout inside a 640dp column down the middle of the screen and
 the tab bar stays a cluster under it, rather than stretching a phone column across the display.
 
@@ -87,15 +89,28 @@ Mobile conventions, applied on every screen:
   above the keyboard pads its scroll by the bar and the keyboard, and brings a field that takes
   focus to the top of the scroll, so the field being typed into is never behind either.
 - **Feedback.** A saved change and a failure use the same notice card (icon, soft background,
-  sentence). An alert is only for a decision the person has to make, such as **Undo** or
-  confirming a delete.
+  sentence). An alert is only for a decision the person has to make, such as confirming a
+  delete. A confirmation that must survive leaving the screen (a conversion, for one) uses the
+  toast instead: one message and up to two actions, shown above the bottom safe area for five
+  seconds and announced to screen readers. The toast is one shared component (a provider in
+  the root layout and a `useToast()` hook showing `{ message, actions }`, plus the amount
+  that ends the message when it has one, which it sets in the money face), not a per-screen
+  shape. It shows over the app's screens, so a screen shows it after its modal closes.
+  Saving an expense uses it too: after **Save** the editor closes and a toast says
+  "Added Taxi home · $40.00" (or "Saved …" for an edit) with **Undo** and **View** for
+  five seconds. Undo of an add deletes the expense (to the bin, as Delete does); Undo of an
+  edit saves the previous version back, unless the expense changed again after the save, in
+  which case Undo says so and changes nothing. Undo does not restore a receipt change. The
+  row the expense lands on stays tinted for about the toast's lifetime, with a "New" pill
+  for an add and tint only for an edit.
 - **Touch targets.** Every chip, pill, row action and icon button is at least 44dp tall.
 - **Headers.** Every screen header row is at least 44dp tall, whatever it holds, so the title and
   the content under it start at the same height on every tab. A pushed screen puts the back
   chevron before the title, and its subtitle lines up under the title text. Header actions are
   ink icons at 24pt in a 44dp target; a "⋯" menu uses the same icon action.
 - **Modal forms.** New group, Join a group, Add expense and Edit expense share one header: the
-  display title on the left gutter and **Cancel** as a 44dp text action on the right. Settle up is
+  display title on the left gutter and **Cancel** as a 44dp text action on the right, in every
+  editor state including loading and load failure, so there is always a way out. Settle up is
   a pushed screen with a back chevron; its form pins **Record payment** in a footer bar.
 - **Money.** Every amount is Geist Mono, at any size, also inside a sentence ("You paid
   $2,400.00"); only the big balance figures use Bricolage Grotesque. Amount input fields use the
@@ -144,24 +159,33 @@ in front of the person, and the dots announce "1 of 3". Settings keeps a **Show 
 that plays those pages again and returns to Settings; a finished person is never sent back through
 the rest of the flow.
 
-Both clients then ask the same two questions, web at `/welcome` and mobile as a pushed stack, and
-the app adds a notification offer between them:
+Both clients then ask the same two questions, web at `/welcome` and mobile as a pushed stack:
 
-- **About you** — name and default currency, filled in already, with "You can change both later in
-  Settings." The currency starts on the phone's locale in the app and on the stored one on web.
-  **Continue** saves through `PATCH /v1/me`; **Skip** finishes the flow without saving. A name
-  that fails the server's rule is answered in place, with what was typed kept.
-- **Notifications** (mobile only) — shown after **Continue** on **About you** only when the phone
-  has never been asked for notification permission; otherwise the flow goes straight on. Title
-  "Get notified", body "Know when someone adds an expense with you, pays you, or comments. You can
-  change this in Settings at any time." A primary **Turn on notifications** shows the system
-  permission alert and then goes on to the next step, whatever the answer; **Not now** goes on
-  without asking, and the app asks again later after the first action with other people. The
-  invite path skips this step: the join screen asks after joining.
+- **About you** — one card with the name and default currency, filled in already, the body "The
+  name on your expenses, and the currency new groups start in.", a primary **Continue** and "You
+  can change these in Settings." under it. The currency starts on the phone's locale in the app
+  and on the stored one on web. **Continue** saves through `PATCH /v1/me`; **Skip** finishes the
+  flow without saving. A name that fails the server's rule is answered in place, with what was
+  typed kept. On mobile the card also carries a **Notify me when someone adds an expense** switch
+  (shown only when the phone has never been asked for notification permission, on by default;
+  web has no push, so it has no switch): **Continue** asks for the system permission only when
+  the switch is on, on every save including a standalone About you from the Home card, and with it off the
+  app asks again later after the first action with other people. The invite path hides the switch
+  and keeps its rule: the join screen asks after joining.
 - **Start with something** — three choices: **Create a group** (a household, a trip, or a couple),
   **Add a friend** (someone you split costs with), and **Look around** — then **Skip**. Each choice
   finishes the flow with `POST /v1/me/onboarding/complete` and opens that screen. **Look around**
-  returns to the page the person asked for on web, and to the app on mobile.
+  returns to the page the person asked for on web, and to Home on mobile. On mobile, finishing
+  removes setup from the back stack. **Add a friend** opens the form directly on both clients.
+
+**Skip** on the introduction pager or on **About you** finishes the flow and leaves a
+**Finish setting up** card at the top of Home on both clients: "Add your name and default
+currency." with a button that opens **About you** on its own (finishing it returns to Home and
+removes the card) and a close button that removes the card for good. Each client records "setup
+skipped" on the device for that person next to the finished record (the app's session store, web
+`localStorage` keyed by user id); no API change. The card never shows for a person who finished
+**About you**, and **Skip** on **Start with something** never leaves one, because **About you**
+is already done by then.
 
 Finishing is idempotent, and a failure never traps anyone. Both clients record on the device that
 this person finished, open the screen they chose at once, and send the completion without waiting.
@@ -205,16 +229,24 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 
 - One headline sentence with the net position in my default currency: "Overall, you owe
   **$951.27**" (or "you are owed", or "You're all settled up"). Under it, one muted line:
-  "You owe $1,166.52 · you're owed $215.25", with "≈" and a tooltip only when currencies were
-  converted.
-- One list of people with a non-zero balance, largest first. Each row: avatar, name, one
-  sentence per currency ("you owe $780.31", "owes you €127.73") and a small "via Maple Street"
-  in muted text. The row opens the friend page; a **Settle up** button appears on the row (on
+  "You owe $1,166.52 · you're owed $215.25". Below that line, when part of the total was
+  converted, a tinted strip names that part in its original currency — "Includes €40.00
+  converted at today's rate" (several currencies joined by " and ") — with an info icon; the
+  whole strip is a 44dp tap target showing the rate date and each converted amount, and its
+  accessible name is the visible sentence. There is no "≈" glyph.
+- One list of people with a non-zero balance, largest first, one row per person record — two
+  people who share a name (a signed-up Noor and a name-only placeholder Noor) stay two rows, the
+  placeholder's dashed avatar and its accessible name ("Noor Haddad, not signed up yet") saying
+  which is which. Each row: avatar, name, one sentence per currency
+  ("you owe $780.31", "owes you €127.73") and, under the amount, one muted line listing every
+  source with its amount, largest first ("Sunset apartment $639.85 · Direct $60.00"; each group
+  from the balance breakdown by group id, archived groups included, and Direct for non-group
+  expenses). The row opens the friend page; a **Settle up** button appears on the row (on
   hover on desktop, always on mobile).
 - Below the list, a muted link "Show 1 settled friend". No separate settle-up strip, no
   owe/owed columns.
-- Empty state: one sentence and two buttons (New group, Add expense) plus a text link to import
-  a Splitwise CSV.
+- Empty state: one sentence, a **New group** button (on web **Add expense** sits beside it; on
+  mobile the floating pill is that button) plus a text link to import a Splitwise CSV.
 
 ### Group `/app/groups/:id`
 
@@ -227,12 +259,14 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 - The page body is the expense list. A single search field sits above it, aligned right and
   compact; no category filter here.
 - **Balances & totals** (`/app/groups/:id/balances`): everyone's balance, the debts list with a
-  one-line note about simplified debts, and the spending charts. **Settings**
+  one-line note about simplified debts, and the spending charts (my share is never an invented
+  amount; when some currencies had no rate, one muted line under my share names them: "Leaves
+  out amounts in XYZ: no exchange rate."). **Settings**
   (`/app/groups/:id/settings`): as before. No tab bar on the group page.
 - Expense rows (shared with every list): category icon; description; muted second line "You
   paid $36.75" (plus "· Maple Street" outside a group page); on the right my effect as one
-  colored amount with a small muted word above it ("you lent" / "you borrowed"); not involved →
-  muted "not involved" with no amount. The date is a muted "Nov 24" in the second line, not a
+  colored amount with a small muted word above it ("You lent" / "You borrowed"); not involved →
+  muted "Not involved" with no amount. The date is a muted "Nov 24" in the second line, not a
   boxed date stub. Payments: one line "You paid Alex Chen $120.00", muted icon. An itemized
   group expense with unclaimed lines adds a small accent pill "3 to claim" after the
   description. Expenses that still need your confirmation float to the top of the expense list.
@@ -248,9 +282,33 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 
 ### Activity `/app/activity`
 
-Feed grouped by day. Each item is one sentence ("Sam added **Groceries** in **Home**") with my
-effect at the end when it applies, a muted time, and a small "via agent" tag when relevant.
-Unread items have a dot before the sentence. No card around the feed.
+Feed grouped by day. Each item is one sentence ("Sam added **Groceries**") with a
+muted "<group> · <time>" line under it (the group drops out for a direct entry) and a small
+"via agent" tag when relevant. No card around the feed. (The expense history keeps the group
+in its sentences, as do the member-joined and group rows, whose sentence is about the group.)
+
+Two pills, **All** and **From others**, filter the feed (the server's `from_others` parameter);
+the choice resets to **All** only when the Activity screen mounts again (on mobile, when the
+Activity tab is selected again). Hiding the web tab marks the rows read, but the filter stays
+when the tab is shown again. **Mark all read** sits at the right of the pills.
+
+Opening the feed does not mark anything read. The unread rows sit under a
+"New since your last visit" divider, dot at the left of each row; rows that arrive during the
+visit join that block. Opening a row is not leaving: it marks that row read at once and the
+rest stay new. Leaving the feed marks the loaded unread rows read (mobile: the tab stops
+being selected, the app goes to the background, or unmount; web: route leave, `pagehide`, or
+the tab hidden), so a return visit shows no divider for them.
+
+Every money row carries its amount at the right, in the money font, with a small word under it:
+an expense I lent or borrowed (signed, `+` lent / `-` borrowed, in the owed/owe colour), a
+payment I paid or received (signed the way the cash moves), a deleted expense's total
+("removed", neutral, no sign), an item claim's line amount ("claimed" / "unclaimed"), and
+the word "total" (neutral, no sign) for a money row whose effect on me is zero. Expense and
+payment amounts and currencies are the subject's live values while I can still access the
+expense; a deleted expense, an item claim, and any row I can no longer access show the
+recorded payload amount. Comments, conversions, group and member
+changes carry no amount. A row opens the thing as it is now; the detail's history shows what
+changed.
 
 ### Search `/app/expenses`
 
@@ -265,8 +323,18 @@ Right-side sheet (full screen on mobile): category icon, description, total, dat
 person's share with method shown ("split by percent"), itemized lines with assignees (above the
 shares while they are a claim checklist), notes, receipt preview (image inline, PDF
 link), recurrence ("repeats monthly, next on Dec 20 · Stop"), comments thread with composer,
-history timeline (from `/history`), actions Edit, Delete (with undo toast that calls restore),
-Duplicate.
+history timeline (from `/history`). Edit, Delete (with its confirm on mobile, and an undo toast
+that calls restore) and Duplicate live in a "⋯" More actions menu in the header, never as
+buttons on the page. While a delete runs the menu is locked, and the detail closes only if it
+is still the one in front. A deleted expense shows its restore action in place.
+
+**Payment detail** (web and mobile). The title names the direction: "Avery paid you" when I
+received, "You paid Avery" when I paid, "Avery paid Sam" between two other people. Beside the
+big amount, in the money font and the owed/lent colour, "You received $120.00" or "You paid
+$120.00"; no effect line when I am neither party, and never "borrowed" or "lent" for a payment.
+A card lists the sender under **From** and the recipient under **To**, with an arrow between
+them, in place of Paid by and Split. Other group members see the same two people and a neutral
+amount. A payment's note card is titled "Note".
 
 **Claim lines** (itemized group expense). The lines section reads as a checklist, each row: the
 line name, its amount in mono, and the people on it as small avatars, or a muted "Unclaimed".
@@ -279,6 +347,13 @@ position in your expense lists. You can confirm with zero items.
   for me at once, optimistically, and rolls back with a toast on failure.
 - "Claim for…" in a row's `⋯` menu (web) or on long-press (mobile, opens a people sheet) claims
   or unclaims for another member, such as a placeholder.
+- Two stacked full-width buttons under the lines (mobile): **Claim for someone else** (primary,
+  on top) opens the line list, then the people sheet for the line picked. **Claim my items**
+  (outline, under it) opens a picker with one checkbox per line, pre-ticked where I already
+  claim it; **Save** writes only the lines I toggled whose intended state differs from the
+  confirmed state, in order, stopping at the first failure. The sheet cannot be dismissed while
+  it saves, and it keeps my ticks if a line fails so a retry writes only what is left. Long-press
+  stays as a shortcut. The tax line sits with the items above them.
 - **Everyone** under **Claim for…** adds every current group member to that line. Each
   person can uncheck the line afterwards to opt out.
 - Under the lines, while any line is unclaimed: "4 of 11 lines unclaimed · they count toward
@@ -295,19 +370,34 @@ common case and nothing else until asked.
 
 1. **With**: chip input. Choosing a group shows one chip for the group ("Maple Street · 2
    people"), not a chip per member; individual people appear as chips only for direct
-   expenses. Prefilled from context; the dialog title is just "Add expense" (no subtitle).
+   expenses. Removing the group chip from an itemized expense that has items or tax first asks
+   "Remove the group?" — "Tasting menu has 6 items and tax. Without a group the items are
+   removed and it is split equally." (tax alone: "Tasting menu has tax. Without a group the
+   tax is removed and it is split equally.") — with **Keep group** (primary) and **Remove items**
+   (destructive), which clears the lines and the tax for good. Keep group changes nothing; with
+   no items and no tax, removing needs no dialog.
+   Saving a duplicate opens the new copy's detail only while the editor that started the save is
+   still open; if it was cancelled during the save, the toast with Undo and View confirms it
+   instead. Duplicate keeps the source open behind the editor, so Back from the copy returns to
+   the source (browser Back on web, in-app Back on mobile). Prefilled from context;
+   the dialog title is just "Add expense" (no subtitle).
+   Adding someone creates the friend first: while that request runs the two save actions are
+   unavailable, Save shows no progress of its own, Cancel stays available, and the person joins
+   the list in hand, so the expense that follows includes them. A membership refusal lands on
+   the With input itself, never on a chip's remove button.
 2. **Description** with the guessed category icon at its left (clickable to change). No
    "guessing …" helper line.
 3. **Amount** with a compact currency select. Arithmetic still works; the evaluated result appears
    inside the field's right edge only when the text is an expression. Under it is the **rate hint**:
-   "≈ CA$108.40 at today's rate", muted, the amount in mono. Its target currency is the group's
+   "Use $108.40 in USD", muted, the amount in mono. The hint names the currency switch, so
+   tapping it never changes the currency silently. Its target currency is the group's
    default currency for a group expense and my default currency otherwise; for a group whose
-   currency the editor does not have (an archived group), no hint shows. It shows only when the
+   currency the editor does not have, no hint shows. It shows only when the
    expense currency differs from the target, the amount evaluates to more than zero, the expense is
    not itemized, and today's rate is known; while the rates load or when they fail, nothing shows
    and nothing blocks saving. The rate is the target's quote in `GET /v1/fx/rates?base=<expense
    currency>`; the amount is converted with exact decimal arithmetic and rounded half away from zero
-   to the target's minor unit. Tapping the hint (a button, label "Use CA$108.40 at today's rate")
+   to the target's minor unit. Tapping the hint (a button, label "Use $108.40 in USD")
    switches the currency to the target and sets the amount to that figure, exactly as if the person
    had picked the currency and typed it; the hint then hides. The person can still correct it to
    their bank's amount. Saved expenses keep showing their `converted` figure in my default currency,
@@ -323,13 +413,100 @@ common case and nothing else until asked.
    panel automatically and retains each existing line's `id` and claims.
 7. Footer: **Save** (primary) and a text button "Save & add another" — "Save & new" on mobile, so
    it stays on one line at the largest text size. No shortcut hint text in
-   the footer (the shortcut still works; it's listed in the `?` dialog).
+   the footer (the shortcut still works; it's listed in the `?` dialog). **Save** closes the
+   editor, returns to where the person came from, and shows the toast above. While a save is in
+   flight the draft is frozen — the fields and the panels take no input, Save shows its progress,
+   and Cancel (the X on web) stays available — so the request carries the draft that was
+   submitted. Closing during a save does not cancel it: the expense still lands and its toast
+   still confirms it, or its failure shows; a Save & new whose editor is gone confirms with that
+   toast in place of the banner. **Save & new**
+   keeps the group, the people, the split method and the chosen date, always resets the payer
+   to "Paid by you" (the signed-in person as the only payer, even after a multi-payer expense),
+   and shows a green success banner at the top of the fresh form ("Saved Taxi home · $40.00")
+   with **Undo**, which deletes the just-added expense. Changing the split method starts the
+   new method's numbers fresh; no Shares or Adjust numbers carry over from the previous method.
+8. **Errors.** A server error clears as soon as the draft changes. Each error shows at its
+   field — a red border on the field and the message under it with an error icon — and a
+   general error with no field shows at the top of the form, not the bottom. The control the
+   error is about is marked invalid for assistive tech and points at its own message there, and
+   the failure is announced once while the field it belongs to takes focus. Submitting with an
+   error opens that error's panel or section, scrolls to it and focuses its field — the With
+   search input rather than a chip's remove button, the date input rather than Today; the
+   category and the repeat choice mark and hold their own errors, never the description or the
+   date. A repeating expense refuses a line nobody claimed at its repeat choice under More; a
+   direct expense refuses the same line at the split. A total mismatch names its cause and size:
+   "Amounts add up to $65.00, $5.00 over" or "$5.00 short".
 
-### Settle up (dialog)
+### Settle up (dialog on web, modal on mobile)
 
-Shows my suggestions in context (group/friend/all). Pick one → amount prefilled (editable,
-partial payments allowed), currency, date, note; "Record payment" creates it. Also a manual mode
-(any payer → any receiver).
+Shows my suggestions in context (group/friend/all), with an **Other payment** action for a manual payment. The rows and that action wait for my identity, and the rows stay behind their skeleton until it arrives so none can read backwards; in a group the action also waits for the group's currency. A failed read of my identity, my friends, my groups or the balances shows one error with **Try again**, which refetches those reads and never the payment. An edit whose identity read fails says "ChipIn couldn't load your account." beside **Try again**. An edit names the read its parties come from — "ChipIn couldn't load your friends." for a direct payment, "ChipIn couldn't load this group's members." for a grouped one, with **Try again** beside the sentence — keeps the recorded parties in the pickers with the amount and note usable, and offers no choice outside them until that read returns; the friends list never stands in for a group's members, pending or failed. A group's balances row opens it with **Settle up**, named "Settle up with {name}" for assistive tech. The manual form starts without the previous suggestion's group. Pick a suggestion and the amount is prefilled (editable, partial payments allowed), with currency, date and note; clicking the row that is already picked changes nothing.
+
+The form's first control is a two-segment switch, "I paid {name}" / "{name} paid me", with "I paid them" / "They paid me" before a person is picked. One tap flips who paid; the direction starts on the side that settles the current balance, and "I paid" when no balance settles. One picker chooses the other person whenever the personal form still needs one: a manual payment, or a payment of mine whose counterparty is being corrected. Picking a person in a new payment moves the switch to the side that settles that person's balance until I flip it myself; correcting the counterparty of a recorded payment only replaces the other person and keeps the direction it was recorded in, so an incoming payment stays incoming. A manual payment in a group also offers "Someone else paid", which replaces the switch with From and To so someone else's payment between two members can be recorded; its active label is the action back, "Back to my payment", which gives the personal counterparty and direction back, or asks for one if none was there. Direct payments stay between me and the other person. Editing a payment I am not part of keeps the same two pickers.
+
+The switch, the pickers, the party identity, the starting direction, the balance line, the warnings and the discard snapshot come from packages/core — the draft constructors, the person and direction rules, the personal/third-party transition and `paymentForm` — so both clients cannot drift; each client commits a complete draft with its baseline in one step.
+
+A debt here is one counterparty, one group (direct is no group) and one currency, as the settle-up endpoint returns it. The form's group and its currency are the debt's identity: a row in another group or currency is never used, even at the same amount, so nothing is borrowed and the default stays "I paid" when the form's group and currency have no debt. The balance line, its **Use** action, the overpay warning and the starting direction all read that one debt.
+
+When that debt is known, one line with the other person's avatar names it ("Avery owes you $173.34" in the owed colour, "You owe Avery $173.34" in the owe colour), with a text action "Use $173.34" at the right that fills the amount.
+
+One validation in packages/core returns the reason both clients show under the disabled button, with the button's accessible description on web and its accessibility hint on iOS: "Enter an amount to continue", "Pick who you paid", "Pick who paid you", and the amount errors in the same short style. When the amount is valid the button names it ("Record $200.00 payment"; "Record payment" while empty and disabled, "Save payment" when editing).
+
+The amount field carries the currency's symbol in the money face beside what I typed ("$ 200.00"), inside the field, and the plain "0.00" placeholder while it is empty; the signed value and the amount's accessible name stay the same.
+
+Warnings never block, both from packages/core: paying more than the settling amount shows an amber box with a warning icon ("That is $26.66 more than Avery owes", or "more than you owe Avery"); a future date shows "This date is in the future." under the date.
+
+The other direction stays recordable. **Use** only fills the side that settles the balance, and a positive amount entered the other way shows its own amber warning that the payment grows the balance: "This payment increases what Avery owes you.", or "This payment increases what you owe Avery.". In a simplified group the warning names my side of that group rather than a pair edge the server will spread ("This payment increases what you owe in Sunday suppers."). Until a group's details load, the direction warning stays with the group instead of guessing which of those two applies ("This payment increases the balance in this group.").
+
+After recording, the form closes at once and a toast in the app's inverse colours (dark on the light theme) with a mint check says the balance the payment leaves behind, computed in core. The scope is the payment's own: directly with one person, or inside one group. A direct or unsimplified payment names the pair ("Recorded · You owe Avery $26.66 now", "Recorded · Avery owes you $100.00 now", "Recorded · You owe Alex Chen $580.31 in Maple Street now"), where a lookup that loaded and found no row for that person and currency means the payment itself is the new balance, so a first $100 payment to Sam reads "Sam Rivera owes you $100.00 now". A simplified group names my net there, because the server spreads the money across the whole group: "Recorded · You owe $20.00 in Trip now". The scope is the payment's, never a cross-group total. When the payment settles to zero it reads "You and Avery are settled up", or "You are settled up in Trip"; when the payment is not mine, or the balances or the group did not load, it is just "Recorded". The money in it is set in the money face and the announcement says the whole sentence. Web uses its own toast, mobile the shared one.
+
+Editing has no balance line, **Use** or overpay warning: the suggestions already count the payment being edited, so they are not the balance before it. The future date warning still shows.
+
+Cancelling, Back, the iOS swipe (mobile) and dialog close (web) ask before discarding a changed form: "Discard this payment?" with **Discard** (destructive) and **Keep editing**. Mobile asks through the router's removal prevention, so the native sheet swipe is covered, and Discard continues the navigation that was blocked. An unchanged form closes at once. The screen is "Settle up" everywhere.
+
+### Convert balances (web and mobile)
+
+Every entry point says **Convert balances** (group balances; the friend menu on web and the
+friend sheet on mobile). The dialog and screen title name the target: "Convert balances to USD".
+Until the mobile screen knows the target it reads "Convert balances" and its button stays disabled.
+
+The preview is the confirmation step: there is no second dialog. Its heading says what will
+hold the target currency ("After converting, this group holds USD"; for a friend, "After
+converting, your balance with Zoe is in USD"). Under it, a tinted info callout carries one line:
+"No money moves. Past expenses keep their currency. You can undo this." Totals keep showing each
+currency with no label of their own; this line is the explanation.
+
+Each leg is a card, built by one shared function in `packages/core` that returns its parts:
+
+- A title in words from the signed-in person's view: "You owe Zoe Park", "Zoe owes you",
+  "Alex Chen is owed", "You are owed". A direct leg names both people; a group leg is that
+  person's net position, so no one else is named.
+- Two columns, **Now** and **After converting**, with an arrow between them. Now lists every
+  balance before the conversion — each converted currency, then any existing target-currency
+  balance last — so the Now parts add up to After converting, which is the resulting balance.
+  Each Now amount carries its own word ("owe" or "owed"), so one person can owe in one
+  currency and be owed in another.
+  Amounts are in the money font with no signs. On my leg they are coloured by direction
+  (owe / owed); on other people's legs they are ink, and the words carry the direction. The
+  rate lines name only the converted currencies.
+- Under a divider, one line: "You will owe Zoe Park in US dollars instead of euros." Several
+  source currencies are listed ("instead of euros and British pounds"). When the Now parts mix owe
+  and owed, the line is neutral instead: "Your balances in Canadian dollars become one
+  balance in US dollars." A leg that lands on zero keeps the phrase form: "Zoe will be
+  settled up in US dollars instead of euros." On the conversion detail (history) the columns
+  read Before and After instead of Now and After converting.
+
+Under the cards, one mono line per source currency gives its rate: "1 EUR = 1.25 USD · Dec 12".
+The line says "=" when it writes the rate exactly and "≈" when it rounds. A rate keeps six
+significant digits, or all of its integer places when it has more, and drops trailing zeros.
+The primary button is "Convert to USD", with a line under it saying the conversion is listed in
+the group's activity (for a friend, in your activity with them) and can be undone there.
+
+A failed preview shows the error. **Retry** appears only when a retry can help — a network
+failure or a 5xx answer (one shared `isRetryableError` rule in `packages/core`) — and refetches
+the preview; a 4xx such as a missing exchange rate shows the error alone. After converting, the
+screen closes and a toast says "Balances are in USD." with **Undo** (which then shows "Conversion
+undone." or the error) and **View** (which opens the same conversion detail as Activity).
+**Undo conversion** also stays on the conversion detail page.
 
 ### Settings `/app/settings`
 
@@ -351,7 +528,9 @@ account, so nothing changed." and one that is spent answers "That took too long,
 Try again." A rejected Apple credential in the app's own sheet answers "Apple did not accept that
 sign-in. Try again." and leaves the session alone. The App Review person has no section at all.
 
-On mobile, the Profile group holds a **Sign-in methods** row ("Google and Apple") that opens a
+On mobile, the Profile group holds a **Sign-in methods** row ("Google and Apple"; absent for the
+App Review person, whose pushed screen, if reached, says only "Sign-in methods are not available
+for this account.") that opens a
 pushed screen with the same list, a destructive-style confirmation alert before a disconnect, and
 Apple's own sheet on iOS. Settings ends with an **About** group above Sign out: Privacy policy,
 Terms of use, Support (the support row shows the address, all three open the official site's page
@@ -380,8 +559,10 @@ and an error notice shows above the switches. When the system permission is off,
 the system settings; the switches stay usable. When permission was never asked, the button reads
 **Turn on notifications** and asks.
 
-Tapping a push opens its `data.path`, also when the tap starts the app. The app icon badge is the
-unread activity count: the app sets it whenever it reads that count, so reading the feed clears
+Tapping a push opens its `data.path`, also when the tap starts the app. A tap made while
+signed out is kept through sign-in, like a pending invite, and opens once the person is
+signed in and past any first run. The app icon badge is the
+unread activity count: the app sets it whenever it reads that count, so leaving the feed clears
 it. A push that arrives while the app is open shows as a banner and refreshes the activity
 queries.
 
@@ -389,12 +570,26 @@ queries.
 
 Public pages: no sign-in, rendered on the server, and the BFF does not proxy them to the API. One
 readable column (max 46rem), body text at 0.95rem with roomy leading, Bricolage Grotesque headings,
-"Last updated: November 29, 2026" under the title, and short sections separated by whitespace —
+"Last updated: December 12, 2026" under the title, and short sections separated by whitespace —
 no cards, no boxes, no explanatory hero. The ChipIn wordmark at the top links back to `/`; the
 footer carries the support address and the same three links. Light and dark follow the system
 theme. `/support` is the store's support URL: the email, GitHub issues and a short FAQ (what
 ChipIn is, how to delete the account, how to get data out, how to self-host, whether it moves
-money).
+money). The privacy page's Analytics and crash reports section names the official United States
+PostHog destination for getchipin.app and the independent destination a self-hosted operator can
+choose, with one provider for events and errors, either a PostHog-compatible destination or
+an OTLP collector, or no provider when the operator turns them off, structured logs on a
+separate switch, and a fresh install sending nothing until its operator configures one with no
+fallback to the
+official project. It lists the expanded fixed-name product events, structured logs and cleaned
+error reports with their platform data and the limits on what they carry, and describes masked
+session replay as off by default behind the Settings switch **Share masked session replays**,
+shown on the web and in a verified mobile build only when the connected server advertises a
+non-zero replay rate through PostHog, and standard mobile builds keep replay and its switch off, with
+consent scoped to that server, that account and that device and fresh consent for the new
+destination after a destination change, server-set sampling, stopping
+on sign-out, a server change or a sensitive screen, and no recording of sign-in, invite and
+claim, receipt or editor screens.
 
 ### Delete account (Settings, web and mobile)
 
@@ -540,7 +735,11 @@ person has not chosen yet, and it contacts nothing until they tap **Continue** o
   field. The official server is never probed at launch: if it is down, the person gets the
   unavailable sentence below with a **Retry**, not an empty field that suggests they must
   self-host.
-- **Development builds** have no default and open on the empty address field.
+- **Development builds** have no default and open on the empty address field. On the own-server
+  form, Android **Back** returns to the server choice and keeps the typed address instead of
+  closing the app. **Change server** on the sign-in screen asks first when a pending invite
+  exists — "Change server?" / "The group invite you opened will be dropped." with **Cancel**
+  and **Change server** — and runs at once otherwise.
 - The field takes what people paste: `chipin.example.com` becomes `https://chipin.example.com`,
   and a URL to a page on the server keeps only the origin. The origin is the remembered server,
   it is what Settings shows, and **Change server** in Settings comes back through this screen and

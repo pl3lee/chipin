@@ -109,6 +109,7 @@ func (s *GroupServiceImpl) CreateGroup(ctx context.Context, input CreateGroupInp
 	}
 
 	s.analytics.GroupCreated(ctx, input.User.ID.String(), domainanalytics.GroupCreatedProperties{Kind: string(created.Kind)})
+	domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventInviteCreated, "")
 
 	return CreateGroupOutput{Group: created}, nil
 }
@@ -350,6 +351,8 @@ func (s *GroupServiceImpl) RotateInvite(ctx context.Context, input RotateInviteI
 		return RotateInviteOutput{}, fmt.Errorf("rotate invite: %w", rotateErr)
 	}
 
+	domainanalytics.Record(ctx, s.analytics, input.UserID.String(), domainanalytics.EventInviteCreated, "")
+
 	return RotateInviteOutput{Group: updated}, nil
 }
 
@@ -392,10 +395,13 @@ func (s *GroupServiceImpl) AcceptInvite(ctx context.Context, input AcceptInviteI
 			return AcceptInviteOutput{}, fmt.Errorf("accept invite: %w", claimErr)
 		}
 
+		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventInviteAccepted, "")
+		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventGroupJoined, "")
+
 		return AcceptInviteOutput{Group: claimed}, nil
 	}
 
-	joined, joinErr := s.groupRepository.Join(ctx, domaingroup.Join{
+	joined, didJoin, joinErr := s.groupRepository.Join(ctx, domaingroup.Join{
 		GroupID:     group.ID,
 		Person:      input.User,
 		ActorUserID: input.User.ID,
@@ -404,6 +410,11 @@ func (s *GroupServiceImpl) AcceptInvite(ctx context.Context, input AcceptInviteI
 	})
 	if joinErr != nil {
 		return AcceptInviteOutput{}, fmt.Errorf("accept invite: %w", joinErr)
+	}
+
+	if didJoin {
+		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventInviteAccepted, "")
+		domainanalytics.Record(ctx, s.analytics, input.User.ID.String(), domainanalytics.EventGroupJoined, "")
 	}
 
 	return AcceptInviteOutput{Group: joined}, nil

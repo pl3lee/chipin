@@ -16,8 +16,8 @@ export const useTarget = (): ((target: OnboardingTarget) => void) => {
         }
         router.replace("/(tabs)" as Href)
         return
-      case "navigate":
-        router.navigate(target.path as Href)
+      case "dismissTo":
+        router.dismissTo(target.path as Href)
         return
       case "push":
         router.push(target.path as Href)

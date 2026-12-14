@@ -111,13 +111,14 @@ func TestInsightsRoutes_GetInsights(t *testing.T) {
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/insights", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Empty(t, cmp.Diff(insightsapi.InsightsResponseBody{
-		Currency:     "EUR",
-		Approximate:  true,
-		MyShareMinor: 4210,
-		PaidMinor:    8420,
-		ByCategory:   []insightsapi.CategoryAmountBody{{Category: "dining", AmountMinor: 4210}},
-		ByMonth:      []insightsapi.MonthAmountBody{{Month: "2026-11", MyShareMinor: 4210, PaidMinor: 8420}},
-		TopExpenses:  []expensetransport.Expense{expensetransport.NewExpense(topExpense())},
+		Currency:          "EUR",
+		Approximate:       true,
+		LeftOutCurrencies: []string{},
+		MyShareMinor:      4210,
+		PaidMinor:         8420,
+		ByCategory:        []insightsapi.CategoryAmountBody{{Category: "dining", AmountMinor: 4210}},
+		ByMonth:           []insightsapi.MonthAmountBody{{Month: "2026-11", MyShareMinor: 4210, PaidMinor: 8420}},
+		TopExpenses:       []expensetransport.Expense{expensetransport.NewExpense(topExpense())},
 	}, body))
 }
 
@@ -147,10 +148,11 @@ func TestInsightsRoutes_GetInsightsPassesFilters(t *testing.T) {
 		apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Empty(t, cmp.Diff(insightsapi.InsightsResponseBody{
-		Currency:    "EUR",
-		ByCategory:  []insightsapi.CategoryAmountBody{},
-		ByMonth:     []insightsapi.MonthAmountBody{},
-		TopExpenses: []expensetransport.Expense{},
+		Currency:          "EUR",
+		LeftOutCurrencies: []string{},
+		ByCategory:        []insightsapi.CategoryAmountBody{},
+		ByMonth:           []insightsapi.MonthAmountBody{},
+		TopExpenses:       []expensetransport.Expense{},
 	}, body))
 }
 

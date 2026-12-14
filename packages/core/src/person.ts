@@ -22,9 +22,32 @@ export const displayName = (
   return name === "" ? fallback : name
 }
 
+export const isSignInMethodsUnavailable = (error: unknown): boolean => {
+  if (typeof error !== "object" || error === null) {
+    return false
+  }
+  const { data, status } = error as { data?: unknown; status?: unknown }
+  return (
+    status === 403 &&
+    typeof data === "object" &&
+    data !== null &&
+    "key" in data &&
+    data.key === "not_available"
+  )
+}
+
 /** The server refuses a reminder for a deleted person. */
 export const canRemind = (person: { is_deleted: boolean }): boolean =>
   !person.is_deleted
+
+export const personAccessibleName = (person: {
+  is_placeholder: boolean
+  name: string
+}): string => {
+  const name = person.name.trim()
+  const label = name === "" ? "Someone" : name
+  return person.is_placeholder ? `${label}, not signed up yet` : label
+}
 
 export const midSentenceName = (
   person: NamedPerson | null | undefined,

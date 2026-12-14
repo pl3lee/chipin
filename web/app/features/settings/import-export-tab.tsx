@@ -45,7 +45,7 @@ const memberOptions = (
 
 export function ImportExportTab() {
   const queryClient = useQueryClient()
-  const groupsQuery = useGetV1Groups()
+  const groupsQuery = useGetV1Groups({ include_archived: true })
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
   const [searchParams] = useSearchParams()
   const [groupId, setGroupId] = useState(() => searchParams.get("group") ?? "")
@@ -65,8 +65,10 @@ export function ImportExportTab() {
   const selectedGroup = groups.find((group) => group.id === groupId) ?? null
   const members = selectedGroup?.members ?? []
   const options = memberOptions(members)
+  const groupLabel = (group: (typeof groups)[number]) =>
+    group.archived_at ? `${group.name} (Archived)` : group.name
   const groupItems = groups.map((group) => ({
-    label: group.name,
+    label: groupLabel(group),
     value: group.id,
   }))
   const issue = mappingIssue(drafts)
@@ -195,7 +197,7 @@ export function ImportExportTab() {
               <SelectContent>
                 {groups.map((group) => (
                   <SelectItem key={group.id} value={group.id}>
-                    {group.name}
+                    {groupLabel(group)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -399,7 +401,7 @@ export function ImportExportTab() {
             <SelectContent>
               {groups.map((group) => (
                 <SelectItem key={group.id} value={group.id}>
-                  {group.name}
+                  {groupLabel(group)}
                 </SelectItem>
               ))}
             </SelectContent>

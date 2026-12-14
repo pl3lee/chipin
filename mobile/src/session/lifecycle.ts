@@ -4,18 +4,20 @@ import {
   forgetPushDevice,
   removePushDevice,
 } from "@/notifications/push-devices"
+import { stopTelemetry } from "@/telemetry/client"
 
 import type { Discovery } from "./api"
 import { requestLogout } from "./api"
 import {
   adoptServer,
+  clearPendingPushPath,
   clearServer,
   clearToken,
   getSession,
   markAccountDeleted,
   markNeedsSignIn,
   markReady,
-  persistToken,
+  persistSessionToken,
 } from "./store"
 
 export type SessionEndReason =
@@ -43,7 +45,7 @@ export const beginSession = async (
     await adoptServer(onServer.origin, onServer.discovery, token)
     return
   }
-  await persistToken(token)
+  await persistSessionToken(token)
   markReady()
 }
 
@@ -58,9 +60,12 @@ const leaveCurrentServer = async (): Promise<void> => {
 }
 
 const tearDown = async (reason: SessionEndReason): Promise<void> => {
+  // stopTelemetry already ran synchronously in endSession, before this
+  // teardown's first awaited server work.
   switch (reason) {
     case "sign-out":
       await leaveCurrentServer()
+      await clearPendingPushPath()
       await clearToken()
       markNeedsSignIn()
       break
@@ -100,6 +105,7 @@ let running: Promise<void> | null = null
  * its own phase.
  */
 export const endSession = async (reason: SessionEndReason): Promise<void> => {
+  stopTelemetry()
   if (reason === "expired" && running !== null) {
     return
   }

@@ -1,5 +1,6 @@
-// AnalyticsTarget is where this server sends product analytics and error
-// reports, from GET /v1/server. The project token is a public client key.
+// AnalyticsTarget is the legacy PostHog destination from GET /v1/server,
+// kept only so mobile discovery can serve older clients. Updated clients
+// use the telemetry object from @chipin/core/telemetry exclusively.
 export type AnalyticsTarget = {
   posthogHost: string
   posthogToken: string

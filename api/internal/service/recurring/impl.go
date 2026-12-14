@@ -84,13 +84,19 @@ type StopScheduleInput struct {
 	ScheduleID uuid.UUID
 }
 
+// StopSchedule stops the schedule the actor can see and hands the repository
+// the template it belongs to, so the stop moves the template's version in the
+// same transaction.
 func (s *RecurringServiceImpl) StopSchedule(ctx context.Context, input StopScheduleInput) (domainexpense.Schedule, error) {
-	if _, err := s.schedules.GetScheduleForActor(ctx, input.ActorID, input.ScheduleID); err != nil {
+	visible, err := s.schedules.GetScheduleForActor(ctx, input.ActorID, input.ScheduleID)
+	if err != nil {
 		return domainexpense.Schedule{}, err
 	}
 	stopped, err := s.schedules.StopSchedule(ctx, domainexpense.ScheduleStop{
-		ID:        input.ScheduleID,
-		StoppedAt: time.Now().UTC(),
+		ID:                input.ScheduleID,
+		TemplateExpenseID: visible.Template.ID,
+		ActorUserID:       input.ActorID,
+		StoppedAt:         time.Now().UTC().Truncate(time.Microsecond),
 	})
 	if err != nil {
 		return domainexpense.Schedule{}, fmt.Errorf("stop recurring schedule: %w", err)

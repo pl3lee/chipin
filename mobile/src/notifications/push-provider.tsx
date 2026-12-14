@@ -1,18 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query"
 import * as Notifications from "expo-notifications"
-import type { Href } from "expo-router"
-import { useRouter } from "expo-router"
+import { usePathname } from "expo-router"
 import { useCallback, useEffect, useRef } from "react"
 import { AppState } from "react-native"
 
 import {
   getGetV1ActivityQueryKey,
   getGetV1ActivityUnreadCountQueryKey,
+  useGetV1Me,
 } from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
+import { pushHref, pushPathAcked, pushPathMatches } from "@/lib/push-path"
+import { clearPendingPushPath, keepPendingPushPath } from "@/session/store"
 import { useSession } from "@/session/use-session"
-
 import { registerPushDeviceIfPermitted } from "./push-devices"
-import { pushHref } from "./push-path"
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -31,20 +32,25 @@ const notificationPath = (data: unknown): string | null => {
   return typeof path === "string" ? path : null
 }
 
-const hrefFor = (data: unknown): Href | null => {
-  const href = pushHref(notificationPath(data))
-  return href === null ? null : (href as Href)
-}
+const hrefFor = (data: unknown): string | null =>
+  pushHref(notificationPath(data))
 
 export function PushNotifications() {
   const queryClient = useQueryClient()
-  const router = useRouter()
+  const pathname = usePathname()
   const session = useSession()
   const launchResponseRead = useRef(false)
   const handled = useRef(new Set<string>())
+  const meQuery = useGetV1Me({
+    query: { enabled: session.token !== null, retry: false },
+  })
+  const me = successData(meQuery.data?.data)
 
+  // The path is always stored first; the first-run gate opens it after
+  // sign-in, and it clears here once its destination is the current screen
+  // on a session the server answers for.
   const open = useCallback(
-    (response: Notifications.NotificationResponse) => {
+    async (response: Notifications.NotificationResponse): Promise<void> => {
       const identifier = response.notification.request.identifier
       if (handled.current.has(identifier)) {
         return
@@ -53,10 +59,10 @@ export function PushNotifications() {
       if (href === null) {
         return
       }
+      await keepPendingPushPath(href)
       handled.current.add(identifier)
-      router.push(href)
     },
-    [router]
+    []
   )
 
   useEffect(() => {
@@ -68,8 +74,11 @@ export function PushNotifications() {
         queryKey: getGetV1ActivityUnreadCountQueryKey(),
       })
     })
-    const responded =
-      Notifications.addNotificationResponseReceivedListener(open)
+    const responded = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        void open(response).catch(() => undefined)
+      }
+    )
 
     return () => {
       received.remove()
@@ -84,19 +93,40 @@ export function PushNotifications() {
     launchResponseRead.current = true
 
     void Notifications.getLastNotificationResponseAsync()
-      .then((response) => {
+      .then(async (response) => {
         if (response === null) {
           return
         }
-        if (session.token !== null) {
-          open(response)
-        }
-        void Notifications.clearLastNotificationResponseAsync().catch(
+        await open(response)
+        await Notifications.clearLastNotificationResponseAsync().catch(
           () => undefined
         )
       })
       .catch(() => undefined)
-  }, [open, session.phase, session.token])
+  }, [open, session.phase])
+
+  const ackRefetchFor = useRef<number | null>(null)
+  const refetchMe = meQuery.refetch
+  useEffect(() => {
+    const pending = session.pendingPushPath
+    if (pending === null) {
+      return
+    }
+    if (
+      me !== null &&
+      pushPathAcked(pathname, meQuery.dataUpdatedAt, pending)
+    ) {
+      void clearPendingPushPath()
+      return
+    }
+    if (
+      pushPathMatches(pathname, pending.path) &&
+      ackRefetchFor.current !== pending.storedAt
+    ) {
+      ackRefetchFor.current = pending.storedAt
+      void refetchMe()
+    }
+  }, [me, meQuery.dataUpdatedAt, pathname, refetchMe, session.pendingPushPath])
 
   useEffect(() => {
     if (session.token === null) {

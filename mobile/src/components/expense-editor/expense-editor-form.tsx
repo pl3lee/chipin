@@ -1,21 +1,29 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { guessCategory } from "@chipin/core/category-guess"
-import { todayISO } from "@chipin/core/date"
 import {
   buildExpenseInput,
   canPreview,
+  type EditorErrorAnchor,
+  type ExpenseEditorAction,
   type ExpenseEditorMode,
   type ExpenseEditorState,
   expenseEditorReducer,
   type FieldError,
+  groupRemovalWarning,
   itemTotalMinor,
   liveMembers,
   nextExpenseState,
   REPEAT_LABELS,
   REPEAT_OPTIONS,
+  type SavedExpenseNotice,
+  type SavedExpenseUndo,
+  savedExpenseText,
+  savedExpenseUndo,
+  UNDO_CONFLICT_MESSAGE,
   validateExpenseEditor,
 } from "@chipin/core/expense-editor"
-import type { PreviewShareBody } from "@chipin/core/generated/model"
+import { setExpenseHighlight } from "@chipin/core/expense-highlight"
+import type { Expense, PreviewShareBody } from "@chipin/core/generated/model"
 import { fromMinor } from "@chipin/core/money"
 import {
   displayName,
@@ -25,10 +33,21 @@ import {
 import { rateHintTarget } from "@chipin/core/rate-hint"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useMemo, useReducer, useState } from "react"
+import { useRouter } from "expo-router"
 import {
+  type ComponentRef,
+  type Dispatch,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react"
+import {
+  AccessibilityInfo,
   Alert,
   BackHandler,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -37,6 +56,7 @@ import {
   type ViewStyle,
 } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
+import { ApiError } from "@/api/api-error"
 import { Button } from "@/components/button"
 import { Chip } from "@/components/chip"
 import { ErrorNotice } from "@/components/error-notice"
@@ -46,8 +66,11 @@ import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { contentColumn } from "@/components/screen"
 import { SectionLabel } from "@/components/section-label"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
+  deleteV1ExpensesByExpenseId,
   postV1ExpensesPreview,
+  putV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdReceipt,
   usePostV1Expenses,
   usePostV1Friends,
@@ -98,6 +121,17 @@ export const editorFooterFrame = (colors: ThemeColors): ViewStyle => ({
   right: 0,
 })
 
+const ERROR_SCROLL_KEYS: Record<EditorErrorAnchor, string> = {
+  amount: "amount",
+  category: "category-error",
+  date: "date",
+  description: "description",
+  payer: "payer-error",
+  repeat: "repeat-error",
+  split: "split-error",
+  with: "with",
+}
+
 export const editorTitle = (mode: ExpenseEditorMode) =>
   mode === "edit"
     ? "Edit expense"
@@ -110,38 +144,72 @@ export function ExpenseEditorForm({
   initialState,
   me,
   onClose,
+  onSaved,
+  previousExpense,
   seedPeople = [],
 }: {
   categories: readonly EditorCategory[]
   initialState: ExpenseEditorState<EditorReceipt>
   me: EditorPerson
   onClose: () => void
+  onSaved?: (saved: Expense) => void
+  previousExpense: Expense | null
   seedPeople?: EditorPerson[]
 }) {
   const { colors, fonts } = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
-  const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef, scrollToKey } =
     useScrollToFocused(keyboardHeight)
   const queryClient = useQueryClient()
-  const [state, dispatch] = useReducer(expenseEditorReducer, initialState)
+  const [seed] = useState(() => ({ previousExpense, state: initialState }))
+  const [state, dispatchRaw] = useReducer(expenseEditorReducer, seed.state)
   const [withQuery, setWithQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
-  const [saveError, setSaveError] = useState<FieldError | null>(null)
+  const saveError = state.submitError
+  const [savedNotice, setSavedNotice] = useState<SavedExpenseNotice | null>(
+    null
+  )
+  const toast = useToast()
+  const router = useRouter()
+  const descriptionRef = useRef<ComponentRef<typeof TextInput> | null>(null)
+  const amountRef = useRef<ComponentRef<typeof TextInput> | null>(null)
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const addingPersonRef = useRef(false)
+  const stateRef = useRef(state)
+  stateRef.current = state
+  const mountedRef = useRef(true)
   const [footerHeight, setFooterHeight] = useState(0)
   const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
     null
   )
   const [previewError, setPreviewError] = useState<string | null>(null)
+  const [errorScroll, setErrorScroll] = useState<{ key: string } | null>(null)
   const [moreOpen, setMoreOpen] = useState(
     initialState.notes.trim() !== "" ||
       initialState.receiptUrl !== null ||
       initialState.receipt !== null ||
       initialState.repeat !== "none"
   )
-  const today = todayISO()
+
+  // The draft and every panel control are frozen while a save runs, so what was
+  // submitted is what lands; a refused save thaws them and keeps its field error.
+  const dispatch: Dispatch<ExpenseEditorAction<EditorReceipt>> = (action) => {
+    if (saving) {
+      return
+    }
+    dispatchRaw(action)
+  }
+
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const directoryQuery = useEditorDirectory(debouncedQuery)
   const directory = useMemo(() => {
@@ -215,6 +283,7 @@ export function ExpenseEditorForm({
 
   useEffect(() => {
     let cancelled = false
+    setPreviewError(null)
     if (!previewable) {
       setPreviewShares(null)
       setPreviewError(null)
@@ -284,8 +353,84 @@ export function ExpenseEditorForm({
   const errorFor = (field: FieldError["field"]) =>
     saveError?.field === field ? saveError.message : null
 
+  // The preview's refusal is guidance until submitting shows the same sentence
+  // at its own control; saying it twice on one screen is a duplicate.
+  const shownPreviewError =
+    previewError !== null && previewError === saveError?.message
+      ? null
+      : previewError
+
+  const revealedRef = useRef<FieldError | null>(null)
+
+  // The error's owner is opened first when it is collapsed, so the measured
+  // scroll runs against the render that holds the message. It is spent for this
+  // error, and a draft change clears the error, which cancels a reveal that has
+  // not run yet.
+  useEffect(() => {
+    if (saveError === null) {
+      revealedRef.current = null
+      setErrorScroll(null)
+      return
+    }
+    if (revealedRef.current === saveError) {
+      return
+    }
+    if (saveError.field === "general") {
+      revealedRef.current = saveError
+      scrollRef.current?.scrollTo({ animated: true, y: 0 })
+      AccessibilityInfo.announceForAccessibility(saveError.message)
+      return
+    }
+    const anchor: EditorErrorAnchor = saveError.field
+    if (anchor === "repeat" && !moreOpen) {
+      setMoreOpen(true)
+      return
+    }
+    const panel =
+      anchor === "payer" ? "paid" : anchor === "split" ? "split" : null
+    if (panel !== null && state.activePanel !== panel) {
+      dispatchRaw({ type: "setPanel", panel })
+      return
+    }
+    revealedRef.current = saveError
+    if (anchor === "description") {
+      descriptionRef.current?.focus()
+    }
+    if (anchor === "amount") {
+      amountRef.current?.focus()
+    }
+    AccessibilityInfo.announceForAccessibility(saveError.message)
+    setErrorScroll({ key: ERROR_SCROLL_KEYS[anchor] })
+  }, [saveError, state.activePanel, moreOpen, scrollRef])
+
+  useEffect(() => {
+    if (errorScroll === null) {
+      return
+    }
+    // The error region reports its offset only once the panel it sits in has
+    // laid out, so the scroll is tried on the next frame and again after that
+    // layout has settled.
+    const frame = requestAnimationFrame(() => scrollToKey(errorScroll.key))
+    const timer = setTimeout(() => scrollToKey(errorScroll.key), 120)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+    }
+  }, [errorScroll, scrollToKey])
+
+  const fieldErrorText = (message: string) => (
+    <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
+      <Ionicons color={colors.owe} name="alert-circle" size={14} />
+      <AppText tone="owe" variant="caption">
+        {message}
+      </AppText>
+    </View>
+  )
+
+  // Closing during a save closes the editor and nothing else: the request keeps
+  // running and its toast still confirms the expense.
   const close = () => {
-    if (state.dirty) {
+    if (!saving && state.dirty) {
       Alert.alert("Discard this expense?", "Your changes will be lost.", [
         { style: "cancel", text: "Keep editing" },
         { onPress: onClose, style: "destructive", text: "Discard" },
@@ -307,6 +452,7 @@ export function ExpenseEditorForm({
   })
 
   const addPerson = async (name: string) => {
+    addingPersonRef.current = true
     try {
       const response = await createFriend.mutateAsync({ data: { name } })
       const created = successData(response.data)
@@ -318,12 +464,14 @@ export function ExpenseEditorForm({
       setExtraPeople((current) => [...current, person])
       dispatch({
         type: "setPeople",
-        personIds: [...state.peopleIds, person.id],
+        personIds: [...stateRef.current.peopleIds, person.id],
       })
       setWithQuery("")
       void queryClient.invalidateQueries()
     } catch (error) {
       Alert.alert("Could not add that person", describeError(error))
+    } finally {
+      addingPersonRef.current = false
     }
   }
 
@@ -343,15 +491,47 @@ export function ExpenseEditorForm({
     dispatch({ type: "removeReceipt" })
   }
 
-  const save = async (mode: "close" | "another") => {
+  const runUndo = async (
+    expenseId: string,
+    plan: SavedExpenseUndo
+  ): Promise<boolean> => {
+    try {
+      if (plan.kind === "restore") {
+        await putV1ExpensesByExpenseId(expenseId, {
+          ...plan.input,
+          expected_updated_at: plan.expectedUpdatedAt,
+        })
+      } else {
+        await deleteV1ExpensesByExpenseId(expenseId)
+      }
+      void queryClient.invalidateQueries()
+      toast.show({ message: "Undone." })
+      return true
+    } catch (caught) {
+      toast.show({
+        message:
+          caught instanceof ApiError && caught.status === 409
+            ? UNDO_CONFLICT_MESSAGE
+            : describeError(caught),
+      })
+      return false
+    }
+  }
+
+  const save = async (mode: "close" | "another"): Promise<void> => {
+    if (savingRef.current || addingPersonRef.current) {
+      return
+    }
     const localError = validateExpenseEditor(state)
     if (localError) {
-      setSaveError(localError)
+      dispatchRaw({ type: "setSubmitError", error: localError })
       return
     }
 
-    setSaveError(null)
+    savingRef.current = true
     setSaving(true)
+    Keyboard.dismiss()
+    const editing = state.expenseId !== null
     try {
       const data = buildExpenseInput(state)
       const response = state.expenseId
@@ -389,30 +569,101 @@ export function ExpenseEditorForm({
         Alert.alert("Expense saved", receiptNote)
       }
 
-      if (mode === "another") {
-        dispatch({
+      const notice: SavedExpenseNotice = {
+        amountMinor: saved.total_minor,
+        currency: saved.currency,
+        description: saved.description,
+        expenseId: saved.id,
+        kind: editing ? "saved" : "added",
+      }
+      const undoPlan = savedExpenseUndo(
+        editing ? seed.previousExpense : null,
+        saved
+      )
+      if (mode === "another" && mountedRef.current) {
+        dispatchRaw({
           type: "load",
           state: nextExpenseState(state, {
-            date: today,
+            date: state.date,
             meId: me.id,
             members: activeGroup ? liveMembers(activeGroup.members) : undefined,
           }),
         })
-        setSaveError(null)
+        setSavedNotice(notice)
         setMoreOpen(false)
         setPreviewShares(null)
         setWithQuery("")
+        scrollRef.current?.scrollTo({ animated: false, y: 0 })
       } else {
-        onClose()
+        setExpenseHighlight({
+          expenseId: saved.id,
+          kind: editing ? "edit" : "new",
+        })
+        const duplicate = state.mode === "duplicate"
+        const stillHere = mountedRef.current
+        if (stillHere && onSaved) {
+          onSaved(saved)
+        } else if (stillHere) {
+          onClose()
+        }
+        const text = savedExpenseText(
+          notice.kind,
+          saved.description,
+          saved.total_minor,
+          saved.currency
+        )
+        toast.show({
+          actions: [
+            {
+              icon: "arrow-undo",
+              label: "Undo",
+              onPress: () => void runUndo(saved.id, undoPlan),
+            },
+            ...(duplicate && stillHere && onSaved
+              ? []
+              : [
+                  {
+                    label: "View",
+                    onPress: () => router.push(`/expense/${saved.id}`),
+                  },
+                ]),
+          ],
+          amount: text.amount,
+          message: text.lead,
+        })
       }
     } catch (error) {
-      setSaveError(errorField(error))
+      const field = errorField(error)
+      if (mountedRef.current) {
+        dispatchRaw({ type: "setSubmitError", error: field })
+      } else {
+        toast.show({ message: field.message })
+      }
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
 
+  const undoSavedNotice = async () => {
+    if (!savedNotice) {
+      return
+    }
+    const undone = await runUndo(savedNotice.expenseId, { kind: "delete" })
+    if (undone) {
+      setSavedNotice(null)
+    }
+  }
+
   const effectiveCategory = state.categoryId ?? guessCategory(state.description)
+  const savedNoticeText = savedNotice
+    ? savedExpenseText(
+        "saved",
+        savedNotice.description,
+        savedNotice.amountMinor,
+        savedNotice.currency
+      )
+    : null
 
   if (directoryQuery.isLoading) {
     return <ExpenseEditorSkeleton mode={state.mode} onCancel={onClose} />
@@ -438,7 +689,11 @@ export function ExpenseEditorForm({
         </View>
 
         <View style={{ flex: 1 }}>
+          {/* Frozen while a save runs: touches and assistive edits cannot reach
+              the draft, so what was submitted is what lands. The header's
+              Cancel and the Save row stay usable. */}
           <ScrollView
+            accessibilityElementsHidden={saving}
             contentContainerStyle={[
               EDITOR_CONTENT_FRAME,
               {
@@ -448,52 +703,122 @@ export function ExpenseEditorForm({
                 paddingBottom: 32 + footerHeight + keyboardHeight,
               },
             ]}
+            importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
             keyboardShouldPersistTaps="handled"
+            pointerEvents={saving ? "none" : "auto"}
             ref={scrollRef}
+            scrollEnabled={!saving}
             style={{ flex: 1 }}
           >
-            <WithPicker
-              adding={createFriend.isPending}
-              directory={directory}
-              error={errorFor("with")}
-              groupId={state.groupId}
-              groups={directoryQuery.groups}
-              meId={me.id}
-              onAddPerson={(name) => void addPerson(name)}
-              onChange={(personIds, groupId) => {
-                if (groupId !== state.groupId) {
-                  const group = groupId
-                    ? directoryQuery.groups.find(
-                        (group) => group.id === groupId
-                      )
-                    : undefined
+            {savedNotice ? (
+              <View
+                style={{
+                  alignItems: "center",
+                  backgroundColor: colors.owedSoft,
+                  borderRadius: radii.card,
+                  flexDirection: "row",
+                  gap: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                }}
+              >
+                <Ionicons
+                  color={colors.owed}
+                  name="checkmark-circle"
+                  size={18}
+                />
+                <AppText style={{ flex: 1 }} variant="small">
+                  {savedNoticeText?.lead}
+                  <AppText variant="money">{savedNoticeText?.amount}</AppText>
+                </AppText>
+                <Pressable
+                  accessibilityLabel="Undo"
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={() => void undoSavedNotice()}
+                  style={({ pressed }) => ({
+                    alignItems: "center",
+                    flexDirection: "row",
+                    gap: 4,
+                    minHeight: 44,
+                    opacity: pressed ? 0.6 : 1,
+                    paddingHorizontal: 6,
+                  })}
+                >
+                  <Ionicons color={colors.accent} name="arrow-undo" size={16} />
+                  <AppText tone="accent" variant="heading">
+                    Undo
+                  </AppText>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {saveError?.field === "general" ? (
+              <ErrorNotice message={saveError.message} />
+            ) : null}
+
+            <View onLayout={remember("with")}>
+              <WithPicker
+                adding={createFriend.isPending}
+                directory={directory}
+                error={errorFor("with")}
+                groupId={state.groupId}
+                groups={directoryQuery.groups}
+                meId={me.id}
+                onAddPerson={(name) => void addPerson(name)}
+                onChange={(personIds, groupId) => {
+                  if (groupId === null && state.groupId !== null) {
+                    const warning = groupRemovalWarning(state)
+                    if (warning !== null) {
+                      Alert.alert("Remove the group?", warning, [
+                        { style: "cancel", text: "Keep group" },
+                        {
+                          onPress: () =>
+                            dispatch({
+                              personIds,
+                              type: "removeGroup",
+                            }),
+                          style: "destructive",
+                          text: "Remove items",
+                        },
+                      ])
+                      return
+                    }
+                  }
+                  if (groupId !== state.groupId) {
+                    const group = groupId
+                      ? directoryQuery.groups.find(
+                          (group) => group.id === groupId
+                        )
+                      : undefined
+                    dispatch({
+                      currency: group?.currency,
+                      groupId,
+                      members: group
+                        ? liveMembers(group.members)
+                        : personIds.map((id) => ({ id, weight: null })),
+                      type: "setGroup",
+                    })
+                  } else {
+                    dispatch({ type: "setPeople", personIds })
+                  }
+                }}
+                onQueryChange={setWithQuery}
+                onSelectGroup={(group) => {
                   dispatch({
-                    currency: group?.currency,
-                    groupId,
-                    members: group
-                      ? liveMembers(group.members)
-                      : personIds.map((id) => ({ id, weight: null })),
+                    currency: group.currency,
+                    groupId: group.id,
+                    members: liveMembers(group.members),
                     type: "setGroup",
                   })
-                } else {
-                  dispatch({ type: "setPeople", personIds })
-                }
-              }}
-              onQueryChange={setWithQuery}
-              onSelectGroup={(group) => {
-                dispatch({
-                  currency: group.currency,
-                  groupId: group.id,
-                  members: liveMembers(group.members),
-                  type: "setGroup",
-                })
-                setWithQuery("")
-              }}
-              people={peoplePool}
-              peopleLoading={directoryQuery.peopleLoading}
-              personIds={state.peopleIds}
-              query={withQuery}
-            />
+                  setWithQuery("")
+                }}
+                people={peoplePool}
+                peopleLoading={directoryQuery.peopleLoading}
+                personIds={state.peopleIds}
+                query={withQuery}
+              />
+            </View>
 
             <View onLayout={remember("description")} style={{ gap: 6 }}>
               <View
@@ -501,6 +826,7 @@ export function ExpenseEditorForm({
               >
                 <CategoryPicker
                   categories={categories}
+                  invalid={errorFor("category") !== null}
                   onChange={(categoryId) =>
                     dispatch({ type: "setCategory", categoryId })
                   }
@@ -518,12 +844,15 @@ export function ExpenseEditorForm({
                   onFocus={revealOnFocus("description")}
                   placeholder="What was it for?"
                   placeholderTextColor={colors.muted}
+                  ref={descriptionRef}
                   selectionColor={colors.accent}
                   style={[
                     styles.description,
                     {
                       backgroundColor: colors.card,
-                      borderColor: colors.border,
+                      borderColor: errorFor("description")
+                        ? colors.owe
+                        : colors.border,
                       color: colors.ink,
                       fontFamily: fonts.body,
                     },
@@ -531,16 +860,14 @@ export function ExpenseEditorForm({
                   value={state.description}
                 />
               </View>
-              {errorFor("description") ? (
-                <AppText tone="owe" variant="caption">
-                  {errorFor("description")}
-                </AppText>
-              ) : null}
               {errorFor("category") ? (
-                <AppText tone="owe" variant="caption">
-                  {errorFor("category")}
-                </AppText>
+                <View onLayout={remember("category-error", "description")}>
+                  {fieldErrorText(errorFor("category") ?? "")}
+                </View>
               ) : null}
+              {errorFor("description")
+                ? fieldErrorText(errorFor("description") ?? "")
+                : null}
             </View>
 
             <View onLayout={remember("amount")}>
@@ -558,12 +885,13 @@ export function ExpenseEditorForm({
                   dispatch({ type: "setCurrency", currency })
                 }
                 onFocus={revealOnFocus("amount")}
+                inputRef={amountRef}
                 onUseRateHint={applyRateHint}
                 rateHint={rateHint}
               />
             </View>
 
-            <View style={{ gap: 10 }}>
+            <View onLayout={remember("sentence")} style={{ gap: 10 }}>
               <SentenceSummary
                 onTogglePaid={() =>
                   dispatch({
@@ -581,54 +909,53 @@ export function ExpenseEditorForm({
                 splitMethod={state.splitMethod}
               />
               {state.activePanel === "paid" ? (
-                <PaidByPanel
-                  currency={state.currency}
-                  directory={directory}
-                  dispatch={dispatch}
-                  error={errorFor("payer")}
-                  meId={me.id}
-                  state={state}
-                />
+                <View onLayout={remember("paid-panel", "sentence")}>
+                  <PaidByPanel
+                    currency={state.currency}
+                    onErrorLayout={remember("payer-error", "paid-panel")}
+                    directory={directory}
+                    dispatch={dispatch}
+                    error={errorFor("payer")}
+                    meId={me.id}
+                    state={state}
+                  />
+                </View>
               ) : null}
               {state.activePanel === "split" ? (
-                <SplitPanel
-                  currency={state.currency}
-                  defaultSplitGroup={defaultSplitGroup}
-                  directory={directory}
-                  dispatch={dispatch}
-                  error={previewError ?? errorFor("split")}
-                  meId={me.id}
-                  pending={
-                    previewable &&
-                    previewByPerson === null &&
-                    previewError === null
-                  }
-                  preview={previewByPerson}
-                  state={state}
-                />
+                <View onLayout={remember("split-panel", "sentence")}>
+                  <SplitPanel
+                    currency={state.currency}
+                    onErrorLayout={remember("split-error", "split-panel")}
+                    defaultSplitGroup={defaultSplitGroup}
+                    directory={directory}
+                    dispatch={dispatch}
+                    error={errorFor("split")}
+                    previewError={shownPreviewError}
+                    meId={me.id}
+                    pending={
+                      previewable &&
+                      previewByPerson === null &&
+                      previewError === null
+                    }
+                    preview={previewByPerson}
+                    state={state}
+                  />
+                </View>
               ) : null}
-              {errorFor("payer") && state.activePanel !== "paid" ? (
-                <AppText tone="owe" variant="caption">
-                  {errorFor("payer")}
-                </AppText>
-              ) : null}
-              {errorFor("split") && state.activePanel !== "split" ? (
-                <AppText tone="owe" variant="caption">
-                  {errorFor("split")}
-                </AppText>
-              ) : null}
+              {errorFor("payer") && state.activePanel !== "paid"
+                ? fieldErrorText(errorFor("payer") ?? "")
+                : null}
+              {errorFor("split") && state.activePanel !== "split"
+                ? fieldErrorText(errorFor("split") ?? "")
+                : null}
             </View>
 
-            <View style={{ gap: 10 }}>
+            <View onLayout={remember("date")} style={{ gap: 10 }}>
               <DateRow
                 date={state.date}
                 onChange={(date) => dispatch({ type: "setDate", value: date })}
               />
-              {errorFor("date") ? (
-                <AppText tone="owe" variant="caption">
-                  {errorFor("date")}
-                </AppText>
-              ) : null}
+              {errorFor("date") ? fieldErrorText(errorFor("date") ?? "") : null}
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded: moreOpen }}
@@ -679,7 +1006,7 @@ export function ExpenseEditorForm({
                   value={state.notes}
                 />
 
-                <View>
+                <View onLayout={remember("repeat", "notes")}>
                   <SectionLabel>Repeats</SectionLabel>
                   <View
                     style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
@@ -695,6 +1022,14 @@ export function ExpenseEditorForm({
                       />
                     ))}
                   </View>
+                  {errorFor("repeat") ? (
+                    <View
+                      onLayout={remember("repeat-error", "repeat")}
+                      style={{ marginTop: 6 }}
+                    >
+                      {fieldErrorText(errorFor("repeat") ?? "")}
+                    </View>
+                  ) : null}
                 </View>
 
                 <ReceiptField
@@ -705,10 +1040,6 @@ export function ExpenseEditorForm({
                   removeReceipt={state.removeReceipt}
                 />
               </View>
-            ) : null}
-
-            {saveError?.field === "general" ? (
-              <ErrorNotice message={saveError.message} />
             ) : null}
           </ScrollView>
 
@@ -728,13 +1059,14 @@ export function ExpenseEditorForm({
           >
             {state.mode === "create" ? (
               <Button
-                disabled={saving}
+                disabled={saving || createFriend.isPending}
                 label="Save & new"
                 onPress={() => void save("another")}
                 variant="ghost"
               />
             ) : null}
             <Button
+              disabled={createFriend.isPending}
               label="Save"
               loading={saving}
               onPress={() => void save("close")}

@@ -15,9 +15,11 @@ name: Tour - settle up and a friend
 - takeScreenshot: 26-settle-up
 
 # The manual form, down to its date row.
-- tapOn: "Record a manual payment"
+- tapOn:
+    text: "Other payment"
+    enabled: true
 - extendedWaitUntil:
-    visible: "From"
+    visible: "I paid Avery Brooks"
     timeout: 20000
 - scrollUntilVisible:
     element:

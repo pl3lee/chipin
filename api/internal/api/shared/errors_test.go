@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -15,6 +16,10 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/go-cmp/cmp"
+	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	"github.com/pl3lee/chipin/api/internal/errlog"
+	"github.com/pl3lee/chipin/api/internal/observability"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -83,7 +88,7 @@ func TestInternalErrorLogsCauseAndReturnsSanitizedModel(t *testing.T) {
 		Level:   slog.LevelError,
 		Message: "internal error",
 		Attrs: map[string]any{
-			"error": "load user: connection refused",
+			"error_class": "internal_error",
 		},
 	}, records[0]))
 }
@@ -118,10 +123,61 @@ func TestHumaFallbackLogsUnexpectedInternalErrorCause(t *testing.T) {
 		Level:   slog.LevelError,
 		Message: "internal error",
 		Attrs: map[string]any{
-			"error": "query failed: database unavailable",
+			"error_class": "internal_error",
 		},
 	}, records[0]))
 }
+
+func TestInternalErrorDoesNotLogOrReportRawCause(t *testing.T) {
+	handler := newCaptureHandler()
+	previousDefault := slog.Default()
+	slog.SetDefault(slog.New(handler))
+	t.Cleanup(func() { slog.SetDefault(previousDefault) })
+	recorder := domainanalytics.NewRecorderMock(t)
+	recorder.EXPECT().CaptureException(mock.Anything, domainanalytics.ServerError{Kind: domainanalytics.ServerErrorKindInternal, Message: "internal_error"}).Once()
+	ctx := errlog.WithAnalytics(observability.WithRequestID(context.Background(), "0195df03-b401-7000-8000-000000000001"), recorder)
+	err := InternalError(ctx, errors.New("dial postgres://user:hunter2-secret@db/expenses?token=x"))
+	require.Equal(t, "internal_error", string(err.(*ErrorModel).Key))
+	records := handler.Records()
+	require.Len(t, records, 1)
+	require.Empty(t, cmp.Diff(capturedRecord{
+		Level:   slog.LevelError,
+		Message: "internal error",
+		Attrs: map[string]any{
+			"error_class": "internal_error",
+			"request_id":  "0195df03-b401-7000-8000-000000000001",
+		},
+	}, records[0]))
+}
+
+func TestLogPanicDoesNotLogOrReportRawMessage(t *testing.T) {
+	handler := newCaptureHandler()
+	previousDefault := slog.Default()
+	slog.SetDefault(slog.New(handler))
+	t.Cleanup(func() { slog.SetDefault(previousDefault) })
+	recorder := domainanalytics.NewRecorderMock(t)
+	recorder.EXPECT().CaptureException(mock.Anything, domainanalytics.ServerError{Kind: domainanalytics.ServerErrorKindPanic, Message: "panic"}).Once()
+	ctx := errlog.WithAnalytics(context.Background(), recorder)
+	LogPanic(ctx, "boom hunter2-secret from postgres://user:hunter2-secret@db")
+	records := handler.Records()
+	require.Len(t, records, 1)
+	require.Equal(t, loggedRecordMessage(records[0]), "panic")
+	require.Equal(t, "panic", records[0].Attrs["error_class"])
+	require.NotContains(t, records[0].Attrs, "panic")
+	stack, ok := records[0].Attrs["stack"].(string)
+	require.True(t, ok)
+	require.NotContains(t, stack, "hunter2-secret")
+	require.NotContains(t, stack, "boom")
+	require.Contains(t, stack, "LogPanic")
+	require.Contains(t, stack, "errors.go:")
+	for _, line := range strings.Split(stack, "\n") {
+		fields := strings.Fields(line)
+		require.Len(t, fields, 2, line)
+		require.NotContains(t, fields[1], "/")
+	}
+}
+
+func loggedRecordMessage(record capturedRecord) string { return record.Message }
 
 type capturedRecord struct {
 	Level   slog.Level

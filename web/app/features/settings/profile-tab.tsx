@@ -1,6 +1,6 @@
+import type { Telemetry } from "@chipin/core/telemetry"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import {
@@ -11,6 +11,7 @@ import {
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
+import { ReplayConsentSection } from "~/features/settings/replay-consent-section"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   type CurrentPerson,
@@ -19,6 +20,7 @@ import {
 
 export type ProfileTabProps = {
   me: CurrentPerson
+  telemetry?: Telemetry | null
 }
 
 const validateName = (name: string) => {
@@ -32,7 +34,7 @@ const validateName = (name: string) => {
   return null
 }
 
-export function ProfileTab({ me }: ProfileTabProps) {
+export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   const updateCurrentPerson = useUpdateCurrentPerson()
   const [name, setName] = useState(me.name)
   const [currency, setCurrency] = useState(me.default_currency)
@@ -126,7 +128,7 @@ export function ProfileTab({ me }: ProfileTabProps) {
               value={me.email ?? "No email on this account"}
             />
             <FieldDescription>
-              Verified through Google sign-in. It cannot be changed here.
+              Verified when you signed in. It cannot be changed here.
             </FieldDescription>
           </Field>
 
@@ -150,6 +152,7 @@ export function ProfileTab({ me }: ProfileTabProps) {
             )}
           </div>
         </form>
+        <ReplayConsentSection meId={me.id} telemetry={telemetry} />
       </CardContent>
     </Card>
   )

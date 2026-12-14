@@ -248,6 +248,7 @@ flow_seconds() {
 	28-group-share) printf '51' ;;
 	29-rate-hint) printf '66' ;;
 	30-item-claims) printf '133' ;;
+	32-onboarding-group-android) printf '111' ;;
 	*) printf '60' ;;
 	esac
 }

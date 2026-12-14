@@ -6,6 +6,7 @@
  */
 import type { ActivityPayloadBody } from './activityPayloadBody';
 import type { Person } from './person';
+import type { SubjectExpenseBody } from './subjectExpenseBody';
 
 export interface ActivityBody {
   actor: Person;
@@ -20,5 +21,6 @@ export interface ActivityBody {
   my_effect_minor: number;
   payload: ActivityPayloadBody;
   read: boolean;
+  subject_expense?: SubjectExpenseBody;
   via_agent: boolean;
 }

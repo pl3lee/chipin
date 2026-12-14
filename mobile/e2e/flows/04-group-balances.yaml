@@ -163,4 +163,4 @@ tags: [groups]
       ROW: "debt-line"
       NAME: "You owe Alex Chen"
       VALUE: "[$]780[.]31"
-- assertNotVisible: "Convert balances to one currency"
+- assertNotVisible: "Convert balances"

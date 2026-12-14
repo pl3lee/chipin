@@ -17,6 +17,8 @@ export interface InsightsResponseBody {
   /** @nullable */
   by_month: MonthAmountBody[] | null;
   currency: string;
+  /** @nullable */
+  left_out_currencies: string[] | null;
   my_share_minor: number;
   paid_minor: number;
   /** @nullable */

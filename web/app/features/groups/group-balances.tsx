@@ -141,12 +141,13 @@ function DebtRow({
             </Button>
           ) : null}
           <Button
+            aria-label={`Settle up with ${displayName(iOwe ? debt.to : debt.from, meId)}`}
             onClick={() => onRecordPayment(iOwe ? debt.to.id : debt.from.id)}
             size="xs"
             variant="outline"
           >
             <HandCoins />
-            Record payment
+            Settle up
           </Button>
         </div>
       ) : null}
@@ -199,7 +200,7 @@ export function GroupBalances({
               variant="outline"
             >
               <ArrowLeftRight />
-              Convert balances to one currency
+              Convert balances
             </Button>
           ) : null}
         </div>

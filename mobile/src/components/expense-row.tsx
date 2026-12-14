@@ -1,3 +1,4 @@
+import { expenseEffect } from "@chipin/core/expense-effect"
 import type { Expense } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useRouter } from "expo-router"
@@ -12,7 +13,7 @@ import { AppText, type TextVariant } from "@/components/text"
 import { approximateMoneyLabel, expenseConvertedAmount } from "@/lib/conversion"
 import { formatShortDate } from "@/lib/date"
 import { claimPillLabel } from "@/lib/expense-detail"
-import { expenseEffect } from "@/lib/expense-effect"
+import { useExpenseHighlight } from "@/lib/use-expense-highlight"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -115,6 +116,9 @@ export function ExpenseRow({
   meId: string
   showGroup?: boolean
 }) {
+  const highlight = useExpenseHighlight()
+  const highlightKind =
+    highlight?.expenseId === expense.id ? highlight.kind : null
   const router = useRouter()
   const { colors } = useTheme()
   const conversion = expense.kind === "conversion"
@@ -149,7 +153,20 @@ export function ExpenseRow({
       }
       accessibilityRole="button"
       onPress={open}
-      style={({ pressed }) => ({ ...ROW_FRAME, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({
+        ...ROW_FRAME,
+        opacity: pressed ? 0.6 : 1,
+        ...(highlightKind !== null
+          ? {
+              backgroundColor: colors.accentSoft,
+              borderColor: colors.accent,
+              borderRadius: radii.control,
+              borderWidth: 1,
+              marginHorizontal: -8,
+              paddingHorizontal: 8,
+            }
+          : null),
+      })}
       testID="expense-row"
     >
       <CategoryIcon category={icon} size={ICON_SIZE} />
@@ -169,6 +186,21 @@ export function ExpenseRow({
           >
             {title}
           </AppText>
+          {highlightKind === "new" ? (
+            <View
+              style={{
+                backgroundColor: colors.accent,
+                borderRadius: radii.pill,
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+              }}
+              testID="new-pill"
+            >
+              <AppText tone="inverse" variant="caption">
+                New
+              </AppText>
+            </View>
+          ) : null}
           {claimPill ? (
             <View
               style={{
@@ -226,7 +258,7 @@ export function ExpenseRow({
                 {effect.label}
               </AppText>
               <Money
-                amountMinor={Math.abs(expense.my_effect_minor)}
+                amountMinor={effect.amountMinor}
                 currency={expense.currency}
                 tone={effect.tone}
               />

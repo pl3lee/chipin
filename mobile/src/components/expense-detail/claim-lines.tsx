@@ -1,11 +1,16 @@
+import { type ClaimChange, myClaimChanges } from "@chipin/core/claim-changes"
 import type { Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
+import { useEffect, useRef, useState } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
-import { BottomSheetModal } from "@/components/bottom-sheet-modal"
+import {
+  BottomSheetModal,
+  useSheetAction,
+} from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
@@ -47,63 +52,296 @@ const nameOf = (
  * claim, a long press claims the line for someone else.
  */
 export function ClaimLines({
-  confirming,
+  claimBusy,
   expense,
   meId,
   onConfirm,
   onLongPress,
+  onSaveMyClaims,
   onToggle,
   people,
-  pendingItemId,
+  savingMine,
 }: {
-  confirming: boolean
+  claimBusy: boolean
   expense: Expense
   meId: string
   onConfirm: () => void
   onLongPress: (item: Item) => void
+  onSaveMyClaims: (changes: readonly ClaimChange<Item>[]) => Promise<boolean>
   onToggle: (item: Item) => void
   people: readonly ClaimablePerson[]
-  pendingItemId: string | null
+  savingMine: boolean
 }) {
   const notice = unclaimedLinesNotice(expense, meId)
+  const busy = claimBusy
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [mineOpen, setMineOpen] = useState(false)
 
   return (
-    <DetailSection title="Items">
-      <View style={{ gap: 2 }}>
-        {(expense.items ?? []).map((item) => (
-          <ClaimLine
-            claimed={linePeople(item).includes(meId)}
-            currency={expense.currency}
-            item={item}
-            key={item.id}
-            meId={meId}
-            onLongPress={() => onLongPress(item)}
-            onToggle={() => onToggle(item)}
-            people={people}
-            pending={confirming || pendingItemId !== null}
-          />
-        ))}
-        <ItemsExtrasLine expense={expense} />
-      </View>
-      {notice ? (
-        <AppText tone="muted" variant="caption">
-          {notice}
-        </AppText>
-      ) : null}
-      {expense.let_people_claim_items && expense.deleted_at === null ? (
-        expense.needs_item_claim_confirmation ? (
+    <>
+      <DetailSection title="Items">
+        <View style={{ gap: 2 }}>
+          {(expense.items ?? []).map((item) => (
+            <ClaimLine
+              claimed={linePeople(item).includes(meId)}
+              currency={expense.currency}
+              item={item}
+              key={item.id}
+              meId={meId}
+              onLongPress={() => onLongPress(item)}
+              onToggle={() => onToggle(item)}
+              people={people}
+              pending={busy}
+            />
+          ))}
+          <ItemsExtrasLine expense={expense} />
+        </View>
+        <View style={{ gap: 10 }}>
           <Button
-            disabled={confirming || pendingItemId !== null}
-            label="Done claiming"
-            onPress={onConfirm}
+            disabled={busy}
+            label="Claim for someone else"
+            onPress={() => setPickerOpen(true)}
           />
-        ) : (
+          <Button
+            disabled={busy}
+            label="Claim my items"
+            onPress={() => setMineOpen(true)}
+            variant="secondary"
+          />
+        </View>
+        {notice ? (
           <AppText tone="muted" variant="caption">
-            Claims confirmed
+            {notice}
           </AppText>
-        )
-      ) : null}
-    </DetailSection>
+        ) : null}
+        {expense.let_people_claim_items && expense.deleted_at === null ? (
+          expense.needs_item_claim_confirmation ? (
+            <Button disabled={busy} label="Done claiming" onPress={onConfirm} />
+          ) : (
+            <AppText tone="muted" variant="caption">
+              Claims confirmed
+            </AppText>
+          )
+        ) : null}
+      </DetailSection>
+      <ClaimLinePickerSheet
+        expense={expense}
+        onClose={() => setPickerOpen(false)}
+        onPick={onLongPress}
+        visible={pickerOpen}
+      />
+      <ClaimMineSheet
+        expense={expense}
+        meId={meId}
+        onClose={() => {
+          if (!savingMine) {
+            setMineOpen(false)
+          }
+        }}
+        onSave={onSaveMyClaims}
+        onSaved={() => setMineOpen(false)}
+        saving={savingMine}
+        visible={mineOpen}
+      />
+    </>
+  )
+}
+
+function ClaimLinePickerSheet({
+  expense,
+  onClose,
+  onPick,
+  visible,
+}: {
+  expense: Expense
+  onClose: () => void
+  onPick: (item: Item) => void
+  visible: boolean
+}) {
+  const { colors } = useTheme()
+  const { height } = useWindowDimensions()
+
+  return (
+    <BottomSheetModal onClose={onClose} visible={visible}>
+      <SafeAreaView
+        edges={["bottom", "left", "right"]}
+        style={{
+          alignSelf: "center",
+          backgroundColor: colors.page,
+          borderTopLeftRadius: 18,
+          borderTopRightRadius: 18,
+          maxHeight: height * 0.7,
+          maxWidth: 560,
+          width: "100%",
+        }}
+      >
+        <View style={{ gap: 8, padding: 20 }}>
+          <AppText variant="title">Claim for someone else</AppText>
+          <AppText tone="muted" variant="small">
+            Choose a line.
+          </AppText>
+          <ScrollView style={{ flexShrink: 1 }}>
+            {(expense.items ?? []).map((item) => (
+              <ClaimPickerRow
+                currency={expense.currency}
+                item={item}
+                key={item.id}
+                onPick={onPick}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      </SafeAreaView>
+    </BottomSheetModal>
+  )
+}
+
+function ClaimPickerRow({
+  currency,
+  item,
+  onPick,
+}: {
+  currency: string
+  item: Item
+  onPick: (item: Item) => void
+}) {
+  const runInSheet = useSheetAction()
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => runInSheet(() => onPick(item))}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        flexDirection: "row",
+        gap: 10,
+        justifyContent: "space-between",
+        minHeight: 52,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <AppText variant="small">{item.name}</AppText>
+      <PlainMoney amountMinor={item.amount_minor} currency={currency} />
+    </Pressable>
+  )
+}
+
+function ClaimMineSheet({
+  expense,
+  meId,
+  onClose,
+  onSave,
+  onSaved,
+  saving,
+  visible,
+}: {
+  expense: Expense
+  meId: string
+  onClose: () => void
+  onSave: (changes: readonly ClaimChange<Item>[]) => Promise<boolean>
+  onSaved: () => void
+  saving: boolean
+  visible: boolean
+}) {
+  const { colors } = useTheme()
+  const { height } = useWindowDimensions()
+  const [selected, setSelected] = useState<readonly string[]>([])
+  const [toggled, setToggled] = useState<readonly string[]>([])
+  const wasVisible = useRef(false)
+
+  useEffect(() => {
+    if (visible && !wasVisible.current) {
+      setSelected(
+        (expense.items ?? [])
+          .filter((item) => linePeople(item).includes(meId))
+          .map((item) => item.id)
+      )
+      setToggled([])
+    }
+    wasVisible.current = visible
+  }, [expense.items, meId, visible])
+
+  const toggle = (item: Item) => {
+    setSelected((current) =>
+      current.includes(item.id)
+        ? current.filter((id) => id !== item.id)
+        : [...current, item.id]
+    )
+    setToggled((current) =>
+      current.includes(item.id) ? current : [...current, item.id]
+    )
+  }
+
+  const save = async () => {
+    const changes = myClaimChanges(expense.items ?? [], selected, toggled, meId)
+    if (await onSave(changes)) {
+      onSaved()
+    }
+  }
+
+  return (
+    <BottomSheetModal onClose={onClose} visible={visible}>
+      <SafeAreaView
+        edges={["bottom", "left", "right"]}
+        style={{
+          alignSelf: "center",
+          backgroundColor: colors.page,
+          borderTopLeftRadius: 18,
+          borderTopRightRadius: 18,
+          maxHeight: height * 0.7,
+          maxWidth: 560,
+          width: "100%",
+        }}
+      >
+        <View style={{ gap: 12, padding: 20 }}>
+          <AppText variant="title">Claim my items</AppText>
+          <AppText tone="muted" variant="small">
+            Tick the lines you had.
+          </AppText>
+          <ScrollView style={{ flexShrink: 1 }}>
+            {(expense.items ?? []).map((item) => {
+              const ticked = selected.includes(item.id)
+              return (
+                <Pressable
+                  accessibilityLabel={`${item.name}, ${formatMoney(item.amount_minor, expense.currency)}, ${ticked ? "Claimed by you" : "Unclaimed by you"}`}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: ticked, disabled: saving }}
+                  disabled={saving}
+                  key={item.id}
+                  onPress={() => toggle(item)}
+                  style={({ pressed }) => ({
+                    alignItems: "center",
+                    flexDirection: "row",
+                    gap: 10,
+                    minHeight: 52,
+                    opacity: pressed || saving ? 0.6 : 1,
+                  })}
+                >
+                  <Ionicons
+                    color={ticked ? colors.accent : colors.muted}
+                    name={ticked ? "checkbox" : "square-outline"}
+                    size={CHECK_SIZE}
+                  />
+                  <AppText style={{ flex: 1 }} variant="small">
+                    {item.name}
+                  </AppText>
+                  <PlainMoney
+                    amountMinor={item.amount_minor}
+                    currency={expense.currency}
+                  />
+                </Pressable>
+              )
+            })}
+          </ScrollView>
+          <Button
+            disabled={saving}
+            label="Save"
+            loading={saving}
+            onPress={() => void save()}
+          />
+        </View>
+      </SafeAreaView>
+    </BottomSheetModal>
   )
 }
 

@@ -93,7 +93,7 @@ test.describe("groups", () => {
     ).toBeVisible()
     await expect(
       page.getByRole("link", {
-        name: /Movie night snacks Alex Chen paid \$21\.40.*you borrowed \$10\.70/,
+        name: /Movie night snacks Alex Chen paid \$21\.40.*You borrowed \$10\.70/,
       })
     ).toBeVisible()
   })
@@ -133,7 +133,7 @@ test.describe("groups", () => {
       page.getByRole("listitem").filter({ hasText: "You owe" })
     ).toContainText("780.31")
     await expect(
-      page.getByRole("button", { name: "Record payment" }).first()
+      page.getByRole("button", { name: /^Settle up with / }).first()
     ).toBeVisible()
   })
 

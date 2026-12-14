@@ -79,14 +79,14 @@ tags: [store]
     timeout: 60000
 - tapOn: "Settle up with Noor Haddad"
 - extendedWaitUntil:
-    visible: "Record a manual payment"
+    visible: "Other payment"
     timeout: 45000
 - tapOn:
     id: "suggestion-row"
     index: 0
 - scrollUntilVisible:
     element:
-      text: "Record payment"
+      text: "Record .* payment"
     direction: DOWN
     speed: 60
     timeout: 30000

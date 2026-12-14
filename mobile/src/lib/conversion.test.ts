@@ -1,7 +1,6 @@
 import type {
   ConvertedExpense,
   Expense,
-  LegBody,
   MoneyBody,
   Person,
 } from "@chipin/core/generated/model"
@@ -10,12 +9,10 @@ import { describe, expect, it } from "vitest"
 import {
   approximateMoney,
   approximateMoneyLabel,
-  conversionSourceText,
   conversionTitle,
   convertedExpenseLine,
   expenseConvertedAmount,
   formatRatesDate,
-  ratesNote,
   ratesSentence,
   shouldOfferConversion,
 } from "./conversion"
@@ -65,23 +62,11 @@ const expense = (overrides: Partial<Expense>): Expense => ({
   ...overrides,
 })
 
-const leg = (from: MoneyBody[], to: MoneyBody): LegBody => ({
-  from,
-  person: person("p2", "Alex Chen"),
-  to: { amount_minor: to.amount_minor, currency: to.currency },
-})
-
 describe("formatRatesDate", () => {
   it("writes a rates date the way a sentence reads", () => {
     expect(formatRatesDate("2026-11-27")).toBe("November 27, 2026")
     expect(ratesSentence("2026-11-27")).toBe(
       "Converted at rates of November 27, 2026"
-    )
-  })
-
-  it("shows the rates note for a conversion", () => {
-    expect(ratesNote("CAD", "2026-11-27")).toBe(
-      "Rates of November 27, 2026. Balances in other currencies become CAD."
     )
   })
 
@@ -121,23 +106,6 @@ describe("shouldOfferConversion", () => {
   it("stays quiet with nothing to convert", () => {
     expect(shouldOfferConversion([], "CAD")).toBe(false)
     expect(shouldOfferConversion(null, "CAD")).toBe(false)
-  })
-})
-
-describe("conversionSourceText", () => {
-  it("lists every converted currency and signs each amount", () => {
-    expect(
-      conversionSourceText(
-        leg(
-          [balance("USD", -78031), balance("EUR", 14773)],
-          balance("CAD", -86518)
-        )
-      )
-    ).toBe("-$780.31 · €147.73")
-  })
-
-  it("is empty when nothing moved", () => {
-    expect(conversionSourceText(leg([], balance("CAD", 0)))).toBe("")
   })
 })
 

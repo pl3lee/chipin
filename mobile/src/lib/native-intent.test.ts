@@ -21,7 +21,7 @@ vi.mock("@/session/api", async (importOriginal) => ({
 
 const ownOrigin = "https://chipin.example.com"
 const discovery = {
-  analytics: null,
+  telemetry: null,
   authProviders: ["google"],
   service: "chipin" as const,
   signIn: "google" as const,

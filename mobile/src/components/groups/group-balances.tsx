@@ -286,6 +286,7 @@ export function GroupBalances({
                         </Pressable>
                       ) : null}
                       <Pressable
+                        accessibilityLabel={`Settle up with ${displayName(iOwe ? debt.to : debt.from, meId)}`}
                         accessibilityRole="button"
                         onPress={() =>
                           onRecordPayment(iOwe ? debt.to.id : debt.from.id)
@@ -301,7 +302,7 @@ export function GroupBalances({
                         })}
                       >
                         <AppText tone="accent" variant="small">
-                          Record payment
+                          Settle up
                         </AppText>
                       </Pressable>
                     </View>

@@ -25,16 +25,20 @@ test.describe("payments", () => {
   test("records a manual payment and moves the balance", async ({ page }) => {
     const dialog = await openFriend(page, "Sam Rivera")
     await expect(page).toHaveURL(/\/app\/friends\//)
-    await dialog
-      .getByRole("button", { name: "Record a manual payment" })
-      .click()
-    await dialog.getByLabel("From").selectOption({ label: "You" })
-    await dialog.getByLabel("To").selectOption({ label: "Sam Rivera" })
+    await dialog.getByRole("button", { name: "Other payment" }).click()
+    const record = dialog.getByRole("button", { name: "Record payment" })
+    await expect(record).toBeDisabled()
+    await expect(record).toHaveAccessibleDescription(
+      "Enter an amount to continue"
+    )
     await dialog.getByLabel("Amount").fill("100.00")
+    await expect(
+      dialog.getByRole("button", { name: "Record $100.00 payment" })
+    ).toBeEnabled()
     await dialog.getByLabel("Note").fill("E2E payment")
-    await dialog.getByRole("button", { name: "Record payment" }).click()
+    await dialog.getByRole("button", { name: "Record $100.00 payment" }).click()
 
-    await expectToast(page, "Payment recorded")
+    await expectToast(page, "Recorded · Sam Rivera owes you $100.00 now")
     await expect(page.getByText(/you owe Sam \$286\.21/)).toBeVisible()
     await expect(
       page.getByRole("link", { name: /You paid Sam Rivera \$100\.00/ })
@@ -59,9 +63,10 @@ test.describe("payments", () => {
     await page
       .getByRole("link", { name: /You paid Alex Chen \$120\.00/ })
       .click()
-    const detail = page.getByRole("dialog", { name: "Payment" })
+    const detail = page.getByRole("dialog", { name: "You paid Alex" })
     await expect(detail).toBeVisible()
-    await detail.getByRole("button", { name: "Edit" }).click()
+    await detail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
 
     const editor = page.getByRole("dialog", { name: "Edit payment" })
     await expect(editor.getByLabel("Amount")).toHaveValue("120.00")
@@ -75,10 +80,15 @@ test.describe("payments", () => {
     await page
       .getByRole("link", { name: /You paid Alex Chen \$125\.00/ })
       .click()
-    const updatedDetail = page.getByRole("dialog", { name: "Payment" })
-    await updatedDetail.getByRole("button", { name: "Delete" }).click()
+    const updatedDetail = page.getByRole("dialog", { name: "You paid Alex" })
+    await updatedDetail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Delete" }).click()
     await expectToast(page, "Expense deleted")
-    await page.getByRole("button", { name: "Undo" }).click()
+    await page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "Expense deleted" })
+      .getByRole("button", { name: "Undo" })
+      .click()
     await expectToast(page, "Expense restored")
     await expect(
       page.getByRole("link", { name: /You paid Alex Chen \$125\.00/ })
