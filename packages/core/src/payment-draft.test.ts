@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import type { Person, SuggestionBody } from "./generated/model"
 import {
+  blankDraft,
   debtForPair,
   draftKey,
+  editDraft,
   isDraftDirty,
+  manualDraft,
   paymentBalance,
   paymentCurrency,
   paymentForm,
@@ -14,9 +17,11 @@ import {
   recordedForPayment,
   recordedPayment,
   settlingDirection,
+  suggestionDraft,
   suggestionLine,
   suggestionsForPerson,
   swappedSides,
+  thirdPartyToggle,
   validatePaymentDraft,
 } from "./payment-draft"
 
@@ -203,6 +208,7 @@ describe("paymentWarnings", () => {
     expect(paymentWarnings(base)).toEqual({
       amount: "That is $26.66 more than Avery owes",
       date: null,
+      reverse: null,
     })
     expect(paymentWarnings({ ...base, iPaid: true }).amount).toBeNull()
     expect(
@@ -218,21 +224,68 @@ describe("paymentWarnings", () => {
     expect(paymentWarnings({ ...base, amountMinor: 17334 })).toEqual({
       amount: null,
       date: null,
+      reverse: null,
     })
     expect(paymentWarnings({ ...base, amountMinor: null })).toEqual({
       amount: null,
       date: null,
+      reverse: null,
     })
     expect(paymentWarnings({ ...base, debt: null })).toEqual({
       amount: null,
       date: null,
+      reverse: null,
     })
   })
 
   it("names a future date in its own slot", () => {
     expect(
       paymentWarnings({ ...base, amountMinor: 17334, date: "2026-11-21" })
-    ).toEqual({ amount: null, date: "This date is in the future." })
+    ).toEqual({
+      amount: null,
+      date: "This date is in the future.",
+      reverse: null,
+    })
+  })
+
+  it("warns that the reverse direction grows the balance", () => {
+    expect(paymentWarnings({ ...base, iPaid: true }).reverse).toBe(
+      "This payment increases what Avery owes you."
+    )
+    expect(
+      paymentWarnings({
+        ...base,
+        debt: suggestion({ amountMinor: 1000, from: me, to: avery }),
+        iPaid: false,
+      }).reverse
+    ).toBe("This payment increases what you owe Avery.")
+    expect(paymentWarnings(base).reverse).toBeNull()
+    expect(
+      paymentWarnings({ ...base, amountMinor: 0, iPaid: true }).reverse
+    ).toBeNull()
+    expect(
+      paymentWarnings({ ...base, amountMinor: null, iPaid: true }).reverse
+    ).toBeNull()
+  })
+
+  it("keeps a simplified group out of naming a pair edge", () => {
+    expect(
+      paymentWarnings({
+        ...base,
+        groupName: "Sunday suppers",
+        iPaid: true,
+        simplified: true,
+      }).reverse
+    ).toBe("This payment increases what you are owed in Sunday suppers.")
+    expect(
+      paymentWarnings({
+        ...base,
+        debt: suggestion({ amountMinor: 1000, from: me, to: avery }),
+        groupName: "Sunday suppers",
+        iPaid: false,
+        simplified: true,
+      }).reverse
+    ).toBe("This payment increases what you owe in Sunday suppers.")
   })
 })
 
@@ -550,12 +603,15 @@ describe("paymentForm", () => {
   const base = {
     draft,
     editing: false,
+    group: null,
     groupId: "maple" as string | null,
     manual: false,
     meId: "me",
     people: [me, avery, sam],
+    personId: null,
     selected: null,
     suggestions: [maple],
+    thirdParty: false,
     today: "2026-11-20",
   }
 
@@ -571,7 +627,7 @@ describe("paymentForm", () => {
     expect(view.otherName).toBe("Avery")
     expect(view.balance).toBe(maple)
     expect(view.balanceLine?.afterName).toBe("owes you")
-    expect(view.warnings).toEqual({ amount: null, date: null })
+    expect(view.warnings).toEqual({ amount: null, date: null, reverse: null })
   })
 
   it("starts on I paid when nothing settles", () => {
@@ -620,9 +676,80 @@ describe("paymentForm", () => {
     expect(view.warnings.date).toBe("This date is in the future.")
   })
 
-  it("opens the form on a manual payment or a picked row", () => {
-    expect(paymentForm({ ...base, manual: true }).formVisible).toBe(true)
-    expect(paymentForm({ ...base, selected: maple }).formVisible).toBe(true)
+  it("uses the amount shortcut only while the direction settles", () => {
+    const settling = paymentForm({
+      ...base,
+      draft: { ...draft, amount: "50", fromId: "avery", toId: "me" },
+    })
+
+    expect(settling.canUseBalance).toBe(true)
+    expect(settling.warnings.reverse).toBeNull()
+
+    const reverse = paymentForm({
+      ...base,
+      draft: { ...draft, amount: "50", fromId: "me", toId: "avery" },
+    })
+
+    expect(reverse.canUseBalance).toBe(false)
+    expect(reverse.warnings.reverse).toBe(
+      "This payment increases what Avery owes you."
+    )
+    expect(reverse.warnings.amount).toBeNull()
+  })
+
+  it("reports the payer and receiver after the switch flips the sides", () => {
+    const picked = {
+      ...draft,
+      currency: "USD",
+      fromId: "avery",
+      toId: "me",
+    }
+    const flipped = paymentForm({
+      ...base,
+      draft: { ...picked, ...swappedSides(picked) },
+    })
+
+    expect(flipped.iPaid).toBe(true)
+    expect(flipped.otherId).toBe("avery")
+    expect(flipped.canUseBalance).toBe(false)
+  })
+
+  it("asks for a counterparty whenever the personal draft has none", () => {
+    expect(paymentForm({ ...base, manual: true }).personPickerVisible).toBe(
+      true
+    )
+    expect(
+      paymentForm({
+        ...base,
+        draft: { ...draft, fromId: "me", toId: "avery" },
+        manual: true,
+      }).personPickerVisible
+    ).toBe(true)
+    expect(
+      paymentForm({
+        ...base,
+        draft: { ...draft, fromId: "avery", toId: "me" },
+        manual: true,
+        personId: "avery",
+      }).personPickerVisible
+    ).toBe(false)
+    expect(
+      paymentForm({
+        ...base,
+        draft: { ...draft, fromId: "avery", toId: "me" },
+        editing: true,
+        personId: "avery",
+      }).personPickerVisible
+    ).toBe(true)
+    expect(
+      paymentForm({
+        ...base,
+        draft: { ...draft, fromId: "me", toId: "avery" },
+        manual: true,
+        personId: "avery",
+        thirdParty: true,
+      }).personPickerVisible
+    ).toBe(false)
   })
 
   it("names the other person even when they are not in the list", () => {
@@ -665,60 +792,311 @@ describe("pickedPerson", () => {
     suggestions: [theyOwe],
   }
 
+  const saved = (sides: { fromId: string; toId: string }) => {
+    const check = validatePaymentDraft(
+      { ...draft, ...sides, amount: "10" },
+      null,
+      "me"
+    )
+    return check.ok
+      ? { from: check.body.from_person_id, to: check.body.to_person_id }
+      : { message: check.message }
+  }
+
   it("settles the side the picked person's debt runs", () => {
-    expect(pickedPerson({ ...base, draft })).toEqual({
-      fromId: "avery",
-      toId: "me",
+    expect(saved(pickedPerson({ ...base, draft }))).toEqual({
+      from: "avery",
+      to: "me",
     })
     expect(
-      pickedPerson({
-        ...base,
-        draft,
-        suggestions: [suggestion({ amountMinor: 900, from: me, to: avery })],
-      })
-    ).toEqual({ fromId: "me", toId: "avery" })
+      saved(
+        pickedPerson({
+          ...base,
+          draft,
+          suggestions: [suggestion({ amountMinor: 900, from: me, to: avery })],
+        })
+      )
+    ).toEqual({ from: "me", to: "avery" })
   })
 
-  it("fills the other side when I already paid", () => {
-    expect(
-      pickedPerson({
-        ...base,
-        directionPicked: true,
-        draft: { ...draft, fromId: "me", toId: "" },
-      })
-    ).toEqual({ fromId: "me", toId: "avery" })
-    expect(
-      pickedPerson({
-        ...base,
-        directionPicked: true,
-        draft: { ...draft, fromId: "", toId: "me" },
-      })
-    ).toEqual({ fromId: "avery", toId: "me" })
+  it("replaces only the other side of a recorded payment", () => {
+    const incoming = pickedPerson({
+      ...base,
+      draft: { ...draft, fromId: "avery", toId: "me" },
+      editing: true,
+      personId: "sam",
+    })
+    expect(saved(incoming)).toEqual({ from: "sam", to: "me" })
+
+    const outgoing = pickedPerson({
+      ...base,
+      editing: true,
+      draft: { ...draft, fromId: "me", toId: "avery" },
+      personId: "sam",
+    })
+    expect(saved(outgoing)).toEqual({ from: "me", to: "sam" })
   })
 
-  it("keeps a flip the user made", () => {
+  it("keeps the recorded direction after a flip while editing", () => {
+    const flipped = pickedPerson({
+      ...base,
+      directionPicked: true,
+      draft: { ...draft, fromId: "me", toId: "avery" },
+      editing: true,
+      personId: "sam",
+    })
+
+    expect(saved(flipped)).toEqual({ from: "me", to: "sam" })
+  })
+
+  it("keeps a flip the user made while picking someone else", () => {
     expect(
-      pickedPerson({
-        ...base,
-        directionPicked: true,
-        draft: { ...draft, fromId: "avery", toId: "me" },
-      })
-    ).toEqual({ fromId: "avery", toId: "me" })
+      saved(
+        pickedPerson({
+          ...base,
+          directionPicked: true,
+          draft: { ...draft, fromId: "", toId: "me" },
+          personId: "sam",
+        })
+      )
+    ).toEqual({ from: "sam", to: "me" })
+    expect(
+      saved(
+        pickedPerson({
+          ...base,
+          directionPicked: true,
+          draft: { ...draft, fromId: "me", toId: "avery" },
+          personId: "sam",
+        })
+      )
+    ).toEqual({ from: "me", to: "sam" })
   })
 })
 
-describe("swappedSides", () => {
-  it("swaps who paid", () => {
+describe("draft constructors", () => {
+  const today = "2026-11-20"
+
+  it("turns a suggestion into a complete draft and its baseline", () => {
+    const committed = suggestionDraft({
+      fallbackGroupId: null,
+      suggestion: suggestion({
+        amountMinor: 38621,
+        from: me,
+        groupId: "sunday",
+        to: sam,
+      }),
+      today,
+    })
+
+    expect(committed.draft).toEqual({
+      amount: "386.21",
+      currency: "USD",
+      date: today,
+      fromId: "me",
+      notes: "",
+      toId: "sam",
+    })
+    expect(committed.groupId).toBe("sunday")
+    expect(committed.baseline).toBe(draftKey(committed.draft, "sunday"))
+  })
+
+  it("keeps the screen's group for a direct suggestion", () => {
+    const committed = suggestionDraft({
+      fallbackGroupId: "maple",
+      suggestion: suggestion({ amountMinor: 500, from: avery, to: me }),
+      today,
+    })
+
+    expect(committed.groupId).toBe("maple")
+    expect(committed.draft.fromId).toBe("avery")
+    expect(committed.draft.toId).toBe("me")
+  })
+
+  it("starts a manual payment on the settling side of the scoped person", () => {
+    const committed = manualDraft({
+      groupCurrency: "EUR",
+      groupId: "lisbon",
+      meId: "me",
+      myCurrency: "USD",
+      personId: "avery",
+      suggestions: [
+        suggestion({
+          amountMinor: 12773,
+          currency: "EUR",
+          from: avery,
+          groupId: "lisbon",
+          to: me,
+        }),
+      ],
+      today,
+    })
+
+    expect(committed.draft).toEqual({
+      amount: "",
+      currency: "EUR",
+      date: today,
+      fromId: "avery",
+      notes: "",
+      toId: "me",
+    })
+    expect(committed.groupId).toBe("lisbon")
+    expect(committed.baseline).toBe(draftKey(committed.draft, "lisbon"))
+  })
+
+  it("falls back to my currency when the group is not known", () => {
+    const committed = manualDraft({
+      groupCurrency: null,
+      groupId: "gone",
+      meId: "me",
+      myCurrency: "CAD",
+      personId: null,
+      suggestions: [],
+      today,
+    })
+
+    expect(committed.draft.currency).toBe("CAD")
+    expect(committed.draft.fromId).toBe("me")
+    expect(committed.draft.toId).toBe("")
+    expect(committed.groupId).toBe("gone")
+  })
+
+  it("rebuilds a recorded payment with its parties, currency and group", () => {
+    const committed = editDraft(
+      {
+        currency: "EUR",
+        date: "2026-10-01",
+        group_id: "lisbon",
+        notes: "Train",
+        payers: [{ person: avery }],
+        shares: [{ person: me }],
+        total_minor: 12773,
+      },
+      null
+    )
+
+    expect(committed.draft).toEqual({
+      amount: "127.73",
+      currency: "EUR",
+      date: "2026-10-01",
+      fromId: "avery",
+      notes: "Train",
+      toId: "me",
+    })
+    expect(committed.groupId).toBe("lisbon")
+    expect(committed.baseline).toBe(draftKey(committed.draft, "lisbon"))
+  })
+
+  it("opens on an empty draft the dialog starts with", () => {
+    const committed = blankDraft({ groupId: null, today })
+
+    expect(committed.draft.amount).toBe("")
+    expect(committed.draft.fromId).toBe("")
+    expect(committed.baseline).toBe(draftKey(committed.draft, null))
+  })
+})
+
+describe("thirdPartyToggle", () => {
+  const draft = {
+    amount: "23",
+    currency: "USD",
+    date: "2026-11-20",
+    fromId: "me",
+    notes: "",
+    toId: "avery",
+  }
+  const base = {
+    directionPicked: false,
+    draft,
+    groupId: "maple",
+    meId: "me",
+    personId: "avery",
+    personal: null,
+    suggestions: [],
+    thirdParty: false,
+  }
+
+  it("keeps the personal draft when someone else paid", () => {
+    const step = thirdPartyToggle(base)
+
+    expect(step.thirdParty).toBe(true)
+    expect(step.personal).toEqual({
+      directionPicked: false,
+      draft,
+      groupId: "maple",
+    })
+    expect(step.fromId).toBe("me")
+    expect(step.toId).toBe("avery")
+  })
+
+  it("gives the personal counterparty and direction back", () => {
+    const step = thirdPartyToggle({
+      ...base,
+      directionPicked: true,
+      personal: {
+        directionPicked: true,
+        draft: { ...draft, fromId: "avery", toId: "me" },
+        groupId: "maple",
+      },
+      thirdParty: true,
+    })
+
+    expect(step).toEqual({
+      directionPicked: true,
+      fromId: "avery",
+      personal: null,
+      thirdParty: false,
+      toId: "me",
+    })
+  })
+
+  it("rebuilds from the scoped person without a personal draft", () => {
+    const step = thirdPartyToggle({
+      ...base,
+      draft: { ...draft, fromId: "sam", toId: "blair" },
+      suggestions: [suggestion({ amountMinor: 500, from: me, to: avery })],
+      thirdParty: true,
+    })
+
+    expect(step).toEqual({
+      directionPicked: false,
+      fromId: "me",
+      personal: null,
+      thirdParty: false,
+      toId: "avery",
+    })
     expect(
-      swappedSides({
-        amount: "10",
-        currency: "USD",
-        date: "2026-11-20",
-        fromId: "me",
-        notes: "",
-        toId: "avery",
-      })
-    ).toEqual({ fromId: "avery", toId: "me" })
+      paymentForm({
+        draft: { ...draft, fromId: step.fromId, toId: step.toId },
+        editing: false,
+        group: null,
+        groupId: "maple",
+        manual: true,
+        meId: "me",
+        people: [me, avery],
+        personId: "avery",
+        selected: null,
+        suggestions: [],
+        thirdParty: step.thirdParty,
+        today: "2026-11-20",
+      }).otherId
+    ).toBe("avery")
+  })
+
+  it("leaves the counterparty open when no person is scoped", () => {
+    const step = thirdPartyToggle({
+      ...base,
+      draft: { ...draft, fromId: "sam", toId: "blair" },
+      personId: null,
+      thirdParty: true,
+    })
+
+    expect(step).toEqual({
+      directionPicked: false,
+      fromId: "me",
+      personal: null,
+      thirdParty: false,
+      toId: "",
+    })
   })
 })
 

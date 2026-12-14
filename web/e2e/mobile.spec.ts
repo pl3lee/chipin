@@ -44,7 +44,10 @@ test.describe("mobile", () => {
     await dialog.getByLabel("Amount").fill("10.00")
     await dialog.getByRole("button", { name: "Record $10.00 payment" }).click()
 
-    await expectToast(page, "Recorded \u00b7 You owe Alex Chen $770.31 now")
+    await expectToast(
+      page,
+      "Recorded \u00b7 You owe Alex Chen $770.31 in Maple Street now"
+    )
     await expect(
       page.getByText("You owe Alex Chen $770.31", { exact: true })
     ).toBeVisible()

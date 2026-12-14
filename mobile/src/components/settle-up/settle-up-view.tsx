@@ -2,24 +2,25 @@ import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
 import type { Expense, SuggestionBody } from "@chipin/core/generated/model"
+import { currencySymbol, formatMoney, fromMinor } from "@chipin/core/money"
 import {
-  currencySymbol,
-  DEFAULT_CURRENCY,
-  formatMoney,
-  fromMinor,
-} from "@chipin/core/money"
-import {
+  blankDraft,
+  type DraftCommit,
   draftKey,
+  editDraft,
   isDraftDirty,
+  manualDraft,
   type PaymentDraft,
-  paymentCurrency,
+  type PersonalDraft,
   paymentForm,
   paymentPeople,
   pickedPerson,
   recordedForPayment,
+  suggestionDraft,
   suggestionLine,
   suggestionsForPerson,
   swappedSides,
+  thirdPartyToggle,
   validatePaymentDraft,
 } from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
@@ -53,6 +54,7 @@ import {
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
+import { TextLink } from "@/components/text-link"
 import { useToast } from "@/components/toast"
 import {
   useGetV1ExpensesByExpenseId,
@@ -312,8 +314,6 @@ function SettleUpForm({
   const keyboardHeight = useKeyboardHeight()
   const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
     useScrollToFocused(keyboardHeight)
-  const payer = payment?.payers?.[0]?.person
-  const receiver = payment?.shares?.[0]?.person
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const friendsQuery = useGetV1Friends({ query: { subscribed } })
@@ -337,37 +337,19 @@ function SettleUpForm({
 
   const [manual, setManual] = useState(false)
   const [selected, setSelected] = useState<SuggestionBody | null>(null)
-  const [initial] = useState<{
-    draft: PaymentDraft
-    groupId: string | null
-  }>(() => ({
-    draft: {
-      amount: payment ? fromMinor(payment.total_minor, payment.currency) : "",
-      currency: payment?.currency ?? DEFAULT_CURRENCY,
-      date: payment?.date ?? todayISO(),
-      fromId: payer?.id ?? "",
-      notes: payment?.notes ?? "",
-      toId: receiver?.id ?? "",
-    },
-    groupId: payment?.group_id ?? groupId,
-  }))
-  const [fromId, setFromId] = useState(initial.draft.fromId)
-  const [toId, setToId] = useState(initial.draft.toId)
-  const [amount, setAmount] = useState(initial.draft.amount)
-  const [currency, setCurrency] = useState(initial.draft.currency)
-  const [date, setDate] = useState(initial.draft.date)
-  const [notes, setNotes] = useState(initial.draft.notes)
-  const [paymentGroupId, setPaymentGroupId] = useState<string | null>(
-    initial.groupId
+  const [thirdParty, setThirdParty] = useState(false)
+  const [personal, setPersonal] = useState<PersonalDraft | null>(null)
+  const [directionPicked, setDirectionPicked] = useState(false)
+  // One complete draft with the baseline it is compared against, so a
+  // replacement commits both at once.
+  const [state, setState] = useState<DraftCommit>(() =>
+    payment
+      ? editDraft(payment, groupId)
+      : blankDraft({ groupId, today: todayISO() })
   )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [snapshot, setSnapshot] = useState<string | null>(() =>
-    payment ? draftKey(initial.draft, initial.groupId) : null
-  )
   const toast = useToast()
-  const [directionPicked, setDirectionPicked] = useState(false)
-  const [thirdParty, setThirdParty] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [footerHeight, setFooterHeight] = useState(0)
   const formRevealed = useRef(false)
@@ -381,7 +363,27 @@ function SettleUpForm({
     void reportTelemetry("settle_up_started")
   }
 
+  const { draft, groupId: paymentGroupId } = state
+  const setDraft = (patch: Partial<PaymentDraft>) =>
+    setState((current) => ({
+      ...current,
+      draft: { ...current.draft, ...patch },
+    }))
+  const { amount, currency, date, fromId, notes, toId } = draft
+  const setAmount = (next: string) => setDraft({ amount: next })
+  const setCurrency = (next: string) => setDraft({ currency: next })
+  const setDate = (next: string) => setDraft({ date: next })
+  const setFromId = (next: string) => setDraft({ fromId: next })
+  const setNotes = (next: string) => setDraft({ notes: next })
+  const setToId = (next: string) => setDraft({ toId: next })
+
   const contextGroup = groups.find((group) => group.id === paymentGroupId)
+  const group = contextGroup
+    ? {
+        name: contextGroup.name,
+        simplified: contextGroup.simplify_debts === true,
+      }
+    : null
   const people = useMemo(
     () =>
       paymentPeople({
@@ -392,63 +394,71 @@ function SettleUpForm({
     [contextGroup, friends, me, payment]
   )
   const amountResult = evaluateAmountExpression(amount, currency)
-  const draft: PaymentDraft = {
-    amount,
-    currency,
-    date,
-    fromId,
-    notes,
-    toId,
-  }
+  const today = todayISO()
   const form = paymentForm({
     draft,
     editing: payment !== null,
+    group,
     groupId: paymentGroupId,
     manual,
     meId,
     people,
+    personId,
     selected,
     suggestions,
-    today: todayISO(),
+    thirdParty,
+    today,
   })
   const {
     balance: balanceDebt,
     balanceLine,
-    editingForeign,
+    canUseBalance,
     formVisible,
     iPaid,
     meInvolved,
     otherId,
     otherName,
     otherPerson,
+    personPickerVisible,
+    thirdPartyMode,
     warnings,
   } = form
   const setupReady =
     meId !== "" &&
     suggestionsQuery.isSuccess &&
     (groupId === null || groupsQuery.isSuccess)
+  // Rows need my identity first: without it every row would read "owes you".
+  const rowsReady = meId !== "" && suggestionsQuery.isSuccess
 
   const setOtherId = (personId: string) => {
-    const sides = pickedPerson({
+    setDraft(
+      pickedPerson({
+        directionPicked,
+        draft,
+        editing: payment !== null,
+        groupId: paymentGroupId,
+        meId,
+        personId,
+        suggestions,
+      })
+    )
+  }
+
+  const toggleThirdParty = () => {
+    const step = thirdPartyToggle({
       directionPicked,
       draft,
       groupId: paymentGroupId,
       meId,
+      personal,
       personId,
       suggestions,
+      thirdParty,
     })
-    setFromId(sides.fromId)
-    setToId(sides.toId)
-  }
-
-  const toggleThirdParty = () => {
-    if (!thirdParty) {
-      setThirdParty(true)
-      return
-    }
-    setThirdParty(false)
-    setDirectionPicked(false)
-    setOtherId(otherId)
+    setThirdParty(step.thirdParty)
+    setPersonal(step.personal)
+    setDirectionPicked(step.directionPicked)
+    setDraft({ fromId: step.fromId, toId: step.toId })
   }
 
   const setDirection = (nextIpaid: boolean) => {
@@ -456,19 +466,20 @@ function SettleUpForm({
       return
     }
     setDirectionPicked(true)
-    const sides = swappedSides(draft)
-    setFromId(sides.fromId)
-    setToId(sides.toId)
+    setDraft(swappedSides(draft))
   }
 
-  const dirty = isDraftDirty(snapshot, draft, paymentGroupId)
+  const dirty = isDraftDirty(state.baseline, draft, paymentGroupId)
 
   const askDiscard = (onDiscard: () => void) => {
     Alert.alert("Discard this payment?", undefined, [
       { style: "cancel", text: "Keep editing" },
       {
         onPress: () => {
-          setSnapshot(draftKey(draft, paymentGroupId))
+          setState((current) => ({
+            ...current,
+            baseline: draftKey(current.draft, current.groupId),
+          }))
           onDiscard()
         },
         style: "destructive",
@@ -541,27 +552,12 @@ function SettleUpForm({
     }
     runOrAsk(() => {
       reportSettleUpStart()
-      const nextGroupId = suggestion.group_id ?? groupId
-      const fields: PaymentDraft = {
-        amount: fromMinor(suggestion.amount_minor, suggestion.currency),
-        currency: suggestion.currency,
-        date: todayISO(),
-        fromId: suggestion.from.id,
-        notes: "",
-        toId: suggestion.to.id,
-      }
       setSelected(suggestion)
       setManual(false)
       setThirdParty(false)
+      setPersonal(null)
       setDirectionPicked(false)
-      setFromId(suggestion.from.id)
-      setToId(suggestion.to.id)
-      setCurrency(suggestion.currency)
-      setAmount(fields.amount)
-      setDate(fields.date)
-      setNotes(fields.notes)
-      setPaymentGroupId(nextGroupId)
-      setSnapshot(draftKey(fields, nextGroupId))
+      setState(suggestionDraft({ fallbackGroupId: groupId, suggestion, today }))
       setError(null)
     })
   }
@@ -569,46 +565,23 @@ function SettleUpForm({
   const startManual = () => {
     runOrAsk(() => {
       reportSettleUpStart()
-      const manualGroup = groups.find((group) => group.id === groupId)
-      const manualCurrency = paymentCurrency(
-        manualGroup?.default_currency,
-        me?.default_currency
-      )
-      const sides = pickedPerson({
-        directionPicked: false,
-        draft: {
-          amount: "",
-          currency: manualCurrency,
-          date: todayISO(),
-          fromId: "",
-          notes: "",
-          toId: "",
-        },
-        groupId,
-        meId,
-        personId: personId ?? "",
-        suggestions,
-      })
-      const fields: PaymentDraft = {
-        amount: "",
-        currency: manualCurrency,
-        date: todayISO(),
-        fromId: sides.fromId,
-        notes: "",
-        toId: sides.toId,
-      }
+      const manualGroup = groups.find((item) => item.id === groupId)
       setManual(true)
       setSelected(null)
       setThirdParty(false)
+      setPersonal(null)
       setDirectionPicked(false)
-      setFromId(fields.fromId)
-      setToId(fields.toId)
-      setCurrency(fields.currency)
-      setAmount("")
-      setDate(fields.date)
-      setNotes(fields.notes)
-      setPaymentGroupId(groupId)
-      setSnapshot(draftKey(fields, groupId))
+      setState(
+        manualDraft({
+          groupCurrency: manualGroup?.default_currency,
+          groupId,
+          meId,
+          myCurrency: me?.default_currency,
+          personId,
+          suggestions,
+          today,
+        })
+      )
       setError(null)
     })
   }
@@ -672,6 +645,13 @@ function SettleUpForm({
         check: true,
         message: line ? line.prefix : "Payment updated",
       })
+      // Clear the dirty baseline and the save lock in the same handler before
+      // disablePrevention, so the prop and the hook's state agree.
+      setState((current) => ({
+        ...current,
+        baseline: draftKey(current.draft, current.groupId),
+      }))
+      setSaving(false)
       disablePrevention()
       onClose()
     } catch (caught) {
@@ -717,86 +697,87 @@ function SettleUpForm({
             />
           ) : null}
 
-          {payment === null && suggestionsQuery.isLoading ? (
+          {payment === null && (suggestionsQuery.isLoading || meId === "") ? (
             <SuggestionRowsSkeleton />
           ) : null}
 
           {payment === null ? (
             <View style={{ gap: 10 }}>
-              {!suggestionsQuery.isLoading &&
-              !suggestionsQuery.isError &&
-              visibleSuggestions.length === 0 ? (
+              {rowsReady && visibleSuggestions.length === 0 ? (
                 <AppText tone="muted" variant="small">
                   Nothing outstanding right now.
                 </AppText>
               ) : null}
 
               <View>
-                {visibleSuggestions.map((suggestion, index) => {
-                  const line = suggestionLine(suggestion, meId)
-                  const active = isSelected(suggestion)
-                  const groupName = suggestion.group_id
-                    ? (groups.find((group) => group.id === suggestion.group_id)
-                        ?.name ?? "Group")
-                    : "Direct"
+                {(meId === "" ? [] : visibleSuggestions).map(
+                  (suggestion, index) => {
+                    const line = suggestionLine(suggestion, meId)
+                    const active = isSelected(suggestion)
+                    const groupName = suggestion.group_id
+                      ? (groups.find(
+                          (group) => group.id === suggestion.group_id
+                        )?.name ?? "Group")
+                      : "Direct"
 
-                  return (
-                    <View
-                      key={`${suggestion.from.id}-${suggestion.to.id}-${suggestion.currency}-${suggestion.group_id ?? "direct"}`}
-                    >
-                      {index > 0 ? <Divider /> : null}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{
-                          disabled: saving,
-                          selected: active,
-                        }}
-                        disabled={saving}
-                        onPress={() => applySuggestion(suggestion)}
-                        style={({ pressed }) => ({
-                          ...SUGGESTION_ROW,
-                          backgroundColor: active
-                            ? colors.accentSoft
-                            : "transparent",
-                          opacity: pressed ? 0.75 : 1,
-                        })}
-                        testID="suggestion-row"
+                    return (
+                      <View
+                        key={`${suggestion.from.id}-${suggestion.to.id}-${suggestion.currency}-${suggestion.group_id ?? "direct"}`}
                       >
-                        <Avatar
-                          id={line.other.id}
-                          isPlaceholder={line.other.is_placeholder}
-                          name={line.other.name}
-                          size={SUGGESTION_AVATAR_SIZE}
-                        />
-                        <View style={{ flex: 1, gap: SUGGESTION_TEXT_GAP }}>
-                          <AppText variant="small">
-                            {line.beforeName ? `${line.beforeName} ` : ""}
-                            <AppText
-                              style={{ fontFamily: fonts.bodyMedium }}
-                              variant="small"
-                            >
-                              {displayName(line.other, meId)}
+                        {index > 0 ? <Divider /> : null}
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{
+                            disabled: saving,
+                            selected: active,
+                          }}
+                          disabled={saving}
+                          onPress={() => applySuggestion(suggestion)}
+                          style={({ pressed }) => ({
+                            ...SUGGESTION_ROW,
+                            backgroundColor: active
+                              ? colors.accentSoft
+                              : "transparent",
+                            opacity: pressed ? 0.75 : 1,
+                          })}
+                          testID="suggestion-row"
+                        >
+                          <Avatar
+                            id={line.other.id}
+                            isPlaceholder={line.other.is_placeholder}
+                            name={line.other.name}
+                            size={SUGGESTION_AVATAR_SIZE}
+                          />
+                          <View style={{ flex: 1, gap: SUGGESTION_TEXT_GAP }}>
+                            <AppText variant="small">
+                              {line.beforeName ? `${line.beforeName} ` : ""}
+                              <AppText
+                                style={{ fontFamily: fonts.bodyMedium }}
+                                variant="small"
+                              >
+                                {displayName(line.other, meId)}
+                              </AppText>
+                              {line.afterName ? ` ${line.afterName} ` : " "}
+                              <Money
+                                amountMinor={suggestion.amount_minor}
+                                currency={suggestion.currency}
+                                tone={line.iOwe ? "owe" : "owed"}
+                              />
                             </AppText>
-                            {line.afterName ? ` ${line.afterName} ` : " "}
-                            <Money
-                              amountMinor={suggestion.amount_minor}
-                              currency={suggestion.currency}
-                              tone={line.iOwe ? "owe" : "owed"}
-                            />
-                          </AppText>
-                          <AppText tone="muted" variant="caption">
-                            {groupName}
-                          </AppText>
-                        </View>
-                        <Ionicons
-                          color={colors.muted}
-                          name="chevron-forward"
-                          size={SUGGESTION_CHEVRON_SIZE}
-                        />
-                      </Pressable>
-                    </View>
-                  )
-                })}
+                            <AppText tone="muted" variant="caption">
+                              {groupName}
+                            </AppText>
+                          </View>
+                          <Ionicons
+                            color={colors.muted}
+                            name="chevron-forward"
+                            size={SUGGESTION_CHEVRON_SIZE}
+                          />
+                        </Pressable>
+                      </View>
+                    )
+                  }
+                )}
               </View>
 
               <Button
@@ -823,7 +804,7 @@ function SettleUpForm({
               }}
               style={{ gap: 14 }}
             >
-              {editingForeign || thirdParty ? (
+              {thirdPartyMode ? (
                 <View style={peopleRowFrame(stacked)}>
                   <PersonField
                     disabledId={toId}
@@ -903,7 +884,7 @@ function SettleUpForm({
                       )
                     })}
                   </View>
-                  {!selected && personId === null && (manual || payment) ? (
+                  {personPickerVisible ? (
                     <PersonField
                       disabledId={meId}
                       label={iPaid ? "Who you paid" : "Who paid you"}
@@ -946,51 +927,49 @@ function SettleUpForm({
                           tone={balanceLine.iOwe ? "owe" : "owed"}
                         />
                       </AppText>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: saving }}
-                        disabled={saving}
-                        hitSlop={8}
-                        onPress={() =>
-                          setAmount(
-                            fromMinor(
+                      {canUseBalance ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: saving }}
+                          disabled={saving}
+                          hitSlop={8}
+                          onPress={() =>
+                            setAmount(
+                              fromMinor(
+                                balanceDebt.amount_minor,
+                                balanceDebt.currency
+                              )
+                            )
+                          }
+                          style={({ pressed }) => ({
+                            justifyContent: "center",
+                            minHeight: 44,
+                            opacity: pressed ? 0.6 : 1,
+                          })}
+                        >
+                          <AppText tone="accent" variant="small">
+                            Use{" "}
+                            {formatMoney(
                               balanceDebt.amount_minor,
                               balanceDebt.currency
-                            )
-                          )
-                        }
-                        style={({ pressed }) => ({
-                          opacity: pressed ? 0.6 : 1,
-                        })}
-                      >
-                        <AppText tone="accent" variant="small">
-                          Use{" "}
-                          {formatMoney(
-                            balanceDebt.amount_minor,
-                            balanceDebt.currency
-                          )}
-                        </AppText>
-                      </Pressable>
+                            )}
+                          </AppText>
+                        </Pressable>
+                      ) : null}
                     </View>
                   ) : null}
                 </>
               )}
 
               {manual && !selected && !payment && paymentGroupId !== null ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: saving }}
+                <TextLink
                   disabled={saving}
-                  hitSlop={8}
+                  expanded={thirdParty}
                   onPress={toggleThirdParty}
-                  style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                  tone="accent"
                 >
-                  <AppText tone="accent" variant="small">
-                    {thirdParty
-                      ? "Paid between me and them"
-                      : "Someone else paid"}
-                  </AppText>
-                </Pressable>
+                  {thirdParty ? "Back to my payment" : "Someone else paid"}
+                </TextLink>
               ) : null}
 
               <View
@@ -1027,6 +1006,9 @@ function SettleUpForm({
 
               {warnings.amount ? (
                 <PaymentWarning>{warnings.amount}</PaymentWarning>
+              ) : null}
+              {warnings.reverse ? (
+                <PaymentWarning>{warnings.reverse}</PaymentWarning>
               ) : null}
 
               <View style={{ gap: 6 }}>

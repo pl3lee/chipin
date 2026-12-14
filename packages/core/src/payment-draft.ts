@@ -1,7 +1,12 @@
 import { evaluateAmountExpression } from "./amount-expression"
 import { CURRENCY_OPTIONS } from "./currencies"
 import type { PaymentBody, Person, SuggestionBody } from "./generated/model"
-import { DEFAULT_CURRENCY, formatMoney, normalizeCurrency } from "./money"
+import {
+  DEFAULT_CURRENCY,
+  formatMoney,
+  fromMinor,
+  normalizeCurrency,
+} from "./money"
 import { displayName } from "./person"
 
 export type SuggestionPhrase = {
@@ -187,15 +192,35 @@ export type PaymentWarningsInput = {
   currency: string
   date: string
   debt: SuggestionBody | null
+  groupName?: string | null
   iPaid: boolean
   meId: string
   otherName: string
+  simplified?: boolean
   today: string
 }
 
 export type PaymentWarnings = {
   amount: string | null
   date: string | null
+  reverse: string | null
+}
+
+// A payment the other way round does not settle anything; it grows the balance.
+// A simplified group has no pair edge to name, so it names my side of the group.
+const reverseWarning = (input: PaymentWarningsInput): string => {
+  const where =
+    input.groupName === null || input.groupName === undefined
+      ? ""
+      : ` in ${input.groupName}`
+  if (input.simplified === true) {
+    return input.iPaid
+      ? `This payment increases what you are owed${where}.`
+      : `This payment increases what you owe${where}.`
+  }
+  return input.iPaid
+    ? `This payment increases what ${input.otherName} owes you.`
+    : `This payment increases what you owe ${input.otherName}.`
 }
 
 export const paymentWarnings = (
@@ -218,10 +243,18 @@ export const paymentWarnings = (
           input.iPaid ? `you owe ${input.otherName}` : `${input.otherName} owes`
         }`
       : null
+  const reverse =
+    input.debt !== null &&
+    input.amountMinor !== null &&
+    input.amountMinor > 0 &&
+    !settles
+      ? reverseWarning(input)
+      : null
 
   return {
     amount,
     date: input.date > input.today ? "This date is in the future." : null,
+    reverse,
   }
 }
 
@@ -231,6 +264,8 @@ export type PaymentBalanceInput = {
   meId: string
   otherId: string
   simplified: boolean
+  /** Every row of the group and currency, never filtered to one person: the
+   * simplified group's net is built from all of mine. Null when unknown. */
   suggestions: readonly SuggestionBody[] | null
 }
 
@@ -347,9 +382,55 @@ export const swappedSides = (
   toId: draft.fromId,
 })
 
+export type PaymentDraftState = { draft: PaymentDraft; groupId: string | null }
+
+export type DraftCommit = PaymentDraftState & { baseline: string }
+
+const commit = (draft: PaymentDraft, groupId: string | null): DraftCommit => ({
+  baseline: draftKey(draft, groupId),
+  draft,
+  groupId,
+})
+
+export type BlankDraftInput = {
+  currency?: string
+  groupId: string | null
+  today: string
+}
+
+export const blankDraft = (input: BlankDraftInput): DraftCommit =>
+  commit(
+    {
+      amount: "",
+      currency: input.currency ?? DEFAULT_CURRENCY,
+      date: input.today,
+      fromId: "",
+      notes: "",
+      toId: "",
+    },
+    input.groupId
+  )
+
+const personalPair = (
+  draft: PaymentDraft,
+  meId: string
+): { fromId: string; toId: string } | null => {
+  if (meId === "") {
+    return null
+  }
+  if (draft.fromId === meId && draft.toId !== "" && draft.toId !== meId) {
+    return { fromId: meId, toId: draft.toId }
+  }
+  if (draft.toId === meId && draft.fromId !== "" && draft.fromId !== meId) {
+    return { fromId: draft.fromId, toId: meId }
+  }
+  return null
+}
+
 export type PickedPersonInput = {
-  draft: PaymentDraft
   directionPicked: boolean
+  draft: PaymentDraft
+  editing?: boolean
   groupId: string | null
   meId: string
   personId: string
@@ -359,45 +440,232 @@ export type PickedPersonInput = {
 export const pickedPerson = (
   input: PickedPersonInput
 ): { fromId: string; toId: string } => {
-  if (input.directionPicked || input.meId === "") {
-    return input.draft.fromId === input.meId
-      ? { fromId: input.meId, toId: input.personId }
-      : { fromId: input.personId, toId: input.draft.toId }
+  const { draft, meId, personId } = input
+  if (meId === "") {
+    return draft.fromId === ""
+      ? { fromId: "", toId: personId }
+      : { fromId: draft.fromId, toId: personId }
+  }
+  const pair = personalPair(draft, meId)
+  // Correcting a recorded payment replaces only its other endpoint, so the
+  // direction it was recorded in survives unless the user flips it.
+  if (input.editing === true && pair !== null) {
+    return pair.fromId === meId
+      ? { fromId: meId, toId: personId }
+      : { fromId: personId, toId: meId }
+  }
+  if (input.directionPicked) {
+    return draft.toId === meId
+      ? { fromId: personId, toId: meId }
+      : { fromId: meId, toId: personId }
   }
   const debt = debtForPair(
     input.suggestions,
-    input.meId,
-    input.personId,
-    input.draft.currency,
+    meId,
+    personId,
+    draft.currency,
     input.groupId
   )
-  return settlingDirection(debt, input.meId)
-    ? { fromId: input.meId, toId: input.personId }
-    : { fromId: input.personId, toId: input.meId }
+  return settlingDirection(debt, meId)
+    ? { fromId: meId, toId: personId }
+    : { fromId: personId, toId: meId }
 }
 
-export type PaymentFormInput = {
-  draft: PaymentDraft
-  editing: boolean
+export type SuggestionDraftInput = {
+  fallbackGroupId: string | null
+  suggestion: SuggestionBody
+  today: string
+}
+
+export const suggestionDraft = (input: SuggestionDraftInput): DraftCommit =>
+  commit(
+    {
+      amount: fromMinor(
+        input.suggestion.amount_minor,
+        input.suggestion.currency
+      ),
+      currency: input.suggestion.currency,
+      date: input.today,
+      fromId: input.suggestion.from.id,
+      notes: "",
+      toId: input.suggestion.to.id,
+    },
+    input.suggestion.group_id ?? input.fallbackGroupId
+  )
+
+export type ManualDraftInput = {
+  groupCurrency?: string | null
   groupId: string | null
-  manual: boolean
   meId: string
-  people: readonly Person[]
-  selected: SuggestionBody | null
+  myCurrency?: string | null
+  personId: string | null
   suggestions: readonly SuggestionBody[]
   today: string
 }
 
+export const manualDraft = (input: ManualDraftInput): DraftCommit => {
+  const blank = blankDraft({
+    currency: paymentCurrency(input.groupCurrency, input.myCurrency),
+    groupId: input.groupId,
+    today: input.today,
+  })
+  if (input.personId === null || input.personId === "" || input.meId === "") {
+    return commit({ ...blank.draft, fromId: input.meId }, input.groupId)
+  }
+  const sides = pickedPerson({
+    directionPicked: false,
+    draft: blank.draft,
+    groupId: input.groupId,
+    meId: input.meId,
+    personId: input.personId,
+    suggestions: input.suggestions,
+  })
+  return commit({ ...blank.draft, ...sides }, input.groupId)
+}
+
+export type EditedPayment = {
+  currency: string
+  date: string
+  group_id: string | null
+  notes: string
+  payers: readonly { person: Person }[] | null
+  shares: readonly { person: Person }[] | null
+  total_minor: number
+}
+
+export const editDraft = (
+  payment: EditedPayment,
+  fallbackGroupId: string | null
+): DraftCommit =>
+  commit(
+    {
+      amount: fromMinor(payment.total_minor, payment.currency),
+      currency: payment.currency,
+      date: payment.date,
+      fromId: payment.payers?.[0]?.person.id ?? "",
+      notes: payment.notes,
+      toId: payment.shares?.[0]?.person.id ?? "",
+    },
+    payment.group_id ?? fallbackGroupId
+  )
+
+export type PersonalDraft = {
+  directionPicked: boolean
+  draft: PaymentDraft
+  groupId: string | null
+}
+
+export type ThirdPartyToggleInput = {
+  directionPicked: boolean
+  draft: PaymentDraft
+  groupId: string | null
+  meId: string
+  personId: string | null
+  personal: PersonalDraft | null
+  suggestions: readonly SuggestionBody[]
+  thirdParty: boolean
+}
+
+export type ThirdPartyStep = {
+  directionPicked: boolean
+  fromId: string
+  personal: PersonalDraft | null
+  thirdParty: boolean
+  toId: string
+}
+
+// "Someone else paid" keeps the personal draft aside and gives it back, with
+// its direction, when the user returns. Without one it falls back to the
+// person the screen was opened for, or to an empty counterparty so the picker
+// can ask for one.
+export const thirdPartyToggle = (
+  input: ThirdPartyToggleInput
+): ThirdPartyStep => {
+  if (!input.thirdParty) {
+    return {
+      directionPicked: input.directionPicked,
+      fromId: input.draft.fromId,
+      personal: {
+        directionPicked: input.directionPicked,
+        draft: input.draft,
+        groupId: input.groupId,
+      },
+      thirdParty: true,
+      toId: input.draft.toId,
+    }
+  }
+
+  const restored =
+    input.personal === null
+      ? null
+      : personalPair(input.personal.draft, input.meId)
+  if (input.personal !== null && restored !== null) {
+    return {
+      directionPicked: input.personal.directionPicked,
+      fromId: restored.fromId,
+      personal: null,
+      thirdParty: false,
+      toId: restored.toId,
+    }
+  }
+
+  const scoped = input.personId ?? ""
+  if (scoped === "" || input.meId === "") {
+    return {
+      directionPicked: false,
+      fromId: input.meId,
+      personal: null,
+      thirdParty: false,
+      toId: "",
+    }
+  }
+  const sides = pickedPerson({
+    directionPicked: false,
+    draft: { ...input.draft, fromId: "", toId: "" },
+    groupId: input.groupId,
+    meId: input.meId,
+    personId: scoped,
+    suggestions: input.suggestions,
+  })
+  return {
+    directionPicked: false,
+    fromId: sides.fromId,
+    personal: null,
+    thirdParty: false,
+    toId: sides.toId,
+  }
+}
+
+export type PaymentFormInput = {
+  draft: PaymentDraft
+  /** True while correcting a recorded payment: no balance line, because the
+   * rows already count it, and no amount warning either. */
+  editing: boolean
+  /** The payment's group when it is loaded; null leaves the wording pair-only. */
+  group: { name: string; simplified: boolean } | null
+  groupId: string | null
+  manual: boolean
+  meId: string
+  people: readonly Person[]
+  personId: string | null
+  selected: SuggestionBody | null
+  suggestions: readonly SuggestionBody[]
+  thirdParty: boolean
+  today: string
+}
+
 export type PaymentForm = {
-  editingForeign: boolean
+  balance: SuggestionBody | null
+  balanceLine: SuggestionLine | null
+  canUseBalance: boolean
   formVisible: boolean
   iPaid: boolean
   meInvolved: boolean
   otherId: string
   otherName: string | null
   otherPerson: Person | null
-  balance: SuggestionBody | null
-  balanceLine: SuggestionLine | null
+  personPickerVisible: boolean
+  thirdPartyMode: boolean
   warnings: PaymentWarnings
 }
 
@@ -436,25 +704,45 @@ export const paymentForm = (input: PaymentFormInput): PaymentForm => {
           input.groupId
         )
       : null
+  const settles =
+    balance !== null &&
+    (iPaid ? balance.from.id === meId : balance.to.id === meId)
+  const thirdPartyMode = input.thirdParty || (input.editing && foreign)
 
   return {
     balance,
     balanceLine: balance ? suggestionLine(balance, meId) : null,
-    editingForeign: input.editing && foreign,
+    // The shortcut only fills a payment that settles the balance; the other
+    // direction stays recordable, it just warns instead.
+    canUseBalance: settles,
     formVisible: input.editing || input.manual || input.selected !== null,
     iPaid,
     meInvolved,
     otherId,
     otherName,
     otherPerson,
+    // Ask for a counterparty whenever the personal draft has none, even on a
+    // screen that was opened for a person.
+    personPickerVisible:
+      !thirdPartyMode &&
+      !foreign &&
+      (input.editing || input.manual) &&
+      input.selected === null &&
+      (input.editing ||
+        input.personId === null ||
+        input.personId === "" ||
+        otherId === ""),
+    thirdPartyMode,
     warnings: paymentWarnings({
       amountMinor: amount.ok ? amount.amountMinor : null,
       currency: draft.currency,
       date: draft.date,
       debt: balance,
+      groupName: input.group?.name ?? null,
       iPaid,
       meId,
       otherName: otherName ?? "",
+      simplified: input.group?.simplified === true,
       today: input.today,
     }),
   }
@@ -462,6 +750,7 @@ export const paymentForm = (input: PaymentFormInput): PaymentForm => {
 
 export type RecordedForPaymentInput = {
   currency: string
+  /** The group when loaded; null keeps the confirmation to the pair. */
   group: { name: string; simplified: boolean } | null
   groupId: string | null
   iPaid: boolean
@@ -469,7 +758,10 @@ export type RecordedForPaymentInput = {
   otherId: string
   otherName: string
   paymentMinor: number
+  /** False for a third-party payment, which has no balance of mine to project. */
   personal: boolean
+  /** Every row of the group and currency, never filtered to one person, so a
+   * simplified group projects my net; null only when the lookup failed. */
   suggestions: readonly SuggestionBody[] | null
 }
 

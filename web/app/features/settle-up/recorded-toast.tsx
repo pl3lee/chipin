@@ -17,9 +17,7 @@ export const showRecordedToast = (line: RecordedPayment | null) => {
     </>,
     {
       closeButton: false,
-      icon: (
-        <Check className="size-4 text-[oklch(0.79_0.13_160)] dark:text-[oklch(0.52_0.12_160)]" />
-      ),
+      icon: <Check className="size-4 text-on-inverse-owed" />,
       style: {
         background: "var(--foreground)",
         border: "none",

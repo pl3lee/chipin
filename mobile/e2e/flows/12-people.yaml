@@ -162,7 +162,9 @@ tags: [people]
 - extendedWaitUntil:
     visible: "Other payment"
     timeout: 20000
-- tapOn: "Other payment"
+- tapOn:
+    text: "Other payment"
+    enabled: true
 - scrollUntilVisible:
     element:
       id: "Amount"
