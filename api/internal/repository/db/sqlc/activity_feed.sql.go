@@ -326,8 +326,8 @@ SELECT
     subject.updated_at AS subject_updated_at,
     subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
-    COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
-    COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor,
+    CASE WHEN live_expense.id IS NOT NULL THEN COALESCE(paid.total_minor, 0) ELSE 0 END::bigint AS my_paid_minor,
+    CASE WHEN live_expense.id IS NOT NULL THEN COALESCE(owed.total_minor, 0) ELSE 0 END::bigint AS my_owed_minor,
     COALESCE(live_expense.currency, '')::text AS subject_currency,
     COALESCE(live_expense.total_minor, 0)::bigint AS subject_total_minor,
     COALESCE(live_expense.kind, '')::text AS subject_kind

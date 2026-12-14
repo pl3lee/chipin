@@ -40,7 +40,6 @@ const activity = (
   my_effect_minor: 0,
   payload: {},
   read: false,
-  subject_expense: null as unknown as ActivityBody["subject_expense"],
   via_agent: false,
   ...overrides,
 })
@@ -785,7 +784,6 @@ describe("activityReadBatches", () => {
 })
 
 describe("setActivitiesRead", () => {
-  const page = (...rows: ActivityBody[]) => rows
   const rows = () => [
     activity("expense_created", { id: "a1", read: false }),
     activity("expense_created", { id: "a2", read: true }),
@@ -794,7 +792,7 @@ describe("setActivitiesRead", () => {
 
   it("marks named unread rows across pages and reports each flipped id once", () => {
     const pages = [rows(), rows()]
-    const result = setActivitiesRead(pages, new Set(["a1", "a2"]), true)
+    const result = setActivitiesRead(pages, new Set(["a1", "a2"]))
     expect(result.flipped).toEqual(["a1"])
     expect(result.pages[0]?.map((item) => item.read)).toEqual([
       true,
@@ -805,31 +803,20 @@ describe("setActivitiesRead", () => {
   })
 
   it("marks every unread row when ids is null", () => {
-    const result = setActivitiesRead([rows()], null, true)
+    const result = setActivitiesRead([rows()], null)
     expect(result.flipped).toEqual(["a1", "a3"])
     expect(result.pages[0]?.every((item) => item.read)).toBe(true)
-  })
-
-  it("restores named read rows when read is false", () => {
-    const result = setActivitiesRead([rows()], new Set(["a1", "a2"]), false)
-    expect(result.flipped).toEqual(["a2"])
-    expect(result.pages[0]?.map((item) => item.read)).toEqual([
-      false,
-      false,
-      false,
-    ])
   })
 })
 
 describe("nextUnreadCount", () => {
   it("zeroes the count for a mark-all read", () => {
-    expect(nextUnreadCount(52, null, true, 20)).toBe(0)
+    expect(nextUnreadCount(52, null, 20)).toBe(0)
   })
 
-  it("moves the count by the flipped rows and never below zero", () => {
-    expect(nextUnreadCount(52, new Set(["a1"]), true, 1)).toBe(51)
-    expect(nextUnreadCount(1, new Set(["a1"]), true, 5)).toBe(0)
-    expect(nextUnreadCount(50, new Set(["a1"]), false, 2)).toBe(52)
+  it("lowers the count by the flipped rows and never below zero", () => {
+    expect(nextUnreadCount(52, new Set(["a1"]), 1)).toBe(51)
+    expect(nextUnreadCount(1, new Set(["a1"]), 5)).toBe(0)
   })
 })
 

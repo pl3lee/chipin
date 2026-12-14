@@ -37,7 +37,6 @@ const activity = (
   my_effect_minor: 0,
   payload: {},
   read: false,
-  subject_expense: null as unknown as ActivityBody["subject_expense"],
   via_agent: false,
   ...overrides,
 })

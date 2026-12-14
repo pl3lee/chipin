@@ -426,22 +426,20 @@ export const activityReadBatches = (
 
 export const setActivitiesRead = (
   pages: readonly (readonly ActivityBody[])[],
-  ids: ReadonlySet<string> | null,
-  read: boolean
+  ids: ReadonlySet<string> | null
 ): { flipped: string[]; pages: ActivityBody[][] } => {
   const flipped: string[] = []
   const seen = new Set<string>()
   const nextPages = pages.map((page) =>
     page.map((activity) => {
-      const applies = ids === null || ids.has(activity.id)
-      if (!applies || activity.read === read) {
+      if (activity.read || (ids !== null && !ids.has(activity.id))) {
         return activity
       }
       if (!seen.has(activity.id)) {
         seen.add(activity.id)
         flipped.push(activity.id)
       }
-      return { ...activity, read }
+      return { ...activity, read: true }
     })
   )
   return { flipped, pages: nextPages }
@@ -450,14 +448,8 @@ export const setActivitiesRead = (
 export const nextUnreadCount = (
   count: number,
   ids: ReadonlySet<string> | null,
-  read: boolean,
   flipped: number
-): number => {
-  if (ids === null && read) {
-    return 0
-  }
-  return Math.max(0, count + (read ? -flipped : flipped))
-}
+): number => (ids === null ? 0 : Math.max(0, count - flipped))
 
 export const activityTarget = (
   activity: ActivityBody,

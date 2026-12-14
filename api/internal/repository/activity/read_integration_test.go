@@ -235,6 +235,43 @@ func TestActivityRepositoryListFeedSubjectAfterRemoval(t *testing.T) {
 	require.Equal(t, int64(1000), *page.Items[2].Payload.TotalMinor)
 }
 
+func TestActivityRepositoryConversionSubjectIsAbsent(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := seedReadFixture(t)
+	legID := uuid.MustParse("0195df03-b401-7000-8000-00000008000c")
+	activityID := uuid.MustParse("0195df03-b401-7000-8000-00000008000d")
+	_, err := pool.Exec(t.Context(), `
+		INSERT INTO expenses (id, group_id, kind, description, category, currency, total_minor, split_method, expense_date, created_by_user_id, updated_by_user_id, created_at, updated_at)
+		VALUES ($1, $2, 'conversion', 'Conversion leg', 'general', 'USD', 500, 'equal', $3, $4, $4, now(), now())
+	`, legID, groupID, baseTime, friendID)
+	require.NoError(t, err)
+	_, err = pool.Exec(t.Context(), "INSERT INTO expense_payers (expense_id, user_id, paid_minor) VALUES ($1, $2, 500)", legID, meID)
+	require.NoError(t, err)
+	_, err = pool.Exec(t.Context(), "INSERT INTO expense_shares (expense_id, user_id, owed_minor) VALUES ($1, $2, 500)", legID, friendID)
+	require.NoError(t, err)
+	recordActivity(t, repository, domainactivity.NewActivity{
+		ID: activityID, ActorUserID: friendID, Kind: domainactivity.KindCurrencyConverted,
+		GroupID: groupID, ExpenseID: legID,
+		Payload:    domainactivity.Payload{Currency: "USD", TotalMinor: int64Ptr(500)},
+		Recipients: []uuid.UUID{meID}, CreatedAt: baseTime.Add(5 * time.Minute),
+	})
+
+	history, err := repository.ListExpenseHistory(t.Context(), meID, legID)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Nil(t, history[0].SubjectExpense)
+	require.Equal(t, int64(0), history[0].MyEffectMinor)
+
+	page, err := repository.ListFeed(t.Context(), domainactivity.FeedQuery{UserID: meID, Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, activityID, page.Items[0].ID)
+	require.Nil(t, page.Items[0].SubjectExpense)
+	require.Equal(t, int64(0), page.Items[0].MyEffectMinor)
+}
+
+func int64Ptr(value int64) *int64 { return &value }
+
 func TestActivityRepositoryListFeedCursor(t *testing.T) {
 	t.Parallel()
 

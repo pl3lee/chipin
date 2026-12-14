@@ -2,8 +2,6 @@ import {
   ACTIVITY_LABELS,
   activityReadBatches,
   activityTarget,
-  nextUnreadCount,
-  setActivitiesRead,
 } from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
 import {
@@ -13,7 +11,7 @@ import {
 } from "@tanstack/react-query"
 import { useNavigation, useRouter } from "expo-router"
 import { useEffect, useRef, useState } from "react"
-import { Alert, AppState, FlatList, Pressable, View } from "react-native"
+import { AppState, FlatList, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import {
   ActivityRow,
@@ -29,19 +27,17 @@ import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   getGetV1ActivityQueryKey,
-  getGetV1ActivityUnreadCountQueryKey,
   getV1Activity,
   type getV1ActivityResponse,
-  type getV1ActivityUnreadCountResponse,
   useGetV1ActivityUnreadCount,
   useGetV1Me,
-  usePostV1ActivityRead,
 } from "@/generated/api/client"
 import {
   type ActivityDay,
   groupActivitiesByDay,
   unreadActivityIds,
 } from "@/lib/activity-feed"
+import { activityReadsFor } from "@/lib/activity-reads"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
@@ -72,45 +68,16 @@ function ActivityFeedSkeleton() {
   )
 }
 
-type PendingRead = { flipped: number; ids: ReadonlySet<string> | null }
-
 export default function ActivityScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const applyPending = (activities: ActivityBody[]): ActivityBody[] => {
-    let next = activities
-    for (const entry of pendingRef.current) {
-      next = setActivitiesRead([next], entry.ids, true).pages[0] ?? next
-    }
-    return next
-  }
-
-  const pendingCount = (count: number): number => {
-    let next = count
-    for (const entry of pendingRef.current) {
-      next = nextUnreadCount(next, entry.ids, true, entry.flipped)
-    }
-    return next
-  }
-
-  const [pendingVersion, setPendingVersion] = useState(0)
-  void pendingVersion
-  const pendingRef = useRef<PendingRead[]>([])
-  const unreadQuery = useGetV1ActivityUnreadCount({
-    query: {
-      subscribed,
-      select: (response) =>
-        response?.status === 200
-          ? { ...response, data: { count: pendingCount(response.data.count) } }
-          : response,
-    },
-  })
-  const markRead = usePostV1ActivityRead()
+  const unreadQuery = useGetV1ActivityUnreadCount({ query: { subscribed } })
   const navigation = useNavigation()
   const [fromOthers, setFromOthers] = useState(false)
+  const [markAllPending, setMarkAllPending] = useState(false)
   const activitiesRef = useRef<ActivityBody[]>([])
   const flushRef = useRef<() => void>(() => undefined)
   const tabSelectedRef = useRef(false)
@@ -133,20 +100,6 @@ export default function ActivityScreen() {
         ...(pageParam ? { cursor: pageParam } : {}),
       }),
     queryKey: getGetV1ActivityQueryKey(activityParams),
-    select: (data) => ({
-      ...data,
-      pages: data.pages.map((page) =>
-        page.status === 200 && page.data.activities !== null
-          ? {
-              ...page,
-              data: {
-                ...page.data,
-                activities: applyPending(page.data.activities),
-              },
-            }
-          : page
-      ),
-    }),
     subscribed,
   })
 
@@ -155,91 +108,11 @@ export default function ActivityScreen() {
       (page) => successData(page.data)?.activities ?? []
     ) ?? []
 
-  const applyReadState = (
-    ids: ReadonlySet<string> | null,
-    read: boolean
-  ): string[] => {
-    const flipped: string[] = []
-    const seen = new Set<string>()
-    queryClient.setQueriesData<InfiniteData<getV1ActivityResponse>>(
-      { queryKey: ["/v1/activity"] },
-      (old) => {
-        if (!old) {
-          return old
-        }
-        const validPages = old.pages.flatMap((page) =>
-          page.status === 200 && page.data.activities !== null
-            ? [page.data.activities]
-            : []
-        )
-        const result = setActivitiesRead(validPages, ids, read)
-        for (const id of result.flipped) {
-          if (!seen.has(id)) {
-            seen.add(id)
-            flipped.push(id)
-          }
-        }
-        let index = 0
-        return {
-          ...old,
-          pages: old.pages.map((page) => {
-            if (page.status !== 200 || page.data.activities === null) {
-              return page
-            }
-            const activities = result.pages[index] ?? page.data.activities
-            index += 1
-            return { ...page, data: { ...page.data, activities } }
-          }),
-        }
-      }
-    )
-    queryClient.setQueryData<getV1ActivityUnreadCountResponse>(
-      getGetV1ActivityUnreadCountQueryKey(),
-      (old) =>
-        old?.status === 200
-          ? {
-              ...old,
-              data: {
-                count: nextUnreadCount(
-                  old.data.count,
-                  ids,
-                  read,
-                  flipped.length
-                ),
-              },
-            }
-          : old
-    )
-    return flipped
-  }
-
-  const sendRead = (
-    ids: string[] | null,
-    send: () => Promise<unknown>,
-    onError?: (caught: unknown) => void
-  ) => {
-    void queryClient.cancelQueries({ queryKey: ["/v1/activity"] })
-    const flipped = applyReadState(ids === null ? null : new Set(ids), true)
-    const entry: PendingRead = {
-      flipped: flipped.length,
-      ids: ids === null ? null : new Set(ids),
-    }
-    pendingRef.current = [...pendingRef.current, entry]
-    setPendingVersion((value) => value + 1)
-    void send()
-      .catch((caught: unknown) => onError?.(caught))
-      .finally(() => {
-        pendingRef.current = pendingRef.current.filter((item) => item !== entry)
-        setPendingVersion((value) => value + 1)
-        void queryClient.invalidateQueries()
-      })
-  }
+  const reads = activityReadsFor(queryClient)
 
   const flushRead = () => {
     for (const batch of activityReadBatches(activitiesRef.current)) {
-      sendRead(batch, () =>
-        markRead.mutateAsync({ data: { activity_ids: batch } })
-      )
+      void reads.markRead(batch)
     }
   }
 
@@ -263,12 +136,17 @@ export default function ActivityScreen() {
       }
       if (!tabSelectedRef.current && selected) {
         setFromOthers(false)
+        void reads.whenIdle().then(() =>
+          queryClient.invalidateQueries({
+            queryKey: getGetV1ActivityQueryKey(),
+          })
+        )
       }
       tabSelectedRef.current = selected
     }
     checkTab()
     return navigation.addListener("state", checkTab)
-  }, [navigation])
+  }, [navigation, queryClient, reads])
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (status) => {
@@ -303,38 +181,39 @@ export default function ActivityScreen() {
     const previous = prevUnreadRef.current
     prevUnreadRef.current = unreadCount
     if (subscribed && previous !== undefined && unreadCount > previous) {
-      void queryClient.invalidateQueries({
-        queryKey: getGetV1ActivityQueryKey(
-          fromOthers ? { from_others: true } : undefined
-        ),
-      })
+      void reads.whenIdle().then(() =>
+        queryClient.invalidateQueries({
+          queryKey: getGetV1ActivityQueryKey(
+            fromOthers ? { from_others: true } : undefined
+          ),
+        })
+      )
     }
-  }, [fromOthers, queryClient, subscribed, unreadCount])
+  }, [fromOthers, queryClient, reads, subscribed, unreadCount])
   const error = activityQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
-    activityQuery.refetch,
-    meQuery.refetch,
-    unreadQuery.refetch,
+    async () => {
+      await reads.whenIdle()
+      const [result] = await Promise.all([
+        activityQuery.refetch(),
+        meQuery.refetch(),
+        unreadQuery.refetch(),
+      ])
+      return result
+    },
   ])
 
   const markAllRead = () => {
-    sendRead(
-      null,
-      () => markRead.mutateAsync({ data: {} }),
-      (caught) => {
-        Alert.alert("Could not mark the activity read", describeError(caught))
-      }
-    )
+    setMarkAllPending(true)
+    void reads.markAll().finally(() => setMarkAllPending(false))
   }
 
   const markOneRead = (activity: ActivityBody) => {
     if (activity.read) {
       return
     }
-    sendRead([activity.id], () =>
-      markRead.mutateAsync({ data: { activity_ids: [activity.id] } })
-    )
+    void reads.markRead([activity.id])
   }
 
   const open = (activity: ActivityBody) => {
@@ -446,23 +325,21 @@ export default function ActivityScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{
-                  disabled: unreadCount === 0 || markRead.isPending,
+                  disabled: unreadCount === 0 || markAllPending,
                 }}
-                disabled={unreadCount === 0 || markRead.isPending}
+                disabled={unreadCount === 0 || markAllPending}
                 hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
                 onPress={() => void markAllRead()}
                 style={({ pressed }) => ({
                   justifyContent: "center",
                   minHeight: 44,
                   opacity:
-                    pressed || markRead.isPending || unreadCount === 0
-                      ? 0.6
-                      : 1,
+                    pressed || markAllPending || unreadCount === 0 ? 0.6 : 1,
                   paddingHorizontal: 8,
                 })}
               >
                 <AppText tone="accent" variant="small">
-                  {markRead.isPending
+                  {markAllPending
                     ? "Marking read…"
                     : ACTIVITY_LABELS.markAllRead}
                 </AppText>

@@ -85,7 +85,6 @@ const activity = (overrides: Partial<ActivityBody> = {}): ActivityBody => ({
   my_effect_minor: 0,
   payload: { expense_description: "Tacos" },
   read: false,
-  subject_expense: null as unknown as ActivityBody["subject_expense"],
   via_agent: false,
   ...overrides,
 })
