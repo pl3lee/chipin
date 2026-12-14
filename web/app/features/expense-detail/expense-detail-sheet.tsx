@@ -1,5 +1,6 @@
 import { describeActivity } from "@chipin/core/activity"
 import { localDateISO } from "@chipin/core/date"
+import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
 import { expenseEffect } from "@chipin/core/expense-effect"
 import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
@@ -243,9 +244,6 @@ function PaymentParties({
     </div>
   )
 }
-
-const deleteExpenseMutationKey = (expenseId: string) =>
-  ["deleteExpense", expenseId] as const
 
 function ExpenseDetail({
   expense,

@@ -1,4 +1,5 @@
 import type { ClaimChange } from "@chipin/core/claim-changes"
+import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import type { CommentBody, Expense, Item } from "@chipin/core/generated/model"
 import { paymentDetails } from "@chipin/core/payment"
 import { useIsMutating, useQueryClient } from "@tanstack/react-query"
@@ -72,7 +73,6 @@ import {
   usePostV1ExpensesByExpenseIdRestore,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { deleteExpenseMutationKey } from "@/lib/delete-expense"
 import { describeError } from "@/lib/errors"
 import {
   claimablePeople,
