@@ -9,6 +9,7 @@ import {
   type ExpenseEditorState,
   expenseEditorReducer,
   type FieldError,
+  groupRemovalWarning,
   initialState,
   itemTotalMinor,
   liveMembers,
@@ -44,6 +45,16 @@ import {
   useState,
 } from "react"
 import { toast } from "sonner"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -512,6 +523,10 @@ function ExpenseEditorForm({
   const [savedNotice, setSavedNotice] = useState<SavedExpenseNotice | null>(
     null
   )
+  const [pendingGroupRemoval, setPendingGroupRemoval] = useState<{
+    personIds: string[]
+    warning: string
+  } | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const undoSavedNotice = async () => {
@@ -686,6 +701,13 @@ function ExpenseEditorForm({
             meId={me.id}
             onAddPerson={addPerson}
             onChange={(personIds, groupId) => {
+              if (groupId === null && state.groupId !== null) {
+                const warning = groupRemovalWarning(state)
+                if (warning !== null) {
+                  setPendingGroupRemoval({ personIds, warning })
+                  return
+                }
+              }
               if (groupId !== state.groupId) {
                 const group = groupId
                   ? directoryQuery.groups.find((group) => group.id === groupId)
@@ -959,6 +981,46 @@ function ExpenseEditorForm({
           </div>
         ) : null}
       </div>
+
+      <AlertDialog
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingGroupRemoval(null)
+          }
+        }}
+        open={pendingGroupRemoval !== null}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove the group?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingGroupRemoval?.warning}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground">
+              Keep group
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => {
+                const pending = pendingGroupRemoval
+                setPendingGroupRemoval(null)
+                if (!pending) {
+                  return
+                }
+                dispatch({
+                  personIds: pending.personIds,
+                  type: "removeGroup",
+                })
+              }}
+              variant="outline"
+            >
+              Remove items
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <EditorFooter
         addPersonPending={createFriend.isPending}

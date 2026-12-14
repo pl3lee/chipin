@@ -127,11 +127,8 @@ tags: [expenses]
     env:
       TARGET: "You added Taberna do Mar dinner.*"
 
-# Delete offers Undo, which puts the expense back.
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Delete"
+# Delete lives in the header menu and offers Undo, which puts the expense back.
+- tapOn: "More actions"
 - tapOn: "Delete"
 - tapOn:
     text: "Delete"
@@ -202,11 +199,8 @@ tags: [expenses]
       NAME: "Sam Rivera"
       VALUE: "€16[.]92"
 
-# Edit moves the expense to yesterday, and the detail screen follows.
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Edit"
+# Edit lives in the header menu and moves the expense to yesterday.
+- tapOn: "More actions"
 - tapOn: "Edit"
 - extendedWaitUntil:
     visible: "Edit expense"
@@ -235,3 +229,36 @@ tags: [expenses]
     file: ../subflows/down.yaml
     env:
       TARGET: "You updated Time Out Market lunch.*\\(date\\)"
+
+# Duplicate lands on the copy, and Back returns to the source.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Time Out Market lunch"
+- tapOn: "More actions"
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Duplicate expense"
+    timeout: 20000
+- tapOn:
+    text: "Description"
+    point: "95%,50%"
+- eraseText: 60
+- inputText: "Time Out Market lunch copy"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Save"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "^Time Out Market lunch copy$"
+    timeout: 30000
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "^Time Out Market lunch$"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "Added Time Out Market lunch copy"
+    timeout: 20000
+- assertNotVisible: "^Time Out Market lunch copy$"

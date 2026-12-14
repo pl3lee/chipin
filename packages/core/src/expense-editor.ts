@@ -343,6 +343,7 @@ export type ExpenseEditorAction<R> =
       members: readonly GroupMemberRef[]
       currency?: string
     }
+  | { type: "removeGroup"; personIds: readonly string[] }
   | { type: "setDescription"; value: string }
   | { type: "setCategory"; categoryId: string | null }
   | { type: "setCurrency"; currency: string }
@@ -563,6 +564,20 @@ const reduceExpenseEditor = <R>(
       return markDirty({
         ...cleared,
         participants: prefillValues(cleared, method, weights),
+      })
+    }
+    case "removeGroup": {
+      const next = reduceExpenseEditor(state, {
+        groupId: null,
+        members: action.personIds.map((id) => ({ id, weight: null })),
+        type: "setGroup",
+      })
+      return markDirty({
+        ...next,
+        amount: fromMinor(itemTotalMinor(state), state.currency),
+        extras: "",
+        items: [],
+        splitMethod: "equal",
       })
     }
     case "setDescription":
@@ -1107,6 +1122,27 @@ export const canCollectItemClaims = (state: ExpenseEditorState): boolean =>
 export const hasUnclaimedLines = (state: ExpenseEditorState): boolean =>
   state.splitMethod === "itemized" &&
   namedItems(state).some((item) => item.personIds.length === 0)
+
+export const groupRemovalWarning = (
+  state: ExpenseEditorState
+): string | null => {
+  if (state.groupId === null || state.splitMethod !== "itemized") {
+    return null
+  }
+  const itemCount = namedItems(state).length
+  const hasTax = (parseMinor(state.extras, state.currency) ?? 0) > 0
+  if (itemCount === 0 && !hasTax) {
+    return null
+  }
+  const title = state.description.trim() || "This expense"
+  const items =
+    itemCount === 0
+      ? null
+      : `${itemCount} ${itemCount === 1 ? "item" : "items"}`
+  const lost = items !== null ? "the items are" : "the tax is"
+  const held = items !== null ? `${items}${hasTax ? " and tax" : ""}` : "tax"
+  return `${title} has ${held}. Without a group ${lost} removed and it is split equally.`
+}
 
 export const payerIds = (state: ExpenseEditorState): string[] => {
   if (!state.multiplePayers) {

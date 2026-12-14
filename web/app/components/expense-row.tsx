@@ -1,3 +1,4 @@
+import { expenseEffect } from "@chipin/core/expense-effect"
 import type { Expense } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName, midSentenceName } from "@chipin/core/person"
@@ -13,7 +14,6 @@ import { Button } from "~/components/ui/button"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { expenseConvertedAmount } from "~/features/conversion/conversion"
 import { useExpenseHighlight } from "~/features/expense-editor/use-expense-highlight"
-import { expenseEffect } from "~/features/expenses/expense-effect"
 import { claimPillLabel, unclaimedCount } from "~/features/expenses/item-claims"
 import {
   usePostV1ConversionsByConversionIdRestore,
@@ -249,7 +249,7 @@ export function ExpenseRow({
             {effect.label}
           </span>
           <Money
-            amountMinor={Math.abs(expense.my_effect_minor)}
+            amountMinor={effect.amountMinor}
             className="font-medium text-sm"
             currency={expense.currency}
             tone={effect.tone}

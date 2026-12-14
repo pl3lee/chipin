@@ -8,6 +8,7 @@ import {
   editorTotalMinor,
   expenseEditorReducer,
   groupDefaultSplit,
+  groupRemovalWarning,
   groupSuggestions,
   hasUnclaimedLines,
   initialState,
@@ -1111,6 +1112,85 @@ describe("unclaimedLinesError", () => {
 
     expect(unclaimedLinesError(state)).toBeNull()
     expect(hasUnclaimedLines(state)).toBe(false)
+  })
+})
+
+describe("groupRemovalWarning", () => {
+  const itemizedState = (patch: Partial<ExpenseEditorState> = {}) => {
+    let state = expenseEditorReducer(
+      { ...stateFor(), amount: "0", description: "Dinner", groupId: "g-1" },
+      { type: "setSplitMethod", method: "itemized" }
+    )
+    state = expenseEditorReducer(state, { type: "addItem" })
+    state = expenseEditorReducer(state, {
+      type: "setItem",
+      key: state.items[0]?.key ?? "",
+      patch: { amount: "24.00", name: "Pasta" },
+    })
+    return { ...state, ...patch }
+  }
+
+  it("warns that items and tax go with the group", () => {
+    const warning = groupRemovalWarning(
+      itemizedState({ description: "Tasting menu", extras: "3.00" })
+    )
+    expect(warning).toBe(
+      "Tasting menu has 1 item and tax. Without a group the items are removed and it is split equally."
+    )
+  })
+
+  it("warns about items alone", () => {
+    expect(
+      groupRemovalWarning(itemizedState({ description: "Tasting menu" }))
+    ).toBe(
+      "Tasting menu has 1 item. Without a group the items are removed and it is split equally."
+    )
+  })
+
+  it("warns about tax alone", () => {
+    expect(
+      groupRemovalWarning(
+        itemizedState({
+          description: "Tasting menu",
+          extras: "3.00",
+          items: [],
+        })
+      )
+    ).toBe(
+      "Tasting menu has tax. Without a group the tax is removed and it is split equally."
+    )
+  })
+
+  it("names an untitled expense", () => {
+    expect(groupRemovalWarning(itemizedState({ description: "  " }))).toBe(
+      "This expense has 1 item. Without a group the items are removed and it is split equally."
+    )
+  })
+
+  it("stays silent when nothing would be lost", () => {
+    expect(groupRemovalWarning(itemizedState({ items: [] }))).toBeNull()
+    expect(
+      groupRemovalWarning(itemizedState({ splitMethod: "equal" }))
+    ).toBeNull()
+    expect(groupRemovalWarning(itemizedState({ groupId: null }))).toBeNull()
+  })
+
+  it("removeGroup clears the items and tax for good", () => {
+    const state = itemizedState({ extras: "3.00" })
+    const removed = expenseEditorReducer(state, {
+      personIds: state.peopleIds,
+      type: "removeGroup",
+    })
+    expect(removed.groupId).toBeNull()
+    expect(removed.items).toEqual([])
+    expect(removed.extras).toBe("")
+    expect(removed.amount).toBe("27.00")
+    expect(removed.splitMethod).toBe("equal")
+    const reItemized = expenseEditorReducer(removed, {
+      method: "itemized",
+      type: "setSplitMethod",
+    })
+    expect(reItemized.items).toEqual([])
   })
 })
 

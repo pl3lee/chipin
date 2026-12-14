@@ -246,8 +246,8 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   (`/app/groups/:id/settings`): as before. No tab bar on the group page.
 - Expense rows (shared with every list): category icon; description; muted second line "You
   paid $36.75" (plus "· Maple Street" outside a group page); on the right my effect as one
-  colored amount with a small muted word above it ("you lent" / "you borrowed"); not involved →
-  muted "not involved" with no amount. The date is a muted "Nov 24" in the second line, not a
+  colored amount with a small muted word above it ("You lent" / "You borrowed"); not involved →
+  muted "Not involved" with no amount. The date is a muted "Nov 24" in the second line, not a
   boxed date stub. Payments: one line "You paid Alex Chen $120.00", muted icon. An itemized
   group expense with unclaimed lines adds a small accent pill "3 to claim" after the
   description. Expenses that still need your confirmation float to the top of the expense list.
@@ -280,8 +280,18 @@ Right-side sheet (full screen on mobile): category icon, description, total, dat
 person's share with method shown ("split by percent"), itemized lines with assignees (above the
 shares while they are a claim checklist), notes, receipt preview (image inline, PDF
 link), recurrence ("repeats monthly, next on Dec 20 · Stop"), comments thread with composer,
-history timeline (from `/history`), actions Edit, Delete (with undo toast that calls restore),
-Duplicate.
+history timeline (from `/history`). Edit, Delete (with its confirm on mobile, and an undo toast
+that calls restore) and Duplicate live in a "⋯" More actions menu in the header, never as
+buttons on the page. While a delete runs the menu is locked, and the detail closes only if it
+is still the one in front. A deleted expense shows its restore action in place.
+
+**Payment detail** (web and mobile). The title names the direction: "Avery paid you" when I
+received, "You paid Avery" when I paid, "Avery paid Sam" between two other people. Beside the
+big amount, in the money font and the owed/lent colour, "You received $120.00" or "You paid
+$120.00"; no effect line when I am neither party, and never "borrowed" or "lent" for a payment.
+A card lists the sender under **From** and the recipient under **To**, with an arrow between
+them, in place of Paid by and Split. Other group members see the same two people and a neutral
+amount. A payment's note card is titled "Note".
 
 **Claim lines** (itemized group expense). The lines section reads as a checklist, each row: the
 line name, its amount in mono, and the people on it as small avatars, or a muted "Unclaimed".
@@ -294,6 +304,13 @@ position in your expense lists. You can confirm with zero items.
   for me at once, optimistically, and rolls back with a toast on failure.
 - "Claim for…" in a row's `⋯` menu (web) or on long-press (mobile, opens a people sheet) claims
   or unclaims for another member, such as a placeholder.
+- Two stacked full-width buttons under the lines (mobile): **Claim for someone else** (primary,
+  on top) opens the line list, then the people sheet for the line picked. **Claim my items**
+  (outline, under it) opens a picker with one checkbox per line, pre-ticked where I already
+  claim it; **Save** writes only the lines I toggled whose intended state differs from the
+  confirmed state, in order, stopping at the first failure. The sheet cannot be dismissed while
+  it saves, and it keeps my ticks if a line fails so a retry writes only what is left. Long-press
+  stays as a shortcut. The tax line sits with the items above them.
 - **Everyone** under **Claim for…** adds every current group member to that line. Each
   person can uncheck the line afterwards to opt out.
 - Under the lines, while any line is unclaimed: "4 of 11 lines unclaimed · they count toward
@@ -310,7 +327,17 @@ common case and nothing else until asked.
 
 1. **With**: chip input. Choosing a group shows one chip for the group ("Maple Street · 2
    people"), not a chip per member; individual people appear as chips only for direct
-   expenses. Prefilled from context; the dialog title is just "Add expense" (no subtitle).
+   expenses. Removing the group chip from an itemized expense that has items or tax first asks
+   "Remove the group?" — "Tasting menu has 6 items and tax. Without a group the items are
+   removed and it is split equally." (tax alone: "Tasting menu has tax. Without a group the
+   tax is removed and it is split equally.") — with **Keep group** (primary) and **Remove items**
+   (destructive), which clears the lines and the tax for good. Keep group changes nothing; with
+   no items and no tax, removing needs no dialog.
+   Saving a duplicate opens the new copy's detail only while the editor that started the save is
+   still open; if it was cancelled during the save, the toast with Undo and View confirms it
+   instead. Duplicate keeps the source open behind the editor, so Back from the copy returns to
+   the source (browser Back on web, in-app Back on mobile). Prefilled from context;
+   the dialog title is just "Add expense" (no subtitle).
    Adding someone creates the friend first: while that request runs the two save actions are
    unavailable, Save shows no progress of its own, Cancel stays available, and the person joins
    the list in hand, so the expense that follows includes them. A membership refusal lands on

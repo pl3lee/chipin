@@ -164,6 +164,12 @@ export default function NewExpenseScreen() {
           initialState={readyState}
           me={me}
           onClose={() => router.back()}
+          onSaved={(saved) => {
+            router.back()
+            if (duplicateOfId !== null) {
+              router.push(`/expense/${saved.id}`)
+            }
+          }}
           previousExpense={null}
         />
       ) : error ? (

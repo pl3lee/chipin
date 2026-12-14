@@ -6,6 +6,7 @@ import {
   apiJson,
   apiJsonAs,
   createTestUser,
+  devApi,
   resetSeed,
 } from "./support/harness"
 
@@ -85,5 +86,46 @@ test.describe("activity", () => {
         name: new RegExp(`Mia Chen added ${activityDescription}`),
       })
     ).toBeVisible()
+  })
+
+  test("opens a received payment with the same direction as Activity", async ({
+    page,
+  }) => {
+    const group = await seededGroup("Maple Street")
+    const me = await devApi.me()
+    const alex = group.members.find((member) => member.name === "Alex Chen")
+    if (!alex) {
+      throw new Error("Maple Street is missing Alex Chen")
+    }
+
+    await apiJson("/v1/payments", {
+      body: JSON.stringify({
+        amount_minor: 4215,
+        currency: group.default_currency,
+        date: todayIso(),
+        from_person_id: alex.id,
+        group_id: group.id,
+        to_person_id: me.id,
+      }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    })
+
+    await openApp(page, "/app/activity")
+    await page.getByRole("link", { name: /you received \$42\.15/ }).click()
+
+    const detail = page.getByRole("dialog", { name: "Alex paid you" })
+    await expect(detail.getByText(/You received\s*\$42\.15/)).toBeVisible()
+    const parties = detail.locator("dl")
+    await expect(
+      parties.getByText("From", { exact: true }).locator("..")
+    ).toContainText("Alex Chen")
+    await expect(
+      parties.getByText("To", { exact: true }).locator("..")
+    ).toContainText("You")
+    await expect(detail.getByText("You borrowed", { exact: true })).toHaveCount(
+      0
+    )
+    await expect(detail.getByRole("heading", { name: /^Split/ })).toHaveCount(0)
   })
 })

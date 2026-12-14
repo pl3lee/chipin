@@ -102,6 +102,10 @@ deliberate exceptions:
   with `chipin://join/<token>?server=<origin>`; the app has no other app to hand off to. The app
   side is the "Invite from another server" confirmation in `docs/UX.md`.
 - **Receipt camera and share sheet** — mobile only. The web app uploads files and copies links.
+- **Claim buttons on item lines** — mobile only. The item claims card carries **Claim my items**
+  (a picker whose Save applies the ticked changes in one batch) and **Claim for someone else**,
+  because claiming on a phone is by whole-row tap or long-press. Web claims per row (the row
+  checkbox for yourself, a per-row menu for someone else), so it needs neither button.
 - **Connecting Apple from Settings** — the app keeps Apple's own sheet on iOS, which proves the
   identity to Apple before the app hands the credential to the server; Android has no Apple sheet,
   so it takes the browser the way Google does. Both come back through the app's own
