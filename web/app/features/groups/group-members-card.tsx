@@ -1,4 +1,9 @@
-import type { GroupBody, GroupMemberBody } from "@chipin/core/generated/model"
+import type {
+  GroupBalancesResponseBody,
+  GroupBody,
+  GroupMemberBody,
+} from "@chipin/core/generated/model"
+import { canRemoveMember, memberBalanceLine } from "@chipin/core/member-balance"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { LogOut, Plus, TriangleAlert, UserMinus } from "lucide-react"
@@ -32,6 +37,7 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
+import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
@@ -41,12 +47,18 @@ import { pluralize } from "~/lib/plural"
 import { PersonSearch } from "./person-search"
 
 export type GroupMembersCardProps = {
+  balances: GroupBalancesResponseBody | null
   group: GroupBody
   meId: string
 }
 
-export function GroupMembersCard({ group, meId }: GroupMembersCardProps) {
+export function GroupMembersCard({
+  balances,
+  group,
+  meId,
+}: GroupMembersCardProps) {
   const navigate = useNavigate()
+  const settleUp = useSettleUp()
   const queryClient = useQueryClient()
   const addMember = usePostV1GroupsByGroupIdMembers()
   const removeMember = useDeleteV1GroupsByGroupIdMembersByPersonId()
@@ -137,6 +149,10 @@ export function GroupMembersCard({ group, meId }: GroupMembersCardProps) {
         <ul className="divide-y divide-dashed divide-border">
           {members.map((member) => {
             const isMe = member.id === meId
+            const memberBalances =
+              balances?.members?.find((entry) => entry.person.id === member.id)
+                ?.balances ?? null
+            const canRemove = !balances || canRemoveMember(memberBalances)
 
             return (
               <li
@@ -158,9 +174,30 @@ export function GroupMembersCard({ group, meId }: GroupMembersCardProps) {
                         (member.is_placeholder ? " · placeholder" : "")
                       : "Placeholder · not signed in yet"}
                   </p>
+                  {balances ? (
+                    <p className="mt-0.5 text-muted-foreground text-xs">
+                      {memberBalanceLine(member, memberBalances, meId)}
+                    </p>
+                  ) : null}
+                  {balances && !canRemove ? (
+                    <button
+                      className="mt-0.5 text-accent-foreground text-xs underline underline-offset-4 hover:text-foreground"
+                      onClick={() =>
+                        settleUp.open(
+                          isMe
+                            ? { groupId: group.id }
+                            : { groupId: group.id, personId: member.id }
+                        )
+                      }
+                      type="button"
+                    >
+                      Settle up
+                    </button>
+                  ) : null}
                 </div>
                 {!isMe ? (
                   <Button
+                    disabled={!canRemove}
                     aria-label={`Remove ${displayName(member, meId)}`}
                     onClick={() => {
                       setRemoveError(null)
@@ -281,6 +318,13 @@ export function GroupMembersCard({ group, meId }: GroupMembersCardProps) {
             </p>
           </div>
           <Button
+            disabled={
+              balances !== null &&
+              !canRemoveMember(
+                balances.members?.find((entry) => entry.person.id === meId)
+                  ?.balances ?? null
+              )
+            }
             onClick={() => {
               setLeaveError(null)
               setLeavingOpen(true)

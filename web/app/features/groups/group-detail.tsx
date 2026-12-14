@@ -3,12 +3,14 @@ import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { ExpenseList, type ListExpensesParams } from "~/components/expense-list"
+import { SectionError } from "~/components/section-error"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "~/components/ui/input-group"
+import { Skeleton } from "~/components/ui/skeleton"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
@@ -21,21 +23,11 @@ import {
   useGroupPage,
 } from "./group-page"
 import { GroupPosition } from "./group-position"
-import { GroupSectionError } from "./group-section-error"
 import { useGroupArchive } from "./use-group-archive"
 import { useGroupInviteUrl } from "./use-invite-url"
 
 export function GroupDetail() {
-  const {
-    balances,
-    balancesFailed,
-    balancesRetrying,
-    group,
-    groupId,
-    isLoading,
-    me,
-    retryBalances,
-  } = useGroupPage()
+  const { balances, group, groupId, isLoading, me } = useGroupPage()
   const expenseEditor = useExpenseEditor()
   const settleUp = useSettleUp()
   const { isPending: isArchiving, setArchived } = useGroupArchive(groupId)
@@ -91,15 +83,17 @@ export function GroupDetail() {
         }}
       />
 
-      {balancesFailed || !balances ? (
-        <GroupSectionError
-          onRetry={retryBalances}
-          retrying={balancesRetrying}
+      {balances.state === "loading" ? (
+        <Skeleton className="h-24 w-full" />
+      ) : balances.state === "failed" || !balances.data ? (
+        <SectionError
+          onRetry={balances.retry}
+          retrying={balances.retrying}
           section="balances"
         />
       ) : (
         <GroupPosition
-          debts={toDebtLines(balances.debts)}
+          debts={toDebtLines(balances.data.debts)}
           groupId={groupId}
           meId={me.id}
         />

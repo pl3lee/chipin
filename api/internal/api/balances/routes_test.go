@@ -161,6 +161,27 @@ func TestBalancesRoutes_GroupBalances(t *testing.T) {
 	}, body))
 }
 
+func TestBalancesRoutes_GroupBalancesPassesSimplifyQuery(t *testing.T) {
+	t.Parallel()
+
+	authSvc := authenticate(t)
+	service := balancesapi.NewServiceMock(t)
+	service.EXPECT().GetGroupBalances(mock.Anything, mock.MatchedBy(func(input balanceservice.GroupBalancesInput) bool {
+		return input.SimplifyDebts != nil && !*input.SimplifyDebts && input.GroupID == groupID && input.ViewerID == meID
+	})).Return(balanceservice.GroupBalancesOutput{
+		Members:    []balanceservice.MemberBalances{},
+		Debts:      []balanceservice.Debt{},
+		Simplified: false,
+	}, nil)
+
+	handler := newBalancesHandler(t, service, authSvc)
+
+	var body balancesapi.GroupBalancesResponseBody
+	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/groups/"+groupID.String()+"/balances?simplify=false", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.False(t, body.Simplified)
+}
+
 func TestBalancesRoutes_GroupBalancesHidesUnknownGroups(t *testing.T) {
 	t.Parallel()
 

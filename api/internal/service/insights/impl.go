@@ -183,6 +183,7 @@ func (s *InsightsServiceImpl) GetInsights(ctx context.Context, input InsightsInp
 		Currency:          input.DefaultCurrency,
 		LeftOutCurrencies: converter.leftOutCurrencies(),
 		Approximate:       converter.approximate,
+		RatesDate:         converter.ratesDate,
 		MyShareMinor:      myShareTotal,
 		PaidMinor:         paidTotal,
 		ByCategory:        byCategory,
@@ -383,6 +384,7 @@ type insightConverter struct {
 	target      money.Currency
 	leftOut     map[money.Currency]struct{}
 	approximate bool
+	ratesDate   string
 }
 
 func (c *insightConverter) convert(ctx context.Context, amount int64, currency money.Currency) (int64, bool, error) {
@@ -398,6 +400,9 @@ func (c *insightConverter) convert(ctx context.Context, amount int64, currency m
 		return 0, false, err
 	}
 	c.approximate = true
+	if converted.RatesDate > c.ratesDate {
+		c.ratesDate = converted.RatesDate
+	}
 
 	return converted.AmountMinor, true, nil
 }

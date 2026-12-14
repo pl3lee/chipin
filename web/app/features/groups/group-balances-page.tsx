@@ -1,6 +1,6 @@
+import { SectionError } from "~/components/section-error"
 import { Skeleton } from "~/components/ui/skeleton"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
-
 import { GroupBalances } from "./group-balances"
 import {
   GroupPageSkeleton,
@@ -8,21 +8,10 @@ import {
   GroupSubPageHeader,
   useGroupPage,
 } from "./group-page"
-import { GroupSectionError } from "./group-section-error"
 import { GroupTotals } from "./group-totals"
 
 export function GroupBalancesPage() {
-  const {
-    balances,
-    balancesFailed,
-    balancesLoading,
-    balancesRetrying,
-    group,
-    groupId,
-    isLoading,
-    me,
-    retryBalances,
-  } = useGroupPage()
+  const { balances, group, groupId, isLoading, me } = useGroupPage()
   const settleUp = useSettleUp()
 
   if (isLoading && !group) {
@@ -37,17 +26,17 @@ export function GroupBalancesPage() {
     <div className="py-5 lg:py-8">
       <GroupSubPageHeader group={group} title="Balances & totals" />
       <div className="mt-6 grid gap-8">
-        {balancesLoading ? (
+        {balances.state === "loading" ? (
           <Skeleton className="h-24 w-full" />
-        ) : balancesFailed || !balances ? (
-          <GroupSectionError
-            onRetry={retryBalances}
-            retrying={balancesRetrying}
+        ) : balances.state === "failed" || !balances.data ? (
+          <SectionError
+            onRetry={balances.retry}
+            retrying={balances.retrying}
             section="balances"
           />
         ) : (
           <GroupBalances
-            balances={balances}
+            balances={balances.data}
             defaultCurrency={group.default_currency}
             groupId={groupId}
             groupName={group.name}

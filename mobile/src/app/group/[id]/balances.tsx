@@ -14,6 +14,7 @@ import {
 } from "@/components/groups/group-totals"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
+import { SectionError } from "@/components/section-error"
 import { SectionLabel } from "@/components/section-label"
 import {
   useGetV1GroupsByGroupId,
@@ -36,7 +37,7 @@ export default function GroupBalancesScreen() {
   const groupQuery = useGetV1GroupsByGroupId(groupId, {
     query: { subscribed },
   })
-  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, undefined, {
     query: { subscribed },
   })
 
@@ -54,7 +55,7 @@ export default function GroupBalancesScreen() {
   const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const canConvert =
     group !== null &&
-    balancesQuery.isSuccess &&
+    balances !== null &&
     shouldOfferConversion(
       (balances?.members ?? []).flatMap((member) => member.balances ?? []),
       group.default_currency
@@ -83,7 +84,9 @@ export default function GroupBalancesScreen() {
         />
       ) : null}
 
-      {!isLoading && !group && (!pageError || isNotFoundError(pageError)) ? (
+      {!groupQuery.isLoading &&
+      !group &&
+      (!groupQuery.error || isNotFoundError(groupQuery.error)) ? (
         <EmptyState
           actionLabel="Back to groups"
           body="It may have been deleted, or you are not a member any more."
@@ -94,15 +97,7 @@ export default function GroupBalancesScreen() {
 
       {group ? (
         <>
-          {balancesQuery.isLoading ? (
-            <GroupBalancesSkeleton />
-          ) : balancesQuery.isError || !balances ? (
-            <ErrorNotice
-              message="Couldn't load balances."
-              onRetry={() => void balancesQuery.refetch()}
-              retryLabel="Retry balances"
-            />
-          ) : (
+          {balances ? (
             <GroupBalances
               balances={balances}
               groupId={groupId}
@@ -112,6 +107,14 @@ export default function GroupBalancesScreen() {
                   `/settle-up?groupId=${encodeURIComponent(groupId)}&personId=${encodeURIComponent(personId)}`
                 )
               }
+            />
+          ) : balancesQuery.isLoading ? (
+            <GroupBalancesSkeleton />
+          ) : (
+            <SectionError
+              onRetry={() => void balancesQuery.refetch()}
+              retrying={balancesQuery.isFetching}
+              section="balances"
             />
           )}
 

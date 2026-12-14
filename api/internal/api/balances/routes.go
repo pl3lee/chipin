@@ -38,6 +38,7 @@ type ListBalancesOutput struct {
 type GroupBalancesInput struct {
 	Authorization string `header:"Authorization"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
+	Simplify      string `query:"simplify"`
 }
 
 type GroupBalancesOutput struct {
@@ -144,11 +145,16 @@ func (h Handler) groupBalances(ctx context.Context, input *GroupBalancesInput) (
 	if parseErr != nil {
 		return nil, parseErr
 	}
+	simplify, simplifyErr := optionalSimplify(input.Simplify)
+	if simplifyErr != nil {
+		return nil, simplifyErr
+	}
 
 	result, balanceErr := h.service.GetGroupBalances(ctx, balanceservice.GroupBalancesInput{
 		GroupID:         groupID,
 		ViewerID:        authenticated.User.ID,
 		DefaultCurrency: money.Currency(authenticated.User.NormalizedDefaultCurrency()),
+		SimplifyDebts:   simplify,
 	})
 	if balanceErr != nil {
 		return nil, mapError(ctx, balanceErr)
@@ -203,6 +209,21 @@ func (h Handler) settleUp(ctx context.Context, input *SettleUpInput) (*SettleUpO
 	}
 
 	return &SettleUpOutput{Body: newSettleUpResponseBody(result)}, nil
+}
+
+func optionalSimplify(value string) (*bool, error) {
+	switch value {
+	case "":
+		return nil, nil
+	case "true":
+		simplify := true
+		return &simplify, nil
+	case "false":
+		simplify := false
+		return &simplify, nil
+	default:
+		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "simplify must be true or false")
+	}
 }
 
 func parseUUID(value string, field string) (uuid.UUID, error) {

@@ -26,7 +26,11 @@ import {
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
-import { useGetV1GroupsByGroupId, useGetV1Me } from "@/generated/api/client"
+import {
+  useGetV1GroupsByGroupId,
+  useGetV1GroupsByGroupIdBalances,
+  useGetV1Me,
+} from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError, isNotFoundError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
@@ -45,11 +49,19 @@ export default function GroupSettingsScreen() {
   const groupQuery = useGetV1GroupsByGroupId(groupId, {
     query: { subscribed },
   })
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, undefined, {
+    query: { subscribed },
+  })
   const me = successData(meQuery.data?.data)
   const group = successData(groupQuery.data?.data)
+  const balances = successData(balancesQuery.data?.data)
   const error = groupQuery.error ?? meQuery.error
 
-  const refresh = usePullToRefresh([groupQuery.refetch, meQuery.refetch])
+  const refresh = usePullToRefresh([
+    groupQuery.refetch,
+    balancesQuery.refetch,
+    meQuery.refetch,
+  ])
 
   return (
     <Screen refresh={refresh}>
@@ -103,11 +115,23 @@ export default function GroupSettingsScreen() {
           ) : null}
 
           <GroupSettingsDetails key={group.id} group={group} />
-          <GroupSettingsSplit group={group} meId={me?.id ?? ""} />
+          <GroupSettingsSplit
+            balances={balances}
+            group={group}
+            meId={me?.id ?? ""}
+          />
           <GroupSettingsMembers
+            balances={balances}
             group={group}
             meId={me?.id ?? ""}
             onLeft={() => router.replace("/(tabs)/groups")}
+            onSettleUp={(personId) =>
+              router.push(
+                personId
+                  ? `/settle-up?groupId=${encodeURIComponent(group.id)}&personId=${encodeURIComponent(personId)}`
+                  : `/settle-up?groupId=${encodeURIComponent(group.id)}`
+              )
+            }
           />
           <GroupSettingsInvite group={group} />
           <GroupSettingsDanger

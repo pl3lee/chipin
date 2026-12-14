@@ -1848,6 +1848,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "rates_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "top_expenses": {
             "items": {
               "$ref": "#/components/schemas/Expense"
@@ -1861,6 +1867,7 @@
         "required": [
           "currency",
           "approximate",
+          "rates_date",
           "left_out_currencies",
           "my_share_minor",
           "paid_minor",
@@ -6374,6 +6381,14 @@
             "in": "path",
             "name": "groupId",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "simplify",
             "schema": {
               "type": "string"
             }

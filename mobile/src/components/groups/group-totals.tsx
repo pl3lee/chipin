@@ -1,10 +1,11 @@
+import { shortDateLabel } from "@chipin/core/date"
 import { leftOutCurrenciesNote } from "@chipin/core/rate-hint"
 import { useMemo, useState } from "react"
 import { View } from "react-native"
 
 import { CategoryIcon } from "@/components/category-icon"
-import { ErrorNotice } from "@/components/error-notice"
 import { Money } from "@/components/money"
+import { SectionError } from "@/components/section-error"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -109,13 +110,9 @@ export function GroupTotals({
     : []
   const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
 
-  const isLoading = insightsQuery.isLoading || totalsQuery.isLoading
-  const isReady =
-    !isLoading &&
-    !insightsQuery.isError &&
-    !totalsQuery.isError &&
-    insights !== null &&
-    totals !== null
+  const isReady = insights !== null && totals !== null
+  const isLoading =
+    !isReady && (insightsQuery.isLoading || totalsQuery.isLoading)
   const isEmpty = spent.length === 0 && categoryData.length === 0
 
   return (
@@ -130,13 +127,13 @@ export function GroupTotals({
       {isLoading ? <GroupTotalsSkeleton compact={compact} /> : null}
 
       {!isLoading && !isReady ? (
-        <ErrorNotice
-          message="Couldn't load totals."
+        <SectionError
           onRetry={() => {
             void insightsQuery.refetch()
             void totalsQuery.refetch()
           }}
-          retryLabel="Retry totals"
+          retrying={insightsQuery.isFetching || totalsQuery.isFetching}
+          section="totals"
         />
       ) : null}
 
@@ -148,28 +145,43 @@ export function GroupTotals({
 
       {isReady && !isEmpty ? (
         <>
-          <AppText tone="muted" variant="small">
-            {spent.length > 0 ? "Spent " : null}
-            {spent.map((total, index) => (
-              <AppText key={total.currency} variant="small">
-                {index > 0 ? " · " : ""}
+          <View style={{ gap: 4 }}>
+            {spent.map((total) => (
+              <AppText key={total.currency} tone="muted" variant="small">
+                Spent{" "}
                 <Money
                   amountMinor={total.amountMinor}
                   currency={total.currency}
                   tone="ink"
                   variant="small"
-                />
+                />{" "}
+                (in {total.currency})
               </AppText>
             ))}
-            {spent.length > 0 ? " · " : null}
-            your share {insights.approximate ? "≈ " : ""}
-            <Money
-              amountMinor={insights.my_share_minor}
-              currency={insights.currency}
-              tone="ink"
-              variant="small"
-            />
-          </AppText>
+            <View
+              style={{
+                alignItems: "baseline",
+                flexDirection: "row",
+                gap: 10,
+                justifyContent: "space-between",
+              }}
+            >
+              <AppText tone="muted" variant="small">
+                Your share {insights.approximate ? "≈ " : ""}
+                <Money
+                  amountMinor={insights.my_share_minor}
+                  currency={insights.currency}
+                  tone="ink"
+                  variant="small"
+                />
+              </AppText>
+              {insights.rates_date ? (
+                <AppText tone="muted" variant="caption">
+                  at {shortDateLabel(insights.rates_date)} rates
+                </AppText>
+              ) : null}
+            </View>
+          </View>
 
           {leftOutNote ? (
             <AppText tone="muted" variant="caption">

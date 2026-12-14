@@ -22,5 +22,7 @@ export interface InsightsResponseBody {
   my_share_minor: number;
   paid_minor: number;
   /** @nullable */
+  rates_date: string | null;
+  /** @nullable */
   top_expenses: Expense[] | null;
 }

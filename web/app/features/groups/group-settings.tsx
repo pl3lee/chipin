@@ -6,8 +6,16 @@ import {
   weightPreview,
   weightsDiffer,
 } from "@chipin/core/default-split"
-import type { GroupBody } from "@chipin/core/generated/model"
+import type {
+  GroupBalancesResponseBody,
+  GroupBody,
+} from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
+import {
+  simplifyChangeCount,
+  simplifyChangeLine,
+  simplifyToggleLabel,
+} from "@chipin/core/simplify-debts"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   Archive,
@@ -20,6 +28,7 @@ import {
 import { type ReactNode, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
+import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import {
@@ -41,6 +50,13 @@ import {
   CardTitle,
 } from "~/components/ui/card"
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog"
+import {
   Field,
   FieldDescription,
   FieldError,
@@ -53,9 +69,11 @@ import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1GroupsByGroupId,
+  useGetV1GroupsByGroupIdBalances,
   usePatchV1GroupsByGroupId,
   usePostV1GroupsByGroupIdInviteRotate,
 } from "~/generated/api/client"
+import { toDebtLines } from "./group-balance"
 import { GROUP_KINDS, type GroupKind } from "./group-kind"
 import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
@@ -63,6 +81,7 @@ import { useGroupArchive } from "./use-group-archive"
 import { useGroupInviteUrl } from "./use-invite-url"
 
 export type GroupSettingsProps = {
+  balances: GroupBalancesResponseBody | null
   group: GroupBody
   meId: string
 }
@@ -223,12 +242,31 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
   )
 }
 
-function SimplifyDebtsCard({ group }: { group: GroupBody }) {
+function SimplifyDebtsCard({
+  balances,
+  group,
+  meId,
+}: {
+  balances: GroupBalancesResponseBody | null
+  group: GroupBody
+  meId: string
+}) {
   const queryClient = useQueryClient()
   const update = usePatchV1GroupsByGroupId()
   const [formError, setFormError] = useState<string | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const alternateQuery = useGetV1GroupsByGroupIdBalances(group.id, {
+    simplify: group.simplify_debts ? "false" : "true",
+  })
+  const alternate =
+    alternateQuery.data?.status === 200 ? alternateQuery.data.data : null
+  const changeCount =
+    balances && alternate
+      ? simplifyChangeCount(balances.debts ?? [], alternate.debts ?? [])
+      : null
+  const previewDebts = toDebtLines(alternate?.debts)
 
-  const toggle = async (checked: boolean) => {
+  const toggle = async (checked: boolean): Promise<boolean> => {
     setFormError(null)
     try {
       await update.mutateAsync({
@@ -239,8 +277,10 @@ function SimplifyDebtsCard({ group }: { group: GroupBody }) {
       toast.success(
         checked ? "Debts are now simplified." : "Debts now follow each expense."
       )
+      return true
     } catch (error) {
       setFormError(errorMessage(error))
+      return false
     }
   }
 
@@ -264,33 +304,91 @@ function SimplifyDebtsCard({ group }: { group: GroupBody }) {
       description="Fewer transfers settle the whole group."
       title="Simplify debts"
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <p className="text-muted-foreground text-xs">On · fewest payments</p>
-          <p className="mt-1 font-mono text-xs">
-            Ann <span className="text-muted-foreground">→</span> Jo $20.00
-          </p>
-        </div>
-        <div className="border-border sm:border-l sm:pl-3">
-          <p className="text-muted-foreground text-xs">Off · every expense</p>
-          <p className="mt-1 font-mono text-xs">
-            Ann <span className="text-muted-foreground">→</span> Sam $12.50
-          </p>
-          <p className="font-mono text-xs">
-            Sam <span className="text-muted-foreground">→</span> Jo $7.50
-          </p>
-        </div>
-      </div>
-      <p className="mt-3 text-muted-foreground text-xs leading-relaxed">
-        {group.simplify_debts
-          ? "ChipIn nets everyone's balances across the group, so the debts list shows the fewest payments that settle everyone."
-          : "Each expense creates a debt back to whoever paid it, so you may see more, smaller transfers."}
-      </p>
+      {changeCount !== null ? (
+        <p className="text-muted-foreground text-sm">
+          {simplifyChangeLine(changeCount)}
+          {changeCount > 0 ? (
+            <>
+              {" "}
+              <button
+                className="text-foreground underline underline-offset-4 hover:text-accent-foreground"
+                onClick={() => setPreviewOpen(true)}
+                type="button"
+              >
+                Preview
+              </button>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       {formError ? (
         <Alert className="mt-3" variant="destructive">
           <AlertDescription>{formError}</AlertDescription>
         </Alert>
       ) : null}
+
+      <Dialog onOpenChange={setPreviewOpen} open={previewOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Debts after this change</DialogTitle>
+          </DialogHeader>
+          {previewDebts.length === 0 ? (
+            <p className="px-6 text-muted-foreground text-sm">
+              Nobody owes anybody.
+            </p>
+          ) : (
+            <ul className="grid max-h-80 gap-1 overflow-y-auto px-6">
+              {previewDebts.map((debt) => {
+                const iOwe = debt.from.id === meId
+                const owesMe = debt.to.id === meId
+                return (
+                  <li
+                    className="flex items-baseline justify-between gap-3 text-sm"
+                    key={debt.from.id + debt.to.id + debt.currency}
+                  >
+                    <span>
+                      {iOwe ? (
+                        <>You owe {displayName(debt.to, meId)}</>
+                      ) : owesMe ? (
+                        <>{displayName(debt.from, meId)} owes you</>
+                      ) : (
+                        <>
+                          {displayName(debt.from, meId)} owes{" "}
+                          {displayName(debt.to, meId)}
+                        </>
+                      )}
+                    </span>
+                    <Money
+                      amountMinor={debt.amountMinor}
+                      className="shrink-0 font-medium"
+                      currency={debt.currency}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setPreviewOpen(false)} variant="ghost">
+              Cancel
+            </Button>
+            <Button
+              disabled={update.isPending}
+              onClick={() => {
+                void toggle(!group.simplify_debts).then((done) => {
+                  if (done) {
+                    setPreviewOpen(false)
+                  }
+                })
+              }}
+            >
+              {update.isPending
+                ? "Saving..."
+                : simplifyToggleLabel(group.simplify_debts)}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SettingsCard>
   )
 }
@@ -664,7 +762,7 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   )
 }
 
-export function GroupSettings({ group, meId }: GroupSettingsProps) {
+export function GroupSettings({ balances, group, meId }: GroupSettingsProps) {
   const isArchived = group.archived_at !== null
 
   return (
@@ -681,9 +779,9 @@ export function GroupSettings({ group, meId }: GroupSettingsProps) {
       ) : null}
 
       <GroupDetailsCard group={group} />
-      <SimplifyDebtsCard group={group} />
+      <SimplifyDebtsCard balances={balances} group={group} meId={meId} />
       <DefaultSplitCard group={group} meId={meId} />
-      <GroupMembersCard group={group} meId={meId} />
+      <GroupMembersCard balances={balances} group={group} meId={meId} />
       <InviteCard group={group} />
       <DangerZoneCard group={group} />
     </div>

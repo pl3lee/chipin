@@ -791,8 +791,11 @@ lines is read from its items. Rules:
   balance in at least one currency other than my default and the rates are available. One rates
   fetch per currency per request serves every row, and a currency no source publishes costs its
   own rows their figure without emptying the others'.
-- `GET /v1/groups/{id}/balances` → `{ members: [{ person, balances: [Money], converted }],
-  debts: [{ from: Person, to: Person, currency, amount_minor }], simplified }`.
+- `GET /v1/groups/{id}/balances?simplify=true|false` → `{ members: [{ person, balances: [Money],
+  converted }], debts: [{ from: Person, to: Person, currency, amount_minor }], simplified }`.
+  The optional `simplify` query returns the debts as if the group's simplify-debts setting had
+  that value, without saving it; `simplified` reports the value in effect for the response.
+  Without the query the group's saved setting applies.
 - `GET /v1/friends/{person_id}/balance` → `{ person, balances: [Money], converted, groups:
   [{ group_id, group_name, balances: [Money], converted }], direct: [Money] }` (the Balance
   Explanation).
@@ -802,9 +805,10 @@ lines is read from its items. Rules:
 - `POST /v1/reminders` `{ person_id, group_id? }` → 204, records `reminder_sent`.
 - `GET /v1/insights?group_id&date_from&date_to` → my share in my default currency (other
   currencies converted, `approximate: true` when any were): `{ currency, approximate,
-  left_out_currencies: [string], my_share_minor, paid_minor, by_category: [{ category,
-  amount_minor }], by_month: [{ month: "2026-11", my_share_minor, paid_minor }],
-  top_expenses: [Expense] }`. Amounts in a currency that has no rate, or all foreign amounts
+  rates_date (string date or null: the latest quote date the conversion used, null when
+  nothing was converted), left_out_currencies: [string], my_share_minor, paid_minor,
+  by_category: [{ category, amount_minor }], by_month: [{ month: "2026-11", my_share_minor,
+  paid_minor }], top_expenses: [Expense] }`. Amounts in a currency that has no rate, or all foreign amounts
   while rates are unavailable, are left out of every figure instead of failing the read, and their
   codes are listed in `left_out_currencies` (empty when nothing was left out).
 - `GET /v1/groups/{id}/totals?date_from&date_to` → `{ totals: [{ currency, spent_minor,

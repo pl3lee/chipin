@@ -263,6 +263,10 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   amount; when some currencies had no rate, one muted line under my share names them: "Leaves
   out amounts in XYZ: no exchange rate."). **Settings**
   (`/app/groups/:id/settings`): as before. No tab bar on the group page.
+- A section that fails to load replaces only itself, with its own retry ("Couldn't load
+  balances.", "Couldn't load totals."); the other sections stay usable. When a section already
+  shows data, a failed refresh keeps showing that data instead of the error. The empty state
+  appears only after a successful response with no rows, never beside the error.
 - Expense rows (shared with every list): category icon; description; muted second line "You
   paid $36.75" (plus "· Maple Street" outside a group page); on the right my effect as one
   colored amount with a small muted word above it ("You lent" / "You borrowed"); not involved →

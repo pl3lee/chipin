@@ -1,3 +1,10 @@
+import { shortDateLabel } from "@chipin/core/date"
+import {
+  rangeFilters,
+  TOTALS_PRESETS,
+  type TotalsPreset,
+  totalsRange,
+} from "@chipin/core/group-totals"
 import { minorExponent } from "@chipin/core/money"
 import { leftOutCurrenciesNote } from "@chipin/core/rate-hint"
 import { ChartPie } from "lucide-react"
@@ -18,6 +25,7 @@ import {
 import { CategoryIcon, categoryDefinition } from "~/components/category-icon"
 import { EmptyState } from "~/components/empty-state"
 import { Money } from "~/components/money"
+import { SectionError } from "~/components/section-error"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
@@ -27,13 +35,6 @@ import {
 } from "~/generated/api/client"
 
 import { percentOf, spentByCurrency } from "./group-balance"
-import { GroupSectionError } from "./group-section-error"
-import {
-  rangeFilters,
-  TOTALS_PRESETS,
-  type TotalsPreset,
-  totalsRange,
-} from "./totals-range"
 
 export type GroupTotalsProps = {
   groupId: string
@@ -146,14 +147,15 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
 
   const insights =
     insightsQuery.data?.status === 200 ? insightsQuery.data.data : null
-  const totals =
-    totalsQuery.data?.status === 200 ? (totalsQuery.data.data.totals ?? []) : []
-  const isLoading = insightsQuery.isLoading || totalsQuery.isLoading
-  const loadFailed =
-    insightsQuery.isError ||
-    totalsQuery.isError ||
-    insightsQuery.data?.status !== 200 ||
-    totalsQuery.data?.status !== 200
+  const totalsData =
+    totalsQuery.data?.status === 200
+      ? (totalsQuery.data.data.totals ?? [])
+      : null
+  const totals = totalsData ?? []
+  const hasData = insights !== null && totalsData !== null
+  const isLoading =
+    !hasData && (insightsQuery.isLoading || totalsQuery.isLoading)
+  const loadFailed = !hasData && !isLoading
 
   const spent = spentByCurrency(totals)
   const hasSpend = spent.some((total) => total.amountMinor > 0)
@@ -212,7 +214,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
       {isLoading ? (
         <TotalsSkeleton />
       ) : loadFailed ? (
-        <GroupSectionError
+        <SectionError
           onRetry={() => {
             void insightsQuery.refetch()
             void totalsQuery.refetch()
@@ -235,25 +237,34 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
         />
       ) : insights ? (
         <>
-          <p className="mt-2 text-muted-foreground text-sm">
-            Spent{" "}
-            {spent.map((total, index) => (
-              <span key={total.currency}>
-                {index > 0 ? " · " : ""}
+          <div className="mt-2 grid gap-1 text-muted-foreground text-sm">
+            {spent.map((total) => (
+              <p key={total.currency}>
+                Spent{" "}
                 <Money
                   amountMinor={total.amountMinor}
                   className="font-medium text-foreground"
                   currency={total.currency}
+                />{" "}
+                (in {total.currency})
+              </p>
+            ))}
+            <div className="flex items-baseline justify-between gap-3">
+              <p>
+                Your share {insights.approximate ? "≈ " : ""}
+                <Money
+                  amountMinor={insights.my_share_minor}
+                  className="font-medium text-foreground"
+                  currency={insights.currency}
                 />
-              </span>
-            ))}{" "}
-            · your share {insights.approximate ? "≈ " : ""}
-            <Money
-              amountMinor={insights.my_share_minor}
-              className="font-medium text-foreground"
-              currency={insights.currency}
-            />
-          </p>
+              </p>
+              {insights.rates_date ? (
+                <span className="shrink-0 text-xs">
+                  at {shortDateLabel(insights.rates_date)} rates
+                </span>
+              ) : null}
+            </div>
+          </div>
 
           {leftOutNote ? (
             <p className="mt-1 text-muted-foreground text-xs">{leftOutNote}</p>

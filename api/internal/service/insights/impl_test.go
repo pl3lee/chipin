@@ -143,6 +143,7 @@ func TestGetInsightsConvertsForeignCurrencies(t *testing.T) {
 	require.NoError(t, err)
 
 	require.True(t, output.Approximate)
+	require.Equal(t, "2026-11-19", output.RatesDate)
 	require.Equal(t, int64(11500), output.MyShareMinor)
 	require.Equal(t, int64(1000), output.PaidMinor)
 	require.Empty(t, cmp.Diff([]CategoryAmount{
@@ -188,6 +189,7 @@ func TestGetInsightsLeavesOutUnconvertibleCurrencies(t *testing.T) {
 			want: InsightsOutput{
 				Currency:          "USD",
 				Approximate:       true,
+				RatesDate:         "2026-11-19",
 				LeftOutCurrencies: []money.Currency{"XXX"},
 				MyShareMinor:      6000,
 				PaidMinor:         10000,

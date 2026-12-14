@@ -31,6 +31,7 @@ import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
+import { SectionError } from "@/components/section-error"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -67,7 +68,7 @@ export default function GroupDetailScreen() {
   const groupQuery = useGetV1GroupsByGroupId(groupId, {
     query: { subscribed },
   })
-  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, undefined, {
     query: { subscribed },
   })
   const archive = usePostV1GroupsByGroupIdArchive()
@@ -326,7 +327,9 @@ export default function GroupDetailScreen() {
               />
             ) : null}
 
-            {!isLoading && !group ? (
+            {!groupQuery.isLoading &&
+            !group &&
+            (!groupQuery.error || isNotFoundError(groupQuery.error)) ? (
               <EmptyState
                 actionLabel="Back to groups"
                 body="It may have been deleted, or you are not a member any more."
@@ -337,19 +340,19 @@ export default function GroupDetailScreen() {
 
             {group ? (
               <>
-                {balancesQuery.isLoading ? (
-                  <GroupPositionSkeleton />
-                ) : balancesQuery.isError || !groupBalances ? (
-                  <ErrorNotice
-                    message="Couldn't load balances."
-                    onRetry={() => void balancesQuery.refetch()}
-                    retryLabel="Retry balances"
-                  />
-                ) : (
+                {groupBalances ? (
                   <GroupPosition
                     debts={groupDebts(groupBalances.debts)}
                     meId={meId}
                     onShowAll={() => router.push(`/group/${group.id}/balances`)}
+                  />
+                ) : balancesQuery.isLoading ? (
+                  <GroupPositionSkeleton />
+                ) : (
+                  <SectionError
+                    onRetry={() => void balancesQuery.refetch()}
+                    retrying={balancesQuery.isFetching}
+                    section="balances"
                   />
                 )}
 

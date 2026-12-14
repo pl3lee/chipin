@@ -18,16 +18,19 @@ export type GroupPageContext = AppShellContext & {
   groupId: string
 }
 
+export type BalancesSection = {
+  data: GroupBalancesResponseBody | null
+  retry: () => void
+  retrying: boolean
+  state: "failed" | "loading" | "ready"
+}
+
 export type GroupPageData = {
-  balances: GroupBalancesResponseBody | null
-  balancesFailed: boolean
-  balancesLoading: boolean
-  balancesRetrying: boolean
+  balances: BalancesSection
   group: GroupBody | null
   groupId: string
   isLoading: boolean
   me: ShellMe
-  retryBalances: () => void
 }
 
 export const useGroupPage = (): GroupPageData => {
@@ -35,17 +38,24 @@ export const useGroupPage = (): GroupPageData => {
   const groupQuery = useGetV1GroupsByGroupId(groupId)
   const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId)
 
+  const balancesData =
+    balancesQuery.data?.status === 200 ? balancesQuery.data.data : null
+
   return {
-    balances:
-      balancesQuery.data?.status === 200 ? balancesQuery.data.data : null,
-    balancesFailed: balancesQuery.isError,
-    balancesLoading: balancesQuery.isLoading,
-    balancesRetrying: balancesQuery.isFetching,
+    balances: {
+      data: balancesData,
+      retry: () => void balancesQuery.refetch(),
+      retrying: balancesQuery.isFetching,
+      state: balancesData
+        ? "ready"
+        : balancesQuery.isLoading
+          ? "loading"
+          : "failed",
+    },
     group: groupQuery.data?.status === 200 ? groupQuery.data.data : null,
     groupId,
-    isLoading: groupQuery.isLoading || balancesQuery.isLoading,
+    isLoading: groupQuery.isLoading,
     me: shell.me,
-    retryBalances: () => void balancesQuery.refetch(),
   }
 }
 

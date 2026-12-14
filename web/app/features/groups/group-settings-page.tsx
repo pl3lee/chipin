@@ -7,7 +7,7 @@ import {
 import { GroupSettings } from "./group-settings"
 
 export function GroupSettingsPage() {
-  const { group, isLoading, me } = useGroupPage()
+  const { balances, group, isLoading, me } = useGroupPage()
 
   if (isLoading) {
     return <GroupPageSkeleton />
@@ -21,7 +21,12 @@ export function GroupSettingsPage() {
     <div className="py-5 lg:py-8">
       <GroupSubPageHeader group={group} title="Settings" />
       <div className="mt-6">
-        <GroupSettings key={group.id} group={group} meId={me.id} />
+        <GroupSettings
+          balances={balances.data}
+          key={group.id}
+          group={group}
+          meId={me.id}
+        />
       </div>
     </div>
   )
