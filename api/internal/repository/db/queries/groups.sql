@@ -69,7 +69,7 @@ WHERE gm.group_id = sqlc.arg(group_id)::uuid
   AND gm.removed_at IS NULL
   AND u.deleted_at IS NULL
 ORDER BY gm.user_id
-FOR SHARE OF gm, u;
+FOR SHARE OF gm;
 
 -- name: CountGroupMembers :one
 SELECT count(*)

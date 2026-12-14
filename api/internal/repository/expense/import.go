@@ -3,6 +3,7 @@ package expense
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/google/uuid"
@@ -22,7 +23,7 @@ func (r *ExpenseRepositoryImpl) ImportExpenses(ctx context.Context, inputs []dom
 		return nil
 	}
 
-	return r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
 		if err := lockImportPeople(ctx, queries, record, people.ExistingIDs); err != nil {
 			return err
 		}
@@ -50,6 +51,10 @@ func (r *ExpenseRepositoryImpl) ImportExpenses(ctx context.Context, inputs []dom
 		}
 		return r.record(ctx, queries, record)
 	})
+	if txErr != nil {
+		return fmt.Errorf("import expenses: %w", txErr)
+	}
+	return nil
 }
 
 // A mapping was prepared before opening the transaction. Lock the active
