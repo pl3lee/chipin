@@ -1,4 +1,5 @@
 import { minorExponent } from "@chipin/core/money"
+import { leftOutCurrenciesNote } from "@chipin/core/rate-hint"
 import { ChartPie } from "lucide-react"
 import { useMemo, useState } from "react"
 import type { TooltipContentProps } from "recharts"
@@ -154,27 +155,31 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
     insightsQuery.data?.status !== 200 ||
     totalsQuery.data?.status !== 200
 
-  const currency = insights?.currency ?? "USD"
   const spent = spentByCurrency(totals)
   const hasSpend = spent.some((total) => total.amountMinor > 0)
 
-  const categoryData = (insights?.by_category ?? [])
-    .filter((entry) => entry.amount_minor > 0)
-    .sort((left, right) => right.amount_minor - left.amount_minor)
-    .map((entry, index) => ({
-      amountMinor: entry.amount_minor,
-      category: entry.category,
-      color: CHART_COLORS[index % CHART_COLORS.length],
-      label: categoryDefinition(entry.category).label,
-      percent: percentOf(entry.amount_minor, insights?.my_share_minor ?? 0),
-    }))
+  const categoryData = insights
+    ? (insights.by_category ?? [])
+        .filter((entry) => entry.amount_minor > 0)
+        .sort((left, right) => right.amount_minor - left.amount_minor)
+        .map((entry, index) => ({
+          amountMinor: entry.amount_minor,
+          category: entry.category,
+          color: CHART_COLORS[index % CHART_COLORS.length],
+          label: categoryDefinition(entry.category).label,
+          percent: percentOf(entry.amount_minor, insights.my_share_minor),
+        }))
+    : []
 
-  const monthData = (insights?.by_month ?? []).map((entry) => ({
-    label: monthLabel(entry.month),
-    month: entry.month,
-    my_share_minor: entry.my_share_minor,
-    paid_minor: entry.paid_minor,
-  }))
+  const monthData = insights
+    ? (insights.by_month ?? []).map((entry) => ({
+        label: monthLabel(entry.month),
+        month: entry.month,
+        my_share_minor: entry.my_share_minor,
+        paid_minor: entry.paid_minor,
+      }))
+    : []
+  const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
 
   return (
     <section>
@@ -228,7 +233,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
           icon={ChartPie}
           title="No spending in this range"
         />
-      ) : (
+      ) : insights ? (
         <>
           <p className="mt-2 text-muted-foreground text-sm">
             Spent{" "}
@@ -242,13 +247,17 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                 />
               </span>
             ))}{" "}
-            · your share {insights?.approximate ? "≈ " : ""}
+            · your share {insights.approximate ? "≈ " : ""}
             <Money
-              amountMinor={insights?.my_share_minor ?? 0}
+              amountMinor={insights.my_share_minor}
               className="font-medium text-foreground"
-              currency={currency}
+              currency={insights.currency}
             />
           </p>
+
+          {leftOutNote ? (
+            <p className="mt-1 text-muted-foreground text-xs">{leftOutNote}</p>
+          ) : null}
 
           <div className="mt-5 grid gap-8 lg:grid-cols-2">
             <section>
@@ -278,7 +287,10 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                         </Pie>
                         <RechartsTooltip
                           content={(props) => (
-                            <ChartTooltip {...props} currency={currency} />
+                            <ChartTooltip
+                              {...props}
+                              currency={insights.currency}
+                            />
                           )}
                         />
                       </PieChart>
@@ -297,7 +309,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                         <Money
                           amountMinor={entry.amountMinor}
                           className="text-sm"
-                          currency={currency}
+                          currency={insights.currency}
                           tone="muted"
                         />
                         <span className="w-10 text-right text-muted-foreground text-xs tabular-nums">
@@ -349,7 +361,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                         <YAxis
                           axisLine={false}
                           tickFormatter={(value) =>
-                            compactMoney(Number(value), currency)
+                            compactMoney(Number(value), insights.currency)
                           }
                           tickLine={false}
                           tickMargin={6}
@@ -359,7 +371,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                           content={(props) => (
                             <ChartTooltip
                               {...props}
-                              currency={currency}
+                              currency={insights.currency}
                               labels={{
                                 my_share_minor: "My share",
                                 paid_minor: "I paid",
@@ -387,7 +399,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
             </section>
           </div>
         </>
-      )}
+      ) : null}
     </section>
   )
 }

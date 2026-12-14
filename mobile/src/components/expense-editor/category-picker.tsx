@@ -1,3 +1,4 @@
+import { expenseCategories } from "@chipin/core/category"
 import type { CategoryBody } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
 import { useMemo, useState } from "react"
@@ -51,33 +52,38 @@ const fallbackCategoryIds: readonly (readonly [string, string, string])[] = [
   ["general", "General", "Other"],
 ]
 
-export const fallbackCategories: readonly EditorCategory[] =
+export const fallbackCategories: readonly EditorCategory[] = expenseCategories(
   fallbackCategoryIds.map(([id, label, sectionLabel]) => ({
     id,
     label,
     section: sectionLabel.toLowerCase().replace(/ & /, "-").replace(/ /g, "-"),
     sectionLabel,
   }))
+)
 
 export const toEditorCategories = (
   categories: readonly CategoryBody[] | null
-): EditorCategory[] =>
-  categories && categories.length > 0
-    ? categories.map((category) => ({
+): EditorCategory[] => {
+  const usable = categories ? expenseCategories(categories) : []
+  return usable.length > 0
+    ? usable.map((category) => ({
         id: category.id,
         label: category.label,
         section: category.section,
         sectionLabel: category.section_label,
       }))
     : [...fallbackCategories]
+}
 
 export function CategoryPicker({
   categories,
+  invalid = false,
   onChange,
   picked,
   value,
 }: {
   categories: readonly EditorCategory[]
+  invalid?: boolean
   onChange: (categoryId: string | null) => void
   picked: boolean
   value: string
@@ -125,7 +131,7 @@ export function CategoryPicker({
         style={({ pressed }) => ({
           alignItems: "center",
           backgroundColor: colors.card,
-          borderColor: colors.border,
+          borderColor: invalid ? colors.owe : colors.border,
           borderRadius: 10,
           borderWidth: 1,
           height: CATEGORY_TILE_SIZE,

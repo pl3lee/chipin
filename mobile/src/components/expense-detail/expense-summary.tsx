@@ -1,4 +1,6 @@
+import { expenseEffect } from "@chipin/core/expense-effect"
 import type { Expense } from "@chipin/core/generated/model"
+import type { PaymentDetails } from "@chipin/core/payment"
 import { View } from "react-native"
 import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
@@ -6,7 +8,6 @@ import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { convertedExpenseLine } from "@/lib/conversion"
 import { addedByLine, expenseSubtitle } from "@/lib/expense-detail"
-import { expenseEffect } from "@/lib/expense-effect"
 import { radii } from "@/theme/tokens"
 
 import { DeletedBanner } from "./deleted-banner"
@@ -29,12 +30,14 @@ export function ExpenseSummary({
   expense,
   meId,
   onRestore,
+  payment,
   restoring,
   viaAgent,
 }: {
   expense: Expense
   meId: string
   onRestore: () => void
+  payment: PaymentDetails | null
   restoring: boolean
   viaAgent: boolean
 }) {
@@ -48,9 +51,11 @@ export function ExpenseSummary({
         <CategoryIcon category={expense.category} size={ICON_SIZE} />
         <View style={{ flex: 1, gap: 3, paddingTop: 2 }}>
           <AppText variant="title">
-            {expense.description.trim() === ""
-              ? "Expense"
-              : expense.description}
+            {payment
+              ? payment.title
+              : expense.description.trim() === ""
+                ? "Expense"
+                : expense.description}
           </AppText>
           <AppText tone="muted" variant="small">
             {expenseSubtitle(expense)}
@@ -81,7 +86,7 @@ export function ExpenseSummary({
               {effect.label}
             </AppText>
             <Money
-              amountMinor={Math.abs(expense.my_effect_minor)}
+              amountMinor={effect.amountMinor}
               currency={expense.currency}
               tone={effectTone === "muted" ? "muted" : effect.tone}
             />
@@ -89,7 +94,7 @@ export function ExpenseSummary({
         ) : null}
       </View>
 
-      {expense.converted ? (
+      {!payment && expense.converted ? (
         <AppText tone="muted" variant="caption">
           {convertedExpenseLine(expense.converted)}
         </AppText>

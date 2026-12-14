@@ -32,8 +32,40 @@ app.use(
   })
 )
 app.use(build.publicPath, express.static(clientDir))
+
+const safeMethods = new Set([
+  "GET",
+  "HEAD",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "OPTIONS",
+])
+const requestIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function formatAccessLog(tokens, req, res) {
+  const method = tokens.method(req, res)
+  const status = Number.parseInt(tokens.status(req, res), 10)
+  const duration = Number.parseFloat(tokens["response-time"](req, res))
+  const header = res.getHeader("x-request-id")
+  const requestId =
+    typeof header === "string" && requestIdPattern.test(header.trim())
+      ? header.trim().toLowerCase()
+      : undefined
+  return JSON.stringify({
+    message: "http request",
+    service: "chipin-web",
+    method: safeMethods.has(method) ? method : "UNKNOWN",
+    ...(requestId ? { request_id: requestId } : {}),
+    status: Number.isFinite(status) ? status : 0,
+    duration_ms: Number.isFinite(duration) ? duration : 0,
+  })
+}
+
 app.use(express.static(join(webDir, "public"), { maxAge: "1h" }))
-app.use(morgan("tiny"))
+app.use(morgan(formatAccessLog))
 app.all("*", createRequestHandler({ build, mode: process.env.NODE_ENV }))
 
 const onListen = () => {

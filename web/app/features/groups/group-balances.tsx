@@ -3,7 +3,7 @@ import {
   toConvertedAmount,
 } from "@chipin/core/conversion"
 import type { GroupBalancesResponseBody } from "@chipin/core/generated/model"
-import { displayName } from "@chipin/core/person"
+import { canRemind, displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, Bell, HandCoins } from "lucide-react"
 import { useState } from "react"
@@ -129,7 +129,7 @@ function DebtRow({
       </div>
       {iOwe || owesMe ? (
         <div className="mt-1.5 flex justify-end gap-2">
-          {owesMe && !debt.from.is_deleted ? (
+          {owesMe && canRemind(debt.from) ? (
             <Button
               disabled={reminding}
               onClick={() => onRemind(debt.from.id)}
@@ -141,12 +141,13 @@ function DebtRow({
             </Button>
           ) : null}
           <Button
+            aria-label={`Settle up with ${displayName(iOwe ? debt.to : debt.from, meId)}`}
             onClick={() => onRecordPayment(iOwe ? debt.to.id : debt.from.id)}
             size="xs"
             variant="outline"
           >
             <HandCoins />
-            Record payment
+            Settle up
           </Button>
         </div>
       ) : null}
@@ -199,7 +200,7 @@ export function GroupBalances({
               variant="outline"
             >
               <ArrowLeftRight />
-              Convert balances to one currency
+              Convert balances
             </Button>
           ) : null}
         </div>

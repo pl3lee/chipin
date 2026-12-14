@@ -1,20 +1,136 @@
-import { useRouter } from "expo-router"
+import * as Clipboard from "expo-clipboard"
+import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
 
 import { Button } from "@/components/button"
+import { ErrorNotice } from "@/components/error-notice"
+import { GroupKindIcon } from "@/components/groups/group-kind-icon"
+import { useDebouncedValue } from "@/components/groups/use-debounced-value"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Screen } from "@/components/screen"
+import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
-import { inviteToken } from "@/lib/group-invite"
+import { useGetV1InvitesByToken } from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
+import { describeError, isNotFoundError } from "@/lib/errors"
+import {
+  decideInviteLink,
+  inviteServerHref,
+  pastedInvite,
+} from "@/lib/invite-server"
+import { serverHost } from "@/lib/server-url"
+import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { useSession } from "@/session/use-session"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
 
 export default function JoinGroupScreen() {
   const router = useRouter()
-  const [value, setValue] = useState("")
-  const token = inviteToken(value)
+  const { pasted } = useLocalSearchParams<{ pasted?: string }>()
+  const session = useSession()
+  const { colors } = useTheme()
+  const subscribed = useScreenSubscribed()
+  const [value, setValue] = useState(pasted ?? "")
+  const [pasteError, setPasteError] = useState<string | null>(null)
+  const debouncedValue = useDebouncedValue(value, 300)
+  const invite = pastedInvite(value)
+  const debouncedInvite = pastedInvite(debouncedValue)
   const typed = value.trim().length > 0
+
+  const target = invite?.origin
+    ? { origin: invite.origin, token: invite.token }
+    : null
+  const decision = target !== null ? decideInviteLink(target, session) : null
+  const anotherServer = decision?.kind === "confirm"
+  const signedInSameServer =
+    invite !== null &&
+    !anotherServer &&
+    session.origin !== null &&
+    session.token !== null
+  const inviteOrigin = invite?.origin ?? session.origin
+  const inviteHost = inviteOrigin ? serverHost(inviteOrigin) : ""
+
+  const debouncedTarget = debouncedInvite?.origin
+    ? { origin: debouncedInvite.origin, token: debouncedInvite.token }
+    : null
+  const debouncedAnotherServer =
+    debouncedTarget !== null &&
+    decideInviteLink(debouncedTarget, session).kind === "confirm"
+
+  const inviteQuery = useGetV1InvitesByToken(debouncedInvite?.token ?? "", {
+    query: {
+      enabled:
+        debouncedInvite !== null &&
+        !debouncedAnotherServer &&
+        session.origin !== null &&
+        session.token !== null,
+      retry: false,
+      subscribed,
+    },
+  })
+  const sameInvite =
+    invite !== null &&
+    debouncedInvite !== null &&
+    debouncedInvite.origin === invite.origin &&
+    debouncedInvite.token === invite.token
+  const invitedGroup = sameInvite
+    ? successData(inviteQuery.data?.data)?.group
+    : undefined
+  const lookupPending =
+    signedInSameServer &&
+    (!sameInvite || (inviteQuery.isFetching && inviteQuery.data === undefined))
+  const lookupSettled =
+    signedInSameServer && sameInvite && !inviteQuery.isFetching
+  const invalidLink =
+    lookupSettled &&
+    (inviteQuery.data?.status === 404 || isNotFoundError(inviteQuery.error))
+  const lookupError = lookupSettled && !invalidLink ? inviteQuery.error : null
+  const lookupSuccess =
+    signedInSameServer &&
+    sameInvite &&
+    inviteQuery.isSuccess &&
+    invitedGroup !== undefined
+  const continueDisabled =
+    invite === null || (signedInSameServer && !lookupSuccess)
+
+  const proceed = () => {
+    if (!invite || continueDisabled) {
+      return
+    }
+    if (target !== null && decision?.kind === "confirm") {
+      router.push(inviteServerHref(target, value.trim()))
+      return
+    }
+    router.replace({
+      params: { pasted: value.trim(), token: invite.token },
+      pathname: "/join/[token]",
+    })
+  }
+
+  const continueLabel =
+    anotherServer && invite?.origin
+      ? `Continue to ${serverHost(invite.origin)}`
+      : "Continue"
+
+  const paste = async () => {
+    try {
+      setValue(await Clipboard.getStringAsync())
+      setPasteError(null)
+    } catch {
+      setPasteError("Could not read the clipboard. Enter the invite link here.")
+    }
+  }
+
+  const cardStyle = {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    padding: 12,
+  } as const
 
   return (
     <Screen>
@@ -34,39 +150,101 @@ export default function JoinGroupScreen() {
       />
 
       <View style={{ gap: 6 }}>
-        <AppText variant="body">Paste the invite link.</AppText>
+        <TextField
+          autoCapitalize="none"
+          autoComplete="off"
+          autoCorrect={false}
+          autoFocus
+          keyboardType="url"
+          label="Invite link"
+          onChangeText={(text) => {
+            setValue(text)
+            setPasteError(null)
+          }}
+          onSubmitEditing={proceed}
+          placeholder="https://chipin.example.com/join/…"
+          returnKeyType="go"
+          trailing={
+            <Button
+              label="Paste"
+              onPress={() => void paste()}
+              style={{ height: 44, minHeight: 44, paddingHorizontal: 12 }}
+              variant="secondary"
+            />
+          }
+          value={value}
+        />
         <AppText tone="muted" variant="small">
-          It looks like chipin.example.com/join/… The person inviting you can
-          copy it from the group's settings.
+          Paste the invite link. It works whether or not you are signed in.
         </AppText>
       </View>
 
-      <TextField
-        autoCapitalize="none"
-        autoComplete="off"
-        autoFocus
-        keyboardType="url"
-        label="Invite link or token"
-        onChangeText={setValue}
-        placeholder="https://chipin.example.com/join/…"
-        returnKeyType="go"
-        value={value}
-      />
-
-      {typed && !token ? (
+      {pasteError || (typed && !invite) ? (
         <AppText tone="owe" variant="small">
-          That is not an invite link or token.
+          {pasteError ?? "That is not an invite link or token."}
         </AppText>
       ) : null}
 
+      {invite && !invalidLink && !lookupError ? (
+        <View style={{ ...cardStyle, flexDirection: "row", gap: 12 }}>
+          {lookupPending ? (
+            <>
+              <GroupKindIcon kind="other" size="lg" />
+              <View style={{ flex: 1, gap: 6 }}>
+                <SkeletonText variant="heading" width="55%" />
+                <SkeletonText variant="small" width="35%" />
+              </View>
+            </>
+          ) : (
+            <>
+              <GroupKindIcon
+                kind={
+                  invitedGroup && !anotherServer ? invitedGroup.kind : "other"
+                }
+                size="lg"
+              />
+              <View style={{ flex: 1, gap: 4 }}>
+                <AppText variant="heading">
+                  {invitedGroup && !anotherServer
+                    ? `Invite to ${invitedGroup.name}`
+                    : `Invite on ${inviteHost}`}
+                </AppText>
+                {anotherServer ? (
+                  <AppText tone="muted" variant="small">
+                    This is a different server. You will sign in there, and
+                    nothing is sent from this one.
+                  </AppText>
+                ) : signedInSameServer ? (
+                  <AppText tone="muted" variant="small">
+                    on {inviteHost}
+                  </AppText>
+                ) : null}
+              </View>
+            </>
+          )}
+        </View>
+      ) : null}
+
+      {invalidLink ? (
+        <AppText tone="owe" variant="small">
+          This invite link is not valid.
+        </AppText>
+      ) : null}
+
+      {lookupError ? (
+        <ErrorNotice
+          message={describeError(
+            lookupError,
+            "That invite link could not be opened."
+          )}
+          onRetry={() => void inviteQuery.refetch()}
+        />
+      ) : null}
+
       <Button
-        disabled={token === null}
-        label="Continue"
-        onPress={() => {
-          if (token) {
-            router.replace(`/join/${token}`)
-          }
-        }}
+        disabled={continueDisabled}
+        label={continueLabel}
+        onPress={proceed}
       />
     </Screen>
   )

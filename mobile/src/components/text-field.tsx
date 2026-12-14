@@ -1,4 +1,4 @@
-import type { ComponentRef, RefObject } from "react"
+import type { ComponentRef, ReactNode, RefObject } from "react"
 import type {
   DimensionValue,
   KeyboardTypeOptions,
@@ -36,12 +36,14 @@ export function TextField({
   onFocus,
   onSubmitEditing,
   placeholder,
+  prefix,
   returnKeyType,
   secureTextEntry = false,
   style,
   suffix,
   testID,
   textContentType,
+  trailing,
   value,
 }: {
   autoCapitalize?: "none" | "sentences" | "words" | "characters"
@@ -61,12 +63,14 @@ export function TextField({
   onFocus?: () => void
   onSubmitEditing?: () => void
   placeholder?: string
+  prefix?: string
   returnKeyType?: "done" | "go" | "next" | "search"
   secureTextEntry?: boolean
   style?: StyleProp<ViewStyle>
   suffix?: string
   testID?: string
   textContentType?: TextInputProps["textContentType"]
+  trailing?: ReactNode
   value: string
 }) {
   const { colors, fonts } = useTheme()
@@ -88,6 +92,18 @@ export function TextField({
           paddingHorizontal: 14,
         }}
       >
+        {prefix ? (
+          <AppText
+            style={{
+              fontFamily: fonts.mono,
+              marginRight: 6,
+              ...(mono ? { fontSize: 20 } : null),
+            }}
+            tone="muted"
+          >
+            {prefix}
+          </AppText>
+        ) : null}
         <TextInput
           accessibilityLabel={label}
           ref={inputRef}
@@ -124,6 +140,7 @@ export function TextField({
             {suffix}
           </AppText>
         ) : null}
+        {trailing}
       </View>
       {error ? (
         <AppText tone="owe" variant="small">

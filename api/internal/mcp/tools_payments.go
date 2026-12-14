@@ -51,7 +51,7 @@ func (t *toolset) recordPayment(ctx context.Context, c *call, in recordPaymentAr
 		return nil, PaymentResult{}, err
 	}
 	if from.ID == to.ID {
-		return nil, PaymentResult{}, fmt.Errorf("from and to are the same person: a payment moves money between two people")
+		return nil, PaymentResult{}, badArgErrorf("from and to are the same person: a payment moves money between two people")
 	}
 	payment := domainexpense.PaymentInput{
 		GroupID:      group.ID,

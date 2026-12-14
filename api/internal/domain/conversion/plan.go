@@ -54,7 +54,11 @@ func Plan(
 
 	result := Result{
 		Target: target,
-		Table:  Table{Base: target, Quotes: make(map[money.Currency]string, len(sources))},
+		Table: Table{
+			Base:       target,
+			Quotes:     make(map[money.Currency]string, len(sources)),
+			QuoteDates: make(map[money.Currency]string, len(sources)),
+		},
 	}
 	exact := make(map[uuid.UUID]*big.Rat)
 	sourceNets := make(map[money.Currency]map[uuid.UUID]int64, len(sources))
@@ -68,8 +72,13 @@ func Plan(
 			return Result{}, fmt.Errorf("%w: %s to %s", domainfx.ErrRateNotFound, currency, target)
 		}
 		result.Table.Quotes[currency] = quote
-		if table.Date > result.Table.Date {
-			result.Table.Date = table.Date
+		date := table.QuoteDates[target]
+		if date == "" {
+			date = table.Date
+		}
+		result.Table.QuoteDates[currency] = date
+		if date > result.Table.Date {
+			result.Table.Date = date
 		}
 		nets := make(map[uuid.UUID]int64, 2*len(byCurrency[currency]))
 		for _, debt := range byCurrency[currency] {
@@ -252,6 +261,9 @@ func buildLegs(
 		}
 		if len(from) == 0 {
 			continue
+		}
+		if amount := targetBalances[person]; amount != 0 {
+			from = append(from, money.Money{Currency: target, AmountMinor: amount})
 		}
 		legs = append(legs, Leg{
 			PersonID: person,

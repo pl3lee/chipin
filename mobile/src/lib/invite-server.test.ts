@@ -12,6 +12,7 @@ import {
   inviteLinkTarget,
   inviteServerHref,
   parseInviteServerParams,
+  pastedInvite,
 } from "./invite-server"
 
 const signedIn: InviteLinkSession = {
@@ -62,6 +63,20 @@ const targetCases: TargetCase[] = [
     },
     name: "reads a path without a scheme",
     path: "/join/abc123?server=http://10.0.2.2:15173",
+  },
+  {
+    expected: {
+      kind: "server",
+      origin: "http://[2001:db8::1]:15173",
+      token: "abc123",
+    },
+    name: "accepts a bracketed IPv6 server",
+    path: "chipin://join/abc123?server=http%3A%2F%2F%5B2001%3Adb8%3A%3A1%5D%3A15173",
+  },
+  {
+    expected: { kind: "none", path: "chipin://join/abc123" },
+    name: "drops a malformed server host",
+    path: "chipin://join/abc123?server=https%3A%2F%2F%28chipin.example.com",
   },
   {
     expected: { kind: "none", path: "chipin://join/abc123" },
@@ -167,6 +182,104 @@ const decisionCases: DecisionCase[] = [
 describe("inviteLinkTarget", () => {
   it.each(targetCases)("$name", ({ expected, path }) => {
     expect(inviteLinkTarget(path)).toEqual(expected)
+  })
+})
+
+describe("pastedInvite", () => {
+  it.each([
+    "https://other.example.com/join/abc123",
+    "other.example.com/join/abc123/?detail=1",
+    "chipin://join/abc123?server=https%3A%2F%2Fother.example.com",
+  ])("keeps the server in %s", (value) => {
+    expect(pastedInvite(value)).toEqual(otherServer)
+  })
+
+  it.each([
+    "abc123",
+    "/join/abc123",
+    "chipin://join/abc123",
+    "chipin://join/abc123?server=not%20a%20server",
+  ])("keeps the current server for %s", (value) => {
+    expect(pastedInvite(value)).toEqual({ origin: null, token: "abc123" })
+  })
+
+  it.each([
+    "(https://other.example.com/join/abc123)",
+    "<https://other.example.com/join/abc123>",
+    '"https://other.example.com/join/abc123"',
+    "See (https://other.example.com/join/abc123).",
+    "Join:https://other.example.com/join/abc123",
+    "(chipin://join/abc123?server=https%3A%2F%2Fother.example.com)",
+  ])("keeps the server in wrapped link %s", (value) => {
+    expect(pastedInvite(value)).toEqual(otherServer)
+  })
+
+  it("keeps the server in a bare host wrapped in parentheses", () => {
+    expect(pastedInvite("(other.example.com/join/abc123)")).toEqual(otherServer)
+  })
+
+  it("rejects a candidate whose host is not a valid host", () => {
+    expect(pastedInvite("https://(chipin.example.com/join/abc123")).toBeNull()
+  })
+
+  it("checks the invite path before an explicit server parameter", () => {
+    expect(
+      pastedInvite(
+        "https://other.example.com/join/abc123/extra?server=https%3A%2F%2Fother.example.com"
+      )
+    ).toBeNull()
+  })
+
+  it("keeps an IPv6 invite link whole", () => {
+    expect(pastedInvite("http://[2001:db8::1]:15173/join/abc123")).toEqual({
+      origin: "http://[2001:db8::1]:15173",
+      token: "abc123",
+    })
+  })
+
+  it("rejects a malformed server host on the paste path", () => {
+    expect(
+      pastedInvite(
+        "https://other.example.com/join/abc123?server=https%3A%2F%2F%28chipin.example.com"
+      )
+    ).toEqual(otherServer)
+  })
+
+  it("does not treat prose words as a bare token", () => {
+    expect(pastedInvite("A message with no invite")).toBeNull()
+  })
+
+  it("keeps the link's server when text wraps around it", () => {
+    expect(
+      pastedInvite("Join my group: https://other.example.com/join/abc123")
+    ).toEqual(otherServer)
+    expect(
+      pastedInvite("Join my group: https://other.example.com/join/abc123.")
+    ).toEqual(otherServer)
+  })
+
+  it("resolves an unescaped server in a relative link, like the tap path", () => {
+    expect(pastedInvite("/join/abc123?server=http://10.0.2.2:15173")).toEqual({
+      origin: "http://10.0.2.2:15173",
+      token: "abc123",
+    })
+  })
+
+  it("ignores a value that cannot be a server, like a tapped link", () => {
+    expect(
+      pastedInvite(
+        "https://other.example.com/join/abc123?server=not%20a%20server"
+      )
+    ).toEqual(otherServer)
+  })
+
+  it.each([
+    "https://other.example.com/settings?next=/join/abc123",
+    "https://other.example.com/join/abc123/extra",
+    "/join/abc123/extra",
+    "ftp://other.example.com/join/abc123",
+  ])("rejects %s", (value) => {
+    expect(pastedInvite(value)).toBeNull()
   })
 })
 

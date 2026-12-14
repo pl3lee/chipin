@@ -4,29 +4,33 @@ import { Button } from "~/components/ui/button"
 import { DialogFooter } from "~/components/ui/dialog"
 
 export type EditorFooterProps = {
+  addPersonPending: boolean
   editing: boolean
-  error: string | null
   onSave: (mode: "close" | "another") => void
   saving: boolean
 }
 
 export function EditorFooter({
+  addPersonPending,
   editing,
-  error,
   onSave,
   saving,
 }: EditorFooterProps) {
+  const waiting = saving || addPersonPending
+
   return (
     <DialogFooter className="shrink-0 flex-row items-center justify-end gap-2 bg-card px-5 py-3 sm:px-6">
-      {error ? (
-        <p className="mr-auto text-destructive text-sm">{error}</p>
-      ) : null}
       {editing ? null : (
-        <Button onClick={() => onSave("another")} type="button" variant="ghost">
+        <Button
+          disabled={waiting}
+          onClick={() => onSave("another")}
+          type="button"
+          variant="ghost"
+        >
           Save &amp; add another
         </Button>
       )}
-      <Button disabled={saving} onClick={() => onSave("close")} type="button">
+      <Button disabled={waiting} onClick={() => onSave("close")} type="button">
         {saving ? <Loader2 className="animate-spin" /> : null}
         Save
       </Button>

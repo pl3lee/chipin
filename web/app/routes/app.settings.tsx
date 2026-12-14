@@ -1,6 +1,11 @@
 import { ArrowLeftRight, Bot, Repeat, UserRound } from "lucide-react"
 import type { LoaderFunctionArgs } from "react-router"
-import { data, useLoaderData, useSearchParams } from "react-router"
+import {
+  data,
+  useLoaderData,
+  useRouteLoaderData,
+  useSearchParams,
+} from "react-router"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { LegalLinks } from "~/features/legal/legal-links"
@@ -11,6 +16,7 @@ import { ProfileTab } from "~/features/settings/profile-tab"
 import { RecurringTab } from "~/features/settings/recurring-tab"
 import { SignInMethodsSection } from "~/features/settings/sign-in-methods-section"
 import { requireUser } from "~/lib/auth.server"
+import type { Route } from "../+types/root"
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { headers, user } = await requireUser(request)
@@ -40,6 +46,9 @@ const parseTab = (value: string | null): SettingsTab => {
 
 export default function SettingsRoute() {
   const { me, origin } = useLoaderData<typeof loader>()
+  const telemetry =
+    useRouteLoaderData<Route.ComponentProps["loaderData"]>("root")?.telemetry ??
+    null
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = parseTab(searchParams.get("tab"))
 
@@ -81,7 +90,7 @@ export default function SettingsRoute() {
           </TabsTrigger>
         </TabsList>
         <TabsContent className="mt-6 min-w-0" value="profile">
-          <ProfileTab me={me} />
+          <ProfileTab me={me} telemetry={telemetry} />
           <SignInMethodsSection />
         </TabsContent>
         <TabsContent className="mt-6" value="agents">

@@ -4,7 +4,6 @@ import { ApiError } from "~/lib/orval-fetch"
 
 import {
   connectFailureMessage,
-  isSignInMethodsUnavailable,
   methodAddress,
   providerLabel,
   signInMethodErrorMessage,
@@ -111,18 +110,5 @@ describe("signInMethodErrorMessage", () => {
     expect(signInMethodErrorMessage(undefined)).toBe(
       "Something went wrong. Please try again."
     )
-  })
-})
-
-describe("isSignInMethodsUnavailable", () => {
-  it("hides the section from the App Review person", () => {
-    expect(isSignInMethodsUnavailable(refusal("not_available", 403))).toBe(true)
-  })
-
-  it("keeps the section for any other failure", () => {
-    expect(isSignInMethodsUnavailable(refusal("last_sign_in_method"))).toBe(
-      false
-    )
-    expect(isSignInMethodsUnavailable(new Error("offline"))).toBe(false)
   })
 })

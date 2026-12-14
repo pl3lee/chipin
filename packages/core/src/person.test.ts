@@ -1,9 +1,50 @@
 import { describe, expect, it } from "vitest"
 
 import type { Expense, Person } from "./generated/model"
-import { displayName, expensePeople, midSentenceName } from "./person"
+import {
+  displayName,
+  expensePeople,
+  isSignInMethodsUnavailable,
+  midSentenceName,
+  personAccessibleName,
+} from "./person"
 
 const meId = "01a21730-18ca-7bbb-8b16-a1190458f744"
+
+describe("isSignInMethodsUnavailable", () => {
+  it("hides sign-in methods from the App Review person", () => {
+    expect(
+      isSignInMethodsUnavailable({
+        data: { detail: "refused", key: "not_available" },
+        status: 403,
+      })
+    ).toBe(true)
+  })
+
+  it("keeps sign-in methods for any other failure", () => {
+    expect(
+      isSignInMethodsUnavailable({
+        data: { detail: "refused", key: "last_sign_in_method" },
+        status: 409,
+      })
+    ).toBe(false)
+    expect(isSignInMethodsUnavailable(new Error("offline"))).toBe(false)
+  })
+})
+
+describe("personAccessibleName", () => {
+  it("marks a placeholder as not signed up yet", () => {
+    expect(
+      personAccessibleName({ is_placeholder: true, name: " Noor Haddad " })
+    ).toBe("Noor Haddad, not signed up yet")
+  })
+
+  it("leaves a signed-up person plain", () => {
+    expect(
+      personAccessibleName({ is_placeholder: false, name: "Noor Haddad" })
+    ).toBe("Noor Haddad")
+  })
+})
 
 describe("displayName", () => {
   it("says You for the signed-in person", () => {

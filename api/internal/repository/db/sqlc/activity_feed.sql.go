@@ -101,8 +101,11 @@ SELECT
     subject.updated_at AS subject_updated_at,
     subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
-    COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
-    COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor
+    CASE WHEN live_expense.id IS NOT NULL THEN COALESCE(paid.total_minor, 0) ELSE 0 END::bigint AS my_paid_minor,
+    CASE WHEN live_expense.id IS NOT NULL THEN COALESCE(owed.total_minor, 0) ELSE 0 END::bigint AS my_owed_minor,
+    COALESCE(live_expense.currency, '')::text AS subject_currency,
+    COALESCE(live_expense.total_minor, 0)::bigint AS subject_total_minor,
+    COALESCE(live_expense.kind, '')::text AS subject_kind
 FROM activities a
 JOIN activity_recipients ar ON ar.activity_id = a.id
     AND ar.user_id = $1::uuid
@@ -119,6 +122,33 @@ LEFT JOIN (
     WHERE user_id = $1::uuid
     GROUP BY expense_id
 ) paid ON paid.expense_id = a.expense_id
+LEFT JOIN expenses live_expense ON live_expense.id = a.expense_id
+    AND live_expense.kind IN ('expense', 'payment')
+    AND (
+        (
+            live_expense.group_id IS NOT NULL
+            AND EXISTS (
+                SELECT 1
+                FROM group_members gm
+                WHERE gm.group_id = live_expense.group_id
+                  AND gm.user_id = $1::uuid
+                  AND gm.removed_at IS NULL
+            )
+        )
+        OR (
+            live_expense.group_id IS NULL
+            AND (
+                EXISTS (
+                    SELECT 1 FROM expense_payers p
+                    WHERE p.expense_id = live_expense.id AND p.user_id = $1::uuid
+                )
+                OR EXISTS (
+                    SELECT 1 FROM expense_shares s
+                    WHERE s.expense_id = live_expense.id AND s.user_id = $1::uuid
+                )
+            )
+        )
+    )
 LEFT JOIN (
     SELECT expense_id, SUM(owed_minor) AS total_minor
     FROM expense_shares
@@ -139,19 +169,24 @@ WHERE (
     )
 )
   AND (
-    $3::timestamptz IS NULL
+    NOT $3::boolean
+    OR a.actor_user_id IS DISTINCT FROM $1::uuid
+  )
+  AND (
+    $4::timestamptz IS NULL
     OR (a.created_at, a.id) < (
-        $3::timestamptz,
-        $4::uuid
+        $4::timestamptz,
+        $5::uuid
     )
 )
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT $5::int
+LIMIT $6::int
 `
 
 type ListActivityFeedParams struct {
 	UserID          pgtype.UUID        `json:"user_id"`
 	GroupID         pgtype.UUID        `json:"group_id"`
+	FromOthers      bool               `json:"from_others"`
 	CursorCreatedAt pgtype.Timestamptz `json:"cursor_created_at"`
 	CursorID        pgtype.UUID        `json:"cursor_id"`
 	LimitCount      int32              `json:"limit_count"`
@@ -190,12 +225,17 @@ type ListActivityFeedRow struct {
 	GroupName              string             `json:"group_name"`
 	MyPaidMinor            int64              `json:"my_paid_minor"`
 	MyOwedMinor            int64              `json:"my_owed_minor"`
+	SubjectCurrency        string             `json:"subject_currency"`
+	SubjectTotalMinor      int64              `json:"subject_total_minor"`
+	SubjectKind            string             `json:"subject_kind"`
 }
 
+// The live subject join repeats the access rule of CanAccessExpense below; change both together.
 func (q *Queries) ListActivityFeed(ctx context.Context, arg ListActivityFeedParams) ([]ListActivityFeedRow, error) {
 	rows, err := q.db.Query(ctx, listActivityFeed,
 		arg.UserID,
 		arg.GroupID,
+		arg.FromOthers,
 		arg.CursorCreatedAt,
 		arg.CursorID,
 		arg.LimitCount,
@@ -240,6 +280,9 @@ func (q *Queries) ListActivityFeed(ctx context.Context, arg ListActivityFeedPara
 			&i.GroupName,
 			&i.MyPaidMinor,
 			&i.MyOwedMinor,
+			&i.SubjectCurrency,
+			&i.SubjectTotalMinor,
+			&i.SubjectKind,
 		); err != nil {
 			return nil, err
 		}
@@ -283,8 +326,11 @@ SELECT
     subject.updated_at AS subject_updated_at,
     subject.deleted_at AS subject_deleted_at,
     COALESCE(g.name, '')::text AS group_name,
-    COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
-    COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor
+    CASE WHEN live_expense.id IS NOT NULL THEN COALESCE(paid.total_minor, 0) ELSE 0 END::bigint AS my_paid_minor,
+    CASE WHEN live_expense.id IS NOT NULL THEN COALESCE(owed.total_minor, 0) ELSE 0 END::bigint AS my_owed_minor,
+    COALESCE(live_expense.currency, '')::text AS subject_currency,
+    COALESCE(live_expense.total_minor, 0)::bigint AS subject_total_minor,
+    COALESCE(live_expense.kind, '')::text AS subject_kind
 FROM activities a
 LEFT JOIN activity_recipients ar ON ar.activity_id = a.id
     AND ar.user_id = $1::uuid
@@ -301,6 +347,7 @@ LEFT JOIN (
     WHERE user_id = $1::uuid
     GROUP BY expense_id
 ) paid ON paid.expense_id = a.expense_id
+LEFT JOIN expenses live_expense ON live_expense.id = a.expense_id AND live_expense.kind IN ('expense', 'payment')
 LEFT JOIN (
     SELECT expense_id, SUM(owed_minor) AS total_minor
     FROM expense_shares
@@ -349,6 +396,9 @@ type ListExpenseHistoryRow struct {
 	GroupName              string             `json:"group_name"`
 	MyPaidMinor            int64              `json:"my_paid_minor"`
 	MyOwedMinor            int64              `json:"my_owed_minor"`
+	SubjectCurrency        string             `json:"subject_currency"`
+	SubjectTotalMinor      int64              `json:"subject_total_minor"`
+	SubjectKind            string             `json:"subject_kind"`
 }
 
 func (q *Queries) ListExpenseHistory(ctx context.Context, arg ListExpenseHistoryParams) ([]ListExpenseHistoryRow, error) {
@@ -393,6 +443,9 @@ func (q *Queries) ListExpenseHistory(ctx context.Context, arg ListExpenseHistory
 			&i.GroupName,
 			&i.MyPaidMinor,
 			&i.MyOwedMinor,
+			&i.SubjectCurrency,
+			&i.SubjectTotalMinor,
+			&i.SubjectKind,
 		); err != nil {
 			return nil, err
 		}

@@ -5,8 +5,8 @@ import type {
   CurrencyTotalBody,
   FriendBalanceBody,
   Person,
-  SuggestionBody,
 } from "./generated/model"
+import { formatMoney } from "./money"
 
 export type HomeFigure = {
   currency: string
@@ -19,7 +19,6 @@ export type HomeConvertedFigure = HomeFigure & { ratesDate: string }
 
 export type HomeFigures = {
   converted: HomeConvertedFigure | null
-  mixedCurrencies: boolean
   rows: HomeFigure[]
 }
 
@@ -28,19 +27,21 @@ export type HomeBalances = {
   totals: readonly CurrencyTotalBody[] | null | undefined
 }
 
-export type HomeGroup = {
-  id: string
-  name: string
-}
-
 export type HomePerson = {
-  balances: HomePersonBalance[]
+  balances: HomeMoney[]
   converted: ConvertedAmount | null
   person: Person
-  via: string[]
+  sources: HomePersonSource[]
 }
 
-export type HomePersonBalance = {
+export type HomePersonSource = {
+  amountMinor: number
+  currency: string
+  groupId: string | null
+  label: string
+}
+
+export type HomeMoney = {
   amountMinor: number
   currency: string
 }
@@ -81,7 +82,6 @@ export const homeFigures = (
     converted: converted
       ? { ...toFigure(converted), ratesDate: converted.rates_date }
       : null,
-    mixedCurrencies: rows.length > 1,
     rows,
   }
 }
@@ -111,28 +111,146 @@ export const homeSummary = (figures: HomeFigures): HomeSummaryEntry[] => {
   ])
 }
 
-const viaByPerson = (
-  suggestions: readonly SuggestionBody[] | null | undefined,
-  groups: readonly HomeGroup[],
-  meId: string
-) => {
-  const names = new Map(groups.map((group) => [group.id, group.name]))
-  const via = new Map<string, string[]>()
+export const HOME_SOURCES_SEPARATOR = " · "
 
-  for (const suggestion of suggestions ?? []) {
-    if (!suggestion.group_id) {
-      continue
-    }
+export const HOME_CONVERSION_PREFIX = "Includes "
+export const HOME_CONVERSION_SEPARATOR = " and "
+export const HOME_CONVERSION_SUFFIX = " converted at today's rate"
 
-    const other = suggestion.from.id === meId ? suggestion.to : suggestion.from
-    const label = names.get(suggestion.group_id) ?? "Group"
-    const known = via.get(other.id) ?? []
-    if (!known.includes(label)) {
-      via.set(other.id, [...known, label])
+export const DIRECT_SOURCE_LABEL = "Direct"
+
+const sourcesFor = (friend: FriendBalanceBody): HomePersonSource[] => {
+  const sources: HomePersonSource[] = []
+  for (const group of friend.groups ?? []) {
+    for (const balance of group.balances ?? []) {
+      if (balance.amount_minor === 0) {
+        continue
+      }
+      sources.push({
+        amountMinor: balance.amount_minor,
+        currency: balance.currency,
+        groupId: group.group_id,
+        label: group.group_name?.trim() ? group.group_name : "Group",
+      })
     }
   }
+  for (const balance of friend.direct ?? []) {
+    if (balance.amount_minor === 0) {
+      continue
+    }
+    sources.push({
+      amountMinor: balance.amount_minor,
+      currency: balance.currency,
+      groupId: null,
+      label: DIRECT_SOURCE_LABEL,
+    })
+  }
+  return sources.sort((left, right) => {
+    const byAmount = Math.abs(right.amountMinor) - Math.abs(left.amountMinor)
+    if (byAmount !== 0) {
+      return byAmount
+    }
+    const byLabel = left.label.localeCompare(right.label)
+    if (byLabel !== 0) {
+      return byLabel
+    }
+    const byCurrency = left.currency.localeCompare(right.currency)
+    if (byCurrency !== 0) {
+      return byCurrency
+    }
+    return (left.groupId ?? "").localeCompare(right.groupId ?? "")
+  })
+}
 
-  return via
+export const SOURCE_DIRECTION_OWED = "owes you"
+export const SOURCE_DIRECTION_OWE = "you owe"
+
+export const homePersonSourcesMixed = (entry: HomePerson): boolean =>
+  entry.sources.some((source) => source.amountMinor > 0) &&
+  entry.sources.some((source) => source.amountMinor < 0)
+
+export const homePersonSourcesLine = (entry: HomePerson): string => {
+  const mixed = homePersonSourcesMixed(entry)
+  return entry.sources
+    .map((source) => {
+      const amount = formatMoney(Math.abs(source.amountMinor), source.currency)
+      if (!mixed) {
+        return source.label + " " + amount
+      }
+      const direction =
+        source.amountMinor > 0 ? SOURCE_DIRECTION_OWED : SOURCE_DIRECTION_OWE
+      return source.label + ", " + direction + " " + amount
+    })
+    .join(HOME_SOURCES_SEPARATOR)
+}
+
+export type HomeConversionPart = HomeMoney & {
+  direction: "owe" | "owed"
+}
+
+export const HOME_CONVERSION_OWED_SUFFIX = " owed to you"
+export const HOME_CONVERSION_OWE_SUFFIX = " you owe"
+
+export const homeConversionPartSuffix = (
+  part: HomeConversionPart,
+  parts: readonly HomeConversionPart[]
+): string =>
+  parts.some(
+    (other) =>
+      other.currency === part.currency && other.direction !== part.direction
+  )
+    ? part.direction === "owed"
+      ? HOME_CONVERSION_OWED_SUFFIX
+      : HOME_CONVERSION_OWE_SUFFIX
+    : ""
+
+export const homeConversionParts = (
+  figures: HomeFigures
+): HomeConversionPart[] => {
+  if (!figures.converted) {
+    return []
+  }
+  const target = figures.converted.currency
+  return figures.rows.flatMap((row) => {
+    if (row.currency === target) {
+      return []
+    }
+    return [
+      ...(row.owedMinor > 0
+        ? [
+            {
+              amountMinor: row.owedMinor,
+              currency: row.currency,
+              direction: "owed" as const,
+            },
+          ]
+        : []),
+      ...(row.oweMinor > 0
+        ? [
+            {
+              amountMinor: row.oweMinor,
+              currency: row.currency,
+              direction: "owe" as const,
+            },
+          ]
+        : []),
+    ]
+  })
+}
+
+export const homeConversionLine = (figures: HomeFigures): string | null => {
+  const parts = homeConversionParts(figures)
+  if (parts.length === 0) {
+    return null
+  }
+  const listed = parts
+    .map(
+      (part) =>
+        formatMoney(part.amountMinor, part.currency) +
+        homeConversionPartSuffix(part, parts)
+    )
+    .join(HOME_CONVERSION_SEPARATOR)
+  return HOME_CONVERSION_PREFIX + listed + HOME_CONVERSION_SUFFIX
 }
 
 const magnitude = (entry: HomePerson) =>
@@ -142,12 +260,8 @@ const magnitude = (entry: HomePerson) =>
   )
 
 export const homePeople = (
-  friends: readonly FriendBalanceBody[] | null | undefined,
-  suggestions: readonly SuggestionBody[] | null | undefined,
-  groups: readonly HomeGroup[],
-  meId: string
+  friends: readonly FriendBalanceBody[] | null | undefined
 ): HomePeople => {
-  const via = viaByPerson(suggestions, groups, meId)
   const active: HomePerson[] = []
   const settled: Person[] = []
 
@@ -160,12 +274,11 @@ export const homePeople = (
       settled.push(friend.person)
       continue
     }
-
     active.push({
       balances,
       converted: toConvertedAmount(friend.converted),
       person: friend.person,
-      via: via.get(friend.person.id) ?? [],
+      sources: sourcesFor(friend),
     })
   }
 

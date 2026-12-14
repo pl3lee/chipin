@@ -21,7 +21,7 @@ vi.mock("@/session/api", async (importOriginal) => ({
 
 const ownOrigin = "https://chipin.example.com"
 const discovery = {
-  analytics: null,
+  telemetry: null,
   authProviders: ["google"],
   service: "chipin" as const,
   signIn: "google" as const,
@@ -32,7 +32,7 @@ type Row = {
   expected: string
   name: string
   path: string
-  pendingInvite: string | null
+  pendingInvite: { pasted: string | null; token: string } | null
   session: "cold-start" | "signed-in"
 }
 
@@ -79,7 +79,7 @@ const rows: Row[] = [
     expected: "/",
     name: "keeps a link without a server for sign-in",
     path: "chipin://join/abc123",
-    pendingInvite: "abc123",
+    pendingInvite: { pasted: null, token: "abc123" },
     session: "cold-start",
   },
 ]
@@ -107,6 +107,6 @@ describe("redirectSystemPath", () => {
     }
 
     expect(intent.redirectSystemPath({ initial: true, path })).toBe(expected)
-    expect(store.getSession().pendingInvite).toBe(pendingInvite)
+    expect(store.getSession().pendingInvite).toEqual(pendingInvite)
   })
 })

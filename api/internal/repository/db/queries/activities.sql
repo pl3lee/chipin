@@ -34,3 +34,15 @@ INSERT INTO activity_recipients (
     $3,
     $4
 );
+
+-- name: RedactCommentActivity :exec
+WITH redacted AS (
+    UPDATE activities
+    SET payload = payload - 'comment_body'
+    WHERE kind = 'comment_added' AND expense_id = sqlc.arg(expense_id)::uuid AND payload ->> 'comment_id' = sqlc.arg(comment_id)::text
+    RETURNING id
+)
+UPDATE activity_recipients ar
+SET push_state = 'skipped'
+FROM redacted r
+WHERE ar.activity_id = r.id AND ar.push_state = 'pending';

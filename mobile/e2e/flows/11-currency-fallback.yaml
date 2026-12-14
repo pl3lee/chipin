@@ -19,7 +19,7 @@ tags: [currency]
 - assertVisible: "Priya owes you (¥2,400 and Priya owes you NT[$]480[.]00|NT[$]480[.]00 and Priya owes you ¥2,400)"
 - waitForAnimationToEnd
 - tapOn: "More actions"
-- tapOn: "([\\uE000-\\uF8FF], )?Convert direct balance to one currency"
+- tapOn: "([\\uE000-\\uF8FF], )?Convert balances"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
@@ -29,19 +29,12 @@ tags: [currency]
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "You"
+      NAME: "Priya Nair owes you"
       VALUE: "[$]30[.]00"
-- runFlow:
-    file: ../subflows/line.yaml
-    env:
-      ROW: "conversion-leg"
-      NAME: "Priya Nair"
-      VALUE: "-[$]30[.]00"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
-    visible: "Balances are in USD"
+    visible: "Balances are in USD[.]"
     timeout: 20000
-- tapOn: "Done"
 - extendedWaitUntil:
     visible: "Priya owes you [$]30[.]00"
     timeout: 20000

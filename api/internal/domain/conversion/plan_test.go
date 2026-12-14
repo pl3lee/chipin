@@ -42,7 +42,12 @@ func TestPlanMovesEveryNetIntoTheTargetCurrency(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, money.Currency("CAD"), planned.Target)
-	require.Equal(t, Table{Base: "CAD", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "1.35"}}, planned.Table)
+	require.Equal(t, Table{
+		Base:       "CAD",
+		Date:       "2026-11-19",
+		Quotes:     map[money.Currency]string{"USD": "1.35"},
+		QuoteDates: map[money.Currency]string{"USD": "2026-11-19"},
+	}, planned.Table)
 	require.Len(t, planned.Entries, 2)
 
 	source := planned.Entries[0]
@@ -114,6 +119,34 @@ func TestPlanKeepsTheExistingTargetBalance(t *testing.T) {
 	require.Len(t, planned.Entries, 2)
 	require.Equal(t, money.Money{Currency: "CAD", AmountMinor: -850}, planned.Legs[0].To)
 	require.Equal(t, money.Money{Currency: "CAD", AmountMinor: 850}, planned.Legs[1].To)
+	require.Equal(t, []money.Money{
+		{Currency: "USD", AmountMinor: -1000},
+		{Currency: "CAD", AmountMinor: 500},
+	}, planned.Legs[0].From, "from lists the existing target balance last")
+	require.Equal(t, []money.Money{
+		{Currency: "USD", AmountMinor: 1000},
+		{Currency: "CAD", AmountMinor: -500},
+	}, planned.Legs[1].From)
+	require.Equal(t, int64(-1350+500), planned.Legs[0].To.AmountMinor)
+}
+
+func TestPlanUsesEachSelectedQuotesOwnDate(t *testing.T) {
+	t.Parallel()
+
+	primary, err := fx.NewRates("EUR", "2026-11-27", map[money.Currency]string{"USD": "1.1"})
+	require.NoError(t, err)
+	fallback, err := fx.NewRates("EUR", "2026-11-29", map[money.Currency]string{"USD": "9.9", "CAD": "1.5"})
+	require.NoError(t, err)
+
+	planned, err := Plan(
+		[]ledger.Debt{debt(alexID, beaID, "EUR", 1000)},
+		nil,
+		"USD",
+		map[money.Currency]fx.Rates{"EUR": primary.Merged(fallback)},
+	)
+	require.NoError(t, err)
+	require.Equal(t, map[money.Currency]string{"EUR": "2026-11-27"}, planned.Table.QuoteDates)
+	require.Equal(t, "2026-11-27", planned.Table.Date)
 }
 
 func TestPlanConvertsEverySourceCurrency(t *testing.T) {

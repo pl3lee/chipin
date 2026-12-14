@@ -1,4 +1,7 @@
+import { addFriendQuery } from "@chipin/core/first-run"
+
 import type { OnboardingTarget } from "./onboarding-target"
+import { type PendingPushPath, pushPathMatches } from "./push-path"
 import type { PushPermissionState } from "./push-permission"
 
 export type { OnboardingTarget } from "./onboarding-target"
@@ -69,6 +72,7 @@ export type FirstRunAction =
   | { kind: "intro" }
   | { kind: "about"; invite: string }
   | { kind: "join"; invite: string }
+  | { kind: "push"; path: string }
 
 const isAuthScreen = (pathname: string): boolean =>
   pathname.startsWith("/sign-in") ||
@@ -89,6 +93,7 @@ export const firstRunAction = (input: {
   me: OnboardingMe | null
   origin: string | null
   pathname: string
+  pushPath: PendingPushPath | null
   signedIn: boolean
 }): FirstRunAction => {
   if (
@@ -118,11 +123,28 @@ export const firstRunAction = (input: {
     return input.decided ? { kind: "none" } : { kind: "about", invite: carried }
   }
 
+  if (
+    !flow &&
+    input.pushPath !== null &&
+    !openedPushPaths.has(input.pushPath.storedAt) &&
+    !pushPathMatches(input.pathname, input.pushPath.path)
+  ) {
+    openedPushPaths.add(input.pushPath.storedAt)
+    return { kind: "push", path: input.pushPath.path }
+  }
+
   if (input.decided) {
     return { kind: "none" }
   }
 
   return flow ? { kind: "intro" } : { kind: "none" }
+}
+
+const openedPushPaths = new Set<number>()
+
+/** Forgets which kept push paths this session already opened, at session end. */
+export const resetOpenedPushPaths = (): void => {
+  openedPushPaths.clear()
 }
 
 const sentThisLaunch = new Set<string>()
@@ -192,24 +214,86 @@ export const introNext = (replay: boolean): OnboardingTarget =>
   replay ? { kind: "back" } : { kind: "push", path: "/onboarding/about" }
 
 export const introSkip = (replay: boolean): OnboardingTarget =>
-  replay ? { kind: "back" } : { kind: "navigate", path: "/(tabs)" }
+  replay ? { kind: "back" } : { kind: "dismissTo", path: "/(tabs)" }
 
-export const aboutNext = (
-  invite: string | null,
-  permission: PushPermissionState | null
-): OnboardingTarget => {
-  if (invite !== null) {
-    return { kind: "replace", path: `/join/${invite}` }
+const inviteJoinPath = (invite: string, pasted?: string | null): string =>
+  pasted
+    ? `/join/${invite}?pasted=${encodeURIComponent(pasted)}`
+    : `/join/${invite}`
+
+export const aboutNext = (input: {
+  invite: string | null
+  pasted?: string | null
+  standalone: boolean
+}): OnboardingTarget => {
+  if (input.standalone) {
+    return { kind: "dismissTo", path: "/(tabs)" }
   }
-  return permission === "undetermined"
-    ? { kind: "push", path: "/onboarding/notifications" }
-    : { kind: "push", path: "/onboarding/start" }
+  if (input.invite !== null) {
+    return { kind: "replace", path: inviteJoinPath(input.invite, input.pasted) }
+  }
+  return { kind: "push", path: "/onboarding/start" }
 }
 
-export const aboutSkip = (invite: string | null): OnboardingTarget =>
-  invite === null
-    ? { kind: "navigate", path: "/(tabs)" }
-    : { kind: "replace", path: `/join/${invite}` }
+export const aboutSkip = (input: {
+  invite: string | null
+  pasted?: string | null
+  standalone: boolean
+}): OnboardingTarget => {
+  if (input.standalone) {
+    return { kind: "back" }
+  }
+  if (input.invite !== null) {
+    return { kind: "replace", path: inviteJoinPath(input.invite, input.pasted) }
+  }
+  return { kind: "dismissTo", path: "/(tabs)" }
+}
+
+export const shouldAskPushPermission = (input: {
+  notify: boolean
+  permission: PushPermissionState | null
+}): boolean => input.notify && input.permission === "undetermined"
+
+export type SetupRecord = {
+  aboutSaved: boolean
+  origin: string
+  personId: string
+  skipped: boolean
+}
+
+export type SetupRecords = Readonly<Record<string, SetupRecord>>
+
+export const setupRecordKey = (origin: string, personId: string): string =>
+  `${origin}\u0000${personId}`
+
+export const shouldShowFinishSetupCard = (input: {
+  me: { id: string } | null
+  origin: string | null
+  records: SetupRecords
+}): boolean => {
+  if (input.me === null || input.origin === null) {
+    return false
+  }
+  const record = input.records[setupRecordKey(input.origin, input.me.id)]
+  return record?.skipped === true && record.aboutSaved !== true
+}
+
+export type ChangeServerConfirmation = {
+  body: string
+  title: string
+}
+
+export const changeServerConfirmation = (
+  pendingInvite: string | null
+): ChangeServerConfirmation | null =>
+  pendingInvite === null
+    ? null
+    : {
+        body: "The group invite you opened will be dropped.",
+        title: "Change server?",
+      }
+
+export const addFriendPath = (): string => `/(tabs)/friends?${addFriendQuery()}`
 
 export type OnboardingChoice = "friend" | "group" | "look"
 
@@ -220,9 +304,9 @@ export const choiceDestination = (
     case "group":
       return { kind: "replace", path: "/group/new" }
     case "friend":
-      return { kind: "navigate", path: "/(tabs)/friends" }
+      return { kind: "dismissTo", path: addFriendPath() }
     case "look":
-      return { kind: "navigate", path: "/(tabs)" }
+      return { kind: "dismissTo", path: "/(tabs)" }
   }
 }
 

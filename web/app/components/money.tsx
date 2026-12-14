@@ -1,7 +1,7 @@
 import { formatMoney } from "@chipin/core/money"
 import { cn } from "~/lib/utils"
 
-export type MoneyTone = "auto" | "owed" | "owe" | "muted"
+export type MoneyTone = "auto" | "ink" | "owed" | "owe" | "muted"
 
 export type MoneyProps = {
   amountMinor: number
@@ -11,7 +11,8 @@ export type MoneyProps = {
   className?: string
 }
 
-const toneClassName: Record<Exclude<MoneyTone, "auto">, string> = {
+export const toneClassName: Record<Exclude<MoneyTone, "auto">, string> = {
+  ink: "text-foreground",
   muted: "text-muted-foreground",
   owe: "text-owe",
   owed: "text-owed",

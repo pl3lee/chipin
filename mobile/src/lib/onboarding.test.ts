@@ -1,14 +1,11 @@
 import { describe, expect, it, vi } from "vitest"
 
-import type {
-  OnboardingDone,
-  OnboardingMe,
-  OnboardingTarget,
-} from "./onboarding"
+import type { OnboardingDone, OnboardingMe } from "./onboarding"
 import {
   aboutNext,
   aboutPrefill,
   aboutSkip,
+  changeServerConfirmation,
   choiceDestination,
   completionLanded,
   completionPending,
@@ -23,10 +20,13 @@ import {
   noteCompletionSent,
   ONBOARDING_INTRO_PAGES,
   onboardingDoneFor,
+  resetOpenedPushPaths,
   sendCompletion,
+  setupRecordKey,
+  shouldAskPushPermission,
+  shouldShowFinishSetupCard,
   shouldShowFlow,
 } from "./onboarding"
-import type { PushPermissionState } from "./push-permission"
 
 const person = (overrides: Record<string, unknown> = {}) => ({
   default_currency: "USD",
@@ -228,6 +228,7 @@ const gate = (overrides: Record<string, unknown> = {}) =>
     me: person(),
     origin: "https://chipin.example",
     pathname: "/(tabs)",
+    pushPath: null,
     signedIn: true,
     ...overrides,
   })
@@ -300,6 +301,146 @@ describe("firstRunAction", () => {
     expect(gate({ pathname: "/invite-server" })).toEqual({ kind: "none" })
     expect(gate({ invite: "tok_old", pathname: "/invite-server" })).toEqual({
       kind: "none",
+    })
+  })
+
+  it("opens a pending push path once nothing else is owed", () => {
+    const finished = person({ needs_onboarding: false })
+    expect(
+      gate({
+        me: finished,
+        pathname: "/(tabs)",
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
+      })
+    ).toEqual({
+      kind: "push",
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+    })
+    expect(
+      gate({
+        decided: true,
+        me: finished,
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 4444,
+        },
+      })
+    ).toEqual({
+      kind: "push",
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+    })
+  })
+
+  it("opens a given stored push path at most once", () => {
+    const finished = person({ needs_onboarding: false })
+    const stored = {
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      storedAt: 2222,
+    }
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "push",
+      path: stored.path,
+    })
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "none",
+    })
+    expect(
+      gate({
+        me: finished,
+        pathname: "/(tabs)",
+        pushPath: { path: stored.path, storedAt: 3333 },
+      })
+    ).toEqual({ kind: "push", path: stored.path })
+  })
+
+  it("opens a stored push path again after the opened set is reset at session end", () => {
+    const finished = person({ needs_onboarding: false })
+    const stored = {
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      storedAt: 7777,
+    }
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "push",
+      path: stored.path,
+    })
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "none",
+    })
+    resetOpenedPushPaths()
+    expect(
+      gate({ me: finished, pathname: "/(tabs)", pushPath: stored })
+    ).toEqual({
+      kind: "push",
+      path: stored.path,
+    })
+  })
+
+  it("puts a pending invite and the first run ahead of a push path", () => {
+    const finished = person({ needs_onboarding: false })
+    expect(
+      gate({
+        invite: "tok_123",
+        me: finished,
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
+      })
+    ).toEqual({ kind: "join", invite: "tok_123" })
+    expect(
+      gate({
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
+      })
+    ).toEqual({
+      kind: "intro",
+    })
+  })
+
+  it("leaves a push destination the phone is already on alone", () => {
+    const finished = person({ needs_onboarding: false })
+    expect(
+      gate({
+        me: finished,
+        pathname: "/activity",
+        pushPath: { path: "/(tabs)/activity", storedAt: 5555 },
+      })
+    ).toEqual({ kind: "none" })
+    expect(
+      gate({
+        me: finished,
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
+        signedIn: false,
+      })
+    ).toEqual({
+      kind: "none",
+    })
+    expect(
+      gate({
+        me: null,
+        pushPath: {
+          path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+          storedAt: 1111,
+        },
+      })
+    ).toEqual({
+      kind: "wait",
     })
   })
 
@@ -418,8 +559,8 @@ describe("introNext and introSkip", () => {
     })
   })
 
-  it("leaves a new person's Skip on the app", () => {
-    expect(introSkip(false)).toEqual({ kind: "navigate", path: "/(tabs)" })
+  it("dismisses setup when a new person skips the introduction", () => {
+    expect(introSkip(false)).toEqual({ kind: "dismissTo", path: "/(tabs)" })
   })
 
   it("goes back where they came from when Settings shows the introduction", () => {
@@ -429,68 +570,174 @@ describe("introNext and introSkip", () => {
 })
 
 describe("aboutNext", () => {
-  const cases: readonly {
-    expected: OnboardingTarget
-    invite: string | null
-    label: string
-    permission: PushPermissionState | null
-  }[] = [
-    {
-      expected: { kind: "push", path: "/onboarding/notifications" },
-      invite: null,
-      label: "offers notifications to a phone that was never asked",
-      permission: "undetermined",
-    },
-    {
-      expected: { kind: "push", path: "/onboarding/start" },
-      invite: null,
-      label: "walks on once this phone allowed notifications",
-      permission: "granted",
-    },
-    {
-      expected: { kind: "push", path: "/onboarding/start" },
-      invite: null,
-      label: "walks on once this phone refused notifications",
-      permission: "denied",
-    },
-    {
-      expected: { kind: "replace", path: "/join/tok_123" },
-      invite: "tok_123",
-      label: "hands an invited person to the join screen without asking",
-      permission: null,
-    },
-  ]
+  it("walks on to the start step for a person with no invite", () => {
+    expect(aboutNext({ invite: null, standalone: false })).toEqual({
+      kind: "push",
+      path: "/onboarding/start",
+    })
+  })
 
-  it.each(cases)("$label", ({ expected, invite, permission }) => {
-    expect(aboutNext(invite, permission)).toEqual(expected)
+  it("hands an invited person to the join screen", () => {
+    expect(aboutNext({ invite: "tok_123", standalone: false })).toEqual({
+      kind: "replace",
+      path: "/join/tok_123",
+    })
+  })
+
+  it("carries a pasted draft to the join screen", () => {
+    expect(
+      aboutNext({
+        invite: "tok_123",
+        pasted: "https://other.example.com/join/tok_123",
+        standalone: false,
+      })
+    ).toEqual({
+      kind: "replace",
+      path: "/join/tok_123?pasted=https%3A%2F%2Fother.example.com%2Fjoin%2Ftok_123",
+    })
+  })
+
+  it("returns a standalone About you to Home", () => {
+    expect(aboutNext({ invite: null, standalone: true })).toEqual({
+      kind: "dismissTo",
+      path: "/(tabs)",
+    })
   })
 })
 
 describe("aboutSkip", () => {
   it("finishes the flow without saving for a person with no invite", () => {
-    expect(aboutSkip(null)).toEqual({ kind: "navigate", path: "/(tabs)" })
+    expect(aboutSkip({ invite: null, standalone: false })).toEqual({
+      kind: "dismissTo",
+      path: "/(tabs)",
+    })
   })
 
   it("hands an invited person to the join screen too", () => {
-    expect(aboutSkip("tok_123")).toEqual({
+    expect(aboutSkip({ invite: "tok_123", standalone: false })).toEqual({
       kind: "replace",
       path: "/join/tok_123",
     })
   })
+
+  it("goes back from a standalone About you and keeps the card for Home", () => {
+    expect(aboutSkip({ invite: null, standalone: true })).toEqual({
+      kind: "back",
+    })
+  })
+})
+
+describe("shouldAskPushPermission", () => {
+  it("asks only when the switch is on and the phone was never asked", () => {
+    expect(
+      shouldAskPushPermission({ notify: true, permission: "undetermined" })
+    ).toBe(true)
+    expect(
+      shouldAskPushPermission({ notify: false, permission: "undetermined" })
+    ).toBe(false)
+    expect(
+      shouldAskPushPermission({ notify: true, permission: "granted" })
+    ).toBe(false)
+    expect(shouldAskPushPermission({ notify: true, permission: null })).toBe(
+      false
+    )
+  })
+})
+
+describe("shouldShowFinishSetupCard", () => {
+  const records = {
+    [setupRecordKey("https://chipin.example", "person-a")]: {
+      aboutSaved: false,
+      origin: "https://chipin.example",
+      personId: "person-a",
+      skipped: true,
+    },
+  }
+
+  it("shows for the person who skipped on this server", () => {
+    expect(
+      shouldShowFinishSetupCard({
+        me: person(),
+        origin: "https://chipin.example",
+        records,
+      })
+    ).toBe(true)
+  })
+
+  it("never shows without a record, for another person or another server", () => {
+    expect(
+      shouldShowFinishSetupCard({
+        me: person(),
+        origin: "https://chipin.example",
+        records: {},
+      })
+    ).toBe(false)
+    expect(
+      shouldShowFinishSetupCard({
+        me: person({ id: "person-b" }),
+        origin: "https://chipin.example",
+        records,
+      })
+    ).toBe(false)
+    expect(
+      shouldShowFinishSetupCard({
+        me: person(),
+        origin: "https://other.example",
+        records,
+      })
+    ).toBe(false)
+    expect(
+      shouldShowFinishSetupCard({
+        me: null,
+        origin: "https://chipin.example",
+        records,
+      })
+    ).toBe(false)
+  })
+
+  it("never shows once About you was saved, even after a later Skip", () => {
+    expect(
+      shouldShowFinishSetupCard({
+        me: person(),
+        origin: "https://chipin.example",
+        records: {
+          [setupRecordKey("https://chipin.example", "person-a")]: {
+            aboutSaved: true,
+            origin: "https://chipin.example",
+            personId: "person-a",
+            skipped: true,
+          },
+        },
+      })
+    ).toBe(false)
+  })
+})
+
+describe("changeServerConfirmation", () => {
+  it("asks before dropping a pending invite", () => {
+    expect(changeServerConfirmation("tok_123")).toEqual({
+      body: "The group invite you opened will be dropped.",
+      title: "Change server?",
+    })
+  })
+
+  it("does not ask without a pending invite", () => {
+    expect(changeServerConfirmation(null)).toBeNull()
+  })
 })
 
 describe("choiceDestination", () => {
-  it("opens the group editor, the friends screen or the app", () => {
+  it("leaves setup for the group editor, the Add a friend sheet or Home", () => {
     expect(choiceDestination("group")).toEqual({
       kind: "replace",
       path: "/group/new",
     })
     expect(choiceDestination("friend")).toEqual({
-      kind: "navigate",
-      path: "/(tabs)/friends",
+      kind: "dismissTo",
+      path: "/(tabs)/friends?addFriend=1",
     })
     expect(choiceDestination("look")).toEqual({
-      kind: "navigate",
+      kind: "dismissTo",
       path: "/(tabs)",
     })
   })

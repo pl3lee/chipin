@@ -67,6 +67,30 @@ describe("normalizeServerUrl", () => {
     expect(() => normalizeServerUrl("https://")).toThrowError(ServerUrlError)
   })
 
+  it("accepts a trailing root dot", () => {
+    expect(normalizeServerUrl("https://chipin.example.com./").origin).toBe(
+      "https://chipin.example.com."
+    )
+  })
+
+  it("accepts a bracketed IPv6 host with a port", () => {
+    expect(normalizeServerUrl("http://[2001:db8::1]:15173").origin).toBe(
+      "http://[2001:db8::1]:15173"
+    )
+  })
+
+  it("rejects a malformed host", () => {
+    expect(() =>
+      normalizeServerUrl("https://(chipin.example.com")
+    ).toThrowError(ServerUrlError)
+  })
+
+  it("rejects underscores in the host", () => {
+    expect(() =>
+      normalizeServerUrl("https://foo_bar.example.com")
+    ).toThrowError(ServerUrlError)
+  })
+
   it("rejects credentials in the address", () => {
     expect(() =>
       normalizeServerUrl("https://me:secret@chipin.example.com")

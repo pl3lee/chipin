@@ -3,6 +3,8 @@
 package expensetransport
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -114,6 +116,7 @@ type Input struct {
 	Split               SplitInput   `json:"split"`
 	Repeat              string       `json:"repeat,omitempty"`
 	LetPeopleClaimItems *bool        `json:"let_people_claim_items,omitempty"`
+	ExpectedUpdatedAt   *string      `json:"expected_updated_at,omitempty"`
 }
 
 func NewExpense(expense domainexpense.Expense) Expense {
@@ -144,12 +147,12 @@ func NewExpense(expense domainexpense.Expense) Expense {
 		NeedsItemClaimConfirmation: expense.NeedsItemClaimConfirmation,
 		CreatedBy:                  persontransport.New(expense.CreatedBy),
 		UpdatedBy:                  persontransport.New(expense.UpdatedBy),
-		CreatedAt:                  expense.CreatedAt.Format(time.RFC3339),
-		UpdatedAt:                  expense.UpdatedAt.Format(time.RFC3339),
+		CreatedAt:                  expense.CreatedAt.Format(time.RFC3339Nano),
+		UpdatedAt:                  expense.UpdatedAt.Format(time.RFC3339Nano),
 		DeletedAt:                  optionalTime(expense.DeletedAt),
 	}
 	if expense.HasReceipt() {
-		url := "/v1/expenses/" + expense.ID.String() + "/receipt"
+		url := "/v1/expenses/" + expense.ID.String() + "/receipt?v=" + receiptVersion(expense.ReceiptPath)
 		out.ReceiptURL = &url
 	}
 	for _, payer := range expense.Payers {
@@ -179,6 +182,15 @@ func NewExpense(expense domainexpense.Expense) Expense {
 	}
 
 	return out
+}
+
+// receiptVersion is the opaque cache version of one stored receipt: the digest
+// of its file reference, which every write renews. It changes when the file
+// changes without moving the expense's own version or exposing the path.
+func receiptVersion(path string) string {
+	sum := sha256.Sum256([]byte(path))
+
+	return hex.EncodeToString(sum[:])
 }
 
 func NewExpenses(expenses []domainexpense.Expense) []Expense {

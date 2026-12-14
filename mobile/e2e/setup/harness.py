@@ -1,6 +1,8 @@
 import datetime
 import json
 import os
+import subprocess
+import sys
 import urllib.request
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, TypedDict
@@ -135,3 +137,23 @@ def write_env(values: Dict[str, str]) -> None:
     path = os.path.join(os.environ["E2E_MOBILE_FLOW_DIR"], "setup.env")
     with open(path, "w", encoding="utf-8") as out:
         out.writelines(f"{key}={value}\n" for key, value in values.items())
+
+
+def reseed_needs_onboarding() -> int:
+    if "E2E_DATABASE_URL" not in os.environ:
+        print("E2E_DATABASE_URL is not set; run the flows through e2e/run.sh", file=sys.stderr)
+        return 1
+    root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+    reset = os.path.join(root_dir, "e2e", "reset.sh")
+    print("resetting the data with -needs-onboarding", flush=True)
+    result = subprocess.run([reset, "-needs-onboarding"], check=False, env=os.environ)
+    if result.returncode != 0:
+        print(f"e2e/reset.sh -needs-onboarding exited {result.returncode}", file=sys.stderr)
+        return result.returncode
+    with urllib.request.urlopen(f"{API_URL}/v1/me", timeout=15) as response:
+        me = json.load(response)
+    if me.get("needs_onboarding") is not True:
+        print("the dev person is still complete after the flagged reset", file=sys.stderr)
+        return 1
+    print(f"ready: {me.get('email')} has not finished onboarding", flush=True)
+    return 0

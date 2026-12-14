@@ -247,3 +247,134 @@ func applyMigrationDown(t *testing.T, conn *pgx.Conn, name string) {
 func ptr(value string) *string {
 	return &value
 }
+
+func TestExpensePaymentCategoryMigrationRewritesLegacyExpenses(t *testing.T) {
+	ctx := context.Background()
+
+	admin, err := pgx.Connect(ctx, serverDSN(""))
+	require.NoError(t, err)
+	defer func() { require.NoError(t, admin.Close(ctx)) }()
+
+	database := "migration_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	_, err = admin.Exec(ctx, "CREATE DATABASE "+database)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+database+" WITH (FORCE)")
+	})
+
+	conn, err := pgx.Connect(ctx, serverDSN(database))
+	require.NoError(t, err)
+	defer func() { require.NoError(t, conn.Close(ctx)) }()
+
+	applyMigration(t, conn, "00001_init.sql")
+
+	userID := uuid.New()
+	legacyExpense := uuid.New()
+	payment := uuid.New()
+	diningExpense := uuid.New()
+	_, err = conn.Exec(ctx, "INSERT INTO users (id, email, google_subject, name) VALUES ($1, 'sam@example.com', 'subject-sam', 'Sam Rivera')", userID)
+	require.NoError(t, err)
+	for _, row := range []struct {
+		id       uuid.UUID
+		kind     string
+		category string
+	}{
+		{legacyExpense, "expense", "payment"},
+		{payment, "payment", "payment"},
+		{diningExpense, "expense", "dining"},
+	} {
+		_, err = conn.Exec(ctx, `
+			INSERT INTO expenses (id, kind, description, category, currency, total_minor, split_method, expense_date, created_by_user_id, updated_by_user_id, created_at, updated_at)
+			VALUES ($1, $2, 'Dinner', $3, 'USD', 1000, 'equal', '2026-11-20', $4, $4, now(), now())
+		`, row.id, row.kind, row.category, userID)
+		require.NoError(t, err)
+	}
+
+	applyMigration(t, conn, "00013_expense_payment_category.sql")
+
+	categories := make(map[uuid.UUID]string)
+	rows, err := conn.Query(ctx, "SELECT id, category FROM expenses")
+	require.NoError(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		var category string
+		require.NoError(t, rows.Scan(&id, &category))
+		categories[id] = category
+	}
+	require.NoError(t, rows.Err())
+	require.Equal(t, map[uuid.UUID]string{
+		legacyExpense: "general",
+		payment:       "payment",
+		diningExpense: "dining",
+	}, categories)
+}
+
+func TestCommentActivityMigrationBackfillsIDAndClearsDeletedBodies(t *testing.T) {
+	ctx := context.Background()
+
+	admin, err := pgx.Connect(ctx, serverDSN(""))
+	require.NoError(t, err)
+
+	database := "migration_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	_, err = admin.Exec(ctx, "CREATE DATABASE "+database)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		if _, dropErr := admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+database+" WITH (FORCE)"); dropErr != nil {
+			t.Errorf("drop migration database: %v", dropErr)
+		}
+		require.NoError(t, admin.Close(context.Background()))
+	})
+
+	conn, err := pgx.Connect(ctx, serverDSN(database))
+	require.NoError(t, err)
+	defer func() { require.NoError(t, conn.Close(ctx)) }()
+
+	applyMigration(t, conn, "00001_init.sql")
+	applyMigration(t, conn, "00012_push_notifications.sql")
+
+	userID := uuid.New()
+	expenseID := uuid.New()
+	liveComment := uuid.New()
+	deletedComment := uuid.New()
+	liveActivity := uuid.New()
+	deletedActivity := uuid.New()
+	_, err = conn.Exec(ctx, "INSERT INTO users (id, email, google_subject, name) VALUES ($1, 'sam@example.com', 'subject-sam', 'Sam Rivera')", userID)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `INSERT INTO expenses (id, kind, description, category, currency, total_minor, split_method, expense_date, created_by_user_id, updated_by_user_id, created_at, updated_at) VALUES ($1, 'expense', 'Dinner', 'dining', 'USD', 1000, 'equal', '2026-11-20', $2, $2, now(), now())`, expenseID, userID)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `INSERT INTO expense_comments (id, expense_id, user_id, body, created_at) VALUES ($1, $2, $3, 'kept', '2026-11-20T10:00:00Z'), ($4, $2, $3, 'secret', '2026-11-20T11:00:00Z')`, liveComment, expenseID, userID, deletedComment)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, "UPDATE expense_comments SET deleted_at = '2026-11-20T12:00:00Z' WHERE id = $1", deletedComment)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, `INSERT INTO activities (id, actor_user_id, kind, expense_id, payload, created_at) VALUES ($1, $2, 'comment_added', $3, jsonb_build_object('comment_body', 'kept'), '2026-11-20T10:00:00Z'), ($4, $2, 'comment_added', $3, jsonb_build_object('comment_body', 'secret'), '2026-11-20T11:00:00Z')`, liveActivity, userID, expenseID, deletedActivity)
+	require.NoError(t, err)
+
+	for _, activityID := range []uuid.UUID{liveActivity, deletedActivity} {
+		_, err = conn.Exec(ctx, "INSERT INTO activity_recipients (activity_id, user_id, push_state) VALUES ($1, $2, 'pending')", activityID, userID)
+		require.NoError(t, err)
+	}
+
+	applyMigration(t, conn, "00014_comment_activity_ids.sql")
+
+	require.Equal(t, map[string]string{
+		"comment_body": "kept",
+		"comment_id":   liveComment.String(),
+	}, payloadOf(t, conn, liveActivity))
+	require.Equal(t, map[string]string{
+		"comment_id": deletedComment.String(),
+	}, payloadOf(t, conn, deletedActivity))
+
+	pushStates := make(map[uuid.UUID]string)
+	rows, err := conn.Query(ctx, "SELECT activity_id, push_state FROM activity_recipients")
+	require.NoError(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var activityID uuid.UUID
+		var state string
+		require.NoError(t, rows.Scan(&activityID, &state))
+		pushStates[activityID] = state
+	}
+	require.NoError(t, rows.Err())
+	require.Equal(t, map[uuid.UUID]string{liveActivity: "pending", deletedActivity: "skipped"}, pushStates)
+}

@@ -43,10 +43,11 @@ type CreateExpenseInput struct {
 }
 
 type UpdateExpenseInput struct {
-	Actor     domainuser.User
-	ViaAgent  bool
-	ExpenseID uuid.UUID
-	Expense   domainexpense.Input
+	Actor             domainuser.User
+	ViaAgent          bool
+	ExpenseID         uuid.UUID
+	Expense           domainexpense.Input
+	ExpectedUpdatedAt *time.Time
 }
 
 type GetExpenseInput struct {
@@ -152,7 +153,7 @@ type preparedExpense struct {
 }
 
 func (s *ExpenseServiceImpl) CreateExpense(ctx context.Context, input CreateExpenseInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, nil)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -180,10 +181,13 @@ func (s *ExpenseServiceImpl) CreateExpense(ctx context.Context, input CreateExpe
 }
 
 func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpenseInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	existing, err := s.loadEditableExpense(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
+	}
+	if input.ExpectedUpdatedAt != nil && !existing.UpdatedAt.Equal(*input.ExpectedUpdatedAt) {
+		return domainexpense.Expense{}, domainexpense.ErrExpenseChanged
 	}
 	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, &existing)
 	if err != nil {
@@ -198,12 +202,16 @@ func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpe
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
-	updated, err := s.repository.UpdateExpense(ctx, prepared.expense, record)
+	updated, err := s.repository.UpdateExpense(ctx, prepared.expense, input.ExpectedUpdatedAt, record)
 	if err != nil {
 		return domainexpense.Expense{}, fmt.Errorf("update expense: %w", err)
 	}
 
-	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated), nil
+	converted := s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated)
+	inGroup := updated.GroupID != uuid.Nil
+	domainanalytics.RecordWithProperties(ctx, s.analytics, input.Actor.ID.String(), domainanalytics.EventExpenseEdited, "", domainanalytics.EventProperties{InGroup: &inGroup, SplitMethod: string(updated.SplitMethod)})
+
+	return converted, nil
 }
 
 // GetExpense reads one expense, including a soft-deleted one so the detail
@@ -235,7 +243,7 @@ func (s *ExpenseServiceImpl) ListExpenses(ctx context.Context, input ListExpense
 }
 
 func (s *ExpenseServiceImpl) DeleteExpense(ctx context.Context, input DeleteExpenseInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	existing, err := s.loadMutable(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -262,11 +270,15 @@ func (s *ExpenseServiceImpl) DeleteExpense(ctx context.Context, input DeleteExpe
 		return domainexpense.Expense{}, fmt.Errorf("delete expense: %w", err)
 	}
 
-	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, deleted), nil
+	converted := s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, deleted)
+	inGroup := deleted.GroupID != uuid.Nil
+	domainanalytics.RecordWithProperties(ctx, s.analytics, input.Actor.ID.String(), domainanalytics.EventExpenseDeleted, "", domainanalytics.EventProperties{InGroup: &inGroup, SplitMethod: string(deleted.SplitMethod)})
+
+	return converted, nil
 }
 
 func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreExpenseInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	existing, err := s.load(ctx, input.Actor.ID, input.ExpenseID, true)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -280,6 +292,11 @@ func (s *ExpenseServiceImpl) RestoreExpense(ctx context.Context, input RestoreEx
 	members, err := s.groupMembers(ctx, existing.GroupID)
 	if err != nil {
 		return domainexpense.Expense{}, err
+	}
+	if existing.GroupID != uuid.Nil {
+		if err := checkGroupMembers(members, existing.InvolvedPeople()); err != nil {
+			return domainexpense.Expense{}, err
+		}
 	}
 	record, err := newActivity(input.Actor, input.ViaAgent, domainactivity.KindExpenseRestored, existing, activityRecipients(existing.InvolvedPersonIDs(), members), nil, "", now)
 	if err != nil {
@@ -307,7 +324,7 @@ func (s *ExpenseServiceImpl) PreviewExpense(ctx context.Context, input PreviewEx
 		}
 		existing = &loaded
 	}
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, existing)
 	if err != nil {
 		return PreviewExpenseOutput{}, err
@@ -320,7 +337,7 @@ func (s *ExpenseServiceImpl) PreviewExpense(ctx context.Context, input PreviewEx
 }
 
 func (s *ExpenseServiceImpl) CreatePayment(ctx context.Context, input CreatePaymentInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	paymentInput, err := input.Payment.PaymentValidated()
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -345,7 +362,7 @@ func (s *ExpenseServiceImpl) CreatePayment(ctx context.Context, input CreatePaym
 }
 
 func (s *ExpenseServiceImpl) UpdatePayment(ctx context.Context, input UpdatePaymentInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	existing, err := s.loadMutable(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -370,7 +387,7 @@ func (s *ExpenseServiceImpl) UpdatePayment(ctx context.Context, input UpdatePaym
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
-	updated, err := s.repository.UpdateExpense(ctx, prepared.expense, record)
+	updated, err := s.repository.UpdateExpense(ctx, prepared.expense, nil, record)
 	if err != nil {
 		return domainexpense.Expense{}, fmt.Errorf("update payment: %w", err)
 	}
@@ -391,7 +408,7 @@ func (s *ExpenseServiceImpl) ListComments(ctx context.Context, input ListComment
 }
 
 func (s *ExpenseServiceImpl) AddComment(ctx context.Context, input AddCommentInput) (domainexpense.Comment, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	body := strings.TrimSpace(input.Body)
 	if body == "" || utf8.RuneCountInString(body) > domainexpense.MaxCommentLength {
 		return domainexpense.Comment{}, fmt.Errorf("%w must be between 1 and %d characters", domainexpense.ErrInvalidComment, domainexpense.MaxCommentLength)
@@ -408,7 +425,7 @@ func (s *ExpenseServiceImpl) AddComment(ctx context.Context, input AddCommentInp
 	if err != nil {
 		return domainexpense.Comment{}, fmt.Errorf("new comment id: %w", err)
 	}
-	record, err := newCommentActivity(input.Actor, input.ViaAgent, expense, activityRecipients(expense.InvolvedPersonIDs(), members), body, now)
+	record, err := newCommentActivity(input.Actor, input.ViaAgent, expense, activityRecipients(expense.InvolvedPersonIDs(), members), commentID, body, now)
 	if err != nil {
 		return domainexpense.Comment{}, err
 	}
@@ -441,7 +458,7 @@ func (s *ExpenseServiceImpl) DeleteComment(ctx context.Context, input DeleteComm
 		ActorUserID: input.Actor.ID,
 		ExpenseID:   input.ExpenseID,
 		CommentID:   input.CommentID,
-		DeletedAt:   time.Now().UTC(),
+		DeletedAt:   time.Now().UTC().Truncate(time.Microsecond),
 	}); err != nil {
 		return fmt.Errorf("delete comment: %w", err)
 	}
@@ -466,7 +483,6 @@ func (s *ExpenseServiceImpl) SetReceipt(ctx context.Context, input SetReceiptInp
 		ExpenseID:   existing.ID,
 		Path:        saved.Path,
 		ContentType: saved.ContentType,
-		UpdatedAt:   time.Now().UTC(),
 	})
 	if updateErr != nil {
 		_ = s.receipts.Delete(ctx, saved.Path)
@@ -476,7 +492,10 @@ func (s *ExpenseServiceImpl) SetReceipt(ctx context.Context, input SetReceiptInp
 		_ = s.receipts.Delete(ctx, existing.ReceiptPath)
 	}
 
-	return s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated), nil
+	converted := s.withConverted(ctx, rates.NewCache(s.fxGateway), input.Actor, updated)
+	domainanalytics.Record(ctx, s.analytics, input.Actor.ID.String(), domainanalytics.EventReceiptUploaded, "")
+
+	return converted, nil
 }
 
 func (s *ExpenseServiceImpl) OpenReceipt(ctx context.Context, input OpenReceiptInput) (ReceiptFile, error) {
@@ -506,7 +525,6 @@ func (s *ExpenseServiceImpl) DeleteReceipt(ctx context.Context, input DeleteRece
 	updated, err := s.repository.SetExpenseReceipt(ctx, domainexpense.ReceiptUpdate{
 		ActorUserID: input.Actor.ID,
 		ExpenseID:   existing.ID,
-		UpdatedAt:   time.Now().UTC(),
 	})
 	if err != nil {
 		return domainexpense.Expense{}, fmt.Errorf("delete expense receipt: %w", err)
@@ -522,7 +540,7 @@ func (s *ExpenseServiceImpl) DeleteReceipt(ctx context.Context, input DeleteRece
 // already has, or an unclaim of one they do not, changes nothing and records
 // nothing.
 func (s *ExpenseServiceImpl) SetItemClaim(ctx context.Context, input ClaimItemInput) (domainexpense.Expense, error) {
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	subjectID := input.PersonID
 	if subjectID == uuid.Nil {
 		subjectID = input.Actor.ID
@@ -638,6 +656,14 @@ func (s *ExpenseServiceImpl) ConfirmItemClaims(ctx context.Context, input GetExp
 	return s.repository.ConfirmItemClaims(ctx, domainexpense.GetInput{ActorUserID: input.Actor.ID, ExpenseID: input.ExpenseID})
 }
 
+func checkGroupMembers(members []uuid.UUID, people []domainuser.User) error {
+	if person, found := domainexpense.FirstNonMember(members, people); found {
+		return &domainexpense.PersonNotInGroupError{PersonName: person.Name}
+	}
+
+	return nil
+}
+
 func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User, input domainexpense.Input, now time.Time, existing *domainexpense.Expense) (preparedExpense, error) {
 	validated, err := input.Validated()
 	if err != nil {
@@ -678,10 +704,12 @@ func (s *ExpenseServiceImpl) prepare(ctx context.Context, actor domainuser.User,
 		if !slices.Contains(members, actor.ID) {
 			return preparedExpense{}, domainexpense.ErrGroupNotFound
 		}
+		involvedPeople := make([]domainuser.User, 0, len(involved))
 		for _, personID := range involved {
-			if !slices.Contains(members, personID) {
-				return preparedExpense{}, &domainexpense.PersonNotInGroupError{PersonName: people[personID].Name}
-			}
+			involvedPeople = append(involvedPeople, people[personID])
+		}
+		if err := checkGroupMembers(members, involvedPeople); err != nil {
+			return preparedExpense{}, err
 		}
 	} else if !slices.Contains(involved, actor.ID) {
 		return preparedExpense{}, domainexpense.ErrNotInvolved
@@ -933,8 +961,14 @@ func newActivity(actor domainuser.User, viaAgent bool, kind domainactivity.Kind,
 	}, nil
 }
 
-func newCommentActivity(actor domainuser.User, viaAgent bool, expense domainexpense.Expense, recipients []uuid.UUID, body string, now time.Time) (domainactivity.NewActivity, error) {
-	return newActivity(actor, viaAgent, domainactivity.KindCommentAdded, expense, recipients, nil, body, now)
+func newCommentActivity(actor domainuser.User, viaAgent bool, expense domainexpense.Expense, recipients []uuid.UUID, commentID uuid.UUID, body string, now time.Time) (domainactivity.NewActivity, error) {
+	record, err := newActivity(actor, viaAgent, domainactivity.KindCommentAdded, expense, recipients, nil, body, now)
+	if err != nil {
+		return domainactivity.NewActivity{}, err
+	}
+	record.Payload.CommentID = &commentID
+
+	return record, nil
 }
 
 func activityRecipients(groups ...[]uuid.UUID) []uuid.UUID {

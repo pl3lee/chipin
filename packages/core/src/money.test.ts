@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  currencySymbol,
   formatMoney,
   fromMinor,
   MoneyError,
   minorExponent,
-  parseAmount,
   roundHalfUp,
   toMinor,
 } from "./money"
@@ -142,22 +142,13 @@ describe("formatMoney", () => {
   })
 })
 
-describe("parseAmount", () => {
-  it("accepts a positive amount", () => {
-    expect(parseAmount("12.40", "USD")).toEqual({ minor: 1240, ok: true })
-  })
-
-  it("rejects zero and negative amounts", () => {
-    expect(parseAmount("0", "USD").ok).toBe(false)
-    expect(parseAmount("-3", "USD").ok).toBe(false)
-  })
-
-  it("explains invalid input", () => {
-    const result = parseAmount("abc", "USD")
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.message).toContain("12.40")
-    }
+describe("currencySymbol", () => {
+  it("names the symbol the amount is drawn with", () => {
+    expect(currencySymbol("USD")).toBe("$")
+    expect(currencySymbol("usd")).toBe("$")
+    expect(currencySymbol("EUR")).toBe("€")
+    expect(currencySymbol("CAD")).toBe("CA$")
+    expect(currencySymbol("THB")).toBe("฿")
   })
 })
 

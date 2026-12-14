@@ -35,7 +35,7 @@ test.describe("expenses", () => {
 
     const row = page.getByRole("link", { name: /E2E equal lunch/ }).first()
     await expect(row).toContainText("You paid $30.00")
-    await expect(row).toContainText("you lent")
+    await expect(row).toContainText("You lent")
     await expect(row).toContainText("$15.00")
 
     const detail = await openExpenseDetail(page, "E2E equal lunch")
@@ -238,7 +238,7 @@ test.describe("expenses", () => {
     await expect(
       dialog.getByRole("button", { name: "Category: Taxi" })
     ).toBeVisible()
-    await saveExpense(page, "Expense added")
+    await saveExpense(page, "Added Uber ride home · $24.00")
 
     await expect(
       page
@@ -303,13 +303,14 @@ test.describe("expenses", () => {
 
     await openApp(page, await groupPath("Maple Street"))
     const detail = await openExpenseDetail(page, "E2E edit me")
-    await detail.getByRole("button", { name: "Edit" }).click()
+    await detail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
 
     const dialog = page.getByRole("dialog", { name: "Edit expense" })
     await expect(dialog).toBeVisible()
     await expect(dialog.getByLabel("Description")).toHaveValue("E2E edit me")
     await dialog.getByRole("textbox", { name: /^Amount in/ }).fill("40")
-    await saveExpense(page, "Expense updated", "Edit expense")
+    await saveExpense(page, "Saved E2E edit me · $40.00", "Edit expense")
 
     await expect(
       page.getByRole("link", { name: /E2E edit me/ }).first()
@@ -319,15 +320,31 @@ test.describe("expenses", () => {
   test("duplicates an expense", async ({ page }) => {
     await openApp(page, await groupPath("Maple Street"))
     const detail = await openExpenseDetail(page, "Household supplies")
-    await detail.getByRole("button", { name: "Duplicate" }).click()
+    const sourceId = new URL(page.url()).searchParams.get("expense")
+    expect(sourceId).toBeTruthy()
+    await detail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Duplicate" }).click()
 
     const dialog = page.getByRole("dialog", { name: "Duplicate expense" })
     await expect(dialog).toBeVisible()
     await expect(dialog.getByLabel("Description")).toHaveValue(
       "Household supplies"
     )
-    await saveExpense(page, "Expense added", "Duplicate expense")
+    await saveExpense(page, "Added Household supplies", "Duplicate expense")
 
+    await expect(
+      page.getByRole("dialog", { name: "Household supplies" })
+    ).toBeVisible()
+    await expect(page).toHaveURL(/expense=/)
+    const copyId = new URL(page.url()).searchParams.get("expense")
+    expect(copyId).toBeTruthy()
+    expect(copyId).not.toBe(sourceId)
+    await page.goBack()
+    await expect(page).toHaveURL(new RegExp(`expense=${sourceId}`))
+    await expect(
+      page.getByRole("dialog", { name: "Household supplies" })
+    ).toBeVisible()
+    await page.keyboard.press("Escape")
     await expect(
       page.getByRole("link", { name: /Household supplies/ })
     ).toHaveCount(2)
@@ -340,9 +357,14 @@ test.describe("expenses", () => {
     })
 
     const detail = await openExpenseDetail(page, "E2E delete me")
-    await detail.getByRole("button", { name: "Delete" }).click()
+    await detail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Delete" }).click()
     await expectToast(page, "Expense deleted")
-    await page.getByRole("button", { name: "Undo" }).click()
+    await page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "Expense deleted" })
+      .getByRole("button", { name: "Undo" })
+      .click()
     await expectToast(page, "Expense restored")
     await expect(
       page.getByRole("link", { name: /E2E delete me/ })
@@ -355,7 +377,8 @@ test.describe("expenses", () => {
       description: "E2E restore me",
     })
     const detail = await openExpenseDetail(page, "E2E restore me")
-    await detail.getByRole("button", { name: "Delete" }).click()
+    await detail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Delete" }).click()
     await expectToast(page, "Expense deleted")
 
     await openApp(page, "/app/expenses")
@@ -380,13 +403,13 @@ test.describe("expenses", () => {
       amount: "50",
       description: "E2E direct cinema",
     })
-    await saveExpense(page, "Expense added")
+    await saveExpense(page, "Added E2E direct cinema · $50.00")
 
     await openApp(page, "/app/expenses")
     const directRow = page
       .getByRole("link", { name: /E2E direct cinema/ })
       .first()
-    await expect(directRow).toContainText("you lent")
+    await expect(directRow).toContainText("You lent")
     await expect(directRow).toContainText("$25.00")
   })
 
@@ -412,7 +435,7 @@ test.describe("expenses", () => {
         amount: "11",
         description: "E2E mobile snack",
       })
-      await saveExpense(page, "Expense added")
+      await saveExpense(page, "Added E2E mobile snack · $11.00")
     } else {
       await addExpenseInGroup(page, "Maple Street", {
         amount: "11",
@@ -420,6 +443,6 @@ test.describe("expenses", () => {
       })
     }
 
-    await expectToast(page, "Expense added")
+    await expectToast(page, "Added E2E mobile snack · $11.00")
   })
 })

@@ -23,19 +23,49 @@ func NewRecurringRepository(queries *sqlc.Queries, transactor repositorydb.Trans
 	return &RecurringRepositoryImpl{queries: queries, transactor: transactor, expenses: expenses}
 }
 
+// StopSchedule stops one active schedule and moves its template's version in
+// the same transaction, taking the same expense-first lock an edit takes. A
+// stopped schedule cannot be restarted by a revert that carries the old
+// version: the template's updated_at has moved past it.
 func (r *RecurringRepositoryImpl) StopSchedule(ctx context.Context, input domainexpense.ScheduleStop) (domainexpense.Schedule, error) {
-	row, err := r.queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
-		ID:        pgtypeUUID(input.ID),
-		StoppedAt: pgtypeTimestamptz(input.StoppedAt),
+	var stopped domainexpense.Schedule
+
+	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
+		if _, lockErr := queries.LockExpenseRow(ctx, pgtypeUUID(input.TemplateExpenseID)); lockErr != nil {
+			if errors.Is(lockErr, pgx.ErrNoRows) {
+				return domainexpense.ErrScheduleNotFound
+			}
+			return lockErr
+		}
+		row, stopErr := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
+			ID:        pgtypeUUID(input.ID),
+			StoppedAt: pgtypeTimestamptz(input.StoppedAt),
+		})
+		if errors.Is(stopErr, pgx.ErrNoRows) {
+			return domainexpense.ErrScheduleNotFound
+		}
+		if stopErr != nil {
+			return stopErr
+		}
+		if uuidFromPgtype(row.TemplateExpenseID) != input.TemplateExpenseID {
+			return domainexpense.ErrScheduleNotFound
+		}
+		if touchErr := queries.TouchExpense(ctx, sqlc.TouchExpenseParams{
+			UpdatedByUserID: pgtypeUUID(input.ActorUserID),
+			UpdatedAt:       pgtypeTimestamptz(input.StoppedAt),
+			ID:              pgtypeUUID(input.TemplateExpenseID),
+		}); touchErr != nil {
+			return touchErr
+		}
+		stopped = scheduleFromRow(row)
+
+		return nil
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domainexpense.Schedule{}, fmt.Errorf("stop recurring schedule: %w", domainexpense.ErrScheduleNotFound)
-	}
-	if err != nil {
-		return domainexpense.Schedule{}, fmt.Errorf("stop recurring schedule: %w", err)
+	if txErr != nil {
+		return domainexpense.Schedule{}, fmt.Errorf("stop recurring schedule: %w", txErr)
 	}
 
-	return scheduleFromRow(row), nil
+	return stopped, nil
 }
 
 func (r *RecurringRepositoryImpl) ListSchedules(ctx context.Context, actorID uuid.UUID) ([]domainexpense.Schedule, error) {
@@ -112,17 +142,6 @@ func (r *RecurringRepositoryImpl) ProcessNextDue(ctx context.Context, now time.T
 			return err
 		}
 		claimed = true
-		departed, departedErr := queries.TemplateHasDepartedPerson(ctx, row.TemplateExpenseID)
-		if departedErr != nil {
-			return departedErr
-		}
-		if departed {
-			_, stopErr := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
-				ID:        row.ID,
-				StoppedAt: pgtypeTimestamptz(now),
-			})
-			return stopErr
-		}
 		instanceID, idErr := uuid.NewV7()
 		if idErr != nil {
 			return idErr
@@ -135,7 +154,7 @@ func (r *RecurringRepositoryImpl) ProcessNextDue(ctx context.Context, now time.T
 			Date:                row.NextDate,
 			CreatedAt:           now,
 		})
-		if errors.Is(instanceErr, domainexpense.ErrExpenseNotFound) {
+		if errors.Is(instanceErr, domainexpense.ErrExpenseNotFound) || errors.Is(instanceErr, domainexpense.ErrTemplateHasDepartedPerson) {
 			_, stopErr := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{
 				ID:        row.ID,
 				StoppedAt: pgtypeTimestamptz(now),

@@ -12,7 +12,12 @@ import {
   needsOnboarding,
 } from "@/lib/onboarding"
 import { useFinishOnboarding } from "@/session/onboarding"
-import { clearOnboardingDone, keepPendingInvite } from "@/session/store"
+import {
+  clearOnboardingDone,
+  clearPendingSetupSkip,
+  keepPendingInvite,
+  recordSetupSkipped,
+} from "@/session/store"
 import { useSession } from "@/session/use-session"
 
 /** Sends a person who has not finished the flow into it, and an invite to its second step. */
@@ -22,7 +27,9 @@ export function FirstRunGate() {
   const session = useSession()
   const finish = useFinishOnboarding()
   const signedIn = session.token !== null
-  const invite = session.pendingInvite
+  const invite = session.pendingInvite?.token ?? null
+  const pendingPasted = session.pendingInvite?.pasted ?? null
+  const pushPath = session.pendingPushPath
   const meQuery = useGetV1Me({ query: { enabled: signedIn, retry: false } })
   const me = successData(meQuery.data?.data)
   const decided = useRef(false)
@@ -45,6 +52,7 @@ export function FirstRunGate() {
       me,
       origin: session.origin,
       pathname,
+      pushPath,
       signedIn,
     })
 
@@ -58,16 +66,35 @@ export function FirstRunGate() {
         return
       case "about":
         decided.current = true
-        keepPendingInvite(action.invite)
-        router.replace(`/onboarding/about?invite=${action.invite}` as Href)
+        keepPendingInvite(
+          action.invite === invite && session.pendingInvite
+            ? session.pendingInvite
+            : { pasted: null, token: action.invite }
+        )
+        router.replace(
+          `/onboarding/about?invite=${action.invite}${pendingPasted && action.invite === invite ? `&pasted=${encodeURIComponent(pendingPasted)}` : ""}` as Href
+        )
         return
       case "join":
-        router.replace(`/join/${action.invite}` as Href)
+        if (pendingPasted && action.invite === invite) {
+          router.replace({
+            params: { pasted: pendingPasted, token: action.invite },
+            pathname: "/join/[token]",
+          })
+        } else {
+          router.replace(`/join/${action.invite}` as Href)
+        }
+        return
+      case "push":
+        router.push(action.path as Href)
         return
     }
   }, [
     invite,
+    pendingPasted,
+    session.pendingInvite,
     joinToken,
+    pushPath,
     me,
     pathname,
     router,
@@ -81,6 +108,11 @@ export function FirstRunGate() {
   useEffect(() => {
     if (me === null) {
       return
+    }
+    if (session.pendingSetupSkip) {
+      recordSetupSkipped(me.id)
+      finish(me)
+      clearPendingSetupSkip()
     }
     if (!needsOnboarding(me)) {
       clearOnboardingDone()
@@ -100,7 +132,13 @@ export function FirstRunGate() {
     ) {
       finish(me)
     }
-  }, [finish, me, session.onboardingDone, session.origin])
+  }, [
+    finish,
+    me,
+    session.onboardingDone,
+    session.origin,
+    session.pendingSetupSkip,
+  ])
 
   return null
 }

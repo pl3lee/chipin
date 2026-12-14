@@ -117,7 +117,7 @@ export default function GroupBalancesScreen() {
 
           {canConvert ? (
             <Button
-              label="Convert balances to one currency"
+              label="Convert balances"
               onPress={() =>
                 router.push({
                   pathname: "/convert",

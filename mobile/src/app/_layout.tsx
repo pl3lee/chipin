@@ -10,12 +10,13 @@ import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
 import { useEffect } from "react"
 import { useColorScheme } from "react-native"
-import { Analytics } from "@/analytics/analytics"
 import { queryClient } from "@/api/query-client"
 import { startQueryEnvironment } from "@/api/query-environment"
+import { TelemetryProvider } from "@/telemetry/telemetry"
 import "@/lib/build-commit"
 import { FirstRunGate } from "@/components/onboarding/first-run-gate"
 import { LoadingScreen } from "@/components/skeleton"
+import { ToastProvider } from "@/components/toast"
 import { PushNotifications } from "@/notifications/push-provider"
 import { SessionProvider } from "@/session/provider"
 import { useSession } from "@/session/use-session"
@@ -48,7 +49,9 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <RootNavigator />
+        <ToastProvider>
+          <RootNavigator />
+        </ToastProvider>
       </SessionProvider>
     </QueryClientProvider>
   )
@@ -75,7 +78,7 @@ function RootNavigator() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-      <Analytics />
+      <TelemetryProvider />
       <FirstRunGate />
       <PushNotifications />
       {session.phase === "loading" ? (
@@ -136,7 +139,7 @@ function RootNavigator() {
             />
             <Stack.Screen
               name="join/[token]"
-              options={{ presentation: "card" }}
+              options={{ gestureEnabled: false, presentation: "card" }}
             />
             <Stack.Screen name="settings/profile" />
             <Stack.Screen name="settings/recurring" />

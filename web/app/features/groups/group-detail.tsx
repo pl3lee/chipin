@@ -23,6 +23,7 @@ import {
 import { GroupPosition } from "./group-position"
 import { GroupSectionError } from "./group-section-error"
 import { useGroupArchive } from "./use-group-archive"
+import { useGroupInviteUrl } from "./use-invite-url"
 
 export function GroupDetail() {
   const {
@@ -38,6 +39,7 @@ export function GroupDetail() {
   const expenseEditor = useExpenseEditor()
   const settleUp = useSettleUp()
   const { isPending: isArchiving, setArchived } = useGroupArchive(groupId)
+  const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 250)
 
@@ -56,7 +58,7 @@ export function GroupDetail() {
     }
 
     try {
-      await copyToClipboard(group.invite_url)
+      await copyToClipboard(inviteUrl)
       toast.success("Invite link copied.")
     } catch {
       toast.error("Could not copy the link. Open Settings to copy it.")

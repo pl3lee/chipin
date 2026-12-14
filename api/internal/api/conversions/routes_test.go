@@ -109,12 +109,12 @@ func TestConversionsRoutes_PreviewReportsATemporaryOutage(t *testing.T) {
 
 	var body sharedapi.ErrorModel
 	resp := apitest.DoJSON(t, handler, http.MethodGet, previewPath, nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
-	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Equal(t, http.StatusServiceUnavailable, resp.StatusCode)
 	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
-		Status: http.StatusUnprocessableEntity,
-		Title:  "Unprocessable Entity",
+		Status: http.StatusServiceUnavailable,
+		Title:  "Service Unavailable",
 		Detail: "Exchange rates are unavailable right now. Try again later.",
-		Key:    sharedapi.ErrorKeyInvalidRequest,
+		Key:    sharedapi.ErrorKeyRatesUnavailable,
 	}, body))
 }
 

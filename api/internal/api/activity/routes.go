@@ -39,18 +39,25 @@ type ActivityPayloadBody struct {
 	SubjectPerson      *persontransport.Person `json:"subject_person,omitempty"`
 }
 
+type SubjectExpenseBody struct {
+	Currency   string `json:"currency"`
+	TotalMinor int64  `json:"total_minor"`
+	Kind       string `json:"kind" enum:"expense,payment"`
+}
+
 type ActivityBody struct {
-	ID            string                  `json:"id"`
-	Kind          string                  `json:"kind"`
-	Actor         *persontransport.Person `json:"actor"`
-	ViaAgent      bool                    `json:"via_agent"`
-	GroupID       *string                 `json:"group_id"`
-	GroupName     string                  `json:"group_name"`
-	ExpenseID     *string                 `json:"expense_id"`
-	Payload       ActivityPayloadBody     `json:"payload"`
-	MyEffectMinor int64                   `json:"my_effect_minor"`
-	CreatedAt     string                  `json:"created_at"`
-	Read          bool                    `json:"read"`
+	ID             string                  `json:"id"`
+	Kind           string                  `json:"kind"`
+	Actor          *persontransport.Person `json:"actor"`
+	ViaAgent       bool                    `json:"via_agent"`
+	GroupID        *string                 `json:"group_id"`
+	GroupName      string                  `json:"group_name"`
+	ExpenseID      *string                 `json:"expense_id"`
+	Payload        ActivityPayloadBody     `json:"payload"`
+	MyEffectMinor  int64                   `json:"my_effect_minor"`
+	SubjectExpense *SubjectExpenseBody     `json:"subject_expense,omitempty"`
+	CreatedAt      string                  `json:"created_at"`
+	Read           bool                    `json:"read"`
 }
 
 type ListActivitiesResponseBody struct {
@@ -61,6 +68,7 @@ type ListActivitiesResponseBody struct {
 type ListActivitiesInput struct {
 	Authorization string `header:"Authorization"`
 	GroupID       string `query:"group_id"`
+	FromOthers    bool   `query:"from_others"`
 	Cursor        string `query:"cursor"`
 	Limit         string `query:"limit" apicheck:"omitempty,list_limit"`
 }
@@ -158,7 +166,7 @@ func (h Handler) listActivities(ctx context.Context, input *ListActivitiesInput)
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, err.Error())
 	}
 
-	query := activityservice.ListInput{UserID: authenticated.User.ID}
+	query := activityservice.ListInput{UserID: authenticated.User.ID, FromOthers: input.FromOthers}
 	if strings.TrimSpace(input.GroupID) != "" {
 		groupID, parseErr := uuid.Parse(strings.TrimSpace(input.GroupID))
 		if parseErr != nil {
@@ -290,6 +298,13 @@ func newActivityBody(item domainactivity.FeedItem) ActivityBody {
 		expenseID := item.ExpenseID.String()
 		body.ExpenseID = &expenseID
 	}
+	if item.SubjectExpense != nil {
+		body.SubjectExpense = &SubjectExpenseBody{
+			Currency:   item.SubjectExpense.Currency,
+			TotalMinor: item.SubjectExpense.TotalMinor,
+			Kind:       string(item.SubjectExpense.Kind),
+		}
+	}
 
 	return body
 }
@@ -363,7 +378,7 @@ func mapError(ctx context.Context, err error) error {
 	case errors.Is(err, domainactivity.ErrExpenseNotFound):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "expense not found")
 	case errors.Is(err, domainactivity.ErrTooManyReadActivity):
-		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "at most 200 activities can be marked read at a time")
+		return sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, fmt.Sprintf("at most %d activities can be marked read at a time", activityservice.MaxReadIDs))
 	default:
 		return sharedapi.InternalError(ctx, err)
 	}
