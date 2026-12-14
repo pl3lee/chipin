@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
@@ -28,22 +29,28 @@ type FeedQuery struct {
 	Cursor     *Cursor
 }
 
+// SubjectExpense is the subject expense as it is now, visible to the caller
+// only while they can still access that expense.
+type SubjectExpense struct {
+	Currency   string
+	TotalMinor int64
+	Kind       domainexpense.Kind
+}
+
 type FeedItem struct {
-	ID                uuid.UUID
-	Kind              Kind
-	Actor             domainuser.User
-	ViaAgent          bool
-	GroupID           uuid.UUID
-	GroupName         string
-	ExpenseID         uuid.UUID
-	Payload           Payload
-	SubjectPerson     *domainuser.User
-	MyEffectMinor     int64
-	ExpenseCurrency   string
-	ExpenseTotalMinor int64
-	ExpenseKind       string
-	CreatedAt         time.Time
-	Read              bool
+	ID             uuid.UUID
+	Kind           Kind
+	Actor          domainuser.User
+	ViaAgent       bool
+	GroupID        uuid.UUID
+	GroupName      string
+	ExpenseID      uuid.UUID
+	Payload        Payload
+	SubjectPerson  *domainuser.User
+	SubjectExpense *SubjectExpense
+	MyEffectMinor  int64
+	CreatedAt      time.Time
+	Read           bool
 }
 
 type FeedPage struct {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { pushHref } from "./push-path"
+import { pushHref, pushPathMatches } from "./push-path"
 
 const EXPENSE_ID = "0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
 const GROUP_ID = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"
@@ -23,5 +23,17 @@ describe("pushHref", () => {
     ["a value that is not a string", undefined],
   ])("ignores %s", (_label, path) => {
     expect(pushHref(path)).toBeNull()
+  })
+})
+
+describe("pushPathMatches", () => {
+  it.each([
+    ["/activity", "/(tabs)/activity", true],
+    ["/(tabs)/activity", "/(tabs)/activity", true],
+    [`/expense/${EXPENSE_ID}`, `/expense/${EXPENSE_ID}`, true],
+    ["/expense/other", `/expense/${EXPENSE_ID}`, false],
+    ["/(tabs)", "/(tabs)/activity", false],
+  ])("pathname %s vs %s is %s", (pathname, href, expected) => {
+    expect(pushPathMatches(pathname, href)).toBe(expected)
   })
 })

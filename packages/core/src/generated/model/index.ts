@@ -132,6 +132,8 @@ export * from './signupResponseBodyMode';
 export * from './splitInput';
 export * from './startSignInMethodConnectRequestBody';
 export * from './startSignInMethodConnectResponseBody';
+export * from './subjectExpenseBody';
+export * from './subjectExpenseBodyKind';
 export * from './suggestedMappingBody';
 export * from './suggestionBody';
 export * from './telemetryBody';

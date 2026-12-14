@@ -266,10 +266,12 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 Feed grouped by day. Each item is one sentence ("Sam added **Groceries**") with a
 muted "<group> · <time>" line under it (the group drops out for a direct entry) and a small
 "via agent" tag when relevant. No card around the feed. (The expense history keeps the group
-in its sentences.)
+in its sentences, as do the member-joined and group rows, whose sentence is about the group.)
 
 Two pills, **All** and **From others**, filter the feed (the server's `from_others` parameter);
-the choice resets to **All** on a fresh visit. **Mark all read** sits at the right of the pills.
+the choice resets to **All** only when the Activity screen mounts again (on mobile, when the
+Activity tab is selected again). Hiding the web tab marks the rows read, but the filter stays
+when the tab is shown again. **Mark all read** sits at the right of the pills.
 
 Opening the feed does not mark anything read. The unread rows sit under a
 "New since your last visit" divider, dot at the left of each row; rows that arrive during the
@@ -283,8 +285,9 @@ an expense I lent or borrowed (signed, `+` lent / `-` borrowed, in the owed/owe 
 payment I paid or received (signed the way the cash moves), a deleted expense's total
 ("removed", neutral, no sign), an item claim's line amount ("claimed" / "unclaimed"), and
 the word "total" (neutral, no sign) for a money row whose effect on me is zero. Expense and
-payment amounts and currencies are the subject's live values; a deleted expense and an item
-claim show the recorded payload amount. Comments, conversions, group and member
+payment amounts and currencies are the subject's live values while I can still access the
+expense; a deleted expense, an item claim, and any row I can no longer access show the
+recorded payload amount. Comments, conversions, group and member
 changes carry no amount. A row opens the thing as it is now; the detail's history shows what
 changed.
 

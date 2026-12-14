@@ -11,7 +11,6 @@ import {
   useGetV1Me,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { shouldShowFlow } from "@/lib/onboarding"
 import {
   clearPendingPushPath,
   getSession,
@@ -20,7 +19,7 @@ import {
 import { useSession } from "@/session/use-session"
 
 import { registerPushDeviceIfPermitted } from "./push-devices"
-import { pushHref } from "./push-path"
+import { pushHref, pushPathMatches } from "./push-path"
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -42,15 +41,6 @@ const notificationPath = (data: unknown): string | null => {
 const hrefFor = (data: unknown): string | null =>
   pushHref(notificationPath(data))
 
-const GATE_PREFIXES = [
-  "/sign-in",
-  "/review-sign-in",
-  "/connect",
-  "/invite-server",
-  "/onboarding",
-  "/join",
-] as const
-
 export function PushNotifications() {
   const queryClient = useQueryClient()
   const router = useRouter()
@@ -63,6 +53,9 @@ export function PushNotifications() {
   })
   const me = successData(meQuery.data?.data)
 
+  // The path is always stored first; the first-run gate opens it after
+  // sign-in, and it clears here once its destination is the current screen
+  // on a session the server answers for.
   const open = useCallback(
     async (response: Notifications.NotificationResponse): Promise<void> => {
       const identifier = response.notification.request.identifier
@@ -73,13 +66,11 @@ export function PushNotifications() {
       if (href === null) {
         return
       }
-      if (getSession().token === null) {
-        await keepPendingPushPath(href)
-        handled.current.add(identifier)
-        return
-      }
+      await keepPendingPushPath(href)
       handled.current.add(identifier)
-      router.push(href as Href)
+      if (getSession().token !== null) {
+        router.push(href as Href)
+      }
     },
     [router]
   )
@@ -124,32 +115,15 @@ export function PushNotifications() {
       .catch(() => undefined)
   }, [open, session.phase])
 
-  // A kept path opens only once the first-run gate has finished with this
-  // person: signed in, the me answer in, and no introduction still owed.
   useEffect(() => {
     if (
-      session.token === null ||
-      session.pendingPushPath === null ||
-      session.pendingInvite !== null ||
-      me === null ||
-      shouldShowFlow(me, session.onboardingDone, session.origin) ||
-      GATE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+      session.pendingPushPath !== null &&
+      me !== null &&
+      pushPathMatches(pathname, session.pendingPushPath)
     ) {
-      return
+      void clearPendingPushPath()
     }
-    const pending = session.pendingPushPath
-    router.push(pending as Href)
-    void clearPendingPushPath()
-  }, [
-    me,
-    pathname,
-    router,
-    session.onboardingDone,
-    session.origin,
-    session.pendingInvite,
-    session.pendingPushPath,
-    session.token,
-  ])
+  }, [me, pathname, session.pendingPushPath])
 
   useEffect(() => {
     if (session.token === null) {

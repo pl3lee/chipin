@@ -11,7 +11,7 @@ import (
 const (
 	defaultLimit = 50
 	maxLimit     = 100
-	maxReadIDs   = 200
+	MaxReadIDs   = 200
 )
 
 type ActivityServiceImpl struct {
@@ -61,8 +61,8 @@ func (s *ActivityServiceImpl) UnreadCount(ctx context.Context, input UnreadCount
 // MarkRead marks the named activities read, or every unread activity when the
 // list is empty.
 func (s *ActivityServiceImpl) MarkRead(ctx context.Context, input MarkReadInput) error {
-	if len(input.ActivityIDs) > maxReadIDs {
-		return fmt.Errorf("%w: at most %d activities at a time", domainactivity.ErrTooManyReadActivity, maxReadIDs)
+	if len(input.ActivityIDs) > MaxReadIDs {
+		return fmt.Errorf("%w: at most %d activities at a time", domainactivity.ErrTooManyReadActivity, MaxReadIDs)
 	}
 
 	if err := s.activityRepository.MarkRead(ctx, input.UserID, input.ActivityIDs, s.now()); err != nil {

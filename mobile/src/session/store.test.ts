@@ -248,7 +248,7 @@ describe("pending push path", () => {
     expect(store.getSession().pendingPushPath).toBeNull()
   })
 
-  it("drops a kept path when the token is cleared", async () => {
+  it("keeps a kept path when the token is cleared, for an expired session", async () => {
     const store = await loadStore()
     await store.keepPendingPushPath(
       "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
@@ -256,8 +256,12 @@ describe("pending push path", () => {
 
     await store.clearToken()
 
-    expect(store.getSession().pendingPushPath).toBeNull()
-    expect(secure.has("chipin.pendingPushPath")).toBe(false)
+    expect(store.getSession().pendingPushPath).toBe(
+      "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
+    )
+    expect(secure.get("chipin.pendingPushPath")).toBe(
+      "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90"
+    )
   })
 
   it("restores a kept push path on the next launch", async () => {

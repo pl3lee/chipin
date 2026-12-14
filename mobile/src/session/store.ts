@@ -112,8 +112,7 @@ export const clearToken = async (): Promise<void> => {
   sessionGeneration += 1
   clearOnboardingDone()
   await SecureStore.deleteItemAsync(TOKEN_KEY)
-  SecureStore.deleteItemAsync(PENDING_PUSH_PATH_KEY).catch(() => undefined)
-  update({ pendingPushPath: null, telemetry: null, token: null })
+  update({ telemetry: null, token: null })
 }
 
 /** Records that this phone finished the flow for this person on this server. */

@@ -228,6 +228,7 @@ const gate = (overrides: Record<string, unknown> = {}) =>
     me: person(),
     origin: "https://chipin.example",
     pathname: "/(tabs)",
+    pushPath: null,
     signedIn: true,
     ...overrides,
   })
@@ -300,6 +301,74 @@ describe("firstRunAction", () => {
     expect(gate({ pathname: "/invite-server" })).toEqual({ kind: "none" })
     expect(gate({ invite: "tok_old", pathname: "/invite-server" })).toEqual({
       kind: "none",
+    })
+  })
+
+  it("opens a pending push path once nothing else is owed", () => {
+    const finished = person({ needs_onboarding: false })
+    expect(
+      gate({
+        me: finished,
+        pathname: "/(tabs)",
+        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      })
+    ).toEqual({
+      kind: "push",
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+    })
+    expect(
+      gate({
+        decided: true,
+        me: finished,
+        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      })
+    ).toEqual({
+      kind: "push",
+      path: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+    })
+  })
+
+  it("puts a pending invite and the first run ahead of a push path", () => {
+    const finished = person({ needs_onboarding: false })
+    expect(
+      gate({
+        invite: "tok_123",
+        me: finished,
+        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      })
+    ).toEqual({ kind: "join", invite: "tok_123" })
+    expect(
+      gate({ pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90" })
+    ).toEqual({
+      kind: "intro",
+    })
+  })
+
+  it("leaves a push destination the phone is already on alone", () => {
+    const finished = person({ needs_onboarding: false })
+    expect(
+      gate({
+        me: finished,
+        pathname: "/activity",
+        pushPath: "/(tabs)/activity",
+      })
+    ).toEqual({ kind: "none" })
+    expect(
+      gate({
+        me: finished,
+        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+        signedIn: false,
+      })
+    ).toEqual({
+      kind: "none",
+    })
+    expect(
+      gate({
+        me: null,
+        pushPath: "/expense/0f7a1c62-3c8b-4d28-9a5e-2b1f4c6d8e90",
+      })
+    ).toEqual({
+      kind: "wait",
     })
   })
 

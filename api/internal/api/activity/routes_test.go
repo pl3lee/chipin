@@ -13,6 +13,7 @@ import (
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
@@ -54,21 +55,21 @@ func sampleItem() domainactivity.FeedItem {
 	payloadSubjectID := subjectID
 
 	return domainactivity.FeedItem{
-		ID:                activityID,
-		Kind:              domainactivity.KindExpenseUpdated,
-		Actor:             domainuser.User{ID: actorID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true},
-		ViaAgent:          true,
-		GroupID:           groupID,
-		GroupName:         "Flat",
-		ExpenseID:         expenseID,
-		Payload:           domainactivity.Payload{ExpenseDescription: "Groceries", TotalMinor: &totalMinor, Currency: "USD", ChangedFields: []string{"total_minor"}, SubjectPersonID: &payloadSubjectID},
-		SubjectPerson:     &domainuser.User{ID: subjectID, Name: "Grandma"},
-		MyEffectMinor:     4210,
-		ExpenseCurrency:   "USD",
-		ExpenseTotalMinor: 8420,
-		ExpenseKind:       "expense",
-		CreatedAt:         createdAt,
-		Read:              true,
+		ID:            activityID,
+		Kind:          domainactivity.KindExpenseUpdated,
+		Actor:         domainuser.User{ID: actorID, Name: "Sam Chen", Email: "sam@example.com", HasIdentity: true},
+		ViaAgent:      true,
+		GroupID:       groupID,
+		GroupName:     "Flat",
+		ExpenseID:     expenseID,
+		Payload:       domainactivity.Payload{ExpenseDescription: "Groceries", TotalMinor: &totalMinor, Currency: "USD", ChangedFields: []string{"total_minor"}, SubjectPersonID: &payloadSubjectID},
+		SubjectPerson: &domainuser.User{ID: subjectID, Name: "Grandma"},
+		MyEffectMinor: 4210,
+		SubjectExpense: &domainactivity.SubjectExpense{
+			Currency: "USD", TotalMinor: 8420, Kind: domainexpense.KindExpense,
+		},
+		CreatedAt: createdAt,
+		Read:      true,
 	}
 }
 
@@ -86,12 +87,12 @@ func sampleActivityBody() activityapi.ActivityBody {
 			ExpenseDescription: "Groceries", TotalMinor: &totalMinor, Currency: "USD", ChangedFields: []string{"total_minor"},
 			SubjectPerson: &persontransport.Person{ID: subjectID.String(), Name: "Grandma", IsPlaceholder: true},
 		},
-		MyEffectMinor:     4210,
-		ExpenseCurrency:   "USD",
-		ExpenseTotalMinor: &totalMinor,
-		ExpenseKind:       "expense",
-		CreatedAt:         "2026-03-30T10:00:00Z",
-		Read:              true,
+		MyEffectMinor: 4210,
+		SubjectExpense: &activityapi.SubjectExpenseBody{
+			Currency: "USD", TotalMinor: 8420, Kind: "expense",
+		},
+		CreatedAt: "2026-03-30T10:00:00Z",
+		Read:      true,
 	}
 }
 

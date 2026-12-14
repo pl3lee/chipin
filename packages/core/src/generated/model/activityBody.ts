@@ -6,15 +6,13 @@
  */
 import type { ActivityPayloadBody } from './activityPayloadBody';
 import type { Person } from './person';
+import type { SubjectExpenseBody } from './subjectExpenseBody';
 
 export interface ActivityBody {
   actor: Person;
   created_at: string;
-  expense_currency?: string;
   /** @nullable */
   expense_id: string | null;
-  expense_kind?: string;
-  expense_total_minor?: number;
   /** @nullable */
   group_id: string | null;
   group_name: string;
@@ -23,5 +21,6 @@ export interface ActivityBody {
   my_effect_minor: number;
   payload: ActivityPayloadBody;
   read: boolean;
+  subject_expense?: SubjectExpenseBody;
   via_agent: boolean;
 }

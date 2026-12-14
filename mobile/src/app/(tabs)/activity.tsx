@@ -2,6 +2,7 @@ import {
   ACTIVITY_LABELS,
   activityReadBatches,
   activityTarget,
+  withActivitiesRead,
 } from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
 import {
@@ -27,8 +28,10 @@ import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   getGetV1ActivityQueryKey,
+  getGetV1ActivityUnreadCountQueryKey,
   getV1Activity,
   type getV1ActivityResponse,
+  type getV1ActivityUnreadCountResponse,
   useGetV1ActivityUnreadCount,
   useGetV1Me,
   usePostV1ActivityRead,
@@ -107,12 +110,75 @@ export default function ActivityScreen() {
       (page) => successData(page.data)?.activities ?? []
     ) ?? []
 
+  const applyReadState = (
+    ids: ReadonlySet<string> | null,
+    read: boolean
+  ): string[] => {
+    const flipped: string[] = []
+    const seen = new Set<string>()
+    queryClient.setQueriesData<InfiniteData<getV1ActivityResponse>>(
+      { queryKey: ["/v1/activity"] },
+      (old) => {
+        if (!old) {
+          return old
+        }
+        return {
+          ...old,
+          pages: old.pages.map((page) => {
+            if (page.status !== 200) {
+              return page
+            }
+            const body = page.data
+            if (body.activities === null) {
+              return page
+            }
+            let activities = body.activities
+            if (read) {
+              const result = withActivitiesRead(body.activities, ids)
+              activities = result.activities
+              for (const id of result.flipped) {
+                if (!seen.has(id)) {
+                  seen.add(id)
+                  flipped.push(id)
+                }
+              }
+            } else {
+              activities = body.activities.map((activity) => {
+                if (ids?.has(activity.id) && activity.read) {
+                  if (!seen.has(activity.id)) {
+                    seen.add(activity.id)
+                    flipped.push(activity.id)
+                  }
+                  return { ...activity, read: false }
+                }
+                return activity
+              })
+            }
+            return { ...page, data: { ...body, activities } }
+          }),
+        }
+      }
+    )
+    const delta = read ? -flipped.length : flipped.length
+    if (delta !== 0) {
+      queryClient.setQueryData<getV1ActivityUnreadCountResponse>(
+        getGetV1ActivityUnreadCountQueryKey(),
+        (old) =>
+          old?.status === 200
+            ? { ...old, data: { count: Math.max(0, old.data.count + delta) } }
+            : old
+      )
+    }
+    return flipped
+  }
+
   const flushRead = () => {
     for (const batch of activityReadBatches(activitiesRef.current)) {
+      const flipped = applyReadState(new Set(batch), true)
       void markRead
         .mutateAsync({ data: { activity_ids: batch } })
         .then(() => queryClient.invalidateQueries())
-        .catch(() => undefined)
+        .catch(() => applyReadState(new Set(flipped), false))
     }
   }
 
@@ -145,7 +211,7 @@ export default function ActivityScreen() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (status) => {
-      if (status !== "active") {
+      if (status === "background" && tabSelectedRef.current) {
         flushRef.current()
       }
     })
@@ -161,7 +227,7 @@ export default function ActivityScreen() {
   const days = groupActivitiesByDay(rest, new Date())
   const sections: ActivityDay[] = [
     ...(fresh.length > 0
-      ? [{ activities: fresh, fresh: true, key: "new", label: "" }]
+      ? [{ activities: fresh, key: "new", kind: "new" as const }]
       : []),
     ...days,
   ]
@@ -180,10 +246,12 @@ export default function ActivityScreen() {
   ])
 
   const markAllRead = async () => {
+    const flipped = applyReadState(null, true)
     try {
       await markRead.mutateAsync({ data: {} })
       await queryClient.invalidateQueries()
     } catch (caught) {
+      applyReadState(new Set(flipped), false)
       Alert.alert("Could not mark the activity read", describeError(caught))
     }
   }
@@ -192,10 +260,11 @@ export default function ActivityScreen() {
     if (activity.read) {
       return
     }
+    const flipped = applyReadState(new Set([activity.id]), true)
     void markRead
       .mutateAsync({ data: { activity_ids: [activity.id] } })
       .then(() => queryClient.invalidateQueries())
-      .catch(() => undefined)
+      .catch(() => applyReadState(new Set(flipped), false))
   }
 
   const open = (activity: ActivityBody) => {
@@ -248,7 +317,7 @@ export default function ActivityScreen() {
             />
           ) : fromOthers ? (
             <AppText tone="muted" variant="small">
-              Nothing from others yet.
+              {ACTIVITY_LABELS.nothingFromOthers}
             </AppText>
           ) : (
             <EmptyState
@@ -323,7 +392,9 @@ export default function ActivityScreen() {
                 })}
               >
                 <AppText tone="accent" variant="small">
-                  {markRead.isPending ? "Marking read…" : "Mark all read"}
+                  {markRead.isPending
+                    ? "Marking read…"
+                    : ACTIVITY_LABELS.markAllRead}
                 </AppText>
               </Pressable>
             </View>
@@ -338,7 +409,7 @@ export default function ActivityScreen() {
         refreshControl={refresh.control}
         renderItem={({ item: day }) => (
           <View style={{ gap: 8 }}>
-            {day.fresh ? (
+            {day.kind === "new" ? (
               <View
                 style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
               >

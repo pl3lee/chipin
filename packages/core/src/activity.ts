@@ -5,7 +5,9 @@ import { displayName, midSentenceName } from "./person"
 export const ACTIVITY_LABELS = {
   all: "All",
   fromOthers: "From others",
+  markAllRead: "Mark all read",
   newSinceVisit: "New since your last visit",
+  nothingFromOthers: "Nothing from others yet.",
 } as const
 
 export const ACTIVITY_READ_CAP = 200
@@ -21,6 +23,7 @@ export type KeyedActivitySegment = ActivitySegment & {
 
 export type ActivityContext = "expenseHistory" | "feed"
 
+// amountMinor is already signed for display; sign is null when no sign shows.
 export type ActivityAmountLabel = {
   amountMinor: number
   currency: string
@@ -213,21 +216,22 @@ const activitySegments = (
         strong(groupName(activity) || "a group"),
       ]
     case "member_added":
-      return [
+    case "member_removed": {
+      const verb = activity.kind === "member_added" ? "added" : "removed"
+      const base = [
         actor,
-        plain(" added "),
+        plain(" " + verb + " "),
         strong(subjectName(activity, meId)),
-        plain(" to "),
+      ]
+      if (context === "feed") {
+        return base
+      }
+      return [
+        ...base,
+        plain(activity.kind === "member_added" ? " to " : " from "),
         strong(groupName(activity) || "the group"),
       ]
-    case "member_removed":
-      return [
-        actor,
-        plain(" removed "),
-        strong(subjectName(activity, meId)),
-        plain(" from "),
-        strong(groupName(activity) || "the group"),
-      ]
+    }
     case "member_joined":
       return [
         isMe(activity, meId)
@@ -304,21 +308,6 @@ const PAYMENT_KINDS: ReadonlySet<string> = new Set([
   "payment_updated",
 ])
 
-const livePair = (
-  activity: ActivityBody
-): { currency: string; totalMinor: number } | null => {
-  if (
-    !activity.expense_currency ||
-    activity.expense_total_minor === undefined
-  ) {
-    return null
-  }
-  return {
-    currency: activity.expense_currency,
-    totalMinor: activity.expense_total_minor,
-  }
-}
-
 const recordedPair = (
   activity: ActivityBody
 ): { currency: string; totalMinor: number } | null => {
@@ -341,18 +330,21 @@ const neutralLabel = (
   word,
 })
 
-const totalLabel = (activity: ActivityBody): ActivityAmountLabel | null => {
-  const pair = livePair(activity) ?? recordedPair(activity)
-  return pair ? neutralLabel(pair, "total") : null
-}
-
 export const activityAmountLabel = (
   activity: ActivityBody,
   defaultCurrency: string
 ): ActivityAmountLabel | null => {
   if (activity.kind === "expense_deleted") {
-    const pair = recordedPair(activity) ?? livePair(activity)
-    return pair ? neutralLabel(pair, "removed") : null
+    const pair = recordedPair(activity)
+    const subject = activity.subject_expense
+    return pair
+      ? neutralLabel(pair, "removed")
+      : subject
+        ? neutralLabel(
+            { currency: subject.currency, totalMinor: subject.total_minor },
+            "removed"
+          )
+        : null
   }
   if (activity.kind === "item_claimed" || activity.kind === "item_unclaimed") {
     const pair = recordedPair(activity)
@@ -364,14 +356,25 @@ export const activityAmountLabel = (
       : null
   }
 
-  const isPayment =
-    PAYMENT_KINDS.has(activity.kind) ||
-    (EXPENSE_AMOUNT_KINDS.has(activity.kind) &&
-      activity.expense_kind === "payment")
-  const currency =
-    livePair(activity)?.currency || activity.payload.currency || defaultCurrency
+  const isMoneyKind =
+    PAYMENT_KINDS.has(activity.kind) || EXPENSE_AMOUNT_KINDS.has(activity.kind)
+  if (!isMoneyKind) {
+    return null
+  }
 
-  if (isPayment) {
+  const subject = activity.subject_expense
+  if (!subject) {
+    const pair = recordedPair(activity)
+    return pair ? neutralLabel(pair, "total") : null
+  }
+
+  const currency =
+    subject.currency || activity.payload.currency || defaultCurrency
+  const subjectPair = { currency, totalMinor: subject.total_minor }
+  const asPayment =
+    PAYMENT_KINDS.has(activity.kind) || subject.kind === "payment"
+
+  if (asPayment) {
     // A payment's effect runs the other way to its cash: receiving lowers the
     // balance the activity reports, so the signed amount follows the cash.
     if (activity.my_effect_minor < 0) {
@@ -392,22 +395,11 @@ export const activityAmountLabel = (
         word: "paid",
       }
     }
-    return totalLabel(activity)
+    return neutralLabel(subjectPair, "total")
   }
 
-  if (!EXPENSE_AMOUNT_KINDS.has(activity.kind)) {
-    return null
-  }
-  // A restored row whose subject kind is unknown cannot tell a payment from
-  // an expense, so it shows the neutral total rather than a guessed word.
-  if (
-    activity.kind === "expense_restored" &&
-    activity.expense_kind !== "expense"
-  ) {
-    return totalLabel(activity)
-  }
   if (activity.my_effect_minor === 0) {
-    return totalLabel(activity)
+    return neutralLabel(subjectPair, "total")
   }
   const positive = activity.my_effect_minor > 0
   return {
@@ -430,6 +422,21 @@ export const activityReadBatches = (
     batches.push(ids.slice(index, index + ACTIVITY_READ_CAP))
   }
   return batches
+}
+
+export const withActivitiesRead = (
+  activities: readonly ActivityBody[],
+  ids: ReadonlySet<string> | null
+): { activities: ActivityBody[]; flipped: string[] } => {
+  const flipped: string[] = []
+  const next = activities.map((activity) => {
+    if (!activity.read && (ids === null || ids.has(activity.id))) {
+      flipped.push(activity.id)
+      return { ...activity, read: true }
+    }
+    return activity
+  })
+  return { activities: next, flipped }
 }
 
 export const activityTarget = (

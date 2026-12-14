@@ -32,9 +32,9 @@ SELECT
     COALESCE(g.name, '')::text AS group_name,
     COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
     COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor,
-    COALESCE(live_expense.currency, '')::text AS expense_currency,
-    COALESCE(live_expense.total_minor, 0)::bigint AS expense_total_minor,
-    COALESCE(live_expense.kind, '')::text AS expense_kind
+    COALESCE(live_expense.currency, '')::text AS subject_currency,
+    COALESCE(live_expense.total_minor, 0)::bigint AS subject_total_minor,
+    COALESCE(live_expense.kind, '')::text AS subject_kind
 FROM activities a
 JOIN activity_recipients ar ON ar.activity_id = a.id
     AND ar.user_id = sqlc.arg(user_id)::uuid
@@ -52,6 +52,31 @@ LEFT JOIN (
     GROUP BY expense_id
 ) paid ON paid.expense_id = a.expense_id
 LEFT JOIN expenses live_expense ON live_expense.id = a.expense_id
+    AND (
+        (
+            live_expense.group_id IS NOT NULL
+            AND EXISTS (
+                SELECT 1
+                FROM group_members gm
+                WHERE gm.group_id = live_expense.group_id
+                  AND gm.user_id = sqlc.arg(user_id)::uuid
+                  AND gm.removed_at IS NULL
+            )
+        )
+        OR (
+            live_expense.group_id IS NULL
+            AND (
+                EXISTS (
+                    SELECT 1 FROM expense_payers p
+                    WHERE p.expense_id = live_expense.id AND p.user_id = sqlc.arg(user_id)::uuid
+                )
+                OR EXISTS (
+                    SELECT 1 FROM expense_shares s
+                    WHERE s.expense_id = live_expense.id AND s.user_id = sqlc.arg(user_id)::uuid
+                )
+            )
+        )
+    )
 LEFT JOIN (
     SELECT expense_id, SUM(owed_minor) AS total_minor
     FROM expense_shares
@@ -119,9 +144,9 @@ SELECT
     COALESCE(g.name, '')::text AS group_name,
     COALESCE(paid.total_minor, 0)::bigint AS my_paid_minor,
     COALESCE(owed.total_minor, 0)::bigint AS my_owed_minor,
-    COALESCE(live_expense.currency, '')::text AS expense_currency,
-    COALESCE(live_expense.total_minor, 0)::bigint AS expense_total_minor,
-    COALESCE(live_expense.kind, '')::text AS expense_kind
+    COALESCE(live_expense.currency, '')::text AS subject_currency,
+    COALESCE(live_expense.total_minor, 0)::bigint AS subject_total_minor,
+    COALESCE(live_expense.kind, '')::text AS subject_kind
 FROM activities a
 LEFT JOIN activity_recipients ar ON ar.activity_id = a.id
     AND ar.user_id = sqlc.arg(user_id)::uuid
@@ -139,6 +164,31 @@ LEFT JOIN (
     GROUP BY expense_id
 ) paid ON paid.expense_id = a.expense_id
 LEFT JOIN expenses live_expense ON live_expense.id = a.expense_id
+    AND (
+        (
+            live_expense.group_id IS NOT NULL
+            AND EXISTS (
+                SELECT 1
+                FROM group_members gm
+                WHERE gm.group_id = live_expense.group_id
+                  AND gm.user_id = sqlc.arg(user_id)::uuid
+                  AND gm.removed_at IS NULL
+            )
+        )
+        OR (
+            live_expense.group_id IS NULL
+            AND (
+                EXISTS (
+                    SELECT 1 FROM expense_payers p
+                    WHERE p.expense_id = live_expense.id AND p.user_id = sqlc.arg(user_id)::uuid
+                )
+                OR EXISTS (
+                    SELECT 1 FROM expense_shares s
+                    WHERE s.expense_id = live_expense.id AND s.user_id = sqlc.arg(user_id)::uuid
+                )
+            )
+        )
+    )
 LEFT JOIN (
     SELECT expense_id, SUM(owed_minor) AS total_minor
     FROM expense_shares

@@ -183,4 +183,57 @@ test.describe("activity", () => {
       page.getByText("You added E2E own activity dinner")
     ).toBeVisible()
   })
+  test("opening a group row does not mark the other new rows read", async ({
+    page,
+  }) => {
+    const group = await seededGroup("Maple Street")
+    const nia = await createTestUser("nia-activity@example.com", "Nia Okafor")
+    await apiJson(`/v1/groups/${group.id}/members`, {
+      body: JSON.stringify({ person_id: nia.user_id }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    })
+    const omar = await createTestUser(
+      "omar-activity@example.com",
+      "Omar Haddad"
+    )
+    await apiJsonAs(nia.session_token, `/v1/groups/${group.id}/members`, {
+      body: JSON.stringify({ person_id: omar.user_id }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    })
+    await apiJsonAs(nia.session_token, "/v1/expenses", {
+      body: JSON.stringify({
+        category: "dining",
+        currency: "USD",
+        date: todayIso(),
+        description: "E2E second new dinner",
+        group_id: group.id,
+        payers: [{ paid_minor: 1800, person_id: nia.user_id }],
+        split: {
+          method: "equal",
+          participants: [{ person_id: nia.user_id }],
+        },
+        total_minor: 1800,
+      }),
+      method: "POST",
+    })
+
+    await openApp(page, "/app/activity")
+    await expect(
+      page.getByRole("heading", { level: 2, name: "New since your last visit" })
+    ).toBeVisible()
+    await page
+      .getByRole("link", { name: /Nia Okafor added Omar Haddad/ })
+      .click()
+    await expect(page).toHaveURL(new RegExp("/app/groups/" + group.id))
+
+    await page.getByRole("link", { name: /^Activity/ }).click()
+    await expect(
+      page.getByRole("heading", { level: 2, name: "New since your last visit" })
+    ).toBeVisible()
+    await expect(
+      page.getByText("Nia Okafor added E2E second new dinner")
+    ).toBeVisible()
+  })
 })

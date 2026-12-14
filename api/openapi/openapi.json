@@ -28,21 +28,11 @@
           "created_at": {
             "type": "string"
           },
-          "expense_currency": {
-            "type": "string"
-          },
           "expense_id": {
             "type": [
               "string",
               "null"
             ]
-          },
-          "expense_kind": {
-            "type": "string"
-          },
-          "expense_total_minor": {
-            "format": "int64",
-            "type": "integer"
           },
           "group_id": {
             "type": [
@@ -68,6 +58,9 @@
           },
           "read": {
             "type": "boolean"
+          },
+          "subject_expense": {
+            "$ref": "#/components/schemas/SubjectExpenseBody"
           },
           "via_agent": {
             "type": "boolean"
@@ -3267,6 +3260,31 @@
         },
         "required": [
           "start_url"
+        ],
+        "type": "object"
+      },
+      "SubjectExpenseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "expense",
+              "payment"
+            ],
+            "type": "string"
+          },
+          "total_minor": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currency",
+          "total_minor",
+          "kind"
         ],
         "type": "object"
       },

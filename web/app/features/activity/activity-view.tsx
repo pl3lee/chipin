@@ -4,6 +4,7 @@ import {
   activityReadBatches,
   activityTarget,
   describeActivity,
+  withActivitiesRead,
 } from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
 import {
@@ -20,9 +21,13 @@ import { PersonAvatar } from "~/components/person-avatar"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
-import type { getV1ActivityResponse } from "~/generated/api/client"
+import type {
+  getV1ActivityResponse,
+  getV1ActivityUnreadCountResponse,
+} from "~/generated/api/client"
 import {
   getGetV1ActivityQueryKey,
+  getGetV1ActivityUnreadCountQueryKey,
   getV1Activity,
   postV1ActivityRead,
   useGetV1ActivityUnreadCount,
@@ -178,12 +183,80 @@ export function ActivityView() {
   const [fromOthers, setFromOthers] = useState(false)
   const activitiesRef = useRef<ActivityBody[]>([])
   const flushRef = useRef<() => void>(() => undefined)
+  const skipFlushRef = useRef(false)
+  const prevUnreadRef = useRef<number | undefined>(undefined)
+
+  const applyReadState = (
+    ids: ReadonlySet<string> | null,
+    read: boolean
+  ): string[] => {
+    const flipped: string[] = []
+    const seen = new Set<string>()
+    queryClient.setQueriesData<InfiniteData<getV1ActivityResponse>>(
+      { queryKey: ["/v1/activity"] },
+      (old) => {
+        if (!old) {
+          return old
+        }
+        return {
+          ...old,
+          pages: old.pages.map((page) => {
+            if (page.status !== 200) {
+              return page
+            }
+            const body = page.data
+            if (body.activities === null) {
+              return page
+            }
+            let activities = body.activities
+            if (read) {
+              const result = withActivitiesRead(body.activities, ids)
+              activities = result.activities
+              for (const id of result.flipped) {
+                if (!seen.has(id)) {
+                  seen.add(id)
+                  flipped.push(id)
+                }
+              }
+            } else {
+              activities = body.activities.map((activity) => {
+                if (ids?.has(activity.id) && activity.read) {
+                  if (!seen.has(activity.id)) {
+                    seen.add(activity.id)
+                    flipped.push(activity.id)
+                  }
+                  return { ...activity, read: false }
+                }
+                return activity
+              })
+            }
+            return { ...page, data: { ...body, activities } }
+          }),
+        }
+      }
+    )
+    const delta = read ? -flipped.length : flipped.length
+    if (delta !== 0) {
+      queryClient.setQueryData<getV1ActivityUnreadCountResponse>(
+        getGetV1ActivityUnreadCountQueryKey(),
+        (old) =>
+          old?.status === 200
+            ? {
+                ...old,
+                data: { count: Math.max(0, old.data.count + delta) },
+              }
+            : old
+      )
+    }
+    return flipped
+  }
 
   const flushRead = () => {
     for (const batch of activityReadBatches(activitiesRef.current)) {
+      const flipped = applyReadState(new Set(batch), true)
       void postV1ActivityRead({ activity_ids: batch }, { keepalive: true })
         .then(() => queryClient.invalidateQueries())
-        .catch(() => undefined)
+        .catch(() => applyReadState(new Set(flipped), false))
     }
   }
 
@@ -192,7 +265,15 @@ export function ActivityView() {
   })
 
   useEffect(() => {
-    return () => flushRef.current()
+    skipFlushRef.current = false
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (!skipFlushRef.current) {
+        flushRef.current()
+      }
+    }
   }, [])
 
   useEffect(() => {
@@ -247,21 +328,37 @@ export function ActivityView() {
     successData(unreadQuery.data?.data)?.count ??
     unreadActivityIds(activities).length
 
+  useEffect(() => {
+    const previous = prevUnreadRef.current
+    prevUnreadRef.current = unreadCount
+    if (previous !== undefined && unreadCount > previous) {
+      void queryClient.invalidateQueries({
+        queryKey: getGetV1ActivityQueryKey(activityParams),
+      })
+    }
+  }, [activityParams, queryClient, unreadCount])
+
   const markOneRead = (activity: ActivityBody) => {
     if (activity.read) {
       return
     }
+    const target = activityTarget(activity, shell.me.id)
+    if (target?.kind === "group" || target?.kind === "friend") {
+      skipFlushRef.current = true
+    }
+    const flipped = applyReadState(new Set([activity.id]), true)
     void markRead
       .mutateAsync({ data: { activity_ids: [activity.id] } })
       .then(() => queryClient.invalidateQueries())
-      .catch(() => undefined)
+      .catch(() => applyReadState(new Set(flipped), false))
   }
 
   const markAllRead = () => {
+    const flipped = applyReadState(null, true)
     void markRead
       .mutateAsync({ data: {} })
       .then(() => queryClient.invalidateQueries())
-      .catch(() => undefined)
+      .catch(() => applyReadState(new Set(flipped), false))
   }
 
   useEffect(() => {
@@ -316,7 +413,7 @@ export function ActivityView() {
           size="sm"
           variant="ghost"
         >
-          Mark all read
+          {ACTIVITY_LABELS.markAllRead}
         </Button>
       </div>
 
@@ -335,7 +432,7 @@ export function ActivityView() {
       ) : activities.length === 0 ? (
         fromOthers ? (
           <p className="mt-6 text-muted-foreground text-sm">
-            Nothing from others yet.
+            {ACTIVITY_LABELS.nothingFromOthers}
           </p>
         ) : (
           <div className="mt-6">

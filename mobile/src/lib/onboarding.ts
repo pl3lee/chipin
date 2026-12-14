@@ -1,3 +1,4 @@
+import { pushPathMatches } from "@/notifications/push-path"
 import type { OnboardingTarget } from "./onboarding-target"
 import type { PushPermissionState } from "./push-permission"
 
@@ -69,6 +70,7 @@ export type FirstRunAction =
   | { kind: "intro" }
   | { kind: "about"; invite: string }
   | { kind: "join"; invite: string }
+  | { kind: "push"; path: string }
 
 const isAuthScreen = (pathname: string): boolean =>
   pathname.startsWith("/sign-in") ||
@@ -89,6 +91,7 @@ export const firstRunAction = (input: {
   me: OnboardingMe | null
   origin: string | null
   pathname: string
+  pushPath: string | null
   signedIn: boolean
 }): FirstRunAction => {
   if (
@@ -116,6 +119,14 @@ export const firstRunAction = (input: {
         : { kind: "join", invite: carried }
     }
     return input.decided ? { kind: "none" } : { kind: "about", invite: carried }
+  }
+
+  if (
+    !flow &&
+    input.pushPath !== null &&
+    !pushPathMatches(input.pathname, input.pushPath)
+  ) {
+    return { kind: "push", path: input.pushPath }
   }
 
   if (input.decided) {

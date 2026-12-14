@@ -10,6 +10,7 @@ import type { Discovery } from "./api"
 import { requestLogout } from "./api"
 import {
   adoptServer,
+  clearPendingPushPath,
   clearServer,
   clearToken,
   getSession,
@@ -64,6 +65,7 @@ const tearDown = async (reason: SessionEndReason): Promise<void> => {
   switch (reason) {
     case "sign-out":
       await leaveCurrentServer()
+      await clearPendingPushPath()
       await clearToken()
       markNeedsSignIn()
       break

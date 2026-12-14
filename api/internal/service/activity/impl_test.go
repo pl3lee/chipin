@@ -101,7 +101,7 @@ func TestActivityServiceMarkRead(t *testing.T) {
 		t.Parallel()
 
 		service, _ := newTestService(t)
-		ids := make([]uuid.UUID, maxReadIDs+1)
+		ids := make([]uuid.UUID, MaxReadIDs+1)
 
 		require.ErrorIs(t, service.MarkRead(ctx, MarkReadInput{UserID: meID, ActivityIDs: ids}), domainactivity.ErrTooManyReadActivity)
 	})

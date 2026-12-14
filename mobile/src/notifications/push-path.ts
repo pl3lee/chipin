@@ -20,3 +20,11 @@ export const pushHref = (path: unknown): string | null => {
 
   return `/${kind}/${id}`
 }
+
+/** Answers whether the current pathname is the destination a kept push path opens. */
+export const pushPathMatches = (pathname: string, href: string): boolean => {
+  if (href === ACTIVITY_HREF) {
+    return pathname === "/activity" || pathname === ACTIVITY_HREF
+  }
+  return pathname === href
+}

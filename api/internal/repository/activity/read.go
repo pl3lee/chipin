@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
@@ -138,9 +139,9 @@ type activityRow struct {
 	groupName         string
 	myPaidMinor       int64
 	myOwedMinor       int64
-	expenseCurrency   string
-	expenseTotalMinor int64
-	expenseKind       string
+	subjectCurrency   string
+	subjectTotalMinor int64
+	subjectKind       string
 	actorPerson       domainuser.User
 	subjectPerson     domainuser.User
 }
@@ -158,9 +159,9 @@ func toFeedItem(row sqlc.ListActivityFeedRow) (domainactivity.FeedItem, error) {
 		groupName:         row.GroupName,
 		myPaidMinor:       row.MyPaidMinor,
 		myOwedMinor:       row.MyOwedMinor,
-		expenseCurrency:   row.ExpenseCurrency,
-		expenseTotalMinor: row.ExpenseTotalMinor,
-		expenseKind:       row.ExpenseKind,
+		subjectCurrency:   row.SubjectCurrency,
+		subjectTotalMinor: row.SubjectTotalMinor,
+		subjectKind:       row.SubjectKind,
 		actorPerson:       personFromActivityColumns(row.ActorRowID, row.ActorHasIdentity, row.ActorEmail, row.ActorName, row.ActorAvatarUrl, row.ActorDefaultCurrency, row.ActorCreatedByUserID, row.ActorCreatedAt, row.ActorUpdatedAt, row.ActorDeletedAt),
 		subjectPerson:     personFromActivityColumns(row.SubjectRowID, row.SubjectHasIdentity, row.SubjectEmail, row.SubjectName, row.SubjectAvatarUrl, row.SubjectDefaultCurrency, row.SubjectCreatedByUserID, row.SubjectCreatedAt, row.SubjectUpdatedAt, row.SubjectDeletedAt),
 	})
@@ -179,9 +180,9 @@ func toHistoryItem(row sqlc.ListExpenseHistoryRow) (domainactivity.FeedItem, err
 		groupName:         row.GroupName,
 		myPaidMinor:       row.MyPaidMinor,
 		myOwedMinor:       row.MyOwedMinor,
-		expenseCurrency:   row.ExpenseCurrency,
-		expenseTotalMinor: row.ExpenseTotalMinor,
-		expenseKind:       row.ExpenseKind,
+		subjectCurrency:   row.SubjectCurrency,
+		subjectTotalMinor: row.SubjectTotalMinor,
+		subjectKind:       row.SubjectKind,
 		actorPerson:       personFromActivityColumns(row.ActorRowID, row.ActorHasIdentity, row.ActorEmail, row.ActorName, row.ActorAvatarUrl, row.ActorDefaultCurrency, row.ActorCreatedByUserID, row.ActorCreatedAt, row.ActorUpdatedAt, row.ActorDeletedAt),
 		subjectPerson:     personFromActivityColumns(row.SubjectRowID, row.SubjectHasIdentity, row.SubjectEmail, row.SubjectName, row.SubjectAvatarUrl, row.SubjectDefaultCurrency, row.SubjectCreatedByUserID, row.SubjectCreatedAt, row.SubjectUpdatedAt, row.SubjectDeletedAt),
 	})
@@ -199,22 +200,33 @@ func toDomainFeedItem(row activityRow) (domainactivity.FeedItem, error) {
 		subject = &subjectValue
 	}
 
+	var subjectExpense *domainactivity.SubjectExpense
+	if row.subjectCurrency != "" {
+		subjectExpense = &domainactivity.SubjectExpense{
+			Currency:   row.subjectCurrency,
+			TotalMinor: row.subjectTotalMinor,
+			Kind:       domainexpense.Kind(row.subjectKind),
+		}
+	}
+	myEffect := row.myPaidMinor - row.myOwedMinor
+	if subjectExpense == nil && uuidFromPgtype(row.expenseID) != uuid.Nil {
+		myEffect = 0
+	}
+
 	return domainactivity.FeedItem{
-		ID:                uuidFromPgtype(row.id),
-		Kind:              domainactivity.Kind(row.kind),
-		Actor:             row.actorPerson,
-		ViaAgent:          row.viaAgent,
-		GroupID:           uuidFromPgtype(row.groupID),
-		GroupName:         row.groupName,
-		ExpenseID:         uuidFromPgtype(row.expenseID),
-		Payload:           payload,
-		SubjectPerson:     subject,
-		MyEffectMinor:     row.myPaidMinor - row.myOwedMinor,
-		ExpenseCurrency:   row.expenseCurrency,
-		ExpenseTotalMinor: row.expenseTotalMinor,
-		ExpenseKind:       row.expenseKind,
-		CreatedAt:         timeFromPgtype(row.createdAt),
-		Read:              row.readAt.Valid,
+		ID:             uuidFromPgtype(row.id),
+		Kind:           domainactivity.Kind(row.kind),
+		Actor:          row.actorPerson,
+		ViaAgent:       row.viaAgent,
+		GroupID:        uuidFromPgtype(row.groupID),
+		GroupName:      row.groupName,
+		ExpenseID:      uuidFromPgtype(row.expenseID),
+		Payload:        payload,
+		SubjectPerson:  subject,
+		SubjectExpense: subjectExpense,
+		MyEffectMinor:  myEffect,
+		CreatedAt:      timeFromPgtype(row.createdAt),
+		Read:           row.readAt.Valid,
 	}, nil
 }
 
