@@ -153,6 +153,7 @@ export default function JoinGroupScreen() {
         <TextField
           autoCapitalize="none"
           autoComplete="off"
+          autoCorrect={false}
           autoFocus
           keyboardType="url"
           label="Invite link"

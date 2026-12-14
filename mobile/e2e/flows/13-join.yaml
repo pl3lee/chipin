@@ -106,9 +106,23 @@ tags: [join]
     visible: "Join a group on other[.]example[.]com[?]"
     timeout: 20000
 - tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Invite on other[.]example[.]com"
+    timeout: 20000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Paste the invite link[.] It works whether or not you are signed in[.]"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Join a group"
+- tapOn: "Join a group"
+- extendedWaitUntil:
+    visible: "Paste the invite link[.] It works whether or not you are signed in[.]"
+    timeout: 20000
 - tapOn:
     id: "Invite link"
-- eraseText: 100
 - inputText: "${INVITE_TOKEN}"
 - extendedWaitUntil:
     visible: "Invite to Sunday suppers"
