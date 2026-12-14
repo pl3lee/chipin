@@ -10,7 +10,11 @@ tags: [home]
 - assertVisible: "Add expense"
 - assertVisible: "You owe [$]1,166[.]52 · you.re owed [$]424[.]66"
 - assertVisible: "Includes CA[$]200[.]00 and €127[.]73 and ¥2,400 and ฿600[.]00 and NT[$]480[.]00 converted at today.s rate"
-- assertVisible: ".*Converted at rates of January 15, 2026.*"
+# The conversion strip opens its rates alert.
+- tapOn: "Includes CA[$]200[.]00 and €127[.]73 and ¥2,400 and ฿600[.]00 and NT[$]480[.]00 converted at today.s rate"
+- assertVisible: "Converted to USD"
+- assertVisible: "Converted at rates of January 15, 2026"
+- tapOn: "OK"
 
 # Every friend with a balance, in each currency they hold and the groups it
 # came from.
@@ -37,19 +41,7 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "Maple Street [$]780[.]31"
-- runFlow:
-    file: ../subflows/row.yaml
-    env:
-      ROW: "balance-row"
-      NAME: "Alex Chen"
-      VALUE: "Lisbon trip €127[.]73"
-- runFlow:
-    file: ../subflows/row.yaml
-    env:
-      ROW: "balance-row"
-      NAME: "Alex Chen"
-      VALUE: "Direct CA[$]200[.]00"
+      VALUE: "you owe Maple Street [$]780[.]31 · owes you Direct CA[$]200[.]00 · owes you Lisbon trip €127[.]73"
 - runFlow:
     file: ../subflows/row.yaml
     env:

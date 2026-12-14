@@ -73,7 +73,7 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
           <span>
             {HOME_CONVERSION_PREFIX}
             {parts.map((part, index) => (
-              <span key={part.currency}>
+              <span key={`${part.currency}-${part.direction}`}>
                 {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
                 <Money
                   amountMinor={part.amountMinor}
@@ -93,7 +93,7 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
         </p>
         <ul className="mt-2 space-y-1">
           {parts.map((part) => (
-            <li key={part.currency}>
+            <li key={`${part.currency}-${part.direction}`}>
               <Money
                 amountMinor={part.amountMinor}
                 currency={part.currency}
@@ -280,14 +280,14 @@ function PersonRow({ entry }: { entry: HomePerson }) {
               {entry.sources.map((source, index) => (
                 <span
                   aria-hidden="true"
-                  key={`${source.label}-${source.currency}`}
+                  key={`${source.groupId ?? "direct"}-${source.currency}`}
                 >
                   {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
                   {source.label}{" "}
                   <Money
                     amountMinor={Math.abs(source.amountMinor)}
                     currency={source.currency}
-                    tone="muted"
+                    tone={source.amountMinor > 0 ? "owed" : "owe"}
                   />
                 </span>
               ))}

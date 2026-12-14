@@ -50,40 +50,32 @@ func (s *BalanceServiceImpl) GetBalances(ctx context.Context, input BalancesInpu
 	me := ledgerPersonID(input.Me)
 	friendBalances := ledger.FriendBalances(me, ledgerEntries(entries), simplifyGroups(groups))
 
-	amountsByPerson := make(map[uuid.UUID]map[money.Currency]int64)
-	totalsByCurrency := make(map[money.Currency]*CurrencyTotal)
-	for _, friendBalance := range friendBalances {
-		personID, parseErr := uuid.Parse(string(friendBalance.PersonID))
-		if parseErr != nil {
-			return BalancesOutput{}, fmt.Errorf("parse balance person id: %w", parseErr)
-		}
-		amounts, ok := amountsByPerson[personID]
-		if !ok {
-			amounts = make(map[money.Currency]int64)
-			amountsByPerson[personID] = amounts
-		}
-		amounts[friendBalance.Currency] += friendBalance.TotalMinor
-
-		total, ok := totalsByCurrency[friendBalance.Currency]
-		if !ok {
-			total = &CurrencyTotal{Currency: friendBalance.Currency}
-			totalsByCurrency[friendBalance.Currency] = total
-		}
-		switch {
-		case friendBalance.TotalMinor > 0:
-			total.OwedToMeMinor += friendBalance.TotalMinor
-		case friendBalance.TotalMinor < 0:
-			total.IOweMinor -= friendBalance.TotalMinor
-		}
-		total.NetMinor += friendBalance.TotalMinor
-	}
-
 	breakdowns, breakdownErr := breakdownsByPerson(friendBalances)
 	if breakdownErr != nil {
 		return BalancesOutput{}, breakdownErr
 	}
 
-	friendsOutput, err := s.buildFriendBalances(ctx, cache, input.DefaultCurrency, friends, amountsByPerson, breakdowns, groups)
+	amountsByPerson := make(map[uuid.UUID]map[money.Currency]int64, len(breakdowns))
+	totalsByCurrency := make(map[money.Currency]*CurrencyTotal)
+	for personID, breakdown := range breakdowns {
+		amountsByPerson[personID] = breakdown.totals
+		for currency, totalMinor := range breakdown.totals {
+			total, ok := totalsByCurrency[currency]
+			if !ok {
+				total = &CurrencyTotal{Currency: currency}
+				totalsByCurrency[currency] = total
+			}
+			switch {
+			case totalMinor > 0:
+				total.OwedToMeMinor += totalMinor
+			case totalMinor < 0:
+				total.IOweMinor -= totalMinor
+			}
+			total.NetMinor += totalMinor
+		}
+	}
+
+	friendsOutput, err := s.buildFriendBalances(ctx, cache, input.DefaultCurrency, friends, amountsByPerson, breakdowns, groupNamesByID(groups))
 	if err != nil {
 		return BalancesOutput{}, err
 	}
@@ -131,7 +123,7 @@ func (s *BalanceServiceImpl) buildFriendBalances(
 	friends []domainuser.User,
 	amountsByPerson map[uuid.UUID]map[money.Currency]int64,
 	breakdowns map[uuid.UUID]personBreakdown,
-	groups []domaingroup.Group,
+	groupNames map[uuid.UUID]string,
 ) ([]PersonBalances, error) {
 	persons := make(map[uuid.UUID]domainuser.User, len(friends)+len(amountsByPerson))
 	for _, friend := range friends {
@@ -162,7 +154,7 @@ func (s *BalanceServiceImpl) buildFriendBalances(
 			Person:    person,
 			Balances:  balances,
 			Converted: convertedRow(ctx, cache, defaultCurrency, balances),
-			Groups:    groupBalanceLines(groups, breakdown.groups),
+			Groups:    groupBalanceLines(groupNames, breakdown.groups),
 			Direct:    sortedMoney(breakdown.direct),
 		})
 	}
@@ -303,11 +295,15 @@ func breakdownsByPerson(friendBalances []ledger.FriendBalance) (map[uuid.UUID]pe
 	return breakdowns, nil
 }
 
-func groupBalanceLines(groups []domaingroup.Group, amountsByGroup map[uuid.UUID]map[money.Currency]int64) []GroupBalanceLine {
-	groupNames := make(map[uuid.UUID]string, len(groups))
+func groupNamesByID(groups []domaingroup.Group) map[uuid.UUID]string {
+	names := make(map[uuid.UUID]string, len(groups))
 	for _, group := range groups {
-		groupNames[group.ID] = group.Name
+		names[group.ID] = group.Name
 	}
+	return names
+}
+
+func groupBalanceLines(groupNames map[uuid.UUID]string, amountsByGroup map[uuid.UUID]map[money.Currency]int64) []GroupBalanceLine {
 	lines := make([]GroupBalanceLine, 0, len(amountsByGroup))
 	for groupID, amounts := range amountsByGroup {
 		name, ok := groupNames[groupID]
@@ -352,14 +348,21 @@ func (s *BalanceServiceImpl) GetFriendBalance(ctx context.Context, input FriendB
 
 	cache := rates.NewCache(s.fxGateway)
 	me := ledgerPersonID(input.Me)
-	breakdowns, breakdownErr := breakdownsByPerson(ledger.FriendBalances(me, ledgerEntries(entries), simplifyGroups(groups)))
+	other := ledgerPersonID(input.Other)
+	var mine []ledger.FriendBalance
+	for _, friendBalance := range ledger.FriendBalances(me, ledgerEntries(entries), simplifyGroups(groups)) {
+		if friendBalance.PersonID == other {
+			mine = append(mine, friendBalance)
+		}
+	}
+	breakdowns, breakdownErr := breakdownsByPerson(mine)
 	if breakdownErr != nil {
 		return FriendBalanceOutput{}, breakdownErr
 	}
 	breakdown := breakdowns[input.Other]
 	totals := breakdown.totals
 	direct := breakdown.direct
-	groupLines := groupBalanceLines(groups, breakdown.groups)
+	groupLines := groupBalanceLines(groupNamesByID(groups), breakdown.groups)
 	for i := range groupLines {
 		groupLines[i].Converted = convertedRow(ctx, cache, input.DefaultCurrency, groupLines[i].Balances)
 	}

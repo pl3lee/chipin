@@ -162,27 +162,63 @@ const sourcesFor = (friend: FriendBalanceBody): HomePersonSource[] => {
   })
 }
 
-export const homePersonSourcesLine = (entry: HomePerson): string =>
-  entry.sources
-    .map(
-      (source) =>
+export const homePersonSourcesLine = (entry: HomePerson): string => {
+  const mixedSigns =
+    entry.sources.some((source) => source.amountMinor > 0) &&
+    entry.sources.some((source) => source.amountMinor < 0)
+  return entry.sources
+    .map((source) => {
+      const prefix = !mixedSigns
+        ? ""
+        : source.amountMinor > 0
+          ? "owes you "
+          : "you owe "
+      return (
+        prefix +
         source.label +
         " " +
         formatMoney(Math.abs(source.amountMinor), source.currency)
-    )
+      )
+    })
     .join(HOME_SOURCES_SEPARATOR)
+}
 
-export const homeConversionParts = (figures: HomeFigures): HomeMoney[] => {
+export type HomeConversionPart = HomeMoney & {
+  direction: "owe" | "owed"
+}
+
+export const homeConversionParts = (
+  figures: HomeFigures
+): HomeConversionPart[] => {
   if (!figures.converted) {
     return []
   }
   const target = figures.converted.currency
-  return figures.rows
-    .filter((row) => row.currency !== target && row.netMinor !== 0)
-    .map((row) => ({
-      amountMinor: Math.abs(row.netMinor),
-      currency: row.currency,
-    }))
+  return figures.rows.flatMap((row) => {
+    if (row.currency === target) {
+      return []
+    }
+    return [
+      ...(row.oweMinor > 0
+        ? [
+            {
+              amountMinor: row.oweMinor,
+              currency: row.currency,
+              direction: "owe" as const,
+            },
+          ]
+        : []),
+      ...(row.owedMinor > 0
+        ? [
+            {
+              amountMinor: row.owedMinor,
+              currency: row.currency,
+              direction: "owed" as const,
+            },
+          ]
+        : []),
+    ]
+  })
 }
 
 export const homeConversionLine = (figures: HomeFigures): string | null => {

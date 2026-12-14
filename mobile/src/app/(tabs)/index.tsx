@@ -36,7 +36,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
-import { Screen } from "@/components/screen"
+import { contentColumn, Screen } from "@/components/screen"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
@@ -219,7 +219,11 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
         <AppText tone="muted" variant="small">
           {HOME_CONVERSION_PREFIX}
           {parts.map((part, index) => (
-            <AppText key={part.currency} tone="muted" variant="small">
+            <AppText
+              key={`${part.currency}-${part.direction}`}
+              tone="muted"
+              variant="small"
+            >
               {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
               <Money
                 amountMinor={part.amountMinor}
@@ -361,7 +365,7 @@ function PersonRow({
               >
                 {entry.sources.map((source, index) => (
                   <AppText
-                    key={`${source.label}-${source.currency}`}
+                    key={`${source.groupId ?? "direct"}-${source.currency}`}
                     tone="muted"
                     variant="caption"
                   >
@@ -370,7 +374,7 @@ function PersonRow({
                     <Money
                       amountMinor={Math.abs(source.amountMinor)}
                       currency={source.currency}
-                      tone="muted"
+                      tone={source.amountMinor > 0 ? "owed" : "owe"}
                       variant="caption"
                     />
                   </AppText>
@@ -478,30 +482,44 @@ export default function HomeScreen() {
       footer={
         <View
           pointerEvents="box-none"
-          style={{ bottom: 16, position: "absolute", right: 20 }}
+          style={{
+            alignItems: "center",
+            bottom: 16,
+            left: 0,
+            position: "absolute",
+            right: 0,
+          }}
         >
-          <Pressable
-            accessibilityLabel="Add expense"
-            accessibilityRole="button"
-            onPress={() => router.push("/expense/new")}
-            style={({ pressed }) => ({
-              alignItems: "center",
-              backgroundColor: colors.accent,
-              borderRadius: radii.pill,
-              elevation: 6,
-              flexDirection: "row",
-              gap: 6,
-              minHeight: 48,
-              opacity: pressed ? 0.85 : 1,
-              paddingHorizontal: 18,
-            })}
-            testID="add-expense-pill"
+          <View
+            pointerEvents="box-none"
+            style={[
+              contentColumn,
+              { alignItems: "flex-end", paddingHorizontal: 20 },
+            ]}
           >
-            <Ionicons color={colors.onAccent} name="add" size={20} />
-            <AppText tone="onAccent" variant="heading">
-              Add expense
-            </AppText>
-          </Pressable>
+            <Pressable
+              accessibilityLabel="Add expense"
+              accessibilityRole="button"
+              onPress={() => router.push("/expense/new")}
+              style={({ pressed }) => ({
+                alignItems: "center",
+                backgroundColor: colors.accent,
+                borderRadius: radii.pill,
+                elevation: 6,
+                flexDirection: "row",
+                gap: 6,
+                minHeight: 48,
+                opacity: pressed ? 0.85 : 1,
+                paddingHorizontal: 18,
+              })}
+              testID="add-expense-pill"
+            >
+              <Ionicons color={colors.onAccent} name="add" size={20} />
+              <AppText tone="onAccent" variant="heading">
+                Add expense
+              </AppText>
+            </Pressable>
+          </View>
         </View>
       }
       refresh={refresh}

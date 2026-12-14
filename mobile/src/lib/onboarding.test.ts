@@ -5,7 +5,6 @@ import {
   aboutNext,
   aboutPrefill,
   aboutSkip,
-  addFriendPath,
   changeServerConfirmation,
   choiceDestination,
   completionLanded,
@@ -711,12 +710,6 @@ describe("changeServerConfirmation", () => {
 
   it("does not ask without a pending invite", () => {
     expect(changeServerConfirmation(null)).toBeNull()
-  })
-})
-
-describe("addFriendPath", () => {
-  it("writes the shared add-friend link for this client", () => {
-    expect(addFriendPath()).toBe("/(tabs)/friends?addFriend=1")
   })
 })
 

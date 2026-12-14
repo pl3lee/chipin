@@ -95,6 +95,7 @@ export function FirstRunGate() {
     }
     if (session.pendingSetupSkip) {
       recordSetupSkipped(me.id)
+      finish(me)
       clearPendingSetupSkip()
     }
     if (!needsOnboarding(me)) {

@@ -6,8 +6,8 @@ import {
 } from "@chipin/core/first-run"
 import type { MeResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
-import { useLocalSearchParams } from "expo-router"
-import { useEffect, useState } from "react"
+import { useFocusEffect, useLocalSearchParams } from "expo-router"
+import { useCallback, useState } from "react"
 import type { ViewStyle } from "react-native"
 import { ScrollView, Switch, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
@@ -153,9 +153,19 @@ function AboutForm({
   const [notify, setNotify] = useState(true)
   const [permission, setPermission] = useState<PushPermissionState | null>(null)
 
-  useEffect(() => {
-    void readPushPermission().then(setPermission)
-  }, [])
+  useFocusEffect(
+    useCallback(() => {
+      let live = true
+      void readPushPermission().then((value) => {
+        if (live) {
+          setPermission(value)
+        }
+      })
+      return () => {
+        live = false
+      }
+    }, [])
+  )
   const [nameError, setNameError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -178,13 +188,8 @@ function AboutForm({
       recordAboutSaved(me.id)
       if (invite !== null) {
         finish(me)
-      } else if (
-        shouldAskPushPermission({
-          notify,
-          permission: await readPushPermission(),
-        })
-      ) {
-        await askPushPermission()
+      } else if (shouldAskPushPermission({ notify, permission })) {
+        setPermission(await askPushPermission())
       }
       target(aboutNext({ invite, standalone }))
     } catch (caught) {

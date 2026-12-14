@@ -245,10 +245,46 @@ describe("homePeople", () => {
       },
     ])
     expect(homePersonSourcesLine(alex)).toBe(
-      "Maple Street $780.31 · Lisbon trip €127.73"
+      "you owe Maple Street $780.31 · owes you Lisbon trip €127.73"
     )
     expect(people.active[2]?.sources).toEqual([
       { amountMinor: 1299, currency: "USD", groupId: null, label: "Direct" },
+    ])
+  })
+
+  it("keeps two groups that share a label as separate sources", () => {
+    const people = homePeople([
+      {
+        balances: [{ amount_minor: 3000, currency: "USD" }],
+        groups: [
+          {
+            balances: [{ amount_minor: 1000, currency: "USD" }],
+            group_id: "w1",
+            group_name: "Weekend",
+          },
+          {
+            balances: [{ amount_minor: 2000, currency: "USD" }],
+            group_id: "w2",
+            group_name: "Weekend",
+          },
+        ],
+        person: person("f9", "Sam Rivera"),
+      },
+    ])
+
+    expect(people.active[0]?.sources).toEqual([
+      {
+        amountMinor: 2000,
+        currency: "USD",
+        groupId: "w2",
+        label: "Weekend",
+      },
+      {
+        amountMinor: 1000,
+        currency: "USD",
+        groupId: "w1",
+        label: "Weekend",
+      },
     ])
   })
 
@@ -322,12 +358,12 @@ describe("homeConversionLine", () => {
           owed_to_me_minor: 0,
           rates_date: "2026-11-26",
         },
-        totals: [total("USD", 0, 100000, -100000), total("EUR", 4000, 0, 4821)],
+        totals: [total("USD", 0, 100000, -100000), total("EUR", 4821, 0, 4821)],
       })
     )
 
     expect(homeConversionParts(figures)).toEqual([
-      { amountMinor: 4821, currency: "EUR" },
+      { amountMinor: 4821, currency: "EUR", direction: "owed" },
     ])
     expect(homeConversionLine(figures)).toBe(
       "Includes €48.21 converted at today's rate"
@@ -347,6 +383,22 @@ describe("homeConversionLine", () => {
 
     expect(homeConversionLine(figures)).toBe(
       "Includes €40.00 and £10.00 converted at today's rate"
+    )
+  })
+
+  it("keeps both sides of a foreign currency whose net is zero", () => {
+    const figures = homeFigures(
+      balances({
+        totals: [total("USD", 0, 1000, -1000), total("EUR", 4000, 4000, 0)],
+      })
+    )
+
+    expect(homeConversionParts(figures)).toEqual([
+      { amountMinor: 4000, currency: "EUR", direction: "owe" },
+      { amountMinor: 4000, currency: "EUR", direction: "owed" },
+    ])
+    expect(homeConversionLine(figures)).toBe(
+      "Includes €40.00 and €40.00 converted at today's rate"
     )
   })
 
