@@ -4,16 +4,8 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
+import type { ImportPreviewRowBody } from './importPreviewRowBody';
 import type { SuggestedMappingBody } from './suggestedMappingBody';
-
-export interface ImportPreviewRowBody {
-  date: string;
-  description: string;
-  category: string;
-  cost: string;
-  currency: string;
-  is_payment: boolean;
-}
 
 export interface ImportPreviewBody {
   /** A URL to the JSON Schema for this object. */
@@ -25,6 +17,7 @@ export interface ImportPreviewBody {
   people_columns: string[] | null;
   row_count: number;
   /** @nullable */
-  suggested_mapping: SuggestedMappingBody[] | null;
   sample_rows: ImportPreviewRowBody[] | null;
+  /** @nullable */
+  suggested_mapping: SuggestedMappingBody[] | null;
 }
