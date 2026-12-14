@@ -198,6 +198,13 @@ describe("pastedInvite", () => {
     ).toEqual(otherServer)
   })
 
+  it("resolves an unescaped server in a relative link, like the tap path", () => {
+    expect(pastedInvite("/join/abc123?server=http://10.0.2.2:15173")).toEqual({
+      origin: "http://10.0.2.2:15173",
+      token: "abc123",
+    })
+  })
+
   it("ignores a value that cannot be a server, like a tapped link", () => {
     expect(
       pastedInvite(
@@ -209,6 +216,7 @@ describe("pastedInvite", () => {
   it.each([
     "https://other.example.com/settings?next=/join/abc123",
     "https://other.example.com/join/abc123/extra",
+    "/join/abc123/extra",
     "ftp://other.example.com/join/abc123",
   ])("rejects %s", (value) => {
     expect(pastedInvite(value)).toBeNull()

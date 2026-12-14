@@ -80,31 +80,31 @@ export const inviteLinkTarget = (path: string): InviteLinkTarget => {
   }
 }
 
-export const inviteServerHref = (target: InviteServerTarget): string =>
-  `/invite-server?origin=${encodeURIComponent(target.origin)}&token=${encodeURIComponent(target.token)}`
+export const inviteServerHref = (
+  target: InviteServerTarget,
+  pasted?: string
+): string =>
+  `/invite-server?origin=${encodeURIComponent(target.origin)}&token=${encodeURIComponent(target.token)}${pasted ? `&pasted=${encodeURIComponent(pasted)}` : ""}`
 
-const SCHEME_LINK = /(?:https?:\/\/|chipin:\/\/)[^\s]+/i
-const PATH_LINK = /\S*\/join\/[A-Za-z0-9_-]+\/?(?:\?[^\s]*)?/
-
-const extractedLink = (value: string): string => {
+const linkCandidate = (value: string): string => {
   const trimmed = value.trim()
-  const candidate =
-    SCHEME_LINK.exec(trimmed)?.[0] ?? PATH_LINK.exec(trimmed)?.[0] ?? trimmed
-  return candidate.replace(/[.,;:!?\])}]+$/, "")
+  for (const token of trimmed.split(/\s+/)) {
+    const cleaned = token.replace(/[.,;:!?\])}]+$/, "")
+    if (cleaned !== "" && splitLink(cleaned).base.includes("/join/")) {
+      return cleaned
+    }
+  }
+  return trimmed.replace(/[.,;:!?\])}]+$/, "")
 }
 
 export const pastedInvite = (
   value: string
 ): { origin: string | null; token: string } | null => {
-  let input = extractedLink(value)
-  const { base, params } = splitLink(input)
-  if (params.has("server")) {
-    const target = inviteLinkTarget(input)
-    if (target.kind === "server") {
-      return { origin: target.origin, token: target.token }
-    }
-    input = target.path
+  const target = inviteLinkTarget(linkCandidate(value))
+  if (target.kind === "server") {
+    return { origin: target.origin, token: target.token }
   }
+  const { base } = splitLink(target.path)
   if (base.startsWith("/") || base.startsWith("chipin://")) {
     const localPath = base.replace(/^chipin:\/\//, "/")
     const token = PASTED_JOIN_PATH.exec(localPath)?.[1]

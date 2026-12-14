@@ -1,7 +1,16 @@
 import type { Person } from "@chipin/core/generated/model"
 import {
+  INVITE_CLAIM_BODY,
+  INVITE_CLAIM_INFO_TITLE,
+  INVITE_CLAIM_TITLE,
+  INVITE_MATCH_BADGE,
+  INVITE_NEW_PERSON_LABEL,
+  INVITE_PLACEHOLDER_DESCRIPTION,
+  inviteChoice,
+  inviteClaimInfoBody,
   inviteJoinedMessage,
-  invitePersonId,
+  inviteJoinLabel,
+  inviteNewPersonDescription,
   NEW_INVITE_MEMBER,
 } from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
@@ -39,7 +48,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
   const inviteQuery = useGetV1InvitesByToken(token, {
     query: { enabled: token.length > 0, retry: false },
   })
-  const groupsQuery = useGetV1Groups({})
+  const groupsQuery = useGetV1Groups({ include_archived: true })
   const accept = usePostV1InvitesByTokenAccept()
   const [selection, setSelection] = useState<{
     token: string
@@ -50,13 +59,12 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
   const invite = inviteQuery.data?.status === 200 ? inviteQuery.data.data : null
   const group = invite?.group ?? null
   const claimable = invite?.claimable ?? []
-  const claimPersonId = invitePersonId(
+  const { choice, matchedPersonId } = inviteChoice(
     claimable,
     selection?.token === token ? selection.id : null,
     signedInName
   )
-  const selectedPerson = claimable.find((person) => person.id === claimPersonId)
-  const preselectedId = invitePersonId(claimable, null, signedInName)
+  const selectedPerson = choice.kind === "claim" ? choice.person : null
   const select = (id: string) => setSelection({ id, token })
   const myGroups =
     groupsQuery.data?.status === 200 ? (groupsQuery.data.data.groups ?? []) : []
@@ -66,16 +74,14 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
   const claimLayout = claimable.length > 0 && !alreadyMember
 
   const join = async () => {
-    if (claimPersonId === null || accept.isPending) {
+    if (choice.kind === "pending" || accept.isPending) {
       return
     }
     setError(null)
     try {
       const response = await accept.mutateAsync({
         data:
-          claimPersonId === NEW_INVITE_MEMBER
-            ? {}
-            : { claim_person_id: claimPersonId },
+          choice.kind === "claim" ? { claim_person_id: choice.person.id } : {},
         token,
       })
       if (response.status !== 200) {
@@ -84,7 +90,10 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
 
       await queryClient.invalidateQueries()
       toast.success(
-        inviteJoinedMessage(response.data.name, selectedPerson?.name ?? null)
+        inviteJoinedMessage(
+          response.data.name,
+          choice.kind === "claim" ? choice.person.name : null
+        )
       )
       navigate(`/app/groups/${response.data.id}`)
     } catch (joinError) {
@@ -145,12 +154,12 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
     <label
       className={cn(
         "flex cursor-pointer items-center gap-3 border-border border-b p-3 transition-colors",
-        claimPersonId === person.id ? "bg-primary/5" : "hover:bg-muted/50"
+        selectedPerson?.id === person.id ? "bg-primary/5" : "hover:bg-muted/50"
       )}
       key={person.id}
     >
       <input
-        checked={claimPersonId === person.id}
+        checked={selectedPerson?.id === person.id}
         className="size-4 accent-[var(--primary)]"
         name="claim-person"
         onChange={() => select(person.id)}
@@ -161,14 +170,14 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate font-medium text-sm">{person.name}</span>
-          {preselectedId === person.id ? (
+          {matchedPersonId === person.id ? (
             <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 font-medium text-[11px] text-primary">
-              Matches your name
+              {INVITE_MATCH_BADGE}
             </span>
           ) : null}
         </span>
         <span className="block truncate text-muted-foreground text-xs">
-          {person.email ?? "Placeholder in this group"}
+          {person.email ?? INVITE_PLACEHOLDER_DESCRIPTION}
         </span>
       </span>
     </label>
@@ -190,11 +199,10 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
           <>
             <div>
               <h1 className="font-heading font-semibold text-3xl tracking-tight">
-                Which one is you?
+                {INVITE_CLAIM_TITLE}
               </h1>
               <p className="mt-2 text-muted-foreground text-sm">
-                These people are in {group.name}. Pick yourself to keep their
-                expenses.
+                {INVITE_CLAIM_BODY(group.name)}
               </p>
             </div>
             <div className="mt-5 flex items-center gap-3 rounded-[10px] border border-border bg-card p-3">
@@ -223,75 +231,53 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
 
         <OpenInAppCard className="mt-5" token={token} />
 
-        <Card className="mt-5">
-          <CardContent className="grid gap-4">
-            {alreadyMember ? (
-              <Alert>
-                <UserPlus />
-                <AlertTitle>You are already a member</AlertTitle>
-                <AlertDescription>
-                  You do not need to accept this invite again.
-                </AlertDescription>
-              </Alert>
-            ) : claimLayout ? (
-              <>
-                <fieldset>
-                  <legend className="sr-only">
-                    Are you one of these people?
-                  </legend>
-                  <div className="overflow-hidden rounded-[10px] border border-border">
-                    {claimable.map(claimablePerson)}
-                    <label
-                      className={cn(
-                        "flex cursor-pointer items-center gap-3 p-3 transition-colors",
-                        claimPersonId === NEW_INVITE_MEMBER
-                          ? "bg-primary/5"
-                          : "hover:bg-muted/50"
-                      )}
-                    >
-                      <input
-                        checked={claimPersonId === NEW_INVITE_MEMBER}
-                        className="size-4 accent-[var(--primary)]"
-                        name="claim-person"
-                        onChange={() => select(NEW_INVITE_MEMBER)}
-                        type="radio"
-                        value={NEW_INVITE_MEMBER}
-                      />
-                      <span className="flex size-6 items-center justify-center rounded-full border border-border border-dashed text-muted-foreground">
-                        <UserPlus className="size-3.5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium text-sm">
-                          I&apos;m not on this list
-                        </span>
-                        <span className="block text-muted-foreground text-xs">
-                          Join as a new person: {signedInAs ?? "yourself"}
-                        </span>
-                      </span>
-                    </label>
-                  </div>
-                </fieldset>
-                {selectedPerson ? (
-                  <div className="flex gap-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
-                    <Info className="mt-0.5 size-4 shrink-0 text-primary" />
-                    <div>
-                      <p className="font-medium text-sm">
-                        Claiming keeps their expenses
-                      </p>
-                      <p className="mt-1 text-muted-foreground text-sm">
-                        You will see every expense {selectedPerson.name} added,
-                        and their balances move to you.
-                      </p>
-                    </div>
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <p className="text-muted-foreground text-sm">
-                You will join as {signedInAs ?? "yourself"}.
-              </p>
-            )}
-
+        {claimLayout ? (
+          <div className="mt-5 grid gap-4">
+            <fieldset>
+              <legend className="sr-only">Are you one of these people?</legend>
+              <div className="overflow-hidden rounded-[10px] border border-border">
+                {claimable.map(claimablePerson)}
+                <label
+                  className={cn(
+                    "flex cursor-pointer items-center gap-3 p-3 transition-colors",
+                    choice.kind === "new" ? "bg-primary/5" : "hover:bg-muted/50"
+                  )}
+                >
+                  <input
+                    checked={choice.kind === "new"}
+                    className="size-4 accent-[var(--primary)]"
+                    name="claim-person"
+                    onChange={() => select(NEW_INVITE_MEMBER)}
+                    type="radio"
+                    value={NEW_INVITE_MEMBER}
+                  />
+                  <span className="flex size-6 items-center justify-center rounded-full border border-border border-dashed text-muted-foreground">
+                    <UserPlus className="size-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium text-sm">
+                      {INVITE_NEW_PERSON_LABEL}
+                    </span>
+                    <span className="block text-muted-foreground text-xs">
+                      {inviteNewPersonDescription(signedInAs ?? "yourself")}
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+            {selectedPerson ? (
+              <div className="flex gap-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
+                <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div>
+                  <p className="font-medium text-sm">
+                    {INVITE_CLAIM_INFO_TITLE}
+                  </p>
+                  <p className="mt-1 text-muted-foreground text-sm">
+                    {inviteClaimInfoBody(selectedPerson.name)}
+                  </p>
+                </div>
+              </div>
+            ) : null}
             {error ? (
               <Alert variant="destructive">
                 <TriangleAlert />
@@ -299,34 +285,69 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
-          </CardContent>
+            <Button
+              className="w-full"
+              disabled={accept.isPending || choice.kind === "pending"}
+              onClick={() => {
+                void join()
+              }}
+            >
+              {accept.isPending
+                ? "Joining..."
+                : inviteJoinLabel(choice, group.name)}
+            </Button>
+          </div>
+        ) : (
+          <Card className="mt-5">
+            <CardContent className="grid gap-4">
+              {alreadyMember ? (
+                <Alert>
+                  <UserPlus />
+                  <AlertTitle>You are already a member</AlertTitle>
+                  <AlertDescription>
+                    You do not need to accept this invite again.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  You will join as {signedInAs ?? "yourself"}.
+                </p>
+              )}
 
-          <CardFooter className="border-border border-t border-dashed">
-            {alreadyMember ? (
-              <Button
-                className="w-full"
-                nativeButton={false}
-                render={<Link to={`/app/groups/${group.id}`} />}
-              >
-                Open {group.name}
-              </Button>
-            ) : (
-              <Button
-                className="w-full"
-                disabled={accept.isPending || claimPersonId === null}
-                onClick={() => {
-                  void join()
-                }}
-              >
-                {accept.isPending
-                  ? "Joining..."
-                  : selectedPerson
-                    ? `Join as ${selectedPerson.name}`
-                    : `Join ${group.name}`}
-              </Button>
-            )}
-          </CardFooter>
-        </Card>
+              {error ? (
+                <Alert variant="destructive">
+                  <TriangleAlert />
+                  <AlertTitle>Could not join</AlertTitle>
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              ) : null}
+            </CardContent>
+
+            <CardFooter className="border-border border-t border-dashed">
+              {alreadyMember ? (
+                <Button
+                  className="w-full"
+                  nativeButton={false}
+                  render={<Link to={`/app/groups/${group.id}`} />}
+                >
+                  Open {group.name}
+                </Button>
+              ) : (
+                <Button
+                  className="w-full"
+                  disabled={accept.isPending || choice.kind === "pending"}
+                  onClick={() => {
+                    void join()
+                  }}
+                >
+                  {accept.isPending
+                    ? "Joining..."
+                    : inviteJoinLabel(choice, group.name)}
+                </Button>
+              )}
+            </CardFooter>
+          </Card>
+        )}
 
         <p className="mt-5 text-center text-muted-foreground text-xs">
           Signed in as {signedInAs ?? "your ChipIn account"} ·{" "}

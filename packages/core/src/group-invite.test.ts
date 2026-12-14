@@ -2,35 +2,93 @@ import { describe, expect, it } from "vitest"
 
 import {
   absoluteInviteUrl,
+  INVITE_CLAIM_BODY,
+  INVITE_CLAIM_INFO_TITLE,
+  INVITE_CLAIM_TITLE,
+  INVITE_MATCH_BADGE,
+  INVITE_NEW_PERSON_LABEL,
+  INVITE_PLACEHOLDER_DESCRIPTION,
+  inviteChoice,
+  inviteClaimInfoBody,
   inviteJoinedMessage,
-  invitePersonId,
+  inviteJoinLabel,
+  inviteNewPersonDescription,
   NEW_INVITE_MEMBER,
 } from "./group-invite"
 
-const people = [{ id: "placeholder-1", name: "Casey" }]
+const casey = { id: "placeholder-1", name: "Casey" }
+const people = [casey]
 
-describe("invitePersonId", () => {
+describe("inviteChoice", () => {
   it("requires a choice when there is no unique matching name", () => {
-    expect(invitePersonId(people, null, "Jamie")).toBeNull()
+    expect(inviteChoice(people, null, "Jamie")).toEqual({
+      choice: { kind: "pending" },
+      matchedPersonId: null,
+    })
     expect(
-      invitePersonId(
+      inviteChoice(
         [...people, { id: "placeholder-2", name: "Casey" }],
         null,
         "Casey"
       )
-    ).toBeNull()
+    ).toEqual({ choice: { kind: "pending" }, matchedPersonId: null })
   })
 
   it("prefills a single name match and respects an explicit choice", () => {
-    expect(invitePersonId(people, null, " CASEY ")).toBe("placeholder-1")
-    expect(invitePersonId(people, "placeholder-1", "Jamie")).toBe(
-      "placeholder-1"
+    expect(inviteChoice(people, null, " CASEY ")).toEqual({
+      choice: { kind: "claim", person: casey },
+      matchedPersonId: "placeholder-1",
+    })
+    expect(inviteChoice(people, "placeholder-1", "Jamie")).toEqual({
+      choice: { kind: "claim", person: casey },
+      matchedPersonId: null,
+    })
+    expect(inviteChoice(people, NEW_INVITE_MEMBER, "Casey")).toEqual({
+      choice: { kind: "new" },
+      matchedPersonId: "placeholder-1",
+    })
+    expect(inviteChoice(people, "missing-person", "Casey")).toEqual({
+      choice: { kind: "pending" },
+      matchedPersonId: "placeholder-1",
+    })
+    expect(inviteChoice([], null, "Jamie")).toEqual({
+      choice: { kind: "new" },
+      matchedPersonId: null,
+    })
+  })
+})
+
+describe("claim screen copy", () => {
+  it("names the title, body, badge and rows", () => {
+    expect(INVITE_CLAIM_TITLE).toBe("Which one is you?")
+    expect(INVITE_CLAIM_BODY("Sunday suppers")).toBe(
+      "These people are in Sunday suppers. Pick yourself to keep their expenses."
     )
-    expect(invitePersonId(people, NEW_INVITE_MEMBER, "Casey")).toBe(
-      NEW_INVITE_MEMBER
+    expect(INVITE_MATCH_BADGE).toBe("Matches your name")
+    expect(INVITE_NEW_PERSON_LABEL).toBe("I'm not on this list")
+    expect(inviteNewPersonDescription("kai@example.com")).toBe(
+      "Join as a new person: kai@example.com"
     )
-    expect(invitePersonId(people, "missing-person", "Casey")).toBeNull()
-    expect(invitePersonId([], null, "Jamie")).toBe(NEW_INVITE_MEMBER)
+    expect(INVITE_PLACEHOLDER_DESCRIPTION).toBe("Placeholder in this group")
+  })
+
+  it("explains what claiming does", () => {
+    expect(INVITE_CLAIM_INFO_TITLE).toBe("Claiming keeps their expenses")
+    expect(inviteClaimInfoBody("Sam Rivera")).toBe(
+      "You will see every expense Sam Rivera added, and their balances move to you."
+    )
+  })
+
+  it("names the choice on the button", () => {
+    expect(
+      inviteJoinLabel({ kind: "claim", person: casey }, "Sunday suppers")
+    ).toBe("Join as Casey")
+    expect(inviteJoinLabel({ kind: "new" }, "Sunday suppers")).toBe(
+      "Join Sunday suppers"
+    )
+    expect(inviteJoinLabel({ kind: "pending" }, "Sunday suppers")).toBe(
+      "Join Sunday suppers"
+    )
   })
 })
 
@@ -66,9 +124,6 @@ describe("inviteJoinedMessage", () => {
 
   it("names only the group for a new person", () => {
     expect(inviteJoinedMessage("Sunday suppers", null)).toBe(
-      "You joined Sunday suppers."
-    )
-    expect(inviteJoinedMessage("Sunday suppers")).toBe(
       "You joined Sunday suppers."
     )
   })

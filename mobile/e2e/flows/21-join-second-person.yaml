@@ -23,6 +23,20 @@ tags: [join]
     timeout: 90000
 - assertVisible: "2 people · .+"
 - assertVisible: "These people are in Ski cabin[.] Pick yourself to keep their expenses[.]"
+# One hardware Back press leaves the deep-linked join page (Android only;
+# iOS has no hardware back). Reopening the link resumes this flow.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: BACK
+      - extendedWaitUntil:
+          visible: "Search expenses"
+          timeout: 20000
+      - openLink: "chipin://join/${INVITE_TOKEN}"
+      - extendedWaitUntil:
+          visible: "Which one is you[?]"
+          timeout: 60000
 - tapOn: "(.*, )?Casey(, .*)?"
 - assertVisible: "Claiming keeps their expenses"
 - assertVisible: "You will see every expense Casey added, and their balances move to you[.]"

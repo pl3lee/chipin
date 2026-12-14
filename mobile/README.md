@@ -107,6 +107,10 @@ deliberate exceptions:
   consent page has no mobile counterpart; the app approves the device code a
   client without a browser shows, and lists the connections it can end.
   `chipin://device?user_code=…` opens that approval with the code already in it.
+- **Pasting an invite link** — mobile only. The app has a paste form with its
+  server preview for links people copy out of messages; web has no paste form
+  because invite links open directly in the browser, so web needs no equivalent
+  screen.
 - **Editing a failed invite link** — mobile only. When a pasted link fails to
   load, the app offers **Edit invite link** so the text can be fixed before
   trying again; web has no paste form (links open directly), so its failed
