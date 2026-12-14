@@ -31,6 +31,7 @@ import (
 	remindersapi "github.com/pl3lee/chipin/api/internal/api/reminders"
 	serverapi "github.com/pl3lee/chipin/api/internal/api/server"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
+	telemetryapi "github.com/pl3lee/chipin/api/internal/api/telemetry"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	mcpserver "github.com/pl3lee/chipin/api/internal/mcp"
@@ -72,6 +73,7 @@ type Dependencies struct {
 func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	healthapi.RegisterRoutes(api)
 	serverapi.RegisterRoutes(api, cfg, deps.AppleSignIn)
+	telemetryapi.RegisterRoutes(api, cfg, deps.AuthService, deps.Analytics)
 	authapi.RegisterRoutesWithConfig(api, cfg, deps.AppleSignIn, deps.AuthService, deps.ReviewSignInService, deps.SignInMethodService)
 	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService)
 	oauthapi.RegisterRoutes(api, deps.AuthService, deps.OAuthService)

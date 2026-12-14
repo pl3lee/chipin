@@ -1,3 +1,5 @@
+import { localDateISO } from "@chipin/core/date"
+
 const pad = (value: number) => String(value).padStart(2, "0")
 
 const DATE_LOCALE = "en-US"
@@ -194,10 +196,4 @@ export const formatTime = (value: string): string => {
   return localTimeFormatter().format(date)
 }
 
-export const dayKey = (value: string): string => {
-  const date = toDate(value)
-  if (!date) {
-    return value
-  }
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
+export const dayKey = (value: string): string => localDateISO(value) ?? value

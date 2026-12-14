@@ -7,6 +7,12 @@ describe("errorMessage", () => {
     expect(errorMessage(new Error("offline"))).toBe("offline")
   })
 
+  it("words a failed fetch instead of showing its raw message", () => {
+    expect(errorMessage(new TypeError("Failed to fetch"))).toBe(
+      "Can't reach your server. Check that it is running."
+    )
+  })
+
   it("uses a custom fallback when there is no message to read", () => {
     expect(errorMessage(undefined, "Could not join this group.")).toBe(
       "Could not join this group."

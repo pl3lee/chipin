@@ -168,7 +168,6 @@ export function ExpenseList({
     return (
       <EmptyState
         action={filteredEmptyAction}
-        description="Try another search or clear the filters."
         icon={SearchX}
         title="No matching expenses"
       />

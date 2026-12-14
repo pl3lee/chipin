@@ -11,7 +11,7 @@ import (
 const (
 	defaultLimit = 50
 	maxLimit     = 100
-	maxReadIDs   = 200
+	MaxReadIDs   = 200
 )
 
 type ActivityServiceImpl struct {
@@ -36,10 +36,11 @@ func (s *ActivityServiceImpl) List(ctx context.Context, input ListInput) (ListOu
 	}
 
 	page, err := s.activityRepository.ListFeed(ctx, domainactivity.FeedQuery{
-		UserID:  input.UserID,
-		GroupID: input.GroupID,
-		Limit:   limit,
-		Cursor:  input.Cursor,
+		UserID:     input.UserID,
+		GroupID:    input.GroupID,
+		FromOthers: input.FromOthers,
+		Limit:      limit,
+		Cursor:     input.Cursor,
 	})
 	if err != nil {
 		return ListOutput{}, fmt.Errorf("list activity: %w", err)
@@ -60,8 +61,8 @@ func (s *ActivityServiceImpl) UnreadCount(ctx context.Context, input UnreadCount
 // MarkRead marks the named activities read, or every unread activity when the
 // list is empty.
 func (s *ActivityServiceImpl) MarkRead(ctx context.Context, input MarkReadInput) error {
-	if len(input.ActivityIDs) > maxReadIDs {
-		return fmt.Errorf("%w: at most %d activities at a time", domainactivity.ErrTooManyReadActivity, maxReadIDs)
+	if len(input.ActivityIDs) > MaxReadIDs {
+		return fmt.Errorf("%w: at most %d activities at a time", domainactivity.ErrTooManyReadActivity, MaxReadIDs)
 	}
 
 	if err := s.activityRepository.MarkRead(ctx, input.UserID, input.ActivityIDs, s.now()); err != nil {

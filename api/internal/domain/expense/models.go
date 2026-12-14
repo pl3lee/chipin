@@ -196,33 +196,73 @@ func (e Expense) Deleted() bool {
 	return !e.DeletedAt.IsZero()
 }
 
-// InvolvedPersonIDs returns every person who paid, owes, or is assigned an item,
-// sorted by id so activities and friendships get a deterministic order.
-func (e Expense) InvolvedPersonIDs() []uuid.UUID {
+// InvolvedPeople returns every person who paid, owes, or is assigned an item,
+// deduplicated and sorted by id so activities and friendships get a deterministic order.
+func (e Expense) InvolvedPeople() []domainuser.User {
 	seen := make(map[uuid.UUID]struct{}, len(e.Payers)+len(e.Shares))
-	ids := make([]uuid.UUID, 0, len(e.Payers)+len(e.Shares))
-	add := func(id uuid.UUID) {
-		if id == uuid.Nil {
+	people := make([]domainuser.User, 0, len(e.Payers)+len(e.Shares))
+	add := func(person domainuser.User) {
+		if person.ID == uuid.Nil {
 			return
 		}
-		if _, ok := seen[id]; ok {
+		if _, ok := seen[person.ID]; ok {
 			return
 		}
-		seen[id] = struct{}{}
-		ids = append(ids, id)
+		seen[person.ID] = struct{}{}
+		people = append(people, person)
 	}
 	for _, payer := range e.Payers {
-		add(payer.Person.ID)
+		add(payer.Person)
 	}
 	for _, share := range e.Shares {
-		add(share.Person.ID)
+		add(share.Person)
 	}
 	for _, item := range e.Items {
 		for _, person := range item.People {
-			add(person.ID)
+			add(person)
 		}
 	}
-	sortUUIDs(ids)
+	slices.SortFunc(people, func(a, b domainuser.User) int {
+		return strings.Compare(a.ID.String(), b.ID.String())
+	})
+
+	return people
+}
+
+// FirstNonMember returns the first of people who is not in members.
+func FirstNonMember(members []uuid.UUID, people []domainuser.User) (domainuser.User, bool) {
+	for _, person := range people {
+		if !slices.Contains(members, person.ID) {
+			return person, true
+		}
+	}
+
+	return domainuser.User{}, false
+}
+
+// DepartedPerson returns an involved person who deleted their account, or,
+// for a group expense, the first involved person who is not a current member.
+func (e Expense) DepartedPerson(members []uuid.UUID) (domainuser.User, bool) {
+	people := e.InvolvedPeople()
+	for _, person := range people {
+		if person.IsDeleted() {
+			return person, true
+		}
+	}
+	if e.GroupID != uuid.Nil {
+		return FirstNonMember(members, people)
+	}
+
+	return domainuser.User{}, false
+}
+
+// InvolvedPersonIDs returns the ids of InvolvedPeople, in the same order.
+func (e Expense) InvolvedPersonIDs() []uuid.UUID {
+	people := e.InvolvedPeople()
+	ids := make([]uuid.UUID, 0, len(people))
+	for _, person := range people {
+		ids = append(ids, person.ID)
+	}
 
 	return ids
 }
@@ -687,10 +727,4 @@ func sameItem(a Item, b Item) bool {
 	}
 
 	return len(left) == 0
-}
-
-func sortUUIDs(ids []uuid.UUID) {
-	slices.SortFunc(ids, func(a, b uuid.UUID) int {
-		return strings.Compare(a.String(), b.String())
-	})
 }

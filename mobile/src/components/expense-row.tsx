@@ -1,3 +1,4 @@
+import { expenseEffect } from "@chipin/core/expense-effect"
 import type { Expense } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useRouter } from "expo-router"
@@ -12,7 +13,7 @@ import { AppText, type TextVariant } from "@/components/text"
 import { approximateMoneyLabel, expenseConvertedAmount } from "@/lib/conversion"
 import { formatShortDate } from "@/lib/date"
 import { claimPillLabel } from "@/lib/expense-detail"
-import { expenseEffect } from "@/lib/expense-effect"
+import { useExpenseHighlight } from "@/lib/use-expense-highlight"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -31,14 +32,12 @@ const amountIn = (
   amountMinor: number,
   currency: string,
   tone: MoneyTone,
-  variant: TextVariant,
-  deleted: boolean
+  variant: TextVariant
 ): ReactNode => (
   <Money
     amountMinor={amountMinor}
     currency={currency}
-    style={deleted ? { textDecorationLine: "line-through" } : undefined}
-    tone={deleted ? "muted" : tone}
+    tone={tone}
     variant={variant}
   />
 )
@@ -50,15 +49,12 @@ const payerLine = (
   variant: TextVariant
 ): ReactNode => {
   const payers = expense.payers ?? []
-  const deleted = expense.deleted_at !== null
   const myPaid = payers
     .filter((payer) => payer.person.id === meId)
     .reduce((sum, payer) => sum + payer.paid_minor, 0)
 
   if (myPaid > 0) {
-    return (
-      <>You paid {amountIn(myPaid, expense.currency, tone, variant, deleted)}</>
-    )
+    return <>You paid {amountIn(myPaid, expense.currency, tone, variant)}</>
   }
 
   if (payers.length === 0) {
@@ -71,7 +67,7 @@ const payerLine = (
   return (
     <>
       {names} paid{" "}
-      {amountIn(expense.total_minor, expense.currency, tone, variant, deleted)}
+      {amountIn(expense.total_minor, expense.currency, tone, variant)}
     </>
   )
 }
@@ -84,13 +80,7 @@ const paymentLine = (
 ): ReactNode => {
   const sender = expense.payers?.[0]?.person
   const receiver = expense.shares?.[0]?.person
-  const amount = amountIn(
-    expense.total_minor,
-    expense.currency,
-    tone,
-    variant,
-    expense.deleted_at !== null
-  )
+  const amount = amountIn(expense.total_minor, expense.currency, tone, variant)
 
   if (sender?.id === meId && receiver) {
     return (
@@ -126,6 +116,9 @@ export function ExpenseRow({
   meId: string
   showGroup?: boolean
 }) {
+  const highlight = useExpenseHighlight()
+  const highlightKind =
+    highlight?.expenseId === expense.id ? highlight.kind : null
   const router = useRouter()
   const { colors } = useTheme()
   const deleted = expense.deleted_at !== null
@@ -139,11 +132,11 @@ export function ExpenseRow({
       ? paymentLine(expense, meId, "ink", "heading")
       : expense.description.trim() || "Expense"
   const payer = ledger ? null : payerLine(expense, meId, "muted", "caption")
-  const claimPill =
-    ledger || deleted
-      ? null
-      : (claimPillLabel(expense) ??
-        (expense.needs_item_claim_confirmation ? "Confirm items" : null))
+  const claimPill = ledger
+    ? null
+    : (claimPillLabel(expense) ??
+      (expense.needs_item_claim_confirmation ? "Confirm items" : null))
+  const statusPill = deleted ? "In the bin" : claimPill
   const group = showGroup && expense.group_name !== "" ? expense.group_name : ""
   const icon = conversion ? "conversion" : ledger ? "payment" : expense.category
   const open = () => {
@@ -162,7 +155,20 @@ export function ExpenseRow({
       }
       accessibilityRole="button"
       onPress={open}
-      style={({ pressed }) => ({ ...ROW_FRAME, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({
+        ...ROW_FRAME,
+        opacity: pressed ? 0.6 : 1,
+        ...(highlightKind !== null
+          ? {
+              backgroundColor: colors.accentSoft,
+              borderColor: colors.accent,
+              borderRadius: radii.control,
+              borderWidth: 1,
+              marginHorizontal: -8,
+              paddingHorizontal: 8,
+            }
+          : null),
+      })}
       testID="expense-row"
     >
       <CategoryIcon category={icon} size={ICON_SIZE} />
@@ -177,12 +183,32 @@ export function ExpenseRow({
         >
           <AppText
             numberOfLines={2}
-            style={{ flexShrink: 1 }}
+            style={{
+              flexShrink: 1,
+              ...(deleted ? { textDecorationLine: "line-through" } : {}),
+              ...(deleted ? { color: colors.muted } : {}),
+            }}
+            tone={deleted ? "muted" : "ink"}
             variant="heading"
           >
             {title}
           </AppText>
-          {claimPill || deleted ? (
+          {highlightKind === "new" ? (
+            <View
+              style={{
+                backgroundColor: colors.accent,
+                borderRadius: radii.pill,
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+              }}
+              testID="new-pill"
+            >
+              <AppText tone="inverse" variant="caption">
+                New
+              </AppText>
+            </View>
+          ) : null}
+          {statusPill ? (
             <View
               style={{
                 backgroundColor: deleted ? colors.cardAlt : colors.accentSoft,
@@ -190,10 +216,10 @@ export function ExpenseRow({
                 paddingHorizontal: 8,
                 paddingVertical: 2,
               }}
-              testID={deleted ? undefined : "claim-pill"}
+              testID={deleted ? "deleted-expense-pill" : "claim-pill"}
             >
               <AppText tone={deleted ? "muted" : "accent"} variant="caption">
-                {deleted ? "In the bin" : claimPill}
+                {statusPill}
               </AppText>
             </View>
           ) : null}
@@ -239,7 +265,7 @@ export function ExpenseRow({
                 {effect.label}
               </AppText>
               <Money
-                amountMinor={Math.abs(expense.my_effect_minor)}
+                amountMinor={effect.amountMinor}
                 currency={expense.currency}
                 tone={effect.tone}
               />

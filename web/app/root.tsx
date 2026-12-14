@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ThemeProvider } from "next-themes"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import {
   isRouteErrorResponse,
   Links,
@@ -16,10 +16,11 @@ import { AnalyticsBoot } from "./components/analytics"
 import { Toaster } from "./components/ui/sonner"
 import { TooltipProvider } from "./components/ui/tooltip"
 import { readServerInfo } from "./lib/server-info.server"
+import { handleClientError } from "./lib/telemetry-relay"
 import "./app.css"
 
 export const loader = async () => ({
-  analytics: (await readServerInfo()).analytics,
+  telemetry: (await readServerInfo()).telemetry,
 })
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -72,17 +73,22 @@ function AppProviders({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
-  const { analytics } = useLoaderData<typeof loader>()
+  const { telemetry } = useLoaderData<typeof loader>()
 
   return (
     <AppProviders>
-      <AnalyticsBoot analytics={analytics} />
+      <AnalyticsBoot telemetry={telemetry} />
       <Outlet />
     </AppProviders>
   )
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  useEffect(() => {
+    if (!isRouteErrorResponse(error) || error.status >= 500) {
+      handleClientError(error)
+    }
+  }, [error])
   let message = "Oops!"
   let details = "An unexpected error occurred."
   let stack: string | undefined

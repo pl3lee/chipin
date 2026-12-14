@@ -17,7 +17,7 @@ test.describe("expense rate hint", () => {
     await dialog.getByLabel("Currency", { exact: true }).selectOption("CAD")
 
     const hint = dialog.getByRole("button", {
-      name: "Use €32.00 at today's rate",
+      name: "Use €32.00 in EUR",
     })
     await expect(hint).toBeVisible()
 

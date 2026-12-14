@@ -11,6 +11,7 @@ export const BUTTON_HEIGHT = 48
 export type ButtonVariant = "ghost" | "primary" | "secondary" | "destructive"
 
 export function Button({
+  accessibilityHint,
   accessibilityLabel,
   disabled = false,
   label,
@@ -19,6 +20,7 @@ export function Button({
   style,
   variant = "primary",
 }: {
+  accessibilityHint?: string
   accessibilityLabel?: string
   disabled?: boolean
   label: string
@@ -50,6 +52,7 @@ export function Button({
   // in, so a long label shortens with an ellipsis instead.
   return (
     <Pressable
+      accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive }}

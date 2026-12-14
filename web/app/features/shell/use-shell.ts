@@ -1,3 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query"
+
+import { unreadCountQueryFn } from "~/features/activity/activity-reads"
 import {
   useGetV1ActivityUnreadCount,
   useGetV1Groups,
@@ -21,8 +24,10 @@ export const useShellData = (
       initialDataUpdatedAt: snapshot.fetchedAt,
     },
   })
+  const queryClient = useQueryClient()
   const unreadQuery = useGetV1ActivityUnreadCount({
     query: {
+      queryFn: unreadCountQueryFn(queryClient),
       initialData: {
         data: { count: snapshot.unreadCount ?? 0 },
         headers: new Headers(),

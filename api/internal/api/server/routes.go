@@ -25,7 +25,7 @@ const (
 	authProviderReview = "review"
 )
 
-const cacheControl = "public, max-age=300"
+const cacheControl = "no-store"
 
 type ServerInfoBody struct {
 	Service       string                `json:"service"`
@@ -33,6 +33,7 @@ type ServerInfoBody struct {
 	SignupMode    domainuser.SignupMode `json:"signup_mode" enum:"open,invited"`
 	AuthProviders []string              `json:"auth_providers"`
 	Analytics     *AnalyticsBody        `json:"analytics"`
+	Telemetry     TelemetryBody         `json:"telemetry"`
 }
 
 // AnalyticsBody is where a client sends product analytics and error reports for
@@ -43,6 +44,22 @@ type ServerInfoBody struct {
 type AnalyticsBody struct {
 	PostHogToken string `json:"posthog_token"`
 	PostHogHost  string `json:"posthog_host"`
+}
+
+// TelemetryBody is the server's resolved telemetry settings, safe to announce:
+// the provider and its gates, a sampling rate, and the public PostHog
+// destination only when a PostHog gate or replay needs it. It carries no
+// collector address, header or private key.
+type TelemetryBody struct {
+	Provider     string  `json:"provider"`
+	Events       bool    `json:"events"`
+	Errors       bool    `json:"errors"`
+	Logs         bool    `json:"logs"`
+	ReplayRate   float64 `json:"replay_rate"`
+	Environment  string  `json:"environment"`
+	Release      string  `json:"release"`
+	PostHogToken string  `json:"posthog_token"`
+	PostHogHost  string  `json:"posthog_host"`
 }
 
 type ServerInfoOutput struct {
@@ -71,6 +88,11 @@ func RegisterRoutes(api huma.API, cfg config.Config, appleSignIn AppleSignIn) {
 			"signup_mode":    string(domainuser.SignupModeOpen),
 			"auth_providers": []string{authProviderGoogle},
 			"analytics":      nil,
+			"telemetry": map[string]any{
+				"provider": "off", "events": false, "errors": false, "logs": false,
+				"replay_rate": 0, "environment": "local", "release": "unknown",
+				"posthog_token": "", "posthog_host": "",
+			},
 		},
 	}))
 }
@@ -83,24 +105,58 @@ func (h Handler) info(context.Context, *struct{}) (*ServerInfoOutput, error) {
 		SignupMode:    h.config.SignupMode.Resolved(),
 		AuthProviders: AuthProviders(h.config, h.appleSignIn),
 		Analytics:     Analytics(h.config),
+		Telemetry:     Telemetry(h.config),
 	}
 
 	return out, nil
 }
 
-// Analytics is where a client sends analytics for this server, or nil when the
-// server has it off. The project token is the one switch: every client asks this
-// server before it starts PostHog, so a self-hosted server that never set one
-// sends nothing anywhere.
+// Analytics is the legacy PostHog destination, announced only when both
+// events and errors use PostHog. Updated clients read Telemetry instead.
 func Analytics(cfg config.Config) *AnalyticsBody {
-	if !cfg.AnalyticsConfigured() {
+	if cfg.TelemetryProvider != "posthog" || !cfg.TelemetryEvents || !cfg.TelemetryErrors {
+		return nil
+	}
+	token, host := postHogDestination(cfg)
+	if token == "" {
 		return nil
 	}
 
 	return &AnalyticsBody{
-		PostHogToken: strings.TrimSpace(cfg.PostHogProjectToken),
-		PostHogHost:  strings.TrimRight(strings.TrimSpace(cfg.PostHogHost), "/"),
+		PostHogToken: token,
+		PostHogHost:  host,
 	}
+}
+
+// Telemetry is the resolved telemetry posture for this server. Every field is
+// always present; the public PostHog destination is empty unless the PostHog
+// provider has a gate or replay that needs it.
+func Telemetry(cfg config.Config) TelemetryBody {
+	body := TelemetryBody{
+		Provider:    cfg.TelemetryProvider,
+		Events:      cfg.TelemetryEvents,
+		Errors:      cfg.TelemetryErrors,
+		Logs:        cfg.TelemetryLogs,
+		Environment: cfg.TelemetryEnvironment,
+		Release:     cfg.TelemetryRelease,
+	}
+	if cfg.TelemetryProvider == "posthog" {
+		body.ReplayRate = cfg.TelemetryReplayRate
+		if cfg.TelemetryEvents || cfg.TelemetryErrors || cfg.TelemetryReplayRate > 0 {
+			body.PostHogToken, body.PostHogHost = postHogDestination(cfg)
+		}
+	}
+
+	return body
+}
+
+func postHogDestination(cfg config.Config) (string, string) {
+	token := strings.TrimSpace(cfg.PostHogProjectToken)
+	host := strings.TrimRight(strings.TrimSpace(cfg.PostHogHost), "/")
+	if token == "" || config.IsPersonalPostHogKey(token) || !config.ValidPostHogHost(host) {
+		return "", ""
+	}
+	return token, host
 }
 
 // AuthProviders is the sign-in methods this server offers, in the order a client

@@ -1,8 +1,9 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
+import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
 import { outstandingBalances } from "@chipin/core/friend"
 import { UserPlus, UsersRound } from "lucide-react"
 import { useState } from "react"
-import { Link } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { BalanceLabel } from "~/components/balance-label"
 import { EmptyState } from "~/components/empty-state"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -17,6 +18,10 @@ export function FriendsPage() {
   const friendsQuery = useGetV1Friends()
   const balancesQuery = useGetV1Balances()
   const [addFriendOpen, setAddFriendOpen] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const friendFormRequested = addFriendRequested(
+    searchParams.get(ADD_FRIEND_PARAM)
+  )
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const balances = successData(balancesQuery.data?.data)?.friends ?? []
   const balancesByPerson = new Map(
@@ -112,7 +117,17 @@ export function FriendsPage() {
         </ul>
       )}
 
-      <AddFriendDialog onOpenChange={setAddFriendOpen} open={addFriendOpen} />
+      <AddFriendDialog
+        onOpenChange={(open) => {
+          setAddFriendOpen(open)
+          if (!open && friendFormRequested) {
+            const next = new URLSearchParams(searchParams)
+            next.delete(ADD_FRIEND_PARAM)
+            setSearchParams(next, { preventScrollReset: true, replace: true })
+          }
+        }}
+        open={addFriendOpen || friendFormRequested}
+      />
     </div>
   )
 }

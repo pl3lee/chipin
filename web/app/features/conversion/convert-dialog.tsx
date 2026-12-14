@@ -1,11 +1,19 @@
+import {
+  type ConversionLegScope,
+  conversionActivityLine,
+  conversionHeading,
+  conversionPreviewNote,
+  conversionRateLine,
+  conversionToastMessage,
+  visibleConversionLegs,
+} from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
-import { displayName } from "@chipin/core/person"
-import { useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Loader2 } from "lucide-react"
+import { isRetryableError } from "@chipin/core/errors"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
+import { Info, Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
+import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
-import { Money } from "~/components/money"
-import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -20,6 +28,7 @@ import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   deleteV1ConversionsByConversionId,
+  getGetV1ConversionsPreviewQueryKey,
   useGetV1ConversionsPreview,
   usePostV1Conversions,
 } from "~/generated/api/client"
@@ -28,10 +37,10 @@ import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 
 import {
   type ConversionScope,
-  conversionRatesSentence,
   conversionScopeParams,
   conversionScopeTitle,
 } from "./conversion"
+import { ConversionLegCard } from "./conversion-leg-card"
 
 export type ConvertDialogProps = {
   defaultCurrency: string
@@ -43,6 +52,14 @@ export type ConvertDialogProps = {
 
 type Step = "currency" | "preview"
 
+const forgetConsumedPreview = (
+  queryClient: QueryClient,
+  previewPrefix: string
+) => {
+  queryClient.removeQueries({ queryKey: [previewPrefix] })
+  void queryClient.invalidateQueries()
+}
+
 export function ConvertDialog({
   defaultCurrency,
   meId,
@@ -51,10 +68,14 @@ export function ConvertDialog({
   scope,
 }: ConvertDialogProps) {
   const queryClient = useQueryClient()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [step, setStep] = useState<Step>("currency")
   const [target, setTarget] = useState(defaultCurrency)
   const [error, setError] = useState<string | null>(null)
-  const convert = usePostV1Conversions()
+  const convert = usePostV1Conversions({
+    mutation: { networkMode: "always" },
+  })
 
   useEffect(() => {
     if (open) {
@@ -66,10 +87,26 @@ export function ConvertDialog({
 
   const preview = useGetV1ConversionsPreview(
     conversionScopeParams(scope, target),
-    { query: { enabled: open && step === "preview", retry: false } }
+    {
+      query: {
+        enabled: open && step === "preview",
+        networkMode: "always",
+        retry: false,
+      },
+    }
   )
   const previewBody = successData(preview.data?.data)
   const previewError = preview.isError ? errorMessage(preview.error) : null
+  const legScope: ConversionLegScope =
+    "personId" in scope
+      ? { friendName: scope.name, kind: "direct" }
+      : { kind: "group" }
+  const rateLines = previewBody
+    ? (previewBody.rates ?? []).flatMap((rate) => {
+        const line = conversionRateLine(rate, target)
+        return line ? [line] : []
+      })
+    : []
 
   const confirm = async () => {
     setError(null)
@@ -83,17 +120,24 @@ export function ConvertDialog({
       })
       const created = successData(response.data)
       onClose()
-      await queryClient.invalidateQueries()
+      const previewPrefix = getGetV1ConversionsPreviewQueryKey(
+        conversionScopeParams(scope, target)
+      )[0]
+      forgetConsumedPreview(queryClient, previewPrefix)
       if (!created) {
         return
       }
 
-      toast.success(`Balances converted to ${created.currency}.`, {
+      toast.success(conversionToastMessage(created.currency), {
         action: {
           label: "Undo",
           onClick: () => {
             void undo(created.id)
           },
+        },
+        cancel: {
+          label: "View",
+          onClick: () => view(created.id),
         },
       })
     } catch (caught) {
@@ -101,13 +145,22 @@ export function ConvertDialog({
     }
   }
 
+  const view = (conversionId: string) => {
+    const params = new URLSearchParams(location.search)
+    params.delete("expense")
+    params.set("conversion", conversionId)
+    navigate(`${location.pathname}?${params.toString()}`, {
+      preventScrollReset: true,
+    })
+  }
+
   const undo = async (conversionId: string) => {
     try {
       await deleteV1ConversionsByConversionId(conversionId)
-      await queryClient.invalidateQueries()
+      void queryClient.invalidateQueries()
       toast.success("Conversion undone.")
     } catch (caught) {
-      toast.error(errorMessage(caught))
+      toast.error(`Could not undo the conversion. ${errorMessage(caught)}`)
     }
   }
 
@@ -118,7 +171,7 @@ export function ConvertDialog({
         onKeyDown={stopHotkeyPropagation}
       >
         <DialogHeader className="shrink-0 border-border border-b px-5 py-4">
-          <DialogTitle>{conversionScopeTitle(scope)}</DialogTitle>
+          <DialogTitle>{conversionScopeTitle(target)}</DialogTitle>
           <DialogDescription className="truncate">
             {scope.name}
           </DialogDescription>
@@ -143,56 +196,49 @@ export function ConvertDialog({
               <Skeleton className="h-12 w-full rounded-md" />
             </div>
           ) : previewError ? (
-            <p className="text-destructive text-sm" role="alert">
-              {previewError}
-            </p>
+            <div className="space-y-3">
+              <p className="text-destructive text-sm" role="alert">
+                {previewError}
+              </p>
+              {isRetryableError(preview.error) ? (
+                <Button
+                  onClick={() => void preview.refetch()}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              ) : null}
+            </div>
           ) : previewBody ? (
             <>
-              <ul className="divide-y divide-border/70">
-                {(previewBody.legs ?? []).map((leg) => (
-                  <li
-                    className="flex items-center gap-3 py-2.5"
-                    key={leg.person.id}
-                  >
-                    <PersonAvatar
-                      id={leg.person.id}
-                      isPlaceholder={leg.person.is_placeholder}
-                      name={leg.person.name}
-                      size="sm"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-sm">
-                        {displayName(leg.person, meId)}
-                      </span>
-                      <span className="block truncate text-xs">
-                        {(leg.from ?? []).map((amount, index) => (
-                          <span key={amount.currency}>
-                            {index > 0 ? (
-                              <span className="text-muted-foreground">
-                                {" · "}
-                              </span>
-                            ) : null}
-                            <Money
-                              amountMinor={amount.amount_minor}
-                              currency={amount.currency}
-                              tone="muted"
-                            />
-                          </span>
-                        ))}
-                      </span>
-                    </span>
-                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-                    <Money
-                      amountMinor={leg.to.amount_minor}
-                      className="shrink-0 font-medium text-sm"
-                      currency={leg.to.currency}
-                    />
-                  </li>
-                ))}
-              </ul>
-              <p className="text-muted-foreground text-xs">
-                {conversionRatesSentence(target, previewBody.rates_date)}
+              <p className="font-medium text-base">
+                {conversionHeading(legScope, target)}
               </p>
+              <div className="flex items-start gap-2 rounded-md border border-accent-foreground/30 bg-accent px-3 py-2 text-accent-foreground text-sm">
+                <Info className="mt-0.5 size-4 shrink-0" />
+                <span>{conversionPreviewNote}</span>
+              </div>
+              <div className="space-y-3">
+                {visibleConversionLegs(
+                  previewBody.legs ?? [],
+                  meId,
+                  legScope
+                ).map((leg) => (
+                  <ConversionLegCard
+                    key={leg.person.id}
+                    leg={leg}
+                    meId={meId}
+                    scope={legScope}
+                  />
+                ))}
+              </div>
+              {rateLines.map((line) => (
+                <p className="font-mono text-xs" key={line}>
+                  {line}
+                </p>
+              ))}
             </>
           ) : null}
 
@@ -203,48 +249,57 @@ export function ConvertDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="shrink-0 flex-row justify-end border-border border-t px-5 py-3">
-          {step === "currency" ? (
-            <>
-              <Button onClick={onClose} type="button" variant="outline">
-                Cancel
-              </Button>
-              <Button
-                onClick={() => setStep("preview")}
-                type="button"
-                variant="default"
-              >
-                Preview
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                onClick={() => {
-                  setStep("currency")
-                  setError(null)
-                }}
-                type="button"
-                variant="outline"
-              >
-                Change currency
-              </Button>
-              <Button
-                disabled={
-                  convert.isPending ||
-                  preview.isLoading ||
-                  previewError !== null
-                }
-                onClick={() => void confirm()}
-                type="button"
-              >
-                {convert.isPending ? (
-                  <Loader2 className="animate-spin" />
-                ) : null}
-                Convert to {target}
-              </Button>
-            </>
-          )}
+        <DialogFooter className="shrink-0 flex-col border-border border-t px-5 py-3 sm:flex-col">
+          <div className="flex flex-row flex-wrap justify-end gap-2">
+            {step === "currency" ? (
+              <>
+                <Button onClick={onClose} type="button" variant="outline">
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => setStep("preview")}
+                  type="button"
+                  variant="default"
+                >
+                  Preview
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  onClick={() => {
+                    setStep("currency")
+                    setError(null)
+                  }}
+                  type="button"
+                  variant="outline"
+                >
+                  Change currency
+                </Button>
+                <Button
+                  disabled={
+                    convert.isPending ||
+                    preview.isLoading ||
+                    previewError !== null ||
+                    !preview.isSuccess ||
+                    preview.fetchStatus !== "idle"
+                  }
+                  onClick={() => void confirm()}
+                  type="button"
+                >
+                  {convert.isPending ? (
+                    <Loader2 className="animate-spin" />
+                  ) : null}
+                  Convert to {target}
+                </Button>
+              </>
+            )}
+          </div>
+          {step === "preview" && previewBody ? (
+            <p className="text-muted-foreground text-xs">
+              {conversionActivityLine(legScope)}
+            </p>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

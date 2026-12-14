@@ -1,5 +1,5 @@
 appId: app.chipin.mobile
-name: Convert a group's balances, the alert with undo, the conversion row and detail
+name: Convert a group's balances, the toast with undo, the conversion row and detail
 tags: [currency]
 ---
 - runFlow: ../subflows/boot.yaml
@@ -53,36 +53,44 @@ tags: [currency]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Convert balances to one currency"
-- tapOn: "Convert balances to one currency"
+      TARGET: "Convert balances"
+- tapOn: "Convert balances"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
 - assertVisible: "Convert to: USD US Dollar"
-- assertVisible: "Rates of January 15, 2026[.] Balances in other currencies become USD[.]"
-- assertVisible: "becomes"
+- assertVisible: "You owe"
+- assertVisible: "€16[.]00"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "You"
-      VALUE: "-[$]760[.]31"
-- runFlow:
-    file: ../subflows/line.yaml
-    env:
-      ROW: "conversion-leg"
-      NAME: "Alex Chen"
+      NAME: "You owe"
       VALUE: "[$]760[.]31"
+- runFlow:
+    file: ../subflows/line.yaml
+    env:
+      ROW: "conversion-leg"
+      NAME: "Alex Chen is owed"
+      VALUE: "[$]760[.]31"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "1 EUR = .* USD · Jan 15(, [0-9]{4})?"
+- assertVisible: "1 EUR = .* USD · Jan 15(, [0-9]{4})?"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Convert to USD"
 - tapOn: "Convert to USD"
 
 # The confirmation offers an undo, which puts the balances back.
 - extendedWaitUntil:
-    visible: "Balances are in USD"
+    visible: "Balances are in USD[.]"
     timeout: 20000
-- assertVisible: "Every balance in this group now reads in USD[.]"
 - tapOn: "Undo"
 - extendedWaitUntil:
-    visible: "Convert balances to one currency"
+    visible: "Convert balances"
     timeout: 20000
 - runFlow:
     file: ../subflows/line.yaml
@@ -95,16 +103,19 @@ tags: [currency]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Convert balances to one currency"
-- tapOn: "Convert balances to one currency"
+      TARGET: "Convert balances"
+- tapOn: "Convert balances"
 - extendedWaitUntil:
     visible: "After converting"
     timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Convert to USD"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
-    visible: "Balances are in USD"
+    visible: "Balances are in USD[.]"
     timeout: 20000
-- tapOn: "Done"
 - extendedWaitUntil:
     visible: "Each expense creates a debt back to whoever paid it[.]"
     timeout: 20000
@@ -115,7 +126,7 @@ tags: [currency]
       NAME: "You"
       VALUE: "owe [$]760[.]31"
 - assertNotVisible: "are owed €16[.]00"
-- assertNotVisible: "Convert balances to one currency"
+- assertNotVisible: "Convert balances"
 - runFlow: ../subflows/back.yaml
 - runFlow:
     file: ../subflows/top.yaml
@@ -134,17 +145,19 @@ tags: [currency]
 - assertVisible: "Converted to USD"
 - assertVisible: "Maple Street"
 - assertVisible: "Rates of January 15, 2026"
+- assertVisible: "Before"
+- assertVisible: "After"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "You"
-      VALUE: "-[$]760[.]31"
+      NAME: "You owe"
+      VALUE: "[$]760[.]31"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "Alex Chen"
+      NAME: "Alex Chen is owed"
       VALUE: "[$]760[.]31"
 - tapOn: "Undo conversion"
 - tapOn:

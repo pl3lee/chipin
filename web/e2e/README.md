@@ -151,7 +151,7 @@ Every row is a user-facing web flow with the spec and test that covers it.
 
 | Flow | Spec · test |
 | --- | --- |
-| Record a manual payment and move the balance | `payments.spec.ts` · records a manual payment and moves the balance |
+| Record a payment with Other payment and move the balance | `payments.spec.ts` · records a manual payment and moves the balance |
 | Edit and delete a recorded payment | `payments.spec.ts` · edits and deletes a recorded payment |
 
 ### Currency conversion

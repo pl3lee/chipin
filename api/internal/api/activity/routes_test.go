@@ -1,6 +1,7 @@
 package activity_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
@@ -64,8 +66,11 @@ func sampleItem() domainactivity.FeedItem {
 		Payload:       domainactivity.Payload{ExpenseDescription: "Groceries", TotalMinor: &totalMinor, Currency: "USD", ChangedFields: []string{"total_minor"}, SubjectPersonID: &payloadSubjectID},
 		SubjectPerson: &domainuser.User{ID: subjectID, Name: "Grandma"},
 		MyEffectMinor: 4210,
-		CreatedAt:     createdAt,
-		Read:          true,
+		SubjectExpense: &domainactivity.SubjectExpense{
+			Currency: "USD", TotalMinor: 8420, Kind: domainexpense.KindExpense,
+		},
+		CreatedAt: createdAt,
+		Read:      true,
 	}
 }
 
@@ -84,8 +89,11 @@ func sampleActivityBody() activityapi.ActivityBody {
 			SubjectPerson: &persontransport.Person{ID: subjectID.String(), Name: "Grandma", IsPlaceholder: true},
 		},
 		MyEffectMinor: 4210,
-		CreatedAt:     "2026-03-30T10:00:00Z",
-		Read:          true,
+		SubjectExpense: &activityapi.SubjectExpenseBody{
+			Currency: "USD", TotalMinor: 8420, Kind: "expense",
+		},
+		CreatedAt: "2026-03-30T10:00:00Z",
+		Read:      true,
 	}
 }
 
@@ -116,6 +124,26 @@ func TestActivityRoutes_List(t *testing.T) {
 	require.Empty(t, cmp.Diff(activityapi.ListActivitiesResponseBody{
 		Activities: []activityapi.ActivityBody{sampleActivityBody()},
 		NextCursor: &encoded,
+	}, body))
+}
+
+func TestActivityRoutes_ListFromOthers(t *testing.T) {
+	t.Parallel()
+
+	service := activityapi.NewServiceMock(t)
+	service.EXPECT().List(mock.Anything, mock.MatchedBy(func(input activityservice.ListInput) bool {
+		return input.UserID == meID && input.FromOthers
+	})).Return(activityservice.ListOutput{Page: domainactivity.FeedPage{
+		Items: []domainactivity.FeedItem{sampleItem()},
+	}}, nil)
+
+	handler := newHandler(t, service, newAuth(t))
+
+	var body activityapi.ListActivitiesResponseBody
+	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/activity?from_others=true", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Empty(t, cmp.Diff(activityapi.ListActivitiesResponseBody{
+		Activities: []activityapi.ActivityBody{sampleActivityBody()},
 	}, body))
 }
 
@@ -163,6 +191,43 @@ func TestActivityRoutes_ListRejectsBadCursor(t *testing.T) {
 		Detail: "cursor is invalid",
 		Key:    sharedapi.ErrorKeyInvalidRequest,
 	}, body))
+}
+
+func TestActivityRoutes_ListOmitsSubjectExpense(t *testing.T) {
+	t.Parallel()
+
+	item := sampleItem()
+	item.SubjectExpense = nil
+
+	service := activityapi.NewServiceMock(t)
+	service.EXPECT().List(mock.Anything, mock.Anything).Return(activityservice.ListOutput{Page: domainactivity.FeedPage{
+		Items: []domainactivity.FeedItem{item},
+	}}, nil)
+
+	handler := newHandler(t, service, newAuth(t))
+
+	var body map[string]any
+	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/activity", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	rows, ok := body["activities"].([]any)
+	require.True(t, ok)
+	require.Len(t, rows, 1)
+	row, ok := rows[0].(map[string]any)
+	require.True(t, ok)
+	_, present := row["subject_expense"]
+	require.False(t, present)
+
+	expectedBody := sampleActivityBody()
+	expectedBody.SubjectExpense = nil
+	expectedJSON, err := json.Marshal(activityapi.ListActivitiesResponseBody{
+		Activities: []activityapi.ActivityBody{expectedBody},
+	})
+	require.NoError(t, err)
+	var expected map[string]any
+	require.NoError(t, json.Unmarshal(expectedJSON, &expected))
+	expected["$schema"] = "https://example.com/schemas/ListActivitiesResponseBody.json"
+	require.Empty(t, cmp.Diff(expected, body))
 }
 
 func TestActivityRoutes_UnreadCount(t *testing.T) {

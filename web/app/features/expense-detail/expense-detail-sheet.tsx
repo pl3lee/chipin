@@ -1,25 +1,38 @@
 import { describeActivity } from "@chipin/core/activity"
+import { localDateISO } from "@chipin/core/date"
+import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
+import { expenseEffect } from "@chipin/core/expense-effect"
 import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
+import { type PaymentDetails, paymentDetails } from "@chipin/core/payment"
 import { displayName, midSentenceName } from "@chipin/core/person"
-import { useQueryClient } from "@tanstack/react-query"
+import { useIsMutating, useQueryClient } from "@tanstack/react-query"
 import {
+  ArrowRight,
   ChevronDown,
+  Copy,
   FileText,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Repeat,
   RotateCcw,
   Send,
   Trash2,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { CategoryIcon } from "~/components/category-icon"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu"
 import { Input } from "~/components/ui/input"
 import { Separator } from "~/components/ui/separator"
 import {
@@ -61,18 +74,21 @@ import { ClaimLines } from "./claim-lines"
 export function ExpenseDetailSheetHost() {
   const [searchParams, setSearchParams] = useSearchParams()
   const expenseId = searchParams.get("expense")
+  const conversionId = searchParams.get("conversion")
 
   const close = () => {
     const next = new URLSearchParams(searchParams)
     next.delete("expense")
+    next.delete("conversion")
     setSearchParams(next, { preventScrollReset: true, replace: true })
   }
 
   return (
     <ExpenseDetailSheet
+      conversionId={conversionId}
       expenseId={expenseId}
       onClose={close}
-      open={expenseId !== null}
+      open={expenseId !== null || conversionId !== null}
     />
   )
 }
@@ -110,12 +126,14 @@ const repeatLabel: Record<string, string> = {
 }
 
 export type ExpenseDetailSheetProps = {
+  conversionId?: string | null
   expenseId: string | null
   onClose: () => void
   open: boolean
 }
 
 export function ExpenseDetailSheet({
+  conversionId,
   expenseId,
   onClose,
   open,
@@ -126,17 +144,25 @@ export function ExpenseDetailSheet({
   })
   const expense = successData(expenseQuery.data?.data)
   const me = successData(meQuery.data?.data)
+  const openExpenseRef = useRef(expenseId)
+  openExpenseRef.current = expenseId
 
   const isLoading = open && expenseId !== null && expenseQuery.isLoading
 
   return (
     <Sheet onOpenChange={(next) => !next && onClose()} open={open}>
       <SheetContent
-        className="overflow-hidden p-0 data-[side=right]:w-full sm:data-[side=right]:max-w-lg"
+        className="ph-no-capture overflow-hidden p-0 data-[side=right]:w-full sm:data-[side=right]:max-w-lg"
         onKeyDown={stopHotkeyPropagation}
         side="right"
       >
-        {isLoading ? (
+        {conversionId ? (
+          <ConversionDetail
+            conversionId={conversionId}
+            meId={me?.id ?? ""}
+            onClose={onClose}
+          />
+        ) : isLoading ? (
           <div className="space-y-4 p-5">
             <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-10 w-40" />
@@ -161,6 +187,8 @@ export function ExpenseDetailSheet({
           />
         ) : (
           <ExpenseDetail
+            isStillOpen={() => openExpenseRef.current === expense.id}
+            key={expense.id}
             expense={expense}
             meId={me?.id ?? ""}
             onClose={onClose}
@@ -171,12 +199,60 @@ export function ExpenseDetailSheet({
   )
 }
 
+function PaymentParties({
+  meId,
+  payment,
+}: {
+  meId: string
+  payment: PaymentDetails
+}) {
+  const parties = [
+    { label: "From", person: payment.sender },
+    { label: "To", person: payment.receiver },
+  ]
+
+  return (
+    <div className="rounded-md border border-border p-4">
+      <dl className="flex items-center gap-3 text-sm">
+        {parties.map(({ label, person }, index) => (
+          <div className="flex min-w-0 flex-1 items-center gap-3" key={label}>
+            {index > 0 ? (
+              <ArrowRight
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            ) : null}
+            <div className="min-w-0">
+              <dt className="text-muted-foreground text-xs">{label}</dt>
+              <dd className="flex min-w-0 items-center gap-2">
+                {person ? (
+                  <PersonAvatar
+                    id={person.id}
+                    isPlaceholder={person.is_placeholder}
+                    name={person.name}
+                    size="sm"
+                  />
+                ) : null}
+                <span className="truncate">
+                  {displayName(person, meId, "Unknown")}
+                </span>
+              </dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 function ExpenseDetail({
   expense,
+  isStillOpen,
   meId,
   onClose,
 }: {
   expense: Expense
+  isStillOpen: () => boolean
   meId: string
   onClose: () => void
 }) {
@@ -195,7 +271,11 @@ function ExpenseDetail({
   const addComment = usePostV1ExpensesByExpenseIdComments()
   const deleteComment = useDeleteV1ExpensesByExpenseIdCommentsByCommentId()
   const stopRecurring = useDeleteV1RecurringByScheduleId()
-  const deleteExpense = useDeleteV1ExpensesByExpenseId()
+  const deleteExpense = useDeleteV1ExpensesByExpenseId({
+    mutation: { mutationKey: deleteExpenseMutationKey(expense.id) },
+  })
+  const menuLocked =
+    useIsMutating({ mutationKey: deleteExpenseMutationKey(expense.id) }) > 0
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
 
   const comments = useMemo(() => {
@@ -206,15 +286,11 @@ function ExpenseDetail({
   const schedule = (
     successData(recurringQuery.data?.data)?.schedules ?? []
   ).find((candidate) => candidate.id === expense.recurring_schedule_id)
-  const isPayment = expense.kind === "payment"
+  const payment = paymentDetails(expense, meId)
+  const isPayment = payment !== null
   const deleted = expense.deleted_at !== null
 
-  const effect =
-    expense.my_effect_minor > 0
-      ? { label: "You lent", tone: "owed" as const }
-      : expense.my_effect_minor < 0
-        ? { label: "You borrowed", tone: "owe" as const }
-        : null
+  const effect = expenseEffect(expense, meId)
 
   const submitComment = async () => {
     const body = commentDraft.trim()
@@ -262,10 +338,15 @@ function ExpenseDetail({
   }
 
   const deleteExpenseWithUndo = async () => {
+    if (menuLocked) {
+      return
+    }
     const id = expense.id
     try {
       await deleteExpense.mutateAsync({ expenseId: id })
-      onClose()
+      if (isStillOpen()) {
+        onClose()
+      }
       void queryClient.invalidateQueries()
       toast.success("Expense deleted", {
         action: {
@@ -297,22 +378,74 @@ function ExpenseDetail({
           <CategoryIcon category={expense.category} size="md" />
           <div className="min-w-0 flex-1">
             <SheetTitle className="truncate text-xl">
-              {expense.description}
+              {payment ? payment.title : expense.description}
             </SheetTitle>
             <SheetDescription className="truncate">
               {formatDate(expense.date)}
               {expense.group_name ? ` · ${expense.group_name}` : " · Direct"}
             </SheetDescription>
           </div>
+          {!deleted ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    aria-label="More actions"
+                    disabled={menuLocked}
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                  />
+                }
+              >
+                <MoreHorizontal />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  disabled={!editor}
+                  onClick={() => {
+                    if (isPayment) {
+                      settleUp?.open({ payment: expense })
+                    } else {
+                      editor?.open({ expenseId: expense.id })
+                    }
+                    onClose()
+                  }}
+                >
+                  <Pencil />
+                  Edit
+                </DropdownMenuItem>
+                {!isPayment ? (
+                  <DropdownMenuItem
+                    disabled={!editor}
+                    onClick={() => {
+                      // Keeps the source in the URL so browser Back returns to it.
+                      editor?.open({ duplicateOfId: expense.id })
+                    }}
+                  >
+                    <Copy />
+                    Duplicate
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={() => void deleteExpenseWithUndo()}
+                >
+                  <Trash2 />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <Money
             amountMinor={expense.total_minor}
             className="font-heading font-semibold text-3xl tracking-tight"
             currency={expense.currency}
-            tone={deleted ? "muted" : "auto"}
+            tone={deleted ? "muted" : isPayment ? "ink" : "auto"}
           />
-          {effect ? (
+          {effect && effect.tone !== "muted" ? (
             <span
               className={cn(
                 "flex items-baseline gap-1 pb-1 text-sm",
@@ -325,7 +458,7 @@ function ExpenseDetail({
             >
               {effect.label}
               <Money
-                amountMinor={Math.abs(expense.my_effect_minor)}
+                amountMinor={effect.amountMinor}
                 className="font-medium"
                 currency={expense.currency}
                 tone={deleted ? "muted" : effect.tone}
@@ -380,7 +513,7 @@ function ExpenseDetail({
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
         <p className="truncate text-muted-foreground text-xs">
           Added by {midSentenceName(expense.created_by, meId)} on{" "}
-          {formatDate(expense.created_at.slice(0, 10))}
+          {formatDate(localDateISO(expense.created_at) ?? expense.created_at)}
           {deleted
             ? ""
             : expense.updated_by.id !== expense.created_by.id
@@ -390,88 +523,103 @@ function ExpenseDetail({
                 : ""}
         </p>
 
-        <section className="space-y-2">
-          <h3 className="font-medium text-sm">Paid by</h3>
-          <div className="space-y-1.5">
-            {(expense.payers ?? []).map((payer) => (
-              <div
-                className="flex items-center gap-2 text-sm"
-                key={payer.person.id}
-              >
-                <PersonAvatar
-                  id={payer.person.id}
-                  isPlaceholder={payer.person.is_placeholder}
-                  name={payer.person.name}
-                  size="sm"
-                />
-                <span className="flex-1">{personName(payer.person)} paid</span>
-                <Money
-                  amountMinor={payer.paid_minor}
-                  className="text-foreground"
-                  currency={expense.currency}
-                />
+        {payment ? (
+          <PaymentParties meId={meId} payment={payment} />
+        ) : (
+          <>
+            <section className="space-y-2">
+              <h3 className="font-medium text-sm">Paid by</h3>
+              <div className="space-y-1.5">
+                {(expense.payers ?? []).map((payer) => (
+                  <div
+                    className="flex items-center gap-2 text-sm"
+                    key={payer.person.id}
+                  >
+                    <PersonAvatar
+                      id={payer.person.id}
+                      isPlaceholder={payer.person.is_placeholder}
+                      name={payer.person.name}
+                      size="sm"
+                    />
+                    <span className="flex-1">
+                      {personName(payer.person)} paid
+                    </span>
+                    <Money
+                      amountMinor={payer.paid_minor}
+                      className="text-foreground"
+                      currency={expense.currency}
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
+            </section>
 
-        {isClaimChecklist(expense) ? (
-          <ClaimLines expense={expense} meId={meId} readOnly={deleted} />
-        ) : null}
+            {isClaimChecklist(expense) ? (
+              <ClaimLines expense={expense} meId={meId} readOnly={deleted} />
+            ) : null}
 
-        <section className="space-y-2">
-          <h3 className="font-medium text-sm">
-            Split
-            <span className="ml-1.5 font-normal text-muted-foreground">
-              {SPLIT_METHOD_SENTENCE[
-                expense.split_method as keyof typeof SPLIT_METHOD_SENTENCE
-              ] ?? expense.split_method}
-            </span>
-          </h3>
-          <div className="space-y-1.5">
-            {(expense.shares ?? []).map((share) => (
-              <div
-                className="flex items-center gap-2 text-sm"
-                key={share.person.id}
-              >
-                <PersonAvatar
-                  id={share.person.id}
-                  isPlaceholder={share.person.is_placeholder}
-                  name={share.person.name}
-                  size="sm"
-                />
-                <span className="flex-1">{personName(share.person)}</span>
-                {expense.split_method === "percent" && share.value ? (
-                  <span className="font-mono text-muted-foreground text-xs">
-                    {share.value}%
-                  </span>
-                ) : null}
-                {expense.split_method === "shares" && share.value ? (
-                  <span className="text-muted-foreground text-xs">
-                    {pluralize(Number(share.value), "share")}
-                  </span>
-                ) : null}
-                <Money
-                  amountMinor={share.owed_minor}
-                  className="font-medium text-foreground"
-                  currency={expense.currency}
-                />
+            <section className="space-y-2">
+              <h3 className="font-medium text-sm">
+                Split
+                <span className="ml-1.5 font-normal text-muted-foreground">
+                  {SPLIT_METHOD_SENTENCE[
+                    expense.split_method as keyof typeof SPLIT_METHOD_SENTENCE
+                  ] ?? expense.split_method}
+                </span>
+              </h3>
+              <div className="space-y-1.5">
+                {(expense.shares ?? []).map((share) => (
+                  <div
+                    className="flex items-center gap-2 text-sm"
+                    key={share.person.id}
+                  >
+                    <PersonAvatar
+                      id={share.person.id}
+                      isPlaceholder={share.person.is_placeholder}
+                      name={share.person.name}
+                      size="sm"
+                    />
+                    <span className="flex-1">{personName(share.person)}</span>
+                    {expense.split_method === "percent" && share.value ? (
+                      <span className="font-mono text-muted-foreground text-xs">
+                        {share.value}%
+                      </span>
+                    ) : null}
+                    {expense.split_method === "shares" && share.value ? (
+                      <span className="text-muted-foreground text-xs">
+                        {pluralize(Number(share.value), "share")}
+                      </span>
+                    ) : null}
+                    <Money
+                      amountMinor={share.owed_minor}
+                      className="font-medium text-foreground"
+                      currency={expense.currency}
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
+            </section>
 
-        {!isClaimChecklist(expense) &&
-        expense.split_method === "itemized" &&
-        (expense.items ?? []).length > 0 ? (
-          <ItemLines expense={expense} meId={meId} />
-        ) : null}
+            {!isClaimChecklist(expense) &&
+            expense.split_method === "itemized" &&
+            (expense.items ?? []).length > 0 ? (
+              <ItemLines expense={expense} meId={meId} />
+            ) : null}
+          </>
+        )}
 
         {expense.notes ? (
-          <section className="space-y-1">
-            <h3 className="font-medium text-sm">Notes</h3>
-            <p className="whitespace-pre-wrap text-sm">{expense.notes}</p>
-          </section>
+          payment ? (
+            <section className="space-y-1 rounded-md border border-border p-4">
+              <h3 className="text-muted-foreground text-xs">Note</h3>
+              <p className="whitespace-pre-wrap text-sm">{expense.notes}</p>
+            </section>
+          ) : (
+            <section className="space-y-1">
+              <h3 className="font-medium text-sm">Notes</h3>
+              <p className="whitespace-pre-wrap text-sm">{expense.notes}</p>
+            </section>
+          )
         ) : null}
 
         {expense.receipt_url ? (
@@ -656,59 +804,6 @@ function ExpenseDetail({
             ) : null}
           </section>
         ) : null}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2 border-border border-t px-5 py-3">
-        <Button
-          disabled={!editor || deleted}
-          onClick={() => {
-            if (isPayment) {
-              settleUp?.open({ payment: expense })
-            } else {
-              editor?.open({ expenseId: expense.id })
-            }
-            onClose()
-          }}
-          size="sm"
-          variant="outline"
-        >
-          <Pencil />
-          Edit
-        </Button>
-        {!isPayment && !deleted ? (
-          <Button
-            disabled={!editor}
-            onClick={() => {
-              editor?.open({ duplicateOfId: expense.id })
-              onClose()
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Duplicate
-          </Button>
-        ) : null}
-        <span className="ml-auto" />
-        {deleted ? (
-          <Button
-            disabled={restoreExpense.isPending}
-            onClick={() => void restoreWithRefresh()}
-            size="sm"
-          >
-            <RotateCcw />
-            Restore
-          </Button>
-        ) : (
-          <Button
-            disabled={deleteExpense.isPending}
-            onClick={() => void deleteExpenseWithUndo()}
-            size="sm"
-            variant="destructive"
-          >
-            <Trash2 />
-            Delete
-          </Button>
-        )}
       </div>
     </div>
   )

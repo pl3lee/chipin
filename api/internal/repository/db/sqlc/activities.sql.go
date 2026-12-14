@@ -102,3 +102,26 @@ func (q *Queries) CreateActivity(ctx context.Context, arg CreateActivityParams) 
 	)
 	return i, err
 }
+
+const redactCommentActivity = `-- name: RedactCommentActivity :exec
+WITH redacted AS (
+    UPDATE activities
+    SET payload = payload - 'comment_body'
+    WHERE kind = 'comment_added' AND expense_id = $1::uuid AND payload ->> 'comment_id' = $2::text
+    RETURNING id
+)
+UPDATE activity_recipients ar
+SET push_state = 'skipped'
+FROM redacted r
+WHERE ar.activity_id = r.id AND ar.push_state = 'pending'
+`
+
+type RedactCommentActivityParams struct {
+	ExpenseID pgtype.UUID `json:"expense_id"`
+	CommentID string      `json:"comment_id"`
+}
+
+func (q *Queries) RedactCommentActivity(ctx context.Context, arg RedactCommentActivityParams) error {
+	_, err := q.db.Exec(ctx, redactCommentActivity, arg.ExpenseID, arg.CommentID)
+	return err
+}

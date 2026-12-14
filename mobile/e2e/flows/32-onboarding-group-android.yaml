@@ -1,0 +1,63 @@
+appId: app.chipin.mobile
+name: Onboarding - Create a group leaves setup behind
+tags: [onboarding]
+---
+# The setup script reseeded with -needs-onboarding, as in 25-onboarding-android,
+# so the app meets its first run. This flow covers the Create a group exit that
+# 25-onboarding-android no longer takes.
+- launchApp:
+    stopApp: true
+    permissions:
+      notifications: unset
+- extendedWaitUntil:
+    visible: "(Connect to your server|This server signs you in for local development.|Split anything)"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Connect to your server"
+    file: ../subflows/connect.yaml
+- runFlow:
+    when:
+      visible: "This server signs you in for local development."
+    commands:
+      - tapOn: "Continue"
+
+- extendedWaitUntil:
+    visible: "Split anything"
+    timeout: 60000
+- tapOn: "Next"
+- tapOn: "Next"
+- tapOn: "Get started"
+
+# About you: the notification switch is on and the phone was never asked, so
+# Continue may show the system permission dialog; allowing it goes on.
+- extendedWaitUntil:
+    visible: "About you"
+    timeout: 30000
+- assertVisible: "Notify me when someone adds an expense"
+- tapOn: "Continue"
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+
+- extendedWaitUntil:
+    visible: "Start with something"
+    timeout: 30000
+- tapOn: "Create a group(, .*)?"
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 30000
+
+# Cancel closes the editor (Android Back only dismisses its autofocus
+# keyboard); leaving it lands in the app, and Back cannot reopen setup.
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Overall, you owe [$]741[.]86"
+    timeout: 60000
+- assertNotVisible: "Start with something"
+- back
+- assertNotVisible: "Start with something"
+- assertNotVisible: "About you"
+- assertNotVisible: "Split anything"

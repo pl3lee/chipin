@@ -1,18 +1,19 @@
-import { activityTarget } from "@chipin/core/activity"
+import { ACTIVITY_LABELS, activityTarget } from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
 import {
   type InfiniteData,
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { useFocusEffect, useRouter } from "expo-router"
-import { useCallback, useRef } from "react"
-import { Alert, FlatList, Pressable, View } from "react-native"
+import { useNavigation, useRouter } from "expo-router"
+import { useEffect, useRef, useState } from "react"
+import { Alert, AppState, FlatList, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import {
   ActivityRow,
   ActivityRowSkeleton,
 } from "@/components/activity/activity-row"
+import { Chip } from "@/components/chip"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -22,16 +23,22 @@ import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   getGetV1ActivityQueryKey,
-  getV1Activity,
   type getV1ActivityResponse,
   useGetV1ActivityUnreadCount,
   useGetV1Me,
-  usePostV1ActivityRead,
 } from "@/generated/api/client"
-import { groupActivitiesByDay, unreadActivityIds } from "@/lib/activity-feed"
+import {
+  type ActivityDay,
+  groupActivitiesByDay,
+  unreadActivityIds,
+} from "@/lib/activity-feed"
+import {
+  activityFeedQueryFn,
+  activityReadsFor,
+  unreadCountQueryFn,
+} from "@/lib/activity-reads"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
@@ -41,7 +48,6 @@ const SKELETON_DAYS = [
   { id: "yesterday", lines: [0, 1] },
 ] as const
 const DAY_LABEL_WIDTH = 90
-
 function ActivityFeedSkeleton() {
   return (
     <View style={{ gap: 18 }}>
@@ -67,10 +73,20 @@ export default function ActivityScreen() {
   const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const unreadQuery = useGetV1ActivityUnreadCount({ query: { subscribed } })
-  const markRead = usePostV1ActivityRead()
-  const marked = useRef(new Set<string>())
+  const reads = activityReadsFor(queryClient)
+  const unreadQuery = useGetV1ActivityUnreadCount({
+    query: {
+      subscribed,
+      queryFn: unreadCountQueryFn(queryClient),
+    },
+  })
+  const navigation = useNavigation()
+  const [fromOthers, setFromOthers] = useState(false)
+  const [markAllPending, setMarkAllPending] = useState(false)
+  const flushRef = useRef<() => void>(() => undefined)
+  const tabSelectedRef = useRef(false)
 
+  const activityParams = fromOthers ? { from_others: true } : undefined
   const activityQuery = useInfiniteQuery<
     getV1ActivityResponse,
     Error,
@@ -81,9 +97,8 @@ export default function ActivityScreen() {
     getNextPageParam: (lastPage) =>
       successData(lastPage.data)?.next_cursor ?? undefined,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      getV1Activity(pageParam ? { cursor: pageParam } : undefined),
-    queryKey: getGetV1ActivityQueryKey(),
+    queryFn: activityFeedQueryFn(queryClient, activityParams),
+    queryKey: getGetV1ActivityQueryKey(activityParams),
     subscribed,
   })
 
@@ -91,42 +106,71 @@ export default function ActivityScreen() {
     activityQuery.data?.pages.flatMap(
       (page) => successData(page.data)?.activities ?? []
     ) ?? []
-  const days = groupActivitiesByDay(activities, new Date())
+
+  const flushRead = () => {
+    void reads.markShownRead().catch(() => undefined)
+  }
+
+  useEffect(() => {
+    flushRef.current = flushRead
+  })
+
+  useEffect(() => {
+    return () => flushRef.current()
+  }, [])
+
+  useEffect(() => {
+    const checkTab = () => {
+      const state = navigation.getState()
+      if (!state) {
+        return
+      }
+      const selected = state.routes[state.index]?.name === "activity"
+      if (tabSelectedRef.current && !selected) {
+        flushRef.current()
+      }
+      if (!tabSelectedRef.current && selected) {
+        setFromOthers(false)
+        void queryClient.invalidateQueries({
+          queryKey: getGetV1ActivityQueryKey(),
+        })
+      }
+      tabSelectedRef.current = selected
+    }
+    checkTab()
+    return navigation.addListener("state", checkTab)
+  }, [navigation, queryClient])
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "background" && tabSelectedRef.current) {
+        flushRef.current()
+      }
+    })
+    return () => subscription.remove()
+  }, [])
+
+  useEffect(() => {
+    reads.noteShown(activities)
+  }, [activities, reads])
+
+  const fresh = activities.filter((activity) => !activity.read)
+  const rest = activities.filter((activity) => activity.read)
+  const days = groupActivitiesByDay(rest, new Date())
+  const sections: ActivityDay[] = [
+    ...(fresh.length > 0
+      ? [{ activities: fresh, key: "new", kind: "new" as const }]
+      : []),
+    ...days,
+  ]
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
   const defaultCurrency = me?.default_currency ?? "USD"
   const unreadCount =
     successData(unreadQuery.data?.data)?.count ??
     unreadActivityIds(activities).length
+
   const error = activityQuery.error ?? meQuery.error
-  const unreadKey = unreadActivityIds(activities).join(",")
-
-  useFocusEffect(
-    useCallback(() => {
-      const fresh = unreadKey
-        ? unreadKey.split(",").filter((id) => !marked.current.has(id))
-        : []
-      if (fresh.length === 0) {
-        return
-      }
-
-      const timer = setTimeout(() => {
-        for (const id of fresh) {
-          marked.current.add(id)
-        }
-        void markRead
-          .mutateAsync({ data: { activity_ids: fresh } })
-          .then(() => queryClient.invalidateQueries())
-          .catch(() => {
-            for (const id of fresh) {
-              marked.current.delete(id)
-            }
-          })
-      }, 1000)
-
-      return () => clearTimeout(timer)
-    }, [markRead, queryClient, unreadKey])
-  )
 
   const refresh = usePullToRefresh([
     activityQuery.refetch,
@@ -134,27 +178,21 @@ export default function ActivityScreen() {
     unreadQuery.refetch,
   ])
 
-  const markAllRead = async () => {
-    try {
-      await markRead.mutateAsync({ data: {} })
-      await queryClient.invalidateQueries()
-    } catch (caught) {
-      Alert.alert("Could not mark the activity read", describeError(caught))
-    }
+  const markAllRead = () => {
+    setMarkAllPending(true)
+    void reads
+      .markAll()
+      .catch((caught: unknown) =>
+        Alert.alert("Could not mark the activity read", describeError(caught))
+      )
+      .finally(() => setMarkAllPending(false))
   }
 
   const markOneRead = (activity: ActivityBody) => {
-    if (activity.read || marked.current.has(activity.id)) {
+    if (activity.read) {
       return
     }
-
-    marked.current.add(activity.id)
-    void markRead
-      .mutateAsync({ data: { activity_ids: [activity.id] } })
-      .then(() => queryClient.invalidateQueries())
-      .catch(() => {
-        marked.current.delete(activity.id)
-      })
+    void reads.markRead([activity.id]).catch(() => undefined)
   }
 
   const open = (activity: ActivityBody) => {
@@ -194,7 +232,7 @@ export default function ActivityScreen() {
           paddingHorizontal: 20,
           paddingTop: 8,
         }}
-        data={days}
+        data={sections}
         key={refresh.scrollKey}
         keyExtractor={(day) => day.key}
         ListEmptyComponent={
@@ -205,6 +243,10 @@ export default function ActivityScreen() {
               message={describeError(error)}
               onRetry={refresh.retry}
             />
+          ) : fromOthers ? (
+            <AppText tone="muted" variant="small">
+              {ACTIVITY_LABELS.nothingFromOthers}
+            </AppText>
           ) : (
             <EmptyState
               actionLabel="Add an expense"
@@ -239,34 +281,49 @@ export default function ActivityScreen() {
         ListHeaderComponent={
           <View style={{ gap: 10 }}>
             <ScreenHeader title="Activity" />
-            {unreadCount > 0 ? (
-              <View
-                style={{
-                  alignItems: "center",
-                  flexDirection: "row",
-                  gap: 12,
-                  justifyContent: "space-between",
-                }}
-              >
-                <AppText tone="muted" variant="small">
-                  {pluralize(unreadCount, "unread item")}
-                </AppText>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: markRead.isPending }}
-                  disabled={markRead.isPending}
-                  hitSlop={8}
-                  onPress={() => void markAllRead()}
-                  style={({ pressed }) => ({
-                    opacity: pressed || markRead.isPending ? 0.6 : 1,
-                  })}
-                >
-                  <AppText tone="accent" variant="small">
-                    {markRead.isPending ? "Marking read…" : "Mark all read"}
-                  </AppText>
-                </Pressable>
+            <View
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Chip
+                  label={ACTIVITY_LABELS.all}
+                  onPress={() => setFromOthers(false)}
+                  selected={!fromOthers}
+                />
+                <Chip
+                  label={ACTIVITY_LABELS.fromOthers}
+                  onPress={() => setFromOthers(true)}
+                  selected={fromOthers}
+                />
               </View>
-            ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{
+                  disabled: unreadCount === 0 || markAllPending,
+                }}
+                disabled={unreadCount === 0 || markAllPending}
+                hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                onPress={() => void markAllRead()}
+                style={({ pressed }) => ({
+                  justifyContent: "center",
+                  minHeight: 44,
+                  opacity:
+                    pressed || markAllPending || unreadCount === 0 ? 0.6 : 1,
+                  paddingHorizontal: 8,
+                })}
+              >
+                <AppText tone="accent" variant="small">
+                  {markAllPending
+                    ? "Marking read…"
+                    : ACTIVITY_LABELS.markAllRead}
+                </AppText>
+              </Pressable>
+            </View>
           </View>
         }
         onEndReached={() => {
@@ -278,9 +335,31 @@ export default function ActivityScreen() {
         refreshControl={refresh.control}
         renderItem={({ item: day }) => (
           <View style={{ gap: 8 }}>
-            <AppText tone="muted" variant="small">
-              {day.label}
-            </AppText>
+            {day.kind === "new" ? (
+              <View
+                style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+              >
+                <AppText
+                  style={{
+                    color: colors.accent,
+                    fontFamily: "Geist_500Medium",
+                    fontSize: 11,
+                    letterSpacing: 1.2,
+                    textTransform: "uppercase",
+                  }}
+                  variant="caption"
+                >
+                  {ACTIVITY_LABELS.newSinceVisit}
+                </AppText>
+                <View
+                  style={{ backgroundColor: colors.border, flex: 1, height: 1 }}
+                />
+              </View>
+            ) : (
+              <AppText tone="muted" variant="small">
+                {day.label}
+              </AppText>
+            )}
             <ListCard>
               {day.activities.map((activity) => (
                 <ActivityRow

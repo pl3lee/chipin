@@ -34,13 +34,15 @@ func TestActivityServiceListLimits(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		limit     int
-		wantLimit int
+		name       string
+		limit      int
+		fromOthers bool
+		wantLimit  int
 	}{
 		{name: "default", limit: 0, wantLimit: 50},
 		{name: "explicit", limit: 25, wantLimit: 25},
 		{name: "clamped", limit: 500, wantLimit: 100},
+		{name: "from others", fromOthers: true, wantLimit: 50},
 	}
 
 	for _, tt := range tests {
@@ -49,10 +51,10 @@ func TestActivityServiceListLimits(t *testing.T) {
 
 			service, repository := newTestService(t)
 			repository.EXPECT().ListFeed(mock.Anything, domainactivity.FeedQuery{
-				UserID: meID, GroupID: groupID, Limit: tt.wantLimit,
+				UserID: meID, GroupID: groupID, FromOthers: tt.fromOthers, Limit: tt.wantLimit,
 			}).Return(domainactivity.FeedPage{Items: []domainactivity.FeedItem{}}, nil)
 
-			result, err := service.List(ctx, ListInput{UserID: meID, GroupID: groupID, Limit: tt.limit})
+			result, err := service.List(ctx, ListInput{UserID: meID, GroupID: groupID, FromOthers: tt.fromOthers, Limit: tt.limit})
 			require.NoError(t, err)
 			require.Empty(t, result.Page.Items)
 		})
@@ -99,7 +101,7 @@ func TestActivityServiceMarkRead(t *testing.T) {
 		t.Parallel()
 
 		service, _ := newTestService(t)
-		ids := make([]uuid.UUID, maxReadIDs+1)
+		ids := make([]uuid.UUID, MaxReadIDs+1)
 
 		require.ErrorIs(t, service.MarkRead(ctx, MarkReadInput{UserID: meID, ActivityIDs: ids}), domainactivity.ErrTooManyReadActivity)
 	})

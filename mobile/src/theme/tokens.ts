@@ -14,6 +14,8 @@ export type ThemeColors = {
   owedSoft: string
   overlay: string
   page: string
+  warning: string
+  warningSoft: string
 }
 
 export const palettes: { dark: ThemeColors; light: ThemeColors } = {
@@ -33,6 +35,8 @@ export const palettes: { dark: ThemeColors; light: ThemeColors } = {
     owedSoft: "#E5F0E7",
     overlay: "rgba(43, 38, 32, 0.35)",
     page: "#F7F2E8",
+    warning: "#92400E",
+    warningSoft: "#FEF3C7",
   },
   dark: {
     accent: "#8FC7AC",
@@ -50,6 +54,8 @@ export const palettes: { dark: ThemeColors; light: ThemeColors } = {
     owedSoft: "#1E2E25",
     overlay: "rgba(0, 0, 0, 0.45)",
     page: "#171512",
+    warning: "#FCD34D",
+    warningSoft: "#451A03",
   },
 }
 

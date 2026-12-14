@@ -10,6 +10,7 @@ var (
 	ErrClaimConfirmationUnavailable = errors.New("claim confirmation is only available for a group expense with item claiming enabled")
 	ErrExpenseNotFound              = errors.New("expense not found")
 	ErrExpenseDeleted               = errors.New("expense is deleted")
+	ErrExpenseChanged               = errors.New("this expense changed after you saved it")
 	ErrCommentNotFound              = errors.New("comment not found")
 	ErrScheduleNotFound             = errors.New("recurring schedule not found")
 	ErrExpenseForbidden             = errors.New("not allowed to see this expense")
@@ -47,6 +48,7 @@ var (
 	ErrListKind                     = errors.New("kind must be expense, payment or conversion")
 	ErrListDateRange                = errors.New("date_from must be on or before date_to")
 	ErrListCursor                   = errors.New("cursor is invalid")
+	ErrTemplateHasDepartedPerson    = errors.New("recurring template names a person who left the group or deleted their account")
 )
 
 // PersonNotInGroupError names the payer or participant who is not a current

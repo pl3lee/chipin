@@ -34,6 +34,7 @@ export const fallbackCategories: readonly EditorCategory[] = expenseCategories(
 
 export type CategoryPickerProps = {
   categories: readonly EditorCategory[]
+  errorId?: string
   onChange: (categoryId: string | null) => void
   picked: boolean
   value: string
@@ -41,6 +42,7 @@ export type CategoryPickerProps = {
 
 export function CategoryPicker({
   categories,
+  errorId,
   onChange,
   picked,
   value,
@@ -78,10 +80,13 @@ export function CategoryPicker({
       <PopoverTrigger
         render={
           <Button
+            aria-describedby={errorId}
+            aria-invalid={errorId === undefined ? undefined : true}
             aria-label={`Category: ${selected?.label ?? "General"}`}
             className={cn(
               "size-11 shrink-0 rounded-[10px] border-border p-0",
-              !picked && "border-dashed"
+              !picked && "border-dashed",
+              errorId !== undefined && "border-destructive"
             )}
             title={
               picked

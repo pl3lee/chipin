@@ -163,20 +163,17 @@ func (q *Queries) CreateExpenseComment(ctx context.Context, arg CreateExpenseCom
 	return err
 }
 
-const createExpenseFriendship = `-- name: CreateExpenseFriendship :exec
+const createExpenseFriendships = `-- name: CreateExpenseFriendships :exec
 INSERT INTO friendships (user_low_id, user_high_id)
-VALUES (LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid))
+SELECT LEAST(a, b), GREATEST(a, b)
+FROM unnest($1::uuid[]) a
+CROSS JOIN unnest($1::uuid[]) b
+WHERE a < b
 ON CONFLICT DO NOTHING
 `
 
-type CreateExpenseFriendshipParams struct {
-	Column1 pgtype.UUID `json:"column_1"`
-	Column2 pgtype.UUID `json:"column_2"`
-}
-
-// Friendships store the lower uuid first; the pair is unordered.
-func (q *Queries) CreateExpenseFriendship(ctx context.Context, arg CreateExpenseFriendshipParams) error {
-	_, err := q.db.Exec(ctx, createExpenseFriendship, arg.Column1, arg.Column2)
+func (q *Queries) CreateExpenseFriendships(ctx context.Context, personIds []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, createExpenseFriendships, personIds)
 	return err
 }
 
@@ -1474,7 +1471,7 @@ const setExpenseDeleted = `-- name: SetExpenseDeleted :one
 UPDATE expenses
 SET deleted_at = $1,
     updated_by_user_id = $2,
-    updated_at = $3
+    updated_at = GREATEST($3::timestamptz, updated_at + interval '1 microsecond')
 WHERE id = $4
 RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id, let_people_claim_items
 `
@@ -1523,29 +1520,21 @@ func (q *Queries) SetExpenseDeleted(ctx context.Context, arg SetExpenseDeletedPa
 const setExpenseReceipt = `-- name: SetExpenseReceipt :one
 UPDATE expenses
 SET receipt_path = $1,
-    receipt_content_type = $2,
-    updated_by_user_id = $3,
-    updated_at = $4
-WHERE id = $5
+    receipt_content_type = $2
+WHERE id = $3
 RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id, let_people_claim_items
 `
 
 type SetExpenseReceiptParams struct {
-	ReceiptPath        pgtype.Text        `json:"receipt_path"`
-	ReceiptContentType pgtype.Text        `json:"receipt_content_type"`
-	UpdatedByUserID    pgtype.UUID        `json:"updated_by_user_id"`
-	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
-	ID                 pgtype.UUID        `json:"id"`
+	ReceiptPath        pgtype.Text `json:"receipt_path"`
+	ReceiptContentType pgtype.Text `json:"receipt_content_type"`
+	ID                 pgtype.UUID `json:"id"`
 }
 
+// The attachment is not part of the editable ledger state, so a receipt write
+// leaves updated_by_user_id and updated_at, the version Undo compares, alone.
 func (q *Queries) SetExpenseReceipt(ctx context.Context, arg SetExpenseReceiptParams) (Expense, error) {
-	row := q.db.QueryRow(ctx, setExpenseReceipt,
-		arg.ReceiptPath,
-		arg.ReceiptContentType,
-		arg.UpdatedByUserID,
-		arg.UpdatedAt,
-		arg.ID,
-	)
+	row := q.db.QueryRow(ctx, setExpenseReceipt, arg.ReceiptPath, arg.ReceiptContentType, arg.ID)
 	var i Expense
 	err := row.Scan(
 		&i.ID,
@@ -1592,7 +1581,7 @@ func (q *Queries) SetExpenseRecurringSchedule(ctx context.Context, arg SetExpens
 const touchExpense = `-- name: TouchExpense :exec
 UPDATE expenses
 SET updated_by_user_id = $1,
-    updated_at = $2
+    updated_at = GREATEST($2::timestamptz, updated_at + interval '1 microsecond')
 WHERE id = $3
 `
 
@@ -1602,6 +1591,9 @@ type TouchExpenseParams struct {
 	ID              pgtype.UUID        `json:"id"`
 }
 
+// Every ledger write moves updated_at strictly past the value it replaces, so
+// one stored timestamp names one committed state: a write that proposes an
+// earlier or equal time still lands one microsecond later.
 func (q *Queries) TouchExpense(ctx context.Context, arg TouchExpenseParams) error {
 	_, err := q.db.Exec(ctx, touchExpense, arg.UpdatedByUserID, arg.UpdatedAt, arg.ID)
 	return err
@@ -1620,7 +1612,7 @@ SET group_id = $1,
     expense_date = $9,
     notes = $10,
     updated_by_user_id = $11,
-    updated_at = $12
+    updated_at = GREATEST($12::timestamptz, updated_at + interval '1 microsecond')
 WHERE id = $13
 RETURNING id, group_id, kind, description, category, currency, total_minor, split_method, extras_minor, expense_date, notes, receipt_path, receipt_content_type, recurring_schedule_id, created_by_user_id, updated_by_user_id, created_at, updated_at, deleted_at, conversion_id, let_people_claim_items
 `
