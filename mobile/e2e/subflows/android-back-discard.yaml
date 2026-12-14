@@ -21,8 +21,8 @@ appId: app.chipin.mobile
     id: "Amount"
 - inputText: "23"
 - pressKey: Enter
-# A covered footer would swallow the key, so put the keyboard away first.
-- hideKeyboard
+# Enter already puts the keypad away, so the BACK below is the first one the
+# screen sees; a hideKeyboard here would send a second BACK and ask early.
 - extendedWaitUntil:
     visible: "Record [$]23[.]00 payment"
     timeout: 20000
