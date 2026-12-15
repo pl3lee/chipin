@@ -193,7 +193,7 @@ describe("connectForInvite", () => {
     checkServer.mockResolvedValue({ status: "unreachable" })
 
     await expect(
-      session.connectForInvite(targetOrigin, "abc123")
+      session.connectForInvite(targetOrigin, "abc123", null)
     ).rejects.toBeInstanceOf(ServerCheckError)
 
     expect(removePushDevice).not.toHaveBeenCalled()
@@ -210,7 +210,7 @@ describe("connectForInvite", () => {
     const session = await startSession(store)
 
     await expect(
-      session.connectForInvite("http://other.example.com", "abc123")
+      session.connectForInvite("http://other.example.com", "abc123", null)
     ).rejects.toThrow(USE_HTTPS_MESSAGE)
 
     expect(checkServer).not.toHaveBeenCalled()
@@ -223,7 +223,11 @@ describe("connectForInvite", () => {
     const session = await startSession(store)
     checkServer.mockResolvedValue(passingCheck)
 
-    await session.connectForInvite(targetOrigin, "abc123")
+    await session.connectForInvite(
+      targetOrigin,
+      "abc123",
+      "https://other.example.com/join/abc123"
+    )
 
     expect(api.requestLogout).toHaveBeenCalledWith(
       currentOrigin,
@@ -234,7 +238,10 @@ describe("connectForInvite", () => {
     expect(store.getSession().origin).toBe(targetOrigin)
     expect(store.getSession().token).toBeNull()
     expect(store.getSession().phase).toBe("needs-sign-in")
-    expect(store.getSession().pendingInvite).toBe("abc123")
+    expect(store.getSession().pendingInvite).toEqual({
+      pasted: "https://other.example.com/join/abc123",
+      token: "abc123",
+    })
   })
 
   it("changes nothing when the target cannot be discovered", async () => {
@@ -244,7 +251,7 @@ describe("connectForInvite", () => {
     discoverServer.mockRejectedValue(new Error("Network request failed"))
 
     await expect(
-      session.connectForInvite(targetOrigin, "abc123")
+      session.connectForInvite(targetOrigin, "abc123", null)
     ).rejects.toThrow("Network request failed")
 
     expect(removePushDevice).not.toHaveBeenCalled()

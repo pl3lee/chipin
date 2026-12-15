@@ -139,7 +139,7 @@ function RootNavigator() {
             />
             <Stack.Screen
               name="join/[token]"
-              options={{ presentation: "card" }}
+              options={{ gestureEnabled: false, presentation: "card" }}
             />
             <Stack.Screen name="settings/profile" />
             <Stack.Screen name="settings/recurring" />

@@ -71,7 +71,7 @@ tags: [join]
 - extendedWaitUntil:
     visible: "Join Sunday suppers"
     timeout: 90000
-- assertVisible: "5 people"
+- assertVisible: "5 people · .+"
 - assertVisible: "You are already a member of Sunday suppers[.]"
 - tapOn: "Open Sunday suppers"
 - extendedWaitUntil:
@@ -93,15 +93,41 @@ tags: [join]
       TARGET: "Join a group"
 - tapOn: "Join a group"
 - extendedWaitUntil:
-    visible: "Paste the invite link[.]"
+    visible: "Paste the invite link[.] It works whether or not you are signed in[.]"
     timeout: 20000
 - tapOn:
-    id: "Invite link or token"
+    id: "Invite link"
 - runFlow: ../subflows/warm-keyboard.yaml
-- inputText: "${INVITE_TOKEN}"
+- inputText: "https://other.example.com/join/${INVITE_TOKEN}"
+- assertVisible: "Invite on other[.]example[.]com"
+- assertVisible: "This is a different server[.] You will sign in there, and nothing is sent from this one[.]"
 - pressKey: Enter
-- waitForAnimationToEnd
-- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Join a group on other[.]example[.]com[?]"
+    timeout: 20000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Invite on other[.]example[.]com"
+    timeout: 20000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Paste the invite link[.] It works whether or not you are signed in[.]"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Join a group"
+- tapOn: "Join a group"
+- extendedWaitUntil:
+    visible: "Paste the invite link[.] It works whether or not you are signed in[.]"
+    timeout: 20000
+- tapOn:
+    id: "Invite link"
+- inputText: "${INVITE_TOKEN}"
+- extendedWaitUntil:
+    visible: "Invite to Sunday suppers"
+    timeout: 20000
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "You are already a member of Sunday suppers[.]"
     timeout: 20000

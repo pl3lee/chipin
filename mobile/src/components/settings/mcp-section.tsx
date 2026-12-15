@@ -1,14 +1,13 @@
-import { useState } from "react"
-import { Linking, Pressable, Share, View } from "react-native"
-
-import { Divider } from "@/components/divider"
-import { AppText, type TextTone } from "@/components/text"
 import {
   MCP_CLIENTS,
   type McpClientId,
   mcpClient,
   mcpUrl,
-} from "@/lib/settings-mcp"
+} from "@chipin/core/mcp-setup"
+import { useState } from "react"
+import { Linking, Pressable, Share, View } from "react-native"
+import { Divider } from "@/components/divider"
+import { AppText, type TextTone } from "@/components/text"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 

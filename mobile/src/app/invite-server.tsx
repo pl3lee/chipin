@@ -21,7 +21,14 @@ export default function InviteServerScreen() {
   const session = useSession()
   const { connectForInvite } = useSessionActions()
   const router = useRouter()
-  const params = useLocalSearchParams<{ origin?: string; token?: string }>()
+  const params = useLocalSearchParams<{
+    origin?: string
+    pasted?: string | string[]
+    token?: string
+  }>()
+  const pastedParam = Array.isArray(params.pasted)
+    ? params.pasted[0]
+    : params.pasted
   const [decision] = useState(() => {
     const target = parseInviteServerParams(params)
     return target === null
@@ -45,14 +52,21 @@ export default function InviteServerScreen() {
       return
     }
     if (decision.kind === "open") {
-      router.replace(`/join/${decision.token}`)
+      if (pastedParam) {
+        router.replace({
+          params: { pasted: pastedParam, token: decision.token },
+          pathname: "/join/[token]",
+        })
+      } else {
+        router.replace(`/join/${decision.token}`)
+      }
       return
     }
     if (decision.kind === "keep-invite") {
-      keepPendingInvite(decision.token)
+      keepPendingInvite({ pasted: pastedParam ?? null, token: decision.token })
       router.replace(accessibleHome(getSession()))
     }
-  }, [decision, router])
+  }, [decision, pastedParam, router])
 
   if (decision === null || decision.kind !== "confirm") {
     return <Screen>{null}</Screen>
@@ -79,7 +93,11 @@ export default function InviteServerScreen() {
     setError(null)
     setBusy(true)
     try {
-      await connectForInvite(decision.origin, decision.token)
+      await connectForInvite(
+        decision.origin,
+        decision.token,
+        pastedParam ?? null
+      )
       router.replace(accessibleHome(getSession()))
     } catch (caught) {
       setError(describeConnectFailure(caught).message)

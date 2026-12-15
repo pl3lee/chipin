@@ -77,7 +77,7 @@ func newHarness(t *testing.T) *harness {
 	people := peoplerepo.NewPeopleRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
-	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
+	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities, people, groupRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 

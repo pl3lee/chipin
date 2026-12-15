@@ -216,28 +216,35 @@ export const introNext = (replay: boolean): OnboardingTarget =>
 export const introSkip = (replay: boolean): OnboardingTarget =>
   replay ? { kind: "back" } : { kind: "dismissTo", path: "/(tabs)" }
 
+const inviteJoinPath = (invite: string, pasted?: string | null): string =>
+  pasted
+    ? `/join/${invite}?pasted=${encodeURIComponent(pasted)}`
+    : `/join/${invite}`
+
 export const aboutNext = (input: {
   invite: string | null
+  pasted?: string | null
   standalone: boolean
 }): OnboardingTarget => {
   if (input.standalone) {
     return { kind: "dismissTo", path: "/(tabs)" }
   }
   if (input.invite !== null) {
-    return { kind: "replace", path: `/join/${input.invite}` }
+    return { kind: "replace", path: inviteJoinPath(input.invite, input.pasted) }
   }
   return { kind: "push", path: "/onboarding/start" }
 }
 
 export const aboutSkip = (input: {
   invite: string | null
+  pasted?: string | null
   standalone: boolean
 }): OnboardingTarget => {
   if (input.standalone) {
     return { kind: "back" }
   }
   if (input.invite !== null) {
-    return { kind: "replace", path: `/join/${input.invite}` }
+    return { kind: "replace", path: inviteJoinPath(input.invite, input.pasted) }
   }
   return { kind: "dismissTo", path: "/(tabs)" }
 }

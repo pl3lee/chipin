@@ -520,7 +520,17 @@ undone." or the error) and **View** (which opens the same conversion detail as A
 
 Tabs: Profile (name, default currency), Agents (see "Connected agents" below), Import & export (Splitwise CSV import per group, full
 CSV export), Recurring (list schedules, stop). Under the tabs, below a hairline, the same three
-policy links as the landing footer.
+policy links as the landing footer. The import preview reads "Import preview" and "Nothing has
+been imported yet.", names the group it imports into with a **Change** way back to the group
+choice, shows the first three rows with a short date, the description, a "paid by" line resolved
+through the current mapping ("you" only when that column maps to the signed-in person) and the
+formatted amount, then "+ n more", and reads each person mapping as the CSV name, an arrow, then
+"you", the member's name, or "new placeholder" with a "New" badge (the proposed name stays in
+its editable field). On mobile the preview is a bottom sheet with the error and the import button
+pinned at its bottom, and **Change** dismisses it and opens the group picker. The import button
+counts what it imports ("Import 24 expenses and 2 payments"); an error sits directly above it
+with its headline in bold and the API's recovery after it, and
+success is a toast ("Imported 24 expenses and 2 payments") with **Open group**.
 
 Under the Profile tab, a **Sign-in methods** section lists one row per provider the server offers
 (spec: `auth_providers`, in that order): the provider's name, then the address it proved as a muted
@@ -642,8 +652,30 @@ deleted for you. Linked from the landing page footer.
 
 ### Join `/join/:token`
 
-Group preview card; if signed out → sign in then return. If the group has name-only
-placeholders: "Are you one of these people?" choice list + "No, I'm new". Then lands on the group.
+Group preview card; if signed out → sign in then return. When the group has name-only
+placeholders and you are not already a member, the screen asks "Which one is you?", says
+"These people are in <group>. Pick yourself to keep their expenses.", and shows a group card
+(icon, name, "<n> people"; on mobile also the server host). One list card holds a radio row per
+placeholder (the name, with their email or "Placeholder in this group" under it) and a last row,
+"I'm not on this list", with "Join as a new person: <signed-in email or name>" under it. Nothing
+is selected unless one placeholder's name matches your name exactly once; that row carries a
+"Matches your name" badge. Selecting a placeholder shows an info box, "Claiming keeps their
+expenses" ("You will see every expense <name> added, and their balances move to you."). The
+button names the choice: "Join as <name>" for a placeholder, "Join <group>" for a new person.
+Afterwards a toast confirms: "You are <name> in <group>." for a claim, "You joined <group>." for
+a new person. Without placeholders the screen stays simple ("You will join as …" and
+"Join <group>"). On mobile, paste and deep links both keep the invite's server. A failed preview
+of a pasted link offers to edit the link; a tapped dead link keeps "Go to your groups" (the
+mobile-only Edit action is recorded in mobile/README.md).
+
+The mobile paste form (web has none; links open directly) labels its field "Invite link" with
+the helper "Paste the invite link. It works whether or not you are signed in.", a Paste button
+in the field's row, and a working Go key. Once the text is a valid link, an invite card shows
+before continuing: on this server while signed in it fetches the invite and reads "Invite to
+<group>" with "on <host>" under it; on another server it reads "Invite on <host>" with "This is
+a different server. You will sign in there, and nothing is sent from this one." The button then
+reads "Continue to <host>" (still through the server-switch confirmation below), or "Continue"
+on this server.
 
 ### Open in the ChipIn app (web, phone browsers only)
 

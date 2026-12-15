@@ -26,11 +26,14 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
     throw redirect(`/?${search.toString()}`)
   }
 
-  return data({ signedInAs: user.email ?? user.name }, { headers })
+  return data(
+    { signedInAs: user.email ?? user.name, signedInName: user.name },
+    { headers }
+  )
 }
 
 export default function JoinRoute() {
-  const { signedInAs } = useLoaderData<typeof loader>()
+  const { signedInAs, signedInName } = useLoaderData<typeof loader>()
 
-  return <JoinGroup signedInAs={signedInAs} />
+  return <JoinGroup signedInAs={signedInAs} signedInName={signedInName} />
 }

@@ -50,7 +50,9 @@ export default function SignInScreen() {
   const message = error ?? session.message
 
   const changeServer = () => {
-    const confirmation = changeServerConfirmation(session.pendingInvite)
+    const confirmation = changeServerConfirmation(
+      session.pendingInvite?.token ?? null
+    )
     if (confirmation === null) {
       void run(actions.changeServer)
       return

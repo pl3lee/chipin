@@ -234,7 +234,7 @@ func Build(
 	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, analytics)
 	activityService := activityservice.NewActivityService(activityRepository)
-	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository)
+	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository, peopleRepository, groupRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptStore, fxGateway, analytics)
 	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore, appleGateway)

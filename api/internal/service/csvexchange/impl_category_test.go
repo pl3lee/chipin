@@ -40,11 +40,11 @@ func TestImportMapsChipInAndSplitwiseCategories(t *testing.T) {
 	}
 
 	var created []domainexpense.Expense
-	expenses.EXPECT().CreateExpenses(mock.Anything, mock.MatchedBy(func(inputs []domainexpense.Expense) bool {
+	expenses.EXPECT().ImportExpenses(mock.Anything, mock.MatchedBy(func(inputs []domainexpense.Expense) bool {
 		created = inputs
 
 		return true
-	}), mock.Anything).Return(nil)
+	}), mock.Anything, mock.Anything).Return(nil)
 
 	_, err := service.Import(testCtx, ImportInput{
 		Actor:   me(),
