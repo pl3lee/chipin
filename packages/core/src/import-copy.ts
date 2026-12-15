@@ -53,6 +53,18 @@ export type ImportMappingPerson = {
   placeholderName: string
 }
 
+const mappedPersonName = (
+  draft: ImportMappingPerson,
+  memberName: (personId: string) => string | null,
+  meId: string
+): string | null => {
+  if (meId !== "" && draft.personId === meId) {
+    return "you"
+  }
+
+  return memberName(draft.personId)
+}
+
 export const importMappingTarget = (
   draft: ImportMappingPerson,
   memberName: (personId: string) => string | null,
@@ -61,11 +73,8 @@ export const importMappingTarget = (
   if (draft.mode === "placeholder") {
     return "new placeholder"
   }
-  if (meId !== "" && draft.personId === meId) {
-    return "you"
-  }
 
-  return memberName(draft.personId) ?? "Choose a member"
+  return mappedPersonName(draft, memberName, meId) ?? "Choose a member"
 }
 
 export const importPayerLabel = (
@@ -83,9 +92,7 @@ export const importPayerLabel = (
       if (draft.mode === "placeholder") {
         return draft.placeholderName.trim() || column
       }
-      const target = importMappingTarget(draft, memberName, meId)
-
-      return target === "Choose a member" ? column : target
+      return mappedPersonName(draft, memberName, meId) ?? column
     })
     .join(", ")
 
@@ -174,8 +181,9 @@ export type ImportPreviewRowView = {
 }
 
 const previewAmount = (row: ImportPreviewRowLike): string => {
+  const cost = row.cost.trim().replace(/^\+/, "")
   try {
-    return formatMoney(toMinor(row.cost, row.currency), row.currency)
+    return formatMoney(toMinor(cost, row.currency), row.currency)
   } catch {
     return `${row.cost} ${row.currency}`
   }
@@ -189,7 +197,7 @@ export const importPreviewRows = (
   payerLabel: (columns: readonly string[]) => string,
   now: Date = new Date()
 ): { more: string | null; rows: ImportPreviewRowView[] } => {
-  const shown = (preview.sample_rows ?? []).slice(0, 3)
+  const shown = preview.sample_rows ?? []
   const rows = shown.map((row) => ({
     amount: previewAmount(row),
     date: shortDateLabel(row.date, now),

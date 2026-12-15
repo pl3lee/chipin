@@ -24,7 +24,7 @@ type MemberAdder interface {
 	AddMemberTx(ctx context.Context, queries *sqlc.Queries, input domaingroup.MemberAdd) (domaingroup.Group, error)
 }
 
-// ImportExpenses commits placeholders, memberships, expenses and activities together.
+// ImportExpenses commits placeholders, memberships, expenses and activities together; the activity recipients are the group roster read inside the transaction, so record.Recipients is ignored.
 func (r *ExpenseRepositoryImpl) ImportExpenses(ctx context.Context, inputs []domainexpense.Expense, record domainactivity.NewActivity, people domainexpense.ImportPeople) error {
 	if len(inputs) == 0 {
 		return nil

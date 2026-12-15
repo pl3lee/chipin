@@ -244,6 +244,7 @@ export function ImportExportTab() {
               Group
             </label>
             <Select
+              disabled={busy === "import"}
               items={groupItems}
               onValueChange={(value) => selectGroup(String(value))}
               value={groupId}
@@ -320,7 +321,12 @@ export function ImportExportTab() {
                 <p className="text-sm">
                   Into {selectedGroup?.name ?? "selected group"}
                 </p>
-                <Button onClick={changeGroup} size="sm" variant="ghost">
+                <Button
+                  disabled={busy === "import"}
+                  onClick={changeGroup}
+                  size="sm"
+                  variant="ghost"
+                >
                   Change
                 </Button>
               </div>
@@ -373,6 +379,7 @@ export function ImportExportTab() {
                       ) : null}
                     </span>
                     <Select
+                      disabled={busy === "import"}
                       items={[
                         ...options,
                         {
@@ -418,6 +425,7 @@ export function ImportExportTab() {
                       <Input
                         aria-label={`Placeholder name for ${draft.column}`}
                         className="w-full sm:w-48"
+                        disabled={busy === "import"}
                         onChange={(event) =>
                           updateDraft(index, {
                             placeholderName: event.target.value,

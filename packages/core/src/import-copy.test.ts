@@ -151,6 +151,26 @@ describe("importPreviewRows", () => {
     expect(view.more).toBe("+ 2 more")
   })
 
+  it("formats a cost with a leading plus", () => {
+    const view = importPreviewRows(
+      {
+        row_count: 1,
+        sample_rows: [
+          {
+            date: "2026-12-01",
+            description: "Rent",
+            cost: "+60.00",
+            currency: "USD",
+            paid_by_columns: [],
+          },
+        ],
+      },
+      () => "",
+      now
+    )
+    expect(view.rows[0]?.amount).toBe("$60.00")
+  })
+
   it("falls back to the raw amount when parsing fails", () => {
     const view = importPreviewRows(
       {
