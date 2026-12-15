@@ -43,10 +43,11 @@ type changesKey struct{}
 
 type Changes struct {
 	fields []Field
+	report func(string)
 }
 
-func Track(ctx context.Context) (context.Context, *Changes) {
-	changes := &Changes{}
+func Track(ctx context.Context, report func(string)) (context.Context, *Changes) {
+	changes := &Changes{report: report}
 	return context.WithValue(ctx, changesKey{}, changes), changes
 }
 
@@ -66,6 +67,9 @@ func Mask(ctx context.Context, field Field, value string) string {
 	if masked != value {
 		if changes, ok := ctx.Value(changesKey{}).(*Changes); ok && !slices.Contains(changes.fields, field) {
 			changes.fields = append(changes.fields, field)
+			if changes.report != nil {
+				changes.report(changes.Fields())
+			}
 		}
 	}
 	return masked

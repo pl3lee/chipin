@@ -90,7 +90,7 @@ func TestCreateExpenseGroupExpense(t *testing.T) {
 			return created, nil
 		})
 
-	ctx, changes := moderation.Track(context.Background())
+	ctx, changes := moderation.Track(context.Background(), nil)
 	input := equalSplitInput()
 	input.Description = "Dinner at Lupa, SHIT!"
 	input.Notes = "Café, shit."
@@ -602,7 +602,7 @@ func TestAddComment(t *testing.T) {
 			return domainexpense.Comment{ID: input.ID, ExpenseID: input.ExpenseID, Author: alex, Body: input.Body, CreatedAt: input.CreatedAt}, nil
 		})
 
-	ctx, changes := moderation.Track(context.Background())
+	ctx, changes := moderation.Track(context.Background(), nil)
 	comment, err := service.AddComment(ctx, expenseservice.AddCommentInput{
 		Actor:     alex,
 		ExpenseID: existing.ID,

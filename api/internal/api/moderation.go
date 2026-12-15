@@ -44,36 +44,25 @@ func moderationMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		ctx, changes := moderation.Track(r.Context())
-		next.ServeHTTP(&moderationResponse{ResponseWriter: w, changes: changes}, r.WithContext(ctx))
+		ctx, _ := moderation.Track(r.Context(), func(fields string) {
+			w.Header().Set(moderation.Header, fields)
+		})
+		next.ServeHTTP(moderationResponse{ResponseWriter: w}, r.WithContext(ctx))
 	})
 }
 
 type moderationResponse struct {
 	http.ResponseWriter
-	changes *moderation.Changes
-	written bool
 }
 
-func (w *moderationResponse) Unwrap() http.ResponseWriter {
+func (w moderationResponse) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
-func (w *moderationResponse) WriteHeader(status int) {
-	if !w.written && status >= 200 {
-		w.written = true
-		if status < 300 {
-			if fields := w.changes.Fields(); fields != "" {
-				w.Header().Set(moderation.Header, fields)
-			}
-		}
+func (w moderationResponse) WriteHeader(status int) {
+	// The wrapped handler owns the response body and its content type.
+	if status >= http.StatusMultipleChoices {
+		w.Header().Del(moderation.Header)
 	}
 	w.ResponseWriter.WriteHeader(status)
-}
-
-func (w *moderationResponse) Write(body []byte) (int, error) {
-	if !w.written {
-		w.WriteHeader(http.StatusOK)
-	}
-	return w.ResponseWriter.Write(body)
 }

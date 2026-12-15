@@ -98,7 +98,7 @@ func registerTool[In, Out any](
 		if err := caller.requireScope(tool); err != nil {
 			return nil, zero, tools.translateError(ctx, tool.Name, err)
 		}
-		ctx, changes := moderation.Track(ctx)
+		ctx, changes := moderation.Track(ctx, nil)
 		result, out, err := run(ctx, caller, in)
 		if err != nil {
 			return nil, zero, tools.translateError(ctx, tool.Name, err)

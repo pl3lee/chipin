@@ -28,7 +28,7 @@ func TestModerateTextPreservesUnchangedFieldsAndSplit(t *testing.T) {
 	want := input
 	want.Notes = "Note: ****"
 	want.Items = []Item{previous.Items[0], {ID: otherID, Name: "Café ****", AmountMinor: 100}}
-	ctx, changes := moderation.Track(t.Context())
+	ctx, changes := moderation.Track(t.Context(), nil)
 	input.ModerateText(ctx, &previous)
 	if diff := cmp.Diff(want, input); diff != "" {
 		t.Errorf("expense (-want +got):\n%s", diff)

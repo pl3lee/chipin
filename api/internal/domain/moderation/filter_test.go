@@ -21,7 +21,7 @@ func TestMask(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			ctx, changes := Track(t.Context())
+			ctx, changes := Track(t.Context(), nil)
 			got := Mask(ctx, Comment, test.input)
 			if diff := cmp.Diff(test.want, got); diff != "" {
 				t.Errorf("mask (-want +got):\n%s", diff)

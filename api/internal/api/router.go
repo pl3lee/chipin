@@ -111,8 +111,8 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 		router.Use(analyticsMiddleware(deps.Analytics))
 	}
 	router.Use(requestLoggingMiddleware)
-	router.Use(recoveryMiddleware)
 	router.Use(moderationMiddleware)
+	router.Use(recoveryMiddleware)
 	// The challenge wraps every layer that can answer 401, so the header comes
 	// from one place whatever wrote the status: this middleware, a route handler
 	// or the MCP mount.
