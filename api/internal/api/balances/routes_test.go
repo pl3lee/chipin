@@ -193,7 +193,15 @@ func TestBalancesRoutes_GroupBalancesRejectsBadSimplifyValue(t *testing.T) {
 	service := balancesapi.NewServiceMock(t)
 	handler := newBalancesHandler(t, service, authSvc)
 
-	apitest.AssertStatus(t, apitest.DoJSON(t, handler, http.MethodGet, "/v1/groups/"+groupID.String()+"/balances?simplify=yes", nil, nil, apitest.WithHeader("Authorization", "Bearer unit-token")), http.StatusUnprocessableEntity)
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/groups/"+groupID.String()+"/balances?simplify=yes", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnprocessableEntity,
+		Title:  "Unprocessable Entity",
+		Detail: "validation failed",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, body))
 }
 
 func TestBalancesRoutes_GroupBalancesHidesUnknownGroups(t *testing.T) {
