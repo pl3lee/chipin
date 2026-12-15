@@ -572,7 +572,7 @@ undone." or the error) and **View** (which opens the same conversion detail as A
 ### Settings `/app/settings`
 
 Tabs: Profile (name, default currency), Agents (see "Connected agents" below), Import & export (Splitwise CSV import per group, full
-CSV export), Recurring (list schedules, stop). Under the tabs, below a hairline, the same three
+CSV export), Recurring (list schedules, stop). Leaving Profile with unsaved name or currency changes asks "Discard changes?" with **Discard** (destructive) and **Keep editing**, on web (navigating inside the app, reloading, or a full-page navigation such as following Connect) and mobile (Back, the header back and Android hardware Back while Profile is focused); an unchanged form leaves at once. Picking a currency on mobile only changes the form — a "Not saved yet" line says so until **Save changes**. Under the tabs, below a hairline, the same three
 policy links as the landing footer. The import preview reads "Import preview" and "Nothing has
 been imported yet.", names the group it imports into with a **Change** way back to the group
 choice, shows the first three rows with a short date, the description, a "paid by" line resolved
@@ -589,10 +589,7 @@ Under the Profile tab, a **Sign-in methods** section lists one row per provider 
 (spec: `auth_providers`, in that order): the provider's name, then the address it proved as a muted
 line — "Hidden by Apple" for Apple's relay address, "Not connected" until it is in use — and one
 outline button, **Connect** or **Disconnect**. The section says one thing above the rows: "Every way
-you can sign in to this ChipIn account." Disconnect asks first ("Disconnect Google?"), then the row
-becomes "Not connected". Refusals are answered in place, in the words the API's keys stand for, and
-never as a code or a raw sentence: the last method keeps its row with "This is your only way to
-sign in. Connect another one before disconnecting it." A finished browser connect lands back on
+you can sign in to this ChipIn account." The only connected method has no **Disconnect**: its row shows the provider, the address it proved, a soft green pill "Connected · your only sign-in method", then a hairline and "Connect another method before you can disconnect Google." under it. Disconnect asks first ("Disconnect Google?") and speaks of other methods only when another method is connected; then the row becomes "Not connected". A connect whose start URL resolves to anything but http or https never opens a browser: the provider's row answers "Apple sign-in is not set up on this server." Refusals are answered in place, in the words the API's keys stand for, and never as a code or a raw sentence: a disconnect refused because the list on screen is out of date, the last method in the server's newer view, keeps its row with "This is your only way to sign in. Connect another one before disconnecting it." A finished browser connect lands back on
 this page with `?connect_code=`, redeems it, and says "Connected. You can sign in with it now."
 above the rows; a code that belongs to another account answers "That connect belongs to another
 account, so nothing changed." and one that is spent answers "That took too long, so nothing changed.
@@ -602,8 +599,7 @@ sign-in. Try again." and leaves the session alone. The App Review person has no 
 On mobile, the Profile group holds a **Sign-in methods** row ("Google and Apple"; absent for the
 App Review person, whose pushed screen, if reached, says only "Sign-in methods are not available
 for this account.") that opens a
-pushed screen with the same list, a destructive-style confirmation alert before a disconnect, and
-Apple's own sheet on iOS. Settings ends with an **About** group above Sign out: Privacy policy,
+pushed screen with the same list — the only-method pill and reason, no **Disconnect** on the last method, and the row error for a non-http(s) start URL — a destructive-style confirmation alert before a disconnect, and Apple's own sheet on iOS. If no browser can be opened on the phone, that provider's row says "Could not open a browser on this phone. Try again." **Sign out** and **Change server** show their progress on the busy row ("Signing out…" / "Changing server…" with a spinner) while both rows stay disabled, so neither can be submitted twice; a failure shows one error notice, the server's words or "Could not sign out. Try again." / "Could not change server. Try again." Settings ends with an **About** group above Sign out: Privacy policy,
 Terms of use, Support (the support row shows the address, all three open the official site's page
 in the in-app browser, never the self-hosted server in use) and the app version as a plain row.
 
@@ -625,10 +621,7 @@ one muted line under it:
 - **Comments** — "When someone comments on an expense you're in."
 
 A switch saves at once (`PATCH /v1/me/notification-preferences`); if the save fails it reverts
-and an error notice shows above the switches. When the system permission is off, a line above the switches says
-"Notifications are off for ChipIn." with an **Open Settings** button that opens the app's page in
-the system settings; the switches stay usable. When permission was never asked, the button reads
-**Turn on notifications** and asks.
+and an error notice shows above the switches. When the system permission is not granted, an amber notice above the switches says "Notifications are off for ChipIn on this phone" with "The app cannot send anything until you allow it." under it and an **Open phone settings** button that opens the app's page in the system settings. The switches stay usable and keep showing the saved choice, with "Saved. We will use these once notifications are on." under them — "Saving…" while a save is in flight. When permission was never asked, the button reads **Turn on notifications** and asks.
 
 Tapping a push opens its `data.path`, also when the tap starts the app. A tap made while
 signed out is kept through sign-in, like a pending invite, and opens once the person is

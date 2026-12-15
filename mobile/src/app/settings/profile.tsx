@@ -32,7 +32,7 @@ export default function ProfileScreen() {
   const header = <ScreenHeader onBack={goBack} title="Profile" />
 
   if (me) {
-    return <ProfileForm header={header} me={me} refresh={refresh} />
+    return <ProfileForm me={me} onBack={goBack} refresh={refresh} />
   }
 
   return (

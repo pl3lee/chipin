@@ -25,9 +25,9 @@ tags: [settings]
 # The person's only way in keeps its row with the safeguard in place, so
 # disconnecting it is never offered and no refusal alert is needed.
 - extendedWaitUntil:
-    visible: "This is your only way to sign in[.] Connect another one before disconnecting it[.]"
+    visible: "Connected · your only sign-in method"
     timeout: 20000
-- assertVisible: "Connected"
+- assertVisible: "Connect another method before you can disconnect Google[.]"
 - assertVisible: "^Connect$"
 - assertNotVisible: "^Disconnect$"
 - assertNotVisible: "Could not disconnect"

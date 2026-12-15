@@ -197,15 +197,20 @@ export default function NotificationsScreen() {
               size={18}
               style={{ marginTop: 2 }}
             />
-            <AppText style={{ flex: 1 }} variant="small">
-              Notifications are off for ChipIn.
-            </AppText>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="small">
+                Notifications are off for ChipIn on this phone
+              </AppText>
+              <AppText tone="muted" variant="caption">
+                The app cannot send anything until you allow it.
+              </AppText>
+            </View>
           </View>
           <Button
             label={
               permission === "undetermined"
                 ? "Turn on notifications"
-                : "Open Settings"
+                : "Open phone settings"
             }
             onPress={() => {
               if (permission === "undetermined") {
@@ -262,7 +267,9 @@ export default function NotificationsScreen() {
               tone="muted"
               variant="small"
             >
-              These apply once notifications are on.
+              {savePreferences.isPending
+                ? "Saving…"
+                : "Saved. We will use these once notifications are on."}
             </AppText>
           ) : null}
         </View>

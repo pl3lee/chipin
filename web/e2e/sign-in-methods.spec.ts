@@ -51,28 +51,24 @@ const disconnect = async (page: Page, provider: string) => {
 }
 
 test.describe("sign-in methods", () => {
-  test("lists every sign-in method the server offers", async ({ page }) => {
+  test("lists every sign-in method and offers no disconnect for the only one", async ({
+    page,
+  }) => {
     await openSignInMethods(page)
 
+    const google = rowFor(page, "Google")
+    await expect(google).toContainText("Connected · your only sign-in method")
+    await expect(google).toContainText(
+      "Connect another method before you can disconnect Google."
+    )
     await expect(
-      rowFor(page, "Google").getByRole("button", { name: "Disconnect" })
-    ).toBeVisible()
+      google.getByRole("button", { name: "Disconnect" })
+    ).toHaveCount(0)
 
     const apple = rowFor(page, "Apple")
     await expect(apple).toContainText("Not connected")
     await expect(apple.getByRole("button", { name: "Connect" })).toBeVisible()
-  })
 
-  test("refuses to disconnect the only sign-in method", async ({ page }) => {
-    await openSignInMethods(page)
-    await disconnect(page, "Google")
-
-    await expect(signInMethods(page).getByRole("alert")).toHaveText(
-      "This is your only way to sign in. Connect another one before disconnecting it."
-    )
-    await expect(
-      rowFor(page, "Google").getByRole("button", { name: "Disconnect" })
-    ).toBeVisible()
     const methods = await devApi.signInMethods()
     expect(methods.map((method) => method.provider)).toEqual([
       "google",
