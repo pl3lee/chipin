@@ -14,21 +14,23 @@ import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { usePreventRemove, useRouter } from "expo-router"
-import { useState } from "react"
-import { Alert, Pressable, Switch, TextInput, View } from "react-native"
+import { useRef, useState } from "react"
+import { Pressable, Switch, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
+import { ConfirmSheet } from "@/components/confirm-sheet"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { GroupKindPicker } from "@/components/groups/group-kind-picker"
 import { PersonSearch } from "@/components/groups/person-search"
 import { Segmented } from "@/components/groups/segmented"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
-import { useKeyboardHeight } from "@/components/keyboard"
+import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { contentColumn, Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
+import { useToast } from "@/components/toast"
 import {
   useGetV1Me,
   usePatchV1GroupsByGroupId,
@@ -65,6 +67,7 @@ export default function NewGroupScreen() {
   const { colors } = useTheme()
   const router = useRouter()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const createGroup = usePostV1Groups()
@@ -81,10 +84,18 @@ export default function NewGroupScreen() {
   const [weights, setWeights] = useState<Record<string, string>>({ me: "1" })
   const [drafts, setDrafts] = useState<DraftMember[]>([])
   const [nameError, setNameError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<{
+    key: string
+    message: string
+  } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef, scrollToKey } =
+    useScrollToFocused(keyboardHeight)
   const [submitting, setSubmitting] = useState(false)
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const pendingDiscard = useRef<(() => void) | null>(null)
 
   const selectedCurrency = currency ?? me?.default_currency ?? DEFAULT_CURRENCY
   const dirty =
@@ -98,10 +109,8 @@ export default function NewGroupScreen() {
     JSON.stringify(weights) !== JSON.stringify({ me: "1" })
 
   const askDiscard = (onDiscard: () => void) => {
-    Alert.alert(DISCARD_GROUP_TITLE, DISCARD_GROUP_DESCRIPTION, [
-      { style: "cancel", text: DISCARD_GROUP_KEEP_EDITING },
-      { onPress: onDiscard, style: "destructive", text: DISCARD_GROUP_CONFIRM },
-    ])
+    pendingDiscard.current = onDiscard
+    setDiscardOpen(true)
   }
 
   const disablePrevention = usePreventRemove(
@@ -184,10 +193,12 @@ export default function NewGroupScreen() {
     const trimmed = name.trim()
     if (trimmed.length === 0) {
       setNameError("Give the group a name.")
+      scrollToKey("name")
       return
     }
     if (trimmed.length > 80) {
       setNameError("Keep the name under 80 characters.")
+      scrollToKey("name")
       return
     }
 
@@ -198,13 +209,15 @@ export default function NewGroupScreen() {
         !EMAIL_PATTERN.test(draft.email.trim())
     )
     if (invalidEmail?.type === "new") {
-      setFormError(
-        `"${invalidEmail.email.trim()}" is not a valid email address for ${invalidEmail.name}.`
-      )
+      setEmailError({
+        key: invalidEmail.key,
+        message: `"${invalidEmail.email.trim()}" is not a valid email address.`,
+      })
       return
     }
 
     setNameError(null)
+    setEmailError(null)
     setFormError(null)
     setSubmitting(true)
     try {
@@ -241,10 +254,9 @@ export default function NewGroupScreen() {
         try {
           await updateGroup.mutateAsync({ data: extras, groupId: created.id })
         } catch (error) {
-          Alert.alert(
-            `${created.name} created`,
-            `Its split could not be saved. ${describeError(error)}`
-          )
+          toast.show({
+            message: `Its split could not be saved. ${describeError(error)}`,
+          })
         }
       }
 
@@ -261,6 +273,7 @@ export default function NewGroupScreen() {
 
   return (
     <Screen
+      scrollRef={scrollRef}
       footer={
         <View
           style={{
@@ -276,11 +289,6 @@ export default function NewGroupScreen() {
             {formError ? (
               <AppText tone="owe" variant="small">
                 {formError}
-              </AppText>
-            ) : null}
-            {nameError ? (
-              <AppText tone="owe" variant="small">
-                {nameError}
               </AppText>
             ) : null}
             <Button
@@ -303,19 +311,23 @@ export default function NewGroupScreen() {
         title="New group"
       />
 
-      <TextField
-        autoCapitalize="words"
-        autoFocus
-        error={nameError}
-        label="Name"
-        maxLength={80}
-        onChangeText={(value) => {
-          setName(value)
-          setNameError(null)
-        }}
-        placeholder="Maple Street"
-        value={name}
-      />
+      <View onLayout={remember("name")}>
+        <TextField
+          autoCapitalize="words"
+          autoFocus
+          error={nameError}
+          label="Name"
+          maxLength={80}
+          onBlur={releaseOnBlur("name")}
+          onChangeText={(value) => {
+            setName(value)
+            setNameError(null)
+          }}
+          onFocus={revealOnFocus("name")}
+          placeholder="Maple Street"
+          value={name}
+        />
+      </View>
 
       <View style={{ gap: 8 }}>
         <AppText tone="muted" variant="small">
@@ -377,9 +389,10 @@ export default function NewGroupScreen() {
                     hitSlop={8}
                     onPress={() => removeDraft(draft.key)}
                     style={({ pressed }) => ({
+                      justifyContent: "center",
+                      minHeight: 44,
                       opacity: pressed ? 0.6 : 1,
                       paddingHorizontal: 8,
-                      paddingVertical: 6,
                     })}
                   >
                     <AppText tone="muted" variant="small">
@@ -392,9 +405,17 @@ export default function NewGroupScreen() {
               {draft.type === "new" ? (
                 <TextField
                   autoCapitalize="none"
+                  error={
+                    emailError?.key === draft.key
+                      ? emailError.message
+                      : undefined
+                  }
                   keyboardType="email-address"
                   label={`Email for ${draft.name} (optional)`}
-                  onChangeText={(value) =>
+                  onChangeText={(value) => {
+                    setEmailError((current) =>
+                      current?.key === draft.key ? null : current
+                    )
                     setDrafts((current) =>
                       current.map((entry) =>
                         entry.key === draft.key && entry.type === "new"
@@ -402,7 +423,7 @@ export default function NewGroupScreen() {
                           : entry
                       )
                     )
-                  }
+                  }}
                   placeholder="them@example.com"
                   value={draft.email}
                 />
@@ -474,7 +495,7 @@ export default function NewGroupScreen() {
                   color: colors.ink,
                   fontFamily: "GeistMono_400Regular",
                   fontSize: 14,
-                  height: 40,
+                  height: 44,
                   paddingHorizontal: 8,
                   textAlign: "right",
                   width: 56,
@@ -496,12 +517,16 @@ export default function NewGroupScreen() {
         ) : null}
       </View>
 
-      <View
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: simplifyDebts }}
+        onPress={() => setSimplifyDebts((current) => !current)}
         style={{
           alignItems: "center",
           flexDirection: "row",
           gap: 12,
           justifyContent: "space-between",
+          minHeight: 44,
         }}
       >
         <View style={{ flex: 1, gap: 2 }}>
@@ -511,14 +536,29 @@ export default function NewGroupScreen() {
           </AppText>
         </View>
         <Switch
-          accessibilityLabel="Simplify debts"
+          accessible={false}
+          importantForAccessibility="no"
           ios_backgroundColor={colors.cardAlt}
-          onValueChange={setSimplifyDebts}
+          pointerEvents="none"
           thumbColor={simplifyDebts ? colors.accent : colors.card}
           trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
           value={simplifyDebts}
         />
-      </View>
+      </Pressable>
+      <ConfirmSheet
+        cancelLabel={DISCARD_GROUP_KEEP_EDITING}
+        confirmLabel={DISCARD_GROUP_CONFIRM}
+        destructive
+        message={DISCARD_GROUP_DESCRIPTION}
+        onCancel={() => setDiscardOpen(false)}
+        onConfirm={() => {
+          const run = pendingDiscard.current
+          pendingDiscard.current = null
+          run?.()
+        }}
+        title={DISCARD_GROUP_TITLE}
+        visible={discardOpen}
+      />
     </Screen>
   )
 }

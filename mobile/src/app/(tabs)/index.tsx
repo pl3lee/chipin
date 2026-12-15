@@ -9,32 +9,34 @@ import {
   HOME_CONVERSION_SEPARATOR,
   HOME_CONVERSION_SUFFIX,
   HOME_SOURCES_SEPARATOR,
+  type HomeAmountGroup,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
-  type HomeSummaryEntry,
   homeConversionLine,
   homeConversionPartSuffix,
   homeConversionParts,
   homeFigures,
+  homeNetGroups,
   homePeople,
+  homePersonBalanceParts,
   homePersonSourcesLine,
   homePersonSourcesMixed,
   homeStanding,
-  homeSummary,
+  homeSummaryGroups,
   SOURCE_DIRECTION_OWE,
   SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
-import { formatMoney } from "@chipin/core/money"
 import { personAccessibleName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
-import { Alert, Pressable, View } from "react-native"
+import { Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
+import { FxBreakdownSheet } from "@/components/conversion/fx-breakdown-sheet"
 import { Divider } from "@/components/divider"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -50,7 +52,6 @@ import {
   useGetV1Me,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { ratesSentence } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
 import { shouldShowFinishSetupCard } from "@/lib/onboarding"
 import { pluralize } from "@/lib/plural"
@@ -70,18 +71,18 @@ const TEXT_GAP = 3
 
 const personRowFrame: ViewStyle = { gap: 10, paddingVertical: 10 }
 
-const personLineFrame = (stacked: boolean): ViewStyle => ({
-  alignItems: stacked ? "flex-start" : "center",
+const personLineFrame: ViewStyle = {
+  alignItems: "flex-start",
   flexDirection: "row",
   gap: 10,
-})
+}
 
-const personContentFrame = (stacked: boolean): ViewStyle => ({
-  alignItems: stacked ? "flex-start" : "center",
+const personContentFrame: ViewStyle = {
+  alignItems: "flex-start",
   flex: 1,
   flexDirection: "row",
   gap: AVATAR_GAP,
-})
+}
 
 const settleFrame = (colors: ThemeColors): ViewStyle => ({
   alignSelf: "flex-start",
@@ -95,7 +96,7 @@ const settleFrame = (colors: ThemeColors): ViewStyle => ({
 
 const settleIndent: ViewStyle = { paddingLeft: AVATAR_SIZE + AVATAR_GAP }
 
-const summaryLabels: Record<HomeSummaryEntry["direction"], string> = {
+const summaryLabels: Record<HomeAmountGroup["direction"], string> = {
   owe: "you owe",
   owed: "you're owed",
 }
@@ -122,7 +123,7 @@ function Headline({
   if (converted) {
     return (
       <AppText variant="title">
-        Overall, {converted.netMinor > 0 ? "you're owed" : "you owe"}{" "}
+        Overall, {converted.netMinor > 0 ? "you are owed" : "you owe"}{" "}
         <Money
           amountMinor={Math.abs(converted.netMinor)}
           currency={converted.currency}
@@ -133,55 +134,67 @@ function Headline({
     )
   }
 
-  const nets = figures.rows.filter((row) => row.netMinor !== 0)
+  const groups = homeNetGroups(figures)
   return (
     <AppText variant="title">
       Overall,{" "}
-      {nets.map((row, index) => (
-        <AppText key={row.currency} variant="title">
-          {index > 0 ? " and " : ""}
-          {row.netMinor > 0 ? "you're owed" : "you owe"}{" "}
-          <Money
-            amountMinor={Math.abs(row.netMinor)}
-            currency={row.currency}
-            tone={row.netMinor > 0 ? "owed" : "owe"}
-            variant="title"
-          />
+      {groups.map((group, groupIndex) => (
+        <AppText key={group.direction} variant="title">
+          {groupIndex > 0 ? "; " : ""}
+          {group.direction === "owed" ? "you are owed " : "you owe "}
+          {group.amounts.map((amount, index) => (
+            <AppText key={amount.currency} variant="title">
+              {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
+              <Money
+                amountMinor={amount.amountMinor}
+                currency={amount.currency}
+                tone={group.direction}
+                variant="title"
+              />
+            </AppText>
+          ))}
         </AppText>
       ))}
     </AppText>
   )
 }
 
-function Summary({ entries }: { entries: HomeSummaryEntry[] }) {
-  if (entries.length === 0) {
+function Summary({ groups }: { groups: HomeAmountGroup[] }) {
+  if (groups.length === 0) {
     return null
   }
 
   return (
     <AppText tone="muted" variant="small">
-      {entries.map((entry, index) => (
-        <AppText
-          key={`${entry.currency}-${entry.direction}`}
-          tone="muted"
-          variant="small"
-        >
-          {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
-          {index === 0
-            ? capitalise(summaryLabels[entry.direction])
-            : summaryLabels[entry.direction]}{" "}
-          <Money
-            amountMinor={entry.amountMinor}
-            currency={entry.currency}
-            tone={entry.direction}
-          />
+      {groups.map((group, groupIndex) => (
+        <AppText key={group.direction} tone="muted" variant="small">
+          {groupIndex > 0 ? HOME_SOURCES_SEPARATOR : ""}
+          {groupIndex === 0
+            ? capitalise(summaryLabels[group.direction])
+            : summaryLabels[group.direction]}{" "}
+          {group.amounts.map((amount, index) => (
+            <AppText key={amount.currency} tone="muted" variant="small">
+              {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
+              <Money
+                amountMinor={amount.amountMinor}
+                currency={amount.currency}
+                tone={group.direction}
+              />
+            </AppText>
+          ))}
         </AppText>
       ))}
     </AppText>
   )
 }
 
-function ConversionLine({ figures }: { figures: HomeFigures }) {
+function ConversionLine({
+  figures,
+  onOpen,
+}: {
+  figures: HomeFigures
+  onOpen: () => void
+}) {
   const { colors } = useTheme()
   const parts = homeConversionParts(figures)
   const converted = figures.converted
@@ -189,14 +202,6 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
   if (parts.length === 0 || converted === null || line === null) {
     return null
   }
-  const details = [
-    ratesSentence(converted.ratesDate),
-    ...parts.map(
-      (part) =>
-        formatMoney(part.amountMinor, part.currency) +
-        homeConversionPartSuffix(part, parts)
-    ),
-  ].join("\n")
   return (
     <View
       style={{
@@ -207,9 +212,7 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
       <Pressable
         accessibilityLabel={line}
         accessibilityRole="button"
-        onPress={() =>
-          Alert.alert(`Converted to ${converted.currency}`, details)
-        }
+        onPress={onOpen}
         style={({ pressed }) => ({
           alignItems: "center",
           flexDirection: "row",
@@ -310,6 +313,7 @@ function PersonRow({
   const stacked = useStackedRows()
   const name = entry.person.name.trim() || "Someone"
   const sourcesMixed = homePersonSourcesMixed(entry)
+  const balanceParts = homePersonBalanceParts(entry)
 
   const settleUp = (
     <Pressable
@@ -329,13 +333,13 @@ function PersonRow({
 
   return (
     <View style={personRowFrame}>
-      <View style={personLineFrame(stacked)}>
+      <View style={personLineFrame}>
         <Pressable
           accessibilityHint="Opens this person"
           accessibilityRole="button"
           onPress={onOpen}
           style={({ pressed }) => ({
-            ...personContentFrame(stacked),
+            ...personContentFrame,
             opacity: pressed ? 0.65 : 1,
           })}
           testID="balance-row"
@@ -354,18 +358,24 @@ function PersonRow({
             >
               {name}
             </AppText>
-            {entry.balances.map((balance) => (
-              <AppText key={balance.currency} variant="small">
-                <AppText tone="muted" variant="small">
-                  {balance.amountMinor > 0 ? "owes you " : "you owe "}
-                </AppText>
-                <Money
-                  amountMinor={Math.abs(balance.amountMinor)}
-                  currency={balance.currency}
-                  tone={balance.amountMinor > 0 ? "owed" : "owe"}
-                />
-              </AppText>
-            ))}
+            <AppText variant="small">
+              {balanceParts.map((part, index) =>
+                part.kind === "text" ? (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+                  <AppText key={index} tone="muted" variant="small">
+                    {part.text}
+                  </AppText>
+                ) : (
+                  <Money
+                    // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+                    key={index}
+                    amountMinor={part.amountMinor}
+                    currency={part.currency}
+                    tone={part.direction}
+                  />
+                )
+              )}
+            </AppText>
             <ConvertedAmount converted={entry.converted} />
             {entry.sources.length > 0 ? (
               <AppText
@@ -419,8 +429,8 @@ function PersonRowSkeleton() {
 
   return (
     <View style={personRowFrame}>
-      <View style={personLineFrame(stacked)}>
-        <View style={personContentFrame(stacked)}>
+      <View style={personLineFrame}>
+        <View style={personContentFrame}>
           <SkeletonCircle size={AVATAR_SIZE} />
           <View style={{ flex: 1, gap: TEXT_GAP }}>
             <SkeletonText variant="heading" width="45%" />
@@ -459,6 +469,7 @@ export default function HomeScreen() {
   const session = useSession()
   const router = useRouter()
   const [settledOpen, setSettledOpen] = useState(false)
+  const [fxOpen, setFxOpen] = useState(false)
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
@@ -477,7 +488,7 @@ export default function HomeScreen() {
   const figures = homeFigures(balances)
   const people = homePeople(friends)
   const standing = homeStanding(figures, people)
-  const summary = homeSummary(figures)
+  const summary = homeSummaryGroups(figures)
   const loading =
     balancesQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
   const isEmpty = groups.length === 0 && friends.length === 0
@@ -598,8 +609,8 @@ export default function HomeScreen() {
       {!loading && !isEmpty ? (
         <View style={{ gap: 6 }}>
           <Headline figures={figures} standing={standing} />
-          <Summary entries={summary} />
-          <ConversionLine figures={figures} />
+          <Summary groups={summary} />
+          <ConversionLine figures={figures} onOpen={() => setFxOpen(true)} />
         </View>
       ) : null}
 
@@ -667,7 +678,14 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      <View style={{ height: 72 }} />
+      <View style={{ height: 96 }} />
+      {figures.converted ? (
+        <FxBreakdownSheet
+          figures={figures}
+          onClose={() => setFxOpen(false)}
+          visible={fxOpen}
+        />
+      ) : null}
     </Screen>
   )
 }

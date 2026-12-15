@@ -32,6 +32,8 @@ export const SPLIT_METHOD_SENTENCE: Record<SplitMethod, string> = {
   shares: "by shares",
 }
 
+export const RECURRING_EDITOR_TITLE = "Edit recurring expense"
+
 export const REPEAT_OPTIONS = [
   "none",
   "weekly",
@@ -1377,21 +1379,24 @@ export const savedExpenseUndo = (
 }
 
 /** The checks the editor can make without the server; the API still validates the split. */
+export const validateExpenseEditorErrors = (
+  state: ExpenseEditorState
+): FieldError[] => {
+  const total = editorTotalMinor(state)
+  return [
+    descriptionError(state),
+    peopleError(state),
+    amountError(state, total),
+    payerError(state, total),
+    splitMismatchError(state),
+    itemizedEmptyError(state),
+    unclaimedLinesError(state),
+  ].filter((error): error is FieldError => error !== null)
+}
+
 export const validateExpenseEditor = (
   state: ExpenseEditorState
-): FieldError | null => {
-  const total = editorTotalMinor(state)
-  const unclaimed = unclaimedLinesError(state)
-  return (
-    descriptionError(state) ??
-    peopleError(state) ??
-    amountError(state, total) ??
-    payerError(state, total) ??
-    splitMismatchError(state) ??
-    itemizedEmptyError(state) ??
-    unclaimed
-  )
-}
+): FieldError | null => validateExpenseEditorErrors(state)[0] ?? null
 
 export const canPreview = (state: ExpenseEditorState): boolean =>
   descriptionError(state) === null &&

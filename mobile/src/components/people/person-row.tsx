@@ -1,4 +1,8 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
+import {
+  BALANCE_STATUS_SETTLED_UP,
+  friendBalanceRowParts,
+} from "@chipin/core/friend"
 import type {
   ConvertedBalancesBody,
   MoneyBody,
@@ -8,24 +12,25 @@ import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
+import { Money } from "@/components/money"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 
 import { useStackedRows } from "@/theme/layout"
 
-import { BalanceLabel, BalanceLabelSkeleton } from "./balance-label"
+import { BalanceLabelSkeleton } from "./balance-label"
 
 const AVATAR_SIZE = 40
 const TEXT_GAP = 3
 const AMOUNTS_GAP = 2
 
-const rowFrame = (stacked: boolean): ViewStyle => ({
-  alignItems: stacked ? "flex-start" : "center",
+const rowFrame: ViewStyle = {
+  alignItems: "flex-start",
   flexDirection: "row",
   gap: 12,
   paddingHorizontal: 14,
   paddingVertical: 12,
-})
+}
 
 const amountsFrame = (stacked: boolean): ViewStyle => ({
   alignItems: stacked ? "flex-start" : "flex-end",
@@ -49,21 +54,34 @@ export function PersonRow({
 }) {
   const stacked = useStackedRows()
 
+  const parts = friendBalanceRowParts(balances, "sentence")
+
   const amounts = (
     <View style={amountsFrame(stacked)}>
       {balances.length === 0 ? (
         <AppText numberOfLines={1} tone="muted" variant="small">
-          Settled up
+          {BALANCE_STATUS_SETTLED_UP}
         </AppText>
       ) : (
-        balances.map((balance) => (
-          <BalanceLabel
-            amountMinor={balance.amount_minor}
-            currency={balance.currency}
-            key={balance.currency}
-            twoLine={!stacked}
-          />
-        ))
+        <AppText variant="small">
+          {parts.map((part, index) =>
+            part.kind === "text" ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+              <AppText key={index} tone="muted" variant="small">
+                {part.text}
+              </AppText>
+            ) : (
+              <Money
+                // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+                key={index}
+                amountMinor={part.amountMinor}
+                currency={part.currency}
+                tone={part.direction}
+                variant="small"
+              />
+            )
+          )}
+        </AppText>
       )}
       <ConvertedAmount converted={toConvertedAmount(converted)} />
     </View>
@@ -75,7 +93,7 @@ export function PersonRow({
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
-        ...rowFrame(stacked),
+        ...rowFrame,
         opacity: pressed ? 0.65 : 1,
       })}
       testID="friend-row"
@@ -90,9 +108,11 @@ export function PersonRow({
         <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
           {person.name.trim() || "Someone"}
         </AppText>
-        <AppText numberOfLines={1} tone="muted" variant="caption">
-          {email ?? "Not signed up yet"}
-        </AppText>
+        {email ? (
+          <AppText numberOfLines={1} tone="muted" variant="caption">
+            {email}
+          </AppText>
+        ) : null}
         {stacked ? <View style={{ paddingTop: 2 }}>{amounts}</View> : null}
       </View>
       {stacked ? null : amounts}
@@ -105,16 +125,16 @@ export function PersonRowSkeleton() {
 
   const amounts = (
     <View style={amountsFrame(stacked)}>
-      <BalanceLabelSkeleton twoLine={!stacked} />
+      <BalanceLabelSkeleton />
     </View>
   )
 
   return (
-    <View style={rowFrame(stacked)}>
+    <View style={rowFrame}>
       <SkeletonCircle size={AVATAR_SIZE} />
       <View style={{ flex: 1, gap: TEXT_GAP }}>
         <SkeletonText variant="heading" width="45%" />
-        <SkeletonText variant="caption" width="60%" />
+        <SkeletonText variant="caption" width="35%" />
         {stacked ? <View style={{ paddingTop: 2 }}>{amounts}</View> : null}
       </View>
       {stacked ? null : amounts}

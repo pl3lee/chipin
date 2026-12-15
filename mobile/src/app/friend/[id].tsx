@@ -1,7 +1,7 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
 import {
-  friendBalanceClaims,
   friendBalanceLines,
+  friendBalanceSentenceParts,
   friendHistoryHasMore,
   friendRemindLabel,
   friendRemindLabelParts,
@@ -10,16 +10,17 @@ import {
 } from "@chipin/core/friend"
 import { listState } from "@chipin/core/list-state"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
-import { canRemind } from "@chipin/core/person"
+import { canRemind, PLACEHOLDER_STATUS_LABEL } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import type { ComponentProps } from "react"
 import { useState } from "react"
-import { Alert, Pressable, View } from "react-native"
+import { Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { useSheetAction } from "@/components/bottom-sheet-modal"
 import { Button, ButtonSkeleton } from "@/components/button"
+import { ConfirmSheet } from "@/components/confirm-sheet"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
@@ -35,6 +36,7 @@ import { SectionError } from "@/components/section-error"
 import { SectionLabel } from "@/components/section-label"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   useDeleteV1FriendsByPersonId,
   useGetV1Expenses,
@@ -57,6 +59,7 @@ const EXPENSE_SKELETON_ROWS = [0, 1] as const
 export default function FriendScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const stacked = useStackedRows()
   const { colors } = useTheme()
   const params = useLocalSearchParams<{ id: string }>()
@@ -76,6 +79,7 @@ export default function FriendScreen() {
 
   const [moreOpen, setMoreOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  const [removeOpen, setRemoveOpen] = useState(false)
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
@@ -109,13 +113,15 @@ export default function FriendScreen() {
     try {
       await remindMutation.mutateAsync({ data: { person_id: body.person.id } })
       await queryClient.invalidateQueries()
-      Alert.alert(
-        "Reminder sent",
-        `${body.person.name} will see it in their activity.`,
-        [{ onPress: () => void askPushPermission(), text: "OK" }]
-      )
+      toast.show({
+        check: true,
+        message: `Reminder sent to ${body.person.name}.`,
+      })
+      void askPushPermission()
     } catch (caught) {
-      Alert.alert("Could not send the reminder", describeError(caught))
+      toast.show({
+        message: `Could not send the reminder. ${describeError(caught)}`,
+      })
     }
   }
 
@@ -126,10 +132,12 @@ export default function FriendScreen() {
     try {
       await deleteFriend.mutateAsync({ personId: body.person.id })
       await queryClient.invalidateQueries()
-      Alert.alert("Removed", `${body.person.name} is no longer a friend.`)
+      toast.show({ message: `${body.person.name} is no longer a friend.` })
       close()
     } catch (caught) {
-      Alert.alert("Could not remove this friend", describeError(caught))
+      toast.show({
+        message: `Could not remove this friend. ${describeError(caught)}`,
+      })
     }
   }
 
@@ -137,18 +145,7 @@ export default function FriendScreen() {
     if (!body) {
       return
     }
-    Alert.alert(
-      `Remove ${body.person.name}?`,
-      "This removes the friendship. Shared groups and every expense stay exactly where they are.",
-      [
-        { style: "cancel", text: "Keep friend" },
-        {
-          onPress: () => void remove(),
-          style: "destructive",
-          text: "Remove friend",
-        },
-      ]
-    )
+    setRemoveOpen(true)
   }
 
   if (!personId || (!balanceQuery.isLoading && !balanceQuery.error && !body)) {
@@ -159,7 +156,7 @@ export default function FriendScreen() {
           actionLabel="Back to friends"
           body="You may have removed them, or they are not in your friends list."
           onAction={close}
-          title="Friend not found."
+          title="Friend not found"
         />
       </Screen>
     )
@@ -175,17 +172,18 @@ export default function FriendScreen() {
     body?.direct,
     me?.default_currency ?? DEFAULT_CURRENCY
   )
-  const claims = friendBalanceClaims(body?.balances)
   const lines = body ? friendBalanceLines(body) : []
   const firstName = person ? friendShortName(person) : ""
+  const sentenceParts = friendBalanceSentenceParts(firstName, body?.balances)
   const remindParts =
     person && canRemind(person)
       ? friendRemindLabelParts(firstName, body?.balances)
       : []
-  const settled = claims.length === 0
+  const settled =
+    sentenceParts.length === 1 && sentenceParts[0]?.kind === "text"
   const emptyHistoryTitle = firstName
-    ? `No expenses with ${firstName} yet.`
-    : "No expenses yet."
+    ? `No expenses with ${firstName} yet`
+    : "No expenses yet"
 
   return (
     <Screen refresh={refresh}>
@@ -248,29 +246,34 @@ export default function FriendScreen() {
             />
             <View style={{ flex: 1, gap: 3 }}>
               <AppText variant="body">
-                {settled
-                  ? firstName
-                    ? `You're all settled up with ${firstName}.`
-                    : "You're all settled up."
-                  : claims.map((claim, index) => (
-                      <AppText key={claim.currency} variant="body">
-                        {index > 0 ? " and " : ""}
-                        {claim.direction === "owed"
-                          ? `${firstName} owes you`
-                          : `you owe ${firstName}`}{" "}
-                        <Money
-                          amountMinor={Math.abs(claim.amountMinor)}
-                          currency={claim.currency}
-                          tone={claim.direction}
-                        />
-                      </AppText>
-                    ))}
+                {sentenceParts.map((part, index) =>
+                  part.kind === "text" ? (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+                    <AppText key={index} variant="body">
+                      {part.text}
+                    </AppText>
+                  ) : (
+                    <Money
+                      // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+                      key={index}
+                      amountMinor={part.amountMinor}
+                      currency={part.currency}
+                      tone={part.direction}
+                    />
+                  )
+                )}
               </AppText>
               <ConvertedAmount converted={toConvertedAmount(body?.converted)} />
               {person.is_deleted ? (
                 <AppText tone="muted" variant="caption">
                   This person deleted their account. The shared records and the
                   balance stay, and you can still record a payment.
+                </AppText>
+              ) : person.is_placeholder ? (
+                <AppText tone="muted" variant="caption">
+                  {person.email
+                    ? `${person.email} · ${PLACEHOLDER_STATUS_LABEL}`
+                    : PLACEHOLDER_STATUS_LABEL}
                 </AppText>
               ) : person.email ? (
                 <AppText tone="muted" variant="caption">
@@ -308,28 +311,32 @@ export default function FriendScreen() {
             </View>
           ) : null}
 
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Button
-                label="Settle up"
-                onPress={() =>
-                  router.push({
-                    pathname: "/settle-up",
-                    params: { personId: person.id },
-                  })
-                }
-              />
+          {person.is_deleted && settled ? null : (
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {settled ? null : (
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label="Settle up"
+                    onPress={() =>
+                      router.push({
+                        pathname: "/settle-up",
+                        params: { personId: person.id },
+                      })
+                    }
+                  />
+                </View>
+              )}
+              {person.is_deleted ? null : (
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label="Add expense"
+                    onPress={addExpense}
+                    variant={settled ? "primary" : "secondary"}
+                  />
+                </View>
+              )}
             </View>
-            {person.is_deleted ? null : (
-              <View style={{ flex: 1 }}>
-                <Button
-                  label="Add expense"
-                  onPress={addExpense}
-                  variant="secondary"
-                />
-              </View>
-            )}
-          </View>
+          )}
           {remindParts.length > 0 ? (
             <Pressable
               accessibilityLabel={
@@ -425,7 +432,12 @@ export default function FriendScreen() {
 
       {person ? (
         <>
-          <Sheet onClose={closeMore} title={person.name} visible={moreOpen}>
+          <Sheet
+            onClose={closeMore}
+            showClose={false}
+            title={person.name}
+            visible={moreOpen}
+          >
             {canConvertDirect ? (
               <FriendSheetRow
                 icon="swap-horizontal-outline"
@@ -453,12 +465,24 @@ export default function FriendScreen() {
               last
               onPress={confirmRemove}
             />
+            <Button label="Cancel" onPress={closeMore} variant="secondary" />
           </Sheet>
 
           <FriendFormSheet
             onClose={() => setEditOpen(false)}
             person={person}
             visible={editOpen}
+          />
+
+          <ConfirmSheet
+            cancelLabel="Keep friend"
+            confirmLabel="Remove friend"
+            destructive
+            message="This removes the friendship. Shared groups and every expense stay exactly where they are."
+            onCancel={() => setRemoveOpen(false)}
+            onConfirm={() => void remove()}
+            title={`Remove ${person.name}?`}
+            visible={removeOpen}
           />
         </>
       ) : null}

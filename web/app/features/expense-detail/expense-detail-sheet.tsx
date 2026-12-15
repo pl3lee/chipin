@@ -37,6 +37,7 @@ import { Input } from "~/components/ui/input"
 import { Separator } from "~/components/ui/separator"
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -371,6 +372,15 @@ function ExpenseDetail({
     }
   }
 
+  const openEdit = () => {
+    if (isPayment) {
+      settleUp?.open({ payment: expense })
+    } else {
+      editor?.open({ expenseId: expense.id })
+    }
+    onClose()
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <SheetHeader className="shrink-0 gap-3 border-border border-b px-5 py-4">
@@ -386,56 +396,61 @@ function ExpenseDetail({
             </SheetDescription>
           </div>
           {!deleted ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    aria-label="More actions"
-                    disabled={menuLocked}
-                    size="icon-sm"
-                    type="button"
-                    variant="ghost"
-                  />
-                }
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                className="min-h-11 px-2 sm:h-8"
+                disabled={!editor || menuLocked}
+                onClick={openEdit}
+                size="sm"
+                type="button"
+                variant="ghost"
               >
-                <MoreHorizontal />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  disabled={!editor}
-                  onClick={() => {
-                    if (isPayment) {
-                      settleUp?.open({ payment: expense })
-                    } else {
-                      editor?.open({ expenseId: expense.id })
-                    }
-                    onClose()
-                  }}
+                <Pencil />
+                <span className="hidden sm:inline">Edit</span>
+                <span className="sr-only sm:hidden">Edit</span>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      aria-label="More actions"
+                      className="size-11 sm:size-8"
+                      disabled={menuLocked}
+                      size="icon-sm"
+                      type="button"
+                      variant="ghost"
+                    />
+                  }
                 >
-                  <Pencil />
-                  Edit
-                </DropdownMenuItem>
-                {!isPayment ? (
-                  <DropdownMenuItem
-                    disabled={!editor}
-                    onClick={() => {
-                      // Keeps the source in the URL so browser Back returns to it.
-                      editor?.open({ duplicateOfId: expense.id })
-                    }}
-                  >
-                    <Copy />
-                    Duplicate
+                  <MoreHorizontal />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem disabled={!editor} onClick={openEdit}>
+                    <Pencil />
+                    Edit
                   </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem
-                  className="text-destructive"
-                  onClick={() => void deleteExpenseWithUndo()}
-                >
-                  <Trash2 />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  {!isPayment ? (
+                    <DropdownMenuItem
+                      disabled={!editor}
+                      onClick={() => {
+                        // Keeps the source in the URL so browser Back returns to it.
+                        editor?.open({ duplicateOfId: expense.id })
+                      }}
+                    >
+                      <Copy />
+                      Duplicate
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() => void deleteExpenseWithUndo()}
+                  >
+                    <Trash2 />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           ) : null}
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -443,7 +458,7 @@ function ExpenseDetail({
             amountMinor={expense.total_minor}
             className="font-heading font-semibold text-3xl tracking-tight"
             currency={expense.currency}
-            tone={deleted ? "muted" : isPayment ? "ink" : "auto"}
+            tone={deleted ? "muted" : "ink"}
           />
           {effect && effect.tone !== "muted" ? (
             <span
@@ -498,6 +513,7 @@ function ExpenseDetail({
               This expense is in the bin.
             </span>
             <Button
+              className="min-h-11 sm:h-7"
               disabled={restoreExpense.isPending}
               onClick={() => void restoreWithRefresh()}
               size="xs"
@@ -510,7 +526,7 @@ function ExpenseDetail({
         ) : null}
       </SheetHeader>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+      <SheetBody className="space-y-5 px-5 py-4">
         <p className="truncate text-muted-foreground text-xs">
           Added by {midSentenceName(expense.created_by, meId)} on{" "}
           {formatDate(localDateISO(expense.created_at) ?? expense.created_at)}
@@ -653,6 +669,7 @@ function ExpenseDetail({
                     }
                   )
                 }
+                className="min-h-11 sm:h-7"
                 size="xs"
                 variant="outline"
               >
@@ -711,6 +728,7 @@ function ExpenseDetail({
                         }
                       )
                     }
+                    className="size-11 sm:size-6"
                     size="icon-xs"
                     variant="ghost"
                   >
@@ -736,6 +754,7 @@ function ExpenseDetail({
             />
             <Button
               aria-label="Send comment"
+              className="size-11 shrink-0 sm:size-9"
               disabled={addComment.isPending || commentDraft.trim() === ""}
               size="icon-sm"
               type="submit"
@@ -753,7 +772,7 @@ function ExpenseDetail({
           <section className="space-y-3 border-border border-t pt-4">
             <Button
               aria-expanded={showHistory}
-              className="-ml-2.5"
+              className="-ml-2.5 min-h-11 sm:h-7"
               onClick={() => setShowHistory((open) => !open)}
               size="xs"
               variant="ghost"
@@ -804,7 +823,7 @@ function ExpenseDetail({
             ) : null}
           </section>
         ) : null}
-      </div>
+      </SheetBody>
     </div>
   )
 }

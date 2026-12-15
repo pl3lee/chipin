@@ -1,4 +1,4 @@
-import { Pressable, View } from "react-native"
+import { Pressable, ScrollView, View } from "react-native"
 
 import { SkeletonBlock } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -25,50 +25,54 @@ export function Segmented<T extends string>({
 }) {
   const { colors } = useTheme()
 
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: equal ? "nowrap" : "wrap",
-        gap: equal ? EQUAL_GAP : PILL_GAP,
-      }}
-    >
-      {options.map((option) => {
-        const selected = option.id === value
+  const items = options.map((option) => {
+    const selected = option.id === value
 
-        return (
-          <Pressable
-            accessibilityLabel={option.label}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            hitSlop={4}
-            key={option.id}
-            onPress={() => onChange(option.id)}
-            style={({ pressed }) => ({
-              alignItems: "center",
-              backgroundColor: selected ? colors.accentSoft : colors.card,
-              borderColor: selected ? colors.accent : colors.border,
-              borderRadius: radii.pill,
-              borderWidth: 1,
-              flex: equal ? 1 : undefined,
-              justifyContent: "center",
-              minHeight: SEGMENT_HEIGHT,
-              opacity: pressed ? 0.65 : 1,
-              paddingHorizontal: equal ? EQUAL_PADDING : PILL_PADDING,
-            })}
-          >
-            <AppText
-              maxFontSizeMultiplier={equal ? 1.2 : undefined}
-              numberOfLines={1}
-              tone={selected ? "accent" : "ink"}
-              variant="small"
-            >
-              {option.label}
-            </AppText>
-          </Pressable>
-        )
-      })}
-    </View>
+    return (
+      <Pressable
+        accessibilityLabel={option.label}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        hitSlop={4}
+        key={option.id}
+        onPress={() => onChange(option.id)}
+        style={({ pressed }) => ({
+          alignItems: "center",
+          backgroundColor: selected ? colors.accentSoft : colors.card,
+          borderColor: selected ? colors.accent : colors.border,
+          borderRadius: radii.pill,
+          borderWidth: 1,
+          flex: equal ? 1 : undefined,
+          justifyContent: "center",
+          minHeight: SEGMENT_HEIGHT,
+          opacity: pressed ? 0.65 : 1,
+          paddingHorizontal: equal ? EQUAL_PADDING : PILL_PADDING,
+        })}
+      >
+        <AppText
+          maxFontSizeMultiplier={equal ? 1.2 : undefined}
+          numberOfLines={1}
+          tone={selected ? "accent" : "ink"}
+          variant="small"
+        >
+          {option.label}
+        </AppText>
+      </Pressable>
+    )
+  })
+
+  if (equal) {
+    return <View style={{ flexDirection: "row", gap: EQUAL_GAP }}>{items}</View>
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={{ gap: PILL_GAP }}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+    >
+      {items}
+    </ScrollView>
   )
 }
 

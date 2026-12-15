@@ -2,6 +2,14 @@ import {
   ABOUT_YOU_BODY,
   ABOUT_YOU_FOOTER,
   ABOUT_YOU_TITLE,
+  START_ADD_FRIEND_BODY,
+  START_ADD_FRIEND_LABEL,
+  START_CREATE_GROUP_BODY,
+  START_CREATE_GROUP_LABEL,
+  START_LOOK_AROUND_BODY,
+  START_LOOK_AROUND_LABEL,
+  START_WITH_SOMETHING_BODY,
+  START_WITH_SOMETHING_TITLE,
 } from "@chipin/core/first-run"
 import { ArrowRight, DoorOpen, UserPlus, UsersRound } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -18,6 +26,7 @@ import {
   useSearchParams,
 } from "react-router"
 
+import { BrandLogo } from "~/components/brand-mark"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
@@ -360,36 +369,33 @@ function StartStep({ meId, returnTo }: { meId: string; returnTo: string }) {
   return (
     <div className="mt-8">
       <h1 className="font-heading font-semibold text-3xl tracking-tight">
-        Start with something
+        {START_WITH_SOMETHING_TITLE}
       </h1>
       <p className="mt-2 text-muted-foreground text-sm">
-        Both take a minute. You can do the other one from the app at any time.
+        {START_WITH_SOMETHING_BODY}
       </p>
 
       <Form className="mt-6 flex max-w-md flex-col gap-3" method="post">
         <input name="return_to" type="hidden" value={returnTo} />
         <StartChoice
-          body="A household, a trip, or a couple."
+          body={START_CREATE_GROUP_BODY}
           icon={UsersRound}
-          label="Create a group"
+          label={START_CREATE_GROUP_LABEL}
           value="group"
         />
         <StartChoice
-          body="Add someone you split costs with."
+          body={START_ADD_FRIEND_BODY}
           icon={UserPlus}
-          label="Add a friend"
+          label={START_ADD_FRIEND_LABEL}
           value="friend"
         />
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <Button
-            name="intent"
-            type="submit"
-            value="complete"
-            variant="secondary"
-          >
-            <DoorOpen />
-            Look around
-          </Button>
+        <StartChoice
+          body={START_LOOK_AROUND_BODY}
+          icon={DoorOpen}
+          label={START_LOOK_AROUND_LABEL}
+          value="complete"
+        />
+        <div className="mt-1">
           <SkipButton label="Skip" />
         </div>
         {pending ? (
@@ -407,15 +413,8 @@ export default function WelcomeRoute() {
 
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <div className="mx-auto w-full max-w-xl px-4 py-10 sm:py-16">
-        <span className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary font-heading font-semibold text-primary-foreground">
-            C
-          </span>
-          <span className="font-heading font-semibold text-[1.35rem] tracking-tight">
-            ChipIn
-          </span>
-        </span>
+      <div className="mx-auto w-full max-w-md px-4 py-10 sm:py-16">
+        <BrandLogo />
 
         {step === "start" ? (
           <StartStep meId={me.id} returnTo={returnTo} />

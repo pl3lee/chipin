@@ -1,6 +1,5 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { todayISO } from "@chipin/core/date"
-import { offsetDateISO } from "@chipin/core/expense-editor"
 import type { Expense, SuggestionBody } from "@chipin/core/generated/model"
 import { currencySymbol, formatMoney, fromMinor } from "@chipin/core/money"
 import {
@@ -28,28 +27,34 @@ import {
 } from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
-import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
-import DateTimePicker from "@react-native-community/datetimepicker"
 import { useQueryClient } from "@tanstack/react-query"
 import { usePreventRemove } from "expo-router"
 import type { ReactNode } from "react"
 import { useMemo, useRef, useState } from "react"
 import type { ViewStyle } from "react-native"
-import { Alert, Keyboard, Platform, Pressable, View } from "react-native"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
+import {
+  Alert,
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
-import { BUTTON_HEIGHT, Button, ButtonSkeleton } from "@/components/button"
-import { Chip } from "@/components/chip"
+import { Button, ButtonSkeleton } from "@/components/button"
 import {
   CurrencyPicker,
   CurrencyPickerSkeleton,
 } from "@/components/currency-picker"
 import { Divider } from "@/components/divider"
 import { ErrorNotice } from "@/components/error-notice"
+import { DateRow } from "@/components/expense-editor/date-row"
+import { FormFooter } from "@/components/form-footer"
 import { ScreenHeader } from "@/components/header"
 import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { Money } from "@/components/money"
-import { contentColumn, Screen } from "@/components/screen"
+import { ContentColumn, Screen } from "@/components/screen"
 import {
   SkeletonBlock,
   SkeletonCircle,
@@ -69,13 +74,11 @@ import {
   usePutV1PaymentsByExpenseId,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { dateToISO, formatLongDate, parseISODate } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { reportTelemetry } from "@/telemetry/report"
 import { useStackedRows } from "@/theme/layout"
-import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -97,8 +100,6 @@ const CHIP_WIDTHS = [68, 96] as const
 const CURRENCY_WIDTH = 76
 const CANCEL_WIDTH = 96
 const FORM_BOTTOM_GAP = 24
-const FOOTER_PADDING = 12
-const SKELETON_FORM_BOTTOM = FORM_BOTTOM_GAP + BUTTON_HEIGHT + FOOTER_PADDING
 
 const peopleRowFrame = (stacked: boolean): ViewStyle => ({
   alignItems: stacked ? "stretch" : "flex-end",
@@ -109,24 +110,7 @@ const peopleRowFrame = (stacked: boolean): ViewStyle => ({
 const FOOTER_ACTIONS: ViewStyle = {
   flexDirection: "row",
   gap: 10,
-  paddingHorizontal: 20,
 }
-
-const footerFrame = (
-  colors: ThemeColors,
-  safeBottom: number,
-  keyboardHeight: number
-): ViewStyle => ({
-  backgroundColor: colors.page,
-  borderTopColor: colors.border,
-  borderTopWidth: 1,
-  bottom: keyboardHeight,
-  left: 0,
-  paddingBottom: keyboardHeight > 0 ? FOOTER_PADDING : safeBottom,
-  paddingTop: FOOTER_PADDING,
-  position: "absolute",
-  right: 0,
-})
 
 const suggestionParams = (groupId: string | null) =>
   groupId === null ? undefined : { group_id: groupId }
@@ -211,19 +195,15 @@ function SettleUpFormSkeleton() {
 }
 
 function SettleUpFooterSkeleton() {
-  const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
-  const keyboardHeight = useKeyboardHeight()
-
   return (
-    <View style={footerFrame(colors, insets.bottom, keyboardHeight)}>
-      <View style={[contentColumn, FOOTER_ACTIONS]}>
+    <FormFooter>
+      <View style={FOOTER_ACTIONS}>
         <ButtonSkeleton width={CANCEL_WIDTH} />
         <View style={{ flex: 1 }}>
           <ButtonSkeleton />
         </View>
       </View>
-    </View>
+    </FormFooter>
   )
 }
 
@@ -239,7 +219,6 @@ export function SettleUpView({
   personId: string | null
 }) {
   const subscribed = useScreenSubscribed()
-  const insets = useSafeAreaInsets()
   const paymentQuery = useGetV1ExpensesByExpenseId(paymentId ?? "", {
     query: { enabled: paymentId !== null, subscribed },
   })
@@ -271,31 +250,24 @@ export function SettleUpView({
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <Screen
-        contentStyle={
-          paymentQuery.isLoading
-            ? { paddingBottom: SKELETON_FORM_BOTTOM + insets.bottom }
-            : undefined
-        }
-        refresh={refresh}
-      >
-        <ScreenHeader onBack={onClose} title="Edit payment" />
-        {paymentQuery.isLoading ? <SettleUpFormSkeleton /> : null}
-        {!paymentQuery.isLoading && paymentQuery.error ? (
-          <ErrorNotice
-            message={describeError(paymentQuery.error)}
-            onRetry={refresh.retry}
-          />
-        ) : null}
-        {!paymentQuery.isLoading && !paymentQuery.error ? (
-          <AppText tone="muted" variant="small">
-            This payment is not available.
-          </AppText>
-        ) : null}
-      </Screen>
-      {paymentQuery.isLoading ? <SettleUpFooterSkeleton /> : null}
-    </View>
+    <Screen
+      footer={paymentQuery.isLoading ? <SettleUpFooterSkeleton /> : undefined}
+      refresh={refresh}
+    >
+      <ScreenHeader onBack={onClose} title="Edit payment" />
+      {paymentQuery.isLoading ? <SettleUpFormSkeleton /> : null}
+      {!paymentQuery.isLoading && paymentQuery.error ? (
+        <ErrorNotice
+          message={describeError(paymentQuery.error)}
+          onRetry={refresh.retry}
+        />
+      ) : null}
+      {!paymentQuery.isLoading && !paymentQuery.error ? (
+        <AppText tone="muted" variant="small">
+          This payment is not available.
+        </AppText>
+      ) : null}
+    </Screen>
   )
 }
 
@@ -351,7 +323,6 @@ function SettleUpForm({
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const toast = useToast()
-  const [pickerOpen, setPickerOpen] = useState(false)
   const [footerHeight, setFooterHeight] = useState(0)
   const formRevealed = useRef(false)
   const settleUpStartReported = useRef(false)
@@ -478,20 +449,25 @@ function SettleUpForm({
   const dirty = isDraftDirty(state.baseline, draft, paymentGroupId)
 
   const askDiscard = (onDiscard: () => void) => {
-    Alert.alert("Discard this payment?", undefined, [
-      { style: "cancel", text: "Keep editing" },
-      {
-        onPress: () => {
-          setState((current) => ({
-            ...current,
-            baseline: draftKey(current.draft, current.groupId),
-          }))
-          onDiscard()
+    Alert.alert(
+      "Discard this payment?",
+      undefined,
+      [
+        { style: "cancel", text: "Keep editing" },
+        {
+          onPress: () => {
+            setState((current) => ({
+              ...current,
+              baseline: draftKey(current.draft, current.groupId),
+            }))
+            onDiscard()
+          },
+          style: "destructive",
+          text: "Discard",
         },
-        style: "destructive",
-        text: "Discard",
-      },
-    ])
+      ],
+      { cancelable: true }
+    )
   }
 
   // A save in flight owns the screen: Back, the swipe and the chevron stay
@@ -530,6 +506,21 @@ function SettleUpForm({
 
   const check = validatePaymentDraft(draft, paymentGroupId, meId || undefined)
   const canSubmit = formVisible && check.ok
+  const partyInvalid =
+    !check.ok &&
+    (draft.fromId === "" || draft.toId === "" || draft.fromId === draft.toId)
+  const amountInvalid = !check.ok && !partyInvalid
+  const changeSuggestion = () => {
+    runOrAsk(() => {
+      setSelected(null)
+      setManual(false)
+      setThirdParty(false)
+      setPersonal(null)
+      setDirectionPicked(false)
+      setError(null)
+      setState(blankDraft({ groupId, today: todayISO() }))
+    })
+  }
 
   const loadError =
     suggestionsQuery.error ??
@@ -626,15 +617,6 @@ function SettleUpForm({
     })
   }
 
-  const onDateChange = (event: DateTimePickerEvent, next?: Date) => {
-    if (Platform.OS === "android") {
-      setPickerOpen(false)
-    }
-    if (event.type === "set" && next) {
-      setDate(dateToISO(next))
-    }
-  }
-
   const save = async () => {
     if (savingRef.current) {
       return
@@ -695,513 +677,540 @@ function SettleUpForm({
     }
   }
 
-  const dateValue = parseISODate(date) ?? new Date()
-
   return (
     <View style={{ flex: 1 }}>
-      <Screen
-        contentStyle={
-          formVisible
-            ? { paddingBottom: FORM_BOTTOM_GAP + footerHeight }
-            : undefined
-        }
-        refresh={refresh}
-        scrollRef={scrollRef}
+      <SafeAreaView
+        edges={["top", "left", "right"]}
+        style={{ backgroundColor: colors.page, flex: 1 }}
       >
-        {/* Frozen while a save runs: touches and assistive edits cannot reach
-            the draft, so what was submitted is what lands. The pinned footer
-            keeps its own buttons. */}
-        <View
-          collapsable={false}
-          accessibilityElementsHidden={saving}
-          importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
-          pointerEvents={saving ? "none" : "auto"}
-          style={{ flexGrow: 1, gap: 20 }}
-        >
-          <ScreenHeader
-            onBack={attemptClose}
-            subtitle={contextGroup?.name}
-            title={payment ? "Edit payment" : "Settle up"}
-          />
-
-          {loadErrorMessage ? (
-            <ErrorNotice message={loadErrorMessage} onRetry={retryLoad} />
-          ) : null}
-
-          {payment === null && (suggestionsQuery.isLoading || meId === "") ? (
-            <SuggestionRowsSkeleton />
-          ) : null}
-
-          {payment === null ? (
-            <View style={{ gap: 10 }}>
-              {rowsReady && visibleSuggestions.length === 0 ? (
-                <AppText tone="muted" variant="small">
-                  Nothing outstanding right now.
-                </AppText>
-              ) : null}
-
-              <View>
-                {(meId === "" ? [] : visibleSuggestions).map(
-                  (suggestion, index) => {
-                    const line = suggestionLine(suggestion, meId)
-                    const active = isSelected(suggestion)
-                    const groupName = suggestion.group_id
-                      ? (groups.find(
-                          (group) => group.id === suggestion.group_id
-                        )?.name ?? "Group")
-                      : "Direct"
-
-                    return (
-                      <View
-                        key={`${suggestion.from.id}-${suggestion.to.id}-${suggestion.currency}-${suggestion.group_id ?? "direct"}`}
-                      >
-                        {index > 0 ? <Divider /> : null}
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityState={{
-                            disabled: saving,
-                            selected: active,
-                          }}
-                          disabled={saving}
-                          onPress={() => applySuggestion(suggestion)}
-                          style={({ pressed }) => ({
-                            ...SUGGESTION_ROW,
-                            backgroundColor: active
-                              ? colors.accentSoft
-                              : "transparent",
-                            opacity: pressed ? 0.75 : 1,
-                          })}
-                          testID="suggestion-row"
-                        >
-                          <Avatar
-                            id={line.other.id}
-                            isPlaceholder={line.other.is_placeholder}
-                            name={line.other.name}
-                            size={SUGGESTION_AVATAR_SIZE}
-                          />
-                          <View style={{ flex: 1, gap: SUGGESTION_TEXT_GAP }}>
-                            <AppText variant="small">
-                              {line.beforeName ? `${line.beforeName} ` : ""}
-                              <AppText
-                                style={{ fontFamily: fonts.bodyMedium }}
-                                variant="small"
-                              >
-                                {displayName(line.other, meId)}
-                              </AppText>
-                              {line.afterName ? ` ${line.afterName} ` : " "}
-                              <Money
-                                amountMinor={suggestion.amount_minor}
-                                currency={suggestion.currency}
-                                tone={line.iOwe ? "owe" : "owed"}
-                              />
-                            </AppText>
-                            <AppText tone="muted" variant="caption">
-                              {groupName}
-                            </AppText>
-                          </View>
-                          <Ionicons
-                            color={colors.muted}
-                            name="chevron-forward"
-                            size={SUGGESTION_CHEVRON_SIZE}
-                          />
-                        </Pressable>
-                      </View>
-                    )
-                  }
-                )}
-              </View>
-
-              <Button
-                disabled={!setupReady || saving}
-                label="Other payment"
-                onPress={startManual}
-                variant={manual ? "secondary" : "ghost"}
+        <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
+          <ContentColumn style={{ flex: 1 }}>
+            <View
+              style={{ paddingBottom: 8, paddingHorizontal: 20, paddingTop: 8 }}
+            >
+              <ScreenHeader
+                onBack={attemptClose}
+                subtitle={contextGroup?.name}
+                title={payment ? "Edit payment" : "Settle up"}
               />
             </View>
-          ) : null}
-
-          {formVisible && identityBlocked && !meQuery.error ? (
-            <SettleUpFormSkeleton />
-          ) : null}
-
-          {formVisible && !identityBlocked ? (
-            <View
-              onLayout={(event) => {
-                remember("form")(event)
-                if (formRevealed.current) {
-                  return
-                }
-                formRevealed.current = true
-                scrollRef.current?.scrollTo({
-                  animated: true,
-                  y: Math.max(0, event.nativeEvent.layout.y - 16),
-                })
-              }}
-              style={{ gap: 14 }}
+            <ScrollView
+              contentContainerStyle={
+                formVisible
+                  ? {
+                      gap: 20,
+                      paddingBottom: FORM_BOTTOM_GAP + footerHeight,
+                      paddingHorizontal: 20,
+                      paddingTop: 2,
+                    }
+                  : {
+                      gap: 20,
+                      paddingBottom: 40 + insets.bottom,
+                      paddingHorizontal: 20,
+                      paddingTop: 2,
+                    }
+              }
+              keyboardShouldPersistTaps="handled"
+              key={refresh.scrollKey}
+              ref={scrollRef}
+              refreshControl={refresh.control}
+              style={{ flex: 1 }}
             >
-              {thirdPartyMode ? (
-                <View style={peopleRowFrame(stacked)}>
-                  <PersonField
-                    disabledId={toId}
-                    label="From"
-                    meId={meId}
-                    onChange={setFromId}
-                    people={people}
-                    value={fromId}
-                  />
-                  <PersonField
-                    disabledId={fromId}
-                    label="To"
-                    meId={meId}
-                    onChange={setToId}
-                    people={people}
-                    value={toId}
-                  />
-                </View>
-              ) : (
-                <>
-                  <View
-                    style={{
-                      backgroundColor: colors.cardAlt,
-                      borderRadius: radii.control,
-                      flexDirection: "row",
-                      gap: 4,
-                      padding: 4,
-                    }}
-                  >
-                    {[
-                      {
-                        label: `I paid ${otherName ?? "them"}`,
-                        value: true,
-                      },
-                      {
-                        label: `${otherName ?? "They"} paid me`,
-                        value: false,
-                      },
-                    ].map((option) => {
-                      const active = iPaid === option.value
-                      return (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityState={{
-                            disabled: saving,
-                            selected: active,
-                          }}
-                          disabled={saving}
-                          key={option.label}
-                          onPress={() => setDirection(option.value)}
-                          style={({ pressed }) => ({
-                            alignItems: "center",
-                            backgroundColor: active
-                              ? colors.card
-                              : "transparent",
-                            borderRadius: radii.control,
-                            flex: 1,
-                            justifyContent: "center",
-                            minHeight: 44,
-                            opacity: pressed ? 0.7 : 1,
-                            paddingHorizontal: 8,
-                          })}
-                        >
-                          <AppText
-                            numberOfLines={2}
-                            style={{
-                              fontFamily: active
-                                ? fonts.bodyMedium
-                                : fonts.body,
-                              textAlign: "center",
-                            }}
-                            variant="small"
-                          >
-                            {option.label}
-                          </AppText>
-                        </Pressable>
-                      )
-                    })}
-                  </View>
-                  {personPickerVisible ? (
-                    <PersonField
-                      disabledId={meId}
-                      label={iPaid ? "Who you paid" : "Who paid you"}
-                      meId={meId}
-                      onChange={setOtherId}
-                      people={people}
-                      value={otherId}
-                    />
-                  ) : null}
-                  {balanceDebt && balanceLine && otherPerson ? (
-                    <View
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 10,
-                      }}
-                    >
-                      <Avatar
-                        id={otherPerson.id}
-                        isPlaceholder={otherPerson.is_placeholder}
-                        name={otherPerson.name}
-                        size={28}
-                      />
-                      <AppText style={{ flex: 1 }} variant="small">
-                        {balanceLine.beforeName
-                          ? `${balanceLine.beforeName} `
-                          : ""}
-                        <AppText
-                          style={{ fontFamily: fonts.bodyMedium }}
-                          variant="small"
-                        >
-                          {displayName(otherPerson, meId)}
-                        </AppText>
-                        {balanceLine.afterName
-                          ? ` ${balanceLine.afterName} `
-                          : " "}
-                        <Money
-                          amountMinor={balanceDebt.amount_minor}
-                          currency={balanceDebt.currency}
-                          tone={balanceLine.iOwe ? "owe" : "owed"}
-                        />
-                      </AppText>
-                      {canUseBalance ? (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: saving }}
-                          disabled={saving}
-                          hitSlop={8}
-                          onPress={() =>
-                            setAmount(
-                              fromMinor(
-                                balanceDebt.amount_minor,
-                                balanceDebt.currency
-                              )
-                            )
-                          }
-                          style={({ pressed }) => ({
-                            justifyContent: "center",
-                            minHeight: 44,
-                            opacity: pressed ? 0.6 : 1,
-                          })}
-                        >
-                          <AppText tone="accent" variant="small">
-                            Use{" "}
-                            {formatMoney(
-                              balanceDebt.amount_minor,
-                              balanceDebt.currency
-                            )}
-                          </AppText>
-                        </Pressable>
-                      ) : null}
-                    </View>
-                  ) : null}
-                </>
-              )}
-
-              {manual && !selected && !payment && paymentGroupId !== null ? (
-                <TextLink
-                  disabled={saving}
-                  expanded={thirdParty}
-                  onPress={toggleThirdParty}
-                  tone="accent"
-                >
-                  {thirdParty ? "Back to my payment" : "Someone else paid"}
-                </TextLink>
-              ) : null}
-
+              {/* Frozen while a save runs: touches and assistive edits cannot
+                  reach the draft, so what was submitted is what lands. The
+                  pinned footer keeps its own buttons. */}
               <View
-                onLayout={remember("amount", "form")}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "flex-end",
-                  gap: 10,
-                }}
+                collapsable={false}
+                accessibilityElementsHidden={saving}
+                importantForAccessibility={
+                  saving ? "no-hide-descendants" : "auto"
+                }
+                pointerEvents={saving ? "none" : "auto"}
+                style={{ flexGrow: 1, gap: 20 }}
               >
-                <TextField
-                  keyboardType="decimal-pad"
-                  label="Amount"
-                  mono
-                  editable={!saving}
-                  onChangeText={(value) => {
-                    setAmount(value)
-                    setError(null)
-                  }}
-                  onBlur={releaseOnBlur("amount")}
-                  onFocus={revealOnFocus("amount")}
-                  placeholder="0.00"
-                  prefix={amount === "" ? undefined : currencySymbol(currency)}
-                  style={{ flex: 1 }}
-                  value={amount}
-                />
-                <CurrencyPicker
-                  compact
-                  disabled={saving}
-                  onChange={setCurrency}
-                  value={currency}
-                />
-              </View>
+                {loadErrorMessage ? (
+                  <ErrorNotice message={loadErrorMessage} onRetry={retryLoad} />
+                ) : null}
 
-              {warnings.amount ? (
-                <PaymentWarning>{warnings.amount}</PaymentWarning>
-              ) : null}
-              {warnings.reverse ? (
-                <PaymentWarning>{warnings.reverse}</PaymentWarning>
-              ) : null}
+                {payment === null &&
+                !formVisible &&
+                (suggestionsQuery.isLoading || meId === "") ? (
+                  <SuggestionRowsSkeleton />
+                ) : null}
 
-              <View style={{ gap: 6 }}>
-                <AppText tone="muted" variant="small">
-                  Date
-                </AppText>
-                <View
-                  style={{ alignItems: "center", flexDirection: "row", gap: 8 }}
-                >
-                  {Platform.OS === "ios" ? (
+                {payment === null && !formVisible ? (
+                  <View style={{ gap: 10 }}>
+                    {rowsReady && visibleSuggestions.length === 0 ? (
+                      <AppText tone="muted" variant="small">
+                        Nothing outstanding right now.
+                      </AppText>
+                    ) : null}
+
                     <View
-                      style={{
-                        alignItems: "center",
-                        backgroundColor: colors.card,
-                        borderColor: colors.border,
-                        borderRadius: radii.control,
-                        borderWidth: 1,
-                        flexDirection: "row",
-                        flex: 1,
-                        minHeight: 50,
-                        paddingHorizontal: 14,
-                      }}
+                      style={
+                        visibleSuggestions.length > 0
+                          ? {
+                              backgroundColor: colors.card,
+                              borderColor: colors.border,
+                              borderRadius: radii.card,
+                              borderWidth: 1,
+                              overflow: "hidden",
+                            }
+                          : undefined
+                      }
                     >
-                      <Ionicons
-                        color={colors.muted}
-                        name="calendar-outline"
-                        size={18}
-                      />
-                      <DateTimePicker
-                        display="compact"
-                        mode="date"
-                        onChange={onDateChange}
-                        value={dateValue}
-                      />
+                      {(meId === "" ? [] : visibleSuggestions).map(
+                        (suggestion, index) => {
+                          const line = suggestionLine(suggestion, meId)
+                          const active = isSelected(suggestion)
+                          const groupName = suggestion.group_id
+                            ? (groups.find(
+                                (group) => group.id === suggestion.group_id
+                              )?.name ?? "Group")
+                            : "Direct"
+
+                          return (
+                            <View
+                              key={`${suggestion.from.id}-${suggestion.to.id}-${suggestion.currency}-${suggestion.group_id ?? "direct"}`}
+                            >
+                              {index > 0 ? <Divider /> : null}
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityState={{
+                                  disabled: saving,
+                                  selected: active,
+                                }}
+                                disabled={saving}
+                                onPress={() => applySuggestion(suggestion)}
+                                style={({ pressed }) => ({
+                                  ...SUGGESTION_ROW,
+                                  backgroundColor: active
+                                    ? colors.accentSoft
+                                    : "transparent",
+                                  opacity: pressed ? 0.75 : 1,
+                                  paddingHorizontal: 14,
+                                })}
+                                testID="suggestion-row"
+                              >
+                                <Avatar
+                                  id={line.other.id}
+                                  isPlaceholder={line.other.is_placeholder}
+                                  name={line.other.name}
+                                  size={SUGGESTION_AVATAR_SIZE}
+                                />
+                                <View
+                                  style={{ flex: 1, gap: SUGGESTION_TEXT_GAP }}
+                                >
+                                  <AppText variant="small">
+                                    {line.beforeName
+                                      ? `${line.beforeName} `
+                                      : ""}
+                                    <AppText
+                                      style={{ fontFamily: fonts.bodyMedium }}
+                                      variant="small"
+                                    >
+                                      {displayName(line.other, meId)}
+                                    </AppText>
+                                    {line.afterName
+                                      ? ` ${line.afterName} `
+                                      : " "}
+                                    <Money
+                                      amountMinor={suggestion.amount_minor}
+                                      currency={suggestion.currency}
+                                      tone={line.iOwe ? "owe" : "owed"}
+                                    />
+                                  </AppText>
+                                  <AppText tone="muted" variant="caption">
+                                    {groupName}
+                                  </AppText>
+                                </View>
+                                <Ionicons
+                                  color={colors.muted}
+                                  name="chevron-forward"
+                                  size={SUGGESTION_CHEVRON_SIZE}
+                                />
+                              </Pressable>
+                            </View>
+                          )
+                        }
+                      )}
                     </View>
-                  ) : (
+
                     <Pressable
-                      accessibilityLabel="Payment date"
                       accessibilityRole="button"
-                      accessibilityState={{ disabled: saving }}
-                      disabled={saving}
-                      onPress={() => setPickerOpen(true)}
+                      accessibilityState={{
+                        disabled: !setupReady || saving,
+                      }}
+                      disabled={!setupReady || saving}
+                      onPress={startManual}
                       style={({ pressed }) => ({
                         alignItems: "center",
                         backgroundColor: colors.card,
                         borderColor: colors.border,
-                        borderRadius: radii.control,
+                        borderRadius: radii.card,
                         borderWidth: 1,
                         flexDirection: "row",
-                        flex: 1,
                         gap: 10,
-                        minHeight: 50,
-                        opacity: pressed ? 0.65 : 1,
+                        minHeight: 56,
+                        opacity:
+                          !setupReady || saving ? 0.55 : pressed ? 0.7 : 1,
                         paddingHorizontal: 14,
+                        paddingVertical: 10,
                       })}
                     >
-                      <AppText style={{ flex: 1 }}>
-                        {formatLongDate(dateValue)}
+                      <Ionicons
+                        color={colors.accent}
+                        name="add-circle-outline"
+                        size={20}
+                      />
+                      <AppText style={{ flex: 1 }} variant="body">
+                        Other payment
                       </AppText>
                       <Ionicons
                         color={colors.muted}
-                        name="calendar-outline"
+                        name="chevron-forward"
                         size={18}
                       />
                     </Pressable>
-                  )}
-                </View>
-                <View
-                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
-                >
-                  {[
-                    { label: "Today", value: todayISO() },
-                    { label: "Yesterday", value: offsetDateISO(-1) },
-                  ].map((option) => (
-                    <Chip
-                      key={option.label}
-                      label={option.label}
-                      onPress={() => setDate(option.value)}
-                      selected={date === option.value}
-                    />
-                  ))}
-                </View>
-                {warnings.date ? (
-                  <PaymentWarning>{warnings.date}</PaymentWarning>
+                  </View>
                 ) : null}
-                {pickerOpen && Platform.OS === "android" ? (
-                  <DateTimePicker
-                    display="default"
-                    mode="date"
-                    onChange={onDateChange}
-                    value={dateValue}
+
+                {payment === null &&
+                formVisible &&
+                !identityBlocked &&
+                (selected !== null ||
+                  (manual && visibleSuggestions.length > 0)) ? (
+                  <TextLink
+                    disabled={saving}
+                    onPress={changeSuggestion}
+                    tone="accent"
+                  >
+                    {selected !== null
+                      ? "Change suggestion"
+                      : "Choose a suggestion"}
+                  </TextLink>
+                ) : null}
+
+                {formVisible && identityBlocked && !meQuery.error ? (
+                  <SettleUpFormSkeleton />
+                ) : null}
+
+                {formVisible && !identityBlocked ? (
+                  <View
+                    onLayout={(event) => {
+                      remember("form")(event)
+                      if (formRevealed.current) {
+                        return
+                      }
+                      formRevealed.current = true
+                      scrollRef.current?.scrollTo({
+                        animated: true,
+                        y: Math.max(0, event.nativeEvent.layout.y - 16),
+                      })
+                    }}
+                    style={{ gap: 14 }}
+                  >
+                    {thirdPartyMode ? (
+                      <View style={peopleRowFrame(stacked)}>
+                        <PersonField
+                          disabledId={toId}
+                          label="From"
+                          meId={meId}
+                          onChange={setFromId}
+                          people={people}
+                          value={fromId}
+                        />
+                        <PersonField
+                          disabledId={fromId}
+                          label="To"
+                          meId={meId}
+                          onChange={setToId}
+                          people={people}
+                          value={toId}
+                        />
+                      </View>
+                    ) : (
+                      <>
+                        <View
+                          style={{
+                            backgroundColor: colors.cardAlt,
+                            borderRadius: radii.control,
+                            flexDirection: "row",
+                            gap: 4,
+                            padding: 4,
+                          }}
+                        >
+                          {[
+                            {
+                              label: `I paid ${otherName ?? "them"}`,
+                              value: true,
+                            },
+                            {
+                              label: `${otherName ?? "They"} paid me`,
+                              value: false,
+                            },
+                          ].map((option) => {
+                            const active = iPaid === option.value
+                            return (
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityState={{
+                                  disabled: saving,
+                                  selected: active,
+                                }}
+                                disabled={saving}
+                                key={option.label}
+                                onPress={() => setDirection(option.value)}
+                                style={({ pressed }) => ({
+                                  alignItems: "center",
+                                  backgroundColor: active
+                                    ? colors.card
+                                    : "transparent",
+                                  borderRadius: radii.control,
+                                  flex: 1,
+                                  justifyContent: "center",
+                                  minHeight: 44,
+                                  opacity: pressed ? 0.7 : 1,
+                                  paddingHorizontal: 8,
+                                })}
+                              >
+                                <AppText
+                                  numberOfLines={2}
+                                  style={{
+                                    fontFamily: active
+                                      ? fonts.bodyMedium
+                                      : fonts.body,
+                                    textAlign: "center",
+                                  }}
+                                  variant="small"
+                                >
+                                  {option.label}
+                                </AppText>
+                              </Pressable>
+                            )
+                          })}
+                        </View>
+                        {personPickerVisible ? (
+                          <PersonField
+                            disabledId={meId}
+                            label={iPaid ? "Who you paid" : "Who paid you"}
+                            meId={meId}
+                            onChange={setOtherId}
+                            people={people}
+                            value={otherId}
+                          />
+                        ) : null}
+                        {balanceDebt && balanceLine && otherPerson ? (
+                          <View
+                            style={{
+                              alignItems: "center",
+                              flexDirection: "row",
+                              gap: 10,
+                            }}
+                          >
+                            <Avatar
+                              id={otherPerson.id}
+                              isPlaceholder={otherPerson.is_placeholder}
+                              name={otherPerson.name}
+                              size={28}
+                            />
+                            <AppText style={{ flex: 1 }} variant="small">
+                              {balanceLine.beforeName
+                                ? `${balanceLine.beforeName} `
+                                : ""}
+                              <AppText
+                                style={{ fontFamily: fonts.bodyMedium }}
+                                variant="small"
+                              >
+                                {displayName(otherPerson, meId)}
+                              </AppText>
+                              {balanceLine.afterName
+                                ? ` ${balanceLine.afterName} `
+                                : " "}
+                              <Money
+                                amountMinor={balanceDebt.amount_minor}
+                                currency={balanceDebt.currency}
+                                tone={balanceLine.iOwe ? "owe" : "owed"}
+                              />
+                            </AppText>
+                            {canUseBalance ? (
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: saving }}
+                                disabled={saving}
+                                hitSlop={8}
+                                onPress={() =>
+                                  setAmount(
+                                    fromMinor(
+                                      balanceDebt.amount_minor,
+                                      balanceDebt.currency
+                                    )
+                                  )
+                                }
+                                style={({ pressed }) => ({
+                                  justifyContent: "center",
+                                  minHeight: 44,
+                                  opacity: pressed ? 0.6 : 1,
+                                })}
+                              >
+                                <AppText tone="accent" variant="small">
+                                  {"Use "}
+                                  <AppText
+                                    style={{ fontFamily: fonts.mono }}
+                                    tone="accent"
+                                    variant="small"
+                                  >
+                                    {formatMoney(
+                                      balanceDebt.amount_minor,
+                                      balanceDebt.currency
+                                    )}
+                                  </AppText>
+                                </AppText>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                        ) : null}
+                      </>
+                    )}
+
+                    {partyInvalid ? (
+                      <AppText tone="owe" variant="small">
+                        {check.message}
+                      </AppText>
+                    ) : null}
+
+                    {manual &&
+                    !selected &&
+                    !payment &&
+                    paymentGroupId !== null ? (
+                      <TextLink
+                        disabled={saving}
+                        expanded={thirdParty}
+                        onPress={toggleThirdParty}
+                        tone="accent"
+                      >
+                        {thirdParty
+                          ? "Back to my payment"
+                          : "Someone else paid"}
+                      </TextLink>
+                    ) : null}
+
+                    <View
+                      onLayout={remember("amount", "form")}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "flex-end",
+                        gap: 10,
+                      }}
+                    >
+                      <TextField
+                        error={amountInvalid ? check.message : null}
+                        keyboardType="decimal-pad"
+                        label="Amount"
+                        mono
+                        editable={!saving}
+                        onChangeText={(value) => {
+                          setAmount(value)
+                          setError(null)
+                        }}
+                        onBlur={releaseOnBlur("amount")}
+                        onFocus={revealOnFocus("amount")}
+                        placeholder="0.00"
+                        prefix={
+                          amount === "" ? undefined : currencySymbol(currency)
+                        }
+                        style={{ flex: 1 }}
+                        value={amount}
+                      />
+                      <CurrencyPicker
+                        compact
+                        disabled={saving}
+                        onChange={setCurrency}
+                        value={currency}
+                      />
+                    </View>
+
+                    {warnings.amount ? (
+                      <PaymentWarning>{warnings.amount}</PaymentWarning>
+                    ) : null}
+                    {warnings.reverse ? (
+                      <PaymentWarning>{warnings.reverse}</PaymentWarning>
+                    ) : null}
+
+                    <View style={{ gap: 6 }}>
+                      <AppText tone="muted" variant="small">
+                        Date
+                      </AppText>
+                      <DateRow
+                        date={date}
+                        onChange={(next) => {
+                          setDate(next)
+                          setError(null)
+                        }}
+                      />
+                      {warnings.date ? (
+                        <PaymentWarning>{warnings.date}</PaymentWarning>
+                      ) : null}
+                    </View>
+
+                    <View onLayout={remember("note", "form")}>
+                      <TextField
+                        editable={!saving}
+                        label="Note (optional)"
+                        onChangeText={setNotes}
+                        onBlur={releaseOnBlur("note")}
+                        onFocus={revealOnFocus("note")}
+                        placeholder="Thanks"
+                        value={notes}
+                      />
+                    </View>
+
+                    {error ? <ErrorNotice message={error} /> : null}
+                  </View>
+                ) : null}
+              </View>
+            </ScrollView>
+          </ContentColumn>
+          {formVisible ? (
+            <View
+              onLayout={(event) =>
+                setFooterHeight(event.nativeEvent.layout.height)
+              }
+            >
+              <FormFooter>
+                <View style={FOOTER_ACTIONS}>
+                  <Button
+                    disabled={saving}
+                    label="Cancel"
+                    onPress={attemptClose}
+                    variant="ghost"
                   />
-                ) : null}
-              </View>
-
-              <View onLayout={remember("note", "form")}>
-                <TextField
-                  editable={!saving}
-                  label="Note (optional)"
-                  onChangeText={setNotes}
-                  onBlur={releaseOnBlur("note")}
-                  onFocus={revealOnFocus("note")}
-                  placeholder="Thanks"
-                  value={notes}
-                />
-              </View>
-
-              {error ? <ErrorNotice message={error} /> : null}
+                  <Button
+                    accessibilityHint={
+                      !check.ok && Platform.OS === "ios"
+                        ? check.message
+                        : undefined
+                    }
+                    disabled={!canSubmit || saving || identityBlocked}
+                    label={
+                      payment
+                        ? "Save payment"
+                        : check.ok && amountResult.ok
+                          ? "Record " +
+                            formatMoney(amountResult.amountMinor, currency) +
+                            " payment"
+                          : "Record payment"
+                    }
+                    loading={saving}
+                    onPress={() => void save()}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </FormFooter>
             </View>
           ) : null}
         </View>
-      </Screen>
-
-      {formVisible ? (
-        <View
-          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
-          style={footerFrame(colors, insets.bottom, keyboardHeight)}
-        >
-          <View style={[contentColumn, { gap: 6 }]}>
-            <View style={FOOTER_ACTIONS}>
-              <Button
-                disabled={saving}
-                label="Cancel"
-                onPress={attemptClose}
-                variant="ghost"
-              />
-              <Button
-                accessibilityHint={
-                  !check.ok && Platform.OS === "ios" ? check.message : undefined
-                }
-                disabled={!canSubmit || saving || identityBlocked}
-                label={
-                  payment
-                    ? "Save payment"
-                    : check.ok && amountResult.ok
-                      ? "Record " +
-                        formatMoney(amountResult.amountMinor, currency) +
-                        " payment"
-                      : "Record payment"
-                }
-                loading={saving}
-                onPress={() => void save()}
-                style={{ flex: 1 }}
-              />
-            </View>
-            {check.ok ? null : (
-              <AppText
-                accessibilityLiveRegion="polite"
-                style={{ paddingHorizontal: 20, textAlign: "center" }}
-                tone="muted"
-                variant="small"
-              >
-                {check.message}
-              </AppText>
-            )}
-          </View>
-        </View>
-      ) : null}
+      </SafeAreaView>
     </View>
   )
 }

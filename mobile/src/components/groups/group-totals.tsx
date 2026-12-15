@@ -1,6 +1,9 @@
 import { shortDateLabel } from "@chipin/core/date"
 import {
   rangeFilters,
+  TOTALS_LEGEND_I_PAID,
+  TOTALS_LEGEND_MY_SHARE,
+  TOTALS_NO_SPENDING_TITLE,
   TOTALS_PRESETS,
   type TotalsPreset,
   totalsRange,
@@ -147,7 +150,7 @@ export function GroupTotals({
 
       {isReady && isEmpty ? (
         <AppText tone="muted" variant="small">
-          No spending in this range.
+          {TOTALS_NO_SPENDING_TITLE}
         </AppText>
       ) : null}
 
@@ -257,13 +260,13 @@ export function GroupTotals({
                       <View key={entry.month} style={{ gap: 2 }}>
                         <AppText variant="small">{entry.label}</AppText>
                         <AppText tone="muted" variant="caption">
-                          your share{" "}
+                          {TOTALS_LEGEND_MY_SHARE}{" "}
                           <Money
                             amountMinor={entry.myShareMinor}
                             currency={totalsSection.data.insights.currency}
                             variant="caption"
                           />
-                          {" · you paid "}
+                          {` · ${TOTALS_LEGEND_I_PAID} `}
                           <Money
                             amountMinor={entry.paidMinor}
                             currency={totalsSection.data.insights.currency}

@@ -146,7 +146,7 @@ const ClaimOption = ({
             </View>
           ) : null}
         </View>
-        <AppText numberOfLines={1} tone="muted" variant="caption">
+        <AppText numberOfLines={2} tone="muted" variant="caption">
           {description}
         </AppText>
       </View>
@@ -367,7 +367,7 @@ export default function JoinTokenScreen() {
           onAction={
             pastedText ? editInvite : () => router.replace("/(tabs)/groups")
           }
-          title="This invite link is not valid."
+          title="This invite link is not valid"
         />
       ) : null}
 
@@ -511,11 +511,7 @@ export default function JoinTokenScreen() {
                 </AppText>
               )}
 
-              {error ? (
-                <AppText tone="owe" variant="small">
-                  {error}
-                </AppText>
-              ) : null}
+              {error ? <ErrorNotice message={error} /> : null}
 
               <Button
                 disabled={joining || choice.kind === "pending"}

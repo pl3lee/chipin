@@ -1,5 +1,5 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
-import { formatMoney } from "@chipin/core/money"
+import { formatMoney, fromMinor } from "@chipin/core/money"
 import { rateHintSwitchLabel } from "@chipin/core/rate-hint"
 import { Ionicons } from "@expo/vector-icons"
 import type { ComponentRef, RefObject } from "react"
@@ -54,6 +54,20 @@ export function AmountField({
     !itemized && EXPRESSION_PATTERN.test(amount) && result.ok
       ? `= ${formatMoney(result.amountMinor, currency)}`
       : null
+  const handleBlur = () => {
+    onBlur?.()
+    if (itemized) {
+      return
+    }
+    const evaluatedAmount = evaluateAmountExpression(amount, currency)
+    if (!evaluatedAmount.ok) {
+      return
+    }
+    const formatted = fromMinor(evaluatedAmount.amountMinor, currency)
+    if (formatted !== amount) {
+      onAmountChange(formatted)
+    }
+  }
 
   return (
     <View style={{ gap: 6 }}>
@@ -76,7 +90,7 @@ export function AmountField({
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType={AMOUNT_KEYBOARD}
-            onBlur={onBlur}
+            onBlur={handleBlur}
             onChangeText={onAmountChange}
             onFocus={onFocus}
             ref={inputRef}

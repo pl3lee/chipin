@@ -11,6 +11,7 @@ import {
 } from "~/components/ui/card"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -68,7 +69,7 @@ export function DeleteAccountSection() {
   }
 
   return (
-    <Card className="mt-6 max-w-2xl border-destructive/25">
+    <Card className="mt-6 border-destructive/25">
       <CardHeader>
         <CardTitle>Delete account</CardTitle>
         <CardDescription>
@@ -105,7 +106,7 @@ export function DeleteAccountSection() {
 
           <Form
             action="/auth/delete-account"
-            className="flex flex-col gap-4 px-6 pb-4"
+            className="flex min-h-0 flex-1 flex-col"
             method="post"
             onSubmit={(event) => {
               if (!canDelete) {
@@ -113,29 +114,31 @@ export function DeleteAccountSection() {
               }
             }}
           >
-            <ul className="flex list-disc flex-col gap-2 pl-5 text-muted-foreground text-sm leading-relaxed">
-              {staysLines.map((line) => (
-                <li key={line.id}>{line.content}</li>
-              ))}
-            </ul>
+            <DialogBody className="space-y-4 px-6 py-4">
+              <ul className="flex list-disc flex-col gap-2 pl-5 text-muted-foreground text-sm leading-relaxed">
+                {staysLines.map((line) => (
+                  <li key={line.id}>{line.content}</li>
+                ))}
+              </ul>
 
-            <Field>
-              <FieldLabel htmlFor="delete-account-confirm">
-                Type {DELETE_CONFIRM_WORD} to confirm
-              </FieldLabel>
-              <Input
-                autoComplete="off"
-                disabled={isDeleting}
-                id="delete-account-confirm"
-                onChange={(event) => setConfirmation(event.target.value)}
-                value={confirmation}
-              />
-              <FieldDescription>
-                The word has to match exactly, in capitals.
-              </FieldDescription>
-            </Field>
+              <Field>
+                <FieldLabel htmlFor="delete-account-confirm">
+                  Type {DELETE_CONFIRM_WORD} to confirm
+                </FieldLabel>
+                <Input
+                  autoComplete="off"
+                  disabled={isDeleting}
+                  id="delete-account-confirm"
+                  onChange={(event) => setConfirmation(event.target.value)}
+                  value={confirmation}
+                />
+                <FieldDescription>
+                  The word has to match exactly, in capitals.
+                </FieldDescription>
+              </Field>
+            </DialogBody>
 
-            <DialogFooter className="-mx-6 mt-1 -mb-4">
+            <DialogFooter>
               <Button
                 disabled={isDeleting}
                 onClick={close}

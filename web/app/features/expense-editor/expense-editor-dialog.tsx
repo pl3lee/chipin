@@ -1,12 +1,13 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { guessCategory } from "@chipin/core/category-guess"
-import { todayISO } from "@chipin/core/date"
+import { shortDateLabel, todayISO } from "@chipin/core/date"
 import {
   buildExpenseInput,
   canPreview,
   type EditorErrorAnchor,
   type ExpenseEditorAction,
   type ExpenseEditorState,
+  editorTotalMinor,
   expenseEditorReducer,
   type FieldError,
   groupRemovalWarning,
@@ -20,6 +21,7 @@ import {
   type RepeatOption,
   type SavedExpenseNotice,
   savedExpenseText,
+  validateExpenseEditorErrors,
 } from "@chipin/core/expense-editor"
 import type {
   Expense,
@@ -63,6 +65,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
+import { nativeControlClassName } from "~/components/ui/native-field"
 import { Textarea } from "~/components/ui/textarea"
 import { errorMessage } from "~/features/shell/error-message"
 import {
@@ -619,8 +622,18 @@ function ExpenseEditorForm({
     return () => cancelAnimationFrame(frame)
   }, [saveError, state.activePanel, moreOpen])
 
+  const fieldErrors: FieldError[] =
+    saveError === null
+      ? []
+      : [
+          saveError,
+          ...validateExpenseEditorErrors(state).filter(
+            (error) => error.field !== saveError.field
+          ),
+        ]
+
   const errorFor = (field: FieldError["field"]) =>
-    saveError?.field === field ? saveError.message : null
+    fieldErrors.find((error) => error.field === field)?.message ?? null
 
   // The preview's refusal is guidance until submitting shows the same sentence
   // at its own control; saying it twice on one screen is a duplicate.
@@ -864,42 +877,60 @@ function ExpenseEditorForm({
 
         <div className="flex flex-wrap items-center gap-2" id="expense-date">
           <Button
+            className="min-h-11 sm:h-8"
             onClick={() => dispatch({ type: "setDate", value: today })}
-            size="xs"
+            size="sm"
             type="button"
             variant={state.date === today ? "secondary" : "ghost"}
           >
             Today
           </Button>
           <Button
+            className="min-h-11 sm:h-8"
             onClick={() =>
               dispatch({ type: "setDate", value: offsetDateISO(-1) })
             }
-            size="xs"
+            size="sm"
             type="button"
             variant={state.date === offsetDateISO(-1) ? "secondary" : "ghost"}
           >
             Yesterday
           </Button>
-          <input
-            aria-describedby={
-              errorFor("date") ? "expense-date-error" : undefined
-            }
-            aria-invalid={errorFor("date") ? true : undefined}
-            aria-label="Date"
-            className="h-7 rounded-sm border border-input bg-card px-2 text-xs"
-            id="expense-date-input"
-            onChange={(event) =>
-              dispatch({ type: "setDate", value: event.target.value })
-            }
-            type="date"
-            value={state.date}
-          />
+          <label
+            className={cn(
+              "relative inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-xs transition-colors sm:min-h-8",
+              state.date !== today && state.date !== offsetDateISO(-1)
+                ? "border-primary/40 bg-secondary text-secondary-foreground"
+                : "border-input bg-card text-muted-foreground hover:bg-muted"
+            )}
+          >
+            {state.date !== today && state.date !== offsetDateISO(-1)
+              ? shortDateLabel(state.date)
+              : "Pick a date"}
+            <input
+              aria-describedby={
+                errorFor("date") ? "expense-date-error" : undefined
+              }
+              aria-invalid={errorFor("date") ? true : undefined}
+              aria-label="Date"
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              id="expense-date-input"
+              onChange={(event) =>
+                dispatch({ type: "setDate", value: event.target.value })
+              }
+              type="date"
+              value={
+                state.date !== today && state.date !== offsetDateISO(-1)
+                  ? state.date
+                  : ""
+              }
+            />
+          </label>
           <Button
             aria-expanded={moreOpen}
-            className="ml-auto"
+            className="min-h-11 sm:h-8"
             onClick={() => setMoreOpen((open) => !open)}
-            size="xs"
+            size="sm"
             type="button"
             variant="ghost"
           >
@@ -942,7 +973,8 @@ function ExpenseEditorForm({
                   }
                   aria-invalid={errorFor("repeat") ? true : undefined}
                   className={cn(
-                    "h-9 rounded-md border border-input bg-card px-2 text-sm",
+                    nativeControlClassName,
+                    "h-9 w-auto",
                     errorFor("repeat") && "border-destructive"
                   )}
                   onChange={(event) =>
@@ -1026,6 +1058,9 @@ function ExpenseEditorForm({
         addPersonPending={createFriend.isPending}
         editing={state.expenseId !== null}
         onSave={(mode) => void save(mode)}
+        saveReady={
+          state.description.trim() !== "" && editorTotalMinor(state) !== null
+        }
         saving={saving}
       />
     </div>

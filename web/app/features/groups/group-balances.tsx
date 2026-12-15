@@ -96,7 +96,7 @@ function DebtRow({
 
   return (
     <li className="py-2.5">
-      <div className="flex items-baseline gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="min-w-0 flex-1 truncate">
           {iOwe ? (
             <>
@@ -128,12 +128,13 @@ function DebtRow({
         />
       </div>
       {iOwe || owesMe ? (
-        <div className="mt-1.5 flex justify-end gap-2">
+        <div className="mt-1.5 flex flex-wrap justify-end gap-2">
           {owesMe && canRemind(debt.from) ? (
             <Button
+              className="min-h-11"
               disabled={reminding}
               onClick={() => onRemind(debt.from.id)}
-              size="xs"
+              size="sm"
               variant="ghost"
             >
               <Bell />
@@ -142,8 +143,9 @@ function DebtRow({
           ) : null}
           <Button
             aria-label={`Settle up with ${displayName(iOwe ? debt.to : debt.from, meId)}`}
+            className="min-h-11"
             onClick={() => onRecordPayment(iOwe ? debt.to.id : debt.from.id)}
-            size="xs"
+            size="sm"
             variant="outline"
           >
             <HandCoins />
@@ -237,11 +239,11 @@ export function GroupBalances({
         <h2 className="font-heading font-semibold text-lg tracking-tight">
           Debts
         </h2>
-        <p className="mt-1 text-muted-foreground text-sm">
-          {simplified
-            ? "Netted across the group, so the fewest payments settle everyone."
-            : "Each expense creates a debt back to whoever paid it."}
-        </p>
+        {simplified ? (
+          <p className="mt-1 text-muted-foreground text-sm">
+            Netted across the group, so the fewest payments settle everyone.
+          </p>
+        ) : null}
         {debts.length === 0 ? (
           <p className="mt-3 text-muted-foreground text-sm">
             Nobody owes anybody.

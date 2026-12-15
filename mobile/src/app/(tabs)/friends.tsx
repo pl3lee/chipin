@@ -73,19 +73,16 @@ export default function FriendsScreen() {
               actionLabel="Add your first friend"
               body="Add the people you split rent, trips and dinners with. They do not need an account yet."
               onAction={() => setAddOpen(true)}
-              title="No friends yet."
+              title="No friends yet"
             />
           ) : null}
 
           {!error && friends.length > 0 ? (
-            <ListCard>
-              <View>
-                {sections.map((group, groupIndex) => (
-                  <View key={group.title}>
-                    {groupIndex > 0 ? <Divider /> : null}
-                    <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
-                      <SectionLabel>{group.title}</SectionLabel>
-                    </View>
+            <View style={{ gap: 18 }}>
+              {sections.map((group) => (
+                <View key={group.title} style={{ gap: 8 }}>
+                  <SectionLabel>{group.title}</SectionLabel>
+                  <ListCard>
                     {group.rows.map(({ balanceLine, friend }, rowIndex) => (
                       <View key={friend.id}>
                         {rowIndex > 0 ? <Divider /> : null}
@@ -98,10 +95,10 @@ export default function FriendsScreen() {
                         />
                       </View>
                     ))}
-                  </View>
-                ))}
-              </View>
-            </ListCard>
+                  </ListCard>
+                </View>
+              ))}
+            </View>
           ) : null}
         </>
       )}

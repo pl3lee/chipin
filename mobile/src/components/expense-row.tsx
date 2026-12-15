@@ -26,7 +26,7 @@ const ROW_FRAME: ViewStyle = {
 }
 const ICON_SIZE = 34
 const TEXT_GAP = 3
-const META_GAP = 8
+const META_GAP = 6
 const TRAILING_GAP = 2
 
 const amountIn = ({
@@ -264,14 +264,19 @@ export function ExpenseRow({
           }}
         >
           {payer === null ? null : (
-            <AppText
-              numberOfLines={1}
-              style={{ flexShrink: 1 }}
-              tone="muted"
-              variant="caption"
-            >
-              {payer}
-            </AppText>
+            <>
+              <AppText
+                numberOfLines={1}
+                style={{ flexShrink: 1 }}
+                tone="muted"
+                variant="caption"
+              >
+                {payer}
+              </AppText>
+              <AppText style={{ flexShrink: 0 }} tone="muted" variant="caption">
+                ·
+              </AppText>
+            </>
           )}
           <AppText style={{ flexShrink: 0 }} tone="muted" variant="caption">
             {formatShortDate(expense.date)}
@@ -291,6 +296,16 @@ export function ExpenseRow({
             <AppText tone="muted" variant="caption">
               {effect.label}
             </AppText>
+          ) : deleted ? (
+            <Money
+              amountMinor={effect.amountMinor}
+              currency={expense.currency}
+              style={{
+                textDecorationColor: colors.muted,
+                textDecorationLine: "line-through",
+              }}
+              tone="muted"
+            />
           ) : (
             <>
               <AppText tone="muted" variant="caption">
@@ -299,19 +314,16 @@ export function ExpenseRow({
               <Money
                 amountMinor={effect.amountMinor}
                 currency={expense.currency}
-                style={
-                  deleted ? { textDecorationLine: "line-through" } : undefined
-                }
-                tone={deleted ? "muted" : effect.tone}
+                tone={effect.tone}
               />
             </>
           )}
           {convertedAmount ? (
             <ApproximateMoney
-              amountMinor={convertedAmount.amountMinor}
+              amountMinor={Math.abs(convertedAmount.amountMinor)}
               currency={convertedAmount.currency}
               label={approximateMoneyLabel(
-                convertedAmount.amountMinor,
+                Math.abs(convertedAmount.amountMinor),
                 convertedAmount.currency,
                 convertedAmount.ratesDate
               )}

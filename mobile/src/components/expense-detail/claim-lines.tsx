@@ -13,6 +13,7 @@ import {
 } from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
 import { Money } from "@/components/money"
+import { SheetHeader } from "@/components/sheet-header"
 import { AppText } from "@/components/text"
 import {
   type ClaimablePerson,
@@ -175,8 +176,15 @@ function ClaimLinePickerSheet({
           width: "100%",
         }}
       >
-        <View style={{ gap: 8, padding: 20 }}>
-          <AppText variant="title">Claim for someone else</AppText>
+        <SheetHeader onClose={onClose} title="Claim for someone else" />
+        <View
+          style={{
+            gap: 8,
+            paddingBottom: 20,
+            paddingHorizontal: 20,
+            paddingTop: 4,
+          }}
+        >
           <AppText tone="muted" variant="small">
             Choose a line.
           </AppText>
@@ -293,8 +301,15 @@ function ClaimMineSheet({
           width: "100%",
         }}
       >
-        <View style={{ gap: 12, padding: 20 }}>
-          <AppText variant="title">Claim my items</AppText>
+        <SheetHeader onClose={onClose} title="Claim my items" />
+        <View
+          style={{
+            gap: 12,
+            paddingBottom: 20,
+            paddingHorizontal: 20,
+            paddingTop: 4,
+          }}
+        >
           <AppText tone="muted" variant="small">
             Tick the lines you had.
           </AppText>
@@ -558,38 +573,20 @@ export function ClaimForSheet({
           width: "100%",
         }}
       >
-        <View style={{ gap: 12, padding: 20 }}>
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 8,
-              justifyContent: "space-between",
-            }}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="title">Claim for…</AppText>
-              {item ? (
-                <AppText tone="muted" variant="small">
-                  {item.name}
-                </AppText>
-              ) : null}
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={onClose}
-              style={({ pressed }) => ({
-                justifyContent: "center",
-                minHeight: 44,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <AppText tone="accent" variant="heading">
-                Done
-              </AppText>
-            </Pressable>
-          </View>
+        <SheetHeader onClose={onClose} title="Claim for…" />
+        <View
+          style={{
+            gap: 12,
+            paddingBottom: 20,
+            paddingHorizontal: 20,
+            paddingTop: 4,
+          }}
+        >
+          {item ? (
+            <AppText tone="muted" variant="small">
+              {item.name}
+            </AppText>
+          ) : null}
 
           <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
             <View

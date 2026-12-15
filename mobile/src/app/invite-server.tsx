@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { View } from "react-native"
 
 import { Button } from "@/components/button"
@@ -22,36 +22,47 @@ export default function InviteServerScreen() {
   const { connectForInvite } = useSessionActions()
   const router = useRouter()
   const params = useLocalSearchParams<{
-    origin?: string
+    origin?: string | string[]
     pasted?: string | string[]
-    token?: string
+    server?: string | string[]
+    token?: string | string[]
   }>()
   const pastedParam = Array.isArray(params.pasted)
     ? params.pasted[0]
     : params.pasted
-  const [decision] = useState(() => {
-    const target = parseInviteServerParams(params)
-    return target === null
+  const originParam = params.origin ?? params.server
+  const target = parseInviteServerParams({
+    origin: originParam,
+    token: params.token,
+  })
+  const decision =
+    target === null
       ? null
       : decideInviteLink(target, {
           origin: session.origin,
           token: session.token,
         })
-  })
-  const [signedInHost] = useState(() =>
-    session.origin !== null && session.token !== null
-      ? serverHost(session.origin)
-      : null
-  )
+  const confirmed = useRef(false)
+  const redirected = useRef(false)
+  const [paramsReady, setParamsReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    setParamsReady(true)
+  }, [])
+
+  useEffect(() => {
+    if (confirmed.current || redirected.current || !paramsReady) {
+      return
+    }
     if (decision === null) {
+      redirected.current = true
       router.replace(accessibleHome(getSession()))
       return
     }
     if (decision.kind === "open") {
+      redirected.current = true
       if (pastedParam) {
         router.replace({
           params: { pasted: pastedParam, token: decision.token },
@@ -63,16 +74,21 @@ export default function InviteServerScreen() {
       return
     }
     if (decision.kind === "keep-invite") {
+      redirected.current = true
       keepPendingInvite({ pasted: pastedParam ?? null, token: decision.token })
       router.replace(accessibleHome(getSession()))
     }
-  }, [decision, pastedParam, router])
+  }, [decision, paramsReady, pastedParam, router])
 
   if (decision === null || decision.kind !== "confirm") {
     return <Screen>{null}</Screen>
   }
 
   const host = serverHost(decision.origin)
+  const signedInHost =
+    session.origin !== null && session.token !== null
+      ? serverHost(session.origin)
+      : null
   const body =
     signedInHost === null
       ? `This invite is for a group on ${host}. You will sign in there.`
@@ -92,6 +108,7 @@ export default function InviteServerScreen() {
     }
     setError(null)
     setBusy(true)
+    confirmed.current = true
     try {
       await connectForInvite(
         decision.origin,
@@ -100,17 +117,20 @@ export default function InviteServerScreen() {
       )
       router.replace(accessibleHome(getSession()))
     } catch (caught) {
+      confirmed.current = false
       setError(describeConnectFailure(caught).message)
       setBusy(false)
     }
   }
 
   return (
-    <Screen contentStyle={{ justifyContent: "center" }}>
+    <Screen contentStyle={{ paddingTop: 32 }}>
       <View style={{ gap: 10 }}>
         <AppText variant="display">{`Join a group on ${host}?`}</AppText>
         <AppText tone="muted">{body}</AppText>
       </View>
+
+      {error ? <ErrorNotice message={error} /> : null}
 
       <View style={{ gap: 12 }}>
         <Button
@@ -125,8 +145,6 @@ export default function InviteServerScreen() {
           variant="secondary"
         />
       </View>
-
-      {error ? <ErrorNotice message={error} /> : null}
     </Screen>
   )
 }

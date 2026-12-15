@@ -51,6 +51,7 @@ export function ApproveDeviceSheet({
   )
   const [result, setResult] = useState<string | null>(null)
   const [decisionError, setDecisionError] = useState<string | null>(null)
+  const [codeError, setCodeError] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
 
   const subscribed = useScreenSubscribed()
@@ -68,18 +69,22 @@ export function ApproveDeviceSheet({
     setLookup(startLookup(initialCode))
     setResult(null)
     setDecisionError(null)
+    setCodeError(null)
   }, [initialCode, visible])
 
   const editCode = (value: string) => {
     setCode(formatUserCode(value))
     setLookup(null)
     setDecisionError(null)
+    setCodeError(null)
   }
 
   const lookUp = () => {
     if (!isUserCodeComplete(code)) {
+      setCodeError("Enter the code.")
       return
     }
+    setCodeError(null)
     if (lookup === code) {
       void requestQuery.refetch()
       return
@@ -92,6 +97,7 @@ export function ApproveDeviceSheet({
     setCode(value)
     setLookup(value)
     setDecisionError(null)
+    setCodeError(null)
   }
 
   const decide = async (approve: boolean) => {
@@ -122,8 +128,7 @@ export function ApproveDeviceSheet({
       {showCode ? (
         <View style={{ gap: 12 }}>
           <AppText tone="muted" variant="small">
-            Type the code your agent shows. An agent without a browser shows
-            eight characters like BCDF-GHJK.
+            Type the code your agent shows.
           </AppText>
           <TextField
             autoCapitalize="characters"
@@ -131,8 +136,9 @@ export function ApproveDeviceSheet({
             error={
               lookup !== null && requestQuery.error
                 ? deviceRequestErrorMessage(requestQuery.error)
-                : null
+                : codeError
             }
+            hint="Enter the eight-character code to continue."
             label="Code"
             onChangeText={editCode}
             onSubmitEditing={lookUp}
@@ -141,7 +147,6 @@ export function ApproveDeviceSheet({
             value={code}
           />
           <Button
-            disabled={!isUserCodeComplete(code)}
             label="Continue"
             loading={requestQuery.isFetching}
             onPress={lookUp}

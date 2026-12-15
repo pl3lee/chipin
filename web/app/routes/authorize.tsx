@@ -1,7 +1,9 @@
+import { TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import type { LoaderFunctionArgs } from "react-router"
 import { data, redirect, useLoaderData } from "react-router"
 
+import { Alert, AlertDescription } from "~/components/ui/alert"
 import {
   AgentNotice,
   AgentPage,
@@ -22,24 +24,53 @@ export const meta = () => [
   { content: "noindex", name: "robots" },
 ]
 
-// EXPIRED_LINK and FAILED_LINK stand in for every refusal that never reaches a
-// consent card: an unknown client, a redirect URI that does not match, a used
-// or expired request.
 const EXPIRED_LINK =
   "This sign-in link has expired. Start again from your agent."
 const FAILED_LINK =
   "This sign-in link did not work. Start again from your agent."
+const MISSING_LINK =
+  "This sign-in link is missing. Start again from your agent."
+const UNKNOWN_CLIENT =
+  "This agent is not registered on this ChipIn server. Start again from your agent."
+const INVALID_LINK =
+  "This agent is not registered on this ChipIn server, or the sign-in link is not valid. Start again from your agent."
+
+const noticeForError = (code: string | null): string => {
+  switch (code) {
+    case "invalid_client":
+      return UNKNOWN_CLIENT
+    case "invalid_request":
+      return INVALID_LINK
+    case "unsupported_response_type":
+      return "This agent asked for a sign-in type ChipIn does not offer. Start again from your agent."
+    case "invalid_scope":
+      return "This agent asked for access ChipIn does not offer. Start again from your agent."
+    case "invalid_target":
+      return "This agent asked to connect to another server. Start again from your agent."
+    case "unauthorized_client":
+      return "This agent cannot sign in with a link. Start again from your agent."
+    case "access_denied":
+      return "You declined to connect this agent. Start again from your agent."
+    case "server_error":
+      return "ChipIn could not start this sign-in. Start again from your agent."
+    default:
+      return FAILED_LINK
+  }
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url)
 
   if (url.searchParams.has("error")) {
-    return data({ message: FAILED_LINK, state: "notice" as const })
+    return data({
+      message: noticeForError(url.searchParams.get("error")),
+      state: "notice" as const,
+    })
   }
 
   const requestId = url.searchParams.get("request")
   if (!requestId) {
-    return data({ message: EXPIRED_LINK, state: "notice" as const })
+    return data({ message: MISSING_LINK, state: "notice" as const })
   }
 
   const { headers, user } = await getOptionalUser(request)
@@ -121,9 +152,10 @@ function ConsentDecision({
         request={request}
       />
       {error ? (
-        <p className="mt-4 text-destructive text-sm" role="alert">
-          {error}
-        </p>
+        <Alert className="mt-4" variant="destructive">
+          <TriangleAlert />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
     </>
   )

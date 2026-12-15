@@ -9,7 +9,6 @@ import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 const GRID_GAP = 8
-const TILE_BASIS = "47%"
 const TILE_HEIGHT = 64
 const TILE_ICON_SIZE = 20
 
@@ -33,7 +32,7 @@ export function GroupKindPicker({
 
   return (
     <View style={{ gap: GRID_GAP }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GRID_GAP }}>
+      <View style={{ flexDirection: "row", gap: GRID_GAP }}>
         {GROUP_KINDS.map((entry) => {
           const selected = entry.id === value
           const Icon = ICONS[entry.id]
@@ -51,14 +50,13 @@ export function GroupKindPicker({
                 borderColor: selected ? colors.accent : colors.border,
                 borderRadius: radii.control,
                 borderWidth: 1,
-                flexBasis: TILE_BASIS,
-                flexGrow: 1,
+                flex: 1,
                 gap: 6,
-                minHeight: TILE_HEIGHT,
                 justifyContent: "center",
+                minHeight: TILE_HEIGHT,
                 opacity: pressed || disabled ? 0.65 : 1,
-                paddingHorizontal: 8,
-                paddingVertical: 10,
+                paddingHorizontal: 4,
+                paddingVertical: 8,
               })}
             >
               <Icon
@@ -66,7 +64,12 @@ export function GroupKindPicker({
                 size={TILE_ICON_SIZE}
                 strokeWidth={1.8}
               />
-              <AppText tone={selected ? "accent" : "ink"} variant="small">
+              <AppText
+                maxFontSizeMultiplier={1.2}
+                numberOfLines={1}
+                tone={selected ? "accent" : "ink"}
+                variant="caption"
+              >
                 {entry.label}
               </AppText>
             </Pressable>
@@ -83,9 +86,9 @@ export function GroupKindPicker({
 export function GroupKindPickerSkeleton() {
   return (
     <View style={{ gap: GRID_GAP }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GRID_GAP }}>
+      <View style={{ flexDirection: "row", gap: GRID_GAP }}>
         {GROUP_KINDS.map((entry) => (
-          <View key={entry.id} style={{ flexBasis: TILE_BASIS, flexGrow: 1 }}>
+          <View key={entry.id} style={{ flex: 1 }}>
             <SkeletonBlock height={TILE_HEIGHT} radius={radii.control} />
           </View>
         ))}

@@ -42,7 +42,7 @@ export function ConversionLegCard({
   const mine = leg.person.id === meId
 
   return (
-    <div className="space-y-3 rounded-lg border border-border px-4 py-3">
+    <div className="space-y-3 px-4 py-3">
       <div className="flex items-center gap-3">
         <PersonAvatar
           id={leg.person.id}
@@ -52,13 +52,16 @@ export function ConversionLegCard({
         />
         <span className="truncate font-medium text-sm">{text.title}</span>
       </div>
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <span className="block text-muted-foreground text-xs">
             {detail ? "Before" : "Now"}
           </span>
           {text.now.map((part) => (
-            <span className="block text-sm" key={part.currency}>
+            <span
+              className="block text-sm"
+              key={`${part.currency}-${part.direction}`}
+            >
               <span className="text-muted-foreground">
                 {conversionDirectionLabels[part.direction]}{" "}
               </span>
@@ -66,7 +69,7 @@ export function ConversionLegCard({
             </span>
           ))}
         </div>
-        <ArrowRight className="mt-5 size-4 shrink-0 text-muted-foreground" />
+        <ArrowRight className="size-4 shrink-0 self-center text-muted-foreground" />
         <div className="min-w-0 flex-1 space-y-1">
           <span className="block text-muted-foreground text-xs">
             {detail ? "After" : "After converting"}

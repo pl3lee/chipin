@@ -1,6 +1,10 @@
 import { shortDateLabel } from "@chipin/core/date"
 import {
   rangeFilters,
+  TOTALS_LEGEND_I_PAID,
+  TOTALS_LEGEND_MY_SHARE,
+  TOTALS_NO_EXPENSES_TITLE,
+  TOTALS_NO_SPENDING_TITLE,
   TOTALS_PRESETS,
   type TotalsPreset,
   totalsRange,
@@ -66,6 +70,28 @@ const compactMoney = (amountMinor: number, currency: string) => {
     notation: "compact",
     style: "currency",
   }).format(amountMinor / 10 ** exponent)
+}
+
+const niceTicks = (maxValue: number): number[] => {
+  if (maxValue <= 0) {
+    return [0]
+  }
+  const rough = maxValue / 4
+  const magnitude = 10 ** Math.floor(Math.log10(rough))
+  const normalized = rough / magnitude
+  const stepFactor =
+    normalized <= 1
+      ? 1
+      : normalized <= 2
+        ? 2
+        : normalized <= 2.5
+          ? 2.5
+          : normalized <= 5
+            ? 5
+            : 10
+  const step = stepFactor * magnitude
+  const count = Math.ceil(maxValue / step)
+  return Array.from({ length: count + 1 }, (_, index) => index * step)
 }
 
 const monthLabel = (month: string) => {
@@ -145,6 +171,14 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
 
   const insightsQuery = useGetV1Insights({ group_id: groupId, ...range })
   const totalsQuery = useGetV1GroupsByGroupIdTotals(groupId, range)
+  const allTimeQuery = useGetV1GroupsByGroupIdTotals(groupId, {})
+  const allTimeTotals =
+    allTimeQuery.data?.status === 200
+      ? (allTimeQuery.data.data.totals ?? [])
+      : []
+  const allTimeHasSpend = spentByCurrency(allTimeTotals).some(
+    (total) => total.amountMinor > 0
+  )
 
   const rawInsights =
     insightsQuery.data?.status === 200 ? insightsQuery.data.data : null
@@ -202,7 +236,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
           Totals
         </h2>
         <ToggleGroup
-          className="grid w-full grid-cols-2 gap-1 sm:w-fit sm:grid-cols-4"
+          className="flex w-full gap-1 overflow-x-auto sm:w-fit"
           onValueChange={(value) => {
             const next = value[0]
             if (next) {
@@ -213,7 +247,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
         >
           {TOTALS_PRESETS.map((entry) => (
             <ToggleGroupItem
-              className="px-2.5 text-xs"
+              className="min-h-11 shrink-0 px-3 text-sm sm:min-h-8"
               key={entry.id}
               value={entry.id}
             >
@@ -234,15 +268,23 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
       ) : !hasSpend && categoryData.length === 0 ? (
         <EmptyState
           action={
-            preset === "all-time" ? undefined : (
+            allTimeHasSpend && preset !== "all-time" ? (
               <Button onClick={() => setPreset("all-time")} variant="outline">
                 Show all time
               </Button>
-            )
+            ) : undefined
           }
-          description="Totals show up once this group adds expenses."
+          description={
+            allTimeHasSpend
+              ? undefined
+              : "Totals show up once this group adds expenses."
+          }
           icon={ChartPie}
-          title="No spending in this range"
+          title={
+            allTimeHasSpend
+              ? TOTALS_NO_SPENDING_TITLE
+              : TOTALS_NO_EXPENSES_TITLE
+          }
         />
       ) : (
         <>
@@ -296,6 +338,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                           data={categoryData}
                           dataKey="amountMinor"
                           innerRadius={48}
+                          isAnimationActive={false}
                           nameKey="label"
                           outerRadius={78}
                           paddingAngle={2}
@@ -354,14 +397,14 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                   <div className="mt-2 mb-2 flex items-center gap-3 text-muted-foreground text-xs">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="size-2 rounded-sm bg-[var(--chart-1)]" />
-                      my share
+                      {TOTALS_LEGEND_MY_SHARE}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="size-2 rounded-sm bg-[var(--chart-2)]" />
-                      I paid
+                      {TOTALS_LEGEND_I_PAID}
                     </span>
                   </div>
-                  <div className="h-[200px]">
+                  <div className="h-[200px] font-mono [&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground [&_.recharts-cartesian-axis-tick-value]:text-xs">
                     <ResponsiveContainer height="100%" width="100%">
                       <BarChart
                         accessibilityLayer
@@ -381,12 +424,22 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                         />
                         <YAxis
                           axisLine={false}
+                          domain={[0, "dataMax"]}
                           tickFormatter={(value) =>
                             compactMoney(
                               Number(value),
                               totalsSection.data.insights.currency
                             )
                           }
+                          ticks={niceTicks(
+                            Math.max(
+                              ...monthData.flatMap((entry) => [
+                                entry.my_share_minor,
+                                entry.paid_minor,
+                              ]),
+                              0
+                            )
+                          )}
                           tickLine={false}
                           tickMargin={6}
                           width={56}
@@ -406,12 +459,14 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                         <Bar
                           dataKey="my_share_minor"
                           fill="var(--chart-1)"
+                          isAnimationActive={false}
                           name="My share"
                           radius={[4, 4, 0, 0]}
                         />
                         <Bar
                           dataKey="paid_minor"
                           fill="var(--chart-2)"
+                          isAnimationActive={false}
                           name="I paid"
                           radius={[4, 4, 0, 0]}
                         />

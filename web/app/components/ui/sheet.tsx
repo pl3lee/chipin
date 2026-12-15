@@ -65,7 +65,7 @@ function SheetContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-4 right-4 text-muted-foreground"
+                className="absolute top-3 right-3 size-11 text-muted-foreground sm:top-4 sm:right-4 sm:size-9"
                 size="icon-sm"
               />
             }
@@ -89,11 +89,21 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+function SheetBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sheet-body"
+      className={cn("min-h-0 flex-1 overflow-y-auto", className)}
+      {...props}
+    />
+  )
+}
+
 function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-footer"
-      className={cn("mt-auto flex flex-col gap-2 p-6", className)}
+      className={cn("mt-auto flex shrink-0 flex-col gap-2 p-6", className)}
       {...props}
     />
   )
@@ -130,6 +140,7 @@ function SheetDescription({
 
 export {
   Sheet,
+  SheetBody,
   SheetTrigger,
   SheetClose,
   SheetContent,

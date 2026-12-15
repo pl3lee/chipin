@@ -34,7 +34,7 @@ describe("formatScheduleDate", () => {
 describe("scheduleCadence", () => {
   it("joins the frequency and the next date", () => {
     expect(scheduleCadence("monthly", "2026-12-20")).toBe(
-      "monthly · next on Dec 20, 2026"
+      "Monthly · next on Dec 20, 2026"
     )
   })
 })

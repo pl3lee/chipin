@@ -87,12 +87,12 @@ export default function DeleteAccountScreen() {
       <TextField
         autoCapitalize="characters"
         editable={!busy}
-        hint="The word has to match exactly, in capitals."
-        label={`Type ${DELETE_ACCOUNT_CONFIRM_WORD} to confirm`}
+        label={`Type ${DELETE_ACCOUNT_CONFIRM_WORD} in capitals to confirm`}
         onChangeText={(confirmation) =>
           dispatch({ confirmation, type: "confirmationChanged" })
         }
         onSubmitEditing={() => void submit()}
+        placeholder={DELETE_ACCOUNT_CONFIRM_WORD}
         returnKeyType="done"
         value={state.confirmation}
       />

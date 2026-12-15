@@ -1,4 +1,7 @@
-import { stateFromExpense } from "@chipin/core/expense-editor"
+import {
+  RECURRING_EDITOR_TITLE,
+  stateFromExpense,
+} from "@chipin/core/expense-editor"
 import { expensePeople } from "@chipin/core/person"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
 import { useMemo } from "react"
@@ -17,8 +20,10 @@ import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 export default function EditExpenseScreen() {
   const router = useRouter()
-  const params = useLocalSearchParams<{ id: string }>()
+  const params = useLocalSearchParams<{ id: string; recurring?: string }>()
   const expenseId = typeof params.id === "string" ? params.id : ""
+  const title =
+    params.recurring === "1" ? RECURRING_EDITOR_TITLE : "Edit expense"
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
@@ -64,7 +69,7 @@ export default function EditExpenseScreen() {
       <Stack.Screen
         options={{
           headerShown: false,
-          title: "Edit expense",
+          title,
         }}
       />
       {me && initialState ? (
@@ -75,23 +80,28 @@ export default function EditExpenseScreen() {
           onClose={() => router.back()}
           previousExpense={expense ?? null}
           seedPeople={expense ? expensePeople(expense) : []}
+          title={title}
         />
       ) : error ? (
         <EditorLoadFailure
           message="Couldn't load this expense."
           onCancel={() => router.back()}
           onRetry={retry}
-          title="Edit expense"
+          title={title}
         />
       ) : expenseMissing ? (
         <EditorLoadFailure
           message="That expense is not available any more."
           onCancel={() => router.back()}
           onRetry={retry}
-          title="Edit expense"
+          title={title}
         />
       ) : (
-        <ExpenseEditorSkeleton mode="edit" onCancel={() => router.back()} />
+        <ExpenseEditorSkeleton
+          mode="edit"
+          onCancel={() => router.back()}
+          title={title}
+        />
       )}
     </>
   )

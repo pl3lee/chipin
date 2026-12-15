@@ -13,11 +13,13 @@ const SHEET_MAX_WIDTH = 560
 export function Sheet({
   children,
   onClose,
+  showClose = true,
   title,
   visible,
 }: {
   children: ReactNode
   onClose: () => void
+  showClose?: boolean
   title: string
   visible: boolean
 }) {
@@ -64,21 +66,23 @@ export function Sheet({
             <AppText style={{ flex: 1 }} variant="title">
               {title}
             </AppText>
-            <Pressable
-              accessibilityLabel="Close"
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={onClose}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                height: 44,
-                justifyContent: "center",
-                opacity: pressed ? 0.6 : 1,
-                width: 44,
-              })}
-            >
-              <Ionicons color={colors.muted} name="close" size={24} />
-            </Pressable>
+            {showClose ? (
+              <Pressable
+                accessibilityLabel="Close"
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={onClose}
+                style={({ pressed }) => ({
+                  alignItems: "center",
+                  height: 44,
+                  justifyContent: "center",
+                  opacity: pressed ? 0.6 : 1,
+                  width: 44,
+                })}
+              >
+                <Ionicons color={colors.muted} name="close" size={24} />
+              </Pressable>
+            ) : null}
           </View>
           <ScrollView
             style={{ flexShrink: 1 }}

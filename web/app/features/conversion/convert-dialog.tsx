@@ -1,6 +1,5 @@
 import {
   type ConversionLegScope,
-  conversionActivityLine,
   conversionHeading,
   conversionPreviewNote,
   conversionRateLine,
@@ -220,7 +219,7 @@ export function ConvertDialog({
                 <Info className="mt-0.5 size-4 shrink-0" />
                 <span>{conversionPreviewNote}</span>
               </div>
-              <div className="space-y-3">
+              <div className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
                 {visibleConversionLegs(
                   previewBody.legs ?? [],
                   meId,
@@ -295,11 +294,6 @@ export function ConvertDialog({
               </>
             )}
           </div>
-          {step === "preview" && previewBody ? (
-            <p className="text-muted-foreground text-xs">
-              {conversionActivityLine(legScope)}
-            </p>
-          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

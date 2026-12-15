@@ -1,4 +1,4 @@
-import { ArrowLeft, HandCoins } from "lucide-react"
+import { ArrowLeft, TriangleAlert } from "lucide-react"
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
 import {
   data,
@@ -9,6 +9,8 @@ import {
   useNavigation,
 } from "react-router"
 
+import { BrandLogo } from "~/components/brand-mark"
+import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import {
   Field,
@@ -86,23 +88,21 @@ export default function AppReviewRoute() {
 
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <div className="mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center px-5 py-12">
-        <Link
-          className="mb-8 flex items-center gap-2.5 text-muted-foreground text-sm hover:text-foreground"
-          to="/"
-        >
-          <ArrowLeft className="size-4" />
-          Back to sign-in
-        </Link>
-
-        <div className="flex items-center gap-3">
-          <span className="flex size-9 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
-            <HandCoins className="size-4" />
-          </span>
-          <h1 className="font-heading font-semibold text-2xl tracking-tight">
-            App Review sign-in
-          </h1>
+      <div className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-start px-4 py-10 sm:justify-center sm:py-12">
+        <div className="flex items-center justify-between gap-3">
+          <BrandLogo />
+          <Link
+            className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground text-sm hover:text-foreground"
+            to="/"
+          >
+            <ArrowLeft className="size-4" />
+            Back to sign-in
+          </Link>
         </div>
+
+        <h1 className="mt-10 font-heading font-semibold text-2xl tracking-tight">
+          App Review sign-in
+        </h1>
         <p className="mt-3 text-muted-foreground text-sm leading-relaxed">
           This server has a review account for App Review. Sign in with the
           email and password from App Review Information.
@@ -137,12 +137,10 @@ export default function AppReviewRoute() {
             </Field>
 
             {actionData?.error ? (
-              <p
-                className="rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-destructive text-sm"
-                role="alert"
-              >
-                {actionData.error}
-              </p>
+              <Alert variant="destructive">
+                <TriangleAlert />
+                <AlertDescription>{actionData.error}</AlertDescription>
+              </Alert>
             ) : null}
 
             <Button className="w-full" disabled={busy} type="submit">
@@ -150,14 +148,6 @@ export default function AppReviewRoute() {
             </Button>
           </FieldSet>
         </Form>
-
-        <p className="mt-6 text-muted-foreground text-xs">
-          Looking for your own account?{" "}
-          <Link className="underline underline-offset-4" to="/">
-            Sign in with Google or Apple
-          </Link>
-          .
-        </p>
       </div>
     </main>
   )

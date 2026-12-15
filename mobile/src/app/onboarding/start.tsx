@@ -1,12 +1,21 @@
+import {
+  START_ADD_FRIEND_BODY,
+  START_ADD_FRIEND_LABEL,
+  START_CREATE_GROUP_BODY,
+  START_CREATE_GROUP_LABEL,
+  START_LOOK_AROUND_BODY,
+  START_LOOK_AROUND_LABEL,
+  START_WITH_SOMETHING_BODY,
+  START_WITH_SOMETHING_TITLE,
+} from "@chipin/core/first-run"
 import { Ionicons } from "@expo/vector-icons"
 import type { StyleProp, ViewStyle } from "react-native"
-import { Pressable, ScrollView, View } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { Pressable, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { FlowBack } from "@/components/onboarding/flow-back"
 import { useTarget } from "@/components/onboarding/target"
-import { contentColumn } from "@/components/screen"
+import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
@@ -27,27 +36,26 @@ const CHOICES: readonly {
   value: OnboardingChoice
 }[] = [
   {
-    body: "A household, a trip, or a couple.",
+    body: START_CREATE_GROUP_BODY,
     icon: "people-outline",
-    label: "Create a group",
+    label: START_CREATE_GROUP_LABEL,
     value: "group",
   },
   {
-    body: "Add someone you split costs with.",
+    body: START_ADD_FRIEND_BODY,
     icon: "person-add-outline",
-    label: "Add a friend",
+    label: START_ADD_FRIEND_LABEL,
     value: "friend",
   },
   {
-    body: "Look at the app first. Both choices stay in it.",
+    body: START_LOOK_AROUND_BODY,
     icon: "compass-outline",
-    label: "Look around",
+    label: START_LOOK_AROUND_LABEL,
     value: "look",
   },
 ]
 
 export default function StartScreen() {
-  const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const me = successData(meQuery.data?.data)
@@ -65,54 +73,30 @@ export default function StartScreen() {
   }
 
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={{ backgroundColor: colors.page, flex: 1 }}
-    >
-      <ScrollView
-        contentContainerStyle={{
-          ...contentColumn,
-          flexGrow: 1,
-          gap: 20,
-          paddingBottom: 32,
-          paddingHorizontal: 20,
-          paddingTop: 8,
-        }}
-      >
-        <FlowBack onPress={() => target({ kind: "back" })} />
+    <Screen contentStyle={{ paddingTop: 16 }}>
+      <FlowBack onPress={() => target({ kind: "back" })} />
 
-        <View
-          style={{
-            flexGrow: 1,
-            gap: 20,
-            justifyContent: "center",
-            paddingBottom: 24,
-          }}
-        >
-          <View style={{ gap: 8 }}>
-            <AppText variant="display">Start with something</AppText>
-            <AppText tone="muted">
-              Both take a minute. You can do the other one from the app at any
-              time.
-            </AppText>
-          </View>
-
-          <View style={{ gap: 10 }}>
-            {CHOICES.map((choice) => (
-              <ChoiceRow
-                body={choice.body}
-                icon={choice.icon}
-                key={choice.value}
-                label={choice.label}
-                onPress={() => choose(choice.value)}
-              />
-            ))}
-          </View>
-
-          <Button label="Skip" onPress={skip} variant="ghost" />
+      <View style={{ gap: 20 }}>
+        <View style={{ gap: 8 }}>
+          <AppText variant="display">{START_WITH_SOMETHING_TITLE}</AppText>
+          <AppText tone="muted">{START_WITH_SOMETHING_BODY}</AppText>
         </View>
-      </ScrollView>
-    </SafeAreaView>
+
+        <View style={{ gap: 10 }}>
+          {CHOICES.map((choice) => (
+            <ChoiceRow
+              body={choice.body}
+              icon={choice.icon}
+              key={choice.value}
+              label={choice.label}
+              onPress={() => choose(choice.value)}
+            />
+          ))}
+        </View>
+
+        <Button label="Skip" onPress={skip} variant="ghost" />
+      </View>
+    </Screen>
   )
 }
 

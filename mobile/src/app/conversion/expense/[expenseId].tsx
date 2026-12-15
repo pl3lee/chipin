@@ -47,7 +47,7 @@ export default function ConversionFromExpenseScreen() {
       {!expenseQuery.isLoading && !expense && !expenseQuery.error ? (
         <EmptyState
           body="It may have been removed, or that entry is not a conversion."
-          title="This conversion is not available."
+          title="This conversion is not available"
         />
       ) : null}
     </Screen>

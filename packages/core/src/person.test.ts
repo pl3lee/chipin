@@ -6,6 +6,7 @@ import {
   expensePeople,
   isSignInMethodsUnavailable,
   midSentenceName,
+  PLACEHOLDER_STATUS_LABEL,
   personAccessibleName,
 } from "./person"
 
@@ -33,6 +34,10 @@ describe("isSignInMethodsUnavailable", () => {
 })
 
 describe("personAccessibleName", () => {
+  it("labels a placeholder with the same not signed up wording", () => {
+    expect(PLACEHOLDER_STATUS_LABEL).toBe("Placeholder · not signed up yet")
+  })
+
   it("marks a placeholder as not signed up yet", () => {
     expect(
       personAccessibleName({ is_placeholder: true, name: " Noor Haddad " })

@@ -8,13 +8,19 @@ import type {
 
 import {
   type HomeBalances,
+  homeConversionBreakdown,
   homeConversionLine,
   homeConversionParts,
+  homeConversionSourceCurrencies,
   homeFigures,
+  homeNetGroups,
   homePeople,
+  homePersonBalanceLine,
+  homePersonBalanceParts,
   homePersonSourcesLine,
   homeStanding,
   homeSummary,
+  homeSummaryGroups,
 } from "./home"
 
 const person = (id: string, name: string): Person => ({
@@ -415,6 +421,142 @@ describe("homeConversionLine", () => {
 
     expect(homeConversionLine(onlyTarget)).toBeNull()
     expect(homeConversionLine(notConverted)).toBeNull()
+  })
+})
+
+describe("homePersonBalance", () => {
+  it("merges same-direction currencies in the row phrase", () => {
+    const alex = homePeople([
+      {
+        balances: [
+          { amount_minor: 20000, currency: "CAD" },
+          { amount_minor: 60000, currency: "THB" },
+          { amount_minor: -78031, currency: "USD" },
+        ],
+        person: person("f1", "Alex Chen"),
+      },
+    ]).active[0]
+    if (!alex) {
+      throw new Error("Alex row missing")
+    }
+    expect(homePersonBalanceLine(alex)).toBe(
+      "owes you CA$200.00 and ฿600.00, and you owe $780.31"
+    )
+    expect(homePersonBalanceParts(alex)).toEqual([
+      { kind: "text", text: "owes you " },
+      { amountMinor: 20000, currency: "CAD", direction: "owed", kind: "money" },
+      { kind: "text", text: " and " },
+      { amountMinor: 60000, currency: "THB", direction: "owed", kind: "money" },
+      { kind: "text", text: ", and you owe " },
+      { amountMinor: 78031, currency: "USD", direction: "owe", kind: "money" },
+    ])
+  })
+})
+
+describe("homeSummaryGroups and homeNetGroups", () => {
+  it("groups amounts by direction so a direction is named once", () => {
+    const figures = homeFigures(
+      balances({
+        converted: null,
+        totals: [
+          total("USD", 0, 500, -500),
+          total("EUR", 0, 400, -400),
+          total("CAD", 900, 0, 900),
+        ],
+      })
+    )
+    expect(homeSummaryGroups(figures)).toEqual([
+      {
+        amounts: [
+          { amountMinor: 500, currency: "USD" },
+          { amountMinor: 400, currency: "EUR" },
+        ],
+        direction: "owe",
+      },
+      {
+        amounts: [{ amountMinor: 900, currency: "CAD" }],
+        direction: "owed",
+      },
+    ])
+    expect(homeNetGroups(figures)).toEqual([
+      {
+        amounts: [
+          { amountMinor: 500, currency: "USD" },
+          { amountMinor: 400, currency: "EUR" },
+        ],
+        direction: "owe",
+      },
+      {
+        amounts: [{ amountMinor: 900, currency: "CAD" }],
+        direction: "owed",
+      },
+    ])
+  })
+})
+
+describe("homeConversionBreakdown", () => {
+  it("turns each converted part into its target amount with the rate date", () => {
+    const figures = homeFigures(
+      balances({
+        converted: {
+          currency: "USD",
+          i_owe_minor: 0,
+          net_minor: 0,
+          owed_to_me_minor: 0,
+          rates_date: "2026-11-26",
+        },
+        totals: [
+          total("USD", 0, 0, 0),
+          total("EUR", 4000, 0, 4000),
+          total("THB", 60000, 0, 60000),
+        ],
+      })
+    )
+    expect(homeConversionSourceCurrencies(figures)).toEqual(["EUR", "THB"])
+    expect(
+      homeConversionBreakdown(figures, (source, target) =>
+        source === "EUR"
+          ? "1.25"
+          : source === "THB" && target === "USD"
+            ? "0.03"
+            : null
+      )
+    ).toEqual({
+      currency: "USD",
+      ratesDate: "2026-11-26",
+      rows: [
+        {
+          amountMinor: 4000,
+          convertedAmountMinor: 5000,
+          currency: "EUR",
+          direction: "owed",
+        },
+        {
+          amountMinor: 60000,
+          convertedAmountMinor: 1800,
+          currency: "THB",
+          direction: "owed",
+        },
+      ],
+    })
+  })
+
+  it("leaves a missing rate unset and is absent without a conversion", () => {
+    const figures = homeFigures(
+      balances({
+        totals: [total("USD", 0, 0, 0), total("EUR", 4000, 0, 4000)],
+      })
+    )
+    expect(
+      homeConversionBreakdown(figures, () => null)?.rows[0]
+        ?.convertedAmountMinor
+    ).toBeNull()
+    expect(
+      homeConversionBreakdown(
+        homeFigures(balances({ converted: null, totals: [] })),
+        () => "1"
+      )
+    ).toBeNull()
   })
 })
 

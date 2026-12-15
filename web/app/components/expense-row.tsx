@@ -1,7 +1,6 @@
 import { expenseEffect } from "@chipin/core/expense-effect"
 import { deletedExpenseLabel } from "@chipin/core/expense-search"
 import type { Expense } from "@chipin/core/generated/model"
-import { formatMoney } from "@chipin/core/money"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, HandCoins, Repeat, RotateCcw } from "lucide-react"
@@ -179,9 +178,12 @@ export function ExpenseRow({
           <span className="font-medium">
             {midSentenceName(receiver?.person ?? to?.person, meId)}
           </span>{" "}
-          <span className={cn("font-mono", deleted && "line-through")}>
-            {formatMoney(expense.total_minor, expense.currency)}
-          </span>
+          <Money
+            amountMinor={expense.total_minor}
+            className={deleted ? "line-through" : undefined}
+            currency={expense.currency}
+            tone="ink"
+          />
           {converted ? (
             <ApproxAmount className="ml-1" converted={converted} />
           ) : null}
@@ -220,11 +222,14 @@ export function ExpenseRow({
             <Badge className="text-[10px]">Confirm items</Badge>
           ) : null}
         </span>
-        <span className="block truncate text-muted-foreground text-xs">
+        <span className="block min-w-0 truncate text-muted-foreground text-xs">
           {payerNames(expense, meId)} paid{" "}
-          <span className={deleted ? "line-through" : undefined}>
-            {formatMoney(expense.total_minor, expense.currency)}
-          </span>
+          <Money
+            amountMinor={expense.total_minor}
+            className={deleted ? "line-through" : undefined}
+            currency={expense.currency}
+            tone="ink"
+          />
           {converted ? (
             <ApproxAmount className="ml-1" converted={converted} />
           ) : null}

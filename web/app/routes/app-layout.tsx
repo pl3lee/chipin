@@ -3,7 +3,6 @@ import {
   ArrowLeftRight,
   Bot,
   ChevronsUpDown,
-  HandCoins,
   House,
   LogOut,
   type LucideIcon,
@@ -34,6 +33,7 @@ import {
   AnalyticsIdentify,
   forgetPersonAnalytics,
 } from "~/components/analytics"
+import { BrandLogo } from "~/components/brand-mark"
 import { PersonAvatar } from "~/components/person-avatar"
 import { ShortcutsDialog } from "~/components/shortcuts-dialog"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -42,6 +42,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -204,12 +205,9 @@ function AccountMenu({
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <SunMoon />
-            Theme
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
+        {compact ? (
+          <>
+            <DropdownMenuLabel>Theme</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               onValueChange={setTheme}
               value={theme ?? "system"}
@@ -227,8 +225,34 @@ function AccountMenu({
                 System
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+          </>
+        ) : (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <SunMoon />
+              Theme
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup
+                onValueChange={setTheme}
+                value={theme ?? "system"}
+              >
+                <DropdownMenuRadioItem value="light">
+                  <Sun />
+                  Light
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="dark">
+                  <Moon />
+                  Dark
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="system">
+                  <Monitor />
+                  System
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
         <DropdownMenuSeparator />
         <Form action="/auth/logout" method="post">
           <DropdownMenuItem
@@ -256,14 +280,7 @@ function SidebarPanel({ shell }: { shell: ShellData }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-16 shrink-0 items-center px-5">
-        <Link className="flex items-center gap-2.5" to="/app">
-          <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
-            <HandCoins className="size-4" />
-          </span>
-          <span className="font-heading font-semibold text-[1.35rem] tracking-tight">
-            ChipIn
-          </span>
-        </Link>
+        <BrandLogo to="/app" />
       </div>
 
       <div className="px-3">
@@ -332,14 +349,7 @@ function SidebarPanel({ shell }: { shell: ShellData }) {
 function MobileHeader({ shell }: { shell: ShellData }) {
   return (
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-border border-b bg-background/90 px-3 backdrop-blur lg:hidden">
-      <Link className="flex items-center gap-2" to="/app">
-        <span className="flex size-7 items-center justify-center rounded-[8px] bg-primary text-primary-foreground">
-          <HandCoins className="size-3.5" />
-        </span>
-        <span className="font-heading font-semibold text-lg tracking-tight">
-          ChipIn
-        </span>
-      </Link>
+      <BrandLogo to="/app" />
       <div className="ml-auto flex items-center gap-1">
         <Link
           aria-label="Search"
@@ -397,6 +407,11 @@ function ShellFrame({
   const { openExpenseEditor } = useExpenseEditor()
   const { open: openSettleUp } = useSettleUp()
   const location = useLocation()
+  const hideFloatingAdd =
+    /^\/app\/settings(?:\/|$)/.test(location.pathname) ||
+    /^\/app\/groups\/[^/]+\/(?:balances|settings)(?:\/|$)/.test(
+      location.pathname
+    )
   const pageContext = (() => {
     const group = /^\/app\/groups\/([^/]+)/.exec(location.pathname)
     if (group?.[1]) {
@@ -437,20 +452,29 @@ function ShellFrame({
       <div className="lg:pl-[248px]">
         <div className="mx-auto flex min-h-svh w-full max-w-[880px] flex-col">
           <MobileHeader shell={shell} />
-          <main className="flex-1 px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-0 lg:pt-2 lg:pb-12">
+          <main
+            className={cn(
+              "flex-1 px-4 sm:px-6 lg:px-0 lg:pt-2 lg:pb-12",
+              hideFloatingAdd
+                ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
+                : "pb-[calc(10rem+env(safe-area-inset-bottom))]"
+            )}
+          >
             {children}
           </main>
         </div>
       </div>
 
-      <Button
-        aria-label="Add expense"
-        className="fixed right-4 bottom-20 z-30 size-14 rounded-full shadow-[0_12px_28px_-12px_oklch(0.45_0.09_165/0.7)] lg:hidden"
-        onClick={() => openExpenseEditor()}
-        size="icon-lg"
-      >
-        <Plus className="size-6" />
-      </Button>
+      {hideFloatingAdd ? null : (
+        <Button
+          aria-label="Add expense"
+          className="fixed right-4 bottom-20 z-30 size-14 rounded-full shadow-[0_12px_28px_-12px_oklch(0.45_0.09_165/0.7)] lg:hidden"
+          onClick={() => openExpenseEditor()}
+          size="icon-lg"
+        >
+          <Plus className="size-6" />
+        </Button>
+      )}
 
       <MobileTabBar />
 

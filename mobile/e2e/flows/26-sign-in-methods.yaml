@@ -1,5 +1,5 @@
 appId: app.chipin.mobile
-name: Settings - sign-in methods, and the refused last disconnect
+name: Settings - sign-in methods, and the last-method safeguard
 tags: [settings]
 ---
 - runFlow: ../subflows/boot.yaml
@@ -19,23 +19,19 @@ tags: [settings]
     visible: "Not connected"
     timeout: 20000
 - assertVisible: "dev@chipin.local"
-- assertVisible: "Disconnect"
+- assertVisible: "Google"
+- assertVisible: "Apple"
 
-# The person's only way in is refused, so they can still sign in tomorrow.
-- tapOn: "Disconnect"
-- extendedWaitUntil:
-    visible: "^Disconnect Google$"
-    timeout: 20000
-- tapOn: "^Disconnect Google$"
+# The person's only way in keeps its row with the safeguard in place, so
+# disconnecting it is never offered and no refusal alert is needed.
 - extendedWaitUntil:
     visible: "This is your only way to sign in[.] Connect another one before disconnecting it[.]"
     timeout: 20000
-- assertVisible: "Could not disconnect"
-- tapOn: "OK"
-- extendedWaitUntil:
-    visible: "dev@chipin.local"
-    timeout: 20000
-- assertVisible: "Disconnect"
+- assertVisible: "Connected"
+- assertVisible: "^Connect$"
+- assertNotVisible: "^Disconnect$"
+- assertNotVisible: "Could not disconnect"
+- assertNotVisible: "OK"
 
 # Back on Settings the row is still the way in to this screen.
 - runFlow: ../subflows/back.yaml

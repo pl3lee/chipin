@@ -73,7 +73,7 @@ function GroupRow({
 
   return (
     <Link
-      className="flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       to={`/app/groups/${group.id}`}
     >
       <GroupKindIcon kind={group.kind} />
@@ -92,7 +92,7 @@ function GroupsSkeleton() {
   return (
     <div className="divide-y divide-border">
       {["one", "two", "three", "four", "five"].map((key) => (
-        <div className="flex items-center gap-3 px-2 py-3" key={key}>
+        <div className="flex items-center gap-3 px-4 py-3" key={key}>
           <Skeleton className="size-9 rounded-[9px]" />
           <Skeleton className="h-4 w-48" />
           <Skeleton className="ml-auto h-4 w-24" />
@@ -128,15 +128,17 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
   const convertedFor = (groupId: string) => myGroupConverted(balances, groupId)
 
   return (
-    <div className="py-5 lg:py-8">
+    <div className="max-w-2xl py-5 lg:py-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading font-semibold text-4xl tracking-tight">
+        <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
           Groups
         </h1>
-        <Button onClick={() => setCreateOpen(true)}>
-          <UsersRound />
-          New group
-        </Button>
+        {active.length > 0 || archived.length > 0 || groupsQuery.isError ? (
+          <Button onClick={() => setCreateOpen(true)}>
+            <UsersRound />
+            New group
+          </Button>
+        ) : null}
       </header>
 
       <div className="mt-5">
@@ -157,7 +159,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
             }
             description="We could not load your groups. Check the connection and try again."
             icon={UsersRound}
-            title="Groups did not load"
+            title="Groups did not load."
           />
         ) : active.length === 0 ? (
           <EmptyState
@@ -169,10 +171,10 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
             }
             description="Start with a home, a trip, or the people you split bills with."
             icon={UsersRound}
-            title="No groups yet"
+            title="No groups yet."
           />
         ) : (
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
             {active.map((group) => (
               <GroupRow
                 converted={convertedFor(group.id)}
@@ -194,7 +196,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
               {showArchived ? "Hide archived" : "Show archived"}
             </button>
             {showArchived ? (
-              <div className="mt-2 divide-y divide-border">
+              <div className="mt-2 divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
                 {archived.map((group) => (
                   <GroupRow
                     converted={convertedFor(group.id)}

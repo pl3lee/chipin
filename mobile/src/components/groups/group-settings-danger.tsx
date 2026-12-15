@@ -1,8 +1,9 @@
 import type { GroupBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
-import { Alert, View } from "react-native"
+import { View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
+import { ConfirmSheet } from "@/components/confirm-sheet"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import { useDeleteV1GroupsByGroupId } from "@/generated/api/client"
@@ -25,6 +26,7 @@ export function GroupSettingsDanger({
     text: string
     tone: TextTone
   } | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const isArchived = group.archived_at !== null
 
   const deleteGroup = async () => {
@@ -39,23 +41,12 @@ export function GroupSettingsDanger({
   }
 
   const confirmDelete = () => {
-    Alert.alert(
-      `Delete ${group.name} permanently?`,
-      "Every expense, comment and receipt in this group is removed. This cannot be undone.",
-      [
-        { style: "cancel", text: "Cancel" },
-        {
-          onPress: () => void deleteGroup(),
-          style: "destructive",
-          text: "Delete group",
-        },
-      ]
-    )
+    setDeleteOpen(true)
   }
 
   return (
     <SettingsSection
-      description="Archiving keeps every expense but hides the group from your lists. Deleting is permanent."
+      description="Archiving hides the group; deleting is permanent."
       title="Danger zone"
     >
       <View style={{ gap: 8 }}>
@@ -99,6 +90,15 @@ export function GroupSettingsDanger({
           {message.text}
         </AppText>
       ) : null}
+      <ConfirmSheet
+        confirmLabel="Delete group"
+        destructive
+        message="Every expense, comment and receipt in this group is removed. This cannot be undone."
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={() => void deleteGroup()}
+        title={`Delete ${group.name} permanently?`}
+        visible={deleteOpen}
+      />
     </SettingsSection>
   )
 }

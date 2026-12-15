@@ -31,11 +31,13 @@ export function CommentsSection({
   meId,
   onAdd,
   onDelete,
+  readOnly = false,
 }: {
   comments: readonly CommentBody[]
   meId: string
   onAdd: (body: string) => Promise<void>
   onDelete: (comment: CommentBody) => void
+  readOnly?: boolean
 }) {
   const { colors } = useTheme()
   const [draft, setDraft] = useState("")
@@ -104,9 +106,11 @@ export function CommentsSection({
                   hitSlop={8}
                   onPress={() => onDelete(comment)}
                   style={({ pressed }) => ({
-                    alignSelf: "flex-start",
+                    alignItems: "center",
+                    height: 44,
+                    justifyContent: "center",
                     opacity: pressed ? 0.6 : 1,
-                    padding: 2,
+                    width: 44,
                   })}
                 >
                   <Ionicons
@@ -121,55 +125,57 @@ export function CommentsSection({
         </View>
       ) : null}
 
-      <View style={COMPOSER_ROW}>
-        <TextInput
-          accessibilityLabel="Add a comment"
-          autoCapitalize="sentences"
-          onChangeText={setDraft}
-          onSubmitEditing={() => void submit()}
-          placeholder="Add a comment"
-          placeholderTextColor={colors.muted}
-          returnKeyType="send"
-          selectionColor={colors.accent}
-          style={{
-            backgroundColor: colors.card,
-            borderColor: colors.border,
-            borderRadius: radii.control,
-            borderWidth: 1,
-            color: colors.ink,
-            flex: 1,
-            fontFamily: "Geist_400Regular",
-            fontSize: 16,
-            minHeight: COMPOSER_HEIGHT,
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-          }}
-          value={draft}
-        />
-        <Pressable
-          accessible
-          accessibilityLabel="Send comment"
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canSend }}
-          disabled={!canSend}
-          onPress={() => void submit()}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.accent,
-            borderRadius: radii.control,
-            height: COMPOSER_HEIGHT,
-            justifyContent: "center",
-            opacity: canSend ? 1 : 0.5,
-            width: COMPOSER_HEIGHT,
-          }}
-        >
-          {sending ? (
-            <ActivityIndicator color={colors.onAccent} size="small" />
-          ) : (
-            <Ionicons color={colors.onAccent} name="send" size={18} />
-          )}
-        </Pressable>
-      </View>
+      {readOnly ? null : (
+        <View style={COMPOSER_ROW}>
+          <TextInput
+            accessibilityLabel="Add a comment"
+            autoCapitalize="sentences"
+            onChangeText={setDraft}
+            onSubmitEditing={() => void submit()}
+            placeholder="Add a comment"
+            placeholderTextColor={colors.muted}
+            returnKeyType="send"
+            selectionColor={colors.accent}
+            style={{
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderRadius: radii.control,
+              borderWidth: 1,
+              color: colors.ink,
+              flex: 1,
+              fontFamily: "Geist_400Regular",
+              fontSize: 16,
+              minHeight: COMPOSER_HEIGHT,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+            }}
+            value={draft}
+          />
+          <Pressable
+            accessible
+            accessibilityLabel="Send comment"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSend }}
+            disabled={!canSend}
+            onPress={() => void submit()}
+            style={{
+              alignItems: "center",
+              backgroundColor: colors.accent,
+              borderRadius: radii.control,
+              height: COMPOSER_HEIGHT,
+              justifyContent: "center",
+              opacity: canSend ? 1 : 0.5,
+              width: COMPOSER_HEIGHT,
+            }}
+          >
+            {sending ? (
+              <ActivityIndicator color={colors.onAccent} size="small" />
+            ) : (
+              <Ionicons color={colors.onAccent} name="send" size={18} />
+            )}
+          </Pressable>
+        </View>
+      )}
     </DetailSection>
   )
 }

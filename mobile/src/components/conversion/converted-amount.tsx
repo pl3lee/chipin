@@ -27,7 +27,7 @@ export function ApproximateMoney({
     >
       {"≈ "}
       <Money
-        amountMinor={amountMinor}
+        amountMinor={Math.abs(amountMinor)}
         currency={currency}
         tone="muted"
         variant={variant}
@@ -49,12 +49,14 @@ export function ConvertedAmount({
     return null
   }
 
+  const magnitude = Math.abs(converted.amountMinor)
+
   return (
     <ApproximateMoney
-      amountMinor={converted.amountMinor}
+      amountMinor={magnitude}
       currency={converted.currency}
       label={approximateMoneyLabel(
-        converted.amountMinor,
+        magnitude,
         converted.currency,
         converted.ratesDate
       )}

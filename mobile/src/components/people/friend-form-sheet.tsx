@@ -10,8 +10,9 @@ import {
 import type { Person } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
-import { Alert, View } from "react-native"
+import { View } from "react-native"
 import { Button } from "@/components/button"
+import { ConfirmSheet } from "@/components/confirm-sheet"
 import { ErrorNotice } from "@/components/error-notice"
 import { TextField } from "@/components/text-field"
 import { useToast } from "@/components/toast"
@@ -40,6 +41,7 @@ export function FriendFormSheet({
   const [input, setInput] = useState<FriendInput>({ email: "", name: "" })
   const [errors, setErrors] = useState<FriendFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const [discardOpen, setDiscardOpen] = useState(false)
   const formGeneration = useRef(0)
   const wasVisible = useRef(false)
   const openPersonId = useRef<string | undefined>(undefined)
@@ -52,6 +54,7 @@ export function FriendFormSheet({
     wasVisible.current = visible
     if (!visible) {
       openPersonId.current = undefined
+      setDiscardOpen(false)
       return
     }
     openPersonId.current = person?.id
@@ -67,6 +70,7 @@ export function FriendFormSheet({
     setInput({ email: "", name: "" })
     setErrors({})
     setFormError(null)
+    setDiscardOpen(false)
     onClose()
   }
 
@@ -77,14 +81,7 @@ export function FriendFormSheet({
       return
     }
     if (!editing && friendFormIsDirty(input)) {
-      Alert.alert(friendDiscardCopy.title, friendDiscardCopy.body, [
-        { text: friendDiscardCopy.cancel, style: "cancel" },
-        {
-          text: friendDiscardCopy.confirm,
-          style: "destructive",
-          onPress: finishClose,
-        },
-      ])
+      setDiscardOpen(true)
       return
     }
     finishClose()
@@ -127,10 +124,10 @@ export function FriendFormSheet({
       if (formGeneration.current !== generation) {
         return
       }
-      if (updated) {
-        Alert.alert("Details updated")
-      }
       finishClose()
+      if (updated) {
+        toast.show({ check: true, message: "Details updated." })
+      }
       if (addedMessage !== null) {
         toast.show({ check: true, message: addedMessage })
       }
@@ -142,61 +139,74 @@ export function FriendFormSheet({
   }
 
   return (
-    <Sheet
-      onClose={requestClose}
-      title={editing ? "Edit details" : "Add a friend"}
-      visible={visible}
-    >
-      <TextField
-        autoCapitalize="words"
-        autoFocus={!editing}
-        editable={!saving}
-        error={errors.name}
-        hint="This is the name on their expenses and balances."
-        label="Name"
-        maxLength={80}
-        onChangeText={(value) => {
-          setInput((current) => ({ ...current, name: value }))
-          setErrors((current) => ({ ...current, name: undefined }))
-        }}
-        placeholder="Sam Rivera"
-        value={input.name}
-      />
-
-      <TextField
-        editable={!saving}
-        error={errors.email}
-        hint={
-          editing
-            ? "With the right email they can sign in and take over this placeholder."
-            : "With an email, an existing ChipIn member is added straight to your friends."
-        }
-        keyboardType="email-address"
-        label="Email (optional)"
-        onChangeText={(value) => {
-          setInput((current) => ({ ...current, email: value }))
-          setErrors((current) => ({ ...current, email: undefined }))
-        }}
-        placeholder="sam@example.com"
-        value={input.email}
-      />
-
-      {formError ? <ErrorNotice message={formError} /> : null}
-
-      <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
-        <Button
-          disabled={saving}
-          label="Cancel"
-          onPress={requestClose}
-          variant="ghost"
+    <>
+      <Sheet
+        onClose={requestClose}
+        showClose={false}
+        title={editing ? "Edit details" : "Add a friend"}
+        visible={visible}
+      >
+        <TextField
+          autoCapitalize="words"
+          autoFocus={!editing}
+          editable={!saving}
+          error={errors.name}
+          hint="This is the name on their expenses and balances."
+          label="Name"
+          maxLength={80}
+          onChangeText={(value) => {
+            setInput((current) => ({ ...current, name: value }))
+            setErrors((current) => ({ ...current, name: undefined }))
+          }}
+          placeholder="Sam Rivera"
+          value={input.name}
         />
-        <Button
-          label={editing ? "Save details" : "Add friend"}
-          loading={saving}
-          onPress={() => void submit()}
-          style={{ flex: 1 }}
+
+        <TextField
+          editable={!saving}
+          error={errors.email}
+          hint={
+            editing
+              ? "With the right email they can sign in and take over this placeholder."
+              : "With an email, an existing ChipIn member is added straight to your friends."
+          }
+          keyboardType="email-address"
+          label="Email (optional)"
+          onChangeText={(value) => {
+            setInput((current) => ({ ...current, email: value }))
+            setErrors((current) => ({ ...current, email: undefined }))
+          }}
+          placeholder="sam@example.com"
+          value={input.email}
         />
-      </View>
-    </Sheet>
+
+        {formError ? <ErrorNotice message={formError} /> : null}
+
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+          <Button
+            disabled={saving}
+            label="Cancel"
+            onPress={requestClose}
+            variant="ghost"
+          />
+          <Button
+            label={editing ? "Save details" : "Add friend"}
+            loading={saving}
+            onPress={() => void submit()}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Sheet>
+      <ConfirmSheet
+        cancelLabel={friendDiscardCopy.cancel}
+        confirmLabel={friendDiscardCopy.confirm}
+        destructive
+        message={friendDiscardCopy.body}
+        onCancel={() => setDiscardOpen(false)}
+        onConfirm={finishClose}
+        title={friendDiscardCopy.title}
+        visible={discardOpen}
+      />
+    </>
   )
 }

@@ -141,9 +141,9 @@ export function SignInMethodsSection() {
   return (
     <section
       aria-labelledby="sign-in-methods-heading"
-      className="mt-6 max-w-2xl overflow-hidden rounded-[10px] border border-border bg-card"
+      className="mt-6 overflow-hidden rounded-[10px] border border-border bg-card"
     >
-      <header className="flex items-start gap-2.5 border-border border-b border-dashed px-4 py-3.5">
+      <header className="flex items-start gap-2.5 border-border border-b px-6 py-5">
         <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
           <KeyRound className="size-4" />
         </span>
@@ -161,12 +161,9 @@ export function SignInMethodsSection() {
       </header>
 
       {methodsQuery.isPending ? (
-        <div className="space-y-2 p-3">
+        <div className="space-y-2 px-6 py-4">
           {[0, 1].map((row) => (
-            <div
-              className="flex items-center gap-3 rounded-lg border border-border px-3 py-3"
-              key={row}
-            >
+            <div className="flex items-center gap-3" key={row}>
               <div className="flex-1 space-y-2">
                 <Skeleton className="h-4 w-24" />
                 <Skeleton className="h-3 w-44" />
@@ -176,7 +173,7 @@ export function SignInMethodsSection() {
           ))}
         </div>
       ) : methodsQuery.isError ? (
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center justify-between gap-3 px-6 py-4">
           <p className="text-muted-foreground text-sm">
             {errorMessage(methodsQuery.error)}
           </p>
@@ -189,10 +186,10 @@ export function SignInMethodsSection() {
           </Button>
         </div>
       ) : (
-        <ul className="divide-y divide-dashed divide-border">
+        <ul className="divide-y divide-border">
           {methods.map((method) => (
             <li
-              className="flex items-center gap-3 px-4 py-3"
+              className="flex items-center gap-3 px-6 py-4"
               key={method.provider}
             >
               <div className="min-w-0 flex-1">
@@ -229,7 +226,7 @@ export function SignInMethodsSection() {
 
       {refusal && (
         <p
-          className="border-border border-t px-4 py-3 text-destructive text-sm"
+          className="border-border border-t px-6 py-4 text-destructive text-sm"
           role="alert"
         >
           {refusal}

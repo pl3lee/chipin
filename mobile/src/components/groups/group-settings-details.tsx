@@ -7,10 +7,10 @@ import {
   CurrencyPicker,
   CurrencyPickerSkeleton,
 } from "@/components/currency-picker"
-import { Notice } from "@/components/notice"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
+import { useToast } from "@/components/toast"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import { describeError } from "@/lib/errors"
 import { type GroupKind, isGroupKind } from "@/lib/group-kind"
@@ -21,6 +21,7 @@ import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 
 export function GroupSettingsDetails({ group }: { group: GroupBody }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const stacked = useStackedRows()
   const update = usePatchV1GroupsByGroupId()
   const [name, setName] = useState(group.name)
@@ -29,10 +30,6 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
   )
   const [currency, setCurrency] = useState(group.default_currency)
   const [nameError, setNameError] = useState<string | null>(null)
-  const [message, setMessage] = useState<{
-    text: string
-    tone: "error" | "success"
-  } | null>(null)
 
   const isDirty =
     name.trim() !== group.name ||
@@ -56,24 +53,20 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
     }
 
     setNameError(null)
-    setMessage(null)
     try {
       await update.mutateAsync({
         data: { default_currency: currency, kind, name: trimmed },
         groupId: group.id,
       })
       void queryClient.invalidateQueries()
-      setMessage({ text: "Group updated.", tone: "success" })
+      toast.show({ check: true, message: "Group updated." })
     } catch (error) {
-      setMessage({ text: describeError(error), tone: "error" })
+      toast.show({ message: describeError(error) })
     }
   }
 
   return (
-    <SettingsSection
-      description="The name, kind and default currency every new expense starts with."
-      title="Group details"
-    >
+    <SettingsSection title="Group details">
       <TextField
         autoCapitalize="words"
         error={nameError}
@@ -103,8 +96,6 @@ export function GroupSettingsDetails({ group }: { group: GroupBody }) {
         onChange={setCurrency}
         value={currency}
       />
-
-      {message ? <Notice message={message.text} tone={message.tone} /> : null}
 
       <View
         style={{

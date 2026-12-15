@@ -1,4 +1,5 @@
 export const expenseSearchPlaceholder = "Search descriptions and notes"
+export const expenseSearchShortPlaceholder = "Search expenses"
 
 export const expenseSearchPeopleHint = "Looking for a person?"
 

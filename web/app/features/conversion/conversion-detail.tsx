@@ -149,7 +149,7 @@ export function ConversionDetail({
           </div>
         ) : null}
 
-        <div className="space-y-3">
+        <div className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
           {visibleConversionLegs(legs, meId, legScope).map((leg) => (
             <ConversionLegCard
               detail

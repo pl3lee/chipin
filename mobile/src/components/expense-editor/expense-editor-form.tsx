@@ -20,7 +20,7 @@ import {
   savedExpenseText,
   savedExpenseUndo,
   UNDO_CONFLICT_MESSAGE,
-  validateExpenseEditor,
+  validateExpenseEditorErrors,
 } from "@chipin/core/expense-editor"
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
 import type { Expense, PreviewShareBody } from "@chipin/core/generated/model"
@@ -53,13 +53,13 @@ import {
   StyleSheet,
   TextInput,
   View,
-  type ViewStyle,
 } from "react-native"
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
+import { SafeAreaView } from "react-native-safe-area-context"
 import { ApiError } from "@/api/api-error"
 import { Button } from "@/components/button"
 import { Chip } from "@/components/chip"
 import { ErrorNotice } from "@/components/error-notice"
+import { FormFooter } from "@/components/form-footer"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
@@ -78,7 +78,7 @@ import {
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import { radii, type ThemeColors } from "@/theme/tokens"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 import { AmountField } from "./amount-field"
 import { CategoryPicker, type EditorCategory } from "./category-picker"
@@ -107,20 +107,6 @@ export const EDITOR_CONTENT_FRAME = {
 } as const
 export const DESCRIPTION_FIELD_HEIGHT = 48
 
-export const editorFooterFrame = (colors: ThemeColors): ViewStyle => ({
-  alignItems: "center",
-  backgroundColor: colors.page,
-  borderTopColor: colors.border,
-  borderTopWidth: 1,
-  flexDirection: "row",
-  gap: 10,
-  left: 0,
-  paddingHorizontal: 20,
-  paddingTop: 12,
-  position: "absolute",
-  right: 0,
-})
-
 const ERROR_SCROLL_KEYS: Record<EditorErrorAnchor, string> = {
   amount: "amount",
   category: "category-error",
@@ -147,6 +133,7 @@ export function ExpenseEditorForm({
   onSaved,
   previousExpense,
   seedPeople = [],
+  title,
 }: {
   categories: readonly EditorCategory[]
   initialState: ExpenseEditorState<EditorReceipt>
@@ -155,13 +142,14 @@ export function ExpenseEditorForm({
   onSaved?: (saved: Expense) => void
   previousExpense: Expense | null
   seedPeople?: EditorPerson[]
+  title?: string
 }) {
   const { colors, fonts } = useTheme()
-  const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
   const { releaseOnBlur, remember, revealOnFocus, scrollRef, scrollToKey } =
     useScrollToFocused(keyboardHeight)
   const queryClient = useQueryClient()
+  const screenTitle = title ?? editorTitle(initialState.mode)
   const [seed] = useState(() => ({ previousExpense, state: initialState }))
   const [state, dispatchRaw] = useReducer(expenseEditorReducer, seed.state)
   const [withQuery, setWithQuery] = useState("")
@@ -350,8 +338,21 @@ export function ExpenseEditorForm({
             ),
       ]
 
+  const fieldErrors = useMemo(() => {
+    if (saveError === null) {
+      return []
+    }
+    if (saveError.field === "general") {
+      return [saveError]
+    }
+    const errors = validateExpenseEditorErrors(state)
+    return errors.some((error) => error.field === saveError.field)
+      ? errors
+      : [saveError, ...errors]
+  }, [saveError, state])
+
   const errorFor = (field: FieldError["field"]) =>
-    saveError?.field === field ? saveError.message : null
+    fieldErrors.find((error) => error.field === field)?.message ?? null
 
   // The preview's refusal is guidance until submitting shows the same sentence
   // at its own control; saying it twice on one screen is a duplicate.
@@ -431,10 +432,15 @@ export function ExpenseEditorForm({
   // running and its toast still confirms the expense.
   const close = () => {
     if (!saving && state.dirty) {
-      Alert.alert("Discard this expense?", "Your changes will be lost.", [
-        { style: "cancel", text: "Keep editing" },
-        { onPress: onClose, style: "destructive", text: "Discard" },
-      ])
+      Alert.alert(
+        "Discard this expense?",
+        "Your changes will be lost.",
+        [
+          { style: "cancel", text: "Keep editing" },
+          { onPress: onClose, style: "destructive", text: "Discard" },
+        ],
+        { cancelable: true }
+      )
       return
     }
     onClose()
@@ -457,7 +463,9 @@ export function ExpenseEditorForm({
       const response = await createFriend.mutateAsync({ data: { name } })
       const created = successData(response.data)
       if (!created) {
-        Alert.alert("Could not add that person", "Try again in a moment.")
+        toast.show({
+          message: "Could not add that person. Try again in a moment.",
+        })
         return
       }
       const person = toEditorPerson(created)
@@ -469,7 +477,7 @@ export function ExpenseEditorForm({
       setWithQuery("")
       void queryClient.invalidateQueries()
     } catch (error) {
-      Alert.alert("Could not add that person", describeError(error))
+      toast.show({ message: describeError(error) })
     } finally {
       addingPersonRef.current = false
     }
@@ -477,7 +485,7 @@ export function ExpenseEditorForm({
 
   const acceptReceipt = (receipt: EditorReceipt) => {
     if (receipt.sizeBytes !== null && receipt.sizeBytes > MAX_RECEIPT_BYTES) {
-      Alert.alert("Receipt too large", "That receipt is larger than 10 MB.")
+      toast.show({ message: "That receipt is larger than 10 MB." })
       return
     }
     dispatch({ type: "setReceipt", receipt })
@@ -522,7 +530,7 @@ export function ExpenseEditorForm({
     if (savingRef.current || addingPersonRef.current) {
       return
     }
-    const localError = validateExpenseEditor(state)
+    const [localError] = validateExpenseEditorErrors(state)
     if (localError) {
       dispatchRaw({ type: "setSubmitError", error: localError })
       return
@@ -565,10 +573,6 @@ export function ExpenseEditorForm({
       }
 
       void queryClient.invalidateQueries()
-      if (receiptNote) {
-        Alert.alert("Expense saved", receiptNote)
-      }
-
       const notice: SavedExpenseNotice = {
         amountMinor: saved.total_minor,
         currency: saved.currency,
@@ -629,6 +633,7 @@ export function ExpenseEditorForm({
                 ]),
           ],
           amount: text.amount,
+          amountSuffix: receiptNote ? ` — ${receiptNote}` : undefined,
           message: text.lead,
         })
       }
@@ -666,7 +671,13 @@ export function ExpenseEditorForm({
     : null
 
   if (directoryQuery.isLoading) {
-    return <ExpenseEditorSkeleton mode={state.mode} onCancel={onClose} />
+    return (
+      <ExpenseEditorSkeleton
+        mode={state.mode}
+        onCancel={onClose}
+        title={screenTitle}
+      />
+    )
   }
 
   return (
@@ -674,21 +685,21 @@ export function ExpenseEditorForm({
       edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <View style={[{ flex: 1 }, contentColumn]}>
-        <View style={EDITOR_HEADER_FRAME}>
-          <ScreenHeader
-            right={
-              <HeaderAction
-                accessibilityLabel="Cancel"
-                label="Cancel"
-                onPress={close}
-              />
-            }
-            title={editorTitle(state.mode)}
-          />
-        </View>
+      <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
+        <View style={[{ flex: 1 }, contentColumn]}>
+          <View style={EDITOR_HEADER_FRAME}>
+            <ScreenHeader
+              right={
+                <HeaderAction
+                  accessibilityLabel="Cancel"
+                  label="Cancel"
+                  onPress={close}
+                />
+              }
+              title={screenTitle}
+            />
+          </View>
 
-        <View style={{ flex: 1 }}>
           {/* Frozen while a save runs: touches and assistive edits cannot reach
               the draft, so what was submitted is what lands. The header's
               Cancel and the Save row stay usable. */}
@@ -696,12 +707,7 @@ export function ExpenseEditorForm({
             accessibilityElementsHidden={saving}
             contentContainerStyle={[
               EDITOR_CONTENT_FRAME,
-              {
-                // The Save row floats over the scroll, and the keyboard covers
-                // the window, so the content clears both and a focused field
-                // can be scrolled to the top of what is left.
-                paddingBottom: 32 + footerHeight + keyboardHeight,
-              },
+              { paddingBottom: 32 + footerHeight },
             ]}
             importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
             keyboardShouldPersistTaps="handled"
@@ -770,18 +776,23 @@ export function ExpenseEditorForm({
                   if (groupId === null && state.groupId !== null) {
                     const warning = groupRemovalWarning(state)
                     if (warning !== null) {
-                      Alert.alert("Remove the group?", warning, [
-                        { style: "cancel", text: "Keep group" },
-                        {
-                          onPress: () =>
-                            dispatch({
-                              personIds,
-                              type: "removeGroup",
-                            }),
-                          style: "destructive",
-                          text: "Remove items",
-                        },
-                      ])
+                      Alert.alert(
+                        "Remove the group?",
+                        warning,
+                        [
+                          { style: "cancel", text: "Keep group" },
+                          {
+                            onPress: () =>
+                              dispatch({
+                                personIds,
+                                type: "removeGroup",
+                              }),
+                            style: "destructive",
+                            text: "Remove items",
+                          },
+                        ],
+                        { cancelable: true }
+                      )
                       return
                     }
                   }
@@ -954,30 +965,32 @@ export function ExpenseEditorForm({
               <DateRow
                 date={state.date}
                 onChange={(date) => dispatch({ type: "setDate", value: date })}
+                trailing={
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: moreOpen }}
+                    hitSlop={8}
+                    onPress={() => setMoreOpen((current) => !current)}
+                    style={({ pressed }) => ({
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: 4,
+                      minHeight: 44,
+                      opacity: pressed ? 0.6 : 1,
+                    })}
+                  >
+                    <AppText tone="accent" variant="small">
+                      {moreOpen ? "Less" : "More"}
+                    </AppText>
+                    <Ionicons
+                      color={colors.accent}
+                      name={moreOpen ? "chevron-up" : "chevron-down"}
+                      size={14}
+                    />
+                  </Pressable>
+                }
               />
               {errorFor("date") ? fieldErrorText(errorFor("date") ?? "") : null}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded: moreOpen }}
-                hitSlop={10}
-                onPress={() => setMoreOpen((current) => !current)}
-                style={({ pressed }) => ({
-                  alignItems: "center",
-                  flexDirection: "row",
-                  gap: 6,
-                  minHeight: 24,
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <AppText tone="accent" variant="small">
-                  {moreOpen ? "Less" : "More"}
-                </AppText>
-                <Ionicons
-                  color={colors.accent}
-                  name={moreOpen ? "chevron-up" : "chevron-down"}
-                  size={16}
-                />
-              </Pressable>
             </View>
 
             {moreOpen ? (
@@ -1043,35 +1056,34 @@ export function ExpenseEditorForm({
             ) : null}
           </ScrollView>
 
-          {/* Pinned to the keyboard's top edge rather than laid out after the
-              scroll, so the bar keeps its full height however tall the form is. */}
           <View
             onLayout={(event) =>
               setFooterHeight(event.nativeEvent.layout.height)
             }
-            style={[
-              editorFooterFrame(colors),
-              {
-                bottom: keyboardHeight,
-                paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
-              },
-            ]}
           >
-            {state.mode === "create" ? (
-              <Button
-                disabled={saving || createFriend.isPending}
-                label="Save & new"
-                onPress={() => void save("another")}
-                variant="ghost"
-              />
-            ) : null}
-            <Button
-              disabled={createFriend.isPending}
-              label="Save"
-              loading={saving}
-              onPress={() => void save("close")}
-              style={{ flex: 1 }}
-            />
+            <FormFooter>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                {state.mode === "create" ? (
+                  <Button
+                    disabled={saving || createFriend.isPending}
+                    label="Save & new"
+                    onPress={() => void save("another")}
+                    style={{ opacity: previewable ? undefined : 0.6 }}
+                    variant="ghost"
+                  />
+                ) : null}
+                <Button
+                  disabled={createFriend.isPending}
+                  label="Save"
+                  loading={saving}
+                  onPress={() => void save("close")}
+                  style={{
+                    flex: 1,
+                    opacity: previewable ? undefined : 0.6,
+                  }}
+                />
+              </View>
+            </FormFooter>
           </View>
         </View>
       </View>

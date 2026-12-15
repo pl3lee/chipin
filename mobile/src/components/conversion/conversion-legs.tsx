@@ -117,7 +117,12 @@ export function ConversionLegs({
                 <AppText tone="muted" variant="caption">
                   {detail ? "After" : "After converting"}
                 </AppText>
-                <LegAmount mine={mine} part={text.after} />
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  <AppText tone="muted" variant="small">
+                    {conversionDirectionLabels[text.after.direction]}
+                  </AppText>
+                  <LegAmount mine={mine} part={text.after} />
+                </View>
               </View>
             </View>
             <View
@@ -142,7 +147,7 @@ export function ConversionLegsSkeleton({ legs = 2 }: { legs?: number }) {
       {Array.from({ length: legs }, (_, line) => line).map((line) => (
         <SkeletonBlock
           height={118}
-          key={"conversion-leg-skeleton-" + String(line)}
+          key={`conversion-leg-skeleton-${String(line)}`}
           radius={radii.card}
         />
       ))}

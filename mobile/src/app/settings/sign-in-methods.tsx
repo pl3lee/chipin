@@ -10,6 +10,7 @@ import { Alert, Platform } from "react-native"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
+import { Notice } from "@/components/notice"
 import { Screen } from "@/components/screen"
 import {
   SettingsGroup,
@@ -60,13 +61,17 @@ export default function SignInMethodsScreen() {
   const finishConnect = usePostV1MeSignInMethodsConnectFinish()
   const disconnectMethod = useDeleteV1MeSignInMethodsProvider()
   const [busyProvider, setBusyProvider] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const [message, setMessage] = useState<{
+    text: string
+    tone: "error" | "success"
+  } | null>(null)
   const pendingState = useRef<string | null>(null)
   const redeeming = useRef(new Map<string, Promise<void>>())
   const returnedUrl = Linking.useURL()
   const handledUrl = useRef<string | null>(null)
 
   const methods = successData(methodsQuery.data?.data)?.methods ?? []
+  const connectedCount = methods.filter((method) => method.connected).length
   const unavailable =
     methodsQuery.isError && isSignInMethodsUnavailable(methodsQuery.error)
 
@@ -93,15 +98,19 @@ export default function SignInMethodsScreen() {
           expectedState
         )
       } catch (error) {
-        Alert.alert("Could not connect", signInMethodErrorMessage(error))
+        setMessage({
+          text: signInMethodErrorMessage(error),
+          tone: "error",
+        })
         return
       }
       if (!outcome.code) {
-        Alert.alert(
-          "Could not connect",
-          connectResultMessage(outcome.result) ??
-            "Connecting stopped before it finished. Try again."
-        )
+        setMessage({
+          text:
+            connectResultMessage(outcome.result) ??
+            "Connecting stopped before it finished. Try again.",
+          tone: "error",
+        })
         return
       }
 
@@ -114,9 +123,12 @@ export default function SignInMethodsScreen() {
         try {
           await finishConnect.mutateAsync({ data: { code } })
           await queryClient.invalidateQueries()
-          setMessage(CONNECTED_MESSAGE)
+          setMessage({ text: CONNECTED_MESSAGE, tone: "success" })
         } catch (error) {
-          Alert.alert("Could not connect", signInMethodErrorMessage(error))
+          setMessage({
+            text: signInMethodErrorMessage(error),
+            tone: "error",
+          })
         }
       })()
       redeeming.current.set(code, promise)
@@ -164,7 +176,7 @@ export default function SignInMethodsScreen() {
 
       await handleReturn(result.url)
     } catch (error) {
-      Alert.alert("Could not connect", signInMethodErrorMessage(error))
+      setMessage({ text: signInMethodErrorMessage(error), tone: "error" })
     } finally {
       setBusyProvider(null)
     }
@@ -198,9 +210,9 @@ export default function SignInMethodsScreen() {
 
       await connectApple.mutateAsync({ data: request })
       await queryClient.invalidateQueries()
-      setMessage(CONNECTED_MESSAGE)
+      setMessage({ text: CONNECTED_MESSAGE, tone: "success" })
     } catch (error) {
-      Alert.alert("Could not connect", signInMethodErrorMessage(error))
+      setMessage({ text: signInMethodErrorMessage(error), tone: "error" })
     } finally {
       setBusyProvider(null)
     }
@@ -221,9 +233,15 @@ export default function SignInMethodsScreen() {
     try {
       await disconnectMethod.mutateAsync({ provider: method.provider })
       await queryClient.invalidateQueries()
-      setMessage(`${providerLabel(method.provider)} disconnected.`)
+      setMessage({
+        text: `${providerLabel(method.provider)} disconnected.`,
+        tone: "success",
+      })
     } catch (error) {
-      Alert.alert("Could not disconnect", signInMethodErrorMessage(error))
+      setMessage({
+        text: signInMethodErrorMessage(error),
+        tone: "error",
+      })
     } finally {
       setBusyProvider(null)
     }
@@ -240,7 +258,8 @@ export default function SignInMethodsScreen() {
           style: "destructive",
           text: `Disconnect ${providerLabel(method.provider)}`,
         },
-      ]
+      ],
+      { cancelable: true }
     )
   }
 
@@ -250,12 +269,11 @@ export default function SignInMethodsScreen() {
     <Screen refresh={refresh}>
       <ScreenHeader onBack={goBack} title="Sign-in methods" />
 
-      {message ? <AppText variant="small">{message}</AppText> : null}
+      {message ? <Notice message={message.text} tone={message.tone} /> : null}
 
       {unavailable ? null : (
         <AppText tone="muted" variant="small">
-          Every way you can sign in to this ChipIn account. Connect another one
-          the server offers, or disconnect the ones you no longer use.
+          Every way you can sign in to this ChipIn account.
         </AppText>
       )}
 
@@ -291,29 +309,40 @@ export default function SignInMethodsScreen() {
 
       {!methodsQuery.isLoading && !methodsQuery.error ? (
         <SettingsGroup>
-          {methods.map((method) => (
-            <SettingsRow
-              detail={methodDetail(method)}
-              key={method.provider}
-              label={providerLabel(method.provider)}
-              right={
-                <Button
-                  disabled={busyProvider !== null}
-                  label={method.connected ? "Disconnect" : "Connect"}
-                  loading={busyProvider === method.provider}
-                  onPress={() => {
-                    if (method.connected) {
-                      confirmDisconnect(method)
-                      return
-                    }
-                    void connect(method.provider)
-                  }}
-                  style={{ minHeight: ACTION_HEIGHT }}
-                  variant="secondary"
-                />
-              }
-            />
-          ))}
+          {methods.map((method) => {
+            const onlyMethod = method.connected && connectedCount === 1
+            return (
+              <SettingsRow
+                badge={onlyMethod ? "Connected" : undefined}
+                detail={methodDetail(method)}
+                key={method.provider}
+                label={providerLabel(method.provider)}
+                note={
+                  onlyMethod
+                    ? "This is your only way to sign in. Connect another one before disconnecting it."
+                    : undefined
+                }
+                right={
+                  onlyMethod ? undefined : (
+                    <Button
+                      disabled={busyProvider !== null}
+                      label={method.connected ? "Disconnect" : "Connect"}
+                      loading={busyProvider === method.provider}
+                      onPress={() => {
+                        if (method.connected) {
+                          confirmDisconnect(method)
+                          return
+                        }
+                        void connect(method.provider)
+                      }}
+                      style={{ minHeight: ACTION_HEIGHT }}
+                      variant="secondary"
+                    />
+                  )
+                }
+              />
+            )
+          })}
         </SettingsGroup>
       ) : null}
     </Screen>

@@ -6,9 +6,8 @@ import type {
 import {
   canRemoveMember,
   memberBalanceParts,
-  memberSettleTarget,
 } from "@chipin/core/member-balance"
-import { displayName } from "@chipin/core/person"
+import { displayName, PLACEHOLDER_STATUS_LABEL } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
 import { useQueryClient } from "@tanstack/react-query"
 import { LogOut, Plus, TriangleAlert, UserMinus } from "lucide-react"
@@ -30,13 +29,7 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import {
   Field,
   FieldDescription,
@@ -44,7 +37,6 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
@@ -65,7 +57,6 @@ export function GroupMembersCard({
   meId,
 }: GroupMembersCardProps) {
   const navigate = useNavigate()
-  const settleUp = useSettleUp()
   const queryClient = useQueryClient()
   const addMember = usePostV1GroupsByGroupIdMembers()
   const removeMember = useDeleteV1GroupsByGroupIdMembersByPersonId()
@@ -151,10 +142,6 @@ export function GroupMembersCard({
             {pluralize(members.length, "person", "people")}
           </span>
         </div>
-        <CardDescription>
-          A member leaves or is removed only when their balance in every
-          currency is zero.
-        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {balances.state === "failed" ? (
@@ -172,11 +159,6 @@ export function GroupMembersCard({
             )
             const memberBalances = memberEntry?.balances
             const canRemove = canRemoveMember(memberBalances)
-            const settleTarget = memberSettleTarget({
-              debts: balancesData?.debts,
-              meId,
-              memberId: member.id,
-            })
 
             return (
               <li
@@ -189,14 +171,14 @@ export function GroupMembersCard({
                   name={member.name}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-sm">
+                  <p className="break-words font-medium text-sm">
                     {displayName(member, meId)}
                   </p>
-                  <p className="truncate text-muted-foreground text-xs">
+                  <p className="break-words text-muted-foreground text-xs">
                     {member.email
                       ? member.email +
                         (member.is_placeholder ? " · placeholder" : "")
-                      : "Placeholder · not signed in yet"}
+                      : PLACEHOLDER_STATUS_LABEL}
                   </p>
                   {balancesData ? (
                     <p className="mt-0.5 text-muted-foreground text-xs">
@@ -214,26 +196,6 @@ export function GroupMembersCard({
                           )
                       )}
                     </p>
-                  ) : null}
-                  {balancesData && memberEntry && !canRemove ? (
-                    <button
-                      className="mt-0.5 text-accent-foreground text-xs underline underline-offset-4 hover:text-foreground"
-                      onClick={() => {
-                        if (settleTarget.kind === "mine") {
-                          settleUp.open({ groupId: group.id })
-                        } else if (settleTarget.kind === "person") {
-                          settleUp.open({
-                            groupId: group.id,
-                            personId: member.id,
-                          })
-                        } else {
-                          navigate(`/app/groups/${group.id}/balances`)
-                        }
-                      }}
-                      type="button"
-                    >
-                      Settle up
-                    </button>
                   ) : null}
                 </div>
                 {!isMe ? (
@@ -269,7 +231,7 @@ export function GroupMembersCard({
               onSelect={(person) => {
                 void add({ person_id: person.id })
               }}
-              placeholder="Search people, or add someone by name"
+              placeholder="Search people or add by name"
             />
           </div>
 

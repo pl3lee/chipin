@@ -7,15 +7,16 @@ import { useRouter } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
-import { Button } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
+import { ActionSheet } from "@/components/groups/action-sheet"
 import {
   GroupKindIcon,
   GroupKindIconSkeleton,
 } from "@/components/groups/group-kind-icon"
 import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { ListCard } from "@/components/list-card"
 import {
   BalanceLabel,
@@ -32,7 +33,7 @@ import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { useLargeText, useStackedRows } from "@/theme/layout"
+import { useStackedRows } from "@/theme/layout"
 
 const SKELETON_ROWS = [0, 1, 2] as const
 const TEXT_GAP = 2
@@ -141,9 +142,7 @@ function GroupRowSkeleton() {
 
 export default function GroupsScreen() {
   const router = useRouter()
-  // Two half-width buttons leave "Join a group" two words at the largest text
-  // size, so they stack instead.
-  const stackedActions = useLargeText()
+  const [menuOpen, setMenuOpen] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
   const subscribed = useScreenSubscribed()
   const groupsQuery = useGetV1Groups(
@@ -169,23 +168,16 @@ export default function GroupsScreen() {
 
   return (
     <Screen refresh={refresh}>
-      <ScreenHeader title="Groups" />
-
-      <View
-        style={{ flexDirection: stackedActions ? "column" : "row", gap: 10 }}
-      >
-        <Button
-          label="New group"
-          onPress={() => router.push("/group/new")}
-          style={stackedActions ? undefined : { flex: 1 }}
-        />
-        <Button
-          label="Join a group"
-          onPress={() => router.push("/join")}
-          style={stackedActions ? undefined : { flex: 1 }}
-          variant="secondary"
-        />
-      </View>
+      <ScreenHeader
+        right={
+          <HeaderAction
+            accessibilityLabel="New group or join a group"
+            name="add"
+            onPress={() => setMenuOpen(true)}
+          />
+        }
+        title="Groups"
+      />
 
       {loading ? (
         <ListCard>
@@ -207,7 +199,7 @@ export default function GroupsScreen() {
               actionLabel="Create your first group"
               body="Start with a home, a trip, or the people you split bills with."
               onAction={() => router.push("/group/new")}
-              title="No groups yet."
+              title="No groups yet"
             />
           ) : null}
 
@@ -253,6 +245,20 @@ export default function GroupsScreen() {
           ) : null}
         </>
       )}
+      <ActionSheet
+        actions={[
+          {
+            label: "New group",
+            onPress: () => router.push("/group/new"),
+          },
+          {
+            label: "Join a group",
+            onPress: () => router.push("/join"),
+          },
+        ]}
+        onClose={() => setMenuOpen(false)}
+        visible={menuOpen}
+      />
     </Screen>
   )
 }

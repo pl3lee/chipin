@@ -128,7 +128,7 @@ test.describe("agent authorization", () => {
     const device = await startDeviceAuthorization(client.client_id)
 
     await openApp(page, "/app/settings?tab=agents")
-    await expect(page.getByText("No agents connected yet.")).toBeVisible()
+    await expect(page.getByText("No agents connected yet")).toBeVisible()
 
     await page.goto(`/device?user_code=${encodeURIComponent(device.user_code)}`)
     await expect(
@@ -236,7 +236,7 @@ test.describe("agent authorization", () => {
     await page.goto("/authorize?error=invalid_client")
     await expect(
       page.getByText(
-        "This sign-in link did not work. Start again from your agent."
+        "This agent is not registered on this ChipIn server. Start again from your agent."
       )
     ).toBeVisible()
 

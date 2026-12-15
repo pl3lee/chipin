@@ -28,7 +28,13 @@ import {
 } from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Loader2, TriangleAlert } from "lucide-react"
+import {
+  ArrowRight,
+  ChevronRight,
+  Loader2,
+  Plus,
+  TriangleAlert,
+} from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -52,6 +58,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
+import { nativeControlClassName } from "~/components/ui/native-field"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { errorMessage } from "~/features/shell/error-message"
@@ -137,7 +144,7 @@ function PersonSelect({
     <label className="block space-y-1">
       <span className="text-muted-foreground text-xs">{label}</span>
       <select
-        className="h-10 w-full rounded-md border border-input bg-card px-2 text-sm"
+        className={nativeControlClassName}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
         value={value}
@@ -408,10 +415,18 @@ export function SettleUpDialog({
     })
   }
 
+  const contextSuggestion = options.personId
+    ? visibleSuggestions[0]
+    : suggestions[0]
+
   const startManual = () => {
     runOrAsk(() => {
       const manualGroupId = options.groupId ?? null
       const manualGroup = groups.find((group) => group.id === manualGroupId)
+      const currency =
+        contextSuggestion?.currency ??
+        manualGroup?.default_currency ??
+        me?.default_currency
       setManual(true)
       setSelected(null)
       setThirdParty(false)
@@ -419,15 +434,27 @@ export function SettleUpDialog({
       setDirectionPicked(false)
       setState(
         manualDraft({
-          groupCurrency: manualGroup?.default_currency,
+          groupCurrency: currency,
           groupId: manualGroupId,
           meId,
-          myCurrency: me?.default_currency,
+          myCurrency: currency,
           personId: options.personId ?? null,
           suggestions,
           today,
         })
       )
+      setError(null)
+    })
+  }
+
+  const changeSuggestion = () => {
+    runOrAsk(() => {
+      setSelected(null)
+      setManual(false)
+      setThirdParty(false)
+      setPersonal(null)
+      setDirectionPicked(false)
+      setState(blankDraft({ groupId: options.groupId ?? null, today }))
       setError(null)
     })
   }
@@ -498,7 +525,7 @@ export function SettleUpDialog({
         open={open}
       >
         <DialogContent
-          className="ph-no-capture flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
+          className="ph-no-capture flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[85svh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0"
           onKeyDown={stopHotkeyPropagation}
         >
           <DialogHeader className="shrink-0 border-border border-b px-5 py-4">
@@ -511,7 +538,7 @@ export function SettleUpDialog({
           </DialogHeader>
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            {!editing ? (
+            {!editing && !formVisible ? (
               <div className="space-y-2">
                 {setupError ? (
                   <SetupError
@@ -525,53 +552,56 @@ export function SettleUpDialog({
                       Nothing outstanding right now.
                     </p>
                   ) : (
-                    visibleSuggestions.map((suggestion) => {
-                      const line = suggestionLine(suggestion, me?.id ?? "")
-                      const active = isSelected(suggestion)
-                      return (
-                        <button
-                          aria-pressed={active}
-                          disabled={saving}
-                          className={cn(
-                            "flex w-full items-center gap-2.5 rounded-lg border border-border px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
-                            active && "border-primary/40 bg-accent/50"
-                          )}
-                          key={`${suggestion.from.id}-${suggestion.to.id}-${suggestion.currency}-${suggestion.group_id ?? "direct"}`}
-                          onClick={() => applySuggestion(suggestion)}
-                          type="button"
-                        >
-                          <PersonAvatar
-                            id={line.other.id}
-                            isPlaceholder={line.other.is_placeholder}
-                            name={line.other.name}
-                            size="sm"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block">
-                              {line.beforeName ? `${line.beforeName} ` : null}
-                              <span className="font-medium">
-                                {displayName(line.other, me?.id ?? "")}
+                    <div className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
+                      {visibleSuggestions.map((suggestion) => {
+                        const line = suggestionLine(suggestion, me?.id ?? "")
+                        const active = isSelected(suggestion)
+                        return (
+                          <button
+                            aria-pressed={active}
+                            disabled={saving}
+                            className={cn(
+                              "flex min-h-11 w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
+                              active && "bg-accent/50"
+                            )}
+                            key={`${suggestion.from.id}-${suggestion.to.id}-${suggestion.currency}-${suggestion.group_id ?? "direct"}`}
+                            onClick={() => applySuggestion(suggestion)}
+                            type="button"
+                          >
+                            <PersonAvatar
+                              id={line.other.id}
+                              isPlaceholder={line.other.is_placeholder}
+                              name={line.other.name}
+                              size="sm"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block">
+                                {line.beforeName ? `${line.beforeName} ` : null}
+                                <span className="font-medium">
+                                  {displayName(line.other, me?.id ?? "")}
+                                </span>
+                                {line.afterName ? ` ${line.afterName} ` : " "}
+                                <Money
+                                  amountMinor={suggestion.amount_minor}
+                                  className="font-medium"
+                                  currency={suggestion.currency}
+                                  tone={line.iOwe ? "owe" : "owed"}
+                                />
                               </span>
-                              {line.afterName ? ` ${line.afterName} ` : " "}
-                              <Money
-                                amountMinor={suggestion.amount_minor}
-                                className="font-medium"
-                                currency={suggestion.currency}
-                                tone={line.iOwe ? "owe" : "owed"}
-                              />
+                              <span className="block text-muted-foreground text-xs">
+                                {suggestion.group_id
+                                  ? (groups.find(
+                                      (group) =>
+                                        group.id === suggestion.group_id
+                                    )?.name ?? "Group")
+                                  : "Direct"}
+                              </span>
                             </span>
-                            <span className="block text-muted-foreground text-xs">
-                              {suggestion.group_id
-                                ? (groups.find(
-                                    (group) => group.id === suggestion.group_id
-                                  )?.name ?? "Group")
-                                : "Direct"}
-                            </span>
-                          </span>
-                          <ArrowRight className="size-4 text-muted-foreground" />
-                        </button>
-                      )
-                    })
+                            <ArrowRight className="size-4 text-muted-foreground" />
+                          </button>
+                        )
+                      })}
+                    </div>
                   )
                 ) : rowsPending ? (
                   <div className="space-y-2">
@@ -579,16 +609,29 @@ export function SettleUpDialog({
                     <Skeleton className="h-12 w-full rounded-md" />
                   </div>
                 ) : null}
-                <Button
+                <button
+                  className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
                   disabled={!setupReady || saving}
                   onClick={startManual}
-                  size="sm"
                   type="button"
-                  variant={manual ? "secondary" : "ghost"}
                 >
-                  Other payment
-                </Button>
+                  <Plus className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 font-medium">
+                    Other payment
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                </button>
               </div>
+            ) : null}
+
+            {!editing && formVisible && (selected !== null || manual) ? (
+              <button
+                className="min-h-11 text-primary text-sm underline-offset-4 hover:underline"
+                onClick={changeSuggestion}
+                type="button"
+              >
+                Change suggestion
+              </button>
             ) : null}
 
             {formVisible && identityBlocked ? (
@@ -719,10 +762,12 @@ export function SettleUpDialog({
                             type="button"
                           >
                             Use{" "}
-                            {formatMoney(
-                              balanceDebt.amount_minor,
-                              balanceDebt.currency
-                            )}
+                            <span className="font-mono">
+                              {formatMoney(
+                                balanceDebt.amount_minor,
+                                balanceDebt.currency
+                              )}
+                            </span>
                           </button>
                         ) : null}
                       </div>
@@ -775,7 +820,7 @@ export function SettleUpDialog({
                   </div>
                   <select
                     aria-label="Currency"
-                    className="h-10 w-full rounded-md border border-input bg-card px-2 font-mono text-sm"
+                    className={cn(nativeControlClassName, "font-mono")}
                     disabled={saving}
                     onChange={(event) => setCurrency(event.target.value)}
                     value={currency}
@@ -806,39 +851,39 @@ export function SettleUpDialog({
                   >
                     Date
                   </label>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <input
-                      aria-label="Payment date"
-                      className="h-10 min-w-0 flex-1 basis-36 appearance-none rounded-md border border-input bg-card px-2 text-sm"
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      className="min-h-11 sm:h-8"
                       disabled={saving}
-                      id="settle-up-date"
-                      onChange={(event) => setDate(event.target.value)}
-                      type="date"
-                      value={date}
-                    />
-                    <div className="flex shrink-0 gap-1">
-                      <Button
-                        disabled={saving}
-                        onClick={() => setDate(today)}
-                        size="xs"
-                        type="button"
-                        variant={date === today ? "secondary" : "ghost"}
-                      >
-                        Today
-                      </Button>
-                      <Button
-                        disabled={saving}
-                        onClick={() => setDate(offsetDateISO(-1))}
-                        size="xs"
-                        type="button"
-                        variant={
-                          date === offsetDateISO(-1) ? "secondary" : "ghost"
-                        }
-                      >
-                        Yesterday
-                      </Button>
-                    </div>
+                      onClick={() => setDate(today)}
+                      size="sm"
+                      type="button"
+                      variant={date === today ? "secondary" : "ghost"}
+                    >
+                      Today
+                    </Button>
+                    <Button
+                      className="min-h-11 sm:h-8"
+                      disabled={saving}
+                      onClick={() => setDate(offsetDateISO(-1))}
+                      size="sm"
+                      type="button"
+                      variant={
+                        date === offsetDateISO(-1) ? "secondary" : "ghost"
+                      }
+                    >
+                      Yesterday
+                    </Button>
                   </div>
+                  <input
+                    aria-label="Payment date"
+                    className={nativeControlClassName}
+                    disabled={saving}
+                    id="settle-up-date"
+                    onChange={(event) => setDate(event.target.value)}
+                    type="date"
+                    value={date}
+                  />
                   {warnings.date ? (
                     <PaymentWarning>{warnings.date}</PaymentWarning>
                   ) : null}
@@ -860,6 +905,15 @@ export function SettleUpDialog({
           </div>
 
           <DialogFooter className="shrink-0 flex-col items-stretch gap-2 border-border border-t px-5 py-3 sm:flex-row sm:flex-wrap sm:justify-end">
+            {formVisible && !check.ok ? (
+              <p
+                className="w-full text-muted-foreground text-sm sm:text-right"
+                id="settle-up-validation"
+                role="status"
+              >
+                {check.message}
+              </p>
+            ) : null}
             <div className="flex justify-end gap-2">
               <Button
                 disabled={saving}
@@ -887,15 +941,6 @@ export function SettleUpDialog({
                 </Button>
               ) : null}
             </div>
-            {formVisible && !check.ok ? (
-              <p
-                className="w-full text-center text-muted-foreground text-sm"
-                id="settle-up-validation"
-                role="status"
-              >
-                {check.message}
-              </p>
-            ) : null}
           </DialogFooter>
         </DialogContent>
       </Dialog>

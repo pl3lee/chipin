@@ -64,7 +64,7 @@ function DialogContent({
             data-slot="dialog-close"
             render={
               <Button
-                className="absolute top-4 right-4 text-muted-foreground"
+                className="absolute top-3 right-3 size-11 text-muted-foreground sm:top-4 sm:right-4 sm:size-9"
                 size="icon-sm"
                 variant="ghost"
               />
@@ -83,7 +83,17 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-1.5 p-6 pr-14", className)}
+      className={cn("flex shrink-0 flex-col gap-1.5 p-6 pr-16", className)}
+      {...props}
+    />
+  )
+}
+
+function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn("min-h-0 flex-1 overflow-y-auto", className)}
       {...props}
     />
   )
@@ -94,7 +104,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="dialog-footer"
       className={cn(
-        "flex flex-col gap-2 border-border border-t p-4 sm:flex-row sm:justify-end",
+        "flex shrink-0 flex-col gap-2 border-border border-t p-4 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
@@ -133,6 +143,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,

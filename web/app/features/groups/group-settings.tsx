@@ -60,12 +60,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "~/components/ui/field"
+import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { Switch } from "~/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
@@ -98,7 +93,7 @@ function SettingsCard({
 }: {
   action?: ReactNode
   children: ReactNode
-  description: string
+  description?: string
   title: string
 }) {
   return (
@@ -108,7 +103,7 @@ function SettingsCard({
           <CardTitle>{title}</CardTitle>
           {action}
         </div>
-        <CardDescription>{description}</CardDescription>
+        {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -158,10 +153,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
   }
 
   return (
-    <SettingsCard
-      description="The name, kind and default currency every new expense starts with."
-      title="Group details"
-    >
+    <SettingsCard title="Group details">
       <form
         className="grid max-w-md gap-4"
         onSubmit={(event) => {
@@ -187,7 +179,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
         <Field>
           <FieldLabel>Kind</FieldLabel>
           <ToggleGroup
-            className="grid w-full grid-cols-2 gap-1 sm:w-fit sm:grid-cols-4"
+            className="flex w-full gap-1 overflow-x-auto sm:w-fit"
             onValueChange={(value) => {
               const next = value[0]
               if (next && GROUP_KINDS.some((entry) => entry.id === next)) {
@@ -198,7 +190,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
           >
             {GROUP_KINDS.map((entry) => (
               <ToggleGroupItem
-                className="px-3 text-xs"
+                className="min-h-11 shrink-0 px-3 text-xs sm:min-h-8 sm:text-sm"
                 key={entry.id}
                 value={entry.id}
               >
@@ -216,9 +208,6 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
             onChange={setCurrency}
             value={currency}
           />
-          <FieldDescription>
-            Balances in other currencies stay in their own currency.
-          </FieldDescription>
         </Field>
 
         {formError ? (
@@ -236,7 +225,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
             {update.isPending ? "Saving..." : "Save changes"}
           </Button>
           {!isDirty ? (
-            <span className="text-muted-foreground text-xs">
+            <span className="text-muted-foreground text-sm">
               Everything is saved.
             </span>
           ) : null}
@@ -340,18 +329,21 @@ function SimplifyDebtsCard({
   return (
     <SettingsCard
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex min-h-11 items-center gap-2">
           <span className="text-muted-foreground text-xs">
             {group.simplify_debts ? "On" : "Off"}
           </span>
-          <Switch
-            aria-label="Simplify debts"
-            checked={group.simplify_debts}
-            disabled={update.isPending}
-            onCheckedChange={(checked) => {
-              void toggle(checked)
-            }}
-          />
+          <span className="flex min-w-11 items-center justify-end">
+            <Switch
+              aria-label="Simplify debts"
+              checked={group.simplify_debts}
+              className="after:-inset-y-3"
+              disabled={update.isPending}
+              onCheckedChange={(checked) => {
+                void toggle(checked)
+              }}
+            />
+          </span>
         </div>
       }
       description="Fewer transfers settle the whole group."
@@ -480,6 +472,7 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
   const queryClient = useQueryClient()
   const update = usePatchV1GroupsByGroupId()
   const members = group.members ?? []
+  const [mode, setMode] = useState<"equal" | "weighted">("equal")
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -488,6 +481,7 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
     personId: row.member.id,
     weight: row.weight,
   }))
+  const savedEqual = isEqualSplit(savedWeights)
   const weights = savedWeights.map((entry) => ({
     personId: entry.personId,
     weight: parseWeight(draft?.[entry.personId] ?? String(entry.weight)),
@@ -498,32 +492,52 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
     weight: entry.weight ?? 0,
   }))
   const preview = new Map(
-    weightPreview(parsed).map((entry) => [entry.personId, entry.percent])
+    weightPreview(
+      mode === "equal"
+        ? savedWeights.map((entry) => ({ ...entry, weight: 1 }))
+        : parsed
+    ).map((entry) => [entry.personId, entry.percent])
   )
-  const isDirty = weightsDiffer(parsed, savedWeights)
+  const isDirty =
+    mode === "equal" ? !savedEqual : weightsDiffer(parsed, savedWeights)
+
+  const selectMode = (next: "equal" | "weighted") => {
+    if (next === mode) {
+      return
+    }
+    setMode(next)
+    setFormError(null)
+    if (next === "equal") {
+      setDraft(
+        Object.fromEntries(savedWeights.map((entry) => [entry.personId, "1"]))
+      )
+    } else {
+      setDraft(null)
+    }
+  }
 
   const save = async () => {
-    if (invalid) {
+    if (invalid && mode === "weighted") {
       return
     }
 
     setFormError(null)
+    const nextWeights =
+      mode === "equal"
+        ? []
+        : parsed.map((entry) => ({
+            person_id: entry.personId,
+            weight: entry.weight,
+          }))
     try {
       await update.mutateAsync({
-        data: {
-          default_weights: isEqualSplit(parsed)
-            ? []
-            : parsed.map((entry) => ({
-                person_id: entry.personId,
-                weight: entry.weight,
-              })),
-        },
+        data: { default_weights: nextWeights },
         groupId: group.id,
       })
       await queryClient.invalidateQueries()
       setDraft(null)
       toast.success(
-        isEqualSplit(parsed)
+        mode === "equal"
           ? "Default split is equal."
           : "Default split weights saved."
       )
@@ -533,27 +547,33 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
   }
 
   return (
-    <SettingsCard
-      action={
-        <Button
-          onClick={() => {
-            setDraft(
-              Object.fromEntries(
-                savedWeights.map((entry) => [entry.personId, "1"])
-              )
-            )
-            setFormError(null)
-          }}
-          size="sm"
-          variant="outline"
+    <SettingsCard title="Default split">
+      <ToggleGroup
+        aria-label="Default split method"
+        className="w-fit"
+        onValueChange={(value) => {
+          const next = value[0]
+          if (next === "equal" || next === "weighted") {
+            selectMode(next)
+          }
+        }}
+        value={[mode]}
+      >
+        <ToggleGroupItem
+          className="min-h-11 px-3 text-sm sm:min-h-8"
+          value="equal"
         >
           Equal
-        </Button>
-      }
-      description="New expenses in this group start with these shares. Everyone at 1 is an equal split."
-      title="Default split"
-    >
-      <ul className="divide-y divide-dashed divide-border">
+        </ToggleGroupItem>
+        <ToggleGroupItem
+          className="min-h-11 px-3 text-sm sm:min-h-8"
+          value="weighted"
+        >
+          Weighted
+        </ToggleGroupItem>
+      </ToggleGroup>
+
+      <ul className="mt-3 divide-y divide-border/70">
         {rows.map(({ member, weight }) => (
           <li
             className="flex flex-wrap items-center gap-3 py-2.5"
@@ -571,30 +591,32 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
             <span className="text-muted-foreground text-xs tabular-nums">
               {formatPercent(preview.get(member.id) ?? 0)}
             </span>
-            <Input
-              aria-label={`Default weight for ${displayName(member, meId)}`}
-              className="h-8 w-16 text-right"
-              inputMode="numeric"
-              onChange={(event) => {
-                const value = event.target.value
-                setDraft((current) => ({
-                  ...(current ??
-                    Object.fromEntries(
-                      savedWeights.map((saved) => [
-                        saved.personId,
-                        String(saved.weight),
-                      ])
-                    )),
-                  [member.id]: value,
-                }))
-              }}
-              value={draft?.[member.id] ?? String(weight)}
-            />
+            {mode === "weighted" ? (
+              <Input
+                aria-label={`Default weight for ${displayName(member, meId)}`}
+                className="h-11 w-16 text-right sm:h-9"
+                inputMode="numeric"
+                onChange={(event) => {
+                  const value = event.target.value
+                  setDraft((current) => ({
+                    ...(current ??
+                      Object.fromEntries(
+                        savedWeights.map((saved) => [
+                          saved.personId,
+                          String(saved.weight),
+                        ])
+                      )),
+                    [member.id]: value,
+                  }))
+                }}
+                value={draft?.[member.id] ?? String(weight)}
+              />
+            ) : null}
           </li>
         ))}
       </ul>
 
-      {invalid ? (
+      {mode === "weighted" && invalid ? (
         <p className="mt-2 text-destructive text-xs">
           Weights are positive whole numbers.
         </p>
@@ -613,8 +635,9 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
             void save()
           }}
           size="sm"
+          variant={isDirty ? "default" : "secondary"}
         >
-          {update.isPending ? "Saving..." : "Save weights"}
+          {update.isPending ? "Saving..." : "Save changes"}
         </Button>
         {isDirty ? (
           <button
@@ -628,10 +651,8 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
             Reset
           </button>
         ) : (
-          <span className="text-muted-foreground text-xs">
-            {isEqualSplit(savedWeights)
-              ? "Equal split"
-              : "Weighted split saved"}
+          <span className="text-muted-foreground text-sm">
+            Everything is saved.
           </span>
         )}
       </div>
@@ -668,10 +689,7 @@ function InviteCard({ group }: { group: GroupBody }) {
   }
 
   return (
-    <SettingsCard
-      description="Anyone signed in who opens this link can join the group. Name-only placeholders can claim themselves."
-      title="Invite link"
-    >
+    <SettingsCard title="Invite link">
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           aria-label="Invite link"
@@ -755,13 +773,9 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
     <Card className="gap-4 border-destructive/25 py-5">
       <CardHeader>
         <CardTitle className="text-destructive">Danger zone</CardTitle>
-        <CardDescription>
-          Archiving keeps every expense but hides the group from your lists.
-          Deleting is permanent.
-        </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
+      <CardContent className="divide-y divide-border/70">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
           <div>
             <p className="font-medium text-sm">
               {isArchived ? "Unarchive this group" : "Archive this group"}
@@ -784,7 +798,7 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
           <div>
             <p className="font-medium text-sm">Delete this group</p>
             <p className="text-muted-foreground text-xs">

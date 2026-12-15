@@ -1,5 +1,6 @@
 import { TOAST_MS } from "@chipin/core/toast"
 import { Ionicons } from "@expo/vector-icons"
+import { usePathname } from "expo-router"
 import type { ComponentProps, ReactNode } from "react"
 import {
   createContext,
@@ -43,6 +44,14 @@ type VisibleToast = ToastOptions & { id: number }
 const ToastContext = createContext<ToastApi | null>(null)
 
 const AUTO_HIDE_MS = TOAST_MS
+const TAB_BAR_HEIGHT = 49
+const TAB_ROUTES: ReadonlySet<string> = new Set([
+  "/",
+  "/activity",
+  "/friends",
+  "/groups",
+  "/settings",
+])
 
 export function useToast(): ToastApi {
   const toast = useContext(ToastContext)
@@ -59,6 +68,8 @@ const checkOnInk = (scheme: "dark" | "light"): string =>
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { colors, scheme } = useTheme()
   const insets = useSafeAreaInsets()
+  const pathname = usePathname()
+  const onTabs = TAB_ROUTES.has(pathname)
   const [visible, setVisible] = useState<VisibleToast | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const nextId = useRef(1)
@@ -102,6 +113,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 
   const api = useMemo<ToastApi>(() => ({ dismiss, show }), [dismiss, show])
+  const bottom = insets.bottom + 12 + (onTabs ? TAB_BAR_HEIGHT : 0)
 
   return (
     <ToastContext.Provider value={api}>
@@ -111,7 +123,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <View
             pointerEvents="box-none"
             style={{
-              bottom: insets.bottom + 12,
+              alignItems: "center",
+              bottom,
               left: 0,
               paddingHorizontal: 20,
               position: "absolute",
@@ -126,8 +139,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 borderRadius: radii.card,
                 flexDirection: "row",
                 gap: 12,
+                maxWidth: 640,
                 paddingHorizontal: 14,
                 paddingVertical: 6,
+                width: "100%",
               }}
               testID="toast"
             >
@@ -139,7 +154,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 />
               ) : null}
               <AppText
-                style={{ flex: 1, paddingVertical: 8 }}
+                style={{ flex: 1, lineHeight: 20, paddingVertical: 8 }}
                 tone="inverse"
                 variant="small"
               >

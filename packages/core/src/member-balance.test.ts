@@ -62,7 +62,7 @@ describe("memberBalanceParts", () => {
       money(2000, "EUR", "muted"),
       text(" and "),
       money(300, "GBP", "muted"),
-      text(" and owes "),
+      text(", and owes "),
       money(500, "USD", "muted"),
       text("."),
     ])

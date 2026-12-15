@@ -1,6 +1,7 @@
-import { HandCoins, ShieldCheck } from "lucide-react"
+import { ShieldCheck } from "lucide-react"
 import { Link } from "react-router"
 
+import { BrandLogo } from "~/components/brand-mark"
 import { buttonVariants } from "~/components/ui/button"
 import { cn } from "~/lib/utils"
 
@@ -20,15 +21,8 @@ export const meta = () => [
 export default function AccountDeletedPage() {
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <div className="mx-auto flex min-h-svh w-full max-w-2xl flex-col justify-center px-5 py-12 sm:px-8">
-        <Link className="mb-8 flex items-center gap-2.5" to="/">
-          <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
-            <HandCoins className="size-4" />
-          </span>
-          <span className="font-heading font-semibold text-[1.35rem] tracking-tight">
-            ChipIn
-          </span>
-        </Link>
+      <div className="mx-auto flex min-h-svh w-full max-w-2xl flex-col px-5 py-6 sm:px-8">
+        <BrandLogo className="mb-10 sm:mb-12" />
 
         <h1 className="text-balance font-heading font-semibold text-3xl tracking-tight">
           {ACCOUNT_DELETED_TITLE}

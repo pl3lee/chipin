@@ -1,4 +1,8 @@
-import type { ViewStyle } from "react-native"
+import {
+  BALANCE_STATUS_SETTLED_UP,
+  BALANCE_STATUS_YOU_ARE_OWED,
+  BALANCE_STATUS_YOU_OWE,
+} from "@chipin/core/friend"
 import { View } from "react-native"
 
 import { Money } from "@/components/money"
@@ -9,17 +13,9 @@ const SENTENCE_WIDTH = 128
 const LABEL_WIDTH = 70
 const MONEY_WIDTH = 58
 
-const twoLineFrame: ViewStyle = { alignItems: "flex-end", gap: 1 }
-
-/**
- * A person's balance. Beside a name the label and the amount take one line
- * each, right-aligned, so the column stays narrow enough for the name to read
- * whole; under the name (narrow phone, big text) it is one sentence.
- */
 export function BalanceLabel({
   amountMinor,
   currency,
-  twoLine = false,
 }: {
   amountMinor: number
   currency: string
@@ -28,7 +24,7 @@ export function BalanceLabel({
   if (amountMinor === 0) {
     return (
       <AppText numberOfLines={1} tone="muted" variant="small">
-        Settled up
+        {BALANCE_STATUS_SETTLED_UP}
       </AppText>
     )
   }
@@ -42,24 +38,15 @@ export function BalanceLabel({
     />
   )
 
-  if (!twoLine) {
-    return (
-      <AppText variant="small">
-        <AppText tone="muted" variant="small">
-          {owed ? "You are owed " : "You owe "}
-        </AppText>
-        {money}
-      </AppText>
-    )
-  }
-
   return (
-    <View style={twoLineFrame}>
-      <AppText numberOfLines={1} tone="muted" variant="caption">
-        {owed ? "You are owed" : "You owe"}
+    <AppText variant="small">
+      <AppText tone="muted" variant="small">
+        {owed
+          ? `${BALANCE_STATUS_YOU_ARE_OWED} `
+          : `${BALANCE_STATUS_YOU_OWE} `}
       </AppText>
       {money}
-    </View>
+    </AppText>
   )
 }
 
@@ -68,14 +55,14 @@ export function BalanceLabelSkeleton({
 }: {
   twoLine?: boolean
 }) {
-  if (!twoLine) {
-    return <SkeletonText variant="small" width={SENTENCE_WIDTH} />
+  if (twoLine) {
+    return (
+      <View style={{ alignItems: "flex-end", gap: 1 }}>
+        <SkeletonText variant="caption" width={LABEL_WIDTH} />
+        <SkeletonText variant="money" width={MONEY_WIDTH} />
+      </View>
+    )
   }
 
-  return (
-    <View style={twoLineFrame}>
-      <SkeletonText variant="caption" width={LABEL_WIDTH} />
-      <SkeletonText variant="money" width={MONEY_WIDTH} />
-    </View>
-  )
+  return <SkeletonText variant="small" width={SENTENCE_WIDTH} />
 }

@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest"
 import {
+  BALANCE_OWES_YOU,
+  BALANCE_SETTLED,
+  BALANCE_YOU_OWE,
   friendBalanceClaims,
   friendBalanceDirection,
   friendBalanceLines,
+  friendBalanceRow,
+  friendBalanceRowParts,
+  friendBalanceSentence,
+  friendBalanceSentenceParts,
   friendHistoryHasMore,
   friendRemindAmounts,
   friendRemindLabel,
@@ -65,6 +72,99 @@ describe("friendBalanceClaims", () => {
     expect(friendBalanceClaims([{ amount_minor: 0, currency: "USD" }])).toEqual(
       []
     )
+  })
+})
+
+describe("friendBalanceSentence", () => {
+  it("merges same-direction currencies under one name and verb", () => {
+    expect(
+      friendBalanceSentenceParts("Alex", [
+        { amount_minor: 20000, currency: "CAD" },
+        { amount_minor: 60000, currency: "THB" },
+      ])
+    ).toEqual([
+      { kind: "text", text: "Alex owes you " },
+      { amountMinor: 20000, currency: "CAD", direction: "owed", kind: "money" },
+      { kind: "text", text: " and " },
+      { amountMinor: 60000, currency: "THB", direction: "owed", kind: "money" },
+    ])
+    expect(
+      friendBalanceSentence("Alex", [
+        { amount_minor: 20000, currency: "CAD" },
+        { amount_minor: 60000, currency: "THB" },
+      ])
+    ).toBe("Alex owes you CA$200.00 and ฿600.00")
+  })
+
+  it("joins the two directions with a comma and and, keeping claims order", () => {
+    expect(
+      friendBalanceSentence("Alex", [
+        { amount_minor: -78031, currency: "USD" },
+        { amount_minor: 12773, currency: "EUR" },
+        { amount_minor: 20000, currency: "CAD" },
+      ])
+    ).toBe("Alex owes you €127.73 and CA$200.00, and you owe Alex $780.31")
+  })
+
+  it("speaks as you when only you owe", () => {
+    expect(
+      friendBalanceSentence("Sam", [{ amount_minor: -38621, currency: "USD" }])
+    ).toBe("You owe Sam $386.21")
+    expect(
+      friendBalanceSentenceParts("Sam", [
+        { amount_minor: -38621, currency: "USD" },
+      ])
+    ).toEqual([
+      { kind: "text", text: "You owe Sam " },
+      { amountMinor: 38621, currency: "USD", direction: "owe", kind: "money" },
+    ])
+  })
+
+  it("names a settled friend without repeating a claim", () => {
+    expect(friendBalanceSentence("Sam", [])).toBe(
+      "You're all settled up with Sam."
+    )
+    expect(
+      friendBalanceSentence("", [{ amount_minor: 0, currency: "USD" }])
+    ).toBe("You're all settled up.")
+  })
+})
+
+describe("friendBalanceRow", () => {
+  it("merges same-direction currencies into a sentence-case status line", () => {
+    expect(
+      friendBalanceRow([
+        { amount_minor: 20000, currency: "CAD" },
+        { amount_minor: 60000, currency: "THB" },
+      ])
+    ).toBe("You are owed CA$200.00 and ฿600.00")
+    expect(
+      friendBalanceRow([
+        { amount_minor: -78031, currency: "USD" },
+        { amount_minor: 12773, currency: "EUR" },
+      ])
+    ).toBe("You are owed €127.73, and you owe $780.31")
+  })
+
+  it("drops the leading capital for a fragment after a name", () => {
+    expect(
+      friendBalanceRow(
+        [
+          { amount_minor: 12773, currency: "EUR" },
+          { amount_minor: -78031, currency: "USD" },
+        ],
+        "fragment"
+      )
+    ).toBe("owes you €127.73, and you owe $780.31")
+    expect(
+      friendBalanceRow([{ amount_minor: -100, currency: "USD" }], "fragment")
+    ).toBe("you owe $1.00")
+  })
+
+  it("shows settled up for no claims", () => {
+    expect(
+      friendBalanceRowParts([{ amount_minor: 0, currency: "USD" }])
+    ).toEqual([{ kind: "text", text: "Settled up" }])
   })
 })
 
@@ -160,6 +260,11 @@ describe("friendSections", () => {
       ]),
       line("owe", [{ amount_minor: -300, currency: "USD" }]),
       line("even", [{ amount_minor: 0, currency: "USD" }]),
+    ])
+    expect(sections.map((section) => section.title)).toEqual([
+      BALANCE_OWES_YOU,
+      BALANCE_YOU_OWE,
+      BALANCE_SETTLED,
     ])
     expect(sections.map((section) => section.title)).toEqual([
       "Owes you",

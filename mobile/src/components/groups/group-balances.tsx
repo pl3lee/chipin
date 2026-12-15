@@ -12,7 +12,6 @@ import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
-import { Notice } from "@/components/notice"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import {
   SkeletonBlock,
@@ -20,6 +19,7 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import { usePostV1Reminders } from "@/generated/api/client"
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
@@ -115,12 +115,9 @@ export function GroupBalances({
 }) {
   const { colors } = useTheme()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const remind = usePostV1Reminders()
   const [remindingId, setRemindingId] = useState<string | null>(null)
-  const [message, setMessage] = useState<{
-    text: string
-    tone: "error" | "success"
-  } | null>(null)
 
   const members = balances.members ?? []
   const debts = groupDebts(balances.debts)
@@ -128,16 +125,15 @@ export function GroupBalances({
 
   const sendReminder = async (personId: string, name: string) => {
     setRemindingId(personId)
-    setMessage(null)
     try {
       await remind.mutateAsync({
         data: { group_id: groupId, person_id: personId },
       })
       void queryClient.invalidateQueries()
       void askPushPermission()
-      setMessage({ text: `Reminder sent to ${name}.`, tone: "success" })
+      toast.show({ check: true, message: `Reminder sent to ${name}.` })
     } catch (error) {
-      setMessage({ text: describeError(error), tone: "error" })
+      toast.show({ message: describeError(error) })
     } finally {
       setRemindingId(null)
     }
@@ -312,8 +308,6 @@ export function GroupBalances({
             )
           })
         )}
-
-        {message ? <Notice message={message.text} tone={message.tone} /> : null}
       </View>
     </View>
   )

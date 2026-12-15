@@ -10,7 +10,7 @@ import {
   RecurringList,
   RecurringListSkeleton,
 } from "@/components/settings/recurring-list"
-import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   useDeleteV1RecurringByScheduleId,
   useGetV1Recurring,
@@ -27,7 +27,8 @@ export default function RecurringScreen() {
   const subscribed = useScreenSubscribed()
   const recurringQuery = useGetV1Recurring({ query: { subscribed } })
   const stopSchedule = useDeleteV1RecurringByScheduleId()
-  const [message, setMessage] = useState<string | null>(null)
+  const toast = useToast()
+  const [error, setError] = useState<string | null>(null)
 
   const schedules = successData(recurringQuery.data?.data)?.schedules ?? []
 
@@ -40,15 +41,15 @@ export default function RecurringScreen() {
   }
 
   const stop = async (schedule: ScheduleBody) => {
-    setMessage(null)
+    setError(null)
     try {
       await stopSchedule.mutateAsync({ scheduleId: schedule.id })
       await queryClient.invalidateQueries()
-      setMessage(
-        `Stopped repeating "${scheduleTitle(schedule.template.description)}".`
-      )
+      toast.show({
+        message: `Stopped repeating "${scheduleTitle(schedule.template.description)}".`,
+      })
     } catch (caught) {
-      Alert.alert("Could not stop the repeat", describeError(caught))
+      setError(describeError(caught))
     }
   }
 
@@ -65,7 +66,8 @@ export default function RecurringScreen() {
           style: "destructive",
           text: "Stop",
         },
-      ]
+      ],
+      { cancelable: true }
     )
   }
 
@@ -75,11 +77,7 @@ export default function RecurringScreen() {
     <Screen refresh={refresh}>
       <ScreenHeader onBack={goBack} title="Recurring" />
 
-      {message ? (
-        <AppText tone="muted" variant="small">
-          {message}
-        </AppText>
-      ) : null}
+      {error ? <ErrorNotice message={error} /> : null}
 
       {recurringQuery.isLoading ? <RecurringListSkeleton /> : null}
 
@@ -92,7 +90,9 @@ export default function RecurringScreen() {
 
       {!recurringQuery.isLoading && !recurringQuery.error ? (
         <RecurringList
-          onOpen={(expenseId) => router.push(`/expense/${expenseId}/edit`)}
+          onOpen={(expenseId) =>
+            router.push(`/expense/${expenseId}/edit?recurring=1`)
+          }
           onStop={confirmStop}
           schedules={schedules}
           stopping={stopSchedule.isPending}

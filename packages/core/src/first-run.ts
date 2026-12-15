@@ -9,6 +9,17 @@ export const FINISH_SETUP_BODY = "Add your name and default currency."
 export const FINISH_SETUP_BUTTON = "Finish setting up"
 export const FINISH_SETUP_DISMISS_LABEL = "Dismiss finish setting up"
 
+export const START_WITH_SOMETHING_TITLE = "Start with something"
+export const START_WITH_SOMETHING_BODY =
+  "Each takes about a minute. You can do the others from the app any time."
+export const START_CREATE_GROUP_LABEL = "Create a group"
+export const START_CREATE_GROUP_BODY = "A household, a trip, or a couple."
+export const START_ADD_FRIEND_LABEL = "Add a friend"
+export const START_ADD_FRIEND_BODY = "Add someone you split costs with."
+export const START_LOOK_AROUND_LABEL = "Look around"
+export const START_LOOK_AROUND_BODY =
+  "Look at the app first. You can still create a group or add a friend later."
+
 export const ADD_FRIEND_PARAM = "addFriend"
 export const ADD_FRIEND_VALUE = "1"
 

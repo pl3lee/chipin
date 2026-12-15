@@ -1,8 +1,9 @@
 import type { ExpenseEditorMode } from "@chipin/core/expense-editor"
 import { View } from "react-native"
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
+import { SafeAreaView } from "react-native-safe-area-context"
 import { ButtonSkeleton } from "@/components/button"
 import { CurrencyPickerSkeleton } from "@/components/currency-picker"
+import { FormFooter } from "@/components/form-footer"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { contentColumn } from "@/components/screen"
@@ -16,7 +17,6 @@ import {
   DESCRIPTION_FIELD_HEIGHT,
   EDITOR_CONTENT_FRAME,
   EDITOR_HEADER_FRAME,
-  editorFooterFrame,
   editorTitle,
 } from "./expense-editor-form"
 import { WITH_PILL_HEIGHT } from "./with-picker"
@@ -29,12 +29,13 @@ const DATE_CHIP_WIDTHS = [72, 92, 116] as const
 export function ExpenseEditorSkeleton({
   mode,
   onCancel,
+  title,
 }: {
   mode: ExpenseEditorMode
   onCancel: () => void
+  title?: string
 }) {
   const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
 
   return (
     <SafeAreaView
@@ -51,70 +52,65 @@ export function ExpenseEditorSkeleton({
                 onPress={onCancel}
               />
             }
-            title={editorTitle(mode)}
+            title={title ?? editorTitle(mode)}
           />
         </View>
 
-        <View style={{ flex: 1 }}>
-          <View style={[EDITOR_CONTENT_FRAME, { flex: 1 }]}>
+        <View style={[EDITOR_CONTENT_FRAME, { flex: 1 }]}>
+          <SkeletonBlock
+            height={WITH_PILL_HEIGHT}
+            radius={radii.pill}
+            width={WHO_PILL_WIDTH}
+          />
+
+          <View style={{ flexDirection: "row", gap: 10 }}>
             <SkeletonBlock
-              height={WITH_PILL_HEIGHT}
-              radius={radii.pill}
-              width={WHO_PILL_WIDTH}
+              height={CATEGORY_TILE_SIZE}
+              radius={radii.control}
+              width={CATEGORY_TILE_SIZE}
             />
-
-            <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flex: 1 }}>
               <SkeletonBlock
-                height={CATEGORY_TILE_SIZE}
+                height={DESCRIPTION_FIELD_HEIGHT}
                 radius={radii.control}
-                width={CATEGORY_TILE_SIZE}
               />
-              <View style={{ flex: 1 }}>
-                <SkeletonBlock
-                  height={DESCRIPTION_FIELD_HEIGHT}
-                  radius={radii.control}
-                />
-              </View>
-            </View>
-
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <SkeletonBlock
-                  height={AMOUNT_FIELD_HEIGHT}
-                  radius={radii.control}
-                />
-              </View>
-              <View style={{ width: CURRENCY_PICKER_WIDTH }}>
-                <CurrencyPickerSkeleton compact />
-              </View>
-            </View>
-
-            <View style={{ gap: 2 }}>
-              <SkeletonText variant="body" width="85%" />
-              <SkeletonText variant="body" width="45%" />
-            </View>
-
-            <View style={{ gap: 10 }}>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {DATE_CHIP_WIDTHS.map((width) => (
-                  <SkeletonBlock
-                    height={WITH_PILL_HEIGHT}
-                    key={`date-chip-skeleton-${width}`}
-                    radius={radii.pill}
-                    width={width}
-                  />
-                ))}
-              </View>
-              <SkeletonText variant="small" width={40} />
             </View>
           </View>
 
-          <View
-            style={[
-              editorFooterFrame(colors),
-              { bottom: 0, paddingBottom: insets.bottom },
-            ]}
-          >
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <SkeletonBlock
+                height={AMOUNT_FIELD_HEIGHT}
+                radius={radii.control}
+              />
+            </View>
+            <View style={{ width: CURRENCY_PICKER_WIDTH }}>
+              <CurrencyPickerSkeleton compact />
+            </View>
+          </View>
+
+          <View style={{ gap: 2 }}>
+            <SkeletonText variant="body" width="85%" />
+            <SkeletonText variant="body" width="45%" />
+          </View>
+
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {DATE_CHIP_WIDTHS.map((width) => (
+                <SkeletonBlock
+                  height={WITH_PILL_HEIGHT}
+                  key={`date-chip-skeleton-${width}`}
+                  radius={radii.pill}
+                  width={width}
+                />
+              ))}
+            </View>
+            <SkeletonText variant="small" width={40} />
+          </View>
+        </View>
+
+        <FormFooter>
+          <View style={{ flexDirection: "row", gap: 10 }}>
             {mode === "create" ? (
               <ButtonSkeleton width={SAVE_AND_NEW_WIDTH} />
             ) : null}
@@ -122,7 +118,7 @@ export function ExpenseEditorSkeleton({
               <ButtonSkeleton />
             </View>
           </View>
-        </View>
+        </FormFooter>
       </View>
     </SafeAreaView>
   )

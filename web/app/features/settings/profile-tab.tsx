@@ -1,14 +1,11 @@
 import type { Telemetry } from "@chipin/core/telemetry"
+import { TriangleAlert } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "~/components/ui/field"
+import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { ReplayConsentSection } from "~/features/settings/replay-consent-section"
@@ -73,7 +70,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   }
 
   return (
-    <Card className="max-w-2xl">
+    <Card>
       <CardHeader>
         <CardTitle>Profile</CardTitle>
       </CardHeader>
@@ -98,13 +95,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
               }}
               value={name}
             />
-            {nameError ? (
-              <FieldError>{nameError}</FieldError>
-            ) : (
-              <FieldDescription>
-                This is the name on expenses and balances.
-              </FieldDescription>
-            )}
+            {nameError ? <FieldError>{nameError}</FieldError> : null}
           </Field>
 
           <Field>
@@ -114,9 +105,6 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
               onChange={setCurrency}
               value={currency}
             />
-            <FieldDescription>
-              New groups and expenses start in this currency.
-            </FieldDescription>
           </Field>
 
           <Field>
@@ -127,18 +115,13 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
               readOnly
               value={me.email ?? "No email on this account"}
             />
-            <FieldDescription>
-              Verified when you signed in. It cannot be changed here.
-            </FieldDescription>
           </Field>
 
           {formError && (
-            <p
-              className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
-              role="alert"
-            >
-              {formError}
-            </p>
+            <Alert variant="destructive">
+              <TriangleAlert />
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
           )}
 
           <div className="flex items-center gap-3">

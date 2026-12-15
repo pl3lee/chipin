@@ -24,7 +24,7 @@ export function LegalLinks({ className }: { className?: string }) {
     >
       {legalLinks.map((link) => (
         <Link
-          className="rounded-sm underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="inline-flex min-h-11 items-center rounded-sm underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 sm:min-h-0"
           key={link.to}
           to={link.to}
         >

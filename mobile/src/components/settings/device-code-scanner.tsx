@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons"
 import { CameraView, useCameraPermissions } from "expo-camera"
 import * as Linking from "expo-linking"
 import { useEffect, useRef, useState } from "react"
-import { Modal, Pressable, View } from "react-native"
+import { AppState, Modal, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
@@ -24,7 +24,7 @@ export function DeviceCodeScanner({
   visible: boolean
 }) {
   const { colors } = useTheme()
-  const [permission, requestPermission] = useCameraPermissions()
+  const [permission, requestPermission, getPermission] = useCameraPermissions()
   const [hint, setHint] = useState(SCAN_HINT)
   const lastScan = useRef<string | null>(null)
 
@@ -41,6 +41,18 @@ export function DeviceCodeScanner({
       void requestPermission()
     }
   }, [permission, requestPermission, visible])
+
+  useEffect(() => {
+    if (!visible) {
+      return
+    }
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "active") {
+        void getPermission()
+      }
+    })
+    return () => subscription.remove()
+  }, [getPermission, visible])
 
   const read = (data: string) => {
     if (lastScan.current === data) {
@@ -145,12 +157,23 @@ export function DeviceCodeScanner({
                   variant="secondary"
                 />
               ) : null}
+              <Button
+                label="Enter code instead"
+                onPress={onClose}
+                variant="secondary"
+              />
             </View>
           )}
 
-          <AppText style={{ textAlign: "center" }} tone="muted" variant="small">
-            {hint}
-          </AppText>
+          {granted ? (
+            <AppText
+              style={{ textAlign: "center" }}
+              tone="muted"
+              variant="small"
+            >
+              {hint}
+            </AppText>
+          ) : null}
         </View>
       </SafeAreaView>
     </Modal>

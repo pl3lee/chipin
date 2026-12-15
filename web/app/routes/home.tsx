@@ -1,13 +1,20 @@
-import { ArrowRight, Server, ShieldCheck, Sparkles } from "lucide-react"
+import {
+  ArrowRight,
+  Server,
+  ShieldCheck,
+  Sparkles,
+  TriangleAlert,
+} from "lucide-react"
 import type { LoaderFunctionArgs } from "react-router"
 import { data, Link, redirect, useLoaderData } from "react-router"
 
 import { AppleSignInButton } from "~/components/apple-sign-in-button"
-import { BrandMark } from "~/components/brand-mark"
+import { BrandLogo } from "~/components/brand-mark"
 import { Money } from "~/components/money"
 import { OpenInAppCard } from "~/components/open-in-app-card"
+import { Alert, AlertDescription } from "~/components/ui/alert"
 import { buttonVariants } from "~/components/ui/button"
-import { LegalLinks } from "~/features/legal/legal-links"
+import { PublicFooter } from "~/features/legal/public-footer"
 import { getOptionalUser } from "~/lib/auth.server"
 import { APP_STORE_ID, isInviteToken } from "~/lib/open-in-app"
 import { safeReturnToPath } from "~/lib/return-to"
@@ -120,25 +127,18 @@ export default function Home() {
     <main className="min-h-svh bg-background text-foreground">
       <div className="mx-auto flex min-h-svh w-full max-w-6xl flex-col px-5 py-6 sm:px-8">
         <header className="flex items-center justify-between">
-          <a className="flex items-center gap-2.5" href="/">
-            <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
-              <BrandMark className="h-5" />
-            </span>
-            <span className="font-heading font-semibold text-[1.35rem] tracking-tight">
-              ChipIn
-            </span>
-          </a>
+          <BrandLogo />
           <p className="hidden text-muted-foreground text-sm sm:block">
             A shared ledger, kept straight.
           </p>
         </header>
 
-        <section className="grid flex-1 items-center gap-12 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-20">
+        <section className="grid flex-1 content-start gap-12 py-12 md:grid-cols-[minmax(0,1fr)_18rem] md:items-start md:gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16 lg:py-20">
           <div>
-            <p className="font-medium text-ink-accent text-xs uppercase tracking-[0.18em]">
+            <p className="font-medium text-ink-accent text-sm">
               Receipts, without the awkward maths
             </p>
-            <h1 className="mt-4 max-w-2xl text-balance font-heading font-semibold text-[2.6rem] leading-[1.02] tracking-tight sm:text-6xl">
+            <h1 className="mt-4 max-w-2xl text-balance font-heading font-semibold text-[2.6rem] leading-[1.02] tracking-tight sm:text-5xl lg:text-6xl">
               Split costs with the people you live and travel with.
             </h1>
             <p className="mt-5 max-w-lg text-pretty text-lg text-muted-foreground leading-relaxed">
@@ -147,41 +147,45 @@ export default function Home() {
             </p>
 
             {authError && (
-              <div
-                className="mt-6 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-destructive text-sm"
-                role="alert"
-              >
-                {signInErrorMessages[authError]}
-              </div>
+              <Alert className="mt-6" variant="destructive">
+                <TriangleAlert />
+                <AlertDescription>
+                  {signInErrorMessages[authError]}
+                </AlertDescription>
+              </Alert>
             )}
 
-            <div className="mt-8 flex flex-col gap-3">
-              {appInvite ? <OpenInAppCard token={appInvite} /> : null}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <a
-                  className={cn(
-                    buttonVariants({ className: "group", size: "lg" }),
-                    "justify-between"
-                  )}
-                  href={signInPath("google", returnTo, invite)}
-                >
-                  Continue with Google
-                  <ArrowRight className="transition-transform duration-150 group-hover:translate-x-0.5" />
-                </a>
-                <p className="text-muted-foreground text-xs leading-relaxed sm:max-w-48">
-                  Sign in with Google. Placeholders can be claimed later.
-                </p>
+            {appInvite ? (
+              <div className="mt-8">
+                <OpenInAppCard token={appInvite} />
               </div>
+            ) : null}
+            <div
+              className={cn(
+                "flex w-full max-w-xs flex-col gap-3",
+                appInvite ? "mt-3" : "mt-8"
+              )}
+            >
+              <a
+                className={buttonVariants({
+                  className: "group relative w-full",
+                  size: "lg",
+                })}
+                href={signInPath("google", returnTo, invite)}
+              >
+                Continue with Google
+                <ArrowRight className="absolute right-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </a>
               {appleEnabled && (
                 <AppleSignInButton
-                  className="self-start"
+                  className="w-full"
                   invite={invite}
                   returnTo={returnTo}
                 />
               )}
               {reviewEnabled && (
                 <Link
-                  className="self-start text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
+                  className="inline-flex min-h-11 w-fit items-center text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
                   to={reviewSignInPath}
                 >
                   App Review sign-in
@@ -202,7 +206,7 @@ export default function Home() {
             </ul>
           </div>
 
-          <div className="relative mx-auto w-full max-w-sm lg:max-w-md">
+          <div className="relative mx-auto w-full max-w-sm md:mx-0 md:max-w-xs lg:mx-auto lg:max-w-md">
             <div className="absolute -inset-6 rounded-[2rem] bg-primary/5 blur-2xl" />
             <div className="-rotate-2 rounded-[12px] border border-border bg-card p-6 shadow-[0_1px_0_0_var(--border),0_28px_60px_-36px_oklch(0.22_0.01_75/0.45)] sm:p-7">
               <div className="flex items-baseline justify-between border-border border-b border-dashed pb-4 font-mono text-[10px] text-muted-foreground uppercase tracking-[0.18em]">
@@ -273,21 +277,7 @@ export default function Home() {
           </div>
         </section>
 
-        <footer className="flex flex-col gap-3 border-border border-t pt-5 text-muted-foreground text-xs sm:flex-row sm:items-center sm:justify-between">
-          <p>ChipIn. Receipt paper for shared money.</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <a
-              className="underline-offset-4 hover:underline"
-              href="/delete-account"
-            >
-              Delete your account
-            </a>
-            <LegalLinks />
-            <p className="font-mono uppercase tracking-[0.16em]">
-              Self-hosted · MCP ready
-            </p>
-          </div>
-        </footer>
+        <PublicFooter />
       </div>
     </main>
   )

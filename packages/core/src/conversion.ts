@@ -270,6 +270,7 @@ export const conversionLegText = (
   ])
   const target = currencyPluralName(after.currency)
   const insteadOf = sources === "" ? "" : ` instead of ${sources}`
+  const targetOnly = now.some((part) => part.currency === after.currency)
   const mixedDirections =
     after.direction !== "settled" &&
     now.some((part) => part.direction === "owe") &&
@@ -283,7 +284,7 @@ export const conversionLegText = (
       : `${name}'s balances`
   const explanation = mixedDirections
     ? `${neutralSubject} in ${sources} become one balance in ${target}.`
-    : `${phrase.subject} ${phrase.futureVerb}${phrase.object === "" ? "" : ` ${phrase.object}`} in ${target}${insteadOf}.`
+    : `${phrase.subject} ${phrase.futureVerb}${phrase.object === "" ? "" : ` ${phrase.object}`} in ${target}${targetOnly ? " only" : insteadOf}.`
 
   return { after, explanation, now, title }
 }

@@ -1,11 +1,15 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
 import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
-import { friendSections, outstandingBalances } from "@chipin/core/friend"
+import {
+  friendBalanceRowParts,
+  friendSections,
+  outstandingBalances,
+} from "@chipin/core/friend"
 import { RefreshCw, UserPlus, UsersRound } from "lucide-react"
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router"
-import { BalanceLabel } from "~/components/balance-label"
 import { EmptyState } from "~/components/empty-state"
+import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
@@ -13,6 +17,53 @@ import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { AddFriendDialog } from "~/features/people/add-friend-dialog"
 import { useGetV1Balances, useGetV1Friends } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
+
+function FriendBalances({
+  balances,
+}: {
+  balances: readonly { amount_minor: number; currency: string }[]
+}) {
+  const parts = friendBalanceRowParts(
+    balances.map((balance) => ({
+      amount_minor: balance.amount_minor,
+      currency: balance.currency,
+    })),
+    "sentence"
+  )
+  const settled = parts.length === 1 && parts[0]?.kind === "text"
+  let textIndex = 0
+  const keyedParts = parts.map((part) => {
+    if (part.kind === "money") {
+      return { key: part.currency, part }
+    }
+    textIndex += 1
+    return { key: `text-${textIndex}`, part }
+  })
+
+  return (
+    <span className="text-sm">
+      {keyedParts.map(({ key, part }) =>
+        part.kind === "text" ? (
+          <span
+            className={settled ? "text-muted-foreground" : undefined}
+            key={key}
+          >
+            {part.text}
+          </span>
+        ) : (
+          <span className="whitespace-nowrap" key={key}>
+            <Money
+              amountMinor={part.amountMinor}
+              className="font-medium"
+              currency={part.currency}
+              tone={part.direction}
+            />
+          </span>
+        )
+      )}
+    </span>
+  )
+}
 
 export function FriendsPage() {
   const friendsQuery = useGetV1Friends()
@@ -29,15 +80,17 @@ export function FriendsPage() {
   const loadError = friendsQuery.error ?? balancesQuery.error
 
   return (
-    <div className="py-5 lg:py-8">
+    <div className="max-w-2xl py-5 lg:py-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
           Friends
         </h1>
-        <Button onClick={() => setAddFriendOpen(true)}>
-          <UserPlus />
-          Add friend
-        </Button>
+        {friends.length > 0 ? (
+          <Button onClick={() => setAddFriendOpen(true)}>
+            <UserPlus />
+            Add friend
+          </Button>
+        ) : null}
       </header>
 
       {loading ? (
@@ -70,7 +123,7 @@ export function FriendsPage() {
             }
             description="We could not load your friends. Check the connection and try again."
             icon={UsersRound}
-            title="Friends did not load"
+            title="Friends did not load."
           />
         </div>
       ) : friends.length === 0 ? (
@@ -84,7 +137,7 @@ export function FriendsPage() {
             }
             description="Add the people you split rent, trips and dinners with. They do not need an account yet."
             icon={UsersRound}
-            title="No friends yet"
+            title="No friends yet."
           />
         </div>
       ) : (
@@ -94,43 +147,35 @@ export function FriendsPage() {
               <h2 className="mb-2 font-medium text-muted-foreground text-sm">
                 {group.title}
               </h2>
-              <ul className="border-border border-t">
+              <ul className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
                 {group.rows.map(({ balanceLine: line, friend }) => {
                   const active = outstandingBalances(line?.balances)
 
                   return (
-                    <li className="border-border/70 border-b" key={friend.id}>
+                    <li className="py-0" key={friend.id}>
                       <Link
-                        className="flex items-center gap-3 py-3 transition-colors hover:bg-muted/40"
+                        className="flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:gap-3"
                         to={`/app/friends/${friend.id}`}
                       >
-                        <PersonAvatar
-                          id={friend.id}
-                          isPlaceholder={friend.is_placeholder}
-                          name={friend.name}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-sm">
-                            {friend.name}
-                          </span>
-                          <span className="block truncate text-muted-foreground text-xs">
-                            {friend.email ?? "Not signed up yet"}
+                        <span className="flex min-w-0 flex-1 items-center gap-3">
+                          <PersonAvatar
+                            id={friend.id}
+                            isPlaceholder={friend.is_placeholder}
+                            name={friend.name}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-sm">
+                              {friend.name}
+                            </span>
+                            {friend.email ? (
+                              <span className="block truncate text-muted-foreground text-xs">
+                                {friend.email}
+                              </span>
+                            ) : null}
                           </span>
                         </span>
-                        <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                          {active.length === 0 ? (
-                            <span className="text-muted-foreground text-sm">
-                              Settled up
-                            </span>
-                          ) : (
-                            active.map((balance) => (
-                              <BalanceLabel
-                                amountMinor={balance.amount_minor}
-                                currency={balance.currency}
-                                key={balance.currency}
-                              />
-                            ))
-                          )}
+                        <span className="flex flex-col items-start gap-0.5 text-left sm:w-56 sm:shrink-0 sm:items-end sm:text-right">
+                          <FriendBalances balances={active} />
                           <ApproxAmount
                             converted={toConvertedAmount(line?.converted)}
                           />

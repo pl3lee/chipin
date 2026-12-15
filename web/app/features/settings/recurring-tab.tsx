@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Repeat, Square } from "lucide-react"
+import { CircleStop, Repeat } from "lucide-react"
 import { toast } from "sonner"
 
 import { CategoryIcon } from "~/components/category-icon"
@@ -7,6 +7,7 @@ import { EmptyState } from "~/components/empty-state"
 import { Money } from "~/components/money"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
+import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1RecurringByScheduleId,
@@ -18,6 +19,7 @@ import { scheduleCadence } from "./recurring"
 
 export function RecurringTab() {
   const queryClient = useQueryClient()
+  const { openExpenseEditor } = useExpenseEditor()
   const recurringQuery = useGetV1Recurring()
   const stopSchedule = useDeleteV1RecurringByScheduleId()
   const schedules = successData(recurringQuery.data?.data)?.schedules ?? []
@@ -35,7 +37,7 @@ export function RecurringTab() {
   return (
     <div className="grid gap-6">
       <section className="overflow-hidden rounded-[10px] border border-border bg-card">
-        <header className="flex items-start gap-2.5 border-border border-b border-dashed px-4 py-3.5">
+        <header className="flex items-start gap-2.5 border-border border-b px-6 py-5">
           <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Repeat className="size-4" />
           </span>
@@ -47,12 +49,9 @@ export function RecurringTab() {
         </header>
 
         {recurringQuery.isPending ? (
-          <div className="space-y-2 p-3">
+          <div className="space-y-2 px-6 py-4">
             {[0, 1].map((row) => (
-              <div
-                className="flex items-center gap-3 rounded-lg border border-border px-3 py-3"
-                key={row}
-              >
+              <div className="flex items-center gap-3" key={row}>
                 <Skeleton className="size-8 rounded-[9px]" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-4 w-40" />
@@ -65,16 +64,21 @@ export function RecurringTab() {
         ) : schedules.length === 0 ? (
           <div className="p-4">
             <EmptyState
+              action={
+                <Button onClick={() => openExpenseEditor()} type="button">
+                  Add an expense
+                </Button>
+              }
               description="Choose a repeat when you add or edit an expense and it will show up here."
               icon={Repeat}
               title="Nothing repeats yet"
             />
           </div>
         ) : (
-          <ul className="divide-y divide-dashed divide-border">
+          <ul className="divide-y divide-border">
             {schedules.map((schedule) => (
               <li
-                className="flex items-center gap-3 px-4 py-3"
+                className="flex items-center gap-3 px-6 py-4"
                 key={schedule.id}
               >
                 <CategoryIcon category={schedule.template.category} />
@@ -94,8 +98,10 @@ export function RecurringTab() {
                     amountMinor={schedule.template.total_minor}
                     className="font-medium text-sm"
                     currency={schedule.template.currency}
+                    tone="ink"
                   />
                   <Button
+                    className="h-11"
                     disabled={stopSchedule.isPending}
                     onClick={() =>
                       void stop(
@@ -103,10 +109,9 @@ export function RecurringTab() {
                         schedule.template.description || "this expense"
                       )
                     }
-                    size="xs"
                     variant="outline"
                   >
-                    <Square />
+                    <CircleStop />
                     Stop
                   </Button>
                 </span>

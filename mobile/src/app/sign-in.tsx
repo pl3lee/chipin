@@ -1,18 +1,22 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Alert, Pressable, View } from "react-native"
+import { Pressable, View } from "react-native"
 
 import {
   AppleSignInButton,
   useAppleSignInAvailable,
 } from "@/components/apple-sign-in-button"
 import { Button } from "@/components/button"
+import { ConfirmSheet } from "@/components/confirm-sheet"
 import { ErrorNotice } from "@/components/error-notice"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { describeError } from "@/lib/errors"
-import { changeServerConfirmation } from "@/lib/onboarding"
+import {
+  type ChangeServerConfirmation,
+  changeServerConfirmation,
+} from "@/lib/onboarding"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
 import { useSession } from "@/session/use-session"
@@ -26,11 +30,15 @@ export default function SignInScreen() {
   const { colors } = useTheme()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmChange, setConfirmChange] =
+    useState<ChangeServerConfirmation | null>(null)
   const origin = session.origin ?? ""
   const isLocal = session.signIn === "local-bypass"
   const appleAvailable = useAppleSignInAvailable()
   const showApple = appleAvailable && session.authProviders.includes("apple")
   const showReview = session.authProviders.includes("review")
+  const serverMessage = session.message
+  const unreachable = serverMessage !== null
 
   const run = async (action: () => Promise<void>) => {
     if (busy) {
@@ -47,7 +55,7 @@ export default function SignInScreen() {
     }
   }
 
-  const message = error ?? session.message
+  const message = error
 
   const changeServer = () => {
     const confirmation = changeServerConfirmation(
@@ -57,26 +65,22 @@ export default function SignInScreen() {
       void run(actions.changeServer)
       return
     }
-    Alert.alert(confirmation.title, confirmation.body, [
-      { style: "cancel", text: "Cancel" },
-      {
-        onPress: () => void run(actions.changeServer),
-        text: "Change server",
-      },
-    ])
+    setConfirmChange(confirmation)
   }
 
   return (
-    <Screen contentStyle={{ justifyContent: "center" }}>
+    <Screen contentStyle={{ paddingTop: 32 }}>
       <View style={{ gap: 8 }}>
         <AppText variant="display">Sign in</AppText>
         <AppText tone="muted">to {serverHost(origin)}</AppText>
-        {session.signup === "invited" ? (
+        {session.signup === "invited" && !unreachable ? (
           <AppText tone="muted" variant="small">
             This server is invite-only. You need an invite to create an account.
           </AppText>
         ) : null}
       </View>
+
+      {serverMessage !== null ? <ErrorNotice message={serverMessage} /> : null}
 
       {session.notice ? (
         <View
@@ -92,7 +96,15 @@ export default function SignInScreen() {
         </View>
       ) : null}
 
-      {isLocal ? (
+      {unreachable ? (
+        <View style={{ gap: 12 }}>
+          <Button
+            label="Retry"
+            loading={busy}
+            onPress={() => void run(actions.retry)}
+          />
+        </View>
+      ) : isLocal ? (
         <View style={{ gap: 12 }}>
           <AppText tone="muted">
             This server signs you in for local development.
@@ -105,11 +117,6 @@ export default function SignInScreen() {
         </View>
       ) : session.signIn === "google" ? (
         <View style={{ gap: 12 }}>
-          <AppText tone="muted">
-            {showApple
-              ? "Sign in with the Google or Apple account you use for ChipIn."
-              : "Sign in with the Google account you use for ChipIn."}
-          </AppText>
           <Pressable
             accessibilityRole="button"
             disabled={busy}
@@ -157,6 +164,8 @@ export default function SignInScreen() {
           onPress={() => router.push("/review-sign-in")}
           style={({ pressed }) => ({
             alignSelf: "center",
+            justifyContent: "center",
+            minHeight: 44,
             opacity: pressed ? 0.6 : 1,
           })}
         >
@@ -167,6 +176,16 @@ export default function SignInScreen() {
       ) : null}
 
       <Button label="Change server" onPress={changeServer} variant="ghost" />
+
+      <ConfirmSheet
+        cancelLabel="Cancel"
+        confirmLabel="Change server"
+        message={confirmChange?.body}
+        onCancel={() => setConfirmChange(null)}
+        onConfirm={() => void run(actions.changeServer)}
+        title={confirmChange?.title ?? ""}
+        visible={confirmChange !== null}
+      />
     </Screen>
   )
 }

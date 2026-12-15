@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  ACTIVITY_LABELS,
   activityAmountLabel,
   activityReadBatches,
   activityTarget,
@@ -549,7 +550,7 @@ describe("activityAmountLabel", () => {
       amountMinor: -1000,
       currency: "USD",
       sign: "-",
-      tone: "owe",
+      tone: "muted",
       word: "paid",
     })
     expect(
@@ -565,7 +566,7 @@ describe("activityAmountLabel", () => {
       amountMinor: 1000,
       currency: "USD",
       sign: "+",
-      tone: "owed",
+      tone: "muted",
       word: "received",
     })
     expect(
@@ -604,7 +605,7 @@ describe("activityAmountLabel", () => {
       amountMinor: 12000,
       currency: "USD",
       sign: "+",
-      tone: "owed",
+      tone: "muted",
       word: "received",
     })
     expect(
@@ -760,6 +761,14 @@ describe("activityAmountLabel", () => {
       sign: "-",
       word: "borrowed",
     })
+  })
+})
+
+describe("ACTIVITY_LABELS", () => {
+  it("writes empty-state titles without a full stop", () => {
+    expect(ACTIVITY_LABELS.nothingFromOthers).toBe("Nothing from others yet")
+    expect(ACTIVITY_LABELS.nothingYet).toBe("Nothing has happened yet")
+    expect(ACTIVITY_LABELS.showAllActivity).toBe("Show all activity")
   })
 })
 

@@ -71,7 +71,7 @@ export default function SettingsRoute() {
         }}
         value={activeTab}
       >
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:inline-flex sm:h-9 sm:w-fit">
+        <TabsList className="w-full justify-start sm:w-fit">
           <TabsTrigger value="profile">
             <UserRound />
             Profile
@@ -104,7 +104,7 @@ export default function SettingsRoute() {
         </TabsContent>
       </Tabs>
 
-      <DeleteAccountSection />
+      {activeTab === "profile" ? <DeleteAccountSection /> : null}
 
       <footer className="mt-10 border-border border-t pt-4">
         <LegalLinks />

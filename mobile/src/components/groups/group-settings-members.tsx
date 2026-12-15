@@ -8,14 +8,15 @@ import {
   memberBalanceParts,
   memberSettleTarget,
 } from "@chipin/core/member-balance"
-import { displayName } from "@chipin/core/person"
+import { displayName, PLACEHOLDER_STATUS_LABEL } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
-import { Alert, Pressable, View } from "react-native"
+import { Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
-import { Button, ButtonSkeleton } from "@/components/button"
+import { Button } from "@/components/button"
+import { ConfirmSheet } from "@/components/confirm-sheet"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
 import { SectionError } from "@/components/section-error"
@@ -39,10 +40,19 @@ import { PERSON_SEARCH_HEIGHT, PersonSearch } from "./person-search"
 import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 
 const MEMBER_ROW: ViewStyle = {
-  alignItems: "center",
+  alignItems: "flex-start",
   flexDirection: "row",
   gap: 10,
   paddingVertical: 8,
+}
+const MEMBER_ACTION: ViewStyle = {
+  alignItems: "center",
+  alignSelf: "flex-start",
+  borderRadius: radii.control,
+  borderWidth: 1,
+  justifyContent: "center",
+  minHeight: 44,
+  paddingHorizontal: 12,
 }
 const MEMBER_AVATAR_SIZE = 34
 const MEMBER_SEARCH_GAP = 8
@@ -82,6 +92,8 @@ export function GroupSettingsMembers({
   const [newPerson, setNewPerson] = useState<NewPerson | null>(null)
   const [searchKey, setSearchKey] = useState(0)
   const [pendingId, setPendingId] = useState<string | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<GroupMemberBody | null>(null)
+  const [leaveOpen, setLeaveOpen] = useState(false)
   const [message, setMessage] = useState<{
     text: string
     tone: TextTone
@@ -129,18 +141,7 @@ export function GroupSettingsMembers({
 
   const confirmRemove = (member: GroupMemberBody) => {
     setMessage(null)
-    Alert.alert(
-      `Remove ${member.name}?`,
-      "They lose access to this group's expenses. Their past expenses stay on the ledger.",
-      [
-        { style: "cancel", text: "Cancel" },
-        {
-          onPress: () => void remove(member, false),
-          style: "destructive",
-          text: "Remove",
-        },
-      ]
-    )
+    setRemoveTarget(member)
   }
 
   const confirmLeave = () => {
@@ -149,18 +150,7 @@ export function GroupSettingsMembers({
     }
 
     setMessage(null)
-    Alert.alert(
-      `Leave ${group.name}?`,
-      "You lose access to its expenses and balances. You can rejoin with an invite link.",
-      [
-        { style: "cancel", text: "Cancel" },
-        {
-          onPress: () => void remove(me, true),
-          style: "destructive",
-          text: "Leave group",
-        },
-      ]
-    )
+    setLeaveOpen(true)
   }
 
   return (
@@ -170,7 +160,7 @@ export function GroupSettingsMembers({
           {pluralize(members.length, "person", "people")}
         </AppText>
       }
-      description="A member leaves or is removed only when their balance in every currency is zero."
+      description="Remove and leave are possible when every balance is zero."
       title="Members"
     >
       {balances.state === "failed" ? (
@@ -207,11 +197,8 @@ export function GroupSettingsMembers({
                 <AppText numberOfLines={1} variant="small">
                   {displayName(member, meId)}
                 </AppText>
-                <AppText numberOfLines={1} tone="muted" variant="caption">
-                  {member.email
-                    ? member.email +
-                      (member.is_placeholder ? " · placeholder" : "")
-                    : "Placeholder · not signed in yet"}
+                <AppText numberOfLines={2} tone="muted" variant="caption">
+                  {member.email || PLACEHOLDER_STATUS_LABEL}
                 </AppText>
                 {balancesData ? (
                   <AppText tone="muted" variant="caption">
@@ -255,18 +242,34 @@ export function GroupSettingsMembers({
                   </Pressable>
                 ) : null}
               </View>
-              {isMe ? null : (
+              {isMe ? (
+                <Pressable
+                  accessibilityLabel="Leave group"
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !canLeave }}
+                  disabled={!canLeave || pendingId === member.id}
+                  onPress={confirmLeave}
+                  style={({ pressed }) => ({
+                    ...MEMBER_ACTION,
+                    borderColor: colors.border,
+                    opacity: pressed || pendingId === member.id ? 0.6 : 1,
+                  })}
+                >
+                  <AppText tone={canLeave ? "accent" : "muted"} variant="small">
+                    Leave group
+                  </AppText>
+                </Pressable>
+              ) : (
                 <Pressable
                   accessibilityLabel={`Remove ${displayName(member, meId)}`}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: !canRemove }}
                   disabled={!canRemove || pendingId === member.id}
-                  hitSlop={8}
                   onPress={() => confirmRemove(member)}
                   style={({ pressed }) => ({
+                    ...MEMBER_ACTION,
+                    borderColor: colors.border,
                     opacity: pressed || pendingId === member.id ? 0.6 : 1,
-                    paddingHorizontal: 8,
-                    paddingVertical: 6,
                   })}
                 >
                   <AppText tone={canRemove ? "owe" : "muted"} variant="small">
@@ -287,6 +290,7 @@ export function GroupSettingsMembers({
           excludeIds={members.map((member) => member.id)}
           inputLabel="Search or add people"
           key={searchKey}
+          placeholder="Search people"
           onCreate={(name) => {
             setNewPerson({ email: "", name })
             setMessage(null)
@@ -362,34 +366,37 @@ export function GroupSettingsMembers({
           {message.text}
         </AppText>
       ) : null}
-
-      <View
-        style={{
-          borderTopColor: colors.border,
-          borderTopWidth: 1,
-          gap: 8,
-          paddingTop: 12,
+      <ConfirmSheet
+        confirmLabel="Remove"
+        destructive
+        message="They lose access to this group's expenses. Their past expenses stay on the ledger."
+        onCancel={() => setRemoveTarget(null)}
+        onConfirm={() => {
+          if (removeTarget) {
+            void remove(removeTarget, false)
+          }
         }}
-      >
-        <AppText variant="small">Leave this group</AppText>
-        <AppText tone="muted" variant="caption">
-          Your expenses stay with the group. Only possible when you are settled
-          up.
-        </AppText>
-        <Button
-          disabled={!me || !canLeave || pendingId === meId}
-          label="Leave group"
-          onPress={confirmLeave}
-          variant="secondary"
-        />
-      </View>
+        title={`Remove ${removeTarget?.name ?? "member"}?`}
+        visible={removeTarget !== null}
+      />
+      <ConfirmSheet
+        confirmLabel="Leave group"
+        destructive
+        message="You lose access to its expenses and balances. You can rejoin with an invite link."
+        onCancel={() => setLeaveOpen(false)}
+        onConfirm={() => {
+          if (me) {
+            void remove(me, true)
+          }
+        }}
+        title={`Leave ${group.name}?`}
+        visible={leaveOpen}
+      />
     </SettingsSection>
   )
 }
 
 export function GroupSettingsMembersSkeleton() {
-  const { colors } = useTheme()
-
   return (
     <SettingsSectionSkeleton>
       {[0, 1].map((line) => (
@@ -412,19 +419,6 @@ export function GroupSettingsMembersSkeleton() {
           radius={radii.control}
           width="100%"
         />
-      </View>
-
-      <View
-        style={{
-          borderTopColor: colors.border,
-          borderTopWidth: 1,
-          gap: 8,
-          paddingTop: 12,
-        }}
-      >
-        <SkeletonText variant="small" width={110} />
-        <SkeletonText variant="caption" width="75%" />
-        <ButtonSkeleton width={120} />
       </View>
     </SettingsSectionSkeleton>
   )

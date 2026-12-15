@@ -1,4 +1,4 @@
-import { Pressable, View } from "react-native"
+import { Pressable, ScrollView, View } from "react-native"
 
 import { AppText } from "@/components/text"
 import { radii } from "@/theme/tokens"
@@ -10,31 +10,68 @@ export type SegmentedOption<T extends string> = {
 }
 
 export function Segmented<T extends string>({
-  columns = 0,
   onChange,
   options,
+  scrollable = false,
   value,
 }: {
-  columns?: number
   onChange: (value: T) => void
   options: readonly SegmentedOption<T>[]
+  scrollable?: boolean
   value: T
 }) {
   const { colors } = useTheme()
+  const control = {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderRadius: radii.control,
+    borderWidth: 1,
+  } as const
+
+  if (scrollable) {
+    return (
+      <ScrollView
+        contentContainerStyle={{ gap: 4, padding: 4 }}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={control}
+      >
+        {options.map((option) => {
+          const selected = option.value === value
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              key={option.value}
+              onPress={() => onChange(option.value)}
+              style={({ pressed }) => ({
+                alignItems: "center",
+                backgroundColor: selected ? colors.accentSoft : "transparent",
+                borderColor: selected ? colors.accent : "transparent",
+                borderRadius: radii.control - 2,
+                borderWidth: 1,
+                justifyContent: "center",
+                minHeight: 44,
+                opacity: pressed ? 0.6 : 1,
+                paddingHorizontal: 12,
+              })}
+            >
+              <AppText
+                numberOfLines={1}
+                tone={selected ? "accent" : "muted"}
+                variant="small"
+              >
+                {option.label}
+              </AppText>
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+    )
+  }
 
   return (
-    <View
-      style={{
-        backgroundColor: colors.card,
-        borderColor: colors.border,
-        borderRadius: radii.control,
-        borderWidth: 1,
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: 4,
-        padding: 4,
-      }}
-    >
+    <View style={[control, { flexDirection: "row", gap: 4, padding: 4 }]}>
       {options.map((option) => {
         const selected = option.value === value
         return (
@@ -49,7 +86,7 @@ export function Segmented<T extends string>({
               borderColor: selected ? colors.accent : "transparent",
               borderRadius: radii.control - 2,
               borderWidth: 1,
-              flexBasis: columns > 0 ? "31%" : "auto",
+              flexBasis: 0,
               flexGrow: 1,
               justifyContent: "center",
               minHeight: 44,

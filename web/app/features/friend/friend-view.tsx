@@ -1,9 +1,10 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
 import {
-  type FriendBalanceClaim,
   type FriendBalanceLine,
   friendBalanceClaims,
   friendBalanceLines,
+  friendBalanceRowParts,
+  friendBalanceSentenceParts,
   friendRemindLabel,
   friendRemindLabelParts,
   friendSeeAllExpensesLabel,
@@ -64,33 +65,35 @@ import { successData } from "~/lib/api-response"
 import { EditPersonDialog } from "./edit-person-dialog"
 
 function BalanceSentence({
-  claims,
+  balances,
   name,
+  settled,
 }: {
-  claims: FriendBalanceClaim[]
+  balances: Parameters<typeof friendBalanceSentenceParts>[1]
   name: string
+  settled: boolean
 }) {
-  if (claims.length === 0) {
-    return (
-      <p className="mt-1 text-muted-foreground text-sm">
-        You&apos;re all settled up with {name}.
-      </p>
-    )
-  }
-
+  const parts = friendBalanceSentenceParts(name, balances)
   return (
-    <p className="mt-1 text-base">
-      {claims.map((claim, index) => (
-        <span key={claim.currency}>
-          {index > 0 ? " and " : ""}
-          {claim.direction === "owed" ? `${name} owes you` : `you owe ${name}`}{" "}
-          <Money
-            amountMinor={Math.abs(claim.amountMinor)}
-            currency={claim.currency}
-            tone={claim.direction}
-          />
-        </span>
-      ))}
+    <p
+      className={
+        settled ? "mt-1 text-muted-foreground text-sm" : "mt-1 text-base"
+      }
+    >
+      {parts.map((part, index) =>
+        part.kind === "text" ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+          <span key={index}>{part.text}</span>
+        ) : (
+          <span className="whitespace-nowrap" key={part.currency}>
+            <Money
+              amountMinor={part.amountMinor}
+              currency={part.currency}
+              tone={part.direction}
+            />
+          </span>
+        )
+      )}
     </p>
   )
 }
@@ -108,17 +111,21 @@ function WhyLines({ lines }: { lines: FriendBalanceLine[] }) {
           key={line.groupId ?? "direct"}
         >
           {line.groupName ?? "Direct"}:{" "}
-          {line.balances.map((balance, index) => (
-            <span key={balance.currency}>
-              {index > 0 ? " · " : ""}
-              {balance.amount_minor > 0 ? "owes you" : "you owe"}{" "}
-              <Money
-                amountMinor={Math.abs(balance.amount_minor)}
-                currency={balance.currency}
-                tone={balance.amount_minor > 0 ? "owed" : "owe"}
-              />
-            </span>
-          ))}
+          {friendBalanceRowParts(line.balances, "fragment").map(
+            (part, index) =>
+              part.kind === "text" ? (
+                // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+                <span key={index}>{part.text}</span>
+              ) : (
+                <span className="whitespace-nowrap" key={part.currency}>
+                  <Money
+                    amountMinor={part.amountMinor}
+                    currency={part.currency}
+                    tone={part.direction}
+                  />
+                </span>
+              )
+          )}
           {line.converted ? (
             <>
               {" · "}
@@ -267,7 +274,11 @@ export function FriendView() {
                 balance stay, and you can still record a payment to settle up.
               </p>
             ) : null}
-            <BalanceSentence claims={claims} name={firstName} />
+            <BalanceSentence
+              balances={body.balances}
+              name={firstName}
+              settled={claims.length === 0}
+            />
             <ApproxAmount
               className="mt-1 block"
               converted={toConvertedAmount(body.converted)}
@@ -276,99 +287,103 @@ export function FriendView() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => openSettleUp({ personId: person.id })}>
+        <div className="flex flex-nowrap items-center gap-2">
+          {claims.length > 0 ? (
+            <Button
+              className="min-h-11"
+              onClick={() => openSettleUp({ personId: person.id })}
+            >
               <HandCoins />
               Settle up
             </Button>
-            {person.is_deleted ? null : (
-              <Button
-                onClick={() => openExpenseEditor({ personIds: [person.id] })}
-                variant="outline"
-              >
-                <CalendarPlus />
-                Add expense
-              </Button>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    aria-label="More actions"
-                    size="icon"
-                    variant="outline"
-                  />
-                }
-              >
-                <MoreHorizontal />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {holdsConvertibleBalance(
-                  [{ balances: body.direct }],
-                  me.defaultCurrency
-                ) ? (
-                  <DropdownMenuItem onClick={() => setConvertOpen(true)}>
-                    <ArrowLeftRight />
-                    Convert balances
-                  </DropdownMenuItem>
-                ) : null}
-                {person.is_placeholder ? (
-                  <DropdownMenuItem onClick={() => setEditOpen(true)}>
-                    <Pencil />
-                    Edit details
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => {
-                    setRemoveError(null)
-                    setRemoveOpen(true)
-                  }}
-                  variant="destructive"
-                >
-                  <Trash2 />
-                  Remove friend
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          {remindParts.length > 0 ? (
-            <button
-              aria-label={
-                friendRemindLabel(firstName, body.balances) ?? undefined
-              }
-              className="inline-flex min-h-11 items-center gap-2 px-1 text-left text-primary text-sm transition-opacity hover:opacity-80 disabled:opacity-60"
-              disabled={remindMutation.isPending}
-              onClick={() => void remind()}
-              type="button"
-            >
-              <BellRing className="size-4 shrink-0" />
-              <span className="flex-1">
-                {remindMutation.isPending
-                  ? "Sending..."
-                  : remindParts.map((part, index) =>
-                      part.kind === "text" ? (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
-                        <span key={index}>{part.text}</span>
-                      ) : (
-                        <Money
-                          // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
-                          key={index}
-                          amountMinor={part.amountMinor}
-                          currency={part.currency}
-                        />
-                      )
-                    )}
-              </span>
-            </button>
           ) : null}
+          {person.is_deleted ? null : (
+            <Button
+              className="min-h-11"
+              onClick={() => openExpenseEditor({ personIds: [person.id] })}
+              variant={claims.length > 0 ? "outline" : "default"}
+            >
+              <CalendarPlus />
+              Add expense
+            </Button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  aria-label="More actions"
+                  className="min-h-11 min-w-11"
+                  size="icon"
+                  variant="outline"
+                />
+              }
+            >
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {holdsConvertibleBalance(
+                [{ balances: body.direct }],
+                me.defaultCurrency
+              ) ? (
+                <DropdownMenuItem onClick={() => setConvertOpen(true)}>
+                  <ArrowLeftRight />
+                  Convert balances
+                </DropdownMenuItem>
+              ) : null}
+              {person.is_placeholder ? (
+                <DropdownMenuItem onClick={() => setEditOpen(true)}>
+                  <Pencil />
+                  Edit details
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => {
+                  setRemoveError(null)
+                  setRemoveOpen(true)
+                }}
+                variant="destructive"
+              >
+                <Trash2 />
+                Remove friend
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
-      <div className="mt-8">
+      {remindParts.length > 0 ? (
+        <button
+          aria-label={friendRemindLabel(firstName, body.balances) ?? undefined}
+          className="mt-2 inline-flex min-h-11 w-full items-center gap-2 px-1 text-left text-primary text-sm transition-opacity hover:opacity-80 disabled:opacity-60"
+          disabled={remindMutation.isPending}
+          onClick={() => void remind()}
+          type="button"
+        >
+          <BellRing className="size-4 shrink-0" />
+          <span className="flex-1">
+            {remindMutation.isPending
+              ? "Sending..."
+              : remindParts.map((part, index) =>
+                  part.kind === "text" ? (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                    <span key={index}>{part.text}</span>
+                  ) : (
+                    <Money
+                      // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                      key={index}
+                      amountMinor={part.amountMinor}
+                      currency={part.currency}
+                    />
+                  )
+                )}
+          </span>
+        </button>
+      ) : null}
+
+      <div className="mt-6">
         <ExpenseList
-          canAdd={!person.is_deleted}
+          canAdd={!person.is_deleted && claims.length > 0}
           filters={{ person_id: person.id }}
           footer={(hasMore) =>
             hasMore ? (

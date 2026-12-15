@@ -1,5 +1,6 @@
 import type { ComponentRef, ReactNode, RefObject } from "react"
-import type { StyleProp, ViewStyle } from "react-native"
+import { useState } from "react"
+import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native"
 import { ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -44,6 +45,16 @@ export function Screen({
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
+  const [footerHeight, setFooterHeight] = useState(0)
+
+  const measureFooter = (event: LayoutChangeEvent) => {
+    setFooterHeight(event.nativeEvent.layout.height)
+  }
+
+  // The scroll needs the keyboard and footer heights as bottom padding so a
+  // focused field near the end can travel up above both of them.
+  const bottomPadding =
+    40 + insets.bottom + keyboardHeight + (footer ? footerHeight : 0)
 
   return (
     <SafeAreaView
@@ -67,17 +78,21 @@ export function Screen({
               {
                 flexGrow: 1,
                 gap: 20,
-                paddingBottom: 40 + insets.bottom,
                 paddingHorizontal: 20,
                 paddingTop: 8,
               },
+              { paddingBottom: bottomPadding },
               contentStyle,
             ]}
           >
             {children}
           </View>
         </ScrollView>
-        {footer}
+        {footer ? (
+          <View collapsable={false} onLayout={measureFooter}>
+            {footer}
+          </View>
+        ) : null}
       </View>
     </SafeAreaView>
   )

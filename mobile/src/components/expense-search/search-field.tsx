@@ -2,6 +2,7 @@ import {
   expenseSearchPeopleFilterLabel,
   expenseSearchPeopleHint,
   expenseSearchPlaceholder,
+  expenseSearchShortPlaceholder,
 } from "@chipin/core/expense-search"
 import { Ionicons } from "@expo/vector-icons"
 import { Pressable, TextInput, View } from "react-native"
@@ -41,7 +42,7 @@ export function ExpenseSearchField({
         autoCapitalize="none"
         autoCorrect={false}
         onChangeText={onChangeText}
-        placeholder={expenseSearchPlaceholder}
+        placeholder={expenseSearchShortPlaceholder}
         placeholderTextColor={colors.muted}
         returnKeyType="search"
         selectionColor={colors.accent}

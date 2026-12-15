@@ -7,7 +7,9 @@ export const ACTIVITY_LABELS = {
   fromOthers: "From others",
   markAllRead: "Mark all read",
   newSinceVisit: "New since your last visit",
-  nothingFromOthers: "Nothing from others yet.",
+  nothingFromOthers: "Nothing from others yet",
+  nothingYet: "Nothing has happened yet",
+  showAllActivity: "Show all activity",
 } as const
 
 export const ACTIVITY_READ_CAP = 200
@@ -382,7 +384,7 @@ export const activityAmountLabel = (
         amountMinor: -activity.my_effect_minor,
         currency,
         sign: "+",
-        tone: "owed",
+        tone: "muted",
         word: "received",
       }
     }
@@ -391,7 +393,7 @@ export const activityAmountLabel = (
         amountMinor: -activity.my_effect_minor,
         currency,
         sign: "-",
-        tone: "owe",
+        tone: "muted",
         word: "paid",
       }
     }

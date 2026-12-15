@@ -138,7 +138,7 @@ export function ExpenseSearchList({
         actionLabel="Add expense"
         body="Add the first one and ChipIn keeps the balances straight."
         onAction={onAddExpense}
-        title="No expenses yet."
+        title="No expenses yet"
       />
     )
   }

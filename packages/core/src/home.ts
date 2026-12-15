@@ -1,5 +1,10 @@
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
-import { outstandingBalances } from "./friend"
+import {
+  type BalanceSentencePart,
+  friendBalanceRow,
+  friendBalanceRowParts,
+  outstandingBalances,
+} from "./friend"
 import type {
   ConvertedTotalBody,
   CurrencyTotalBody,
@@ -7,6 +12,7 @@ import type {
   Person,
 } from "./generated/model"
 import { formatMoney } from "./money"
+import { convertMinorUnits } from "./rate-hint"
 
 export type HomeFigure = {
   currency: string
@@ -109,6 +115,110 @@ export const homeSummary = (figures: HomeFigures): HomeSummaryEntry[] => {
         ]
       : []),
   ])
+}
+
+export type HomeAmountGroup = {
+  amounts: HomeMoney[]
+  direction: "owe" | "owed"
+}
+
+const groupAmounts = (
+  entries: readonly HomeSummaryEntry[]
+): HomeAmountGroup[] => {
+  const groups = new Map<HomeSummaryEntry["direction"], HomeMoney[]>()
+  for (const entry of entries) {
+    const amounts = groups.get(entry.direction) ?? []
+    amounts.push({
+      amountMinor: entry.amountMinor,
+      currency: entry.currency,
+    })
+    groups.set(entry.direction, amounts)
+  }
+  return [...groups].map(([direction, amounts]) => ({ amounts, direction }))
+}
+
+export const homeSummaryGroups = (figures: HomeFigures): HomeAmountGroup[] =>
+  groupAmounts(homeSummary(figures))
+
+export const homeNetGroups = (figures: HomeFigures): HomeAmountGroup[] => {
+  const sources = figures.converted ? [figures.converted] : figures.rows
+  const entries = sources.flatMap((row) =>
+    row.netMinor === 0
+      ? []
+      : [
+          {
+            amountMinor: Math.abs(row.netMinor),
+            currency: row.currency,
+            direction: row.netMinor > 0 ? ("owed" as const) : ("owe" as const),
+          },
+        ]
+  )
+  return groupAmounts(entries)
+}
+
+const rowBalances = (entry: HomePerson) =>
+  entry.balances.map((balance) => ({
+    amount_minor: balance.amountMinor,
+    currency: balance.currency,
+  }))
+
+export const homePersonBalanceParts = (
+  entry: HomePerson
+): BalanceSentencePart[] =>
+  friendBalanceRowParts(rowBalances(entry), "fragment")
+
+export const homePersonBalanceLine = (entry: HomePerson): string =>
+  friendBalanceRow(rowBalances(entry), "fragment")
+
+export type HomeConversionRateLookup = (
+  sourceCurrency: string,
+  targetCurrency: string
+) => string | null | undefined
+
+export type HomeConversionBreakdownRow = HomeConversionPart & {
+  convertedAmountMinor: number | null
+}
+
+export type HomeConversionBreakdown = {
+  currency: string
+  ratesDate: string
+  rows: HomeConversionBreakdownRow[]
+}
+
+export const homeConversionSourceCurrencies = (
+  figures: HomeFigures
+): string[] => [
+  ...new Set(homeConversionParts(figures).map((part) => part.currency)),
+]
+
+export const homeConversionBreakdown = (
+  figures: HomeFigures,
+  rateFor: HomeConversionRateLookup
+): HomeConversionBreakdown | null => {
+  const converted = figures.converted
+  const parts = homeConversionParts(figures)
+  if (converted === null || parts.length === 0) {
+    return null
+  }
+  return {
+    currency: converted.currency,
+    ratesDate: converted.ratesDate,
+    rows: parts.map((part) => {
+      const rate = rateFor(part.currency, converted.currency)
+      return {
+        ...part,
+        convertedAmountMinor:
+          rate === null || rate === undefined
+            ? null
+            : convertMinorUnits({
+                amountMinor: part.amountMinor,
+                currency: part.currency,
+                rate,
+                targetCurrency: converted.currency,
+              }),
+      }
+    }),
+  }
 }
 
 export const HOME_SOURCES_SEPARATOR = " · "

@@ -70,12 +70,15 @@ export function Notice({
             onPress={onRetry}
             style={({ pressed }) => ({
               alignSelf: "flex-start",
-              minHeight: 44,
               justifyContent: "center",
+              minHeight: 44,
               opacity: pressed ? 0.6 : 1,
             })}
           >
-            <AppText tone={failed ? "owe" : "owed"} variant="heading">
+            <AppText
+              tone={failed ? "owe" : info ? "accent" : "owed"}
+              variant="heading"
+            >
               {retryLabel}
             </AppText>
           </Pressable>

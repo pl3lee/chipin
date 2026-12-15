@@ -25,13 +25,16 @@ const ROW_FRAME: ViewStyle = {
   gap: 12,
   paddingHorizontal: 14,
   paddingVertical: 12,
+  position: "relative",
 }
-const ACTOR_SIZE = 32
-const ACTOR_ICON_SIZE = 16
+const ACTOR_SIZE = 40
+const ACTOR_ICON_SIZE = 18
 const CHEVRON_SIZE = 16
-const CHEVRON_MARGIN_TOP = 6
+const CHEVRON_MARGIN_TOP = 8
 const TEXT_GAP = 3
-const DOT_SLOT = 8
+const DOT_SIZE = 8
+const DOT_LEFT = 4
+const DOT_TOP = 16
 
 export function ActivityRow({
   activity,
@@ -69,25 +72,19 @@ export function ActivityRow({
       accessibilityLabel={target ? undefined : spoken}
       style={[ROW_FRAME, { backgroundColor: colors.card }]}
     >
-      <View
-        style={{
-          alignItems: "center",
-          height: 20,
-          justifyContent: "center",
-          width: DOT_SLOT,
-        }}
-      >
-        {!activity.read ? (
-          <View
-            style={{
-              backgroundColor: colors.accent,
-              borderRadius: DOT_SLOT / 2,
-              height: DOT_SLOT,
-              width: DOT_SLOT,
-            }}
-          />
-        ) : null}
-      </View>
+      {!activity.read ? (
+        <View
+          style={{
+            backgroundColor: colors.accent,
+            borderRadius: DOT_SIZE / 2,
+            height: DOT_SIZE,
+            left: DOT_LEFT,
+            position: "absolute",
+            top: DOT_TOP,
+            width: DOT_SIZE,
+          }}
+        />
+      ) : null}
       {activity.actor ? (
         <Avatar
           id={activity.actor.id}

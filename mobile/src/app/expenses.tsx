@@ -24,7 +24,7 @@ import { File, Paths } from "expo-file-system"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import * as Sharing from "expo-sharing"
 import { useEffect, useState } from "react"
-import { Alert, Pressable, View } from "react-native"
+import { Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { ExpenseSearchList } from "@/components/expense-search/expense-search-list"
 import { ExpenseFilterChips } from "@/components/expense-search/filter-chips"
@@ -35,6 +35,7 @@ import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   getGetV1ExpensesQueryKey,
   getGetV1ExportExpensesCsvUrl,
@@ -63,6 +64,7 @@ const QUERY_DEBOUNCE_MS = 300
 
 export default function ExpensesSearchScreen() {
   const router = useRouter()
+  const toast = useToast()
   const { colors } = useTheme()
   const session = useSession()
   const routeParams = useLocalSearchParams<Record<string, string>>()
@@ -213,7 +215,7 @@ export default function ExpensesSearchScreen() {
 
     try {
       if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert("Can't export expenses", "This device has no share sheet.")
+        toast.show({ message: "This device has no share sheet." })
         return
       }
       const uri = new URL(
@@ -235,7 +237,9 @@ export default function ExpensesSearchScreen() {
         mimeType: "text/csv",
       })
     } catch (caught) {
-      Alert.alert("Could not export expenses", describeError(caught))
+      toast.show({
+        message: `Could not export expenses. ${describeError(caught)}`,
+      })
     }
   }
 

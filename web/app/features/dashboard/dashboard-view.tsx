@@ -9,6 +9,7 @@ import {
   HOME_CONVERSION_SEPARATOR,
   HOME_CONVERSION_SUFFIX,
   HOME_SOURCES_SEPARATOR,
+  type HomeConversionPart,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
@@ -18,10 +19,12 @@ import {
   homeConversionParts,
   homeFigures,
   homePeople,
+  homePersonBalanceParts,
   homePersonSourcesLine,
   homePersonSourcesMixed,
   homeStanding,
   homeSummary,
+  homeSummaryGroups,
   SOURCE_DIRECTION_OWE,
   SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
@@ -29,6 +32,7 @@ import { personAccessibleName } from "@chipin/core/person"
 import { Info, Plus, UsersRound, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router"
+import { EmptyState } from "~/components/empty-state"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -39,8 +43,9 @@ import {
 } from "~/components/ui/popover"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
-import { convertedAtRates } from "~/features/conversion/conversion"
+import { ratesDateLabel } from "~/features/conversion/conversion"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
+import { useRateHint } from "~/features/expense-editor/use-rate-hint"
 import { CreateGroupDialog } from "~/features/groups/create-group-dialog"
 import {
   aboutSavedStorageKey,
@@ -57,6 +62,48 @@ import { pluralize } from "~/lib/plural"
 const summaryLabels: Record<HomeSummaryEntry["direction"], string> = {
   owe: "you owe",
   owed: "you're owed",
+}
+
+function ConversionPartRow({
+  part,
+  parts,
+  targetCurrency,
+}: {
+  part: HomeConversionPart
+  parts: readonly HomeConversionPart[]
+  targetCurrency: string
+}) {
+  const rate = useRateHint({
+    amountMinor: part.amountMinor,
+    currency: part.currency,
+    targetCurrency,
+  })
+
+  return (
+    <li className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+      <span className="text-muted-foreground">
+        {part.direction === "owed" ? "Owed to you" : "You owe"}
+      </span>
+      <span>
+        <Money
+          amountMinor={part.amountMinor}
+          currency={part.currency}
+          tone={part.direction === "owed" ? "owed" : "owe"}
+        />
+        {homeConversionPartSuffix(part, parts)}
+        {rate ? (
+          <span className="text-muted-foreground">
+            {" ≈ "}
+            <Money
+              amountMinor={rate.convertedMinor}
+              currency={rate.targetCurrency}
+              tone="muted"
+            />
+          </span>
+        ) : null}
+      </span>
+    </li>
+  )
 }
 
 function ConversionLine({ figures }: { figures: HomeFigures }) {
@@ -91,23 +138,54 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
           </span>
         </PopoverTrigger>
       </div>
-      <PopoverContent align="start">
+      <PopoverContent align="start" className="w-72">
         <p className="font-medium">Converted to {converted.currency}</p>
-        <p className="mt-1 text-muted-foreground">
-          {convertedAtRates(converted.ratesDate)}
+        <p className="text-muted-foreground text-xs">
+          At today&apos;s rate · rates dated{" "}
+          {ratesDateLabel(converted.ratesDate)}
         </p>
-        <ul className="mt-2 space-y-1">
+        <p className="mt-2 font-medium text-muted-foreground text-xs">
+          In original currencies
+        </p>
+        <ul className="space-y-1">
           {parts.map((part) => (
-            <li key={`${part.currency}-${part.direction}`}>
-              <Money
-                amountMinor={part.amountMinor}
-                currency={part.currency}
-                tone={part.direction === "owed" ? "owed" : "owe"}
-              />
-              {homeConversionPartSuffix(part, parts)}
-            </li>
+            <ConversionPartRow
+              key={`${part.currency}-${part.direction}`}
+              part={part}
+              parts={parts}
+              targetCurrency={converted.currency}
+            />
           ))}
         </ul>
+        <div className="border-border border-t pt-2">
+          <p className="font-medium text-muted-foreground text-xs">
+            Total in {converted.currency}
+          </p>
+          <ul className="mt-1 space-y-1">
+            {homeSummaryGroups(figures).map((group) => (
+              <li
+                className="flex items-baseline justify-between gap-2 text-sm"
+                key={group.direction}
+              >
+                <span className="text-muted-foreground">
+                  {group.direction === "owe" ? "You owe" : "You're owed"}
+                </span>
+                <span>
+                  {group.amounts.map((amount, index) => (
+                    <span className="whitespace-nowrap" key={amount.currency}>
+                      {index > 0 ? " and " : ""}
+                      <Money
+                        amountMinor={amount.amountMinor}
+                        currency={amount.currency}
+                        tone={group.direction}
+                      />
+                    </span>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -232,6 +310,7 @@ function Summary({ figures }: { figures: HomeFigures }) {
 
 function PersonRow({ entry }: { entry: HomePerson }) {
   const { open } = useSettleUp()
+  const balanceParts = homePersonBalanceParts(entry)
 
   return (
     <li className="group flex items-center gap-3 border-border/70 border-b py-3">
@@ -257,27 +336,23 @@ function PersonRow({ entry }: { entry: HomePerson }) {
               entry.person.name
             )}
           </span>
-          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-sm">
-            {entry.balances.map((balance, index) => (
-              <span
-                className="inline-flex items-baseline gap-1 whitespace-nowrap"
-                key={balance.currency}
-              >
-                {index > 0 ? (
-                  <span aria-hidden className="text-muted-foreground">
-                    ·
-                  </span>
-                ) : null}
-                <span className="text-muted-foreground">
-                  {balance.amountMinor > 0 ? "owes you" : "you owe"}
+          <span className="mt-0.5 block text-sm">
+            {balanceParts.map((part, index) =>
+              part.kind === "text" ? (
+                // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+                <span className="text-muted-foreground" key={index}>
+                  {part.text}
                 </span>
-                <Money
-                  amountMinor={Math.abs(balance.amountMinor)}
-                  currency={balance.currency}
-                  tone={balance.amountMinor > 0 ? "owed" : "owe"}
-                />
-              </span>
-            ))}
+              ) : (
+                <span className="whitespace-nowrap" key={part.currency}>
+                  <Money
+                    amountMinor={part.amountMinor}
+                    currency={part.currency}
+                    tone={part.direction}
+                  />
+                </span>
+              )
+            )}
           </span>
           <ApproxAmount className="mt-0.5 block" converted={entry.converted} />
           {entry.sources.length > 0 ? (
@@ -309,7 +384,7 @@ function PersonRow({ entry }: { entry: HomePerson }) {
         </span>
       </Link>
       <Button
-        className="shrink-0 opacity-100 transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+        className="shrink-0"
         onClick={() => open({ personId: entry.person.id })}
         size="sm"
         variant="outline"
@@ -393,26 +468,32 @@ function FirstRun({ defaultCurrency }: { defaultCurrency: string }) {
   const [createGroupOpen, setCreateGroupOpen] = useState(false)
 
   return (
-    <div className="py-10">
-      <p className="max-w-md text-muted-foreground">
-        Add a group or an expense and ChipIn keeps track of who owes whom.
+    <div className="py-6">
+      <EmptyState
+        action={
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button onClick={() => open()}>
+              <Plus />
+              Add expense
+            </Button>
+            <Button onClick={() => setCreateGroupOpen(true)} variant="outline">
+              <UsersRound />
+              New group
+            </Button>
+          </div>
+        }
+        description="Add a group or an expense and ChipIn keeps track of who owes whom."
+        icon={UsersRound}
+        title="No balances yet."
+      />
+      <p className="mt-4 text-center">
+        <Link
+          className="text-muted-foreground text-sm underline underline-offset-4 hover:text-foreground"
+          to="/app/settings?tab=import"
+        >
+          Import a Splitwise CSV
+        </Link>
       </p>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button onClick={() => setCreateGroupOpen(true)} variant="outline">
-          <UsersRound />
-          New group
-        </Button>
-        <Button onClick={() => open()}>
-          <Plus />
-          Add expense
-        </Button>
-      </div>
-      <Link
-        className="mt-4 inline-block text-muted-foreground text-sm underline underline-offset-4 hover:text-foreground"
-        to="/app/settings?tab=import"
-      >
-        Import a Splitwise CSV
-      </Link>
       <CreateGroupDialog
         defaultCurrency={defaultCurrency}
         onOpenChange={setCreateGroupOpen}

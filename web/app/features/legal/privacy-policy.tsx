@@ -33,7 +33,33 @@ export function PrivacyPolicy() {
         </p>
       </LegalSection>
 
-      <LegalSection title="What we store">
+      <nav
+        aria-label="On this page"
+        className="rounded-[10px] border border-border bg-card px-4 py-3 text-sm"
+      >
+        <ul className="flex flex-wrap gap-x-5 gap-y-1.5">
+          <li>
+            <a className={legalLinkClassName} href="#what-we-store">
+              What we store
+            </a>
+          </li>
+          <li>
+            <a
+              className={legalLinkClassName}
+              href="#analytics-and-crash-reports"
+            >
+              Analytics and crash reports
+            </a>
+          </li>
+          <li>
+            <a className={legalLinkClassName} href="#your-choices">
+              Your choices and deletion
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <LegalSection id="what-we-store" title="What we store">
         <p>
           Everything below comes from what the app itself writes down. We do not
           collect anything else about you.
@@ -117,7 +143,10 @@ export function PrivacyPolicy() {
         </LegalList>
       </LegalSection>
 
-      <LegalSection title="Analytics and crash reports">
+      <LegalSection
+        id="analytics-and-crash-reports"
+        title="Analytics and crash reports"
+      >
         <p>
           We use PostHog, hosted in the United States, for getchipin.app to fix
           errors and to understand which parts of ChipIn people use. A
@@ -291,7 +320,7 @@ export function PrivacyPolicy() {
         </p>
       </LegalSection>
 
-      <LegalSection title="Your choices">
+      <LegalSection id="your-choices" title="Your choices">
         <LegalList>
           <li>
             Delete your account in the app under{" "}
