@@ -1,28 +1,19 @@
+import {
+  EMPTY_EXPENSE_SEARCH_FILTERS,
+  type ExpenseKind,
+  type ExpenseSearchFilters,
+} from "@chipin/core/expense-search"
 import type { GetV1ExpensesParams } from "@chipin/core/generated/model"
 
-export type ExpensesFilters = {
-  q: string
-  groupId: string
-  personId: string
-  category: string
-  kind: string
-  dateFrom: string
-  dateTo: string
-  includeDeleted: boolean
-}
+export type ExpensesFilters = ExpenseSearchFilters
 
-export const EMPTY_EXPENSES_FILTERS: ExpensesFilters = {
-  category: "",
-  dateFrom: "",
-  dateTo: "",
-  groupId: "",
-  includeDeleted: false,
-  kind: "",
-  personId: "",
-  q: "",
-}
+export const EMPTY_EXPENSES_FILTERS: ExpensesFilters =
+  EMPTY_EXPENSE_SEARCH_FILTERS
 
 const KINDS = ["expense", "payment", "conversion"] as const
+
+const isKind = (value: string): value is Exclude<ExpenseKind, ""> =>
+  (KINDS as readonly string[]).includes(value)
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 const isDateValue = (value: string) => {
@@ -52,7 +43,7 @@ export const parseExpensesSearch = (
     dateTo: isDateValue(dateTo) ? dateTo : "",
     groupId: stringParam(params, "group"),
     includeDeleted: deleted === "1" || deleted === "true",
-    kind: (KINDS as readonly string[]).includes(kind) ? kind : "",
+    kind: isKind(kind) ? kind : "",
     personId: stringParam(params, "person"),
     q: stringParam(params, "q"),
   }

@@ -158,7 +158,7 @@ export function ExpenseRow({
   const deleted = expense.deleted_at !== null
   const conversion = expense.kind === "conversion"
   const ledger = conversion || expense.kind === "payment"
-  const effect = ledger || deleted ? null : expenseEffect(expense, meId)
+  const effect = ledger ? null : expenseEffect(expense, meId)
   const convertedAmount = deleted ? null : expenseConvertedAmount(expense)
   const title = conversion
     ? expense.description
@@ -219,12 +219,8 @@ export function ExpenseRow({
         >
           <AppText
             numberOfLines={2}
-            style={{
-              flexShrink: 1,
-              ...(deleted ? { textDecorationLine: "line-through" } : {}),
-              ...(deleted ? { color: colors.muted } : {}),
-            }}
-            tone={deleted ? "muted" : "ink"}
+            style={{ flexShrink: 1 }}
+            tone="ink"
             variant="heading"
           >
             {title}
@@ -303,7 +299,10 @@ export function ExpenseRow({
               <Money
                 amountMinor={effect.amountMinor}
                 currency={expense.currency}
-                tone={effect.tone}
+                style={
+                  deleted ? { textDecorationLine: "line-through" } : undefined
+                }
+                tone={deleted ? "muted" : effect.tone}
               />
             </>
           )}

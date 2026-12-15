@@ -6,6 +6,7 @@ import {
   expenseSearchClearSearchLabel,
   expenseSearchDateError,
   expenseSearchEmptyActions,
+  expenseSearchHasFilters,
   expenseSearchPeopleFilterLabel,
   expenseSearchPeopleHint,
   expenseSearchPlaceholder,
@@ -228,7 +229,11 @@ export default function AllExpensesRoute() {
                   <span className={filterLabelClassName}>Kind</span>
                   <select
                     className={selectClassName}
-                    onChange={(event) => update({ kind: event.target.value })}
+                    onChange={(event) =>
+                      update({
+                        kind: event.target.value as ExpensesFilters["kind"],
+                      })
+                    }
                     value={filters.kind}
                   >
                     {KINDS.map((kind) => (
@@ -280,6 +285,14 @@ export default function AllExpensesRoute() {
                 />
                 Include deleted
               </span>
+              <Button
+                disabled={!expenseSearchHasFilters(filters)}
+                onClick={clearFilters}
+                type="button"
+                variant="ghost"
+              >
+                {expenseSearchClearFiltersLabel}
+              </Button>
             </div>
           </PopoverContent>
         </Popover>

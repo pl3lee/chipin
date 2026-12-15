@@ -183,6 +183,9 @@ export default function FriendScreen() {
       ? friendRemindLabelParts(firstName, body?.balances)
       : []
   const settled = claims.length === 0
+  const emptyHistoryTitle = firstName
+    ? `No expenses with ${firstName} yet.`
+    : "No expenses yet."
 
   return (
     <Screen refresh={refresh}>
@@ -318,11 +321,13 @@ export default function FriendScreen() {
               />
             </View>
             {person.is_deleted ? null : (
-              <Button
-                label="Add expense"
-                onPress={addExpense}
-                variant="secondary"
-              />
+              <View style={{ flex: 1 }}>
+                <Button
+                  label="Add expense"
+                  onPress={addExpense}
+                  variant="secondary"
+                />
+              </View>
             )}
           </View>
           {remindParts.length > 0 ? (
@@ -395,20 +400,10 @@ export default function FriendScreen() {
               actionLabel="Add expense"
               body="Add one and it shows up for both of you."
               onAction={addExpense}
-              title={
-                firstName
-                  ? `No expenses with ${firstName} yet.`
-                  : "No expenses yet."
-              }
+              title={emptyHistoryTitle}
             />
           ) : (
-            <EmptyState
-              title={
-                firstName
-                  ? `No expenses with ${firstName} yet.`
-                  : "No expenses yet."
-              }
-            />
+            <EmptyState title={emptyHistoryTitle} />
           )
         ) : null}
         {expenses.map((expense, index) => (

@@ -5,6 +5,7 @@ import {
   clearExpenseSearchText,
   expenseSearchDateError,
   expenseSearchEmptyActions,
+  expenseSearchHasFilters,
   expenseSearchPeopleFilterLabel,
   expenseSearchPeopleHint,
 } from "@chipin/core/expense-search"
@@ -25,7 +26,6 @@ import * as Sharing from "expo-sharing"
 import { useEffect, useState } from "react"
 import { Alert, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseSearchList } from "@/components/expense-search/expense-search-list"
 import { ExpenseFilterChips } from "@/components/expense-search/filter-chips"
 import { ExpenseFilterSheet } from "@/components/expense-search/filter-sheet"
@@ -51,7 +51,6 @@ import {
   expenseCsvParams,
   expenseFilterChips,
   expenseListParams,
-  hasExpenseFilters,
   parseExpenseSearchParams,
   removeExpenseFilter,
 } from "@/lib/expense-search"
@@ -250,13 +249,12 @@ export default function ExpensesSearchScreen() {
           <ScreenHeader
             onBack={goBack}
             right={
-              dateError ? undefined : (
-                <HeaderAction
-                  accessibilityLabel="Export CSV"
-                  name="share-outline"
-                  onPress={() => void exportCsv()}
-                />
-              )
+              <HeaderAction
+                accessibilityLabel="Export CSV"
+                disabled={dateError !== null}
+                name="share-outline"
+                onPress={() => void exportCsv()}
+              />
             }
             title="All expenses"
           />
@@ -303,12 +301,29 @@ export default function ExpensesSearchScreen() {
         </View>
 
         {dateError ? (
-          <View style={{ margin: 20 }}>
-            <ErrorNotice
-              message={dateError}
-              onRetry={() => setFiltersOpen(true)}
-              retryLabel="Edit filters"
-            />
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: 4,
+              marginHorizontal: 20,
+              marginTop: 4,
+            }}
+          >
+            <AppText tone="owe" variant="small">
+              {dateError}
+            </AppText>
+            <Pressable
+              accessibilityLabel="Edit filters"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => setFiltersOpen(true)}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <AppText tone="accent" variant="small">
+                Edit filters
+              </AppText>
+            </Pressable>
           </View>
         ) : (
           <ExpenseSearchList
@@ -338,7 +353,9 @@ export default function ExpensesSearchScreen() {
               }
             }}
             refresh={refresh}
-            showFilteredEmpty={hasExpenseFilters(filters)}
+            showFilteredEmpty={
+              expenseSearchHasFilters(filters) || filters.q.trim() !== ""
+            }
             state={state}
           />
         )}

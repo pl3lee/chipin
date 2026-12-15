@@ -4,6 +4,7 @@ import {
   activeExpenseFilterChips,
   csvExportHref,
   EMPTY_EXPENSES_FILTERS,
+  type ExpensesFilters,
   expenseListFilters,
   expensesSearchParams,
   parseExpensesSearch,
@@ -46,7 +47,7 @@ describe("parseExpensesSearch", () => {
 
 describe("expensesSearchParams", () => {
   it("omits defaults and round-trips the rest", () => {
-    const filters = {
+    const filters: ExpensesFilters = {
       ...EMPTY_EXPENSES_FILTERS,
       category: "dining",
       groupId: "g1",
@@ -170,7 +171,7 @@ describe("activeExpenseFilterChips", () => {
 })
 
 describe("removeExpenseFilter", () => {
-  const filters = {
+  const filters: ExpensesFilters = {
     ...EMPTY_EXPENSES_FILTERS,
     category: "dining",
     dateFrom: "2026-11-01",

@@ -15,7 +15,7 @@ export const expenseSearchClearFiltersLabel = "Clear filters"
 
 export const deletedExpenseLabel = "In the bin"
 
-export const expenseSearchDateErrorText =
+const expenseSearchDateErrorText =
   "The To date must be on or after the From date."
 
 export const expenseSearchDateError = ({
@@ -29,27 +29,20 @@ export const expenseSearchDateError = ({
     ? expenseSearchDateErrorText
     : null
 
-export type ExpenseSearchFilterValues = {
+export type ExpenseKind = "" | "conversion" | "expense" | "payment"
+
+export type ExpenseSearchFilters = {
   category: string
   dateFrom: string
   dateTo: string
   groupId: string
   includeDeleted: boolean
-  kind: string
+  kind: ExpenseKind
   personId: string
   q: string
 }
 
-export const clearExpenseSearchText = <Filters extends { q: string }>(
-  filters: Filters
-): Filters => ({ ...filters, q: "" })
-
-export const clearExpenseSearchFilters = <
-  Filters extends Omit<ExpenseSearchFilterValues, "q"> & { q: string },
->(
-  filters: Filters
-): Filters => ({
-  ...filters,
+export const EMPTY_EXPENSE_SEARCH_FILTERS: ExpenseSearchFilters = {
   category: "",
   dateFrom: "",
   dateTo: "",
@@ -57,24 +50,36 @@ export const clearExpenseSearchFilters = <
   includeDeleted: false,
   kind: "",
   personId: "",
+  q: "",
+}
+
+export const clearExpenseSearchText = (
+  filters: ExpenseSearchFilters
+): ExpenseSearchFilters => ({ ...filters, q: "" })
+
+export const clearExpenseSearchFilters = (
+  filters: ExpenseSearchFilters
+): ExpenseSearchFilters => ({
+  ...EMPTY_EXPENSE_SEARCH_FILTERS,
+  q: filters.q,
 })
 
 export const expenseSearchHasFilters = (
-  filters: Omit<ExpenseSearchFilterValues, "q">
+  filters: ExpenseSearchFilters
 ): boolean =>
-  filters.category !== "" ||
-  filters.dateFrom !== "" ||
-  filters.dateTo !== "" ||
-  filters.groupId !== "" ||
-  filters.includeDeleted ||
-  filters.kind !== "" ||
-  filters.personId !== ""
+  filters.category !== EMPTY_EXPENSE_SEARCH_FILTERS.category ||
+  filters.dateFrom !== EMPTY_EXPENSE_SEARCH_FILTERS.dateFrom ||
+  filters.dateTo !== EMPTY_EXPENSE_SEARCH_FILTERS.dateTo ||
+  filters.groupId !== EMPTY_EXPENSE_SEARCH_FILTERS.groupId ||
+  filters.includeDeleted !== EMPTY_EXPENSE_SEARCH_FILTERS.includeDeleted ||
+  filters.kind !== EMPTY_EXPENSE_SEARCH_FILTERS.kind ||
+  filters.personId !== EMPTY_EXPENSE_SEARCH_FILTERS.personId
 
-export const expenseSearchHasSearchText = (filters: { q: string }): boolean =>
+const expenseSearchHasSearchText = (filters: { q: string }): boolean =>
   filters.q.trim() !== ""
 
 export const expenseSearchEmptyActions = (
-  filters: ExpenseSearchFilterValues
+  filters: ExpenseSearchFilters
 ): { clearFilters: boolean; clearSearch: boolean } => ({
   clearFilters: expenseSearchHasFilters(filters),
   clearSearch: expenseSearchHasSearchText(filters),

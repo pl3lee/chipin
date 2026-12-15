@@ -147,12 +147,7 @@ export function ExpenseRow({
       >
         <ArrowLeftRight className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
-          <span
-            className={cn(
-              "block truncate font-medium text-sm",
-              deleted && "text-muted-foreground line-through"
-            )}
-          >
+          <span className="block truncate font-medium text-sm">
             {expense.description}
           </span>
           <span className="block truncate text-muted-foreground text-xs">
@@ -208,12 +203,7 @@ export function ExpenseRow({
     >
       <CategoryIcon category={expense.category} />
       <span className="min-w-0 flex-1">
-        <span
-          className={cn(
-            "flex min-w-0 items-center gap-1.5 font-medium text-sm",
-            deleted && "text-muted-foreground line-through"
-          )}
-        >
+        <span className="flex min-w-0 items-center gap-1.5 font-medium text-sm">
           <span className="truncate">{expense.description}</span>
           {highlightKind === "new" ? (
             <Badge className="shrink-0 text-[10px]">New</Badge>
@@ -242,7 +232,7 @@ export function ExpenseRow({
           {context}
         </span>
       </span>
-      {deleted || effect === null ? null : effect.tone === "muted" ? (
+      {effect === null ? null : effect.tone === "muted" ? (
         <span className="shrink-0 text-muted-foreground text-xs">
           {effect.label}
         </span>
@@ -253,9 +243,9 @@ export function ExpenseRow({
           </span>
           <Money
             amountMinor={effect.amountMinor}
-            className="font-medium text-sm"
+            className={cn("font-medium text-sm", deleted && "line-through")}
             currency={expense.currency}
-            tone={effect.tone}
+            tone={deleted ? "muted" : effect.tone}
           />
         </span>
       )}

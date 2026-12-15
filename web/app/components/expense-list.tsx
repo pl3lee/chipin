@@ -33,7 +33,9 @@ export type ExpenseListProps = {
   emptyAction?: ReactNode
   filteredEmptyAction?: ReactNode
   filtered?: boolean
+  footer?: (hasMore: boolean) => ReactNode
   showGroup?: boolean
+  singlePage?: boolean
 }
 
 const monthLabel = (month: string) => {
@@ -82,7 +84,9 @@ export function ExpenseList({
   emptyAction,
   filtered = false,
   filteredEmptyAction,
+  footer,
   showGroup = false,
+  singlePage = false,
 }: ExpenseListProps) {
   const editor = useOptionalExpenseEditor()
   const me = useMe()
@@ -167,6 +171,7 @@ export function ExpenseList({
   useEffect(() => {
     const node = sentinelRef.current
     if (
+      singlePage ||
       !node ||
       !hasNextPage ||
       pagination.blocked ||
@@ -192,6 +197,7 @@ export function ExpenseList({
     isFetchingNextPage,
     pagination.blocked,
     query.isFetchNextPageError,
+    singlePage,
   ])
 
   if (state === "loading") {
@@ -311,6 +317,8 @@ export function ExpenseList({
           </Button>
         </div>
       ) : null}
+
+      {footer ? footer(hasNextPage) : null}
 
       <div aria-hidden className="h-px w-full" ref={sentinelRef} />
     </div>

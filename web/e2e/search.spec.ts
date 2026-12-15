@@ -59,7 +59,10 @@ test.describe("search", () => {
       .selectOption({ label: "Maple Street" })
     await page.keyboard.press("Escape")
     await expect(page.getByText("No matching expenses")).toBeVisible()
-    await page.getByRole("button", { name: "Clear filters" }).first().click()
+    const emptyState = page
+      .locator("div.border-dashed")
+      .filter({ has: page.getByText("No matching expenses") })
+    await emptyState.getByRole("button", { name: "Clear filters" }).click()
     await expect(page.getByText("No matching expenses")).toBeVisible()
     await expect(
       page.getByRole("button", { name: "Clear filters" })
@@ -103,7 +106,10 @@ test.describe("search", () => {
       page.getByRole("link", { name: /You paid Alex Chen \$120\.00/ })
     ).toBeVisible()
 
-    await page.getByRole("button", { name: "Clear filters" }).click()
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Clear filters" })
+      .click()
     await expect(page.getByRole("link", { name: /Rent/ })).toBeVisible()
   })
 

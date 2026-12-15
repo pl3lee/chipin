@@ -3,20 +3,16 @@ import { describe, expect, it } from "vitest"
 import {
   clearExpenseSearchFilters,
   clearExpenseSearchText,
-  deletedExpenseLabel,
-  type ExpenseSearchFilterValues,
+  EMPTY_EXPENSE_SEARCH_FILTERS,
+  type ExpenseSearchFilters,
   expenseSearchDateError,
   expenseSearchEmptyActions,
-  expenseSearchEmptyDescription,
-  expenseSearchEmptyTitle,
-  expenseSearchPeopleFilterLabel,
-  expenseSearchPeopleHint,
-  expenseSearchPlaceholder,
+  expenseSearchHasFilters,
 } from "./expense-search"
 
 const filters = (
-  overrides: Partial<ExpenseSearchFilterValues> = {}
-): ExpenseSearchFilterValues => ({
+  overrides: Partial<ExpenseSearchFilters> = {}
+): ExpenseSearchFilters => ({
   category: "dining",
   dateFrom: "2026-10-01",
   dateTo: "2026-10-31",
@@ -28,22 +24,6 @@ const filters = (
   ...overrides,
 })
 
-describe("expense search copy", () => {
-  it("names the search scope and the people filter", () => {
-    expect(expenseSearchPlaceholder).toBe("Search descriptions and notes")
-    expect(expenseSearchPeopleHint).toBe("Looking for a person?")
-    expect(expenseSearchPeopleFilterLabel).toBe("Filter by people")
-  })
-
-  it("words the filtered empty state and the deleted marker", () => {
-    expect(expenseSearchEmptyTitle).toBe("No matching expenses")
-    expect(expenseSearchEmptyDescription).toBe(
-      "Try another search or clear the filters."
-    )
-    expect(deletedExpenseLabel).toBe("In the bin")
-  })
-})
-
 describe("clearExpenseSearchText", () => {
   it("removes only the search text and keeps every filter", () => {
     expect(clearExpenseSearchText(filters())).toEqual(filters({ q: "" }))
@@ -53,15 +33,19 @@ describe("clearExpenseSearchText", () => {
 describe("clearExpenseSearchFilters", () => {
   it("removes every filter and keeps the search text", () => {
     expect(clearExpenseSearchFilters(filters())).toEqual({
-      category: "",
-      dateFrom: "",
-      dateTo: "",
-      groupId: "",
-      includeDeleted: false,
-      kind: "",
-      personId: "",
+      ...EMPTY_EXPENSE_SEARCH_FILTERS,
       q: "tacos",
     })
+  })
+})
+
+describe("expenseSearchHasFilters", () => {
+  it("is true only when a filter differs from the empty filters, ignoring search text", () => {
+    expect(expenseSearchHasFilters(filters())).toBe(true)
+    expect(
+      expenseSearchHasFilters({ ...EMPTY_EXPENSE_SEARCH_FILTERS, q: "tacos" })
+    ).toBe(false)
+    expect(expenseSearchHasFilters(EMPTY_EXPENSE_SEARCH_FILTERS)).toBe(false)
   })
 })
 
@@ -72,36 +56,19 @@ describe("expenseSearchEmptyActions", () => {
       clearSearch: true,
     })
     expect(
-      expenseSearchEmptyActions(
-        filters({
-          category: "",
-          dateFrom: "",
-          dateTo: "",
-          groupId: "",
-          includeDeleted: false,
-          kind: "",
-          personId: "",
-        })
-      )
+      expenseSearchEmptyActions({
+        ...EMPTY_EXPENSE_SEARCH_FILTERS,
+        q: "tacos",
+      })
     ).toEqual({ clearFilters: false, clearSearch: true })
     expect(expenseSearchEmptyActions(filters({ q: "  " }))).toEqual({
       clearFilters: true,
       clearSearch: false,
     })
-    expect(
-      expenseSearchEmptyActions(
-        filters({
-          category: "",
-          dateFrom: "",
-          dateTo: "",
-          groupId: "",
-          includeDeleted: false,
-          kind: "",
-          personId: "",
-          q: "",
-        })
-      )
-    ).toEqual({ clearFilters: false, clearSearch: false })
+    expect(expenseSearchEmptyActions(EMPTY_EXPENSE_SEARCH_FILTERS)).toEqual({
+      clearFilters: false,
+      clearSearch: false,
+    })
   })
 })
 
@@ -114,6 +81,7 @@ describe("expenseSearchDateError", () => {
 
   it.each([
     ["", ""],
+    ["2026-10-01", ""],
     ["2026-10-01", ""],
     ["", "2026-10-01"],
     ["2026-10-01", "2026-10-01"],

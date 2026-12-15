@@ -1,7 +1,9 @@
 import {
   clearExpenseSearchFilters,
+  type ExpenseSearchFilters,
   expenseSearchClearFiltersLabel,
   expenseSearchDateError,
+  expenseSearchHasFilters,
 } from "@chipin/core/expense-search"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
@@ -22,11 +24,7 @@ import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { AppText } from "@/components/text"
 import { dateToISO, formatShortDate, parseISODate } from "@/lib/date"
-import {
-  type ExpenseSearchFilters,
-  hasExpenseFilters,
-  isKind,
-} from "@/lib/expense-search"
+import { isKind } from "@/lib/expense-search"
 import { useTheme } from "@/theme/use-theme"
 
 export type ExpenseFilterChoice = {
@@ -179,20 +177,12 @@ export function ExpenseFilterSheet({
   const update = (patch: Partial<ExpenseSearchFilters>) =>
     onChange({ ...filters, ...patch })
 
-  const commitDate = (field: DateField, value: string): boolean => {
-    const next = { ...filters, [field]: value }
-    const error = expenseSearchDateError(next)
-    if (error) {
-      return false
-    }
-    onChange(next)
-    return true
+  const commitDate = (field: DateField, value: string) => {
+    onChange({ ...filters, [field]: value })
   }
 
   const close = () => {
     if (dateField !== null && pendingDate !== null) {
-      // A valid iOS picker edit is still committed when closing the sheet.
-      // An invalid pending edit is discarded so Done and the backdrop can close.
       commitDate(dateField, dateToISO(pendingDate))
     }
     onClose()
@@ -228,10 +218,7 @@ export function ExpenseFilterSheet({
     }
     if (Platform.OS === "android") {
       if (event.type === "set" && selected) {
-        // Android applies a date as soon as the native dialog closes. Keep an
-        // invalid range in filters so the sheet can explain it and block results,
-        // matching web; the person can then correct or clear it.
-        onChange({ ...filters, [dateField]: dateToISO(selected) })
+        commitDate(dateField, dateToISO(selected))
       }
       setDateField(null)
       setPendingDate(null)
@@ -376,11 +363,8 @@ export function ExpenseFilterSheet({
                 <Button
                   label="Done"
                   onPress={() => {
-                    if (
-                      pendingDate !== null &&
-                      !commitDate(dateField, dateToISO(pendingDate))
-                    ) {
-                      return
+                    if (pendingDate !== null) {
+                      commitDate(dateField, dateToISO(pendingDate))
                     }
                     setDateField(null)
                     setPendingDate(null)
@@ -477,7 +461,7 @@ export function ExpenseFilterSheet({
                 />
               </View>
               <Button
-                disabled={!hasExpenseFilters({ ...filters, q: "" })}
+                disabled={!expenseSearchHasFilters(filters)}
                 label={expenseSearchClearFiltersLabel}
                 onPress={() => onChange(clearExpenseSearchFilters(filters))}
                 style={{ marginTop: 10 }}

@@ -8,7 +8,6 @@ import {
   expenseListParams,
   formatMonthLabel,
   groupExpensesByMonth,
-  hasExpenseFilters,
   parseExpenseSearchParams,
   removeExpenseFilter,
 } from "./expense-search"
@@ -299,23 +298,5 @@ describe("groupExpensesByMonth", () => {
   it("leaves an unknown month alone", () => {
     expect(formatMonthLabel("2024-11")).toBe("November 2024")
     expect(formatMonthLabel("whenever")).toBe("whenever")
-  })
-})
-
-describe("hasExpenseFilters", () => {
-  it("counts a blank query as no filter", () => {
-    expect(hasExpenseFilters(EMPTY_EXPENSE_SEARCH_FILTERS)).toBe(false)
-    expect(
-      hasExpenseFilters({ ...EMPTY_EXPENSE_SEARCH_FILTERS, q: "   " })
-    ).toBe(false)
-    expect(
-      hasExpenseFilters({ ...EMPTY_EXPENSE_SEARCH_FILTERS, q: "tacos" })
-    ).toBe(true)
-    expect(
-      hasExpenseFilters({
-        ...EMPTY_EXPENSE_SEARCH_FILTERS,
-        includeDeleted: true,
-      })
-    ).toBe(true)
   })
 })

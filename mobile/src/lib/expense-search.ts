@@ -1,4 +1,8 @@
 import type {
+  ExpenseKind,
+  ExpenseSearchFilters,
+} from "@chipin/core/expense-search"
+import type {
   Expense,
   GetV1ExpensesParams,
   GetV1ExportExpensesCsvParams,
@@ -6,29 +10,11 @@ import type {
 
 import { formatShortDate } from "./date"
 
-export type ExpenseKind = "" | "conversion" | "expense" | "payment"
-
-export type ExpenseSearchFilters = {
-  category: string
-  dateFrom: string
-  dateTo: string
-  groupId: string
-  includeDeleted: boolean
-  kind: ExpenseKind
-  personId: string
-  q: string
-}
-
-export const EMPTY_EXPENSE_SEARCH_FILTERS: ExpenseSearchFilters = {
-  category: "",
-  dateFrom: "",
-  dateTo: "",
-  groupId: "",
-  includeDeleted: false,
-  kind: "",
-  personId: "",
-  q: "",
-}
+export type {
+  ExpenseKind,
+  ExpenseSearchFilters,
+} from "@chipin/core/expense-search"
+export { EMPTY_EXPENSE_SEARCH_FILTERS } from "@chipin/core/expense-search"
 
 export type ExpenseSearchRouteParams = Record<
   string,
@@ -193,16 +179,6 @@ export const removeExpenseFilter = (
       return { ...filters, personId: "" }
   }
 }
-
-export const hasExpenseFilters = (filters: ExpenseSearchFilters): boolean =>
-  filters.category !== "" ||
-  filters.dateFrom !== "" ||
-  filters.dateTo !== "" ||
-  filters.groupId !== "" ||
-  filters.includeDeleted ||
-  filters.kind !== "" ||
-  filters.personId !== "" ||
-  filters.q.trim() !== ""
 
 const MONTH_PATTERN = /^(\d{4})-(\d{2})$/
 

@@ -4,7 +4,6 @@ import {
   type FriendBalanceLine,
   friendBalanceClaims,
   friendBalanceLines,
-  friendHistoryHasMore,
   friendRemindLabel,
   friendRemindLabelParts,
   friendSeeAllExpensesLabel,
@@ -20,6 +19,7 @@ import {
   HandCoins,
   MoreHorizontal,
   Pencil,
+  Plus,
   Trash2,
   UserRound,
 } from "lucide-react"
@@ -58,7 +58,6 @@ import { errorMessage } from "~/features/shell/error-message"
 import { useMe } from "~/features/shell/use-me"
 import {
   useDeleteV1FriendsByPersonId,
-  useGetV1Expenses,
   useGetV1FriendsByPersonIdBalance,
   usePostV1Reminders,
 } from "~/generated/api/client"
@@ -139,10 +138,6 @@ export function FriendView() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const balanceQuery = useGetV1FriendsByPersonIdBalance(personId ?? "")
-  const historyQuery = useGetV1Expenses({
-    limit: "50",
-    person_id: personId ?? "",
-  })
   const { open: openExpenseEditor } = useExpenseEditor()
   const { open: openSettleUp } = useSettleUp()
   const remindMutation = usePostV1Reminders()
@@ -153,7 +148,6 @@ export function FriendView() {
   const [convertOpen, setConvertOpen] = useState(false)
 
   const body = successData(balanceQuery.data?.data)
-  const history = successData(historyQuery.data?.data)
 
   if (!personId) {
     return (
@@ -374,17 +368,36 @@ export function FriendView() {
       </header>
 
       <div className="mt-8">
-        <ExpenseList filters={{ person_id: person.id }} showGroup />
-        {friendHistoryHasMore(history) ? (
-          <p className="mt-4 text-center">
-            <Link
-              className="font-medium text-primary text-sm underline-offset-2 hover:underline"
-              to={`/app/expenses?person=${person.id}`}
-            >
-              {friendSeeAllExpensesLabel}
-            </Link>
-          </p>
-        ) : null}
+        <ExpenseList
+          emptyAction={
+            person.is_deleted ? (
+              false
+            ) : (
+              <Button
+                onClick={() => openExpenseEditor({ personIds: [person.id] })}
+                size="sm"
+              >
+                <Plus />
+                Add expense
+              </Button>
+            )
+          }
+          filters={{ person_id: person.id }}
+          footer={(hasMore) =>
+            hasMore ? (
+              <p className="mt-4 text-center">
+                <Link
+                  className="font-medium text-primary text-sm underline-offset-2 hover:underline"
+                  to={`/app/expenses?person=${person.id}`}
+                >
+                  {friendSeeAllExpensesLabel}
+                </Link>
+              </p>
+            ) : null
+          }
+          showGroup
+          singlePage
+        />
       </div>
 
       {person.is_placeholder && (
