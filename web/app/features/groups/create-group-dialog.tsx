@@ -94,6 +94,7 @@ export function CreateGroupDialog({
   const [formError, setFormError] = useState<string | null>(null)
   const [resetKey, setResetKey] = useState(0)
   const [discardOpen, setDiscardOpen] = useState(false)
+  const [locked, setLocked] = useState(false)
   const closingRef = useRef(false)
   const createdRef = useRef(false)
 
@@ -120,7 +121,7 @@ export function CreateGroupDialog({
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       Boolean(open) &&
-      dirty &&
+      (dirty || locked) &&
       !createdRef.current &&
       !closingRef.current &&
       (currentLocation.pathname !== nextLocation.pathname ||
@@ -131,22 +132,23 @@ export function CreateGroupDialog({
     if (open) {
       createdRef.current = false
       closingRef.current = false
+      setLocked(false)
     }
   }, [open])
 
   useEffect(() => {
     if (blocker.state === "blocked") {
-      if (createGroup.isPending) {
+      if (locked) {
         blocker.reset()
         return
       }
       setDiscardOpen(true)
     }
-  }, [blocker, blocker.state, createGroup.isPending])
+  }, [blocker, blocker.state, locked])
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
-      if (createGroup.isPending) {
+      if (locked) {
         return
       }
       if (dirty && !closingRef.current) {
@@ -164,6 +166,9 @@ export function CreateGroupDialog({
   )
 
   const submit = async () => {
+    if (locked) {
+      return
+    }
     const error = validateName(name)
     setNameError(error)
     setFormError(null)
@@ -185,6 +190,7 @@ export function CreateGroupDialog({
       })),
     ]
 
+    setLocked(true)
     try {
       const response = await createGroup.mutateAsync({
         data: {
@@ -198,13 +204,15 @@ export function CreateGroupDialog({
         throw new Error("The group could not be created.")
       }
 
-      await queryClient.invalidateQueries()
-      toast.success(`${response.data.name} created.`)
       createdRef.current = true
       closingRef.current = true
-      handleOpenChange(false)
+      toast.success(`${response.data.name} created.`)
+      reset()
+      onOpenChange?.(false)
+      void queryClient.invalidateQueries()
       navigate(`/app/groups/${response.data.id}?invite=1`)
     } catch (submitError) {
+      setLocked(false)
       setFormError(errorMessage(submitError))
     }
   }
@@ -227,6 +235,7 @@ export function CreateGroupDialog({
               <Input
                 aria-invalid={Boolean(nameError)}
                 autoFocus
+                disabled={locked}
                 id="create-group-name"
                 maxLength={80}
                 onChange={(event) => {
@@ -243,6 +252,7 @@ export function CreateGroupDialog({
               <FieldLabel>Kind</FieldLabel>
               <ToggleGroup
                 className="grid w-full grid-cols-2 gap-1 sm:grid-cols-4"
+                disabled={locked}
                 onValueChange={(value) => {
                   const next = value[0]
                   if (next && GROUP_KINDS.some((entry) => entry.id === next)) {
@@ -287,6 +297,7 @@ export function CreateGroupDialog({
                       </span>
                       <button
                         aria-label={`Remove ${member.name}`}
+                        disabled={locked}
                         className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         onClick={() => {
                           setMembers((current) =>
@@ -310,6 +321,7 @@ export function CreateGroupDialog({
                       <span className="text-muted-foreground">new</span>
                       <button
                         aria-label={`Remove ${person.name}`}
+                        disabled={locked}
                         className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         onClick={() => {
                           setNewPeople((current) =>
@@ -325,6 +337,7 @@ export function CreateGroupDialog({
                 </div>
               ) : null}
               <PersonSearch
+                disabled={locked}
                 excludeIds={members.map((member) => member.personId)}
                 inputId="create-group-members"
                 key={resetKey}
@@ -382,6 +395,7 @@ export function CreateGroupDialog({
                       <Input
                         aria-label={`Email for ${person.name}`}
                         className="h-8"
+                        disabled={locked}
                         onChange={(event) => {
                           const value = event.target.value
                           setNewPeople((current) =>
@@ -409,6 +423,7 @@ export function CreateGroupDialog({
             <Field>
               <FieldLabel>Currency</FieldLabel>
               <CurrencyCombobox
+                disabled={locked}
                 onChange={setSelectedCurrency}
                 value={selectedCurrency}
               />
@@ -427,7 +442,7 @@ export function CreateGroupDialog({
 
         <DialogFooter>
           <Button
-            disabled={createGroup.isPending}
+            disabled={locked}
             onClick={() => handleOpenChange(false)}
             type="button"
             variant="outline"
@@ -435,7 +450,7 @@ export function CreateGroupDialog({
             Cancel
           </Button>
           <Button
-            disabled={createGroup.isPending}
+            disabled={locked}
             onClick={() => {
               void submit()
             }}

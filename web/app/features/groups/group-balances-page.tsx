@@ -2,6 +2,7 @@ import { useSettleUp } from "~/features/settle-up/settle-up-context"
 
 import { GroupBalances } from "./group-balances"
 import {
+  GroupPageFailed,
   GroupPageSkeleton,
   GroupPageUnavailable,
   GroupSubPageHeader,
@@ -10,8 +11,17 @@ import {
 import { GroupTotals } from "./group-totals"
 
 export function GroupBalancesPage() {
-  const { balances, group, groupId, isLoading, me, unavailable } =
-    useGroupPage()
+  const {
+    balances,
+    group,
+    groupFailed,
+    groupId,
+    groupRetrying,
+    isLoading,
+    me,
+    retryGroup,
+    unavailable,
+  } = useGroupPage()
   const settleUp = useSettleUp()
 
   if (unavailable) {
@@ -20,6 +30,10 @@ export function GroupBalancesPage() {
 
   if (isLoading) {
     return <GroupPageSkeleton />
+  }
+
+  if (!group && groupFailed) {
+    return <GroupPageFailed onRetry={retryGroup} retrying={groupRetrying} />
   }
 
   if (!group) {

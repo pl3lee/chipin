@@ -1,5 +1,7 @@
 export const NEW_INVITE_MEMBER = "new"
 
+export const INVITE_COPY_FAILED = "Could not copy the link."
+
 export const INVITE_CARD_TITLE = "Invite people"
 
 export const INVITE_CARD_BUTTON = "Share invite link"

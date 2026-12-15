@@ -90,7 +90,8 @@ export default function NewGroupScreen() {
   const dirty =
     name.trim().length > 0 ||
     kind !== DEFAULT_GROUP_KIND ||
-    currency !== null ||
+    (currency !== null &&
+      currency !== (me?.default_currency ?? DEFAULT_CURRENCY)) ||
     !simplifyDebts ||
     splitMode !== "equal" ||
     drafts.length > 0 ||

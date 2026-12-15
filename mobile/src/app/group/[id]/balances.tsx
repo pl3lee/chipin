@@ -1,3 +1,8 @@
+import {
+  GROUP_UNAVAILABLE_ACTION,
+  GROUP_UNAVAILABLE_BODY,
+  GROUP_UNAVAILABLE_TITLE,
+} from "@chipin/core/group-unavailable"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { View } from "react-native"
 
@@ -62,10 +67,10 @@ export default function GroupBalancesScreen() {
       <Screen>
         <ScreenHeader onBack={() => router.back()} title="Balances & totals" />
         <EmptyState
-          actionLabel="Back to groups"
-          body="It may have been deleted, or you are not a member any more."
+          actionLabel={GROUP_UNAVAILABLE_ACTION}
+          body={GROUP_UNAVAILABLE_BODY}
           onAction={() => router.replace("/(tabs)/groups")}
-          title="This group is not available."
+          title={GROUP_UNAVAILABLE_TITLE}
         />
       </Screen>
     )

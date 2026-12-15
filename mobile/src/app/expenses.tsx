@@ -1,7 +1,11 @@
 import { expenseCategories } from "@chipin/core/category"
 import { todayISO } from "@chipin/core/date"
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
-import { listState } from "@chipin/core/list-state"
+import {
+  listState,
+  nextPageFailureKey,
+  nextPageState,
+} from "@chipin/core/list-state"
 import {
   type InfiniteData,
   keepPreviousData,
@@ -89,6 +93,7 @@ export default function ExpensesSearchScreen() {
     ...expenseListParams(filters),
     prioritize_item_claims: true,
   }
+  const expenseQueryKey = [...getGetV1ExpensesQueryKey(listParams), "infinite"]
   const expensesQuery = useInfiniteQuery<
     ListExpensesResponseBody,
     Error,
@@ -110,7 +115,7 @@ export default function ExpensesSearchScreen() {
       }
       return body
     },
-    queryKey: [...getGetV1ExpensesQueryKey(listParams), "infinite"],
+    queryKey: expenseQueryKey,
     subscribed,
   })
 
@@ -121,16 +126,35 @@ export default function ExpensesSearchScreen() {
     count: expenses.length,
     hasData: expensesQuery.data !== undefined,
     isError: expensesQuery.isError,
+    isPlaceholderData: expensesQuery.isPlaceholderData,
   })
   const nextCursor = expensesQuery.data?.pages.at(-1)?.next_cursor ?? null
   const [failedCursor, setFailedCursor] = useState<string | null>(null)
-  const loadMoreFailed = failedCursor !== null && failedCursor === nextCursor
+  const latchKey = nextPageFailureKey(expenseQueryKey, nextCursor)
+  const pagination = nextPageState({
+    failedCursor,
+    isFetchNextPageError: expensesQuery.isFetchNextPageError,
+    isFetchingNextPage: expensesQuery.isFetchingNextPage,
+    nextCursor,
+    queryKey: expenseQueryKey,
+  })
 
   useEffect(() => {
-    if (expensesQuery.isFetchNextPageError && nextCursor) {
-      setFailedCursor(nextCursor)
+    const errorUpdatedAt = expensesQuery.errorUpdatedAt
+    if (
+      expensesQuery.isFetchNextPageError &&
+      latchKey &&
+      nextCursor &&
+      errorUpdatedAt > 0
+    ) {
+      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
     }
-  }, [expensesQuery.isFetchNextPageError, nextCursor])
+  }, [
+    expensesQuery.isFetchNextPageError,
+    expensesQuery.errorUpdatedAt,
+    latchKey,
+    nextCursor,
+  ])
 
   const peopleNames = new Map<string, string>()
   for (const friend of friends) {
@@ -240,8 +264,8 @@ export default function ExpensesSearchScreen() {
           expenses={expenses}
           meId={meId}
           nextPage={{
-            failed: loadMoreFailed && !expensesQuery.isFetchingNextPage,
-            fetching: expensesQuery.isFetchingNextPage,
+            failed: pagination.failed,
+            fetching: pagination.fetching,
             retry: () => {
               setFailedCursor(null)
               void expensesQuery.fetchNextPage()
@@ -252,7 +276,8 @@ export default function ExpensesSearchScreen() {
             if (
               expensesQuery.hasNextPage &&
               !expensesQuery.isFetchingNextPage &&
-              !loadMoreFailed
+              !pagination.blocked &&
+              !expensesQuery.isFetchNextPageError
             ) {
               void expensesQuery.fetchNextPage()
             }

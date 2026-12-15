@@ -1,8 +1,8 @@
+import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
 import { Search, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
-
 import { ExpenseList, type ListExpensesParams } from "~/components/expense-list"
 import {
   InputGroup,
@@ -18,6 +18,7 @@ import { GroupHeader } from "./group-header"
 import { GroupInviteCard } from "./group-invite-card"
 import { copyToClipboard } from "./group-links"
 import {
+  GroupPageFailed,
   GroupPageSkeleton,
   GroupPageUnavailable,
   useGroupPage,
@@ -27,8 +28,17 @@ import { useGroupArchive } from "./use-group-archive"
 import { useGroupInviteUrl } from "./use-invite-url"
 
 export function GroupDetail() {
-  const { balances, group, groupId, isLoading, me, unavailable } =
-    useGroupPage()
+  const {
+    balances,
+    group,
+    groupFailed,
+    groupId,
+    groupRetrying,
+    isLoading,
+    me,
+    retryGroup,
+    unavailable,
+  } = useGroupPage()
   const [searchParams, setSearchParams] = useSearchParams()
   const expenseEditor = useExpenseEditor()
   const settleUp = useSettleUp()
@@ -65,7 +75,7 @@ export function GroupDetail() {
       )
       toast.success("Invite link copied.")
     } catch {
-      toast.error("Could not copy the link. Open Settings to copy it.")
+      toast.error(INVITE_COPY_FAILED)
     }
   }
 
@@ -75,6 +85,10 @@ export function GroupDetail() {
 
   if (isLoading) {
     return <GroupPageSkeleton />
+  }
+
+  if (!group && groupFailed) {
+    return <GroupPageFailed onRetry={retryGroup} retrying={groupRetrying} />
   }
 
   if (!group) {

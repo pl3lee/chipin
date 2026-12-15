@@ -1,5 +1,15 @@
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
-import { listState } from "@chipin/core/list-state"
+import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
+import {
+  GROUP_UNAVAILABLE_ACTION,
+  GROUP_UNAVAILABLE_BODY,
+  GROUP_UNAVAILABLE_TITLE,
+} from "@chipin/core/group-unavailable"
+import {
+  listState,
+  nextPageFailureKey,
+  nextPageState,
+} from "@chipin/core/list-state"
 import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -67,6 +77,7 @@ export default function GroupDetailScreen() {
     query: { subscribed },
   })
   const listParams = { group_id: groupId, prioritize_item_claims: true }
+  const expenseQueryKey = [...getGetV1ExpensesQueryKey(listParams), "infinite"]
   const expensesQuery = useInfiniteQuery<
     ListExpensesResponseBody,
     Error,
@@ -87,7 +98,7 @@ export default function GroupDetailScreen() {
       }
       return body
     },
-    queryKey: [...getGetV1ExpensesQueryKey(listParams), "infinite"],
+    queryKey: expenseQueryKey,
     subscribed,
   })
 
@@ -128,7 +139,7 @@ export default function GroupDetailScreen() {
       setMessage({ text: "Invite link copied.", tone: "success" })
     } catch {
       setMessage({
-        text: "Could not copy the link. Open Settings to copy it.",
+        text: INVITE_COPY_FAILED,
         tone: "error",
       })
     }
@@ -196,21 +207,40 @@ export default function GroupDetailScreen() {
   })
   const nextCursor = expensesQuery.data?.pages.at(-1)?.next_cursor ?? null
   const [failedCursor, setFailedCursor] = useState<string | null>(null)
-  const loadMoreFailed = failedCursor !== null && failedCursor === nextCursor
+  const latchKey = nextPageFailureKey(expenseQueryKey, nextCursor)
+  const pagination = nextPageState({
+    failedCursor,
+    isFetchNextPageError: expensesQuery.isFetchNextPageError,
+    isFetchingNextPage: loadingMore,
+    nextCursor,
+    queryKey: expenseQueryKey,
+  })
+
+  useEffect(() => {
+    const errorUpdatedAt = expensesQuery.errorUpdatedAt
+    if (
+      expensesQuery.isFetchNextPageError &&
+      latchKey &&
+      nextCursor &&
+      errorUpdatedAt > 0
+    ) {
+      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
+    }
+  }, [
+    expensesQuery.isFetchNextPageError,
+    expensesQuery.errorUpdatedAt,
+    latchKey,
+    nextCursor,
+  ])
+
   const nextPage = {
-    failed: loadMoreFailed && !loadingMore,
-    fetching: loadingMore,
+    failed: pagination.failed,
+    fetching: pagination.fetching,
     retry: () => {
       setFailedCursor(null)
       void expensesQuery.fetchNextPage()
     },
   }
-
-  useEffect(() => {
-    if (expensesQuery.isFetchNextPageError && nextCursor) {
-      setFailedCursor(nextCursor)
-    }
-  }, [expensesQuery.isFetchNextPageError, nextCursor])
   // A group with no expenses has nothing to total yet; the empty list says it.
   const showTotals = expensesQuery.isLoading || expenses.length > 0
 
@@ -230,10 +260,10 @@ export default function GroupDetailScreen() {
         >
           <ScreenHeader onBack={() => router.back()} title="Group" />
           <EmptyState
-            actionLabel="Back to groups"
-            body="It may have been deleted, or you are not a member any more."
+            actionLabel={GROUP_UNAVAILABLE_ACTION}
+            body={GROUP_UNAVAILABLE_BODY}
             onAction={() => router.replace("/(tabs)/groups")}
-            title="This group is not available."
+            title={GROUP_UNAVAILABLE_TITLE}
           />
         </View>
       </SafeAreaView>
@@ -431,7 +461,12 @@ export default function GroupDetailScreen() {
           </View>
         }
         onEndReached={() => {
-          if (expensesQuery.hasNextPage && !loadingMore && !loadMoreFailed) {
+          if (
+            expensesQuery.hasNextPage &&
+            !loadingMore &&
+            !pagination.blocked &&
+            !expensesQuery.isFetchNextPageError
+          ) {
             void expensesQuery.fetchNextPage()
           }
         }}

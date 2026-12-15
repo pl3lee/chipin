@@ -3,7 +3,11 @@ import type {
   GetV1ExpensesParams,
   ListExpensesResponseBody,
 } from "@chipin/core/generated/model"
-import { listState } from "@chipin/core/list-state"
+import {
+  listState,
+  nextPageFailureKey,
+  nextPageState,
+} from "@chipin/core/list-state"
 import { LOAD_MORE_ERROR } from "@chipin/core/section-error"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Plus, ReceiptText, SearchX } from "lucide-react"
@@ -77,6 +81,7 @@ export function ExpenseList({
   const editor = useOptionalExpenseEditor()
   const me = useMe()
   const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const queryKey = [...getGetV1ExpensesQueryKey(filters), "infinite"]
   const query = useInfiniteQuery<
     ListExpensesResponseBody,
     Error,
@@ -100,7 +105,7 @@ export function ExpenseList({
       }
       return body
     },
-    queryKey: [...getGetV1ExpensesQueryKey(filters), "infinite"],
+    queryKey,
   })
 
   const expenses = (query.data?.pages ?? []).flatMap(
@@ -123,10 +128,30 @@ export function ExpenseList({
   })
   const nextCursor = query.data?.pages.at(-1)?.next_cursor ?? null
   const [failedCursor, setFailedCursor] = useState<string | null>(null)
-  const loadMoreFailed = failedCursor !== null && failedCursor === nextCursor
+  const latchKey = nextPageFailureKey(queryKey, nextCursor)
+  const pagination = nextPageState({
+    failedCursor,
+    isFetchNextPageError: query.isFetchNextPageError,
+    isFetchingNextPage,
+    nextCursor,
+    queryKey,
+  })
+
+  useEffect(() => {
+    const errorUpdatedAt = query.errorUpdatedAt
+    if (
+      query.isFetchNextPageError &&
+      latchKey &&
+      nextCursor &&
+      errorUpdatedAt > 0
+    ) {
+      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
+    }
+  }, [query.isFetchNextPageError, query.errorUpdatedAt, latchKey, nextCursor])
+
   const nextPage = {
-    failed: loadMoreFailed && !isFetchingNextPage,
-    fetching: isFetchingNextPage,
+    failed: pagination.failed,
+    fetching: pagination.fetching,
     retry: () => {
       setFailedCursor(null)
       void fetchNextPage()
@@ -134,14 +159,13 @@ export function ExpenseList({
   }
 
   useEffect(() => {
-    if (query.isFetchNextPageError && nextCursor) {
-      setFailedCursor(nextCursor)
-    }
-  }, [query.isFetchNextPageError, nextCursor])
-
-  useEffect(() => {
     const node = sentinelRef.current
-    if (!node || !hasNextPage || loadMoreFailed) {
+    if (
+      !node ||
+      !hasNextPage ||
+      pagination.blocked ||
+      query.isFetchNextPageError
+    ) {
       return
     }
 
@@ -156,7 +180,13 @@ export function ExpenseList({
 
     observer.observe(node)
     return () => observer.disconnect()
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage, loadMoreFailed])
+  }, [
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    pagination.blocked,
+    query.isFetchNextPageError,
+  ])
 
   if (state === "loading") {
     return (

@@ -1,4 +1,5 @@
 import type { GroupBody } from "@chipin/core/generated/model"
+import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useState } from "react"
@@ -34,7 +35,7 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
       setMessage({ text: "Invite link copied.", tone: "muted" })
     } catch {
       setMessage({
-        text: "Could not copy the link. Select it and copy manually.",
+        text: INVITE_COPY_FAILED,
         tone: "owe",
       })
     }
