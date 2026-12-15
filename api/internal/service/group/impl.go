@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -89,7 +90,7 @@ func (s *GroupServiceImpl) CreateGroup(ctx context.Context, input CreateGroupInp
 
 	group, err := domaingroup.Group{
 		ID:              groupID,
-		Name:            name,
+		Name:            moderation.Mask(ctx, moderation.GroupName, name),
 		Kind:            kind,
 		DefaultCurrency: currency,
 		SimplifyDebts:   true,
@@ -146,7 +147,9 @@ func (s *GroupServiceImpl) UpdateGroup(ctx context.Context, input UpdateGroupInp
 		if nameErr != nil {
 			return UpdateGroupOutput{}, nameErr
 		}
-		updated.Name = name
+		if name != current.Name {
+			updated.Name = moderation.Mask(ctx, moderation.GroupName, name)
+		}
 		changedFields = append(changedFields, "name")
 	}
 	if input.Kind != nil {
@@ -474,7 +477,7 @@ func (s *GroupServiceImpl) resolvePerson(ctx context.Context, userID uuid.UUID, 
 		return domainuser.User{}, fmt.Errorf("new person id: %w", err)
 	}
 	now := s.now()
-	createdUser := domainuser.NewPlaceholder(personID, name, userID, now)
+	createdUser := domainuser.NewPlaceholder(personID, moderation.Mask(ctx, moderation.DisplayName, name), userID, now)
 	createdUser.Email = email
 	created, createErr := s.personRepository.CreatePerson(ctx, createdUser)
 	if createErr != nil {

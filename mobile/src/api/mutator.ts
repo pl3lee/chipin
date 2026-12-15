@@ -1,4 +1,6 @@
+import { moderationMessage } from "@chipin/core/moderation"
 import { diagnosticEvents } from "@chipin/core/telemetry"
+import { announceModeration } from "@/lib/moderation-notice"
 import { endExpiredSession } from "@/session/expiry"
 import {
   getSession,
@@ -188,6 +190,11 @@ export const customFetch = async <T>(
     Date.now() - startedAt,
     response.headers
   ).catch(() => undefined)
+
+  const notice = moderationMessage(response.headers)
+  if (notice) {
+    announceModeration(notice)
+  }
 
   return {
     data,

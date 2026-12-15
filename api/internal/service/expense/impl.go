@@ -14,6 +14,7 @@ import (
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
+	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
@@ -158,6 +159,7 @@ func (s *ExpenseServiceImpl) CreateExpense(ctx context.Context, input CreateExpe
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
+	prepared.expense.ModerateText(ctx, nil)
 	record, err := newActivity(input.Actor, input.ViaAgent, domainactivity.KindExpenseCreated, prepared.expense, activityRecipients(prepared.involved, prepared.members), nil, "", now)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -193,6 +195,7 @@ func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpe
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
+	prepared.expense.ModerateText(ctx, &existing)
 	prepareReplaceFields(&prepared.expense, existing, now)
 	recipients, recipientErr := s.recipientsForUpdate(ctx, existing, prepared)
 	if recipientErr != nil {
@@ -346,6 +349,7 @@ func (s *ExpenseServiceImpl) CreatePayment(ctx context.Context, input CreatePaym
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
+	prepared.expense.ModerateText(ctx, nil)
 	record, err := newActivity(input.Actor, input.ViaAgent, domainactivity.KindPaymentRecorded, prepared.expense, activityRecipients(prepared.involved, prepared.members), nil, "", now)
 	if err != nil {
 		return domainexpense.Expense{}, err
@@ -378,6 +382,7 @@ func (s *ExpenseServiceImpl) UpdatePayment(ctx context.Context, input UpdatePaym
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
+	prepared.expense.ModerateText(ctx, &existing)
 	prepareReplaceFields(&prepared.expense, existing, now)
 	recipients, recipientErr := s.recipientsForUpdate(ctx, existing, prepared)
 	if recipientErr != nil {
@@ -425,6 +430,7 @@ func (s *ExpenseServiceImpl) AddComment(ctx context.Context, input AddCommentInp
 	if err != nil {
 		return domainexpense.Comment{}, fmt.Errorf("new comment id: %w", err)
 	}
+	body = moderation.Mask(ctx, moderation.Comment, body)
 	record, err := newCommentActivity(input.Actor, input.ViaAgent, expense, activityRecipients(expense.InvolvedPersonIDs(), members), commentID, body, now)
 	if err != nil {
 		return domainexpense.Comment{}, err

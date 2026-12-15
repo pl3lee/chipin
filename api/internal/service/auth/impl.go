@@ -13,6 +13,7 @@ import (
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
+	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
@@ -132,7 +133,7 @@ func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTes
 		Identity: identity,
 		NewUser: domainuser.User{
 			ID:              newID(),
-			Name:            name,
+			Name:            moderation.Filter(name),
 			DefaultCurrency: domainuser.DefaultCurrency,
 			OnboardedAt:     onboardedAt,
 			CreatedAt:       now,
@@ -146,6 +147,9 @@ func (s *AuthServiceImpl) CreateTestSession(ctx context.Context, input CreateTes
 	sessionValue, sessionToken, sessionErr := s.createSession(ctx, resolved.User.ID)
 	if sessionErr != nil {
 		return CreateTestSessionOutput{}, fmt.Errorf("create session: %w", sessionErr)
+	}
+	if resolved.NewPerson {
+		moderation.Mask(ctx, moderation.DisplayName, name)
 	}
 
 	return CreateTestSessionOutput{User: resolved.User, Session: sessionValue, SessionToken: sessionToken}, nil
@@ -179,7 +183,7 @@ func (s *AuthServiceImpl) UpdateMe(ctx context.Context, input UpdateMeInput) (Up
 		if name == "" || utf8.RuneCountInString(name) > maxNameLength {
 			return UpdateMeOutput{}, fmt.Errorf("validate name: %w", domainuser.ErrInvalidName)
 		}
-		update.Name = name
+		update.Name = moderation.Mask(ctx, moderation.DisplayName, name)
 	}
 
 	if input.DefaultCurrency != nil {
@@ -334,11 +338,12 @@ func (s *AuthServiceImpl) signIn(ctx context.Context, request signInRequest) (Lo
 	}
 
 	now := s.now()
+	name := moderation.Filter(request.name)
 	resolved, err := s.signInRepository.ResolveSignIn(ctx, domainidentity.ResolveInput{
 		Identity: request.identity,
 		NewUser: domainuser.User{
 			ID:              newID(),
-			Name:            request.name,
+			Name:            name,
 			AvatarURL:       strings.TrimSpace(request.avatarURL),
 			DefaultCurrency: domainuser.DefaultCurrency,
 			CreatedAt:       now,
@@ -354,6 +359,9 @@ func (s *AuthServiceImpl) signIn(ctx context.Context, request signInRequest) (Lo
 		return LoginOutput{}, fmt.Errorf("create session: %w", sessionErr)
 	}
 
+	if resolved.NewPerson {
+		moderation.Mask(ctx, moderation.DisplayName, request.name)
+	}
 	s.reportSignUp(ctx, resolved, request.identity.Provider)
 	domainanalytics.RecordWithProperties(ctx, s.analytics, resolved.User.ID.String(), domainanalytics.EventSignInCompleted, "", domainanalytics.EventProperties{Provider: string(request.identity.Provider)})
 

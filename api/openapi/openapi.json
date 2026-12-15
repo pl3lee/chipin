@@ -3944,7 +3944,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -4827,7 +4835,15 @@
                 }
               }
             },
-            "description": "Created"
+            "description": "Created",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -5016,7 +5032,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -5114,7 +5138,15 @@
                 }
               }
             },
-            "description": "Created"
+            "description": "Created",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -5753,7 +5785,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -6123,7 +6163,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -6335,7 +6383,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -6589,7 +6645,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -6796,7 +6860,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -7436,7 +7508,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -8320,7 +8400,15 @@
                 }
               }
             },
-            "description": "Created"
+            "description": "Created",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -8375,7 +8463,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -8515,7 +8611,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Chipin-Masked-Fields": {
+                "description": "Comma-separated field keys. Present when profanity was masked in the saved text.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {

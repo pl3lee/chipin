@@ -71,6 +71,7 @@ type Dependencies struct {
 }
 
 func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
+	api.OpenAPI().OnAddOperation = append(api.OpenAPI().OnAddOperation, documentModerationHeader)
 	healthapi.RegisterRoutes(api)
 	serverapi.RegisterRoutes(api, cfg, deps.AppleSignIn)
 	telemetryapi.RegisterRoutes(api, cfg, deps.AuthService, deps.Analytics)
@@ -110,6 +111,7 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 		router.Use(analyticsMiddleware(deps.Analytics))
 	}
 	router.Use(requestLoggingMiddleware)
+	router.Use(moderationMiddleware)
 	router.Use(recoveryMiddleware)
 	// The challenge wraps every layer that can answer 401, so the header comes
 	// from one place whatever wrote the status: this middleware, a route handler

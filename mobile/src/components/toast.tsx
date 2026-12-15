@@ -14,6 +14,7 @@ import {
 import { AccessibilityInfo, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { isTabRoute, TAB_BAR_HEIGHT } from "@/components/screen"
+import { subscribeToModeration } from "@/lib/moderation-notice"
 import { palettes, radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -64,6 +65,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const onTabs = isTabRoute(pathname)
   const [visible, setVisible] = useState<VisibleToast | null>(null)
+  const [moderationNotice, setModerationNotice] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const nextId = useRef(1)
 
@@ -105,6 +107,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     []
   )
 
+  useEffect(() => {
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    const unsubscribe = subscribeToModeration((message) => {
+      clearTimeout(timeout)
+      setModerationNotice(message)
+      AccessibilityInfo.announceForAccessibility(message)
+      timeout = setTimeout(() => setModerationNotice(null), 8000)
+    })
+    return () => {
+      clearTimeout(timeout)
+      unsubscribe()
+    }
+  }, [])
+
   const api = useMemo<ToastApi>(() => ({ dismiss, show }), [dismiss, show])
   const bottom = insets.bottom + 12 + (onTabs ? TAB_BAR_HEIGHT : 0)
 
@@ -112,7 +128,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       <View style={{ flex: 1 }}>
         {children}
-        {visible ? (
+        {visible || moderationNotice ? (
           <View
             pointerEvents="box-none"
             style={{
@@ -124,76 +140,95 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               right: 0,
             }}
           >
-            <View
-              collapsable={false}
-              style={{
-                alignItems: "center",
-                backgroundColor: colors.ink,
-                borderRadius: radii.card,
-                flexDirection: "row",
-                gap: 12,
-                maxWidth: 640,
-                paddingHorizontal: 14,
-                paddingVertical: 6,
-                width: "100%",
-              }}
-              testID="toast"
-            >
-              {visible.check ? (
-                <Ionicons
-                  color={checkOnInk(scheme)}
-                  name="checkmark"
-                  size={20}
-                />
-              ) : null}
-              <AppText
-                style={{ flex: 1, lineHeight: 20, paddingVertical: 8 }}
-                tone="inverse"
-                variant="small"
+            {visible ? (
+              <View
+                collapsable={false}
+                style={{
+                  alignItems: "center",
+                  backgroundColor: colors.ink,
+                  borderRadius: radii.card,
+                  flexDirection: "row",
+                  gap: 12,
+                  maxWidth: 640,
+                  paddingHorizontal: 14,
+                  paddingVertical: 6,
+                  width: "100%",
+                }}
+                testID="toast"
               >
-                {visible.message}
-                {visible.amount ? (
-                  <AppText tone="inverse" variant="money">
-                    {visible.amount}
-                  </AppText>
+                {visible.check ? (
+                  <Ionicons
+                    color={checkOnInk(scheme)}
+                    name="checkmark"
+                    size={20}
+                  />
                 ) : null}
-                {visible.amountSuffix ?? ""}
-              </AppText>
-              {(visible.actions ?? []).map((action) => (
-                <Pressable
-                  accessibilityLabel={action.label}
-                  accessibilityRole="button"
-                  hitSlop={8}
-                  key={action.label}
-                  onPress={() => runAction(action)}
-                  style={({ pressed }) => ({
-                    justifyContent: "center",
-                    minHeight: 44,
-                    opacity: pressed ? 0.6 : 1,
-                    paddingHorizontal: 8,
-                  })}
+                <AppText
+                  style={{ flex: 1, lineHeight: 20, paddingVertical: 8 }}
+                  tone="inverse"
+                  variant="small"
                 >
-                  <View
-                    style={{
-                      alignItems: "center",
-                      flexDirection: "row",
-                      gap: 6,
-                    }}
-                  >
-                    {action.icon ? (
-                      <Ionicons
-                        color={colors.inverse}
-                        name={action.icon}
-                        size={18}
-                      />
-                    ) : null}
-                    <AppText tone="inverse" variant="heading">
-                      {action.label}
+                  {visible.message}
+                  {visible.amount ? (
+                    <AppText tone="inverse" variant="money">
+                      {visible.amount}
                     </AppText>
-                  </View>
-                </Pressable>
-              ))}
-            </View>
+                  ) : null}
+                  {visible.amountSuffix ?? ""}
+                </AppText>
+                {(visible.actions ?? []).map((action) => (
+                  <Pressable
+                    accessibilityLabel={action.label}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    key={action.label}
+                    onPress={() => runAction(action)}
+                    style={({ pressed }) => ({
+                      justifyContent: "center",
+                      minHeight: 44,
+                      opacity: pressed ? 0.6 : 1,
+                      paddingHorizontal: 8,
+                    })}
+                  >
+                    <View
+                      style={{
+                        alignItems: "center",
+                        flexDirection: "row",
+                        gap: 6,
+                      }}
+                    >
+                      {action.icon ? (
+                        <Ionicons
+                          color={colors.inverse}
+                          name={action.icon}
+                          size={18}
+                        />
+                      ) : null}
+                      <AppText tone="inverse" variant="heading">
+                        {action.label}
+                      </AppText>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {moderationNotice ? (
+              <View
+                style={{
+                  backgroundColor: colors.ink,
+                  borderRadius: radii.card,
+                  marginTop: 6,
+                  maxWidth: 640,
+                  width: "100%",
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                }}
+              >
+                <AppText tone="inverse" variant="small">
+                  {moderationNotice}
+                </AppText>
+              </View>
+            ) : null}
           </View>
         ) : null}
       </View>

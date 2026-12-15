@@ -239,12 +239,13 @@ func TestImportCreatesOnePlaceholderPerMappedColumn(t *testing.T) {
 		return len(inputs) == 1 &&
 			len(inputs[0].Payers) == 1 &&
 			inputs[0].Payers[0].PaidMinor == 6000 &&
-			len(inputs[0].Shares) == 4
+			len(inputs[0].Shares) == 4 &&
+			inputs[0].Description == "**** Dinner"
 	}), mock.MatchedBy(func(record domainactivity.NewActivity) bool {
-		return record.ViaAgent
+		return record.ViaAgent && record.Payload.ExpenseDescription == "Imported 1 entries from ****.csv"
 	}), mock.MatchedBy(func(people domainexpense.ImportPeople) bool {
 		return len(people.Placeholders) == 2 &&
-			people.Placeholders[0].ID == jordanID && people.Placeholders[0].Name == "Jordan Blake" &&
+			people.Placeholders[0].ID == jordanID && people.Placeholders[0].Name == "**** Blake" &&
 			people.Placeholders[1].ID == samID && people.Placeholders[1].Name == "Sam Lee"
 	})).Return(nil)
 
@@ -252,12 +253,13 @@ func TestImportCreatesOnePlaceholderPerMappedColumn(t *testing.T) {
 		Actor:    me(),
 		ViaAgent: true,
 		GroupID:  groupID,
-		File: strings.NewReader("Date,Description,Category,Cost,Currency,Alex Chen,Dev User,Jordan Blake,Sam Lee\n" +
-			"2026-09-02,Dinner,Dining out,60.00,EUR,40.00,-20.00,-10.00,-10.00\n"),
+		FileName: "Shit.csv",
+		File: strings.NewReader("Date,Description,Category,Cost,Currency,Alex Chen,Dev User,Shit Blake,Sam Lee\n" +
+			"2026-09-02,Shit Dinner,Dining out,60.00,EUR,40.00,-20.00,-10.00,-10.00\n"),
 		Mapping: []ColumnMapping{
 			{Column: "Alex Chen", PersonID: alexID},
 			{Column: "Dev User", PersonID: meID},
-			{Column: "Jordan Blake", CreatePlaceholderName: "Jordan Blake"},
+			{Column: "Shit Blake", CreatePlaceholderName: "Shit Blake"},
 			{Column: "Sam Lee", CreatePlaceholderName: "Sam Lee"},
 		},
 	})
