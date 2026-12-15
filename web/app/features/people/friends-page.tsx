@@ -1,7 +1,7 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
 import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
-import { outstandingBalances } from "@chipin/core/friend"
-import { UserPlus, UsersRound } from "lucide-react"
+import { friendSections, outstandingBalances } from "@chipin/core/friend"
+import { RefreshCw, UserPlus, UsersRound } from "lucide-react"
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { BalanceLabel } from "~/components/balance-label"
@@ -24,9 +24,9 @@ export function FriendsPage() {
   )
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const balances = successData(balancesQuery.data?.data)?.friends ?? []
-  const balancesByPerson = new Map(
-    balances.map((line) => [line.person.id, line])
-  )
+  const sections = friendSections(friends, balances)
+  const loading = friendsQuery.isPending || balancesQuery.isPending
+  const loadError = friendsQuery.error ?? balancesQuery.error
 
   return (
     <div className="py-5 lg:py-8">
@@ -40,7 +40,7 @@ export function FriendsPage() {
         </Button>
       </header>
 
-      {friendsQuery.isPending ? (
+      {loading ? (
         <div className="mt-6 space-y-3">
           {[0, 1, 2].map((row) => (
             <div className="flex items-center gap-3" key={row}>
@@ -52,6 +52,26 @@ export function FriendsPage() {
               <Skeleton className="h-4 w-20" />
             </div>
           ))}
+        </div>
+      ) : loadError ? (
+        <div className="mt-6">
+          <EmptyState
+            action={
+              <Button
+                onClick={() => {
+                  void friendsQuery.refetch()
+                  void balancesQuery.refetch()
+                }}
+                variant="outline"
+              >
+                <RefreshCw />
+                Try again
+              </Button>
+            }
+            description="We could not load your friends. Check the connection and try again."
+            icon={UsersRound}
+            title="Friends did not load"
+          />
         </div>
       ) : friends.length === 0 ? (
         <div className="mt-6">
@@ -68,53 +88,61 @@ export function FriendsPage() {
           />
         </div>
       ) : (
-        <ul className="mt-6 border-border border-t">
-          {friends.map((friend) => {
-            const line = balancesByPerson.get(friend.id)
-            const active = outstandingBalances(line?.balances)
+        <div className="mt-6 space-y-6">
+          {sections.map((group) => (
+            <section key={group.title}>
+              <h2 className="mb-2 font-medium text-muted-foreground text-sm">
+                {group.title}
+              </h2>
+              <ul className="border-border border-t">
+                {group.rows.map(({ balanceLine: line, friend }) => {
+                  const active = outstandingBalances(line?.balances)
 
-            return (
-              <li className="border-border/70 border-b" key={friend.id}>
-                <Link
-                  className="flex items-center gap-3 py-3 transition-colors hover:bg-muted/40"
-                  to={`/app/friends/${friend.id}`}
-                >
-                  <PersonAvatar
-                    id={friend.id}
-                    isPlaceholder={friend.is_placeholder}
-                    name={friend.name}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-sm">
-                      {friend.name}
-                    </span>
-                    <span className="block truncate text-muted-foreground text-xs">
-                      {friend.email ?? "Not signed up yet"}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                    {active.length === 0 ? (
-                      <span className="text-muted-foreground text-sm">
-                        settled up
-                      </span>
-                    ) : (
-                      active.map((balance) => (
-                        <BalanceLabel
-                          amountMinor={balance.amount_minor}
-                          currency={balance.currency}
-                          key={balance.currency}
+                  return (
+                    <li className="border-border/70 border-b" key={friend.id}>
+                      <Link
+                        className="flex items-center gap-3 py-3 transition-colors hover:bg-muted/40"
+                        to={`/app/friends/${friend.id}`}
+                      >
+                        <PersonAvatar
+                          id={friend.id}
+                          isPlaceholder={friend.is_placeholder}
+                          name={friend.name}
                         />
-                      ))
-                    )}
-                    <ApproxAmount
-                      converted={toConvertedAmount(line?.converted)}
-                    />
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium text-sm">
+                            {friend.name}
+                          </span>
+                          <span className="block truncate text-muted-foreground text-xs">
+                            {friend.email ?? "Not signed up yet"}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+                          {active.length === 0 ? (
+                            <span className="text-muted-foreground text-sm">
+                              Settled up
+                            </span>
+                          ) : (
+                            active.map((balance) => (
+                              <BalanceLabel
+                                amountMinor={balance.amount_minor}
+                                currency={balance.currency}
+                                key={balance.currency}
+                              />
+                            ))
+                          )}
+                          <ApproxAmount
+                            converted={toConvertedAmount(line?.converted)}
+                          />
+                        </span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
 
       <AddFriendDialog

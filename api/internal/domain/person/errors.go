@@ -7,6 +7,7 @@ var (
 	ErrInvalidEmail      = errors.New("invalid email")
 	ErrCannotFriendSelf  = errors.New("cannot add yourself as a friend")
 	ErrCannotRemindSelf  = errors.New("cannot remind yourself")
+	ErrNoDebtToRemind    = errors.New("this person does not owe you")
 	ErrPlaceholderOnly   = errors.New("only placeholders can be edited")
 	ErrEmailInUse        = errors.New("email is already used by another person")
 	ErrFriendNotFound    = errors.New("friendship not found")

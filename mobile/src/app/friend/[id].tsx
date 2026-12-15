@@ -2,6 +2,8 @@ import { toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceClaims,
   friendBalanceLines,
+  friendRemindLabel,
+  friendRemindLabelParts,
   friendShortName,
 } from "@chipin/core/friend"
 import { listState } from "@chipin/core/list-state"
@@ -54,6 +56,7 @@ export default function FriendScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const stacked = useStackedRows()
+  const { colors } = useTheme()
   const params = useLocalSearchParams<{ id: string }>()
   const personId = typeof params.id === "string" ? params.id : ""
 
@@ -170,6 +173,10 @@ export default function FriendScreen() {
   const claims = friendBalanceClaims(body?.balances)
   const lines = body ? friendBalanceLines(body) : []
   const firstName = person ? friendShortName(person) : ""
+  const remindParts =
+    person && canRemind(person)
+      ? friendRemindLabelParts(firstName, body?.balances)
+      : []
   const settled = claims.length === 0
 
   return (
@@ -302,6 +309,50 @@ export default function FriendScreen() {
               })
             }
           />
+          {remindParts.length > 0 ? (
+            <Pressable
+              accessibilityLabel={
+                friendRemindLabel(firstName, body?.balances) ?? undefined
+              }
+              accessibilityRole="button"
+              accessibilityState={{ disabled: remindMutation.isPending }}
+              disabled={remindMutation.isPending}
+              onPress={() => void remind()}
+              style={({ pressed }) => ({
+                alignItems: "center",
+                flexDirection: "row",
+                gap: 8,
+                minHeight: 44,
+                opacity: pressed || remindMutation.isPending ? 0.6 : 1,
+                paddingHorizontal: 4,
+              })}
+            >
+              <Ionicons
+                color={colors.accent}
+                name="notifications-outline"
+                size={20}
+              />
+              <AppText style={{ flex: 1 }} tone="accent" variant="body">
+                {remindMutation.isPending
+                  ? "Sending\u2026"
+                  : remindParts.map((part, index) =>
+                      part.kind === "text" ? (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                        <AppText key={index} tone="accent" variant="body">
+                          {part.text}
+                        </AppText>
+                      ) : (
+                        <Money
+                          // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                          key={index}
+                          amountMinor={part.amountMinor}
+                          currency={part.currency}
+                        />
+                      )
+                    )}
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -369,14 +420,6 @@ export default function FriendScreen() {
                     params: { personId: person.id },
                   })
                 }
-              />
-            ) : null}
-            {canRemind(person) ? (
-              <FriendSheetRow
-                disabled={remindMutation.isPending}
-                icon="notifications-outline"
-                label={remindMutation.isPending ? "Sending…" : "Remind"}
-                onPress={() => void remind()}
               />
             ) : null}
             {person.is_placeholder ? (
