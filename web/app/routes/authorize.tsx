@@ -30,6 +30,8 @@ const FAILED_LINK =
   "This sign-in link did not work. Start again from your agent."
 const MISSING_LINK =
   "This sign-in link is missing. Start again from your agent."
+const UNUSABLE_LINK =
+  "This sign-in link cannot be used. Start again from your agent."
 const UNKNOWN_CLIENT =
   "This agent is not registered on this ChipIn server. Start again from your agent."
 const INVALID_LINK =
@@ -70,7 +72,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const requestId = url.searchParams.get("request")
   if (!requestId) {
-    return data({ message: MISSING_LINK, state: "notice" as const })
+    const hasLinkParams = [...url.searchParams.keys()].length > 0
+    return data({
+      message: hasLinkParams ? UNUSABLE_LINK : MISSING_LINK,
+      state: "notice" as const,
+    })
   }
 
   const { headers, user } = await getOptionalUser(request)

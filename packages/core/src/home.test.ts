@@ -7,6 +7,7 @@ import type {
 } from "./generated/model"
 
 import {
+  HOME_SUMMARY_LABELS,
   type HomeBalances,
   homeConversionBreakdown,
   homeConversionLine,
@@ -15,6 +16,8 @@ import {
   homeFigures,
   homeNetGroups,
   homePeople,
+  homePersonApproxLine,
+  homePersonApproxParts,
   homePersonBalanceLine,
   homePersonBalanceParts,
   homePersonSourcesLine,
@@ -371,9 +374,7 @@ describe("homeConversionLine", () => {
     expect(homeConversionParts(figures)).toEqual([
       { amountMinor: 4821, currency: "EUR", direction: "owed" },
     ])
-    expect(homeConversionLine(figures)).toBe(
-      "Includes €48.21 converted at today's rate"
-    )
+    expect(homeConversionLine(figures)).toBe("Includes €48.21 converted")
   })
 
   it("joins several converted currencies with and", () => {
@@ -388,7 +389,7 @@ describe("homeConversionLine", () => {
     )
 
     expect(homeConversionLine(figures)).toBe(
-      "Includes €40.00 and £10.00 converted at today's rate"
+      "Includes €40.00 and £10.00 converted"
     )
   })
 
@@ -404,7 +405,7 @@ describe("homeConversionLine", () => {
       { amountMinor: 4000, currency: "EUR", direction: "owe" },
     ])
     expect(homeConversionLine(figures)).toBe(
-      "Includes €40.00 owed to you and €40.00 you owe converted at today's rate"
+      "Includes €40.00 owed to you and €40.00 you owe converted"
     )
   })
 
@@ -453,6 +454,15 @@ describe("homePersonBalance", () => {
   })
 })
 
+describe("HOME_SUMMARY_LABELS", () => {
+  it("uses the same sentence-case phrase as the balance sentence", () => {
+    expect(HOME_SUMMARY_LABELS).toEqual({
+      owe: "you owe",
+      owed: "you are owed",
+    })
+  })
+})
+
 describe("homeSummaryGroups and homeNetGroups", () => {
   it("groups amounts by direction so a direction is named once", () => {
     const figures = homeFigures(
@@ -490,6 +500,33 @@ describe("homeSummaryGroups and homeNetGroups", () => {
         amounts: [{ amountMinor: 900, currency: "CAD" }],
         direction: "owed",
       },
+    ])
+  })
+})
+
+describe("homePersonApprox", () => {
+  it("keeps the direction words on the approximate net", () => {
+    const alex = homePeople([
+      {
+        balances: [
+          { amount_minor: 20000, currency: "CAD" },
+          { amount_minor: -78031, currency: "USD" },
+        ],
+        converted: {
+          amount_minor: -46065,
+          currency: "USD",
+          rates_date: "2026-01-15",
+        },
+        person: person("f1", "Alex Chen"),
+      },
+    ]).active[0]
+    if (!alex) {
+      throw new Error("Alex row missing")
+    }
+    expect(homePersonApproxLine(alex)).toBe("≈ you owe $460.65")
+    expect(homePersonApproxParts(alex)).toEqual([
+      { kind: "text", text: "≈ you owe " },
+      { amountMinor: 46065, currency: "USD", direction: "owe", kind: "money" },
     ])
   })
 })

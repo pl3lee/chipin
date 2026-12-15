@@ -1,3 +1,4 @@
+import { usePathname } from "expo-router"
 import type { ComponentRef, ReactNode, RefObject } from "react"
 import { useState } from "react"
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native"
@@ -11,6 +12,19 @@ import { useTheme } from "@/theme/use-theme"
 // Long-form screens keep a readable measure on tablets instead of stretching a
 // phone column across the whole display.
 export const CONTENT_MAX_WIDTH = 640
+
+export const TAB_BAR_HEIGHT = 49
+
+const TAB_ROUTES: ReadonlySet<string> = new Set([
+  "/",
+  "/activity",
+  "/friends",
+  "/groups",
+  "/settings",
+])
+
+export const isTabRoute = (pathname: string): boolean =>
+  TAB_ROUTES.has(pathname)
 
 export const contentColumn = {
   alignSelf: "center",
@@ -32,18 +46,23 @@ export function Screen({
   children,
   contentStyle,
   footer,
+  header,
   refresh,
   scrollRef,
 }: {
   children: ReactNode
   contentStyle?: StyleProp<ViewStyle>
   footer?: ReactNode
+  // Rendered above the scroll body, so a short form keeps its title and back
+  // action in view while the keyboard is up and the body scrolls to a field.
+  header?: ReactNode
   refresh?: PullToRefresh
   // A form can pass its own scroll handle to bring a focused field into view.
   scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>
 }) {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
+  const pathname = usePathname()
   const keyboardHeight = useKeyboardHeight()
   const [footerHeight, setFooterHeight] = useState(0)
 
@@ -52,18 +71,36 @@ export function Screen({
   }
 
   // The scroll needs the keyboard and footer heights as bottom padding so a
-  // focused field near the end can travel up above both of them.
+  // focused field near the end can travel up above both of them. Tab screens
+  // also clear the bar that floats over their last row.
   const bottomPadding =
-    40 + insets.bottom + keyboardHeight + (footer ? footerHeight : 0)
+    40 +
+    insets.bottom +
+    keyboardHeight +
+    (footer ? footerHeight : 0) +
+    (isTabRoute(pathname) ? TAB_BAR_HEIGHT : 0)
 
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      {/* Edge-to-edge Android paints the keyboard over the window, so the screen
-          pads by the height the keyboard reports instead of guessing a frame. */}
       <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
+        {header ? (
+          <View
+            style={[
+              contentColumn,
+              {
+                gap: 20,
+                paddingBottom: 20,
+                paddingHorizontal: 20,
+                paddingTop: 8,
+              },
+            ]}
+          >
+            {header}
+          </View>
+        ) : null}
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
           key={refresh?.scrollKey}

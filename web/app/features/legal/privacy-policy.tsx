@@ -11,28 +11,6 @@ export function PrivacyPolicy() {
         sees it, and how to get rid of it.
       </p>
 
-      <LegalSection title="Who we are">
-        <p>
-          ChipIn is an open-source app, published under the MIT license at{" "}
-          <a
-            className={legalLinkClassName}
-            href="https://github.com/pl3lee/chipin"
-          >
-            github.com/pl3lee/chipin
-          </a>
-          . This policy covers the service we run at getchipin.app. A
-          self-hosted ChipIn server is run by whoever owns it, keeps its own
-          records and answers to its own rules; this policy does not cover it.
-        </p>
-        <p>
-          Questions, requests and complaints go to{" "}
-          <a className={legalLinkClassName} href="mailto:support@getchipin.app">
-            support@getchipin.app
-          </a>
-          .
-        </p>
-      </LegalSection>
-
       <nav
         aria-label="On this page"
         className="rounded-[10px] border border-border bg-card px-4 py-3 text-sm"
@@ -58,6 +36,28 @@ export function PrivacyPolicy() {
           </li>
         </ul>
       </nav>
+
+      <LegalSection title="Who we are">
+        <p>
+          ChipIn is an open-source app, published under the MIT license at{" "}
+          <a
+            className={legalLinkClassName}
+            href="https://github.com/pl3lee/chipin"
+          >
+            github.com/pl3lee/chipin
+          </a>
+          . This policy covers the service we run at getchipin.app. A
+          self-hosted ChipIn server is run by whoever owns it, keeps its own
+          records and answers to its own rules; this policy does not cover it.
+        </p>
+        <p>
+          Questions, requests and complaints go to{" "}
+          <a className={legalLinkClassName} href="mailto:support@getchipin.app">
+            support@getchipin.app
+          </a>
+          .
+        </p>
+      </LegalSection>
 
       <LegalSection id="what-we-store" title="What we store">
         <p>

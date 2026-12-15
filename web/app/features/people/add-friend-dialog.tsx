@@ -212,7 +212,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
                 Cancel
               </Button>
               <Button disabled={createFriend.isPending} type="submit">
-                {createFriend.isPending ? "Adding..." : "Add friend"}
+                {createFriend.isPending ? "Adding..." : "Add a friend"}
               </Button>
             </DialogFooter>
           </form>

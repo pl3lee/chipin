@@ -71,6 +71,11 @@ export const BALANCE_SETTLED = "Settled"
 export const BALANCE_STATUS_YOU_ARE_OWED = "You are owed"
 export const BALANCE_STATUS_YOU_OWE = "You owe"
 export const BALANCE_STATUS_SETTLED_UP = "Settled up"
+export const BALANCE_SUMMARY_YOU_ARE_OWED = "you are owed"
+export const BALANCE_SUMMARY_YOU_OWE = "you owe"
+export const BALANCE_FRAGMENT_OWES_YOU = "owes you"
+export const BALANCE_FRAGMENT_YOU_OWE = "you owe"
+export const BALANCE_YOU_ARE_SETTLED_UP = "You are settled up"
 
 const claimAmountParts = (
   claims: readonly FriendBalanceClaim[]
@@ -107,8 +112,8 @@ export const friendBalanceSentenceParts = (
       {
         kind: "text",
         text: trimmed
-          ? `You're all settled up with ${trimmed}.`
-          : "You're all settled up.",
+          ? `You are all settled up with ${trimmed}.`
+          : "You are all settled up.",
       },
     ]
   }
@@ -120,14 +125,19 @@ export const friendBalanceSentenceParts = (
   if (owed.length > 0) {
     parts.push({
       kind: "text",
-      text: trimmed ? `${trimmed} owes you ` : "They owe you ",
+      text: trimmed
+        ? `${trimmed} ${BALANCE_FRAGMENT_OWES_YOU} `
+        : `They ${BALANCE_FRAGMENT_OWES_YOU} `,
     })
     parts.push(...claimAmountParts(owed))
   }
   if (owe.length > 0) {
     parts.push({
       kind: "text",
-      text: owed.length > 0 ? `, and you owe ${them} ` : `You owe ${them} `,
+      text:
+        owed.length > 0
+          ? `, and ${BALANCE_FRAGMENT_YOU_OWE} ${them} `
+          : `${BALANCE_STATUS_YOU_OWE} ${them} `,
     })
     parts.push(...claimAmountParts(owe))
   }
@@ -155,17 +165,19 @@ export const friendBalanceRowParts = (
 
   if (owed.length > 0) {
     const label =
-      style === "sentence" ? BALANCE_STATUS_YOU_ARE_OWED : "owes you"
+      style === "sentence"
+        ? BALANCE_STATUS_YOU_ARE_OWED
+        : BALANCE_FRAGMENT_OWES_YOU
     parts.push({ kind: "text", text: `${label} ` })
     parts.push(...claimAmountParts(owed))
   }
   if (owe.length > 0) {
     const label =
       owed.length > 0
-        ? "you owe"
+        ? BALANCE_FRAGMENT_YOU_OWE
         : style === "sentence"
           ? BALANCE_STATUS_YOU_OWE
-          : "you owe"
+          : BALANCE_FRAGMENT_YOU_OWE
     parts.push({
       kind: "text",
       text: owed.length > 0 ? `, and ${label} ` : `${label} `,
@@ -180,6 +192,39 @@ export const friendBalanceRow = (
   balances: readonly MoneyBody[] | null | undefined,
   style: "fragment" | "sentence" = "sentence"
 ): string => sentencePartsText(friendBalanceRowParts(balances, style))
+
+export const friendBalanceApproxParts = (
+  converted: ConvertedAmount | null | undefined,
+  style: "fragment" | "sentence" = "fragment"
+): BalanceSentencePart[] => {
+  if (!converted || converted.amountMinor === 0) {
+    return []
+  }
+  const owed = converted.amountMinor > 0
+  const direction = owed ? "owed" : "owe"
+  const label =
+    style === "sentence"
+      ? owed
+        ? BALANCE_STATUS_YOU_ARE_OWED
+        : BALANCE_STATUS_YOU_OWE
+      : owed
+        ? BALANCE_FRAGMENT_OWES_YOU
+        : BALANCE_FRAGMENT_YOU_OWE
+  return [
+    { kind: "text", text: `≈ ${label} ` },
+    {
+      amountMinor: Math.abs(converted.amountMinor),
+      currency: converted.currency,
+      direction,
+      kind: "money",
+    },
+  ]
+}
+
+export const friendBalanceApproxSentence = (
+  converted: ConvertedAmount | null | undefined,
+  style: "fragment" | "sentence" = "fragment"
+): string => sentencePartsText(friendBalanceApproxParts(converted, style))
 
 export type FriendBalanceDirection = "owed" | "owe" | "settled"
 

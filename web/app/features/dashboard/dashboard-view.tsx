@@ -8,25 +8,20 @@ import {
   HOME_CONVERSION_PREFIX,
   HOME_CONVERSION_SEPARATOR,
   HOME_CONVERSION_SUFFIX,
-  HOME_SOURCES_SEPARATOR,
+  HOME_SUMMARY_LABELS,
   type HomeConversionPart,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
-  type HomeSummaryEntry,
   homeConversionLine,
   homeConversionPartSuffix,
   homeConversionParts,
   homeFigures,
   homePeople,
   homePersonBalanceParts,
-  homePersonSourcesLine,
-  homePersonSourcesMixed,
   homeStanding,
   homeSummary,
   homeSummaryGroups,
-  SOURCE_DIRECTION_OWE,
-  SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
 import { personAccessibleName } from "@chipin/core/person"
 import { Info, Plus, UsersRound, X } from "lucide-react"
@@ -58,11 +53,6 @@ import type { ShellData } from "~/features/shell/shell-data"
 import { useGetV1Balances } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 import { pluralize } from "~/lib/plural"
-
-const summaryLabels: Record<HomeSummaryEntry["direction"], string> = {
-  owe: "you owe",
-  owed: "you're owed",
-}
 
 function ConversionPartRow({
   part,
@@ -168,7 +158,7 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
                 key={group.direction}
               >
                 <span className="text-muted-foreground">
-                  {group.direction === "owe" ? "You owe" : "You're owed"}
+                  {group.direction === "owe" ? "You owe" : "You are owed"}
                 </span>
                 <span>
                   {group.amounts.map((amount, index) => (
@@ -230,7 +220,7 @@ function Headline({
   standing: HomeStanding
 }) {
   if (standing === "settled") {
-    return <>You&apos;re all settled up</>
+    return <>You are all settled up</>
   }
 
   if (standing === "even") {
@@ -242,7 +232,7 @@ function Headline({
   if (converted) {
     return (
       <>
-        Overall, {converted.netMinor > 0 ? "you're owed" : "you owe"}{" "}
+        Overall, {converted.netMinor > 0 ? "you are owed" : "you owe"}{" "}
         <Money
           amountMinor={Math.abs(converted.netMinor)}
           className="font-heading"
@@ -261,7 +251,7 @@ function Headline({
       {nets.map((row, index) => (
         <span key={row.currency}>
           {index > 0 ? " and " : ""}
-          {row.netMinor > 0 ? "you're owed" : "you owe"}{" "}
+          {row.netMinor > 0 ? "you are owed" : "you owe"}{" "}
           <Money
             amountMinor={Math.abs(row.netMinor)}
             className="font-heading"
@@ -283,7 +273,7 @@ function Summary({ figures }: { figures: HomeFigures }) {
   return (
     <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-sm">
       {entries.map((entry, index) => {
-        const label = summaryLabels[entry.direction]
+        const label = HOME_SUMMARY_LABELS[entry.direction]
 
         return (
           <span
@@ -313,7 +303,7 @@ function PersonRow({ entry }: { entry: HomePerson }) {
   const balanceParts = homePersonBalanceParts(entry)
 
   return (
-    <li className="group flex items-center gap-3 border-border/70 border-b py-3">
+    <li className="group flex flex-col gap-2 border-border/70 border-b py-3 sm:flex-row sm:items-center sm:gap-3">
       <Link
         className="flex min-w-0 flex-1 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         to={`/app/friends/${entry.person.id}`}
@@ -354,37 +344,21 @@ function PersonRow({ entry }: { entry: HomePerson }) {
               )
             )}
           </span>
-          <ApproxAmount className="mt-0.5 block" converted={entry.converted} />
-          {entry.sources.length > 0 ? (
-            <span className="mt-0.5 block text-muted-foreground text-xs">
-              <span className="sr-only">{homePersonSourcesLine(entry)}</span>
-              {entry.sources.map((source, index) => (
-                <span
-                  aria-hidden="true"
-                  key={`${source.groupId ?? "direct"}-${source.currency}`}
-                >
-                  {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
-                  {source.label}
-                  {homePersonSourcesMixed(entry)
-                    ? `, ${
-                        source.amountMinor > 0
-                          ? SOURCE_DIRECTION_OWED
-                          : SOURCE_DIRECTION_OWE
-                      } `
-                    : " "}
-                  <Money
-                    amountMinor={Math.abs(source.amountMinor)}
-                    currency={source.currency}
-                    tone={source.amountMinor > 0 ? "owed" : "owe"}
-                  />
-                </span>
-              ))}
-            </span>
-          ) : null}
+          <ApproxAmount
+            className="mt-0.5 block"
+            converted={entry.converted}
+            direction={
+              entry.converted && entry.converted.amountMinor !== 0
+                ? entry.converted.amountMinor > 0
+                  ? "owed"
+                  : "owe"
+                : null
+            }
+          />
         </span>
       </Link>
       <Button
-        className="shrink-0"
+        className="min-h-11 shrink-0 self-start sm:min-h-8 sm:self-center"
         onClick={() => open({ personId: entry.person.id })}
         size="sm"
         variant="outline"
@@ -397,7 +371,7 @@ function PersonRow({ entry }: { entry: HomePerson }) {
 
 function PeopleList({ people }: { people: HomePerson[] }) {
   return (
-    <ul className="mt-6 border-border border-t">
+    <ul className="mt-6 border-border border-t pr-16 lg:pr-0">
       {people.map((entry) => (
         <PersonRow entry={entry} key={entry.person.id} />
       ))}

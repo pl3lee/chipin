@@ -7,7 +7,6 @@ export type EditorFooterProps = {
   addPersonPending: boolean
   editing: boolean
   onSave: (mode: "close" | "another") => void
-  saveReady: boolean
   saving: boolean
 }
 
@@ -15,7 +14,6 @@ export function EditorFooter({
   addPersonPending,
   editing,
   onSave,
-  saveReady,
   saving,
 }: EditorFooterProps) {
   const waiting = saving || addPersonPending
@@ -39,7 +37,6 @@ export function EditorFooter({
         disabled={waiting}
         onClick={() => onSave("close")}
         type="button"
-        variant={saveReady ? "default" : "secondary"}
       >
         {saving ? <Loader2 className="animate-spin" /> : null}
         Save

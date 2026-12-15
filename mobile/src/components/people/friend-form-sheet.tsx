@@ -10,7 +10,7 @@ import {
 import type { Person } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
-import { View } from "react-native"
+import { Keyboard, View } from "react-native"
 import { Button } from "@/components/button"
 import { ConfirmSheet } from "@/components/confirm-sheet"
 import { ErrorNotice } from "@/components/error-notice"
@@ -47,6 +47,21 @@ export function FriendFormSheet({
   const openPersonId = useRef<string | undefined>(undefined)
 
   const editing = person !== undefined
+
+  const keyboardOpen = useRef(false)
+
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () => {
+      keyboardOpen.current = true
+    })
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      keyboardOpen.current = false
+    })
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [])
 
   useEffect(() => {
     const sessionStarted =
@@ -85,6 +100,14 @@ export function FriendFormSheet({
       return
     }
     finishClose()
+  }
+
+  const requestSheetClose = () => {
+    if (keyboardOpen.current) {
+      Keyboard.dismiss()
+      return
+    }
+    requestClose()
   }
 
   const submit = async () => {
@@ -141,7 +164,7 @@ export function FriendFormSheet({
   return (
     <>
       <Sheet
-        onClose={requestClose}
+        onClose={requestSheetClose}
         showClose={false}
         title={editing ? "Edit details" : "Add a friend"}
         visible={visible}

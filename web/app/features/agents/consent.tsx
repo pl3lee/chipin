@@ -43,8 +43,8 @@ export function ConsentCard({
   return (
     <Card>
       <CardHeader>
-        <h1 className="font-heading font-semibold text-2xl tracking-tight">
-          Connect {request.client.name}
+        <h1 className="text-balance font-heading font-semibold text-2xl tracking-tight">
+          {request.client.name} wants to use your ChipIn account
         </h1>
         <CardDescription>
           {host ? (
@@ -55,15 +55,15 @@ export function ConsentCard({
       </CardHeader>
       <CardContent className="space-y-5">
         <div>
-          <p className="font-medium text-sm">
-            wants to use your ChipIn account
-          </p>
           {access.length > 0 ? (
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground text-sm">
-              {access.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
+            <>
+              <p className="text-muted-foreground text-xs">It can then</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground text-sm">
+                {access.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </>
           ) : null}
         </div>
 

@@ -128,8 +128,8 @@ export function AgentsTab({ origin }: AgentsTabProps) {
             ))}
           </ToggleGroup>
 
-          <div className="overflow-hidden rounded-lg bg-muted/50">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-border border-b px-4 py-2">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 py-2">
               <p className="break-all font-mono text-muted-foreground text-xs">
                 {client.configPath}
               </p>
@@ -146,7 +146,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
                 Copy config
               </Button>
             </div>
-            <pre className="whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed">
+            <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
               <code>{snippet}</code>
             </pre>
           </div>
@@ -177,11 +177,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
           Approve a device
         </h2>
       </header>
-      <div className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted-foreground text-sm">
-          An agent on a device without a browser shows a code. Enter it here to
-          let it use your account.
-        </p>
+      <div className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center">
         <Link
           className={cn(
             buttonVariants({ variant: "outline" }),

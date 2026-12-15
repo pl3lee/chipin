@@ -358,7 +358,7 @@ describe("conversionRateLine", () => {
         { currency: "CAD", date: "2026-01-15", rate: "0.8" },
         "USD"
       )
-    ).toMatch(/^1 CAD = 0\.8 USD \u00b7 Jan 15/)
+    ).toMatch(/^1 CAD = 0\.8 USD \u00b7 January 15, 2026/)
     expect(conversionRateLine({ currency: "CAD", rate: "0.8" }, "USD")).toBe(
       "1 CAD = 0.8 USD"
     )

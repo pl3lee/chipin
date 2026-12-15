@@ -92,7 +92,16 @@ export default function ConnectScreen() {
 
   return (
     <Screen
-      contentStyle={{ paddingTop: 24 }}
+      header={
+        <View style={{ gap: 10 }}>
+          <AppText variant="display">Connect to your server</AppText>
+          <AppText tone="muted">
+            {showOfficial
+              ? "ChipIn runs on the official server. Continue, or connect to your own."
+              : "ChipIn runs on your own server. Enter its address."}
+          </AppText>
+        </View>
+      }
       footer={
         showOfficial ? (
           <FormFooter>
@@ -129,15 +138,6 @@ export default function ConnectScreen() {
       }
       scrollRef={scrollRef}
     >
-      <View style={{ gap: 10 }}>
-        <AppText variant="display">Connect to your server</AppText>
-        <AppText tone="muted">
-          {showOfficial
-            ? "ChipIn runs on the official server. Continue, or connect to your own."
-            : "ChipIn runs on your own server. Enter its address."}
-        </AppText>
-      </View>
-
       {showOfficial && officialOrigin !== null ? (
         <View style={{ gap: 4 }}>
           <AppText variant="heading">{serverHost(officialOrigin)}</AppText>
@@ -166,6 +166,10 @@ export default function ConnectScreen() {
               Traffic to this server is not encrypted.
             </AppText>
           ) : null}
+          <AppText tone="muted" variant="caption">
+            Your server address is saved on this device, and you can change it
+            later.
+          </AppText>
         </View>
       )}
 
@@ -177,10 +181,12 @@ export default function ConnectScreen() {
         />
       ) : null}
 
-      <AppText tone="muted" variant="caption">
-        Your server address is saved on this device, and you can change it
-        later.
-      </AppText>
+      {showOfficial ? (
+        <AppText tone="muted" variant="caption">
+          Your server address is saved on this device, and you can change it
+          later.
+        </AppText>
+      ) : null}
     </Screen>
   )
 }

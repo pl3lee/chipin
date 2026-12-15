@@ -151,7 +151,7 @@ export function GroupMembersCard({
             section="balances"
           />
         ) : null}
-        <ul className="divide-y divide-dashed divide-border">
+        <ul className="divide-y divide-border/70">
           {members.map((member) => {
             const isMe = member.id === meId
             const memberEntry = balancesData?.members?.find(
@@ -312,25 +312,28 @@ export function GroupMembersCard({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-border border-t border-dashed pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-border border-t pt-4">
           <div>
             <p className="font-medium text-sm">Leave this group</p>
             <p className="text-muted-foreground text-xs">
-              Your expenses stay with the group. Only possible when you are
-              settled up.
+              Your expenses stay with the group.{" "}
+              {canRemoveMember(myBalances)
+                ? "You can leave at any time."
+                : "Leave once your balance is settled."}
             </p>
           </div>
-          <Button
-            disabled={!canRemoveMember(myBalances)}
-            onClick={() => {
-              setLeaveError(null)
-              setLeavingOpen(true)
-            }}
-            variant="outline"
-          >
-            <LogOut />
-            Leave group
-          </Button>
+          {canRemoveMember(myBalances) ? (
+            <Button
+              onClick={() => {
+                setLeaveError(null)
+                setLeavingOpen(true)
+              }}
+              variant="outline"
+            >
+              <LogOut />
+              Leave group
+            </Button>
+          ) : null}
         </div>
       </CardContent>
 

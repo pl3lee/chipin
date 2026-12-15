@@ -55,9 +55,10 @@ export function ActivityRow({
     activity.read ? null : "Unread.",
     segments.map((segment) => segment.text).join(""),
     label
-      ? formatMoney(label.amountMinor, label.currency, {
+      ? (label.word ? `${label.word} ` : "") +
+        formatMoney(label.amountMinor, label.currency, {
           signDisplay: label.sign === null ? "never" : "always",
-        }) + (label.word ? ` ${label.word}` : "")
+        })
       : null,
     activity.group_name ? activity.group_name : null,
     formatTime(activity.created_at),
@@ -85,7 +86,14 @@ export function ActivityRow({
           }}
         />
       ) : null}
-      {activity.actor ? (
+      {activity.actor?.id === meId ? (
+        <View
+          style={{
+            height: ACTOR_SIZE,
+            width: ACTOR_SIZE,
+          }}
+        />
+      ) : activity.actor ? (
         <Avatar
           id={activity.actor.id}
           isPlaceholder={activity.actor.is_placeholder}
@@ -132,6 +140,11 @@ export function ActivityRow({
       </View>
       {label ? (
         <View style={{ alignItems: "flex-end", gap: TEXT_GAP }}>
+          {label.word ? (
+            <AppText tone={label.tone} variant="caption">
+              {label.word}
+            </AppText>
+          ) : null}
           <Money
             amountMinor={label.amountMinor}
             currency={label.currency}
@@ -139,11 +152,6 @@ export function ActivityRow({
             tone={label.tone}
             variant="small"
           />
-          {label.word ? (
-            <AppText tone={label.tone} variant="caption">
-              {label.word}
-            </AppText>
-          ) : null}
         </View>
       ) : null}
       {target ? (

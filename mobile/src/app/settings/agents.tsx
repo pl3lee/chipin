@@ -68,7 +68,7 @@ export default function AgentsScreen() {
       <SettingsGroup>
         <SettingsRow
           accessibilityHint="Opens the code field for an agent without a browser"
-          detail="Enter the code an agent without a browser shows"
+          detail="Scan a QR code or enter a device code"
           label="Approve a device"
           onPress={openApproval}
           right={

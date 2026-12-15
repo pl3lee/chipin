@@ -690,6 +690,23 @@ function SettleUpForm({
             >
               <ScreenHeader
                 onBack={attemptClose}
+                right={
+                  payment === null &&
+                  formVisible &&
+                  !identityBlocked &&
+                  (selected !== null ||
+                    (manual && visibleSuggestions.length > 0)) ? (
+                    <TextLink
+                      disabled={saving}
+                      onPress={changeSuggestion}
+                      tone="accent"
+                    >
+                      {selected !== null
+                        ? "Change suggestion"
+                        : "Choose a suggestion"}
+                    </TextLink>
+                  ) : undefined
+                }
                 subtitle={contextGroup?.name}
                 title={payment ? "Edit payment" : "Settle up"}
               />
@@ -875,22 +892,6 @@ function SettleUpForm({
                   </View>
                 ) : null}
 
-                {payment === null &&
-                formVisible &&
-                !identityBlocked &&
-                (selected !== null ||
-                  (manual && visibleSuggestions.length > 0)) ? (
-                  <TextLink
-                    disabled={saving}
-                    onPress={changeSuggestion}
-                    tone="accent"
-                  >
-                    {selected !== null
-                      ? "Change suggestion"
-                      : "Choose a suggestion"}
-                  </TextLink>
-                ) : null}
-
                 {formVisible && identityBlocked && !meQuery.error ? (
                   <SettleUpFormSkeleton />
                 ) : null}
@@ -1033,7 +1034,13 @@ function SettleUpForm({
                                 tone={balanceLine.iOwe ? "owe" : "owed"}
                               />
                             </AppText>
-                            {canUseBalance ? (
+                            {canUseBalance &&
+                            !(
+                              amountResult.ok &&
+                              amountResult.amountMinor ===
+                                balanceDebt.amount_minor &&
+                              currency === balanceDebt.currency
+                            ) ? (
                               <Pressable
                                 accessibilityRole="button"
                                 accessibilityState={{ disabled: saving }}
@@ -1099,7 +1106,7 @@ function SettleUpForm({
                       onLayout={remember("amount", "form")}
                       style={{
                         flexDirection: "row",
-                        alignItems: "flex-end",
+                        alignItems: "flex-start",
                         gap: 10,
                       }}
                     >

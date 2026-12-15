@@ -6,10 +6,23 @@ import { useState } from "react"
 import { Pressable, View } from "react-native"
 import { Chip } from "@/components/chip"
 import { AppText } from "@/components/text"
-import { formatDayLabel } from "@/lib/date"
+import { formatDayLabel, parseISODate } from "@/lib/date"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 import { CalendarSheet } from "./calendar-sheet"
+
+const absoluteDayLabel = (value: string): string => {
+  const parsed = parseISODate(value)
+  if (!parsed) {
+    return formatDayLabel(value)
+  }
+  const withYear = parsed.getFullYear() !== new Date().getFullYear()
+  return new Intl.DateTimeFormat("en-US", {
+    day: "numeric",
+    month: "short",
+    ...(withYear ? { year: "numeric" as const } : null),
+  }).format(parsed)
+}
 
 export function DateRow({
   date,
@@ -22,9 +35,17 @@ export function DateRow({
 }) {
   const { colors } = useTheme()
   const [open, setOpen] = useState(false)
+  const [picked, setPicked] = useState(false)
   const today = todayISO()
   const yesterday = offsetDateISO(-1)
   const custom = date !== today && date !== yesterday
+  const showPicked = picked && date !== ""
+  const chipSelected = custom || showPicked
+  const chipLabel = showPicked
+    ? absoluteDayLabel(date)
+    : custom
+      ? formatDayLabel(date)
+      : "Pick a date"
 
   return (
     <View style={{ gap: 8 }}>
@@ -38,23 +59,29 @@ export function DateRow({
       >
         <Chip
           label="Today"
-          onPress={() => onChange(today)}
-          selected={date === today}
+          onPress={() => {
+            setPicked(false)
+            onChange(today)
+          }}
+          selected={date === today && !showPicked}
         />
         <Chip
           label="Yesterday"
-          onPress={() => onChange(yesterday)}
-          selected={date === yesterday}
+          onPress={() => {
+            setPicked(false)
+            onChange(yesterday)
+          }}
+          selected={date === yesterday && !showPicked}
         />
         <Pressable
-          accessibilityLabel="Pick a date"
+          accessibilityLabel={chipLabel}
           accessibilityRole="button"
-          accessibilityState={{ selected: custom }}
+          accessibilityState={{ selected: chipSelected }}
           onPress={() => setOpen(true)}
           style={({ pressed }) => ({
             alignItems: "center",
-            backgroundColor: custom ? colors.accentSoft : colors.card,
-            borderColor: custom ? colors.accent : colors.border,
+            backgroundColor: chipSelected ? colors.accentSoft : colors.card,
+            borderColor: chipSelected ? colors.accent : colors.border,
             borderRadius: radii.pill,
             borderWidth: 1,
             flexDirection: "row",
@@ -65,18 +92,21 @@ export function DateRow({
           })}
         >
           <Ionicons
-            color={custom ? colors.accent : colors.muted}
+            color={chipSelected ? colors.accent : colors.muted}
             name="calendar-outline"
             size={15}
           />
-          <AppText tone={custom ? "accent" : "muted"} variant="small">
-            {custom ? formatDayLabel(date) : "Pick a date"}
+          <AppText tone={chipSelected ? "accent" : "muted"} variant="small">
+            {chipLabel}
           </AppText>
         </Pressable>
         {trailing}
       </View>
       <CalendarSheet
-        onChange={onChange}
+        onChange={(next) => {
+          setPicked(true)
+          onChange(next)
+        }}
         onClose={() => setOpen(false)}
         value={date}
         visible={open}

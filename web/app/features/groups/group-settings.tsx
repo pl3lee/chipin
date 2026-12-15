@@ -46,13 +46,7 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -88,12 +82,10 @@ export type GroupSettingsProps = {
 function SettingsCard({
   action,
   children,
-  description,
   title,
 }: {
   action?: ReactNode
   children: ReactNode
-  description?: string
   title: string
 }) {
   return (
@@ -103,7 +95,6 @@ function SettingsCard({
           <CardTitle>{title}</CardTitle>
           {action}
         </div>
-        {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -155,7 +146,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
   return (
     <SettingsCard title="Group details">
       <form
-        className="grid max-w-md gap-4"
+        className="grid w-full min-w-0 gap-4"
         onSubmit={(event) => {
           event.preventDefault()
           void save()
@@ -165,6 +156,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
           <FieldLabel htmlFor="group-name">Name</FieldLabel>
           <Input
             aria-invalid={Boolean(nameError)}
+            className="w-full min-w-0"
             id="group-name"
             maxLength={80}
             onChange={(event) => {
@@ -176,10 +168,10 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
           {nameError ? <FieldError>{nameError}</FieldError> : null}
         </Field>
 
-        <Field>
+        <Field className="min-w-0">
           <FieldLabel>Kind</FieldLabel>
           <ToggleGroup
-            className="flex w-full gap-1 overflow-x-auto sm:w-fit"
+            className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-fit"
             onValueChange={(value) => {
               const next = value[0]
               if (next && GROUP_KINDS.some((entry) => entry.id === next)) {
@@ -190,7 +182,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
           >
             {GROUP_KINDS.map((entry) => (
               <ToggleGroupItem
-                className="min-h-11 shrink-0 px-3 text-xs sm:min-h-8 sm:text-sm"
+                className="min-h-11 w-full min-w-0 justify-center px-2 text-xs sm:min-h-8 sm:w-auto sm:shrink-0 sm:px-3 sm:text-sm"
                 key={entry.id}
                 value={entry.id}
               >
@@ -201,7 +193,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
           </ToggleGroup>
         </Field>
 
-        <Field>
+        <Field className="min-w-0">
           <FieldLabel>Default currency</FieldLabel>
           <CurrencyCombobox
             disabled={update.isPending}
@@ -329,7 +321,10 @@ function SimplifyDebtsCard({
   return (
     <SettingsCard
       action={
-        <div className="flex min-h-11 items-center gap-2">
+        <label
+          className="flex min-h-11 cursor-pointer items-center gap-2"
+          htmlFor="simplify-debts"
+        >
           <span className="text-muted-foreground text-xs">
             {group.simplify_debts ? "On" : "Off"}
           </span>
@@ -339,14 +334,14 @@ function SimplifyDebtsCard({
               checked={group.simplify_debts}
               className="after:-inset-y-3"
               disabled={update.isPending}
+              id="simplify-debts"
               onCheckedChange={(checked) => {
                 void toggle(checked)
               }}
             />
           </span>
-        </div>
+        </label>
       }
-      description="Fewer transfers settle the whole group."
       title="Simplify debts"
     >
       {preview.state === "ready" ? (
@@ -472,16 +467,17 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
   const queryClient = useQueryClient()
   const update = usePatchV1GroupsByGroupId()
   const members = group.members ?? []
-  const [mode, setMode] = useState<"equal" | "weighted">("equal")
-  const [draft, setDraft] = useState<Record<string, string> | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
-
   const rows = defaultWeightRows(members)
   const savedWeights = rows.map((row) => ({
     personId: row.member.id,
     weight: row.weight,
   }))
   const savedEqual = isEqualSplit(savedWeights)
+  const [mode, setMode] = useState<"equal" | "weighted">(
+    savedEqual ? "equal" : "weighted"
+  )
+  const [draft, setDraft] = useState<Record<string, string> | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
   const weights = savedWeights.map((entry) => ({
     personId: entry.personId,
     weight: parseWeight(draft?.[entry.personId] ?? String(entry.weight)),
@@ -634,7 +630,6 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
           onClick={() => {
             void save()
           }}
-          size="sm"
           variant={isDirty ? "default" : "secondary"}
         >
           {update.isPending ? "Saving..." : "Save changes"}
@@ -644,6 +639,7 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
             className="text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
             onClick={() => {
               setDraft(null)
+              setMode(savedEqual ? "equal" : "weighted")
               setFormError(null)
             }}
             type="button"
@@ -770,10 +766,7 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   }
 
   return (
-    <Card className="gap-4 border-destructive/25 py-5">
-      <CardHeader>
-        <CardTitle className="text-destructive">Danger zone</CardTitle>
-      </CardHeader>
+    <Card className="gap-4 py-5">
       <CardContent className="divide-y divide-border/70">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
           <div>

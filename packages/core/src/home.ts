@@ -1,6 +1,10 @@
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
 import {
+  BALANCE_SUMMARY_YOU_ARE_OWED,
+  BALANCE_SUMMARY_YOU_OWE,
   type BalanceSentencePart,
+  friendBalanceApproxParts,
+  friendBalanceApproxSentence,
   friendBalanceRow,
   friendBalanceRowParts,
   outstandingBalances,
@@ -122,6 +126,12 @@ export type HomeAmountGroup = {
   direction: "owe" | "owed"
 }
 
+export const HOME_SUMMARY_LABELS: Record<HomeAmountGroup["direction"], string> =
+  {
+    owe: BALANCE_SUMMARY_YOU_OWE,
+    owed: BALANCE_SUMMARY_YOU_ARE_OWED,
+  }
+
 const groupAmounts = (
   entries: readonly HomeSummaryEntry[]
 ): HomeAmountGroup[] => {
@@ -169,6 +179,14 @@ export const homePersonBalanceParts = (
 
 export const homePersonBalanceLine = (entry: HomePerson): string =>
   friendBalanceRow(rowBalances(entry), "fragment")
+
+export const homePersonApproxParts = (
+  entry: HomePerson
+): BalanceSentencePart[] =>
+  friendBalanceApproxParts(entry.converted, "fragment")
+
+export const homePersonApproxLine = (entry: HomePerson): string =>
+  friendBalanceApproxSentence(entry.converted, "fragment")
 
 export type HomeConversionRateLookup = (
   sourceCurrency: string,
@@ -225,7 +243,7 @@ export const HOME_SOURCES_SEPARATOR = " · "
 
 export const HOME_CONVERSION_PREFIX = "Includes "
 export const HOME_CONVERSION_SEPARATOR = " and "
-export const HOME_CONVERSION_SUFFIX = " converted at today's rate"
+export const HOME_CONVERSION_SUFFIX = " converted"
 
 export const DIRECT_SOURCE_LABEL = "Direct"
 

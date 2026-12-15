@@ -87,7 +87,10 @@ const GroupRow = ({
           />
         ))
       )}
-      <ConvertedAmount converted={toConvertedAmount(converted)} />
+      <ConvertedAmount
+        converted={toConvertedAmount(converted)}
+        direction="sentence"
+      />
     </View>
   )
 

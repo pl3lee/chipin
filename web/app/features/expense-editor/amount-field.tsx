@@ -1,6 +1,6 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
-import { formatMoney } from "@chipin/core/money"
+import { currencySymbol, formatMoney } from "@chipin/core/money"
 import { rateHintSwitchLabel } from "@chipin/core/rate-hint"
 import { CircleAlert } from "lucide-react"
 import { Money } from "~/components/money"
@@ -44,12 +44,22 @@ export function AmountField({
     <div className="space-y-1.5" id="expense-amount">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
+          {itemized ? null : (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-muted-foreground text-sm"
+            >
+              {currencySymbol(currency)}
+            </span>
+          )}
           <Input
             aria-describedby={error ? "expense-amount-error" : undefined}
             aria-invalid={error ? true : undefined}
             aria-label={`Amount in ${currency}`}
             className={cn(
               "h-12 font-mono text-lg",
+              !itemized &&
+                (currencySymbol(currency).length > 2 ? "pl-12" : "pl-8"),
               evaluated && "pr-24",
               error && "border-destructive"
             )}

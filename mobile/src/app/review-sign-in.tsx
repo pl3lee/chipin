@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router"
-import { type ComponentRef, useRef, useState } from "react"
+import { type ComponentRef, useEffect, useRef, useState } from "react"
 import { type TextInput, View } from "react-native"
 
 import { Button } from "@/components/button"
@@ -24,8 +24,24 @@ export default function ReviewSignInScreen() {
   const [error, setError] = useState<string | null>(null)
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null)
   const keyboardHeight = useKeyboardHeight()
-  const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef, scrollToKey } =
     useScrollToFocused(keyboardHeight)
+
+  useEffect(() => {
+    const key =
+      emailError !== null
+        ? "email"
+        : passwordError !== null
+          ? "password"
+          : error !== null
+            ? "password"
+            : null
+    if (key === null) {
+      return undefined
+    }
+    const frame = requestAnimationFrame(() => scrollToKey(key))
+    return () => cancelAnimationFrame(frame)
+  }, [emailError, error, passwordError, scrollToKey])
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -60,7 +76,7 @@ export default function ReviewSignInScreen() {
 
   return (
     <Screen
-      contentStyle={{ paddingTop: 8 }}
+      header={<ScreenHeader onBack={goBack} title="App Review sign-in" />}
       footer={
         <FormFooter>
           <Button
@@ -72,14 +88,12 @@ export default function ReviewSignInScreen() {
       }
       scrollRef={scrollRef}
     >
-      <ScreenHeader onBack={goBack} title="App Review sign-in" />
-
       <AppText tone="muted" variant="small">
         Use the App Review email and password.
       </AppText>
 
-      <View style={{ gap: 14 }}>
-        <View onLayout={remember("email")}>
+      <View onLayout={remember("form")} style={{ gap: 14 }}>
+        <View onLayout={remember("email", "form")}>
           <TextField
             autoComplete="email"
             autoFocus
@@ -98,7 +112,7 @@ export default function ReviewSignInScreen() {
             value={email}
           />
         </View>
-        <View onLayout={remember("password")}>
+        <View onLayout={remember("password", "form")}>
           <TextField
             autoCapitalize="none"
             autoComplete="current-password"

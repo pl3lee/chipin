@@ -407,9 +407,8 @@ function ShellFrame({
   const location = useLocation()
   const hideFloatingAdd =
     /^\/app\/settings(?:\/|$)/.test(location.pathname) ||
-    /^\/app\/groups\/[^/]+\/(?:balances|settings)(?:\/|$)/.test(
-      location.pathname
-    )
+    /^\/app\/friends\/[^/]+(?:\/|$)/.test(location.pathname) ||
+    /^\/app\/groups\/[^/]+(?:\/|$)/.test(location.pathname)
   const pageContext = (() => {
     const group = /^\/app\/groups\/([^/]+)/.exec(location.pathname)
     if (group?.[1]) {

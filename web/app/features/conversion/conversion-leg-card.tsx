@@ -57,17 +57,22 @@ export function ConversionLegCard({
           <span className="block text-muted-foreground text-xs">
             {detail ? "Before" : "Now"}
           </span>
-          {text.now.map((part) => (
-            <span
-              className="block text-sm"
-              key={`${part.currency}-${part.direction}`}
-            >
-              <span className="text-muted-foreground">
-                {conversionDirectionLabels[part.direction]}{" "}
+          <span className="block text-sm">
+            {text.now.map((part, index) => (
+              <span
+                className="whitespace-nowrap"
+                key={`${part.currency}-${part.direction}`}
+              >
+                {index > 0 ? (
+                  <span className="text-muted-foreground"> + </span>
+                ) : null}
+                <span className="text-muted-foreground">
+                  {conversionDirectionLabels[part.direction]}{" "}
+                </span>
+                <LegAmount mine={mine} part={part} />
               </span>
-              <LegAmount mine={mine} part={part} />
-            </span>
-          ))}
+            ))}
+          </span>
         </div>
         <ArrowRight className="size-4 shrink-0 self-center text-muted-foreground" />
         <div className="min-w-0 flex-1 space-y-1">
@@ -79,9 +84,11 @@ export function ConversionLegCard({
           </span>
         </div>
       </div>
-      <p className="border-border border-t pt-3 text-muted-foreground text-xs">
-        {text.explanation}
-      </p>
+      {detail ? (
+        <p className="border-border border-t pt-3 text-muted-foreground text-xs">
+          {text.explanation}
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import {
   type ConversionLegScope,
+  conversionActivityLine,
   conversionHeading,
   conversionPreviewNote,
   conversionRateLine,
@@ -249,6 +250,11 @@ export function ConvertDialog({
         </div>
 
         <DialogFooter className="shrink-0 flex-col border-border border-t px-5 py-3 sm:flex-col">
+          {step === "preview" ? (
+            <p className="text-left text-muted-foreground text-sm">
+              {conversionActivityLine(legScope)}
+            </p>
+          ) : null}
           <div className="flex flex-row flex-wrap justify-end gap-2">
             {step === "currency" ? (
               <>

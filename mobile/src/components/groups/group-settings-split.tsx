@@ -39,6 +39,7 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
+import { useToast } from "@/components/toast"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import { describeError } from "@/lib/errors"
 import { radii } from "@/theme/tokens"
@@ -117,6 +118,7 @@ export function GroupSettingsSplit({
 }) {
   const { colors } = useTheme()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const simplifyUpdate = usePatchV1GroupsByGroupId()
   const weightsUpdate = usePatchV1GroupsByGroupId()
   const anySavePending = simplifyUpdate.isPending || weightsUpdate.isPending
@@ -178,6 +180,13 @@ export function GroupSettingsSplit({
         setSnapshot(null)
       }
       void queryClient.invalidateQueries()
+      if (
+        !fromPreview &&
+        previewState.state === "ready" &&
+        previewState.count === 0
+      ) {
+        toast.show({ message: simplifyChangeLine(previewState.count) })
+      }
       return true
     } catch (error) {
       if (fromPreview) {
@@ -399,10 +408,7 @@ export function GroupSettingsSplit({
         </SafeAreaView>
       </BottomSheetModal>
 
-      <SettingsSection
-        description="New expenses in this group start with these shares."
-        title="Default split"
-      >
+      <SettingsSection title="Default split">
         <Segmented
           equal
           onChange={chooseMode}

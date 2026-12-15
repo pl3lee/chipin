@@ -10,8 +10,7 @@ export const FINISH_SETUP_BUTTON = "Finish setting up"
 export const FINISH_SETUP_DISMISS_LABEL = "Dismiss finish setting up"
 
 export const START_WITH_SOMETHING_TITLE = "Start with something"
-export const START_WITH_SOMETHING_BODY =
-  "Each takes about a minute. You can do the others from the app any time."
+export const START_WITH_SOMETHING_BODY = "Each takes about a minute."
 export const START_CREATE_GROUP_LABEL = "Create a group"
 export const START_CREATE_GROUP_BODY = "A household, a trip, or a couple."
 export const START_ADD_FRIEND_LABEL = "Add a friend"

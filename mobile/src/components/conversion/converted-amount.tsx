@@ -1,8 +1,12 @@
 import type { ConvertedAmount as ConvertedAmountValue } from "@chipin/core/conversion"
+import {
+  friendBalanceApproxParts,
+  friendBalanceApproxSentence,
+} from "@chipin/core/friend"
 import type { StyleProp, TextStyle } from "react-native"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
-import { approximateMoneyLabel } from "@/lib/conversion"
+import { approximateMoneyLabel, ratesSentence } from "@/lib/conversion"
 
 /** "≈ $25.00": the mark and the amount, the amount on the mono face. */
 export function ApproximateMoney({
@@ -38,15 +42,51 @@ export function ApproximateMoney({
 
 export function ConvertedAmount({
   converted,
+  direction,
   style,
   variant = "caption",
 }: {
   converted: ConvertedAmountValue | null | undefined
+  direction?: "fragment" | "sentence"
   style?: StyleProp<TextStyle>
   variant?: "caption" | "small"
 }) {
   if (!converted) {
     return null
+  }
+
+  if (direction && converted.amountMinor !== 0) {
+    const parts = friendBalanceApproxParts(converted, direction)
+    return (
+      <AppText
+        accessibilityLabel={
+          friendBalanceApproxSentence(converted, direction) +
+          ". " +
+          ratesSentence(converted.ratesDate)
+        }
+        style={style}
+        tone="muted"
+        variant={variant}
+      >
+        {parts.map((part, index) =>
+          part.kind === "text" ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+            <AppText key={index} tone="muted" variant={variant}>
+              {part.text}
+            </AppText>
+          ) : (
+            <Money
+              // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+              key={index}
+              amountMinor={part.amountMinor}
+              currency={part.currency}
+              tone={part.direction}
+              variant={variant}
+            />
+          )
+        )}
+      </AppText>
+    )
   }
 
   const magnitude = Math.abs(converted.amountMinor)

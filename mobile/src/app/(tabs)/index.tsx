@@ -9,6 +9,7 @@ import {
   HOME_CONVERSION_SEPARATOR,
   HOME_CONVERSION_SUFFIX,
   HOME_SOURCES_SEPARATOR,
+  HOME_SUMMARY_LABELS,
   type HomeAmountGroup,
   type HomeFigures,
   type HomePerson,
@@ -96,11 +97,6 @@ const settleFrame = (colors: ThemeColors): ViewStyle => ({
 
 const settleIndent: ViewStyle = { paddingLeft: AVATAR_SIZE + AVATAR_GAP }
 
-const summaryLabels: Record<HomeAmountGroup["direction"], string> = {
-  owe: "you owe",
-  owed: "you're owed",
-}
-
 const capitalise = (value: string) =>
   `${value.charAt(0).toUpperCase()}${value.slice(1)}`
 
@@ -170,8 +166,8 @@ function Summary({ groups }: { groups: HomeAmountGroup[] }) {
         <AppText key={group.direction} tone="muted" variant="small">
           {groupIndex > 0 ? HOME_SOURCES_SEPARATOR : ""}
           {groupIndex === 0
-            ? capitalise(summaryLabels[group.direction])
-            : summaryLabels[group.direction]}{" "}
+            ? capitalise(HOME_SUMMARY_LABELS[group.direction])
+            : HOME_SUMMARY_LABELS[group.direction]}{" "}
           {group.amounts.map((amount, index) => (
             <AppText key={amount.currency} tone="muted" variant="small">
               {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
@@ -227,7 +223,11 @@ function ConversionLine({
           name="information-circle-outline"
           size={18}
         />
-        <AppText tone="muted" variant="small">
+        <AppText
+          style={{ flex: 1, flexShrink: 1 }}
+          tone="muted"
+          variant="small"
+        >
           {HOME_CONVERSION_PREFIX}
           {parts.map((part, index) => (
             <AppText
@@ -376,7 +376,7 @@ function PersonRow({
                 )
               )}
             </AppText>
-            <ConvertedAmount converted={entry.converted} />
+            <ConvertedAmount converted={entry.converted} direction="fragment" />
             {entry.sources.length > 0 ? (
               <AppText
                 accessibilityLabel={homePersonSourcesLine(entry)}
@@ -508,18 +508,8 @@ export default function HomeScreen() {
   return (
     <Screen
       footer={
-        <View
-          pointerEvents="box-none"
-          style={{
-            alignItems: "center",
-            bottom: 16,
-            left: 0,
-            position: "absolute",
-            right: 0,
-          }}
-        >
+        <View style={{ alignItems: "center", paddingVertical: 8 }}>
           <View
-            pointerEvents="box-none"
             style={[
               contentColumn,
               { alignItems: "flex-end", paddingHorizontal: 20 },
@@ -678,7 +668,6 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      <View style={{ height: 96 }} />
       {figures.converted ? (
         <FxBreakdownSheet
           figures={figures}

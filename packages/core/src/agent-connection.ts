@@ -2,6 +2,9 @@ import type { OAuthClientBody } from "./generated/model"
 
 export const UNVERIFIED_CLIENT = "Not verified by ChipIn"
 
+export const AGENT_SIGN_IN_INVALID_LINK =
+  "This sign-in link cannot be used. Start again from your agent."
+
 export const READ_ACCESS_LINE =
   "See your groups, friends, expenses and balances"
 export const WRITE_ACCESS_LINE = "Add and change expenses, payments and groups"

@@ -149,7 +149,7 @@ export function ExpenseRow({
           <span className="block truncate font-medium text-sm">
             {expense.description}
           </span>
-          <span className="block truncate text-muted-foreground text-xs">
+          <span className="block text-muted-foreground text-xs sm:truncate">
             {context}
           </span>
         </span>
@@ -171,8 +171,10 @@ export function ExpenseRow({
           <Restore target={{ expenseId: expense.id, kind: "expense" }} />
         }
       >
-        <HandCoins className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-sm">
+        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-muted text-muted-foreground">
+          <HandCoins className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1 text-sm sm:truncate">
           <span className="font-medium">{displayName(from?.person, meId)}</span>{" "}
           paid{" "}
           <span className="font-medium">
@@ -222,7 +224,7 @@ export function ExpenseRow({
             <Badge className="text-[10px]">Confirm items</Badge>
           ) : null}
         </span>
-        <span className="block min-w-0 truncate text-muted-foreground text-xs">
+        <span className="block min-w-0 text-muted-foreground text-xs sm:truncate">
           {payerNames(expense, meId)} paid{" "}
           <Money
             amountMinor={expense.total_minor}

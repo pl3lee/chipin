@@ -1,4 +1,9 @@
-import { useLocalSearchParams, useRouter } from "expo-router"
+import * as Linking from "expo-linking"
+import {
+  useLocalSearchParams,
+  useRootNavigationState,
+  useRouter,
+} from "expo-router"
 import { useEffect, useRef, useState } from "react"
 import { View } from "react-native"
 
@@ -10,6 +15,7 @@ import { describeConnectFailure } from "@/lib/connect-form"
 import {
   accessibleHome,
   decideInviteLink,
+  inviteServerTargetFromUrl,
   parseInviteServerParams,
 } from "@/lib/invite-server"
 import { serverHost } from "@/lib/server-url"
@@ -31,10 +37,15 @@ export default function InviteServerScreen() {
     ? params.pasted[0]
     : params.pasted
   const originParam = params.origin ?? params.server
-  const target = parseInviteServerParams({
-    origin: originParam,
-    token: params.token,
-  })
+  const returnedUrl = Linking.useURL()
+  const navigationState = useRootNavigationState()
+  const target =
+    parseInviteServerParams({
+      origin: originParam,
+      token: params.token,
+    }) ?? inviteServerTargetFromUrl(returnedUrl)
+  const sessionReady = session.phase !== "loading"
+  const navigationReady = navigationState?.key != null
   const decision =
     target === null
       ? null
@@ -53,7 +64,13 @@ export default function InviteServerScreen() {
   }, [])
 
   useEffect(() => {
-    if (confirmed.current || redirected.current || !paramsReady) {
+    if (
+      confirmed.current ||
+      redirected.current ||
+      !paramsReady ||
+      !sessionReady ||
+      !navigationReady
+    ) {
       return
     }
     if (decision === null) {
@@ -78,9 +95,21 @@ export default function InviteServerScreen() {
       keepPendingInvite({ pasted: pastedParam ?? null, token: decision.token })
       router.replace(accessibleHome(getSession()))
     }
-  }, [decision, paramsReady, pastedParam, router])
+  }, [
+    decision,
+    navigationReady,
+    paramsReady,
+    pastedParam,
+    router,
+    sessionReady,
+  ])
 
-  if (decision === null || decision.kind !== "confirm") {
+  if (
+    !sessionReady ||
+    !navigationReady ||
+    decision === null ||
+    decision.kind !== "confirm"
+  ) {
     return <Screen>{null}</Screen>
   }
 

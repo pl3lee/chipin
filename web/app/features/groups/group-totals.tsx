@@ -230,13 +230,13 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
   const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
 
   return (
-    <section>
+    <section className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-heading font-semibold text-lg tracking-tight">
           Totals
         </h2>
         <ToggleGroup
-          className="flex w-full gap-1 overflow-x-auto sm:w-fit"
+          className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-fit"
           onValueChange={(value) => {
             const next = value[0]
             if (next) {
@@ -247,7 +247,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
         >
           {TOTALS_PRESETS.map((entry) => (
             <ToggleGroupItem
-              className="min-h-11 shrink-0 px-3 text-sm sm:min-h-8"
+              className="min-h-11 w-full min-w-0 justify-center px-3 text-sm sm:min-h-8 sm:w-auto sm:shrink-0"
               key={entry.id}
               value={entry.id}
             >
@@ -322,8 +322,8 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
             <p className="mt-1 text-muted-foreground text-xs">{leftOutNote}</p>
           ) : null}
 
-          <div className="mt-5 grid gap-8 lg:grid-cols-2">
-            <section>
+          <div className="mt-5 grid min-w-0 gap-8 md:grid-cols-2">
+            <section className="min-w-0">
               <h3 className="font-medium text-sm">Your share by category</h3>
               {categoryData.length === 0 ? (
                 <p className="mt-2 text-muted-foreground text-sm">
@@ -386,7 +386,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
               )}
             </section>
 
-            <section>
+            <section className="min-w-0">
               <h3 className="font-medium text-sm">Your share by month</h3>
               {monthData.length === 0 ? (
                 <p className="mt-2 text-muted-foreground text-sm">

@@ -75,9 +75,9 @@ export function SplitPanel({
   return (
     <View style={{ gap: 12 }}>
       <Segmented
+        columns={3}
         onChange={(method) => dispatch({ type: "setSplitMethod", method })}
         options={methodOptions}
-        scrollable
         value={state.splitMethod}
       />
 
@@ -523,6 +523,7 @@ const remainingLabel = (state: ExpenseEditorState<EditorReceipt>) => {
             <Money
               amountMinor={remaining.remainingMinor}
               currency={state.currency}
+              tone="ink"
               variant="caption"
             />{" "}
             split equally, adjustments on top

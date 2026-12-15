@@ -70,30 +70,42 @@ export function ProfileForm({
 
   const footer = (
     <FormFooter>
-      {isDirty ? (
-        <Button
-          disabled={updateMe.isPending}
-          label={updateMe.isPending ? "Saving…" : "Save changes"}
-          onPress={() => void save()}
-        />
-      ) : (
-        <View
-          accessibilityState={{ disabled: true }}
-          style={{
-            alignItems: "center",
-            borderColor: colors.border,
-            borderRadius: radii.control,
-            borderWidth: 1,
-            justifyContent: "center",
-            minHeight: 48,
-            paddingHorizontal: 18,
-          }}
-        >
-          <AppText tone="muted" variant="heading">
-            Save changes
-          </AppText>
-        </View>
-      )}
+      <View style={{ gap: 8 }}>
+        {isDirty ? null : (
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
+            <Ionicons
+              color={colors.owed}
+              name="checkmark-circle-outline"
+              size={16}
+            />
+            <AppText variant="small">Everything is saved.</AppText>
+          </View>
+        )}
+        {isDirty ? (
+          <Button
+            disabled={updateMe.isPending}
+            label={updateMe.isPending ? "Saving…" : "Save changes"}
+            onPress={() => void save()}
+          />
+        ) : (
+          <View
+            accessibilityState={{ disabled: true }}
+            style={{
+              alignItems: "center",
+              borderColor: colors.border,
+              borderRadius: radii.control,
+              borderWidth: 1,
+              justifyContent: "center",
+              minHeight: 48,
+              paddingHorizontal: 18,
+            }}
+          >
+            <AppText tone="muted" variant="heading">
+              Save changes
+            </AppText>
+          </View>
+        )}
+      </View>
     </FormFooter>
   )
 
@@ -126,27 +138,37 @@ export function ProfileForm({
             value={currency}
           />
 
-          <TextField
-            editable={false}
-            label="Email"
-            onChangeText={() => undefined}
-            value={me.email ?? "No email on this account"}
-          />
+          <View style={{ gap: 6 }}>
+            <AppText tone="muted" variant="small">
+              Email
+            </AppText>
+            <View
+              accessibilityLabel={`Email ${me.email ?? "No email on this account"}`}
+              accessible
+              style={{
+                alignItems: "center",
+                backgroundColor: colors.cardAlt,
+                borderRadius: radii.control,
+                flexDirection: "row",
+                gap: 8,
+                minHeight: 50,
+                paddingHorizontal: 14,
+              }}
+            >
+              <Ionicons
+                color={colors.muted}
+                name="lock-closed-outline"
+                size={16}
+              />
+              <AppText tone="muted" variant="body">
+                {me.email ?? "No email on this account"}
+              </AppText>
+            </View>
+          </View>
         </SettingsBlock>
       </SettingsGroup>
 
       {message ? <Notice message={message} tone="error" /> : null}
-
-      {isDirty ? null : (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
-          <Ionicons
-            color={colors.owed}
-            name="checkmark-circle-outline"
-            size={16}
-          />
-          <AppText variant="small">Everything is saved.</AppText>
-        </View>
-      )}
     </Screen>
   )
 }

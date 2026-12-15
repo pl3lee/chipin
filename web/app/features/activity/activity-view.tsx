@@ -54,11 +54,7 @@ function ActorAvatar({
     )
   }
   if (activity.actor.id === meId) {
-    return (
-      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted font-medium text-[10px] text-muted-foreground">
-        You
-      </span>
-    )
+    return null
   }
 
   return (
@@ -84,8 +80,6 @@ function ActivityRow({
   const segments = describeActivity(activity, meId)
   const label = activityAmountLabel(activity, defaultCurrency)
   const target = activityTarget(activity, meId)
-  const isPayment =
-    activity.kind === "payment_recorded" || activity.kind === "payment_updated"
 
   const content = (
     <div className="flex items-start gap-3 py-3">
@@ -124,22 +118,17 @@ function ActivityRow({
       </div>
       {label && (
         <div className="flex shrink-0 flex-col items-end gap-0.5">
-          <Money
-            amountMinor={label.amountMinor}
-            currency={label.currency}
-            signDisplay={label.sign === null ? "never" : "always"}
-            tone={isPayment ? "muted" : label.tone}
-          />
           {label.word && (
-            <span
-              className={cn(
-                "text-[11px]",
-                isPayment ? "text-muted-foreground" : toneClassName[label.tone]
-              )}
-            >
+            <span className={cn("text-[11px]", toneClassName[label.tone])}>
               {label.word}
             </span>
           )}
+          <Money
+            amountMinor={label.amountMinor}
+            currency={label.currency}
+            signDisplay="never"
+            tone={label.tone}
+          />
         </div>
       )}
       {target && (
@@ -402,7 +391,7 @@ export function ActivityView() {
           </div>
         )
       ) : (
-        <div className="mt-6 space-y-6">
+        <div className="mt-6 space-y-6 pr-16 lg:pr-0">
           {fresh.length > 0 && (
             <section>
               <div className="flex items-center gap-3 pb-2">

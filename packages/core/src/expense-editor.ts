@@ -32,7 +32,8 @@ export const SPLIT_METHOD_SENTENCE: Record<SplitMethod, string> = {
   shares: "by shares",
 }
 
-export const RECURRING_EDITOR_TITLE = "Edit recurring expense"
+export const RECURRING_EDITOR_TITLE = "Edit recurring"
+export const SAVE_AND_ADD_LABEL = "Save & add another"
 
 export const REPEAT_OPTIONS = [
   "none",

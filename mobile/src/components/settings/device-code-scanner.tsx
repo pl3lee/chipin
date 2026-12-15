@@ -10,7 +10,7 @@ import { AppText } from "@/components/text"
 import { userCodeFromLink } from "@/lib/device-approval"
 import { useTheme } from "@/theme/use-theme"
 
-const SCAN_HINT = "Point the camera at the QR code your agent shows."
+const SCAN_HINT = "Hold the code inside the frame."
 const MISSED_HINT =
   "That is not a ChipIn sign-in code. Point the camera at the code your agent shows."
 
@@ -99,14 +99,14 @@ export function DeviceCodeScanner({
             hitSlop={8}
             onPress={onClose}
             style={({ pressed }) => ({
+              alignItems: "center",
+              height: 44,
               justifyContent: "center",
-              minHeight: 44,
               opacity: pressed ? 0.6 : 1,
+              width: 44,
             })}
           >
-            <AppText tone="accent" variant="heading">
-              Done
-            </AppText>
+            <Ionicons color={colors.muted} name="close" size={24} />
           </Pressable>
         </View>
 
@@ -124,6 +124,22 @@ export function DeviceCodeScanner({
                 barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
                 onBarcodeScanned={({ data }) => read(data)}
                 style={{ flex: 1 }}
+              />
+              <View
+                pointerEvents="none"
+                style={{
+                  alignSelf: "center",
+                  borderColor: colors.card,
+                  borderRadius: 12,
+                  borderWidth: 3,
+                  height: 240,
+                  left: "50%",
+                  marginLeft: -120,
+                  marginTop: -120,
+                  position: "absolute",
+                  top: "50%",
+                  width: 240,
+                }}
               />
             </View>
           ) : (

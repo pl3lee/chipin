@@ -62,8 +62,9 @@ export function RecurringTab() {
             ))}
           </div>
         ) : schedules.length === 0 ? (
-          <div className="p-4">
+          <div>
             <EmptyState
+              className="border-0 bg-transparent"
               action={
                 <Button onClick={() => openExpenseEditor()} type="button">
                   Add an expense

@@ -252,7 +252,7 @@ export function GroupSettingsMembers({
                   style={({ pressed }) => ({
                     ...MEMBER_ACTION,
                     borderColor: colors.border,
-                    opacity: pressed || pendingId === member.id ? 0.6 : 1,
+                    opacity: pressed ? 0.6 : canLeave ? 1 : 0.5,
                   })}
                 >
                   <AppText tone={canLeave ? "accent" : "muted"} variant="small">
@@ -269,7 +269,7 @@ export function GroupSettingsMembers({
                   style={({ pressed }) => ({
                     ...MEMBER_ACTION,
                     borderColor: colors.border,
-                    opacity: pressed || pendingId === member.id ? 0.6 : 1,
+                    opacity: pressed ? 0.6 : canRemove ? 1 : 0.5,
                   })}
                 >
                   <AppText tone={canRemove ? "owe" : "muted"} variant="small">

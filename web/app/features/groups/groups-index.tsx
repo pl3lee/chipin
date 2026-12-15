@@ -1,4 +1,8 @@
 import type { ConvertedAmount } from "@chipin/core/conversion"
+import {
+  BALANCE_STATUS_YOU_ARE_OWED,
+  BALANCE_STATUS_YOU_OWE,
+} from "@chipin/core/friend"
 import { RefreshCw, UsersRound } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
@@ -40,7 +44,9 @@ function GroupBalance({
       {totals.map((total) => (
         <span key={total.currency}>
           <span className="text-muted-foreground">
-            {total.amountMinor > 0 ? "You're owed " : "You owe "}
+            {total.amountMinor > 0
+              ? `${BALANCE_STATUS_YOU_ARE_OWED} `
+              : `${BALANCE_STATUS_YOU_OWE} `}
           </span>
           <Money
             amountMinor={Math.abs(total.amountMinor)}
@@ -50,7 +56,16 @@ function GroupBalance({
           />
         </span>
       ))}
-      <ApproxAmount converted={converted} />
+      <ApproxAmount
+        converted={converted}
+        direction={
+          converted && converted.amountMinor !== 0
+            ? converted.amountMinor > 0
+              ? "owed"
+              : "owe"
+            : null
+        }
+      />
     </span>
   )
 }
@@ -128,7 +143,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
   const convertedFor = (groupId: string) => myGroupConverted(balances, groupId)
 
   return (
-    <div className="max-w-2xl py-5 lg:py-8">
+    <div className="py-5 lg:py-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
           Groups
@@ -141,7 +156,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
         ) : null}
       </header>
 
-      <div className="mt-5">
+      <div className="mt-5 pr-16 lg:pr-0">
         {groupsQuery.isLoading ? (
           <GroupsSkeleton />
         ) : groupsQuery.isError ? (

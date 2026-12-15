@@ -218,7 +218,7 @@ export function CreateGroupDialog({
 
   return (
     <Dialog onOpenChange={handleOpenChange} open={open ?? false}>
-      <DialogContent className="max-w-xl max-sm:h-svh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0">
+      <DialogContent className="max-w-xl">
         <DialogHeader className="shrink-0 px-5 py-4 sm:px-6">
           <DialogTitle>New group</DialogTitle>
         </DialogHeader>
@@ -246,7 +246,7 @@ export function CreateGroupDialog({
             <Field>
               <FieldLabel>Kind</FieldLabel>
               <ToggleGroup
-                className="flex w-full gap-1 overflow-x-auto sm:w-fit"
+                className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-fit"
                 disabled={locked}
                 onValueChange={(value) => {
                   const next = value[0]
@@ -258,7 +258,7 @@ export function CreateGroupDialog({
               >
                 {GROUP_KINDS.map((entry) => (
                   <ToggleGroupItem
-                    className="min-h-11 flex-1 shrink-0 gap-1.5 px-3 text-xs sm:flex-none sm:text-sm"
+                    className="min-h-12 w-full min-w-0 justify-center gap-1.5 px-3 text-xs sm:min-h-11 sm:w-auto sm:flex-none sm:shrink-0 sm:text-sm"
                     key={entry.id}
                     value={entry.id}
                   >

@@ -10,11 +10,13 @@ export type SegmentedOption<T extends string> = {
 }
 
 export function Segmented<T extends string>({
+  columns,
   onChange,
   options,
   scrollable = false,
   value,
 }: {
+  columns?: number
   onChange: (value: T) => void
   options: readonly SegmentedOption<T>[]
   scrollable?: boolean
@@ -67,6 +69,58 @@ export function Segmented<T extends string>({
           )
         })}
       </ScrollView>
+    )
+  }
+
+  if (columns !== undefined) {
+    const rows: (typeof options)[number][][] = []
+    for (let index = 0; index < options.length; index += columns) {
+      rows.push(options.slice(index, index + columns))
+    }
+    return (
+      <View style={[control, { gap: 4, padding: 4 }]}>
+        {rows.map((row) => (
+          <View
+            key={row[0]?.value ?? "row"}
+            style={{ flexDirection: "row", gap: 4 }}
+          >
+            {row.map((option) => {
+              const selected = option.value === value
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  key={option.value}
+                  onPress={() => onChange(option.value)}
+                  style={({ pressed }) => ({
+                    alignItems: "center",
+                    backgroundColor: selected
+                      ? colors.accentSoft
+                      : "transparent",
+                    borderColor: selected ? colors.accent : "transparent",
+                    borderRadius: radii.control - 2,
+                    borderWidth: 1,
+                    flexBasis: 0,
+                    flexGrow: 1,
+                    justifyContent: "center",
+                    minHeight: 44,
+                    opacity: pressed ? 0.6 : 1,
+                    paddingHorizontal: 4,
+                  })}
+                >
+                  <AppText
+                    numberOfLines={1}
+                    tone={selected ? "accent" : "muted"}
+                    variant="small"
+                  >
+                    {option.label}
+                  </AppText>
+                </Pressable>
+              )
+            })}
+          </View>
+        ))}
+      </View>
     )
   }
 

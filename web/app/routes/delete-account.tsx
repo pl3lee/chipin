@@ -63,13 +63,12 @@ export default function DeleteAccountPage() {
                 Android and iOS
               </p>
               <p className="text-muted-foreground leading-relaxed">
-                Open Settings, tap{" "}
+                Open Settings, then Danger zone, then tap{" "}
                 <span className="font-medium text-foreground">
                   Delete account
-                </span>{" "}
-                at the bottom of the profile screen, type{" "}
-                <span className="font-mono text-foreground">DELETE</span> and
-                confirm.
+                </span>
+                , type <span className="font-mono text-foreground">DELETE</span>{" "}
+                and confirm.
               </p>
             </div>
             <div className="flex flex-col gap-1">

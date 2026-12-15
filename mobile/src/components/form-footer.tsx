@@ -3,7 +3,7 @@ import type { StyleProp, ViewStyle } from "react-native"
 import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { useKeyboardHeight } from "@/components/keyboard"
+import { useKeyboardVisible } from "@/components/keyboard"
 import { contentColumn } from "@/components/screen"
 import { useTheme } from "@/theme/use-theme"
 
@@ -22,7 +22,7 @@ export function FormFooter({
 }) {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
-  const keyboardHeight = useKeyboardHeight()
+  const keyboardVisible = useKeyboardVisible()
 
   return (
     <View
@@ -31,7 +31,7 @@ export function FormFooter({
           backgroundColor: colors.page,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom + 12,
+          paddingBottom: keyboardVisible ? 12 : insets.bottom + 12,
           paddingHorizontal: 20,
           paddingTop: 12,
         },

@@ -1,10 +1,16 @@
 import type { Telemetry } from "@chipin/core/telemetry"
-import { TriangleAlert } from "lucide-react"
+import { TriangleAlert, UserRound } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "~/components/ui/card"
 import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
@@ -71,8 +77,16 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Profile</CardTitle>
+      <CardHeader className="flex items-start gap-2.5">
+        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <UserRound className="size-4" />
+        </span>
+        <div>
+          <CardTitle>Profile</CardTitle>
+          <CardDescription>
+            Your name, default currency and email.
+          </CardDescription>
+        </div>
       </CardHeader>
       <CardContent>
         <form

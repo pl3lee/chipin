@@ -205,7 +205,7 @@ function SkipButton({
 }) {
   return (
     <Button
-      className="text-muted-foreground"
+      className="px-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
       name="intent"
       onClick={onClick}
       type="submit"
@@ -294,7 +294,8 @@ function AboutStep({
             {standalone ? (
               <Link
                 className={buttonVariants({
-                  className: "text-muted-foreground",
+                  className:
+                    "px-0 text-muted-foreground hover:bg-transparent hover:text-foreground",
                   variant: "ghost",
                 })}
                 to={returnTo}

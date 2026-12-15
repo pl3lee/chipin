@@ -13,6 +13,7 @@ import {
 } from "react"
 import { AccessibilityInfo, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { isTabRoute, TAB_BAR_HEIGHT } from "@/components/screen"
 import { palettes, radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -44,14 +45,6 @@ type VisibleToast = ToastOptions & { id: number }
 const ToastContext = createContext<ToastApi | null>(null)
 
 const AUTO_HIDE_MS = TOAST_MS
-const TAB_BAR_HEIGHT = 49
-const TAB_ROUTES: ReadonlySet<string> = new Set([
-  "/",
-  "/activity",
-  "/friends",
-  "/groups",
-  "/settings",
-])
 
 export function useToast(): ToastApi {
   const toast = useContext(ToastContext)
@@ -69,7 +62,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const { colors, scheme } = useTheme()
   const insets = useSafeAreaInsets()
   const pathname = usePathname()
-  const onTabs = TAB_ROUTES.has(pathname)
+  const onTabs = isTabRoute(pathname)
   const [visible, setVisible] = useState<VisibleToast | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const nextId = useRef(1)

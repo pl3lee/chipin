@@ -26,7 +26,7 @@ const ROW_FRAME: ViewStyle = {
 }
 const ICON_SIZE = 34
 const TEXT_GAP = 3
-const META_GAP = 6
+const META_GAP = 4
 const TRAILING_GAP = 2
 
 const amountIn = ({
@@ -258,7 +258,7 @@ export function ExpenseRow({
         </View>
         <View
           style={{
-            alignItems: "flex-end",
+            alignItems: "center",
             flexDirection: "row",
             gap: META_GAP,
           }}
@@ -281,14 +281,22 @@ export function ExpenseRow({
           <AppText style={{ flexShrink: 0 }} tone="muted" variant="caption">
             {formatShortDate(expense.date)}
           </AppText>
+          {group === "" ? null : (
+            <>
+              <AppText style={{ flexShrink: 0 }} tone="muted" variant="caption">
+                ·
+              </AppText>
+              <AppText
+                numberOfLines={1}
+                style={{ flexShrink: 1 }}
+                tone="muted"
+                variant="caption"
+              >
+                {group}
+              </AppText>
+            </>
+          )}
         </View>
-        {/* The group name gets its own line where the list is not already one
-            group, so a row never breaks at the "·" between them. */}
-        {group === "" ? null : (
-          <AppText numberOfLines={1} tone="muted" variant="caption">
-            {group}
-          </AppText>
-        )}
       </View>
       {effect === null && convertedAmount === null ? null : (
         <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
@@ -351,15 +359,15 @@ export function ExpenseRowSkeleton({
         <SkeletonText variant="heading" width="70%" />
         <View
           style={{
-            alignItems: "flex-end",
+            alignItems: "center",
             flexDirection: "row",
             gap: META_GAP,
           }}
         >
           <SkeletonText variant="caption" width="40%" />
           <SkeletonText variant="caption" width={44} />
+          {showGroup ? <SkeletonText variant="caption" width="30%" /> : null}
         </View>
-        {showGroup ? <SkeletonText variant="caption" width="45%" /> : null}
       </View>
       <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
         <SkeletonText variant="caption" width={40} />

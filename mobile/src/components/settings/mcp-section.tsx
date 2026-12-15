@@ -24,7 +24,7 @@ export function McpSection({ origin }: { origin: string }) {
   const client = mcpClient(clientId)
   const endpoint = mcpUrl(origin)
   const snippet = client.snippet(origin)
-  const wrappedSnippet = snippet.replace(/\/\//g, "//\u200b")
+  const wrappedSnippet = snippet.replace(/\//g, "/\u200b")
 
   const share = async () => {
     setMessage(null)
@@ -125,7 +125,11 @@ export function McpSection({ origin }: { origin: string }) {
               value={snippet}
             />
           </View>
-          <AppText selectable variant="mono">
+          <AppText
+            selectable
+            style={{ fontSize: 12, lineHeight: 17 }}
+            variant="mono"
+          >
             {wrappedSnippet}
           </AppText>
         </View>

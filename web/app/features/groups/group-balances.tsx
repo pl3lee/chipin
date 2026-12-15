@@ -50,7 +50,7 @@ function MemberBalances({
   }
 
   return (
-    <span className="flex flex-col items-end gap-0.5">
+    <span className="flex min-w-0 flex-col items-end gap-0.5 text-right">
       {totals.map((total) => {
         const positive = total.amountMinor > 0
         const words = isMe
@@ -73,7 +73,16 @@ function MemberBalances({
           </span>
         )
       })}
-      <ApproxAmount converted={converted} />
+      <ApproxAmount
+        converted={converted}
+        direction={
+          isMe && converted && converted.amountMinor !== 0
+            ? converted.amountMinor > 0
+              ? "owed"
+              : "owe"
+            : null
+        }
+      />
     </span>
   )
 }
@@ -95,43 +104,37 @@ function DebtRow({
   const owesMe = debt.to.id === meId
 
   return (
-    <li className="py-2.5">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="min-w-0 flex-1 truncate">
-          {iOwe ? (
-            <>
-              <span className="text-muted-foreground">You owe </span>
-              <span className="font-medium">{displayName(debt.to, meId)}</span>
-            </>
-          ) : owesMe ? (
-            <>
-              <span className="font-medium">
-                {displayName(debt.from, meId)}
-              </span>
-              <span className="text-muted-foreground"> owes you</span>
-            </>
-          ) : (
-            <>
-              <span className="font-medium">
-                {displayName(debt.from, meId)}
-              </span>
-              <span className="text-muted-foreground"> owes </span>
-              <span className="font-medium">{displayName(debt.to, meId)}</span>
-            </>
-          )}
-        </span>
-        <Money
-          amountMinor={debt.amountMinor}
-          className="shrink-0 font-medium text-sm"
-          currency={debt.currency}
-          tone={iOwe ? "owe" : owesMe ? "owed" : "muted"}
-        />
-      </div>
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-sm">
+      <span className="min-w-0 flex-1 truncate">
+        {iOwe ? (
+          <>
+            <span className="text-muted-foreground">You owe </span>
+            <span className="font-medium">{displayName(debt.to, meId)}</span>
+          </>
+        ) : owesMe ? (
+          <>
+            <span className="font-medium">{displayName(debt.from, meId)}</span>
+            <span className="text-muted-foreground"> owes you</span>
+          </>
+        ) : (
+          <>
+            <span className="font-medium">{displayName(debt.from, meId)}</span>
+            <span className="text-muted-foreground"> owes </span>
+            <span className="font-medium">{displayName(debt.to, meId)}</span>
+          </>
+        )}
+      </span>
+      <Money
+        amountMinor={debt.amountMinor}
+        className="shrink-0 font-medium text-sm"
+        currency={debt.currency}
+        tone={iOwe ? "owe" : owesMe ? "owed" : "muted"}
+      />
       {iOwe || owesMe ? (
-        <div className="mt-1.5 flex flex-wrap justify-end gap-2">
+        <div className="flex shrink-0 items-center gap-1">
           {owesMe && canRemind(debt.from) ? (
             <Button
-              className="min-h-11"
+              className="min-h-11 sm:min-h-8"
               disabled={reminding}
               onClick={() => onRemind(debt.from.id)}
               size="sm"
@@ -143,7 +146,7 @@ function DebtRow({
           ) : null}
           <Button
             aria-label={`Settle up with ${displayName(iOwe ? debt.to : debt.from, meId)}`}
-            className="min-h-11"
+            className="min-h-11 sm:min-h-8"
             onClick={() => onRecordPayment(iOwe ? debt.to.id : debt.from.id)}
             size="sm"
             variant="outline"
@@ -189,7 +192,7 @@ export function GroupBalances({
   }
 
   return (
-    <div className="grid gap-8">
+    <div className="grid min-w-0 gap-8">
       <section>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading font-semibold text-lg tracking-tight">
@@ -206,13 +209,16 @@ export function GroupBalances({
             </Button>
           ) : null}
         </div>
-        <ul className="mt-2 divide-y divide-dashed divide-border">
+        <ul className="mt-2 divide-y divide-border/70">
           {members.map((member) => {
             const isMe = member.person.id === meId
+            if (isMe && members.length === 2) {
+              return null
+            }
 
             return (
               <li
-                className="flex items-center gap-3 py-2.5"
+                className="flex flex-wrap items-center gap-3 py-2.5"
                 key={member.person.id}
               >
                 <PersonAvatar
@@ -224,11 +230,13 @@ export function GroupBalances({
                 <span className="min-w-0 flex-1 truncate text-sm">
                   {displayName(member.person, meId)}
                 </span>
-                <MemberBalances
-                  converted={toConvertedAmount(member.converted)}
-                  isMe={isMe}
-                  totals={memberNet(members, member.person.id)}
-                />
+                <div className="w-full min-w-0 pl-11 sm:ml-auto sm:w-auto sm:pl-0">
+                  <MemberBalances
+                    converted={toConvertedAmount(member.converted)}
+                    isMe={isMe}
+                    totals={memberNet(members, member.person.id)}
+                  />
+                </div>
               </li>
             )
           })}
@@ -249,7 +257,7 @@ export function GroupBalances({
             Nobody owes anybody.
           </p>
         ) : (
-          <ul className="mt-2 divide-y divide-dashed divide-border">
+          <ul className="mt-2 divide-y divide-border/70">
             {debts.map((debt) => (
               <DebtRow
                 debt={debt}

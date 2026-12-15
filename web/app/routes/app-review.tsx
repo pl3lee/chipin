@@ -1,4 +1,4 @@
-import { ArrowLeft, TriangleAlert } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
 import {
   data,
@@ -10,14 +10,8 @@ import {
 } from "react-router"
 
 import { BrandLogo } from "~/components/brand-mark"
-import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-  FieldSet,
-} from "~/components/ui/field"
+import { Field, FieldLabel, FieldSet } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { fetchApi } from "~/lib/api.server"
 import { reviewSignInFailure, reviewSignInMessage } from "~/lib/review-sign-in"
@@ -130,17 +124,12 @@ export default function AppReviewRoute() {
                 required
                 type="password"
               />
-              <FieldDescription>
-                The review account belongs to one person. Nobody else can sign
-                in with it.
-              </FieldDescription>
             </Field>
 
             {actionData?.error ? (
-              <Alert variant="destructive">
-                <TriangleAlert />
-                <AlertDescription>{actionData.error}</AlertDescription>
-              </Alert>
+              <p className="text-destructive text-sm" role="alert">
+                {actionData.error}
+              </p>
             ) : null}
 
             <Button className="w-full" disabled={busy} type="submit">

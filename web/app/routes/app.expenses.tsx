@@ -11,9 +11,7 @@ import {
   expenseSearchEmptyActions,
   expenseSearchHasFilters,
   expenseSearchIsFiltered,
-  expenseSearchPeopleFilterLabel,
-  expenseSearchPeopleHint,
-  expenseSearchPlaceholder,
+  expenseSearchShortPlaceholder,
   isExpenseKind,
 } from "@chipin/core/expense-search"
 import type {
@@ -29,14 +27,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
-import {
-  type RefObject,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react"
+import { useMemo, useState, useSyncExternalStore } from "react"
 import { useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
@@ -59,6 +50,7 @@ import {
   Sheet,
   SheetBody,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "~/components/ui/sheet"
@@ -115,8 +107,6 @@ function FilterFields({
   friends,
   groups,
   me,
-  onClear,
-  personSelectRef,
   stacked,
   update,
 }: {
@@ -126,8 +116,6 @@ function FilterFields({
   friends: readonly Person[]
   groups: readonly GroupBody[]
   me: MeResponseBody | null | undefined
-  onClear: () => void
-  personSelectRef: RefObject<HTMLSelectElement | null>
   stacked: boolean
   update: OnFilterChange
 }) {
@@ -154,7 +142,6 @@ function FilterFields({
         <select
           className={nativeControlClassName}
           onChange={(event) => update({ personId: event.target.value })}
-          ref={personSelectRef}
           value={filters.personId}
         >
           <option value="">Anyone</option>
@@ -243,15 +230,6 @@ function FilterFields({
         />
         Include deleted
       </span>
-      <Button
-        className="w-full sm:w-auto"
-        disabled={!expenseSearchHasFilters(filters)}
-        onClick={onClear}
-        type="button"
-        variant="ghost"
-      >
-        {expenseSearchClearFiltersLabel}
-      </Button>
     </div>
   )
 }
@@ -263,16 +241,7 @@ export default function AllExpensesRoute() {
     [searchParams]
   )
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [focusPersonFilter, setFocusPersonFilter] = useState(false)
-  const personSelectRef = useRef<HTMLSelectElement | null>(null)
   const isPhone = useIsPhone()
-
-  useEffect(() => {
-    if (filtersOpen && focusPersonFilter) {
-      personSelectRef.current?.focus()
-      setFocusPersonFilter(false)
-    }
-  }, [filtersOpen, focusPersonFilter])
 
   const groupsQuery = useGetV1Groups({ include_archived: false })
   const friendsQuery = useGetV1Friends()
@@ -327,7 +296,6 @@ export default function AllExpensesRoute() {
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            aria-describedby="expense-search-hint"
             aria-label="Search expenses"
             className="h-11 pl-9"
             data-search-input
@@ -337,7 +305,7 @@ export default function AllExpensesRoute() {
                 event.currentTarget.blur()
               }
             }}
-            placeholder={expenseSearchPlaceholder}
+            placeholder={expenseSearchShortPlaceholder}
             value={filters.q}
           />
         </div>
@@ -364,7 +332,7 @@ export default function AllExpensesRoute() {
                 <SheetHeader className="shrink-0">
                   <SheetTitle>Filters</SheetTitle>
                 </SheetHeader>
-                <SheetBody className="px-6 pb-6">
+                <SheetBody className="px-6">
                   <FilterFields
                     categories={categories}
                     dateError={dateError}
@@ -372,12 +340,28 @@ export default function AllExpensesRoute() {
                     friends={friends}
                     groups={groups}
                     me={me}
-                    onClear={clearFilters}
-                    personSelectRef={personSelectRef}
                     stacked
                     update={update}
                   />
                 </SheetBody>
+                <SheetFooter className="flex-row gap-2 border-border border-t px-6">
+                  <Button
+                    className="flex-1"
+                    disabled={!expenseSearchHasFilters(filters)}
+                    onClick={clearFilters}
+                    type="button"
+                    variant="ghost"
+                  >
+                    {expenseSearchClearFiltersLabel}
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    onClick={() => setFiltersOpen(false)}
+                    type="button"
+                  >
+                    Show results
+                  </Button>
+                </SheetFooter>
               </SheetContent>
             </Sheet>
           ) : (
@@ -408,11 +392,21 @@ export default function AllExpensesRoute() {
                   friends={friends}
                   groups={groups}
                   me={me}
-                  onClear={clearFilters}
-                  personSelectRef={personSelectRef}
                   stacked={false}
                   update={update}
                 />
+                <div className="mt-2 border-border border-t pt-2">
+                  <Button
+                    className="w-full"
+                    disabled={!expenseSearchHasFilters(filters)}
+                    onClick={clearFilters}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    {expenseSearchClearFiltersLabel}
+                  </Button>
+                </div>
               </PopoverContent>
             </Popover>
           )}
@@ -451,20 +445,6 @@ export default function AllExpensesRoute() {
           </DropdownMenu>
         </div>
       </div>
-      <p className="text-muted-foreground text-xs" id="expense-search-hint">
-        {expenseSearchPeopleHint}{" "}
-        <button
-          className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
-          onClick={() => {
-            setFocusPersonFilter(true)
-            setFiltersOpen(true)
-          }}
-          type="button"
-        >
-          {expenseSearchPeopleFilterLabel}
-        </button>
-      </p>
-
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (
@@ -502,28 +482,30 @@ export default function AllExpensesRoute() {
           </p>
         )
       ) : (
-        <ExpenseList
-          filtered={expenseSearchIsFiltered(filters)}
-          filteredEmptyAction={
-            <div className="flex flex-wrap justify-center gap-2">
-              {emptyActions.clearSearch ? (
-                <Button
-                  onClick={() => update(clearExpenseSearchText(filters))}
-                  variant="outline"
-                >
-                  {expenseSearchClearSearchLabel}
-                </Button>
-              ) : null}
-              {emptyActions.clearFilters ? (
-                <Button onClick={clearFilters} variant="outline">
-                  {expenseSearchClearFiltersLabel}
-                </Button>
-              ) : null}
-            </div>
-          }
-          filters={listFilters}
-          showGroup
-        />
+        <div className="pr-16 lg:pr-0">
+          <ExpenseList
+            filtered={expenseSearchIsFiltered(filters)}
+            filteredEmptyAction={
+              <div className="flex flex-wrap justify-center gap-2">
+                {emptyActions.clearSearch ? (
+                  <Button
+                    onClick={() => update(clearExpenseSearchText(filters))}
+                    variant="outline"
+                  >
+                    {expenseSearchClearSearchLabel}
+                  </Button>
+                ) : null}
+                {emptyActions.clearFilters ? (
+                  <Button onClick={clearFilters} variant="outline">
+                    {expenseSearchClearFiltersLabel}
+                  </Button>
+                ) : null}
+              </div>
+            }
+            filters={listFilters}
+            showGroup
+          />
+        </div>
       )}
     </div>
   )

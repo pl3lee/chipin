@@ -201,14 +201,35 @@ describe("describeActivity", () => {
   it("reads an undone and a restored conversion", () => {
     const payload = { currency: "CAD" }
     expect(sentence(activity("conversion_deleted", { ...trip, payload }))).toBe(
-      "Sam Rivera undid the conversion of Lisbon trip balances to CAD"
+      "Sam Rivera undid the Lisbon trip conversion to CAD"
     )
     expect(
       sentence(activity("conversion_restored", { ...trip, payload }))
-    ).toBe("Sam Rivera restored the conversion of Lisbon trip balances to CAD")
+    ).toBe("Sam Rivera restored the Lisbon trip conversion to CAD")
     expect(
       sentence(activity("conversion_deleted", { payload: { currency: "CAD" } }))
-    ).toBe("Sam Rivera undid the conversion of the direct balance to CAD")
+    ).toBe("Sam Rivera undid a CAD conversion")
+    expect(
+      sentence(
+        activity("conversion_restored", { payload: { currency: "CAD" } })
+      )
+    ).toBe("Sam Rivera restored a CAD conversion")
+    expect(
+      sentence(
+        activity("conversion_deleted", {
+          actor: me,
+          payload: { currency: "USD", subject_person: sam },
+        })
+      )
+    ).toBe("You undid the USD conversion with Sam Rivera")
+    expect(
+      sentence(
+        activity("conversion_restored", {
+          actor: me,
+          payload: { subject_person: sam },
+        })
+      )
+    ).toBe("You restored the conversion with Sam Rivera")
   })
 
   it("leaves the group out of a feed payment sentence with no amount", () => {
@@ -438,7 +459,7 @@ describe("activityAmountLabel", () => {
     },
   }
 
-  it("signs a lent expense with the live effect and currency", () => {
+  it("names a lent expense above an unsigned amount", () => {
     expect(
       activityAmountLabel(
         activity("expense_created", {
@@ -451,13 +472,13 @@ describe("activityAmountLabel", () => {
     ).toEqual({
       amountMinor: 4210,
       currency: "EUR",
-      sign: "+",
+      sign: null,
       tone: "owed",
-      word: "lent",
+      word: "You lent",
     })
   })
 
-  it("signs a borrowed expense with the live effect and currency", () => {
+  it("names a borrowed expense above an unsigned amount", () => {
     expect(
       activityAmountLabel(
         activity("expense_updated", {
@@ -468,11 +489,11 @@ describe("activityAmountLabel", () => {
         "USD"
       )
     ).toEqual({
-      amountMinor: -4210,
+      amountMinor: 4210,
       currency: "EUR",
-      sign: "-",
+      sign: null,
       tone: "owe",
-      word: "borrowed",
+      word: "You borrowed",
     })
   })
 
@@ -508,7 +529,7 @@ describe("activityAmountLabel", () => {
       currency: "CAD",
       sign: null,
       tone: "muted",
-      word: "total",
+      word: "Total",
     })
   })
 
@@ -523,12 +544,12 @@ describe("activityAmountLabel", () => {
       currency: "EUR",
       sign: null,
       tone: "muted",
-      word: "total",
+      word: "Total",
     })
     expect(activityAmountLabel(activity("expense_created"), "USD")).toBeNull()
   })
 
-  it("reads payments as paid or received, signed the way cash moves", () => {
+  it("reads payments as paid or received with no sign", () => {
     const payload = { currency: "USD", total_minor: 1000 }
     const live = {
       subject_expense: {
@@ -547,11 +568,11 @@ describe("activityAmountLabel", () => {
         "USD"
       )
     ).toEqual({
-      amountMinor: -1000,
+      amountMinor: 1000,
       currency: "USD",
-      sign: "-",
+      sign: null,
       tone: "muted",
-      word: "paid",
+      word: "You paid",
     })
     expect(
       activityAmountLabel(
@@ -565,9 +586,9 @@ describe("activityAmountLabel", () => {
     ).toEqual({
       amountMinor: 1000,
       currency: "USD",
-      sign: "+",
+      sign: null,
       tone: "muted",
-      word: "received",
+      word: "You received",
     })
     expect(
       activityAmountLabel(
@@ -579,7 +600,7 @@ describe("activityAmountLabel", () => {
       currency: "USD",
       sign: null,
       tone: "muted",
-      word: "total",
+      word: "Total",
     })
   })
 
@@ -604,9 +625,9 @@ describe("activityAmountLabel", () => {
     ).toEqual({
       amountMinor: 12000,
       currency: "USD",
-      sign: "+",
+      sign: null,
       tone: "muted",
-      word: "received",
+      word: "You received",
     })
     expect(
       activityAmountLabel(
@@ -617,7 +638,7 @@ describe("activityAmountLabel", () => {
         }),
         "USD"
       )
-    ).toMatchObject({ amountMinor: -12000, sign: "-", word: "paid" })
+    ).toMatchObject({ amountMinor: 12000, sign: null, word: "You paid" })
   })
 
   it("words a restored expense as an expense, and an unkinded restore as its total", () => {
@@ -635,7 +656,7 @@ describe("activityAmountLabel", () => {
         }),
         "USD"
       )
-    ).toMatchObject({ amountMinor: 12000, sign: "+", word: "lent" })
+    ).toMatchObject({ amountMinor: 12000, sign: null, word: "You lent" })
     expect(
       activityAmountLabel(
         activity("expense_restored", { my_effect_minor: -12000, payload }),
@@ -646,7 +667,7 @@ describe("activityAmountLabel", () => {
       currency: "USD",
       sign: null,
       tone: "muted",
-      word: "total",
+      word: "Total",
     })
   })
 
@@ -662,7 +683,7 @@ describe("activityAmountLabel", () => {
       currency: "USD",
       sign: null,
       tone: "muted",
-      word: "total",
+      word: "Total",
     })
     expect(
       activityAmountLabel(
@@ -672,7 +693,7 @@ describe("activityAmountLabel", () => {
         }),
         "USD"
       )
-    ).toMatchObject({ amountMinor: 1000, sign: null, word: "total" })
+    ).toMatchObject({ amountMinor: 1000, sign: null, word: "Total" })
   })
 
   it("shows a deleted expense as its recorded total, removed, in the neutral tone", () => {
@@ -694,7 +715,7 @@ describe("activityAmountLabel", () => {
       currency: "USD",
       sign: null,
       tone: "muted",
-      word: "removed",
+      word: "Removed",
     })
   })
 
@@ -710,11 +731,11 @@ describe("activityAmountLabel", () => {
       currency: "USD",
       sign: null,
       tone: "muted",
-      word: "claimed",
+      word: "Claimed",
     })
     expect(
       activityAmountLabel(activity("item_unclaimed", { payload }), "USD")
-    ).toMatchObject({ amountMinor: 2400, word: "unclaimed" })
+    ).toMatchObject({ amountMinor: 2400, word: "Unclaimed" })
   })
 
   it("never shows an amount for comments, conversions or member changes", () => {
@@ -756,10 +777,10 @@ describe("activityAmountLabel", () => {
         "USD"
       )
     ).toMatchObject({
-      amountMinor: -500,
+      amountMinor: 500,
       currency: "USD",
-      sign: "-",
-      word: "borrowed",
+      sign: null,
+      word: "You borrowed",
     })
   })
 })

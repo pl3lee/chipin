@@ -428,7 +428,7 @@ export default function JoinTokenScreen() {
               <GroupKindIcon kind={group.kind} size="lg" />
               <View style={{ flex: 1 }}>
                 <AppText numberOfLines={2} variant="title">
-                  Join {group.name}
+                  {alreadyMember ? group.name : `Join ${group.name}`}
                 </AppText>
                 <AppText tone="muted" variant="small">
                   {pluralize(group.member_count, "person", "people")}

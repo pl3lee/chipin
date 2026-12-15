@@ -671,6 +671,7 @@ export default function ExpenseDetailScreen() {
           loading={groupQuery.isLoading}
           meId={meId}
           onClose={() => setClaimSheetItemId(null)}
+          onDismissed={() => setClaimSheetItemId(null)}
           onSetClaim={(personId, claimed) => {
             if (claimSheetItem) {
               void setClaim(claimSheetItem, { personId, claimed })

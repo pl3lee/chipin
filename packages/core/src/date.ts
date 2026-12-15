@@ -40,3 +40,22 @@ export const shortDateLabel = (
   const date = new Date(Date.UTC(year, Number(match[2]) - 1, Number(match[3])))
   return shortDayFormatter(year !== now.getFullYear()).format(date)
 }
+
+const longDayFormatter = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+  year: "numeric",
+})
+
+/** "January 15, 2026" for a date-only value; the value itself when unparseable. */
+export const longDateLabel = (value: string): string => {
+  const match = SHORT_DATE_PATTERN.exec(value)
+  if (!match) {
+    return value
+  }
+  const date = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  )
+  return longDayFormatter.format(date)
+}

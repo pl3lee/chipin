@@ -18,7 +18,7 @@ export function EmptyState({
   action,
   className,
 }: EmptyStateProps) {
-  const titleWithStop = /[.!?]$/.test(title) ? title : `${title}.`
+  const titleText = title.endsWith(".") ? title.slice(0, -1) : title
 
   return (
     <div
@@ -34,7 +34,7 @@ export function EmptyState({
         </span>
       )}
       <div className="space-y-1">
-        <p className="font-heading font-semibold text-base">{titleWithStop}</p>
+        <p className="font-heading font-semibold text-base">{titleText}</p>
         {description && (
           <p className="mx-auto max-w-sm text-muted-foreground text-sm">
             {description}

@@ -15,6 +15,7 @@ import {
   nextExpenseState,
   REPEAT_LABELS,
   REPEAT_OPTIONS,
+  SAVE_AND_ADD_LABEL,
   type SavedExpenseNotice,
   type SavedExpenseUndo,
   savedExpenseText,
@@ -446,16 +447,23 @@ export function ExpenseEditorForm({
     onClose()
   }
 
+  const closeRef = useRef(close)
+  closeRef.current = close
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
-        close()
+        if (Keyboard.isVisible()) {
+          Keyboard.dismiss()
+          return true
+        }
+        closeRef.current()
         return true
       }
     )
     return () => subscription.remove()
-  })
+  }, [])
 
   const addPerson = async (name: string) => {
     addingPersonRef.current = true
@@ -1066,7 +1074,7 @@ export function ExpenseEditorForm({
                 {state.mode === "create" ? (
                   <Button
                     disabled={saving || createFriend.isPending}
-                    label="Save & new"
+                    label={SAVE_AND_ADD_LABEL}
                     onPress={() => void save("another")}
                     style={{ opacity: previewable ? undefined : 0.6 }}
                     variant="ghost"

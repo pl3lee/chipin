@@ -298,4 +298,4 @@ export const formatMoney = (
 export const formatApproximateMoney = (
   amountMinor: number,
   currency: string
-): string => `≈ ${formatMoney(Math.abs(amountMinor), currency)}`
+): string => `≈ ${formatMoney(amountMinor, currency)}`

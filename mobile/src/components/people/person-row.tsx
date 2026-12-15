@@ -9,20 +9,25 @@ import type {
   Person,
 } from "@chipin/core/generated/model"
 import type { ViewStyle } from "react-native"
-import { Pressable, View } from "react-native"
+import { Pressable, useWindowDimensions, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Money } from "@/components/money"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 
-import { useStackedRows } from "@/theme/layout"
-
 import { BalanceLabelSkeleton } from "./balance-label"
 
 const AVATAR_SIZE = 40
 const TEXT_GAP = 3
 const AMOUNTS_GAP = 2
+const STACKED_WIDTH = 600
+const LARGE_FONT_SCALE = 1.15
+
+function useFriendRowStacked(): boolean {
+  const { fontScale, width } = useWindowDimensions()
+  return width < STACKED_WIDTH || fontScale > LARGE_FONT_SCALE
+}
 
 const rowFrame: ViewStyle = {
   alignItems: "flex-start",
@@ -52,7 +57,7 @@ export function PersonRow({
   onPress: () => void
   person: Person
 }) {
-  const stacked = useStackedRows()
+  const stacked = useFriendRowStacked()
 
   const parts = friendBalanceRowParts(balances, "sentence")
 
@@ -83,7 +88,10 @@ export function PersonRow({
           )}
         </AppText>
       )}
-      <ConvertedAmount converted={toConvertedAmount(converted)} />
+      <ConvertedAmount
+        converted={toConvertedAmount(converted)}
+        direction="fragment"
+      />
     </View>
   )
 
@@ -121,7 +129,7 @@ export function PersonRow({
 }
 
 export function PersonRowSkeleton() {
-  const stacked = useStackedRows()
+  const stacked = useFriendRowStacked()
 
   const amounts = (
     <View style={amountsFrame(stacked)}>

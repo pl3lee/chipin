@@ -1,5 +1,5 @@
 import { currencyPluralName } from "./currencies"
-import { shortDateLabel } from "./date"
+import { longDateLabel } from "./date"
 import type {
   ConversionMoney,
   ConversionRate,
@@ -81,7 +81,7 @@ export const conversionRateLine = (
   if (text === null) {
     return null
   }
-  return rate.date ? `${text} \u00b7 ${shortDateLabel(rate.date)}` : text
+  return rate.date ? `${text} \u00b7 ${longDateLabel(rate.date)}` : text
 }
 
 export const conversionPreviewNote =

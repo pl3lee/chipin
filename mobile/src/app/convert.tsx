@@ -1,6 +1,5 @@
 import {
   type ConversionLegScope,
-  conversionActivityLine,
   conversionHeading,
   conversionPreviewNote,
   conversionRateLine,
@@ -227,7 +226,7 @@ export default function ConvertScreen() {
           <Notice message={conversionPreviewNote} tone="info" />
           <ConversionLegs legs={legs} meId={me?.id ?? ""} scope={legScope} />
           {rateLines.map((line) => (
-            <AppText key={line} variant="mono">
+            <AppText key={line} tone="muted" variant="mono">
               {line}
             </AppText>
           ))}
@@ -247,9 +246,6 @@ export default function ConvertScreen() {
         loading={create.isPending}
         onPress={() => void confirm()}
       />
-      <AppText tone="muted" variant="small">
-        {conversionActivityLine(legScope)}
-      </AppText>
     </Screen>
   )
 }

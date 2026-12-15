@@ -12,7 +12,6 @@ import { Ionicons } from "@expo/vector-icons"
 import type { StyleProp, ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 
-import { Button } from "@/components/button"
 import { FlowBack } from "@/components/onboarding/flow-back"
 import { useTarget } from "@/components/onboarding/target"
 import { Screen } from "@/components/screen"
@@ -94,7 +93,20 @@ export default function StartScreen() {
           ))}
         </View>
 
-        <Button label="Skip" onPress={skip} variant="ghost" />
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={skip}
+          style={({ pressed }) => ({
+            alignItems: "center",
+            alignSelf: "center",
+            justifyContent: "center",
+            minHeight: 44,
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <AppText tone="muted">Skip</AppText>
+        </Pressable>
       </View>
     </Screen>
   )

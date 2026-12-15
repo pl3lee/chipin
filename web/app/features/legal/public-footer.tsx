@@ -17,34 +17,30 @@ export function PublicFooter({
   return (
     <footer
       className={cn(
-        "flex flex-col gap-3 border-border border-t pt-5 text-muted-foreground text-xs sm:flex-row sm:items-start sm:justify-between",
+        "border-border border-t pt-5 text-muted-foreground text-xs",
         className
       )}
     >
-      <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <p>ChipIn. Receipt paper for shared money.</p>
-        {showSupportEmail ? (
-          <p>
-            ChipIn is open source under the MIT license. Write to{" "}
-            <a
-              className="rounded-sm underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              href="mailto:support@getchipin.app"
-            >
-              support@getchipin.app
-            </a>
-            .
-          </p>
-        ) : null}
-      </div>
-      <div className="flex flex-col gap-2 sm:items-end">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1">
-          <Link className={footerLinkClassName} to="/delete-account">
-            Delete your account
-          </Link>
-          <LegalLinks />
-        </div>
+        <Link className={footerLinkClassName} to="/delete-account">
+          Delete your account
+        </Link>
+        <LegalLinks />
         <p>Self-hosted · MCP ready</p>
       </div>
+      {showSupportEmail ? (
+        <p className="mt-2">
+          ChipIn is open source under the MIT license. Write to{" "}
+          <a
+            className="rounded-sm underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            href="mailto:support@getchipin.app"
+          >
+            support@getchipin.app
+          </a>
+          .
+        </p>
+      ) : null}
     </footer>
   )
 }

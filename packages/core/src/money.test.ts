@@ -170,10 +170,11 @@ describe("formatMoney", () => {
     }
   })
 
-  it("writes an approximate amount as a magnitude", () => {
-    expect(formatApproximateMoney(-46065, "USD")).toBe("≈ $460.65")
+  it("keeps the minus on an approximate amount without adding a plus", () => {
+    expect(formatApproximateMoney(-46065, "USD")).toBe("≈ -$460.65")
     expect(formatApproximateMoney(46065, "USD")).toBe("≈ $460.65")
     expect(formatApproximateMoney(60000, "THB")).toBe("≈ ฿600.00")
+    expect(formatApproximateMoney(0, "USD")).toBe("≈ $0.00")
   })
 })
 

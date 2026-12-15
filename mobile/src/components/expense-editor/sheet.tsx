@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons"
 import type { ReactNode } from "react"
+import { useEffect, useRef } from "react"
 import {
+  BackHandler,
   Modal,
   Pressable,
   ScrollView,
@@ -26,6 +28,22 @@ export function EditorSheet({
   visible: boolean
 }) {
   const { colors } = useTheme()
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  useEffect(() => {
+    if (!visible) {
+      return
+    }
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        onCloseRef.current()
+        return true
+      }
+    )
+    return () => subscription.remove()
+  }, [visible])
 
   return (
     <Modal
@@ -59,14 +77,14 @@ export function EditorSheet({
               hitSlop={8}
               onPress={onClose}
               style={({ pressed }) => ({
+                alignItems: "center",
+                height: 44,
                 justifyContent: "center",
-                minHeight: 44,
                 opacity: pressed ? 0.6 : 1,
+                width: 44,
               })}
             >
-              <AppText tone="accent" variant="heading">
-                Done
-              </AppText>
+              <Ionicons color={colors.muted} name="close" size={24} />
             </Pressable>
           </View>
           {children}

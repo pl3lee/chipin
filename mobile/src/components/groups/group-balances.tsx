@@ -97,7 +97,10 @@ function MemberBalances({
           </AppText>
         )
       })}
-      <ConvertedAmount converted={toConvertedAmount(converted)} />
+      <ConvertedAmount
+        converted={toConvertedAmount(converted)}
+        direction={isMe ? "sentence" : undefined}
+      />
     </View>
   )
 }

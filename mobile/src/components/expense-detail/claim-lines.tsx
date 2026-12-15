@@ -29,7 +29,7 @@ import { DetailSection } from "./section"
 
 const CHECK_SIZE = 22
 const FACE_SIZE = 22
-const FACE_OVERLAP = -7
+const FACE_OVERLAP = -8
 const FACES_SHOWN = 4
 const CAPTION_LINE_HEIGHT = 16
 
@@ -77,6 +77,22 @@ export function ClaimLines({
   const busy = claimBusy
   const [pickerOpen, setPickerOpen] = useState(false)
   const [mineOpen, setMineOpen] = useState(false)
+  const [pickerSession, setPickerSession] = useState(0)
+  const [mineSession, setMineSession] = useState(0)
+
+  const openPicker = () => {
+    setPickerOpen(false)
+    setMineOpen(false)
+    setPickerSession((session) => session + 1)
+    requestAnimationFrame(() => setPickerOpen(true))
+  }
+
+  const openMine = () => {
+    setPickerOpen(false)
+    setMineOpen(false)
+    setMineSession((session) => session + 1)
+    requestAnimationFrame(() => setMineOpen(true))
+  }
 
   return (
     <>
@@ -98,15 +114,11 @@ export function ClaimLines({
           <ItemsExtrasLine expense={expense} />
         </View>
         <View style={{ gap: 10 }}>
+          <Button disabled={busy} label="Claim my items" onPress={openMine} />
           <Button
             disabled={busy}
             label="Claim for someone else"
-            onPress={() => setPickerOpen(true)}
-          />
-          <Button
-            disabled={busy}
-            label="Claim my items"
-            onPress={() => setMineOpen(true)}
+            onPress={openPicker}
             variant="secondary"
           />
         </View>
@@ -127,18 +139,22 @@ export function ClaimLines({
       </DetailSection>
       <ClaimLinePickerSheet
         expense={expense}
+        key={`picker-${pickerSession}`}
         onClose={() => setPickerOpen(false)}
+        onDismissed={() => setPickerOpen(false)}
         onPick={onLongPress}
         visible={pickerOpen}
       />
       <ClaimMineSheet
         expense={expense}
+        key={`mine-${mineSession}`}
         meId={meId}
         onClose={() => {
           if (!savingMine) {
             setMineOpen(false)
           }
         }}
+        onDismissed={() => setMineOpen(false)}
         onSave={onSaveMyClaims}
         onSaved={() => setMineOpen(false)}
         saving={savingMine}
@@ -151,11 +167,13 @@ export function ClaimLines({
 function ClaimLinePickerSheet({
   expense,
   onClose,
+  onDismissed,
   onPick,
   visible,
 }: {
   expense: Expense
   onClose: () => void
+  onDismissed: () => void
   onPick: (item: Item) => void
   visible: boolean
 }) {
@@ -163,7 +181,11 @@ function ClaimLinePickerSheet({
   const { height } = useWindowDimensions()
 
   return (
-    <BottomSheetModal onClose={onClose} visible={visible}>
+    <BottomSheetModal
+      onClose={onClose}
+      onDismissed={onDismissed}
+      visible={visible}
+    >
       <SafeAreaView
         edges={["bottom", "left", "right"]}
         style={{
@@ -238,6 +260,7 @@ function ClaimMineSheet({
   expense,
   meId,
   onClose,
+  onDismissed,
   onSave,
   onSaved,
   saving,
@@ -246,6 +269,7 @@ function ClaimMineSheet({
   expense: Expense
   meId: string
   onClose: () => void
+  onDismissed: () => void
   onSave: (changes: readonly ClaimChange<Item>[]) => Promise<boolean>
   onSaved: () => void
   saving: boolean
@@ -288,7 +312,11 @@ function ClaimMineSheet({
   }
 
   return (
-    <BottomSheetModal onClose={onClose} visible={visible}>
+    <BottomSheetModal
+      onClose={onClose}
+      onDismissed={onDismissed}
+      visible={visible}
+    >
       <SafeAreaView
         edges={["bottom", "left", "right"]}
         style={{
@@ -457,7 +485,12 @@ function ClaimLine({
               return (
                 <View
                   key={personId}
-                  style={{ marginLeft: index === 0 ? 0 : FACE_OVERLAP }}
+                  style={{
+                    borderColor: colors.page,
+                    borderRadius: FACE_SIZE / 2,
+                    borderWidth: 2,
+                    marginLeft: index === 0 ? 0 : FACE_OVERLAP,
+                  }}
                 >
                   <Avatar
                     id={personId}
@@ -528,6 +561,7 @@ export function ClaimForSheet({
   loading,
   meId,
   onClose,
+  onDismissed,
   onSetClaim,
   onSplitAmongEveryone,
   people,
@@ -537,6 +571,7 @@ export function ClaimForSheet({
   loading: boolean
   meId: string
   onClose: () => void
+  onDismissed?: () => void
   onSetClaim: (personId: string, claimed: boolean) => void
   onSplitAmongEveryone: () => void
   people: readonly ClaimablePerson[]
@@ -560,7 +595,11 @@ export function ClaimForSheet({
   } as const
 
   return (
-    <BottomSheetModal onClose={onClose} visible={item !== null}>
+    <BottomSheetModal
+      onClose={onClose}
+      onDismissed={onDismissed}
+      visible={item !== null}
+    >
       <SafeAreaView
         edges={["bottom", "left", "right"]}
         style={{

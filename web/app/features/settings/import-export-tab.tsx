@@ -314,7 +314,7 @@ export function ImportExportTab() {
               Nothing has been imported yet.
             </p>
           </div>
-          <div className="flex items-center justify-between gap-2 border-border border-t px-6 py-3">
+          <div className="flex items-center gap-2 border-border border-t px-6 py-3">
             <p className="text-sm">
               Into {selectedGroup?.name ?? "selected group"}
             </p>
@@ -371,7 +371,11 @@ export function ImportExportTab() {
                   key={draft.column}
                 >
                   <span className="min-w-0 flex-1 truncate font-medium text-sm">
-                    {draft.column} → {mappedLabel(draft)}
+                    {draft.column}{" "}
+                    <span aria-hidden className="font-mono">
+                      →
+                    </span>{" "}
+                    {mappedLabel(draft)}
                     {draft.mode === "placeholder" ? (
                       <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-primary text-xs">
                         New
@@ -469,7 +473,7 @@ export function ImportExportTab() {
         </div>
       </header>
 
-      <div className="flex flex-col gap-3 border-border border-t px-6 py-5 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 border-border border-t px-6 py-5 sm:flex-row sm:items-center">
         <label className="font-medium text-sm sm:w-32" htmlFor="export-group">
           Group
         </label>

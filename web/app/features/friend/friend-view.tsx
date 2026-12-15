@@ -1,9 +1,6 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
 import {
-  type FriendBalanceLine,
   friendBalanceClaims,
-  friendBalanceLines,
-  friendBalanceRowParts,
   friendBalanceSentenceParts,
   friendRemindLabel,
   friendRemindLabelParts,
@@ -98,46 +95,6 @@ function BalanceSentence({
   )
 }
 
-function WhyLines({ lines }: { lines: FriendBalanceLine[] }) {
-  if (lines.length === 0) {
-    return null
-  }
-
-  return (
-    <div className="mt-2 space-y-0.5">
-      {lines.map((line) => (
-        <p
-          className="text-muted-foreground text-sm"
-          key={line.groupId ?? "direct"}
-        >
-          {line.groupName ?? "Direct"}:{" "}
-          {friendBalanceRowParts(line.balances, "fragment").map(
-            (part, index) =>
-              part.kind === "text" ? (
-                // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-                <span key={index}>{part.text}</span>
-              ) : (
-                <span className="whitespace-nowrap" key={part.currency}>
-                  <Money
-                    amountMinor={part.amountMinor}
-                    currency={part.currency}
-                    tone={part.direction}
-                  />
-                </span>
-              )
-          )}
-          {line.converted ? (
-            <>
-              {" · "}
-              <ApproxAmount converted={line.converted} />
-            </>
-          ) : null}
-        </p>
-      ))}
-    </div>
-  )
-}
-
 export function FriendView() {
   const { personId } = useParams<{ personId: string }>()
   const me = useMe()
@@ -217,7 +174,7 @@ export function FriendView() {
 
   const person = body.person
   const claims = friendBalanceClaims(body.balances)
-  const lines = friendBalanceLines(body)
+  const converted = toConvertedAmount(body.converted)
   const firstName = friendShortName(person)
   const remindParts = canRemind(person)
     ? friendRemindLabelParts(firstName, body.balances)
@@ -256,7 +213,7 @@ export function FriendView() {
         Friends
       </Link>
 
-      <header className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <header className="mt-4 flex flex-col gap-4">
         <div className="flex min-w-0 items-start gap-4">
           <PersonAvatar
             id={person.id}
@@ -281,9 +238,15 @@ export function FriendView() {
             />
             <ApproxAmount
               className="mt-1 block"
-              converted={toConvertedAmount(body.converted)}
+              converted={converted}
+              direction={
+                converted && converted.amountMinor !== 0
+                  ? converted.amountMinor > 0
+                    ? "owed"
+                    : "owe"
+                  : null
+              }
             />
-            <WhyLines lines={lines} />
           </div>
         </div>
 

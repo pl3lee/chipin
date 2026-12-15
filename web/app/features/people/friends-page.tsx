@@ -80,7 +80,7 @@ export function FriendsPage() {
   const loadError = friendsQuery.error ?? balancesQuery.error
 
   return (
-    <div className="max-w-2xl py-5 lg:py-8">
+    <div className="py-5 lg:py-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
           Friends
@@ -141,7 +141,7 @@ export function FriendsPage() {
           />
         </div>
       ) : (
-        <div className="mt-6 space-y-6">
+        <div className="mt-6 space-y-6 pr-16 lg:pr-0">
           {sections.map((group) => (
             <section key={group.title}>
               <h2 className="mb-2 font-medium text-muted-foreground text-sm">
@@ -150,6 +150,7 @@ export function FriendsPage() {
               <ul className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
                 {group.rows.map(({ balanceLine: line, friend }) => {
                   const active = outstandingBalances(line?.balances)
+                  const converted = toConvertedAmount(line?.converted)
 
                   return (
                     <li className="py-0" key={friend.id}>
@@ -174,10 +175,17 @@ export function FriendsPage() {
                             ) : null}
                           </span>
                         </span>
-                        <span className="flex flex-col items-start gap-0.5 text-left sm:w-56 sm:shrink-0 sm:items-end sm:text-right">
+                        <span className="flex flex-col items-start gap-0.5 text-left sm:max-w-[22rem] sm:shrink-0">
                           <FriendBalances balances={active} />
                           <ApproxAmount
-                            converted={toConvertedAmount(line?.converted)}
+                            converted={converted}
+                            direction={
+                              converted && converted.amountMinor !== 0
+                                ? converted.amountMinor > 0
+                                  ? "owed"
+                                  : "owe"
+                                : null
+                            }
                           />
                         </span>
                       </Link>

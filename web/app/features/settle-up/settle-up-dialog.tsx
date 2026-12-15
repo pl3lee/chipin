@@ -547,80 +547,83 @@ export function SettleUpDialog({
                   />
                 ) : null}
                 {rowsReady || visibleSuggestions.length > 0 ? (
-                  visibleSuggestions.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">
-                      Nothing outstanding right now.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
-                      {visibleSuggestions.map((suggestion) => {
-                        const line = suggestionLine(suggestion, me?.id ?? "")
-                        const active = isSelected(suggestion)
-                        return (
-                          <button
-                            aria-pressed={active}
-                            disabled={saving}
-                            className={cn(
-                              "flex min-h-11 w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
-                              active && "bg-accent/50"
-                            )}
-                            key={`${suggestion.from.id}-${suggestion.to.id}-${suggestion.currency}-${suggestion.group_id ?? "direct"}`}
-                            onClick={() => applySuggestion(suggestion)}
-                            type="button"
-                          >
-                            <PersonAvatar
-                              id={line.other.id}
-                              isPlaceholder={line.other.is_placeholder}
-                              name={line.other.name}
-                              size="sm"
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="block">
-                                {line.beforeName ? `${line.beforeName} ` : null}
-                                <span className="font-medium">
-                                  {displayName(line.other, me?.id ?? "")}
-                                </span>
-                                {line.afterName ? ` ${line.afterName} ` : " "}
-                                <Money
-                                  amountMinor={suggestion.amount_minor}
-                                  className="font-medium"
-                                  currency={suggestion.currency}
-                                  tone={line.iOwe ? "owe" : "owed"}
-                                />
+                  <div className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
+                    {visibleSuggestions.length === 0 ? (
+                      <p className="px-3 py-2.5 text-muted-foreground text-sm">
+                        Nothing outstanding right now.
+                      </p>
+                    ) : null}
+                    {visibleSuggestions.map((suggestion) => {
+                      const line = suggestionLine(suggestion, me?.id ?? "")
+                      const active = isSelected(suggestion)
+                      return (
+                        <button
+                          aria-pressed={active}
+                          disabled={saving}
+                          className={cn(
+                            "flex min-h-11 w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
+                            active && "bg-accent/50"
+                          )}
+                          key={`${suggestion.from.id}-${suggestion.to.id}-${suggestion.currency}-${suggestion.group_id ?? "direct"}`}
+                          onClick={() => applySuggestion(suggestion)}
+                          type="button"
+                        >
+                          <PersonAvatar
+                            id={line.other.id}
+                            isPlaceholder={line.other.is_placeholder}
+                            name={line.other.name}
+                            size="sm"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block">
+                              {line.beforeName ? `${line.beforeName} ` : null}
+                              <span className="font-medium">
+                                {displayName(line.other, me?.id ?? "")}
                               </span>
-                              <span className="block text-muted-foreground text-xs">
-                                {suggestion.group_id
-                                  ? (groups.find(
-                                      (group) =>
-                                        group.id === suggestion.group_id
-                                    )?.name ?? "Group")
-                                  : "Direct"}
-                              </span>
+                              {line.afterName ? ` ${line.afterName} ` : " "}
+                              <Money
+                                amountMinor={suggestion.amount_minor}
+                                className="font-medium"
+                                currency={suggestion.currency}
+                                tone={line.iOwe ? "owe" : "owed"}
+                              />
                             </span>
-                            <ArrowRight className="size-4 text-muted-foreground" />
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )
+                            {suggestion.group_id &&
+                            suggestion.group_id !== options.groupId ? (
+                              <span className="block text-muted-foreground text-xs">
+                                {groups.find(
+                                  (group) => group.id === suggestion.group_id
+                                )?.name ?? "Group"}
+                              </span>
+                            ) : !suggestion.group_id && options.groupId ? (
+                              <span className="block text-muted-foreground text-xs">
+                                Direct
+                              </span>
+                            ) : null}
+                          </span>
+                          <ArrowRight className="size-4 text-muted-foreground" />
+                        </button>
+                      )
+                    })}
+                    <button
+                      className="flex min-h-11 w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+                      disabled={!setupReady || saving}
+                      onClick={startManual}
+                      type="button"
+                    >
+                      <Plus className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 font-medium">
+                        Other payment
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  </div>
                 ) : rowsPending ? (
                   <div className="space-y-2">
                     <Skeleton className="h-12 w-full rounded-md" />
                     <Skeleton className="h-12 w-full rounded-md" />
                   </div>
                 ) : null}
-                <button
-                  className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
-                  disabled={!setupReady || saving}
-                  onClick={startManual}
-                  type="button"
-                >
-                  <Plus className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 font-medium">
-                    Other payment
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                </button>
               </div>
             ) : null}
 
@@ -747,7 +750,13 @@ export function SettleUpDialog({
                             tone={balanceLine.iOwe ? "owe" : "owed"}
                           />
                         </span>
-                        {canUseBalance ? (
+                        {canUseBalance &&
+                        !(
+                          amountResult.ok &&
+                          amountResult.amountMinor ===
+                            balanceDebt.amount_minor &&
+                          currency === balanceDebt.currency
+                        ) ? (
                           <button
                             className="inline-flex min-h-11 shrink-0 items-center text-primary text-sm underline underline-offset-2 hover:text-foreground"
                             disabled={saving}
@@ -907,7 +916,7 @@ export function SettleUpDialog({
           <DialogFooter className="shrink-0 flex-col items-stretch gap-2 border-border border-t px-5 py-3 sm:flex-row sm:flex-wrap sm:justify-end">
             {formVisible && !check.ok ? (
               <p
-                className="w-full text-muted-foreground text-sm sm:text-right"
+                className="w-full text-left text-muted-foreground text-sm"
                 id="settle-up-validation"
                 role="status"
               >
@@ -933,11 +942,19 @@ export function SettleUpDialog({
                   type="button"
                 >
                   {saving ? <Loader2 className="animate-spin" /> : null}
-                  {editing
-                    ? "Save payment"
-                    : check.ok && amountResult.ok
-                      ? `Record ${formatMoney(amountResult.amountMinor, currency)} payment`
-                      : "Record payment"}
+                  {editing ? (
+                    "Save payment"
+                  ) : check.ok && amountResult.ok ? (
+                    <>
+                      Record{" "}
+                      <span className="font-mono">
+                        {formatMoney(amountResult.amountMinor, currency)}
+                      </span>{" "}
+                      payment
+                    </>
+                  ) : (
+                    "Record payment"
+                  )}
                 </Button>
               ) : null}
             </div>

@@ -330,7 +330,9 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
         )}
 
         <div className="mt-5 flex flex-col items-center gap-1 text-center text-muted-foreground text-xs">
-          <p>Signed in as {signedInAs ?? "your ChipIn account"}</p>
+          {alreadyMember ? (
+            <p>Signed in as {signedInAs ?? "your ChipIn account"}</p>
+          ) : null}
           <Link
             className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
             to="/app"

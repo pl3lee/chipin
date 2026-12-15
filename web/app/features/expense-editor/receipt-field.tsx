@@ -28,10 +28,10 @@ export function ReceiptField({
   const pick = () => inputRef.current?.click()
 
   return (
-    <div className="flex items-center gap-3 rounded-md border border-border border-dashed bg-muted/20 p-2">
+    <div className="flex items-center gap-3 border-border border-t pt-3">
       <button
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-3 rounded-md p-1 text-left transition-colors",
+          "flex min-w-0 flex-1 items-center gap-3 text-left transition-colors",
           dragOver && "bg-accent/60"
         )}
         onClick={pick}
@@ -53,17 +53,13 @@ export function ReceiptField({
         {previewUrl ? (
           <img
             alt="Receipt preview"
-            className="size-12 shrink-0 rounded-md border border-border object-cover"
+            className="size-8 shrink-0 rounded-md object-cover"
             src={previewUrl}
           />
         ) : receiptUrl && !removeReceipt ? (
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground">
-            <FileText className="size-5" />
-          </span>
+          <FileText className="size-4 shrink-0 text-muted-foreground" />
         ) : (
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border border-dashed bg-card text-muted-foreground">
-            <ImagePlus className="size-5" />
-          </span>
+          <ImagePlus className="size-4 shrink-0 text-muted-foreground" />
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">

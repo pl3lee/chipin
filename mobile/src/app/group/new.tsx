@@ -273,6 +273,18 @@ export default function NewGroupScreen() {
 
   return (
     <Screen
+      header={
+        <ScreenHeader
+          right={
+            <HeaderAction
+              accessibilityLabel="Cancel"
+              label="Cancel"
+              onPress={attemptClose}
+            />
+          }
+          title="New group"
+        />
+      }
       scrollRef={scrollRef}
       footer={
         <View
@@ -300,17 +312,6 @@ export default function NewGroupScreen() {
         </View>
       }
     >
-      <ScreenHeader
-        right={
-          <HeaderAction
-            accessibilityLabel="Cancel"
-            label="Cancel"
-            onPress={attemptClose}
-          />
-        }
-        title="New group"
-      />
-
       <View onLayout={remember("name")}>
         <TextField
           autoCapitalize="words"
@@ -365,7 +366,7 @@ export default function NewGroupScreen() {
                 <Avatar
                   id={draft.type === "me" ? (me?.id ?? "me") : draft.key}
                   isPlaceholder={draft.type === "new"}
-                  name={label}
+                  name={isMe && me?.name.trim() ? me.name : label}
                   size={32}
                 />
                 <View style={{ flex: 1 }}>

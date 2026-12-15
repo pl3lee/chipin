@@ -263,7 +263,10 @@ export default function FriendScreen() {
                   )
                 )}
               </AppText>
-              <ConvertedAmount converted={toConvertedAmount(body?.converted)} />
+              <ConvertedAmount
+                converted={toConvertedAmount(body?.converted)}
+                direction="sentence"
+              />
               {person.is_deleted ? (
                 <AppText tone="muted" variant="caption">
                   This person deleted their account. The shared records and the
@@ -402,7 +405,12 @@ export default function FriendScreen() {
           />
         ) : null}
         {expenseState === "empty" ? (
-          person && !person.is_deleted ? (
+          person && !person.is_deleted && settled ? (
+            <EmptyState
+              body="Add one with Add expense above and it shows up for both of you."
+              title={emptyHistoryTitle}
+            />
+          ) : person && !person.is_deleted ? (
             <EmptyState
               actionLabel="Add expense"
               body="Add one and it shows up for both of you."

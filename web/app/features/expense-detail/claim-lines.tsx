@@ -85,6 +85,7 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
   }
 
   const summary = unclaimedSummary(expense, meId)?.split(" · ")[0]
+  const iClaimed = items.some((item) => itemPeople(item).includes(meId))
 
   return (
     <section className="space-y-2">
@@ -126,6 +127,7 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
           disabled={pending !== null || confirm.isPending}
           onClick={() => confirm.mutate({ expenseId: expense.id })}
           size="sm"
+          variant={iClaimed ? "default" : "outline"}
         >
           Done claiming
         </Button>

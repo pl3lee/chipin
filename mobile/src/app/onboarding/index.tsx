@@ -117,7 +117,7 @@ export default function IntroScreen() {
             accessibilityElementsHidden={index !== page}
             contentContainerStyle={{
               ...contentColumn,
-              gap: 16,
+              gap: 24,
               paddingBottom: 24,
               paddingHorizontal: 24,
               paddingTop: 48,
@@ -186,9 +186,9 @@ function ReceiptIllustration({ page }: { page: OnboardingIntroPage }) {
         borderColor: colors.border,
         borderRadius: radii.card,
         borderWidth: 1,
-        gap: 12,
-        padding: 16,
-        width: 196,
+        gap: 16,
+        padding: 20,
+        width: 248,
       }}
     >
       <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
@@ -197,12 +197,12 @@ function ReceiptIllustration({ page }: { page: OnboardingIntroPage }) {
             alignItems: "center",
             backgroundColor: colors.accent,
             borderRadius: 12,
-            height: 40,
+            height: 48,
             justifyContent: "center",
-            width: 40,
+            width: 48,
           }}
         >
-          <BrandMark color={colors.onAccent} height={24} />
+          <BrandMark color={colors.onAccent} height={28} />
         </View>
         <View style={{ flex: 1, gap: 6 }}>
           <View
@@ -236,12 +236,12 @@ function ReceiptIllustration({ page }: { page: OnboardingIntroPage }) {
             alignItems: "center",
             backgroundColor: colors.accentSoft,
             borderRadius: 12,
-            height: 44,
+            height: 52,
             justifyContent: "center",
-            width: 44,
+            width: 52,
           }}
         >
-          <Ionicons color={colors.accent} name={page.icon} size={22} />
+          <Ionicons color={colors.accent} name={page.icon} size={26} />
         </View>
         <View style={{ flex: 1, gap: 6 }}>
           <View

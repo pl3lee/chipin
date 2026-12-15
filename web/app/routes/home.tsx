@@ -255,7 +255,6 @@ export default function Home() {
                   amountMinor={17360}
                   className="font-heading font-semibold text-xl"
                   currency="USD"
-                  signDisplay="always"
                 />
               </div>
 

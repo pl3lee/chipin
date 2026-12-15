@@ -145,8 +145,8 @@ export function GroupDetail() {
         </div>
       ) : null}
 
-      <div className="mt-6 flex justify-end">
-        <InputGroup className="w-full sm:max-w-xs">
+      <div className="mt-6">
+        <InputGroup className="w-full">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>

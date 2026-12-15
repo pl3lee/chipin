@@ -487,7 +487,9 @@ export function ExpenseFilterSheet({
                 label={expenseSearchClearFiltersLabel}
                 onPress={() => onChange(clearExpenseSearchFilters(filters))}
                 style={{ marginTop: 10 }}
-                variant="ghost"
+                variant={
+                  expenseSearchHasFilters(filters) ? "secondary" : "ghost"
+                }
               />
             </View>
           )}

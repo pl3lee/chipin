@@ -23,6 +23,36 @@ import { useSession } from "@/session/use-session"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
+function SignInLink({
+  disabled = false,
+  label,
+  onPress,
+}: {
+  disabled?: boolean
+  label: string
+  onPress: () => void
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={8}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        justifyContent: "center",
+        minHeight: 44,
+        opacity: disabled ? 0.5 : pressed ? 0.6 : 1,
+      })}
+    >
+      <AppText tone="muted" variant="small">
+        {label}
+      </AppText>
+    </Pressable>
+  )
+}
+
 export default function SignInScreen() {
   const router = useRouter()
   const session = useSession()
@@ -157,25 +187,19 @@ export default function SignInScreen() {
 
       {message ? <ErrorNotice message={message} /> : null}
 
-      {showReview ? (
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={() => router.push("/review-sign-in")}
-          style={({ pressed }) => ({
-            alignSelf: "center",
-            justifyContent: "center",
-            minHeight: 44,
-            opacity: pressed ? 0.6 : 1,
-          })}
-        >
-          <AppText tone="muted" variant="small">
-            App Review sign-in
-          </AppText>
-        </Pressable>
-      ) : null}
-
-      <Button label="Change server" onPress={changeServer} variant="ghost" />
+      <View style={{ gap: 16 }}>
+        {showReview ? (
+          <SignInLink
+            label="App Review sign-in"
+            onPress={() => router.push("/review-sign-in")}
+          />
+        ) : null}
+        <SignInLink
+          disabled={busy}
+          label="Change server"
+          onPress={changeServer}
+        />
+      </View>
 
       <ConfirmSheet
         cancelLabel="Cancel"
